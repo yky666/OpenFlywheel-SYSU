@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 OPENWAM = ROOT / "XPolicyLab" / "policy" / "OpenWAM" / "OpenWAM"
@@ -226,8 +227,9 @@ def cmd_push(a):
     jobs = []
     for i in range(a.streams):
         rng = f"bs={block} skip={i * per} count={per}"
-        remote = f"dd of={target}/{weights.name} bs={block} seek={i * per} count={per} conv=notrunc status=none"
+        remote = f"dd of={target}/{weights.name} bs={block} seek={i * per} count={per} iflag=fullblock conv=notrunc status=none"
         jobs.append(subprocess.Popen(f"dd if={weights} {rng} status=none | ssh {host} '{remote}'", shell=True))
+        time.sleep(2)  # sshd drops simultaneous handshakes beyond MaxStartups
     if any(j.wait() for j in jobs):
         sys.exit("push failed")
     far = subprocess.run(["ssh", host, f"sha256sum {target}/{weights.name}"], capture_output=True, text=True)
