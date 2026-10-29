@@ -141,7 +141,7 @@
     out/exam/results_r<N>/         给评测方（逐回合）
   exam/rounds/r<N>/           评测方：plan.json、profiles/、布局（seed 5000–8999，split=val）、manifest.json
   data/rounds/r<N>/           数据方：plan.json、profiles/、布局（seed 1000–4999，split=train）、episodes/、submission.json
-dsw-4:<data_root>/rsi-<名>/   训练数据（官方 + 历轮通过审计的生成数据）和各轮模型 M_<N>
+dsw-6:<data_root>/rsi-<名>/   训练数据（历轮通过审计的生成数据 generated/、manifest.jsonl）和各轮模型 models/M_<N>（ossfs，dsw-4 也能看到）
 ```
 
 ### 5.2 第 0 轮：准备（裁判，只做一次）
@@ -202,7 +202,7 @@ dsw-4:<data_root>/rsi-<名>/   训练数据（官方 + 历轮通过审计的生�
 | 考试（考卷约 250 + 能力缺口约 60 + 封存探针 120 回合；OpenWAM 一路每小时约 30 回合，`5090-2` 开 4 路） | 3.5–4 小时 |
 | 发成绩 + 定计划 | 1 小时 |
 | 造数据（约 2000 条，专家采集） | 6–10 小时 |
-| 审计 + 导出 + 同步到 `dsw-4` | 2 小时 |
+| 审计 + 导出 + 同步到 `dsw-6` | 2 小时 |
 | 训练 | ≤ 24 小时 |
 
 一轮大约 1.5–2 天。20 天的计划扣掉第 0 轮的 2 天，大约能跑 6 轮。
@@ -221,7 +221,7 @@ dsw-4:<data_root>/rsi-<名>/   训练数据（官方 + 历轮通过审计的生�
 | 步骤 2 考试 | `robodojo.sh eval`、保持姿态和 `instance_fit` 这类进程内策略 | 按考卷批量下发、汇总的作业脚本 |
 | 步骤 3 成绩单 | — | 按科目算 Score、ρ、bootstrap 区间和分档的脚本；`levels_r` 的升降 |
 | 步骤 6 审计 | `rsi_assets.py audit`（资产）；`collect.py` 质量文件 | 位姿复用检查、探索占比统计 |
-| 步骤 7 训练 | XPolicyLab 的训练脚本（Pi-05 的官方数据训练在 `dsw-4` 跑通过） | 生成数据和官方数据按比例混合训练 OpenWAM 的配方，还没跑过 |
+| 步骤 7 训练 | `scripts/datagen/rsi_train.py`（stage / train / finalize / push）：官方 + 生成数据各占每批一半，从 M_{r-1} 接着训，沿用 M_0 的归一化；10-30 在 `dsw-6` 8 卡 smoke 跑通，M_r 推到评测机后 1 个 stack_bowls 回合能加载、跑完 | 真实一轮的数据和 13000 步的完整训练还没跑过 |
 | 隔离 | — | 服务器上两方和运维 Agent 的 Unix 用户和目录权限、三个 agent 的启动提示词 |
 | 运维 Agent | 这几轮手工排查过的故障可以写进它的运维手册：`--device cuda:N` 时 cuRobo 跨卡、Isaac 不理 SIGTERM（按 cwd `kill -9`）、液体场景并行环境过多会非法内存访问、一个 seed 最多跑任务自带回合数个布局、同名 `ROBODOJO_RUN_ID` 会续跑、GitHub 的 SSH 复用连接失效 | 作业清单格式、`ops.jsonl` 格式、运维手册 |
 

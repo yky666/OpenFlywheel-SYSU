@@ -227,7 +227,8 @@ def cmd_push(a):
     jobs = []
     for i in range(a.streams):
         rng = f"bs={block} skip={i * per} count={per}"
-        remote = f"dd of={target}/{weights.name} bs={block} seek={i * per} count={per} iflag=fullblock conv=notrunc status=none"
+        remote = f"dd of={target}/{weights.name} bs={block} seek={i * per} count={per} iflag=fullblock"
+        remote += " conv=notrunc status=none"
         jobs.append(subprocess.Popen(f"dd if={weights} {rng} status=none | ssh {host} '{remote}'", shell=True))
         time.sleep(2)  # sshd drops simultaneous handshakes beyond MaxStartups
     if any(j.wait() for j in jobs):
@@ -259,7 +260,7 @@ def main(argv=None):
     p.add_argument("--steps", type=int, required=True, help="training.steps_per_round")
     p.add_argument("--save-steps", type=int, default=0, help="0: only the final save; a crash restarts the round")
     p.add_argument("--lr", type=float, default=2e-5)
-    p.add_argument("--batch-size", type=int, default=8, help="per GPU")
+    p.add_argument("--batch-size", type=int, default=16, help="per GPU; 16 peaks at 59 GB on an H20")
     p.add_argument("--grad-accum", type=int, default=1)
     p.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)
     p.add_argument("--warmup-ratio", type=float, default=0.05)

@@ -11,16 +11,22 @@ models:                    # each runs its own RSI loop with the same exams and 
     policy_env: /root/miniconda3/envs/openwam-bench
     leaderboard: rsi/baseline/openwam_alpha_leaderboard.json
 
-training:                  # fixed recipe from round 0 on; the data agent never changes it
+training:                  # fixed recipe from round 0 on; the data agent never changes it (scripts/datagen/rsi_train.py)
   init: previous           # previous: M_r continues from M_{r-1} | base: every round from the starting checkpoint
   data: cumulative         # official + every audited generated batch so far, mixed by `mix`
-  steps_per_round: null    # fixed at round 0
-  host: dsw-4
+  steps_per_round: 13000   # 10-30 smoke on dsw-6: 8 x H20, batch 16/GPU, 5.8 s/step = ~620 steps/h -> ~21 h + ~20 min
+                           # finalize and push; cheaper option 6000 (~10 h). Each step draws 64 generated windows
+  host: dsw-6
   gpus: [0, 1, 2, 3, 4, 5, 6, 7]
   hours_per_round: 24
-  data_root: /mnt/data/<user>/rsi     # the root disk of dsw-4 is full
+  data_root: /mnt/data/<user>/rsi     # ossfs, shared by dsw-4 and dsw-6
+  official: /root/rsi-train/data/official   # local copy of /mnt/data/datasets/RoboDojo/data/RoboDojo (488 GB);
+                                            # on ossfs the reader's per-episode validation alone takes ~25 min
   mix: {official: 0.5, generated: 0.5}  # share of each training batch
-  command: "bash XPolicyLab/policy/{policy}/train.sh RoboDojo {dataset} arx_x5 {action_type} 0 {gpus}"
+  recipe: {lr: 2.0e-5, batch_size_per_gpu: 16, grad_ckpt: true, warmup_ratio: 0.05, lr_min_ratio: 0.1,
+           normalization: M_0 normalization_stats.npy}
+  command: "python scripts/datagen/rsi_train.py train --run-root {data_root}/rsi-{name} --round {r} --init {M_prev}
+            --official {official} --steps {steps_per_round} --batch-size 16"
 
 eval_platform:
   host: 5090-2
