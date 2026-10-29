@@ -227,5 +227,21 @@
     "Rigid/red_bean/00000": {
         "en": ["bean", "red bean", "adzuki bean", "dark red adzuki bean", "glossy dark red adzuki bean with a white stripe along one side"],
         "zh": ["豆子", "红豆", "赤小豆", "深红色赤小豆", "侧面带一道白线的亮面深红色赤小豆"]
+    },
+    "Rigid/wave_curve_cup/00000": {
+        "en": ["cup", "drinking cup", "yellow drinking cup", "yellow grooved polypropylene drinking cup", "yellow tapered open polypropylene drinking cup with horizontal wave grooves"],
+        "zh": ["杯子", "饮水杯", "黄色饮水杯", "黄色波浪纹塑料饮水杯", "黄色圆口无把手锥形波浪纹塑料饮水杯"]
+    },
+    "Rigid/wave_curve_cup/00001": {
+        "en": ["cup", "drinking cup", "blue drinking cup", "blue grooved glazed ceramic drinking cup", "blue tapered open glazed ceramic drinking cup with horizontal wave grooves"],
+        "zh": ["杯子", "饮水杯", "蓝色饮水杯", "蓝色波浪纹陶瓷饮水杯", "蓝色圆口无把手锥形波浪纹陶瓷饮水杯"]
+    },
+    "Rigid/wave_curve_cup/00002": {
+        "en": ["cup", "drinking cup", "red drinking cup", "red grooved silicone drinking cup", "red tapered open silicone drinking cup with horizontal wave grooves"],
+        "zh": ["杯子", "饮水杯", "红色饮水杯", "红色波浪纹硅胶饮水杯", "红色圆口无把手锥形波浪纹硅胶饮水杯"]
+    },
+    "Rigid/wave_curve_cup/00003": {
+        "en": ["cup", "drinking cup", "silver drinking cup", "silver grooved brushed aluminium drinking cup", "silver tapered open brushed aluminium drinking cup with horizontal wave grooves"],
+        "zh": ["杯子", "饮水杯", "银色饮水杯", "银色波浪纹铝制饮水杯", "银色圆口无把手锥形波浪纹铝制饮水杯"]
     }
 }

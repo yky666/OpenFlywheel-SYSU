@@ -66,6 +66,7 @@ python scripts/objects/make_school_tableware.py   # 学校纸杯 paper_cup、纸
 python scripts/objects/make_airpods.py            # 耳机充电盒 airpods
 python scripts/objects/make_lounge_chair.py       # 吧台客区的扶手椅 lounge_chair（蓝、白）
 python scripts/objects/make_plastic_cups.py       # 量杯 measuring_cup、塑料马克杯 plastic_mug（含 5 个泛化变体）
+python scripts/objects/make_wave_curve_cup.py     # 波浪纹杯本体与3种颜色/材质变体；按登记生成
 python scripts/objects/make_plastic_bottle.py     # 带盖塑料瓶 plastic_bottle（Clutter/ 刚体，Articulation/ 能拧盖；标签要中文字体，见 bottle_label.py）
 
 # 5. 构建 G1-D 机器人（读 real2sim/robot/g1d_v4，写 Assets/Robots/g1d/）、红豆材质，
