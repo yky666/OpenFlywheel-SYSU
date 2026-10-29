@@ -1,0 +1,16 @@
+{
+  "index": 2,
+  "file": "original_20261024.jpg",
+  "sha256": "925069375e2dd4ac594b6d01f6cb5c5e2d8921dbb08b35de6350adf11556be79",
+  "bytes": 28837,
+  "size": [
+    632,
+    494
+  ],
+  "source_session": "rollout-2026-10-22T11-08-07-01a16194-84b2-7ab2-81ea-e75e562b2f57.jsonl",
+  "source_line": 6428,
+  "timestamp": "2026-10-24T04:10:26.503Z",
+  "asset_id": "Rigid/wooden_arch_block/00000",
+  "recovered_on": "2026-10-29",
+  "note": "用户2026-10-24会话input_image的原始附件字节；未重新编码或生成"
+}

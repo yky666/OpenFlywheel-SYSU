@@ -227,5 +227,9 @@
     "Rigid/red_bean/00000": {
         "en": ["bean", "red bean", "adzuki bean", "dark red adzuki bean", "glossy dark red adzuki bean with a white stripe along one side"],
         "zh": ["豆子", "红豆", "赤小豆", "深红色赤小豆", "侧面带一道白线的亮面深红色赤小豆"]
+    },
+    "Rigid/wooden_arch_block/00000": {
+        "en": ["block", "arch block", "wooden arch block", "light brown wooden arch block", "light brown rectangular wooden arch block with semicircular opening"],
+        "zh": ["积木", "拱形积木", "木质拱形积木", "浅棕色木纹拱形积木", "底部半圆洞的浅棕色矩形木纹拱形积木"]
     }
 }

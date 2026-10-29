@@ -20,6 +20,7 @@
 
 | 资产 | 真实对应物 | 生成脚本 | 尺寸 | 质量 | 摩擦 | 外观 | 共享库 |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| `Rigid/wooden_arch_block/00000` 木质拱形积木 | 杨开元实物与称量/尺寸确认 | `make_wooden_arch_block.py` | 实测60.10×29.72×30.04、冠厚9.58mm，网格同值 | 实测24.6g；惯量计算 | 默认，未知 | 照片木纹；背/右/底/内拱缺照片，外缘细节未验 | 新研究候选未装；共享旧60×30×40mm/25g模型保留；CPU夹持代理通过、GPU setter失败 |
 | `pitcher/00000–00002` 冷水壶 | Luminarc Quadro 1.1 L 同款，未确认有实物 | `scripts/objects/make_pitcher.py` | 估计：按产品规格高 24.5 cm、宽 8.9 cm | 未做：0.5 kg 是加载器上限 | 默认 | 估计：烟灰/琥珀/透明三色；00001、00002 是 00000 的颜色变体（`variant_of`） | 已装 |
 | `water_cup/00000` 搪瓷杯 | `scene3_pour_pack` 里的接水杯 | `make_water_cup.py` | 估计：取自 `scene_spec.json`（该文件写明物体尺寸是估计的），高 118 mm、口径 73 mm | 估计 0.165 kg | 默认 | 估计 | 已装 |
 | `plastic_cup/00000` 透明杯 | 真机片段 G1D-PourBeansPlus 里的一次性杯 | `make_water_cup.py --plastic` | 估计：对着视频里的夹爪目测，高 95 mm、口径 72 mm | 估计 30 g | 默认 | 估计 | 已装 |
