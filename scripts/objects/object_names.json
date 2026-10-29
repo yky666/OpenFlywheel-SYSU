@@ -227,5 +227,21 @@
     "Rigid/red_bean/00000": {
         "en": ["bean", "red bean", "adzuki bean", "dark red adzuki bean", "glossy dark red adzuki bean with a white stripe along one side"],
         "zh": ["豆子", "红豆", "赤小豆", "深红色赤小豆", "侧面带一道白线的亮面深红色赤小豆"]
+    },
+    "Rigid/nano_glue/00000": {
+        "en": [
+            "roll",
+            "nano glue roll",
+            "clear nano glue roll",
+            "clear hollow plastic nano glue roll",
+            "clear hollow plastic nano glue roll with blue and white inner printing"
+        ],
+        "zh": [
+            "胶卷",
+            "纳米胶卷",
+            "透明纳米胶卷",
+            "透明中空圆柱形塑料纳米胶卷",
+            "内壁带蓝白印字的透明中空圆柱形塑料纳米胶卷"
+        ]
     }
 }

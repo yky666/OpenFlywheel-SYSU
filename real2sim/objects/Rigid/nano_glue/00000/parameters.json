@@ -1,0 +1,28 @@
+{
+  "measured": {
+    "外径_mm": 72.5,
+    "内径_mm": 38.77,
+    "高度_mm": 29.85,
+    "mass_g": 91.8
+  },
+  "measured_source": "杨开元 physical registration, 2026-10-29 23:32:21",
+  "estimated_dimensions_mm": null,
+  "estimated_mass_g": null,
+  "unmeasured": {
+    "static_friction": null,
+    "dynamic_friction": null,
+    "paper_core_thickness_mm": null,
+    "layer_thickness_mm": null
+  },
+  "modelling_assumptions": [
+    "rigid annular cylinder requested by registration",
+    "uniform annulus inertia, not measured",
+    "paper backing surface only, no invented physical thickness",
+    "paper/print numerical offsets 0.01/0.02 mm, included in visible inner diameter",
+    "64 convex wedges, inner chord intrusion <0.024 mm",
+    "roughness/IOR/transmission visual fit, not material identification"
+  ],
+  "coordinate_frame": "metres, Z up; origin at entire visible bbox centre; measured height axial envelope",
+  "photos_use": "physical reference for shape and appearance; simulation screenshots are separate validation evidence",
+  "author": "Codex（用户委托；登记杨开元）"
+}

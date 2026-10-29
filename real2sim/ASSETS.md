@@ -94,3 +94,9 @@
 - 实物照片放 `real2sim/objects/<类型>/<类别>/<编号>/reference/`（数采平台物体页也能上传到这里），仿真渲染由 `check_object.py --image-dir real2sim/objects` 生成到同一 id 的 `preview/`（不入库）。
 - 装进或更新服务器共享资产库后改“共享库”一栏（流程见 README「改服务器共享资产库」）。
 - 核对共享库：`ssh 5090-2 'ls /data/robodojo-assets/Assets/Object/Real2Sim/Rigid/<类别>'`。
+
+## 2026-10-30 纳米胶实测研究候选
+
+| ID | 对应实物/脚本 | 尺寸/质量 | 摩擦 | 外观/共享库 |
+| --- | --- | --- | --- | --- |
+| `Rigid/nano_glue/00000` | 纳米胶；`make_nano_glue.py` | 实测72.50/38.77/29.85mm、91.8g，网格误差≤0.04mm | 未实测，项目默认 | 实拍印字+卷绕端面；缺完整内壁及底面照片，完整外观未通过；研究候选，未装 |
