@@ -286,7 +286,7 @@ def generate(plan_path, assets):
     profiles = {}
     for job in p["jobs"]:
         if job["profile"] not in profiles:
-            levels = {} if job["axis"] is None else {job["axis"]: job["level"]}
+            levels = job.get("levels") or ({} if job["axis"] is None else {job["axis"]: job["level"]})
             profile = rsi_profile.compose(subjects, levels, opts)
             if error := rsi_profile.check(profile, opts):
                 raise SystemExit(f"{job['profile']}: {error}")
