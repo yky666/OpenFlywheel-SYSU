@@ -309,6 +309,7 @@ def generate(plan_path, assets):
                 [
                     *("--task", task, "--seed", str(job["seed"]), "--count", str(job["episodes"])),
                     *("--assets", str(assets), "--profile", str(out / job["profile"]), "--split", p["split"]),
+                    *(["--sealed"] if p.get("role") == "sealed" else []),
                 ]
             )
         if env_cfg != "arx_x5":

@@ -106,7 +106,7 @@ SIMPLE_ROOM_SURFACES = {
 }
 WALL_TILE_M = 1.0  # one texture repeat per metre of wall (world-space projection, room_overrides.py)
 # layout seed folders per pool (rsi/AGENTS.md section 2); 9000-9999 are the referee's sealed probes
-SEED_RANGES = {"train": (1000, 4999), "exam": (5000, 8999)}
+SEED_RANGES = {"train": (1000, 4999), "exam": (5000, 8999), "sealed": (9000, 9999)}
 
 
 def load_yaml(path):
@@ -613,6 +613,7 @@ def main(argv=None):
     ap.add_argument("--profile", type=Path, help="default real2sim/benchmark_tasks/<task>/randomization.json")
     ap.add_argument("--split", choices=("train", "val"), default="train")
     ap.add_argument("--redraw", default="", help="comma-separated ids of this task's layouts in --seed to draw again")
+    ap.add_argument("--sealed", action="store_true", help="the referee's sealed probe: exam pool, val, seeds 9000-9999")
     args = ap.parse_args(argv)
     if args.seed == 0:
         ap.error("seed 0 is the benchmark's eval set")
@@ -621,7 +622,9 @@ def main(argv=None):
     pool = profile.get("pool", "train")
     if error := rsi_profile.check(profile, rsi_profile.options(args.assets, pool)):
         raise SystemExit(f"{path}: {error}")
-    low, high = SEED_RANGES[pool]
+    if args.sealed and (pool != "exam" or args.split != "val"):
+        ap.error("a sealed probe is drawn from the exam pool into the val split")
+    low, high = SEED_RANGES["sealed" if args.sealed else pool]
     if not low <= args.seed <= high:
         ap.error(f"a {pool} profile writes seeds {low}-{high} (rsi/AGENTS.md, section 2)")
     allowed = rsi_assets.allowed(rsi_assets.load(), pool)
