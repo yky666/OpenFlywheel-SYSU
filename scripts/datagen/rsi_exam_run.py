@@ -177,6 +177,7 @@ def main(argv=None):
     ap.add_argument("--lanes", help="policy_gpu:env_gpu,... one lane each")
     ap.add_argument("--ops", required=True)
     ap.add_argument("--policy-env", default="/root/miniconda3/envs/openwam-bench")
+    ap.add_argument("--ckpt", default=POLICY["ckpt"], help="model dir name under XPolicyLab/policy/OpenWAM/checkpoints")
     ap.add_argument("--assets", default=str(ROOT / "Assets"))
     ap.add_argument("--env1", default="", help="comma-separated tasks run with one parallel env")
     ap.add_argument("--stall-min", type=float, default=30)
@@ -185,6 +186,7 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--regate", help="a previous run's g2.json: judge G2 again from its results, run nothing")
     a = ap.parse_args(argv)
+    POLICY["ckpt"] = a.ckpt
 
     if a.regate:
         report = json.loads(Path(a.regate).read_text())
