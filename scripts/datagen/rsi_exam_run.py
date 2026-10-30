@@ -9,6 +9,12 @@ run id, which resumes it; at most --retries reruns. Every dispatch, stall and re
 --env1 (cloth diverges with ten) and jobs flagged stage_wide_light run with one parallel env, through <env cfg>_env1
 copies of their env configs.
 G2 at the end: every job exited 0 and its _result.json has eval_time == the planned episodes.
+
+A lane host:policy_gpu:env_gpu runs on another host that mirrors this checkout at the same path (code, Assets,
+env_cfg, XPolicyLab with the checkpoints, policy env). The tasks planned on that host's lanes go to one runner there
+(over ssh, --tasks, its ops lines streamed into --ops tagged with the host); when it ends, its result dirs and job logs
+are copied back into this checkout's eval_result/ and logs/, and G2 judges every job here. --tasks alone is the split
+mode: one runner per host by hand, then the same rsync back.
 """
 
 import argparse
@@ -30,22 +36,121 @@ _ops_lock = threading.Lock()
 
 
 def log_op(path, **row):
+    write_op(path, {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), **row})
+
+
+def write_op(path, row):
     with _ops_lock, open(path, "a") as f:
-        f.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), **row}) + "\n")
+        f.write(json.dumps(row) + "\n")
+        f.flush()
+
+
+def parse_lanes(spec):
+    """'0:4,5090-6:0:1' -> [(None, 0, 4), ('5090-6', 0, 1)]: host None is this host."""
+    lanes = []
+    for s in spec.split(","):
+        *host, p, e = s.split(":")
+        lanes.append((host[0] if host else None, int(p), int(e)))
+    return lanes
+
+
+def lane_name(lane):
+    return ":".join(str(x) for x in lane if x is not None)
+
+
+def remote_cmd(host, lanes, run_id, a):
+    """ssh command running this script on host for its lanes and its manifest; ops lines go to its stdout."""
+    logs = f"logs/{run_id}"
+    args = [
+        "python", "scripts/datagen/rsi_exam_run.py", "--manifest", f"{logs}/manifest_{host}.json", "--run-id", run_id,
+        "--lanes", ",".join(f"{p}:{e}" for _, p, e in lanes), "--ops", "/dev/stdout",
+        "--policy-env", a.policy_env, "--ckpt", a.ckpt, "--env1", a.env1, "--stall-min", str(a.stall_min),
+        "--retries", str(a.retries), "--base-port", str(a.base_port), "--out", f"{logs}/g2_{host}.json",
+    ]  # fmt: skip
+    script = f"cd {ROOT} && {a.remote_setup} && export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y && " + " ".join(
+        f"'{x}'" for x in args
+    )
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=60", host, script]
+
+
+def pull_cmds(host, run_id):
+    """rsync commands copying host's result dirs and job logs of run_id into this checkout."""
+    res = ROOT / "eval_result" / "RoboDojo"
+    return [
+        [
+            "rsync",
+            "-a",
+            "-m",
+            "--include=*/",
+            f"--include=**/{run_id}_*/**",
+            "--exclude=*",
+            f"{host}:{res}/",
+            f"{res}/",
+        ],
+        ["rsync", "-a", f"{host}:{ROOT}/logs/{run_id}/", f"{ROOT}/logs/{run_id}/"],
+    ]
+
+
+def run_remote(host, lanes, mine, a, logs, results):
+    (logs / f"manifest_{host}.json").write_text(json.dumps({"jobs": mine}, indent=1) + "\n")
+    lost = [{"job": f"{j['task']}:{j['seed']}", "rc": "remote_failed", "planned": j["episodes"]} for j in mine]
+    remote_logs = f"{ROOT}/logs/{a.run_id}"
+    stage = [
+        ["ssh", "-o", "BatchMode=yes", host, f"mkdir -p {remote_logs}"],
+        ["rsync", "-a", str(logs / f"manifest_{host}.json"), f"{host}:{remote_logs}/"],
+    ]
+    if not all(subprocess.run(c, stdin=subprocess.DEVNULL).returncode == 0 for c in stage):
+        log_op(a.ops, job=a.run_id, action="remote_failed", host=host, stage="manifest")
+        results.extend(lost)
+        return
+    with open(logs / f"remote_{host}.log", "a") as err:
+        proc = subprocess.Popen(
+            remote_cmd(host, lanes, a.run_id, a), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err,
+            text=True,
+        )  # fmt: skip
+        for line in proc.stdout:
+            try:
+                row = json.loads(line)
+            except ValueError:
+                err.write(line)
+                continue
+            write_op(a.ops, {**row, "host": host})
+        proc.wait()
+    pulled = all(subprocess.run(c, stdin=subprocess.DEVNULL).returncode == 0 for c in pull_cmds(host, a.run_id))
+    report = logs / f"g2_{host}.json"
+    if not pulled or not report.exists():
+        log_op(a.ops, job=a.run_id, action="remote_failed", host=host, rc=proc.returncode, pulled=pulled)
+        results.extend(lost)
+        return
+    results.extend(r for r in json.loads(report.read_text())["results"] if "planned" in r)
+
+
+def job_cost(job, env1):
+    """One Isaac start + one batch per job; single-env jobs one batch per episode."""
+    return 1 + (job["episodes"] if job["task"] in env1 or job.get("stage_wide_light") else 1)
 
 
 def assign(jobs, lanes, env1):
-    """{lane: [task, ...]}, greedy on cost: one Isaac start + one batch per job, env1 tasks one batch per episode."""
-    cost = defaultdict(float)
+    """{lane: {task: [job, ...]}}, greedy on cost. Tasks are cut into chunks of about half a lane's share (each one
+    more policy server start) so that one long task (fold_clothes on one env) does not bound the whole exam."""
+    by_task = defaultdict(list)
     for j in jobs:
-        cost[j["task"]] += 1 + (j["episodes"] if j["task"] in env1 else 1)
+        by_task[j["task"]].append(j)
+    limit = sum(job_cost(j, env1) for j in jobs) / len(lanes) / 2
+    chunks = []
+    for task, tj in by_task.items():
+        n = max(1, min(len(tj), round(sum(job_cost(j, env1) for j in tj) / limit)))
+        parts = [[] for _ in range(n)]
+        for j in sorted(tj, key=lambda j: job_cost(j, env1), reverse=True):
+            min(parts, key=lambda p: sum(job_cost(x, env1) for x in p)).append(j)
+        chunks += [(task, p, 1 + sum(job_cost(j, env1) for j in p)) for p in parts]
     load = {lane: 0.0 for lane in lanes}
-    out = {lane: [] for lane in lanes}
-    for task in sorted(cost, key=cost.get, reverse=True):
+    out = {lane: defaultdict(list) for lane in lanes}
+    for task, part, cost in sorted(chunks, key=lambda c: c[2], reverse=True):
         lane = min(load, key=load.get)
-        out[lane].append(task)
-        load[lane] += cost[task]
-    return out
+        out[lane][task] += part
+        load[lane] += cost
+    return {lane: dict(plan) for lane, plan in out.items()}
 
 
 def make_env1(env_cfg, assets):
@@ -125,23 +230,24 @@ def run_job(job, lane, port, a, logs):
     return {"job": rid, "rc": proc.returncode, "dir": str(rdir or ""), "attempts": attempt + 1}
 
 
-def run_lane(lane, port, tasks, jobs, a, logs, results):
-    for task in tasks:
+def run_lane(lane, port, plan, a, logs, results):
+    for task, jobs in plan.items():
+        log = open(logs / f"server_{task}_{lane[0]}_{lane[1]}.log", "w")
         server = subprocess.Popen(
             [
                 "bash", "scripts/robodojo.sh", "server", "--policy-dir", POLICY["dir"], "--task", task,
                 "--ckpt", POLICY["ckpt"], "--policy-env", a.policy_env, "--action-type", POLICY["action"],
                 "--policy-gpu", str(lane[0]), "--policy-port", str(port), "--bind-host", "127.0.0.1",
             ],
-            cwd=ROOT, stdout=open(logs / f"server_{task}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True,
+            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
         )  # fmt: skip
         log_op(a.ops, job=f"server_{task}", action="dispatch", lane=list(lane), port=port)
         if not wait_port(port, 900):
             log_op(a.ops, job=f"server_{task}", action="server_timeout")
             kill_group(server)
-            results.extend({"job": f"{task}:{j['seed']}", "rc": "no_server"} for j in jobs if j["task"] == task)
+            results.extend({"job": f"{task}:{j['seed']}", "rc": "no_server", "planned": j["episodes"]} for j in jobs)
             continue
-        for job in (j for j in jobs if j["task"] == task):
+        for job in jobs:
             results.append({**run_job(job, lane, port, a, logs), "planned": job["episodes"]})
         kill_group(server)
         log_op(a.ops, job=f"server_{task}", action="stopped")
@@ -175,7 +281,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest")
     ap.add_argument("--run-id")
-    ap.add_argument("--lanes", help="policy_gpu:env_gpu,... one lane each")
+    ap.add_argument("--lanes", help="[host:]policy_gpu:env_gpu,... one lane each; host = an ssh name of a mirror")
+    ap.add_argument("--tasks", default="", help="comma-separated: run only these tasks of the manifest (split mode)")
+    ap.add_argument(
+        "--remote-setup",
+        default="source /root/miniconda3/bin/activate /root/miniconda3/envs/RoboDojo",
+        help="shell run on a remote host before its runner (activates its sim env)",
+    )
     ap.add_argument("--ops", required=True)
     ap.add_argument("--policy-env", default="/root/miniconda3/envs/openwam-bench")
     ap.add_argument("--ckpt", default=POLICY["ckpt"], help="model dir name under XPolicyLab/policy/OpenWAM/checkpoints")
@@ -196,22 +308,36 @@ def main(argv=None):
         return finish(a, report["run_id"], results, bad)
 
     jobs = json.loads(Path(a.manifest).read_text())["jobs"]
+    if a.tasks:
+        jobs = [j for j in jobs if j["task"] in a.tasks.split(",")]
     env1 = set(filter(None, a.env1.split(",")))
+    lanes = parse_lanes(a.lanes)
     for j in jobs:
         single = j["task"] in env1 or j.get("stage_wide_light")  # a Distant light reaches every env of the stage
         j["run_env_cfg"] = make_env1(j["env_cfg"], a.assets) if single else j["env_cfg"]
-    lanes = [tuple(int(x) for x in s.split(":")) for s in a.lanes.split(",")]
     plan = assign(jobs, lanes, env1)
     logs = ROOT / "logs" / a.run_id
     logs.mkdir(parents=True, exist_ok=True)
     Path(a.ops).parent.mkdir(parents=True, exist_ok=True)
-    log_op(a.ops, job=a.run_id, action="start", plan={f"{p}:{e}": t for (p, e), t in plan.items()})
+    log_op(
+        a.ops,
+        job=a.run_id,
+        action="start",
+        plan={lane_name(lane): {t: len(tj) for t, tj in p.items()} for lane, p in plan.items()},
+    )
 
     results = []
-    threads = [
-        threading.Thread(target=run_lane, args=(lane, a.base_port + i, plan[lane], jobs, a, logs, results))
-        for i, lane in enumerate(lanes)
-    ]
+    remote = defaultdict(list)
+    threads = []
+    for i, lane in enumerate(lanes):
+        if lane[0] is None:
+            args = (lane[1:], a.base_port + i, plan[lane], a, logs, results)
+            threads.append(threading.Thread(target=run_lane, args=args))
+        else:
+            remote[lane[0]].append(lane)
+    for host, host_lanes in remote.items():
+        mine = [j for lane in host_lanes for tj in plan[lane].values() for j in tj]
+        threads.append(threading.Thread(target=run_remote, args=(host, host_lanes, mine, a, logs, results)))
     for t in threads:
         t.start()
     for t in threads:
