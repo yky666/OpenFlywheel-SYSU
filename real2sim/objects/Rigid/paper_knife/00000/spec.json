@@ -16,16 +16,16 @@
     "rt_color": true,
     "color": true
   },
-  "updated_by": "用户对话补测厚度17.14mm；Codex记录",
-  "updated_at": "2026-10-30 00:12:28",
+  "updated_by": "刘小凡",
+  "updated_at": "2026-10-30 09:37:20",
   "reference_source": "实物照片",
   "dimension_policy": "measured",
   "mass_policy": "measured",
   "physics_requirements": "刚体；夹持",
   "modeling_confirmation": {
     "version": "real-object-v3",
-    "revision": "e249245a730f5980ca6d5b91285c3dad45f476e8a4ded6581e561aa9bbf0fdd4",
-    "by": "用户对话补测厚度17.14mm；Codex记录",
-    "at": 1793290348.2640266
+    "revision": "62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc",
+    "by": "刘小凡",
+    "at": 1793324240.1650083
   }
 }

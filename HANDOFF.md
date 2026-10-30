@@ -40,6 +40,11 @@
 
 ## 最近任务
 
+### 裁纸刀当前登记复核（2026-10-30，liuxiaofan/objects-paper-knife-refresh）
+
+- 独立目录 `/data/robodojo-runs/paper-knife-20261030-review`，从origin/main开始；当前确认版本 `62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc`，登记人刘小凡。数据库重算、四张原图哈希一致，尺寸/质量/泛化要求不变。更新生成器来源与版本，按当前登记重新生成、复核；历史失败及代理测试记录保留。
+- 本次重新生成后名称apply/check通过；标准落地四件OK；validation01原生工厂、通道、阻挡、夹持代理及复位通过；仓库检查91 passed、1 skipped、82 subtests passed。仍缺背/底照片及机器人场景抓取证据，保持研究资产、未装共享库。结果见资产REPORT.md和delivery_report.json。
+
 ### 裁纸刀本体和三个颜色变体（2026-10-30，codex/objects-paper-knife-00000）
 
 - 隔离目录 `/data/robodojo-runs/paper-knife-20261029`，worktree基于origin/main；生成器 `make_paper_knife.py`，原生工厂接触验证 `check_paper_knife.py`。输入、四张原图、照片派生贴图、独立名称条目及REPORT/delivery_report已归档。

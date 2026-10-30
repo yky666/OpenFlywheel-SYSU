@@ -1,7 +1,7 @@
 {
   "asset_id": "Rigid/paper_knife/00000",
   "status": "research_asset_pending_review",
-  "registration_revision": "e249245a730f5980ca6d5b91285c3dad45f476e8a4ded6581e561aa9bbf0fdd4",
+  "registration_revision": "62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc",
   "measured_dimensions_mm": {
     "长度": 152.88,
     "最大宽度": 39.44,
@@ -302,20 +302,20 @@
       "resettled_z_m": 0.008606662973761559
     },
     "asset_file_sha256": {
-      "00000/object.usdz": "7631ee56711970bb465036c893dd347be52259893b1385327166d3b2c8e6770c",
-      "00000/metadata.json": "4ee2e9537e5c2468391d53cae877416cf31946aadb0ccf6150886bd5736fabb4",
+      "00000/object.usdz": "363fa39596b0f42fa00fdeb9bfa1d32bc55718c1ae789c0becf365b238f7b2e3",
+      "00000/metadata.json": "a6dbb45ab2a0ecd2414d810e2ffaf579083cf4ab7c42d5568ab1533f24df17cc",
       "00000/description.json": "aaa0f88729a00354ae811a5d3a0818313154186fa9a6ae04a78ab824d56bfd52",
       "00000/runtime_config.json": "972cd987330b53f11e1e8882ea5a2fa30cdf98ddb505145f991e17aeed9fa18f",
-      "00001/object.usdz": "634bd07d938b8ac48ea654a94b75a67de110e145fb3d795343b9e2322750d70e",
-      "00001/metadata.json": "5966850ea68a3515b9706da6651672406f8b118a1bd14a8d12619cd4a322592e",
+      "00001/object.usdz": "8fa1d3eee59028a9818564db9b0a1479f08cd29eadc539781ed285dba0e648e7",
+      "00001/metadata.json": "8d122dd3e3e5e6af3fd2652b27c7c1720be5991b666666098a34d15631523961",
       "00001/description.json": "4dd7e3829c271458bc9d7ec5add36b053a927cee639931ec83340d5966d579da",
       "00001/runtime_config.json": "972cd987330b53f11e1e8882ea5a2fa30cdf98ddb505145f991e17aeed9fa18f",
-      "00002/object.usdz": "7f86affab6cb926ad0d486bd8f44d6b1210161797793cf7ce153f324843cdfbf",
-      "00002/metadata.json": "009d5fb6326b8f3f94cba9fb95f69a67812175603dec85589bb47b78e50f21ed",
+      "00002/object.usdz": "4e7937bfa47e7e36c08fb07e3567f3cc316001e61b59a32e5e498c92fce81acd",
+      "00002/metadata.json": "a10f9ba4d22006185a56e09c02545e8a7b252ed069f7e95f4ea72b55eefe119d",
       "00002/description.json": "f4ae6aa74c0ff709beb116d9a509f3423fd27ffdc17d30844e2df1bc55e0276f",
       "00002/runtime_config.json": "972cd987330b53f11e1e8882ea5a2fa30cdf98ddb505145f991e17aeed9fa18f",
-      "00003/object.usdz": "32e391a38bfad27d319fe898500566fd64735ab3c9a4ca4de0eb95be58c6950b",
-      "00003/metadata.json": "b03b753b2cfdaf0809cc2921c932591eb60a51c1b082d09be47261cd2af38ea9",
+      "00003/object.usdz": "03a3baf26ceec28ba9f056aa8c3d7b9222ba358b7c26004ed3396a1cda59c03d",
+      "00003/metadata.json": "4c8dc6130c6b812dc8a6ea2e5e214d3221f87e23a24a01c2f222feef0bbb1552",
       "00003/description.json": "42c07777846f27ae6ec72836fb916e44731f9a26fdb15ab7bbfd531eeec1208f",
       "00003/runtime_config.json": "972cd987330b53f11e1e8882ea5a2fa30cdf98ddb505145f991e17aeed9fa18f"
     },
@@ -410,5 +410,10 @@
     "reset": true,
     "names": true,
     "repository": "91 passed, 1 skipped, 82 subtests passed; scripts/check.sh exit 0"
-  }
+  },
+  "review_date": "2026-10-30",
+  "confirmed_by": "刘小凡",
+  "modeled_by": "Codex",
+  "review_run": "/data/robodojo-runs/paper-knife-20261030-review",
+  "physical_inputs_unchanged": true
 }
