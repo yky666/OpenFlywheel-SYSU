@@ -19,9 +19,11 @@ whole stage: the engine takes it from the first parallel env's layout.
 
     python scripts/datagen/x5_layouts.py --task stack_bowls_random --seed 900 --count 100 --assets Assets
     python scripts/datagen/x5_layouts.py --task hang_mugs --seed 950 --count 30 --split val
+    python scripts/datagen/x5_layouts.py --task hang_mugs --seed 950 --count 30 --split val --redraw 4,17
 Writes <assets>/Eval_Layout/RoboDojo/<env cfg>/<seed>/ with split.json (train layouts are refused by the eval client
-without --allow_train_layouts) and report.json; with camera jitter also env_cfg/arx_x5_rsi_<task>.yml and
-env_cfg/camera/rsi_<task>.yml (both git-ignored).
+without --allow_train_layouts) and report.json; with camera jitter also env_cfg/arx_x5_rsi_<task>_cam<deg>.yml and
+env_cfg/camera/rsi_<task>_cam<deg>.yml (both git-ignored). --redraw replaces layouts of an existing folder (unstable in
+a hold-pose run) with fresh draws of the same profile; the report keeps which.
 """
 
 import argparse
@@ -46,6 +48,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "datagen")]
 import rsi_assets  # noqa: E402
 import rsi_profile  # noqa: E402
 
+from env.global_configs import object_dir  # noqa: E402
 from utils.cluttered_generator import ClutteredGenerator  # noqa: E402
 
 CONFIG_DIR = ROOT / "task" / "RoboDojo" / "config"
@@ -103,7 +106,7 @@ SIMPLE_ROOM_SURFACES = {
 }
 WALL_TILE_M = 1.0  # one texture repeat per metre of wall (world-space projection, room_overrides.py)
 # layout seed folders per pool (rsi/AGENTS.md section 2); 9000-9999 are the referee's sealed probes
-SEED_RANGES = {"train": (1000, 4999), "exam": (5000, 8999)}
+SEED_RANGES = {"train": (1000, 4999), "exam": (5000, 8999), "sealed": (9000, 9999)}
 
 
 def load_yaml(path):
@@ -147,7 +150,7 @@ class Assets:
     def meta(self, section, category, index, clutter=False):
         key = ("Clutter" if clutter else section, category, index)
         if key not in self.cache:
-            path = self.root / "Object" / "RoboDojo" / key[0] / category / f"{index:05d}" / "metadata.json"
+            path = Path(object_dir(f"{key[0]}/{category}/{index:05d}", self.root)) / "metadata.json"
             self.cache[key] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
         return self.cache[key]
 
@@ -208,6 +211,10 @@ def parent_label(entry):
     return None if plane in ("Table", "Ground") else plane.split("/")[0]
 
 
+def on_table(entry):
+    return str(entry.get("relative_plane") or "Table") == "Table"
+
+
 class Generator:
     def __init__(self, task, profile, assets, templates, tiers=None):
         self.task, self.profile, self.assets = task, profile, Assets(assets)
@@ -217,6 +224,12 @@ class Generator:
         self.labels = pools(self.base_config)[0]
         self.holdout = held_out(self.base_config, self.variant_config)
         self.templates = templates
+        self.rest = {}  # (section, category, index) -> (orientation, z, scale) an official layout rests it at
+        for _, template in templates:
+            for section, category, e in entries(template):
+                if on_table(e):
+                    key = (section, category, e["category_idx"])
+                    self.rest.setdefault(key, (list(e["default_ori"]), e["default_pos"][2], e.get("scale")))
         self.prohibited = [
             area for config in (self.base_config, self.variant_config) for area in config.get("ProhibitedArea") or []
         ]
@@ -295,10 +308,15 @@ class Generator:
             old_meta, new_meta = self.assets.meta(section, category, old), self.assets.meta(section, category, new)
             if not (old_meta and new_meta):
                 continue
-            shift = bottom(old_meta, entry.get("scale"), entry["default_ori"])
-            shift -= bottom(new_meta, entry.get("scale"), entry["default_ori"])
+            rest = self.rest.get((section, category, new))
+            if on_table(entry) and rest and rest[2] == entry.get("scale"):
+                # a bounding box is no contact model: a headset on its side rests 2-6 cm above its box bottom, and
+                # each instance at its own tilt
+                entry["default_ori"], entry["default_pos"][2] = list(rest[0]), rest[1]
+            else:
+                shift = bottom(old_meta, entry.get("scale"), entry["default_ori"])
+                entry["default_pos"][2] += shift - bottom(new_meta, entry.get("scale"), entry["default_ori"])
             entry["category_idx"] = new
-            entry["default_pos"][2] += shift
             entry["physics"] = {**entry.get("physics", {}), **(new_meta.get("physics") or {})}
             swapped.append(f"{category} {old}->{new}")
         return swapped
@@ -550,15 +568,23 @@ class Generator:
                 record["lights"].append({"type": kind, "pos": pos, "intensity": intensity})
 
 
+def env_cfg_name(task, camera=None):
+    """Env config a task's layouts live under: arx_x5, or the generated one of a head-camera jitter angle."""
+    return f"arx_x5_rsi_{task}_cam{camera['ori_deg']:g}" if camera else "arx_x5"
+
+
 def camera_configs(task, camera):
     """Write the env config and camera config that jitter the head camera; returns the env config name."""
-    name = f"arx_x5_rsi_{task}"
+    name = env_cfg_name(task, camera)
     cam = yaml.safe_load((ROOT / "env_cfg" / "camera" / "camera_config.yml").read_text(encoding="utf-8"))
     o = camera["ori_deg"]
     cam["random"] = {"cam_head": {"enabled": True, "ori": {"min": [-o] * 3, "max": [o] * 3}}}
-    (ROOT / "env_cfg" / "camera" / f"rsi_{task}.yml").write_text(yaml.safe_dump(cam, sort_keys=False), encoding="utf-8")
+    camera_name = name.removeprefix("arx_x5_")
+    (ROOT / "env_cfg" / "camera" / f"{camera_name}.yml").write_text(
+        yaml.safe_dump(cam, sort_keys=False), encoding="utf-8"
+    )
     env = yaml.safe_load((ROOT / "env_cfg" / "arx_x5.yml").read_text(encoding="utf-8"))
-    env["config_name"], env["config"]["camera"] = name, f"rsi_{task}"
+    env["config_name"], env["config"]["camera"] = name, camera_name
     (ROOT / "env_cfg" / f"{name}.yml").write_text(yaml.safe_dump(env, sort_keys=False), encoding="utf-8")
     return name
 
@@ -586,6 +612,8 @@ def main(argv=None):
     ap.add_argument("--assets", type=Path, default=ROOT / "Assets")
     ap.add_argument("--profile", type=Path, help="default real2sim/benchmark_tasks/<task>/randomization.json")
     ap.add_argument("--split", choices=("train", "val"), default="train")
+    ap.add_argument("--redraw", default="", help="comma-separated ids of this task's layouts in --seed to draw again")
+    ap.add_argument("--sealed", action="store_true", help="the referee's sealed probe: exam pool, val, seeds 9000-9999")
     args = ap.parse_args(argv)
     if args.seed == 0:
         ap.error("seed 0 is the benchmark's eval set")
@@ -594,13 +622,17 @@ def main(argv=None):
     pool = profile.get("pool", "train")
     if error := rsi_profile.check(profile, rsi_profile.options(args.assets, pool)):
         raise SystemExit(f"{path}: {error}")
-    low, high = SEED_RANGES[pool]
+    if args.sealed and (pool != "exam" or args.split != "val"):
+        ap.error("a sealed probe is drawn from the exam pool into the val split")
+    low, high = SEED_RANGES["sealed" if args.sealed else pool]
     if not low <= args.seed <= high:
         ap.error(f"a {pool} profile writes seeds {low}-{high} (rsi/AGENTS.md, section 2)")
     allowed = rsi_assets.allowed(rsi_assets.load(), pool)
     gen = Generator(args.task, profile, args.assets, templates_of(args.assets, args.task))
     env_cfg = camera_configs(args.task, profile["camera"]) if profile.get("camera") else "arx_x5"
     out = args.assets / "Eval_Layout" / "RoboDojo" / env_cfg / str(args.seed)
+    if args.redraw:
+        return redraw(gen, out, args, profile, allowed, [int(i) for i in args.redraw.split(",")])
     if any(out.glob(f"{args.task}_*.json")):
         raise SystemExit(f"{out} already has {args.task} layouts")
     split_path = out / "split.json"
@@ -619,7 +651,7 @@ def main(argv=None):
             raise SystemExit(f"layout {draw - 1} uses reserved or other-pool assets: {', '.join(banned)}")
         name = f"{args.task}_{len(records)}.json"
         (out / name).write_text(json.dumps(layout, ensure_ascii=False), encoding="utf-8")
-        records[name] = record
+        records[name] = record | {"draw": draw - 1}
     if len(records) < args.count:
         print(f"only {len(records)} of {args.count} layouts: the rest kept a template pose in every try")
     digest = hashlib.sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()[:12]
@@ -634,11 +666,40 @@ def main(argv=None):
         "profile": profile,
         "count": len(records),
         "dropped": dropped,
+        "draws": draw,
         "layouts_with_kept_yaw": kept_yaw,
         "layouts": records,
     }
     (out / f"report_{args.task}.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{len(records)} layouts -> {out} (env cfg {env_cfg}); dropped {dropped}; {kept_yaw} kept some yaw")
+
+
+def redraw(gen, out, args, profile, allowed, ids):
+    """Replace layouts <task>_<id> of `out` with draws after the last one its report used."""
+    path = out / f"report_{args.task}.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if report["profile"] != profile:
+        raise SystemExit(f"{path}: the folder was drawn with another profile")
+    draw = report.get("draws", 3 * report["count"])
+    for i in ids:
+        name = f"{args.task}_{i}.json"
+        if name not in report["layouts"]:
+            raise SystemExit(f"{out} has no {name}")
+        for draw in range(draw, draw + 50):
+            layout, record = gen.layout(draw, args.seed)
+            if not record["kept_pose"]:
+                break
+        else:
+            raise SystemExit(f"{name}: 50 draws all kept a template pose")
+        if banned := sorted(rsi_assets.layout_assets(layout)[0] - allowed):
+            raise SystemExit(f"draw {draw} uses reserved or other-pool assets: {', '.join(banned)}")
+        (out / name).write_text(json.dumps(layout, ensure_ascii=False), encoding="utf-8")
+        report["layouts"][name] = record | {"draw": draw}
+        report.setdefault("redrawn", {}).setdefault(name, []).append(draw)
+        draw += 1
+    report["draws"] = draw
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"redrew {len(ids)} layouts of {args.task} in {out}")
 
 
 if __name__ == "__main__":

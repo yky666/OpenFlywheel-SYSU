@@ -57,14 +57,16 @@ conda activate RoboDojo
 bash scripts/init_assets.sh
 python utils/update_embodiment_config_path.py
 
-# 4. 生成自建物体（写入 Assets/Object/RoboDojo/Rigid/），然后刷新 uuid_map.json
+# 4. 生成自建物体，写入 Real2Sim 物体库 Assets/Object/Real2Sim/（官方物体在 Assets/Object/RoboDojo/；加载器先找 Real2Sim，
+#    再找 RoboDojo，env/global_configs.py 的 object_dir）。不要对 Real2Sim 跑官方库的 Rigid/format.py：它会重排编号
 python scripts/objects/make_pitcher.py            # 冷水壶 pitcher
 python scripts/objects/make_water_cup.py          # 水杯 water_cup
 python scripts/objects/make_water_cup.py --plastic   # 塑料杯 plastic_cup
 python scripts/objects/make_school_tableware.py   # 学校纸杯 paper_cup、纸盘 paper_plate
 python scripts/objects/make_airpods.py            # 耳机充电盒 airpods
 python scripts/objects/make_lounge_chair.py       # 吧台客区的扶手椅 lounge_chair（蓝、白）
-python Assets/Object/RoboDojo/Rigid/format.py
+python scripts/objects/make_plastic_cups.py       # 量杯 measuring_cup、塑料马克杯 plastic_mug（含 5 个泛化变体）
+python scripts/objects/make_plastic_bottle.py     # 带盖塑料瓶 plastic_bottle（Clutter/ 刚体，Articulation/ 能拧盖；标签要中文字体，见 bottle_label.py）
 
 # 5. 构建 G1-D 机器人（读 real2sim/robot/g1d_v4，写 Assets/Robots/g1d/）、红豆材质，
 #    安装 4 个场景到 Assets/Room/real_scene{1,2,3,4}/，并为每个场景生成 G1-D 任务的评测布局。
@@ -84,7 +86,7 @@ python scripts/g1d/build_asset.py
 | `g1d_school` | `real_scene4` 学校实验室绿幕桌 | 0.763 m | 根节点 y=-0.79、左偏 1.63°，升降柱 0（桌面相对躯干的高差按拟合值保留） |
 | `g1d_shenzhen_lab` | `real_scene5` 深圳实验室办公桌（卷尺实测） | 0.75 m | 根节点 y=-0.73（站位未实测），升降柱各 0.035 |
 | `g1d_mobile` | `real_scene1` 办公室升降桌（移动版） | 0.68 m | 起点同 `g1d`，底盘可移动 |
-| `g1d_counter_mobile` | `real_scene2` 吧台 + 左侧客区（移动版） | 0.833 m（客区圆桌 0.75 m） | 起点同 `g1d_counter`，底盘可移动；任务 `g1d_deliver_cup_to_lounge`：从吧台拿杯子送到客区圆桌，椅子是可推动的刚体 |
+| `g1d_counter_mobile` | `real_scene2` 吧台 + 左侧客区（移动版） | 0.833 m（客区圆桌 0.75 m） | 根节点 y=-0.853（底盘碰到地柜，比 `g1d_counter` 靠后 5.3 cm），底盘可移动；任务 `g1d_deliver_cup_to_lounge`：从吧台拿杯子送到客区圆桌，椅子是可推动的刚体；`g1d_pour_water_deliver_to_lounge`：在吧台用冷水壶往杯里倒水，再把杯子端到客区圆桌 |
 
 布局写在 `Assets/Eval_Layout/RoboDojo/<配置>/`，评测结果也按配置分目录。
 
@@ -111,7 +113,7 @@ bash scripts/robodojo.sh eval \
 **资产物理检验**：
 
 ```bash
-PYTHONPATH=. python scripts/objects/check_object.py Assets/Object/RoboDojo/Rigid/pitcher/00000 --image pitcher_check.png
+PYTHONPATH=. python scripts/objects/check_object.py Assets/Object/Real2Sim/Rigid/pitcher/00000 --image pitcher_check.png
 PYTHONPATH=. python scripts/objects/check_pitcher_fluid.py --device cpu --out output/pitcher/fluid   # 加 --red-beans 测红豆
 ```
 
@@ -147,16 +149,16 @@ python3 src/real2sim_platform/server.py --host 0.0.0.0 \
 | :-- | :-- | :-- |
 | 场景重建 | 照片、拟合、构建、离线检查 | 卷尺实测（< 1 cm）、头部相机叠图（< 5 px，≥ 3 视角）、灯光、Isaac 渲染、入共享库 |
 | 物体资产 | 用于哪些任务和标签、生成脚本、仿真尺寸/质量/摩擦、metadata 里按名称的模型尺寸、实拍照片与仿真渲染对照 | 登记实物（材质、质量、尺寸文本「名称 数值」、外观与建模要求、照片），生成给 coding agent 的建模任务；尺寸核对（误差 < 2 mm 或 2%、≤ 5 g）、5 项物理检验、7:3 划分 |
-| 任务采集 | 布局数、回合数、`scripted_demo` 专家成功率（≥ 80%） | 合格回合目标（默认 500）、L0–L4 分级评测集进度、负责人 |
+| 任务采集 | 布局数、回合数、`scripted_demo` 专家成功率（≥ 80%） | 合格回合目标（默认 500）、G0–G3 分级评测集进度、负责人 |
 | 数据质检 | 结果写入、三路相机齐全、视频标签与结果一致 | 通过/拒绝（快捷键 J/K/P/R/U）、问题标签、真机对照结果；导出质检通过清单 |
 | 总览 | 各环节完成度、资产泛化目标、拒绝原因 | Sim↔Real 结果一致率 AA、Cohen's κ、P(真机成功 \| 仿真成功) |
 
 扫描结果和人工录入分开存（SQLite，默认 `.cache/real2sim_platform.sqlite3`，`--db` 可改），重新扫描不会覆盖录入内容。登记为实物孪生的物体，登记信息同时写到 `real2sim/objects/<id>/spec.json`（和 `reference/` 实拍照片同一目录，作为建模输入）；建好的资产在 `metadata.json` 顶层写 `measurements_mm`（按尺寸文本里的名称写模型实际值），平台从尺寸文本里解析出每个「名称 数值」，按名称自动核对。平台里的实测值是工作记录，定稿后按 `real2sim/ASSETS.md` 的维护规则写回生成脚本和登记表。自检：`python3 src/real2sim_platform/test_server.py`。
 
-物体图片按 id（`<类型>/<类别>/<编号>`，与 `Assets/Object/RoboDojo/` 下相同）放在 `real2sim/objects/<id>/`：`reference/` 是实物照片（随仓库，走 LFS；网页上传也存到这里），`preview/` 是仿真渲染（可重新生成，不入库）。渲染在 GPU 服务器上每个物体单独出图：
+物体图片按 id（`<类型>/<类别>/<编号>`，与 `Assets/Object/<Real2Sim 或 RoboDojo>/` 下相同）放在 `real2sim/objects/<id>/`：`reference/` 是实物照片（随仓库，走 LFS；网页上传也存到这里），`preview/` 是仿真渲染（可重新生成，不入库）。渲染在 GPU 服务器上每个物体单独出图：
 
 ```bash
-PYTHONPATH=. python scripts/objects/check_object.py Assets/Object/RoboDojo/Rigid/measuring_cup/0000{0,1} --image-dir real2sim/objects
+PYTHONPATH=. python scripts/objects/check_object.py Assets/Object/Real2Sim/Rigid/measuring_cup/0000{0,1} --image-dir real2sim/objects
 ```
 
 ## 仓库结构
@@ -248,7 +250,7 @@ HANDOFF.md                              跨会话交接记录（当前状态、�
 **本体标定**
 
 - [x] 相机内参：棋盘格标定（头部 fx≈279.5，腕部 fx≈314）；外参用宇树合同值，已用真机画面投影核对。畸变（< 2%）和腕部主点偏移还没建模。
-- 关节执行器的刚度、阻尼和夹爪力都是拍定的，需要做系统辨识。
+- 关节执行器的刚度、阻尼是拍定的，需要做系统辨识。夹爪按真机 kp 估算为每指 3.6e4 N/m、上限 55 N（假设 q 和行程成线性，没实测）。
 - 人工标定：给关节施加阶跃和正弦指令并记录响应；测夹爪开合时间和夹持力。
 - 做一个"同一条轨迹在真机和仿真里各跑一遍再对比"的工具。
 - 夹爪（含相机）建模：宇树没能提供与实际使用一致的 URDF。
@@ -315,19 +317,39 @@ HANDOFF.md                              跨会话交接记录（当前状态、�
 
 ### 三、分级泛化评测集
 
-每一级只改变一个因素，其余与 L0 完全相同，掉点可以明确归因。评测布局预先生成为固定 JSON（与现有 `Eval_Layout` 一致），不在运行时随机，保证可复现。
+泛化按五个维度组织，每个维度对应模型的一类能力；每个维度内部分三档，难度递增。L0 是孪生，L1 轻度，L2 是训练范围全开，**L3 一律是训练里没见过的**。训练布局只覆盖到 L2，L3 只用于评测。
 
-| 级别 | 变化因素 | 布局数（拟定） | 范围 |
+| 维度 | L1 轻度 | L2 训练范围全开 | L3 分布外 |
 | :-- | :-- | :-- | :-- |
-| L0 孪生 | 无，与真机评测一一对应 | 25 | 真实工位、真实物体、打印摆放垫上的位置 |
-| L1 位置 | 物体位置和朝向 | 50 | 可达范围内（y≈[-0.55, -0.25]），旋转 ±30° |
-| L2 外观 | 灯光、纹理、相机 | 50 | 亮度 ×0.5–2，色温 3000–6500 K，灯位置；桌面/地面/背景纹理；头部相机 ±1 cm / ±2°，腕部相机 ±0.5 cm / ±2° |
-| L3 物体 | 保留实例和干扰物 | 50 | 没见过的尺寸、颜色、材质，加 3–8 个干扰物 |
-| L4 场景 | 没见过的场景 | 50 | 2 个不进训练的场景（如厨房台面、窄桌），桌高 ±5 cm |
+| 空间关系：机器人高度、朝向、离桌距离，桌高，桌面物体位置 | 物体在孪生位置附近 ±5 cm、朝向 ±15° | 物体在全可达范围（y≈[-0.55, -0.25]）、朝向 ±30°；底座左右 ±3 cm、离桌 ±3 cm、偏航 ±5°、升降柱 ±2 cm；桌高 ±3 cm | 底座和桌高超出训练范围（左右 ±6 cm、偏航 ±10°、桌高 ±5 cm）；物体放到可达边缘 |
+| 场景视觉：光照、桌面和环境纹理、干扰物、不同场景 | 灯光亮度、色温在场景实测值附近小幅变化 | 灯光位置和数量变化；桌面、地面、墙面换训练池纹理；2–4 个训练用干扰物 | 保留场景、保留纹理；6–10 个干扰物，含保留干扰物 |
+| 物体属性：纹理、颜色、同类实例、尺寸缩放 | 颜色随机 | 训练池同类实例和纹理；尺寸等比缩放 ±15% | 保留实例（没见过的形状、材质）；缩放超出训练范围 |
+| 视角成像：各相机外参偏移、图像亮度 / 对比度 / 饱和度 / 噪声 | 图像亮度、对比度、饱和度 ±10% | 相机外参：头部 ±1 cm / ±2°，腕部 ±0.5 cm / ±2°；图像扰动 ±25%，加噪声 | 外参超出训练范围（头部 ±2 cm / ±5°）；模糊、过曝或欠曝 |
+| 语言对齐：物体的简短 / 详细描述，靠指令区分目标 | 训练指令的同义改写 | 简短或详细描述（颜色、尺寸、相对位置）；放同类干扰物，必须靠描述区分目标 | 没见过的说法和属性组合；干扰物和目标只差一个属性 |
 
-每个任务约 225 个布局。场景总数目标 7 个：3 个孪生 + 2 个训练用泛化场景 + 2 个 L4 保留场景；后 4 个用 RoboDojo 现有房间加程序化生成的不同高度、材质的桌子，不需要实拍。
+范围是默认值。空间关系的底座位姿以场景登记的站位实测为中心，要按真机多次停靠的实测分布再定；真机每次停靠都不一样，所以这部分随机也要进训练。
 
-**可行性过滤**：每个布局先用脚本专家跑一遍，专家做不成的布局（够不到、被遮挡、物体不稳）剔除或修正。目标是 L0–L3 剩余布局上专家成功率 ≥ 80%，否则评测集测的是布局问题而不是策略泛化能力。
+评测布局分两部分，都预先生成为固定 JSON（与现有 `Eval_Layout` 一致），不在运行时随机，保证可复现：
+
+| 部分 | 内容 | 布局数（拟定） |
+| :-- | :-- | :-- |
+| 综合等级 G0 孪生 | 所有维度 L0，与真机评测一一对应 | 25 |
+| 综合等级 G1 轻度 | 所有维度 L1 | 50 |
+| 综合等级 G2 训练范围全开 | 所有维度 L2，训练分布的上限 | 50 |
+| 综合等级 G3 分布外 | 所有维度 L3，训练里都没见过 | 50 |
+| 单维度诊断 | 只把一个维度升到 L1 / L2 / L3，其余维度 L0 | 每维度每档 10，共 150 |
+
+综合等级是分级成绩：五个维度同时升档，模型能升到第几级就是它的泛化能力。某个维度在任务里只开到较低档时，更高的综合等级里它停在最高档。单维度诊断不计入分级成绩，用来定位是哪类能力拖了后腿。每个任务合计约 325 个布局。
+
+几点约束：
+
+- 物体属性 L3 要有保留实例，场景视觉 L3 要有保留场景。每类物体按 7:3 划分训练实例和保留实例（见上一节）。
+- 语言对齐开到 L2 以上时，布局里要有同类干扰物，否则模型不看指令也能做对，测不出指令遵循。L3 的说法要从训练指令里留出。
+- 视角成像的图像扰动要在观测送进策略之前做，评测客户端还没有这个接口。
+
+场景总数目标 7 个：3 个孪生 + 2 个训练用泛化场景 + 2 个保留场景；后 4 个用 RoboDojo 现有房间加程序化生成的不同高度、材质的桌子，不需要实拍。
+
+**可行性过滤**：每个布局先用脚本专家跑一遍，专家做不成的布局（够不到、被遮挡、物体不稳）剔除或修正。目标是 G0–G2 剩余布局上专家成功率 ≥ 80%，否则评测集测的是布局问题而不是策略泛化能力。第一批评测出来后，要检查成功率是否随综合等级逐级下降。
 
 ## 路线：仿真生成轨迹，零样本上真机
 
@@ -345,7 +367,7 @@ HANDOFF.md                              跨会话交接记录（当前状态、�
 
 - 动作语义：目标关节角，30 Hz（已完成）。
 - 底层跟踪：仿真 PD 参数按真机阶跃响应拟合，并加入真机指令延迟。
-- 限幅：关节速度、加速度上限按真机设置；夹爪开合速度和夹持力按实测。
+- 限幅：关节速度、加速度上限按真机设置；夹爪开合速度和夹持力按实测。夹爪速度已按真机遥操作数据限到每指 0.064 m/s（`robot_config/g1d.py`），夹持力还是拍定值。
 - 中间插值：真机怎么处理就在仿真里怎么复现，或者两边都去掉。
 
 **训练前的关卡**：把仿真生成的轨迹直接在真机上开环回放。物体按同一布局摆好（用打印的摆放垫），把仿真录下的关节轨迹原样发给真机。开环回放能成功，说明控制已经对齐，再训练才有意义。
