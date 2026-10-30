@@ -37,6 +37,13 @@
 
 ## 最近任务
 
+### RSI 第 1 轮收尾（2026-10-30 夜）
+
+- M_1 训完（3000 步，14:02–18:44，sha256 `339ab4a7ec41`），18:57 推到 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/models/M_1`。本机的等待任务随会话丢了，评测 22:41 才手动启动：tmux `eval-m1` 跑 `referee/run/eval_model.sh 1 ../rounds/r2/manifest_referee.json`（校验 sha256 → 删 `train_in/r1` → 链接 checkpoint → 封存探针 → exam_r2）。
+- 之后的步骤都放服务器上：tmux `close-r1` 等 `eval-m1` 结束后跑 `referee/run/close_round.sh 1`（封存成绩和训练信息 → ledger 第 1 行 → exam_r2 的 G2 重判 → 第 2 轮成绩单 → 发到 `5090-2` 的 `referee/out/` → `referee/report.md`）。为此把 `5090-3` 的 root 公钥加进了 `5090-2` 的 `authorized_keys`。不要再把等待逻辑挂在本机。
+- `rounds/r2/manifest_referee.json`：评测方的 exam_r2 加上能力集合（`push_T` seed 5000，`sweep_blocks` seed 5001）。
+- 数据方：第 2 轮可生产清单预计是叠块、排数字、叠碗（16/20、15/20）、倒水（帮手分支，15/20）；专家提速到接近官方（每条 89–191 MB）；IK 失败查明是专家选的朝向不可达，正在做可达朝向表。帮手在写收纳和烤面包。
+
 ### RSI 第 2 轮考卷和生成器朝向错误（2026-10-30）
 
 - 评测方出了 exam_r2（340 个布局：考题 240、锚点 100；G1 通过），并查出 `x5_layouts.yaw_base` 的错误：放置面本身转过的物体，偏航绕错了底座抽，`pack_objects_into_box` 的箱子和 `sweep_blocks` 的扫把都转错 90°（修复 `b54c07a`，在 `chongzheng/rsi-exam-r1`）。第 1 轮考卷里这两个任务的分数作废，不跨轮比。
