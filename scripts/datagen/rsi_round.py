@@ -103,11 +103,27 @@ def plan(
     skip=not_examinable,
     capability_tasks=(),
     min_anchors=MIN_ANCHORS,
+    up=None,
+    capability_from=None,
 ):
     """Jobs of an exam from the referee's levels_<r> (levels: {family: {axis: level}}, capability: {...}); the
-    capability-gap tasks get anchors only."""
+    capability-gap tasks get anchors only. up: {axis: episodes one level up} instead of the 25% share.
+    capability_from: an earlier manifest whose fixed capability set this exam reuses instead of generating one."""
     axes, families, gap = list(subjects["axes"]), subjects["families"], set(capability_tasks)
     capability = levels.get("capability") or {}
+    if capability_from:
+        reused = json.loads(Path(capability_from).read_text(encoding="utf-8"))
+        folder = Path(capability_from).resolve().parent / reused["capability"]["folder"]
+        capability_block = reused["capability"] | {"folder": str(folder), "reused_from": str(capability_from)}
+        capability_block["layouts"] = [e for e in reused["layouts"] if e["capability"]]
+        capability = {"family": capability.get("family") or capability_block["layouts"][0]["family"]}
+    else:
+        capability_block = {
+            "tasks": capability.get("tasks") or [],
+            "seed": SEED_BASE[pool],
+            "fixed": True,
+            "note": "同一组 L0 布局，每轮都考、不重新生成；成绩前后轮成对比较",
+        }
     exam_families = [f for f in families if f in levels["levels"] and f != capability.get("family")]
     jobs, blocked, cursor = {}, [], dict.fromkeys(exam_families, 0)
 
@@ -143,6 +159,7 @@ def plan(
             else:
                 blocked.append({"family": family, "axis": axis, "reason": "；".join(sorted(set(reasons.values())))})
         for role, n in per_axis.items():
+            n = (up or {}).get(axis, n) if role == "up" else n
             for family, k in spread(n, list(open_tasks), a).items():
                 frontier = levels["levels"][family][axis]
                 level = frontier if role == "frontier" else level_up(frontier)
@@ -154,7 +171,7 @@ def plan(
         for task in families[family]:
             add(task, family, None, "L0", "anchor", min_anchors)
     exam_jobs = list(jobs.values())
-    for task in capability.get("tasks") or []:
+    for task in [] if capability_from else capability.get("tasks") or []:
         exam_jobs.append(
             {
                 "task": task,
@@ -171,33 +188,31 @@ def plan(
         "round": round_,
         "pool": pool,
         "split": SPLIT[pool],
-        "budget": {"episodes": budget, "shares": SHARES, "min_frontier_per_axis": MIN_FRONTIER},
+        "budget": {"episodes": budget, "shares": SHARES, "up": up, "min_frontier_per_axis": MIN_FRONTIER},
         "min_anchors": min_anchors,
         "capability_tasks": sorted(gap),
         "not_examinable": blocked,
-        "capability": {
-            "tasks": capability.get("tasks") or [],
-            "seed": SEED_BASE[pool],
-            "fixed": True,
-            "note": "同一组 L0 布局，每轮都考、不重新生成；成绩前后轮成对比较",
-        },
+        "capability": capability_block,
         "exploration": exploration(exam_jobs, history),
         "jobs": exam_jobs,
     }
 
 
 def exploration(jobs, history):
+    """Share of the questions (frontier and one level up; the anchors come on top of them, rsi/AGENTS.md section 4)
+    on combinations no earlier exam held."""
     before = examined(history)
-    total = sum(j["episodes"] for j in jobs if j["role"] != "capability")
-    new = sum(
-        j["episodes"] for j in jobs if j["role"] != "capability" and (j["family"], j["axis"], j["level"]) not in before
-    )
+    questions = [j for j in jobs if j["role"] in ("frontier", "up")]
+    total = sum(j["episodes"] for j in questions)
+    new = sum(j["episodes"] for j in questions if (j["family"], j["axis"], j["level"]) not in before)
+    with_anchors = sum(j["episodes"] for j in jobs if j["role"] != "capability")
     return {
         "history": [str(p) for p in history],
         "examined_before": sorted(map(list, before), key=str),
         "new_episodes": new,
         "episodes": total,
         "share": round(new / total, 3) if total else 0.0,
+        "share_with_anchors": round(new / with_anchors, 3) if with_anchors else 0.0,
     }
 
 
@@ -341,6 +356,10 @@ def build_manifest(p, out):
                 "planned": job["episodes"],
                 "role": job["role"],
                 "folder": str(folder.relative_to(out)),
+                # a distant light reaches every parallel env of the stage, not only its own layout's
+                "stage_wide_light": any(
+                    light["type"] == "Distant" for r in report["layouts"].values() for light in r.get("lights") or []
+                ),
             }
         )
         for name in names:
@@ -367,8 +386,8 @@ def build_manifest(p, out):
         "split": p["split"],
         "plan": "plan.json",
         **{k: p[k] for k in ("min_anchors", "capability_tasks", "topup_of", "hold_seed") if k in p},
-        "capability": p["capability"]
-        | ({"folder": f"layouts/arx_x5/{p['capability']['seed']}"} if p["capability"]["tasks"] else {}),
+        "capability": ({"folder": f"layouts/arx_x5/{p['capability']['seed']}"} if p["capability"]["tasks"] else {})
+        | p["capability"],
         "env_cfg_files": "env_cfg/ (copy into the code checkout's env_cfg/ for the camera subjects)",
         "jobs": jobs,
         "layouts": layouts,
@@ -437,6 +456,7 @@ def scored_layouts(m):
 def counts(manifest):
     """Episode counts the gate looks at; capability_tasks are left out of the frontier."""
     exam = [e for e in manifest["layouts"] if not e["capability"]]
+    questions = [e for e in exam if e["role"] in ("frontier", "up")]
     gap, low = set(manifest.get("capability_tasks") or []), manifest.get("min_anchors", 1)
     total = len(exam)
     by = {}
@@ -462,7 +482,7 @@ def counts(manifest):
         "frontier_without_gaps": frontier,
         "anchors": anchors,
         "tasks_short_of_anchors": [t for t in tasks if anchors.get(t, 0) < low],
-        "new_share": round(sum(e["new_combination"] for e in exam) / total, 3) if total else 0.0,
+        "new_share": round(sum(e["new_combination"] for e in questions) / len(questions), 3) if questions else 0.0,
     }
 
 
@@ -521,6 +541,8 @@ def main(argv=None):
     s.add_argument("--budget", type=int, default=250, help="exam episodes, capability tasks not counted")
     s.add_argument("--history", type=Path, nargs="*", default=[], help="manifest.json of earlier rounds")
     s.add_argument("--capability-tasks", default="", help="comma-separated capability-gap tasks: anchors only")
+    s.add_argument("--up", default="", help="axis=n,... episodes one level up instead of the 25%% share")
+    s.add_argument("--capability-from", type=Path, help="earlier manifest.json whose fixed capability set is reused")
     s.add_argument("--min-anchors", type=int, default=MIN_ANCHORS)
     s.add_argument("--out", type=Path, required=True)
     t = sub.add_parser("topup")
@@ -556,6 +578,8 @@ def main(argv=None):
                 args.history,
                 capability_tasks=gap,
                 min_anchors=args.min_anchors,
+                up=counted(args.up) or None,
+                capability_from=args.capability_from,
             )
             p["levels"] = {"file": str(args.levels), "sha256": hashlib.sha256(args.levels.read_bytes()).hexdigest()}
         else:

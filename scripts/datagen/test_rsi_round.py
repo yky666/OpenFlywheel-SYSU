@@ -116,6 +116,29 @@ def test_manifest_hold_and_gate():
     assert history["exploration"]["share"] == 0.0 and history["jobs"][0]["seed"] // 100 == 52  # nothing new left
 
 
+def test_plan_round2():
+    """Round 2 at L2: only the L3 levels above are new, so more goes one level up; the capability set is reused."""
+    out, _ = fake_round(R.plan(LEVELS, 1, 250, SUBJECTS))
+    levels = {"levels": {f: dict.fromkeys(SUBJECTS["axes"], "L2") | {"surfaces": "L1"} for f in FAMILIES}}
+    up = {"instances": 17, "clutter": 17, "surfaces": 17, "lighting": 15, "camera": 24}
+    history = [out / "manifest.json"]
+    p = R.plan(levels, 2, 250, SUBJECTS, history, capability_tasks=GAPS[1:], up=up, capability_from=history[0])
+    assert not [j for j in p["jobs"] if j["role"] == "capability"]
+    assert (
+        p["capability"]["folder"] == str(out.resolve() / "layouts/arx_x5/5000")
+        and len(p["capability"]["layouts"]) == 20
+    )
+    by = tally(p["jobs"])
+    assert sum(by[("up", "camera", "L3")].values()) == 24 and sum(by[("up", "surfaces", "L2")].values()) == 17
+    assert all(sum(by[("frontier", a, "L1" if a == "surfaces" else "L2")].values()) == 30 for a in SUBJECTS["axes"])
+    e = p["exploration"]
+    assert e["new_episodes"] == 24 + 17 + 17 + 15 and e["share"] == round(73 / 240, 3) and e["share_with_anchors"] < 0.3
+    assert all(5200 <= j["seed"] < 5300 for j in p["jobs"])
+    top, m = fake_round(p)
+    assert m["capability"]["reused_from"] == str(history[0])
+    assert R.check(top / "manifest.json")["passed"]  # the share counts the questions, the anchors come on top
+
+
 def test_topup():
     """Lost layouts and gap tasks leave axes short; the top-up fills them on the families with the fewest."""
     out, m = fake_round(R.plan(LEVELS, 1, 250, SUBJECTS))
