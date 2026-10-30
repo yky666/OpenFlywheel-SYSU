@@ -197,6 +197,8 @@ def main():
             ("reference_3.png", (0.24, -0.21, 0.29)),
         ]:
             capture(name, offset=offset)
+        # The platform uses the first sorted render as its cover; keep test props out.
+        (args.output / "00_model.png").write_bytes((args.output / "sim.png").read_bytes())
         # Hold the second independent factory-loaded instance away from the floor.
         other = objs[1]
         UsdPhysics.RigidBodyAPI(
