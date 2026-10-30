@@ -87,7 +87,7 @@ def reuse(layout_file, idx, whole_layout=False):
     return hits, sorted(fixtures)
 
 
-def audit_batch(b, pools, idx, whole_layout=False):
+def audit_batch(b, pools, idx):
     import rsi_assets
 
     lay_dir = Path(b["layouts"])
@@ -95,7 +95,7 @@ def audit_batch(b, pools, idx, whole_layout=False):
     split = json.loads((lay_dir / "split.json").read_text()).get("split") if (lay_dir / "split.json").exists() else None
     reused, fixtures = [], set()
     for f in files:
-        h, fx = reuse(f, idx, whole_layout)
+        h, fx = reuse(f, idx)
         reused += [(f.name, *x) for x in h]
         fixtures.update(fx)
     ep_dir = Path(b["episode_dir"])
@@ -124,13 +124,12 @@ def main(argv=None):
     ap.add_argument("--submission", required=True)
     ap.add_argument("--refs", nargs="+", required=True, help="reference layout dirs (official, exams, sealed)")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--whole-layout", action="store_true", help="reuse = every movable object matches one reference")
     a = ap.parse_args(argv)
 
     sub = json.loads(Path(a.submission).read_text())
     pools = rsi_assets.load()
     idx = reference_index(a.refs)
-    batches = [audit_batch(b, pools, idx, a.whole_layout) for b in sub["batches"]]
+    batches = [audit_batch(b, pools, idx) for b in sub["batches"]]
     ok = [b for b in batches if b["passed"]]
     accepted = sum(b["episodes"] for b in ok)
     explore = sum(b["episodes"] for b in ok if b["explores"]) / accepted if accepted else 0.0
