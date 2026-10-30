@@ -6,7 +6,8 @@
 One policy server per task and lane, the task's jobs (seed folder x env config) as clients against it. A job whose
 result dir gets no new file for --stall-min minutes is killed (Isaac ignores SIGTERM) and rerun whole with the same
 run id, which resumes it; at most --retries reruns. Every dispatch, stall and rerun is a line in ops.jsonl. Tasks in
---env1 run with one parallel env (cloth diverges with ten), through <env cfg>_env1 copies of their env configs.
+--env1 (cloth diverges with ten) and jobs flagged stage_wide_light run with one parallel env, through <env cfg>_env1
+copies of their env configs.
 G2 at the end: every job exited 0 and its _result.json has eval_time == the planned episodes.
 """
 
@@ -197,7 +198,8 @@ def main(argv=None):
     jobs = json.loads(Path(a.manifest).read_text())["jobs"]
     env1 = set(filter(None, a.env1.split(",")))
     for j in jobs:
-        j["run_env_cfg"] = make_env1(j["env_cfg"], a.assets) if j["task"] in env1 else j["env_cfg"]
+        single = j["task"] in env1 or j.get("stage_wide_light")  # a Distant light reaches every env of the stage
+        j["run_env_cfg"] = make_env1(j["env_cfg"], a.assets) if single else j["env_cfg"]
     lanes = [tuple(int(x) for x in s.split(":")) for s in a.lanes.split(",")]
     plan = assign(jobs, lanes, env1)
     logs = ROOT / "logs" / a.run_id
