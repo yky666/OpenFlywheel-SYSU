@@ -229,7 +229,9 @@ def main(argv=None):
         print(f"{args.model}: missing {len(missing)}")
         for k, v in [("overall", result["overall"]), *result["kinds"].items(), *result["tasks"].items()]:
             print(f"  {k:28s} {v['score']:5.1f} [{v['ci95'][0]:5.1f}, {v['ci95'][1]:5.1f}] n={v['n']}")
-        if d := result.get("vs_best"):
+        if (d := result.get("vs_best")) and not d["n"]:
+            print(f"  vs {d['model']}: no layout scored on the same file, unpaired {d['unpaired']}")
+        elif d:
             lo, hi = d["ci95"]
             print(f"  vs {d['model']}: {d['score']:+.1f} [{lo:+.1f}, {hi:+.1f}] n={d['n']} regressed {d['regressed']}")
 
