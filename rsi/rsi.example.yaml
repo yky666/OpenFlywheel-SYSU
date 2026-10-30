@@ -20,7 +20,8 @@ training:                  # fixed recipe from round 0 on; the data agent never 
   host: dsw-6              # 8x H20; shares the ossfs /mnt/data with dsw-4
   gpus: [0, 1, 2, 3, 4, 5, 6, 7]
   hours_per_round: 24
-  data_root: /mnt/data/<user>/rsi     # ossfs, shared by dsw-4 and dsw-6
+  data_root: /root/rsi-train          # local disk of the training host: ossfs gives stale file handles under
+                                      # parallel writes and reads slowly; finished models are pushed to the eval host
   official: /root/rsi-train/data/official   # local copy of /mnt/data/datasets/RoboDojo/data/RoboDojo (488 GB);
                                             # on ossfs the reader's per-episode validation alone takes ~25 min
   mix: {official: 0.5, generated: 0.5}  # share of each training batch

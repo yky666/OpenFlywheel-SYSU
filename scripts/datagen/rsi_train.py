@@ -66,10 +66,11 @@ def stage_plan(episodes, generated, rnd):
     return plan
 
 
-def pull(host, src_dirs, incoming, streams=6):
+def pull(host, src_dirs, incoming, streams=3):
     """Copy accepted episodes and their sidecars from host into incoming/<i>/, one tar stream per dir and `streams`
-    dirs at a time (one stream is capped far below the link); a dir already holding the same files and sizes is
-    skipped, so a restarted stage resumes. Returns the local dirs."""
+    dirs at a time (one stream is capped far below the link, too many get reset by the far sshd); a dir already
+    holding the same files and sizes is skipped, so a restarted stage resumes, and a failed dir is retried. Keep
+    incoming/ on a local disk: parallel writes on ossfs fail with stale file handles. Returns the local dirs."""
     from concurrent.futures import ThreadPoolExecutor
 
     accepted = 'for j in episode_*.json; do grep -q \'"accepted": true\' "$j" && echo "$j" "${j%.json}.hdf5"; done'
@@ -78,16 +79,22 @@ def pull(host, src_dirs, incoming, streams=6):
         dst = Path(incoming) / str(i)
         dst.mkdir(parents=True, exist_ok=True)
         listing = f"cd {d} && {accepted} | xargs -r stat -c '%n %s'"
-        remote = subprocess.run(["ssh", host, listing], capture_output=True, text=True, check=True).stdout.split("\n")
-        want = {tuple(line.rsplit(" ", 1)) for line in remote if line}
-        have = {(f.name, str(f.stat().st_size)) for f in dst.iterdir() if f.is_file()}
-        if want and want <= have:
-            return dst
-        tar = subprocess.Popen(["ssh", host, f"cd {d} && {accepted} | xargs -r tar cf -"], stdout=subprocess.PIPE)
-        subprocess.run(["tar", "xf", "-", "-C", str(dst)], stdin=tar.stdout, check=True)
-        if tar.wait():
-            sys.exit(f"pull from {host}:{d} failed")
-        return dst
+        for attempt in range(4):
+            if attempt:
+                time.sleep(30 * attempt)
+            got = subprocess.run(["ssh", host, listing], capture_output=True, text=True)
+            if got.returncode:
+                continue
+            want = {tuple(line.rsplit(" ", 1)) for line in got.stdout.split("\n") if line}
+            if want and want <= {(f.name, str(f.stat().st_size)) for f in dst.iterdir() if f.is_file()}:
+                return dst
+            tar = subprocess.Popen(["ssh", host, f"cd {d} && {accepted} | xargs -r tar cf -"], stdout=subprocess.PIPE)
+            untar = subprocess.run(
+                ["tar", "xf", "-", "--no-same-owner", "--no-same-permissions", "-C", str(dst)], stdin=tar.stdout
+            )
+            if not tar.wait() and not untar.returncode:
+                return dst
+        sys.exit(f"pull from {host}:{d} failed 4 times")
 
     with ThreadPoolExecutor(streams) as pool:
         return list(pool.map(one, range(len(src_dirs)), src_dirs))
@@ -261,7 +268,7 @@ def main(argv=None):
     p = sub.add_parser("stage", help="add accepted episodes of a round to generated/")
     run_args(p)
     p.add_argument("--from", dest="from_host", help="SSH alias holding the episode dirs; pulled first")
-    p.add_argument("--streams", type=int, default=6, help="dirs pulled at once")
+    p.add_argument("--streams", type=int, default=3, help="dirs pulled at once")
     p.add_argument("src", nargs="+", help="collect.py output dirs (episode_*.hdf5 + episode_*.json)")
     p = sub.add_parser("train", help="train M_r on official + generated/")
     run_args(p)
