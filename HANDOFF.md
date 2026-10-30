@@ -41,7 +41,8 @@
 
 - 评测方出了 exam_r2（340 个布局：考题 240、锚点 100；G1 通过），并查出 `x5_layouts.yaw_base` 的错误：放置面本身转过的物体，偏航绕错了底座抽，`pack_objects_into_box` 的箱子和 `sweep_blocks` 的扫把都转错 90°（修复 `b54c07a`，在 `chongzheng/rsi-exam-r1`）。第 1 轮考卷里这两个任务的分数作废，不跨轮比。
 - 裁判决定：能力集合里的 `sweep_blocks` 从第 2 轮起换成修正的 seed 5001；探索占比按考题（不含锚点）算；带 Distant 灯（照亮整个舞台的所有并行环境）的作业用 1 个并行环境跑（`rsi_exam_run.py` 读 manifest 的 `stage_wide_light`）。
-- 材质 `material_ph_wooden_floor_01`（考场池）当桌面时整张桌子渲染成黑镜面；数据方第 1 轮没用到，第 1 轮考卷和封存探针用到过。封存探针里受朝向错误和这个材质影响的布局由裁判 subagent 原地重抽，M_0 补考后重算 `m0_scores.json`（旧的留作 `m0_scores_v1.json`）。这个材质需要资产方查。
+- 材质 `material_ph_wooden_floor_01`（考场池）当桌面时整张桌子渲染成黑镜面，需要资产方查。数据方第 1 轮没用到；第 1 轮考卷和补考有 52 个布局用到（成绩已进第 1 轮成绩单，不追溯）；封存探针没用到（之前的搜索误命中了 `material_ph_old_wooden_floor_01`）。
+- 封存探针修复（裁判 subagent，`chongzheng/rsi-sealed` 已合进本分支）：`pack_objects_into_box`、`sweep_blocks` 的 20 个布局原地重抽，M_0 复考（run id `sealed_m0_fix`），`m0_scores.json` 总分 18.0 → 20.0 [15.0, 25.2]（旧的留作 `m0_scores_v1.json`），ledger 第 0 行已按此修订。G4 只在同一个布局文件（`layout_sha`）上配对。
 - 数据方的回合比官方长 3 倍多（如叠块 870 帧对官方 273 帧，每条约 230 MB），第 2 轮要让专家提速。
 
 ### RSI 第 1 轮审计、训练（2026-10-30，协议 v0.8）
