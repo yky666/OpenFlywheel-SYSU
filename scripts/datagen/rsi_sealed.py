@@ -11,11 +11,14 @@ Per task of rsi.example.yaml `tasks`, PER_TASK layouts of the exam pool in seed 
 level (val split): 2 at L0, one per axis alone at L2, 3 with all five axes at L2 together; an axis a task cannot show
 (rsi_round.not_examinable) gives its layout to the all-axes set. score: mean episode score (0-100) overall, per task
 and per probe kind (L0, each axis, all), with bootstrap 95% intervals (fixed seed: same results, same numbers); the
-overall one resamples inside every task, so the task mix stays the probe's. With --best (an earlier score file) also
-the paired difference on the layouts both scored and G4's verdict: regressed when its upper bound is below 0.
+overall one resamples inside every task, so the task mix stays the probe's. Several --run-id: a later run's score of
+a layout replaces an earlier one's (a rerun of layouts regenerated in place). With --best (an earlier score file) also
+the paired difference on the layouts both scored with the same layout file (sha256) and G4's verdict: regressed when
+its upper bound is below 0.
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import random
@@ -144,6 +147,31 @@ def summary(scores, ci):
     return {"n": len(scores), "score": sum(scores) / len(scores), "ci95": ci}
 
 
+def episodes(manifest_path, eval_root, run_ids):
+    """Scored episodes of a manifest's layouts, the last run id that scored a layout winning, and the ones left out."""
+    import rsi_scorecard
+
+    out = Path(manifest_path).resolve().parent
+    layouts = json.loads(Path(manifest_path).read_text(encoding="utf-8"))["layouts"]
+    found = {}
+    for rid in run_ids:
+        for e in rsi_scorecard.episodes(layouts, eval_root, [rid])[0]:
+            found[(e["task"], e["seed"], e["layout_id"])] = e | {"run_id": rid}
+    eps, missing = [], []
+    for lay in layouts:
+        key = (lay["task"], lay["seed"], lay["layout_id"])
+        if key not in found:
+            missing.append(key)
+            continue
+        path = out / "layouts" / lay["env_cfg"] / str(lay["seed"]) / lay["layout"]
+        eps.append(found[key] | {"layout_sha": hashlib.sha256(path.read_bytes()).hexdigest()[:16]})
+    return eps, missing
+
+
+def pair_key(e):
+    return e["task"], e["seed"], e["layout_id"], e.get("layout_sha")
+
+
 def score(eps, best=None):
     """Scores of a probe run's episodes ({task, axis, seed, layout_id, score}, score 0-100)."""
     by_task, by_kind = {}, {}
@@ -156,14 +184,16 @@ def score(eps, best=None):
         "tasks": {t: summary(v, mean_ci(v)) for t, v in sorted(by_task.items())},
     }
     if best:
-        mine = {(e["task"], e["seed"], e["layout_id"]): e["score"] for e in eps}
-        theirs = {(e["task"], e["seed"], e["layout_id"]): e["score"] for e in best["episodes"]}
+        mine = {pair_key(e): e["score"] for e in eps}
+        theirs = {pair_key(e): e["score"] for e in best["episodes"]}
         diff = {}
         for key in sorted(mine.keys() & theirs.keys()):
             diff.setdefault(key[0], []).append(mine[key] - theirs[key])
         flat = [d for v in diff.values() for d in v]
-        ci = stratified_ci(diff)
-        out["vs_best"] = {"model": best["model"], **summary(flat, ci), "regressed": ci[1] < 0}
+        out["vs_best"] = {"model": best["model"], "n": 0, "unpaired": len(eps) - len(flat), "regressed": None}
+        if flat:
+            ci = stratified_ci(diff)
+            out["vs_best"] |= summary(flat, ci) | {"regressed": ci[1] < 0}
     return out
 
 
@@ -192,19 +222,18 @@ def main(argv=None):
     elif args.cmd == "gate":
         raise SystemExit(0 if gate(args.manifest, args.hold_results)["passed"] else 1)
     else:
-        import rsi_scorecard
-
-        layouts = json.loads(args.manifest.read_text(encoding="utf-8"))["layouts"]
-        eps, missing = rsi_scorecard.episodes(layouts, args.eval_root, args.run_id)
+        eps, missing = episodes(args.manifest, args.eval_root, args.run_id)
         best = json.loads(args.best.read_text(encoding="utf-8")) if args.best else None
         result = {"model": args.model, "run_id": args.run_id, "missing": missing, **score(eps, best), "episodes": eps}
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(f"{args.model}: missing {len(missing)}")
         for k, v in [("overall", result["overall"]), *result["kinds"].items(), *result["tasks"].items()]:
             print(f"  {k:28s} {v['score']:5.1f} [{v['ci95'][0]:5.1f}, {v['ci95'][1]:5.1f}] n={v['n']}")
-        if d := result.get("vs_best"):
+        if (d := result.get("vs_best")) and not d["n"]:
+            print(f"  vs {d['model']}: no layout scored on the same file, unpaired {d['unpaired']}")
+        elif d:
             lo, hi = d["ci95"]
-            print(f"  vs {d['model']}: {d['score']:+.1f} [{lo:+.1f}, {hi:+.1f}] regressed {d['regressed']}")
+            print(f"  vs {d['model']}: {d['score']:+.1f} [{lo:+.1f}, {hi:+.1f}] n={d['n']} regressed {d['regressed']}")
 
 
 if __name__ == "__main__":

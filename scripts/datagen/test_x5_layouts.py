@@ -1,6 +1,7 @@
 """x5_layouts.py on a tiny synthetic asset tree and the real stack_bowls / stack_bowls_random configs (no Isaac)."""
 
 import json
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -227,6 +228,27 @@ def test_swap_takes_official_rest_pose():
                 low = X.bottom(gen.assets.meta("Rigid", "bowl", 16), bowl["scale"], bowl["default_ori"])
                 assert abs(bowl["default_pos"][2] + low - 0.765) < 1e-6
     assert found
+
+
+def test_yaw_base_takes_the_place_frame():
+    """pack_objects_into_box: the box's place frame turns it 90 deg and the template yaw is that +-25 deg; drawing the
+    yaw about qpos instead left its long side along y, where the task's check never passes."""
+
+    def rz(deg):
+        return t3d.quaternions.axangle2quat([0, 0, 1], math.radians(deg))
+
+    def place(deg):  # the place frame of an object the engine turns by `deg`
+        return {"active": {"place": {"up": {"projection_circle": {"center": [0, 0, 0, *rz(-deg)]}}}}}
+
+    entry = {"qpos": [1, 0, 0, 0], "default_ori": rz(95).tolist(), "rotate_deg": 25}  # a box
+    base, yaw = X.yaw_base(entry, place(90))
+    assert np.allclose(np.abs(base), np.abs(rz(90))) and abs(yaw - 5) < 1e-6
+    entry = {"qpos": [1, 0, 0, 0], "default_ori": rz(114.4).tolist(), "rotate_deg": [135, 225]}  # a broom shovel
+    base, yaw = X.yaw_base(entry, place(-90))
+    assert np.allclose(np.abs(base), np.abs(rz(-90))) and abs(yaw % 360 - 204.4) < 1e-6
+    entry = {"qpos": [1, 0, 0, 0], "default_ori": rz(10).tolist(), "rotate_deg": 30}  # an upright mug
+    base, yaw = X.yaw_base(entry, place(90))
+    assert np.allclose(base, [1, 0, 0, 0]) and abs(yaw - 10) < 1e-6
 
 
 def test_restyle_scale():

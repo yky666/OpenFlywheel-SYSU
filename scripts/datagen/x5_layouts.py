@@ -165,17 +165,27 @@ def bottom(meta, scale, quat):
 
 
 def yaw_base(entry, meta):
-    """(base orientation, current yaw deg) with default_ori = Rz(yaw) * base, or None when no candidate fits."""
+    """(base orientation, current yaw deg) with default_ori = Rz(yaw) * base, or None when no candidate fits. Every
+    upright candidate fits some pure yaw; the engine drew the template's yaw within rotate_deg about the object's place
+    frame (a box's turns it 90 deg, a broom shovel's -90 deg with rotate_deg [135, 225]), so that candidate wins, then
+    qpos inside the range, then the smallest yaw."""
     src = np.asarray(entry["default_ori"], dtype=float)
     candidates = [entry.get("qpos") or [1, 0, 0, 0]]
     for data in ((meta or {}).get("active") or {}).get("place", {}).values():
         if center := (data.get("projection_circle") or {}).get("center"):
             candidates.append(t3d.quaternions.qinverse(np.asarray(center[3:], dtype=float)))
-    for base in candidates:
+    deg = entry.get("rotate_deg") or 0
+    low, high = (-deg, deg) if np.ndim(deg) == 0 else deg
+    fits = []
+    for k, base in enumerate(candidates):
         base = np.asarray(base, dtype=float)
         rel = t3d.quaternions.qmult(src, t3d.quaternions.qinverse(base))
         if abs(rel[1]) < YAW_TOL and abs(rel[2]) < YAW_TOL:
-            return base, math.degrees(2 * math.atan2(rel[3], rel[0]))
+            yaw = (math.degrees(2 * math.atan2(rel[3], rel[0])) + 180) % 360 - 180
+            inside = (yaw - low) % 360 <= high - low + YAW_TOL
+            fits.append(((not inside, inside and k == 0, abs(yaw)), base, yaw))
+    if fits:
+        return min(fits, key=lambda f: f[0])[1:]
     rel = t3d.quaternions.qmult(src, t3d.quaternions.qinverse(np.asarray(candidates[0], dtype=float)))
     if abs(rel[1]) < TILT_TOL and abs(rel[2]) < TILT_TOL:  # settled with a small tilt (a draped garment): fold it in
         twist = np.array([rel[0], 0, 0, rel[3]]) / math.hypot(rel[0], rel[3])

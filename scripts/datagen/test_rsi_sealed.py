@@ -7,7 +7,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rsi_round as R  # noqa: E402
-import rsi_scorecard  # noqa: E402
 import rsi_sealed as S  # noqa: E402
 
 SUBJECTS = R.load_subjects()
@@ -82,8 +81,9 @@ def test_score_and_regression(tmp_path):
     for rid, base in (("m0", 0.5), ("m1", 0.1)):
         for j in m["jobs"]:
             _result(tmp_path / "eval", rid, j["task"], j["env_cfg"], j["seed"], [base] * j["episodes"])
-    eps, missing = rsi_scorecard.episodes(m["layouts"], tmp_path / "eval", ["m0"])
-    assert not missing and len(eps) == 20
+    manifest = tmp_path / "sealed" / "manifest.json"
+    eps, missing = S.episodes(manifest, tmp_path / "eval", ["m0"])
+    assert not missing and len(eps) == 20 and {e["run_id"] for e in eps} == {"m0"}
     eps[0]["score"] = 100.0  # stack_bowls L0 layout 0
     m0 = S.score(eps)
     assert m0["overall"]["n"] == 20 and abs(m0["overall"]["score"] - (19 * 50 + 100) / 20) < 1e-9
@@ -91,7 +91,29 @@ def test_score_and_regression(tmp_path):
     lo, hi = m0["tasks"]["stack_bowls"]["ci95"]
     assert lo == 50.0 and 50.0 < hi < 100.0 and m0["tasks"]["hang_mugs"]["ci95"] == [50.0, 50.0]
     assert S.score(eps) == m0  # fixed bootstrap seed
-    eps1, _ = rsi_scorecard.episodes(m["layouts"], tmp_path / "eval", ["m1"])
+    eps1, _ = S.episodes(manifest, tmp_path / "eval", ["m1"])
     vs = S.score(eps1, {"model": "M_0", "episodes": eps})["vs_best"]
     assert vs["n"] == 20 and vs["regressed"] and vs["ci95"][1] < 0
     assert not S.score(eps, {"model": "M_0", "episodes": eps})["vs_best"]["regressed"]
+
+
+def test_rerun_of_regenerated_layouts(tmp_path):
+    """A layout regenerated in place takes the fix run's score, and G4 pairs it only with a score of the same file."""
+    _, m = fake_probe(tmp_path / "sealed", ["stack_bowls", "hang_mugs"])
+    for j in m["jobs"]:
+        _result(tmp_path / "eval", "m0", j["task"], j["env_cfg"], j["seed"], [0.5] * j["episodes"])
+    manifest = tmp_path / "sealed" / "manifest.json"
+    before, _ = S.episodes(manifest, tmp_path / "eval", ["m0"])
+    for j in m["jobs"]:
+        if j["task"] == "hang_mugs":
+            folder = tmp_path / "sealed" / j["folder"]
+            for i in range(j["episodes"]):
+                write(folder / f"hang_mugs_{i}.json", {"Table": {"default": "material_0123"}})
+            _result(tmp_path / "eval", "m0_fix", "hang_mugs", j["env_cfg"], j["seed"], [0.9] * j["episodes"])
+    eps, missing = S.episodes(manifest, tmp_path / "eval", ["m0", "m0_fix"])
+    assert not missing and len(eps) == 20
+    assert {e["run_id"] for e in eps if e["task"] == "hang_mugs"} == {"m0_fix"}
+    assert S.score(eps)["tasks"]["hang_mugs"]["score"] == 90.0 and S.score(eps)["tasks"]["stack_bowls"]["score"] == 50
+    vs = S.score(eps, {"model": "M_0 v1", "episodes": before})["vs_best"]
+    assert vs["n"] == 10 and vs["unpaired"] == 10 and vs["score"] == 0.0
+    assert S.score(eps, {"model": "M_0", "episodes": eps})["vs_best"]["n"] == 20
