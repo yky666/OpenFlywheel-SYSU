@@ -37,6 +37,15 @@
 
 ## 最近任务
 
+### RSI 第 1 轮审计、训练（2026-10-30，协议 v0.8）
+
+- 封存探针（R0.4，裁判 subagent，分支 `chongzheng/rsi-sealed`）：12 个任务 × 10 个布局，seed 9000 起，考场池；M_0 已考（G2 通过），写进 ledger 第 0 行（`5090-3:.../referee/ledger.jsonl`）。逐任务成绩只给裁判。
+- 数据方第 1 轮：叠块、排数字、叠碗 3 个任务，32 批 1048 条（约 85 万帧、242 GB），探索占比 0.68。
+- 裁判审计 `scripts/datagen/rsi_audit.py`：按单个物体判位姿复用时 32 批全拒（参照布局上千个，小范围、固定朝向的物体随机一摆总会撞上一个）；用户定为按整个布局判（v0.8 规则 2），按此 32 批全过。`referee/rounds/r1/audit.json` 是正式结论，`audit_per_object.json` 留档。
+- 训练配方（分支 `chongzheng/rsi-train`，已合进本分支）：`scripts/datagen/rsi_train.py` stage / train / finalize / push；官方数据本地副本 `dsw-6:/root/rsi-train/data/official`（488 GB），生成数据累计在 `/mnt/data/chongzheng/rsi/rsi-openwam-x5-r6/generated`；每卡 batch 16，约 620 步/小时。用户定：每轮 3000 步（约 5 小时）、接着上一轮训。
+- 第 1 轮训练 10-30 09:21 在 `dsw-6` 启动（`/root/rsi-train/round.sh`，nohup，日志 `/root/rsi-train/logs/round1.log`）：数据从 `5090-3:.../referee/train_in/r1/` 拉（约 25 MB/s，约 2.7 小时），训完推到 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/models/M_1`。为此把 `dsw-6` 的 root 公钥加进了 `5090-3` 的 `authorized_keys`（去重前备份 `authorized_keys.bak-20261030`）。`dsw-6` 没有 tmux。
+- 评测方在出 exam_r2（考 M_1），并查 `pack_objects_into_box` 箱子朝向。
+
 ### RSI 第 1 轮成绩单已发（2026-10-30 01:20）
 
 - 考试 + 补考共 359 个布局，353 个计分（6 个 `make_toast` 布局在策略操作时 PhysX 发散、引擎放弃，记不稳定；`make_toast` 锚点因此 9 个，重跑也会发散，作为例外记录）。两次 G2 都通过。
