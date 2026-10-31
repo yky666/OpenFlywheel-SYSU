@@ -57,14 +57,15 @@ conda activate RoboDojo
 bash scripts/init_assets.sh
 python utils/update_embodiment_config_path.py
 
-# 4. 生成自建物体，写入 Real2Sim 物体库 Assets/Object/Real2Sim/（官方物体在 Assets/Object/RoboDojo/；加载器先找 Real2Sim，
-#    再找 RoboDojo，env/global_configs.py 的 object_dir）。不要对 Real2Sim 跑官方库的 Rigid/format.py：它会重排编号
+# 4. 生成自建物体，写入 Real2Sim 物体库 Assets/Object/Real2Sim/（不是孪生的积木在 Assets/Object/Blocks/，官方物体在
+#    Assets/Object/RoboDojo/；加载器依次找 Real2Sim、Blocks、RoboDojo，env/global_configs.py 的 object_dir）。
+#    不要对 Real2Sim 跑官方库的 Rigid/format.py：它会重排编号
 python scripts/objects/make_pitcher.py            # 冷水壶 pitcher
 python scripts/objects/make_water_cup.py          # 水杯 water_cup
 python scripts/objects/make_water_cup.py --plastic   # 塑料杯 plastic_cup
 python scripts/objects/make_school_tableware.py   # 学校纸杯 paper_cup、纸盘 paper_plate
 python scripts/objects/make_airpods.py            # 耳机充电盒 airpods
-python scripts/objects/make_wood_blocks.py        # 彩色实木积木 wood_block_*（11 件）；生成后运行 object_names.py apply
+python scripts/objects/make_wood_blocks.py        # 积木库 Blocks：彩色实木积木 wood_block_*（11 件）；生成后运行 object_names.py apply Assets/Object/Blocks
 python scripts/objects/make_paper_knife.py  # 裁纸刀本体与三个颜色变体；生成后运行 object_names.py apply
 python scripts/objects/make_lounge_chair.py       # 吧台客区的扶手椅 lounge_chair（蓝、白）
 python scripts/objects/make_plastic_cups.py       # 量杯 measuring_cup、塑料马克杯 plastic_mug（含 5 个泛化变体）

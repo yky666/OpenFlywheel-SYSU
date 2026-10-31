@@ -8,7 +8,8 @@ ROOT_DIR = os.path.join(current_dir, "..")
 BENCHMARK = "RoboDojo"
 ASSETS_PATH = os.path.join(ROOT_DIR, "Assets")
 OBJECTS_PATH = os.path.join(ROOT_DIR, f"Assets/Object/{BENCHMARK}")
-OBJECT_LIBRARIES = ("Real2Sim", BENCHMARK)  # Real2Sim twins built in this fork, then the benchmark's own objects
+# Real2Sim twins built in this fork, block sets built here that are not twins, then the benchmark's own objects
+OBJECT_LIBRARIES = ("Real2Sim", "Blocks", BENCHMARK)
 ROBOTS_PATH = os.path.join(ROOT_DIR, "Assets/Robots")
 ENV_CONFIG_PATH = os.path.join(ROOT_DIR, "env_cfg")
 
