@@ -1,10 +1,9 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-task-drawer`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@fba171e`）：「登记任务」向导重排，加确认步（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-task-rounds`（[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72)，已合并、已部署）：任务定义和数据采集拆开，定义登记后锁定，采集按轮次（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-benchmarks`（[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71)，已合并、已部署）：平台新增「测试基准」，定义存平台数据库、带版本，模型按基准打加权成功率和 macro；默认「倒豆」「积木」两个 v1（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-task-video`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@5947f0c`，已合入 `76faa95`）：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第一节）。
+上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
+更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
 更早会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库。
@@ -51,6 +50,15 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 登记任务改成「示例视频 + 名称」，定义由 coding agent 起草（2026-10-31，`chongzheng/platform-task-video`）
+
+- **用户要求**：登记任务再精简，最好输入真机数采的示例视频，让用户尽量少写字。
+- **向导**（两步）：①「视频与名称」：拖入示例视频（推荐，mp4 / mov / webm / mkv，单个 ≤ 2 GB）、中文名称、任务 ID（`g1d_` 前缀）、可选一句话说明；成功判据、用到的物体、指令语言 / 条数、用手、负责人、备注收进「更多（可选）」。没有视频时至少写一句话说明。② 确认。英文名称、物体角色、预计时长、脚本专家思路不再让用户填。
+- **流程**：说明和成功判据都写了 → 登记即锁定（同以前）；否则登记不锁定，抽屉顶部是给 coding agent 的「起草定义」任务：看 `real2sim/tasks/<任务>/videos/` 写 `definition.json`（`name_en`、`definition`、`success`、`roles`、`hand`、`horizon_s`、`notes`）并 `r2s publish`；抽屉显示「定义草稿」，负责人或管理员点「确认定义并锁定」时服务端把草稿填进用户没写的字段（用户写的优先），然后锁定，抽屉的任务换成实现任务（带示例视频，脚本专家参照它）。没有草稿也没写全定义时锁定返回 409。采集轮次现在要求定义已锁定（或代码里的任务）。
+- **服务端**：`POST /api/task-video?id=&name=`（只给已登记的任务，分块写盘，和场景网格共用 `stream_upload`）；`DELETE /api/photo` 也能删 `tasks/<任务>/videos/` 里的视频；`scan_tasks` 新增 `videos`、`definition_draft`；`registration.json` 新增 `object_hints`；`.mov` 可直接播放。`.gitignore` 排除 `real2sim/tasks/*/videos/`（视频只在平台状态目录）。
+- **抽屉**：新增「真机示例视频」（播放、补传、删除）和「定义草稿」；「登记的定义」只列有值的项，可改字段只剩任务定义、成功判据、备注（旧登记填过的其他字段照常显示）。
+- **验证**：本机 `bash scripts/check.sh origin/main` 145 passed、5 skipped；新增 `test_task_videos_and_draft`（未登记不能传、格式校验、文件名清洗、扫描、无草稿锁定 409、未锁定不能开轮次、确认时合并草稿且用户的字段优先、锁定后能开轮次、删除视频）；`node --check`。本机临时库浏览器：用 ffmpeg 生成的 3 s 视频走完向导、上传、抽屉里播放、模拟 agent 写 `definition.json` 后显示草稿、确认锁定后抽屉换成实现任务。测试文件已删。
 
 ### 搭积木任务 `g1d_build_block_pattern`（2026-10-31，`chongzheng/task-block-patterns`）
 

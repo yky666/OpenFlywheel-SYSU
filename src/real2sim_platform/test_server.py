@@ -978,6 +978,53 @@ def test_task_lock_and_rounds(tmp_path, monkeypatch):
         httpd.shutdown()
 
 
+def test_task_videos_and_draft(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "TASKS_DIR", tmp_path / "tasks")
+    monkeypatch.setattr(server, "COLLECTIONS_DIR", tmp_path / "collections")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("bob", "password1", "成员")
+    server.Handler.store, server.Handler.scan_args = store, (tmp_path, [tmp_path])
+    server.Handler.roots, server.Handler.failures, server.FAIL_DELAY = [tmp_path], {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    cookie = {"Cookie": f"{server.COOKIE}={store.open_session('bob')}"}
+
+    def call(method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, body if isinstance(body, bytes) or body is None else json.dumps(body), cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    task = "/api/items?kind=task&id=g1d_pour_two"
+    try:
+        assert call("POST", "/api/task-video?id=g1d_pour_two&name=a.mp4", b"x")[0] == 400  # not registered yet
+        status, doc = call(
+            "PUT", task, {"registered": True, "reg": {"name": "倒豆", "definition": "倒豆子"}, "owner": "bob"}
+        )
+        assert status == 200 and not doc.get("locked")  # no success check yet: the coding agent drafts it
+        assert call("POST", "/api/task-video?id=g1d_pour_two&name=a.exe", b"x")[0] == 400
+        status, body = call("POST", "/api/task-video?id=g1d_pour_two&name=../ep%201.MP4", b"0123")
+        assert status == 200 and body["path"] == str(tmp_path / "tasks/g1d_pour_two/videos/ep_1.mp4")
+        assert server.task_files("g1d_pour_two")["videos"] == [body["path"]]
+        assert call("PUT", task, {"lock_action": "lock"})[0] == 409  # nothing to confirm yet
+        draft = {"name_en": "Pour Two", "definition": "左手倒进右杯", "success": "豆子全在右杯"}
+        draft["roles"] = [{"label": "cup", "count": 1, "candidates": ["Rigid/cup/00000"]}]
+        (tmp_path / "tasks/g1d_pour_two/definition.json").write_text(json.dumps(draft, ensure_ascii=False))
+        store.set_auto(
+            "task", "g1d_pour_two", "definition_draft", server.task_files("g1d_pour_two")["definition_draft"]
+        )
+        assert call("PUT", "/api/items?kind=collection&id=g1d_pour_two-r1", {"registered": True, "reg": {}})[0] == 400
+        status, doc = call("PUT", task, {"lock_action": "lock"})
+        assert status == 200 and doc["locked"]
+        assert doc["reg"]["definition"] == "倒豆子" and doc["reg"]["success"] == "豆子全在右杯"  # the user's text wins
+        assert doc["reg"]["roles"] == draft["roles"] and doc["reg"]["name_en"] == "Pour Two"
+        assert call("PUT", "/api/items?kind=collection&id=g1d_pour_two-r1", {"registered": True, "reg": {}})[0] == 200
+        assert call("DELETE", f"/api/photo?path={quote(body['path'])}")[0] == 200
+        assert not Path(body["path"]).exists()
+    finally:
+        httpd.shutdown()
+
+
 def test_object_review_and_libraries(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "OBJECTS_DIR", tmp_path / "objects")
     store = server.Store(tmp_path / "db.sqlite3")

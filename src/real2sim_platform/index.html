@@ -554,6 +554,16 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .nt-role-h b { font-size: 13px; }
 .nt-role-h .btn { margin-left: auto; }
 .wz-sum { margin-top: 18px; }
+.wz-more { margin-top: 18px; }
+.wz-more > summary { padding: 8px 2px; color: var(--text-2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.wz-more > .wz-group { margin-top: 8px; }
+.vid-list { display: grid; gap: 8px; margin-top: 10px; }
+.vid-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; }
+.vid-row video { width: 96px; height: 54px; flex: none; border-radius: 6px; background: #000; object-fit: cover; }
+.vid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.vid-grid figure { margin: 0; }
+.vid-grid video { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+.vid-grid figcaption { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; }
 .wz-sum .sec-h { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; color: var(--text-2); font-size: 13px; font-weight: 650; }
 .wz-sum .kv dd { word-break: normal; overflow-wrap: anywhere; white-space: pre-wrap; }
 .unit input { flex: 1; min-width: 0; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
@@ -994,7 +1004,7 @@ const rate = (eps) => (eps.length ? eps.filter((e) => e.auto.success).length / e
 const qualified = (eps) => eps.filter((e) => e.qa === 'pass' && e.auto.success);
 const TASK_STAGES = [
   ['config', '任务配置', (d) => (d.implementation?.engine ? ok(`${d.implementation.engine} 独立实现；平台统一接口待接入`) : d.auto.runnable ? ok(`step_lim ${d.auto.step_lim ?? '继承'}`)
-    : !d.auto.module ? todo('已登记，交给 coding agent 按实现任务实现') : bad('缺配置或导出类'))],
+    : !d.auto.module ? todo(d.locked ? '已登记，交给 coding agent 按实现任务实现' : '先让 coding agent 看视频起草定义，确认后锁定') : bad('缺配置或导出类'))],
   ['instructions', '语言指令', (d) => {
     const want = d.reg?.instructions, got = d.auto.instructions || {};
     if (!want) return na('没在平台登记');
@@ -3435,9 +3445,8 @@ function drawerTask(d) {
   };
 }
 const TASK_WIZ = [
-  ['任务定义', '写清楚做什么、怎样算成功：语言指令由 coding agent 从定义总结并转写，成功判据会变成 run_reward 里的检查。'],
-  ['物体角色', '每个角色是任务里的一类物体（任务配置的 label），选它的默认物体，孪生 / L0 布局用。候选物体、干扰物、场景和泛化档位在每轮采集里定。'],
-  ['确认', '提交前核对一遍，哪一段不对就点「修改」回去改。'],
+  ['视频与名称', '传一两条真机数采的示例视频、起个名字就能提交：任务定义、成功判据和物体角色由 coding agent 看视频起草，你在任务详情里确认后锁定。'],
+  ['确认', '提交前核对一遍。'],
 ];
 
 const HANDS = {'': '未定', left: '左手', right: '右手', either: '任一手（随布局）', both: '双手'};
@@ -3590,87 +3599,117 @@ function pickPreview(anchor, key, id) {  // a card beside `anchor`, or hidden wi
   card.style.top = `${Math.max(8, Math.min(r.top, innerHeight - h - 8))}px`;
 }
 const ntNum = (v) => (v === '' ? null : Number(v));
-function renderRoles() {
-  $('#nt-roles').innerHTML = NT.roles.map((r, i) => `<div class="nt-role"><div class="nt-role-h"><b>角色 ${i + 1}</b>
-    ${NT.roles.length > 1 ? `<button class="btn btn-icon btn-ghost" type="button" aria-label="删除角色 ${i + 1}" title="删除角色" onclick="NT.roles.splice(${i}, 1); renderRoles()">${ic('trash')}</button>` : ''}</div>
-    <div class="wz-grid">
-    ${wzFld(`nt-role-${i}`, 'label', `<input id="nt-role-${i}" class="mono" value="${esc(r.label)}" placeholder="source_cup" autocomplete="off" oninput="NT.roles[${i}].label = this.value.trim()">`, {req: true, hint: '任务配置里的 label：字母、数字、下划线'})}
-    ${wzFld(`nt-count-${i}`, '每回合数量', `<input id="nt-count-${i}" type="number" min="1" step="1" value="${r.count}" oninput="NT.roles[${i}].count = ntNum(this.value)">`)}
-    <div class="fld wide"><label>默认物体<em aria-hidden="true">*</em></label>${objPicker(`r${i}`)}<small>孪生 / L0 布局用；每轮采集可以另选候选物体</small></div></div></div>`).join('');
+// a task's real-robot example videos (server VIDEO_SUFFIXES), uploaded with the registration
+const VIDEO_EXT = ['.mp4', '.mov', '.webm', '.mkv'];
+const VIDEO_MAX = 2 * 1024 ** 3;
+let NEW_VIDEOS = [];
+const videoDrop = () => `<label class="drop" ondragover="event.preventDefault(); this.classList.add('over')" ondragleave="this.classList.remove('over')"
+    ondrop="event.preventDefault(); this.classList.remove('over'); addVideos(event.dataTransfer.files)">
+    <span class="drop-ic">${ic('video')}</span><b>拖入真机数采的示例视频，或点击选择</b><small>一两条完整、成功的回合就够，头部相机或第三人称都行 · mp4 / mov / webm / mkv · 单个 ≤ 2 GB</small>
+    <input type="file" accept="video/*,.mkv" multiple onchange="addVideos(this.files); this.value = ''" aria-label="选择示例视频"></label>`;
+function addVideos(files) {
+  for (const f of files) {
+    if (!VIDEO_EXT.includes(meshExt(f.name))) { toast(`${f.name}：不是支持的视频格式（mp4 / mov / webm / mkv）`, true); continue; }
+    if (f.size > VIDEO_MAX) { toast(`${f.name} 超过 2 GB，已跳过`, true); continue; }
+    if (!NEW_VIDEOS.some((v) => v.name === f.name && v.size === f.size)) NEW_VIDEOS.push(f);
+  }
+  renderNewVideos();
 }
+function renderNewVideos() {
+  const box = $('#nt-videos');
+  if (box) box.innerHTML = NEW_VIDEOS.map((f, i) => `<div class="vid-row"><video src="${URL.createObjectURL(f)}" muted preload="metadata"></video>
+    <span class="mono small">${esc(f.name)}</span><span class="muted small">${fileSize(f.size)}</span><span class="sp"></span>
+    <button class="btn btn-icon" type="button" aria-label="移除 ${esc(f.name)}" onclick="NEW_VIDEOS.splice(${i}, 1); renderNewVideos()">${ic('x')}</button></div>`).join('');
+}
+async function uploadVideos(id, files) {
+  let n = 0;
+  for (const f of files) {
+    toast(`正在上传视频 ${f.name}（${fileSize(f.size)}）…`);
+    const r = await fetch(`/api/task-video?id=${encodeURIComponent(id)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
+    if (!r.ok) throw new Error(`${f.name}：${(await r.json().catch(() => ({}))).error || r.status}`);
+    n++;
+  }
+  return n;
+}
+async function uploadTaskVideos(input) {
+  const files = [...input.files].filter((f) => VIDEO_EXT.includes(meshExt(f.name)) && f.size <= VIDEO_MAX);
+  if (files.length < input.files.length) toast(`有 ${input.files.length - files.length} 个文件格式不支持或超过 2 GB，已跳过`, true);
+  if (!files.length) return;
+  try {
+    const n = await uploadVideos(input.dataset.id, files);
+    await sync(true);
+    toast(`已上传 ${n} 条视频`);
+  } catch (err) { toast(`上传失败：${err.message}`, true); }
+}
+function taskVideos(d) {  // the drawer's example videos, with upload and delete
+  const vids = d.auto.videos || [];
+  return sec('真机示例视频', `<div class="toolbar" style="margin-bottom:8px"><span class="small muted">${vids.length ? `${vids.length} 条` : '还没有'} · coding agent 据此起草定义、写脚本专家</span><span class="sp"></span>
+    <label class="btn upload">${ic('upload')}上传<input type="file" accept="video/*,.mkv" multiple data-id="${esc(d.id)}" onchange="uploadTaskVideos(this)" aria-label="上传示例视频"></label></div>
+    ${vids.length ? `<div class="vid-grid">${vids.map((v) => `<figure><video src="${file(v)}" controls preload="metadata"></video>
+      <figcaption><span class="mono">${esc(base(v))}</span><span class="sp"></span><button class="btn btn-icon btn-ghost" type="button" data-path="${esc(v)}" onclick="deletePhoto(this.dataset.path, '视频')" aria-label="删除 ${esc(base(v))}">${ic('trash', 'ic-sm')}</button></figcaption></figure>`).join('')}</div>` : ''}`);
+}
+const defComplete = (r) => Boolean(r?.definition && r?.success);
 function drawerNewTask() {
-  const fld = wzFld, group = wzGroup, pane = (n, body) => wzPane(TASK_WIZ, n, body);
-  const text = (id, ph = '', attrs = '') => `<input id="${id}" placeholder="${esc(ph)}" autocomplete="off" ${attrs}>`;
-  const note = (id, ph, rows = 2) => `<textarea id="${id}" rows="${rows}" placeholder="${esc(ph)}"></textarea>`;
+  const group = wzGroup, fld = wzFld, pane = (n, body) => wzPane(TASK_WIZ, n, body);
   const existing = live(S.task).filter((t) => t.auto.dimension === 'custom' && t.auto.module && !t.registered && !t.auto.registered).map((t) => t.id).sort();
-  const mode = [['new', '新建任务'], ['existing', `补登记代码里的任务${existing.length ? ` <span class="muted">${existing.length}</span>` : ''}`]];
+  const mode = [['new', '新任务'], ['existing', `代码里已有${existing.length ? ` <span class="muted">${existing.length}</span>` : ''}`]];
   return {
-    title: '登记任务', sub: '登记后定义锁定，并生成给 coding agent 的实现任务；实现后同步，流程自动推进',
-    body: `<datalist id="dl-task-objs">${live(S.object).map((o) => `<option value="${esc(o.id)}" label="${esc(objName(o))}">`).join('')}</datalist>${wzNav(TASK_WIZ)}
-    ${pane(0, `${group('登记方式', `<input id="nt-mode" type="hidden" value="new">
-      <div class="segctl" role="group" aria-label="登记方式">${mode.map(([k, label]) => `<button type="button" data-mode="${k}" aria-pressed="${k === 'new'}" onclick="setTaskMode('${k}')">${label}</button>`).join('')}</div>
-      <div id="nt-existing-fld" class="fld" style="margin-top:12px" hidden><label for="nt-existing">代码里的任务</label>
+    title: '登记任务', sub: '传示例视频、起个名字即可提交；其余由 coding agent 看视频起草，你确认后锁定',
+    body: `${wzNav(TASK_WIZ)}
+    ${pane(0, `${group('真机示例视频 <span class="opt">推荐</span>', `${videoDrop()}<div id="nt-videos" class="vid-list"></div>`)}
+    ${group('名称', `<input id="nt-mode" type="hidden" value="new">
+      <div class="segctl" role="group" aria-label="新任务还是代码里已有的任务" style="margin-bottom:12px">${mode.map(([k, label]) => `<button type="button" data-mode="${k}" aria-pressed="${k === 'new'}" onclick="setTaskMode('${k}')">${label}</button>`).join('')}</div>
+      <div class="wz-grid">
+      ${fld('nt-name', '中文名称', '<input id="nt-name" placeholder="量杯对倒红豆" autocomplete="off">', {req: true})}
+      <div id="nt-slug-fld" class="fld"><label for="nt-slug">任务 ID<em aria-hidden="true">*</em></label>
+        <div class="unit pre"><input id="nt-slug" class="mono" placeholder="pour_beans" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="showTaskId()"><span>g1d_</span></div>
+        <small id="nt-id">英文小写、数字、下划线</small></div>
+      <div id="nt-existing-fld" class="fld" hidden><label for="nt-existing">代码里的任务</label>
         <select id="nt-existing" onchange="taskModeChanged()">${opts({'': existing.length ? '选择任务' : '没有还没登记的 G1-D 任务', ...Object.fromEntries(existing.map((t) => [t, t]))}, '')}</select>
-        <small>只列出 task/RoboDojo 里有实现、平台上还没登记的 G1-D 任务；物体角色从任务配置带出</small></div>`)}
-    ${group('名称与编号', `<div class="wz-grid">
-      ${fld('nt-name', '中文名称', text('nt-name', '量杯对倒红豆'), {req: true})}
-      ${fld('nt-name-en', '英文名称', text('nt-name-en', 'Pour Beans Measuring Cups', 'oninput="suggestTaskId()"'), {req: true})}
-      <div id="nt-slug-fld" class="fld wide"><label for="nt-slug">任务 ID</label>
-        <div class="unit pre"><input id="nt-slug" class="mono" placeholder="pour_beans_measuring_cups" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="this.dataset.edited = 1; suggestTaskId()"><span>g1d_</span></div>
-        <small id="nt-id">按英文名称自动生成，也可以手改：小写字母、数字、下划线</small></div></div>`)}
-    ${group('任务内容', `<div class="wz-grid">
-      ${fld('nt-definition', '任务定义', note('nt-definition', '机器人用左手拿起高量杯，把里面的红豆全部倒进右边的矮量杯，倒完把高量杯放回桌面', 3), {wide: true, req: true, hint: '做什么、对哪些物体、结束时是什么状态'})}
-      ${fld('nt-success', '成功判据', note('nt-success', '最后 1 秒内所有豆子都在矮杯杯腔内，两只杯子倾角 < 30°'), {wide: true, req: true, hint: '可量化的条件，会写进 run_reward'})}</div>`)}
-    ${group('语言指令', `<div class="wz-grid">
-      <div class="fld"><label>语言<em aria-hidden="true">*</em></label><div class="toggles">${Object.entries(INST_LANGS).map(([k, t]) => `<label class="toggle"><input type="checkbox" data-lang="${k}" checked><span>${ic('check')}${t}</span></label>`).join('')}</div></div>
-      <div class="fld"><label for="nt-inst-n">每种语言条数<em aria-hidden="true">*</em></label><input id="nt-inst-n" type="number" min="1" max="50" step="1" value="5"><small>意思相同、说法不同，第一条是最直接的说法</small></div></div>`)}
-    ${group('执行与负责人', `<div class="wz-grid cols3">
+        <small>task/RoboDojo 里有实现、平台上还没登记的</small></div></div>`)}
+    ${group('一句话说明 <span class="opt">可选</span>', '<textarea id="nt-definition" rows="2" placeholder="如：左手拿起高量杯，把红豆全倒进右边的矮量杯。留空就由 coding agent 看视频总结"></textarea>')}
+    <details class="wz-more"><summary>更多（可选）：成功判据、用到的物体、指令、负责人</summary>
+      <div class="wz-group"><div class="wz-grid">
+      ${fld('nt-success', '成功判据', '<textarea id="nt-success" rows="2" placeholder="如：最后 1 秒所有豆子都在矮杯里，两只杯子倾角 < 30°；留空由 coding agent 起草"></textarea>', {wide: true})}
+      <div class="fld wide"><label>用到的物体</label>${objPicker('r0')}<small>认得出就选上；角色和数量由 coding agent 定</small></div>
+      <div class="fld"><label>指令语言</label><div class="toggles">${Object.entries(INST_LANGS).map(([k, t]) => `<label class="toggle"><input type="checkbox" data-lang="${k}" checked><span>${ic('check')}${t}</span></label>`).join('')}</div></div>
+      ${fld('nt-inst-n', '每种语言条数', '<input id="nt-inst-n" type="number" min="1" max="50" step="1" value="5">')}
       ${fld('nt-hand', '用手', `<select id="nt-hand">${opts(HANDS, '')}</select>`)}
-      ${fld('nt-horizon', '预计时长', wzUnit('nt-horizon', 's', 'step="1"'), {hint: 'step_lim 按它留余量'})}
-      ${fld('nt-owner', '负责人', `<select id="nt-owner">${opts(memberOpts(), ME?.username || '')}</select>`)}</div>`)}`)}
-    ${pane(1, `${group('物体角色', `<div id="nt-roles"></div>
-      <button class="btn" type="button" style="margin-top:10px" onclick="NT.roles.push(newRole()); renderRoles()">${ic('plus')}添加角色</button>`)}
-    ${group('实现要求 <span class="opt">可选</span>', `<div class="wz-grid">
-      ${fld('nt-expert', '脚本专家思路', note('nt-expert', '如：左手侧抓高杯杯身，抬起后移到矮杯上方倾倒，右手扶住矮杯'), {wide: true})}
-      ${fld('nt-req', '其他要求', note('nt-req', ''))}
-      ${fld('nt-notes', '备注', note('nt-notes', ''))}</div>`)}`)}
-    ${pane(2, '<div id="nt-summary"></div>')}
-    ${wzFoot('createTask', '确认登记并锁定')}`,
+      ${fld('nt-owner', '负责人', `<select id="nt-owner">${opts(memberOpts(), ME?.username || '')}</select>`)}
+      ${fld('nt-notes', '备注', '<textarea id="nt-notes" rows="2" placeholder="视频里看不出来、要特别注意的"></textarea>', {wide: true})}</div></div></details>`)}
+    ${pane(1, '<div id="nt-summary"></div>')}
+    ${wzFoot('createTask', '提交登记')}`,
   };
 }
-function renderTaskSummary() {  // the confirm step: what will be registered and locked
+function renderTaskSummary() {  // the confirm step
   const v = (q) => $(q).value.trim(), row2 = (k, x) => (x ? `<dt>${k}</dt><dd>${esc(x)}</dd>` : '');
-  const langs = [...$$('[data-lang]:checked')].map((c) => INST_LANGS[c.dataset.lang]).join('、');
-  const part = (title, step, body) => `<section class="wz-group wz-sum"><div class="sec-h"><span>${title}</span>
-    <button class="btn btn-ghost" type="button" onclick="wizGo(${step})">${ic('edit')}修改</button></div><dl class="kv">${body}</dl></section>`;
-  $('#nt-summary').innerHTML = `<div class="callout">${ic('alert')}<div>登记后定义锁定：采集轮次和测试基准都按它来做。要改得由仿真平台管理员解锁并写明原因，改动会留在修改记录里。</div></div>
-    ${part('任务定义', 0, `${row2('名称', [v('#nt-name'), v('#nt-name-en')].filter(Boolean).join(' · '))}<dt>任务 ID</dt><dd class="mono">${esc(taskId())}</dd>
-      ${row2('任务定义', v('#nt-definition'))}${row2('成功判据', v('#nt-success'))}${row2('语言指令', langs && `${langs}，每种 ${v('#nt-inst-n')} 条`)}
-      ${row2('用手', HANDS[v('#nt-hand')] === '未定' ? '' : HANDS[v('#nt-hand')])}${row2('预计时长', v('#nt-horizon') && `${v('#nt-horizon')} s`)}${row2('负责人', memberName(v('#nt-owner')))}`)}
-    ${part('物体角色', 1, `${NT.roles.map((r) => `<dt class="mono">${esc(r.label || '（未填）')} × ${r.count ?? '—'}</dt><dd>${r.candidates.slice(0, 6).map((o) => esc(objLabel(o))).join('、') || '<span class="txt-bad">还没选默认物体</span>'}${r.candidates.length > 6 ? ` 等 ${r.candidates.length} 件` : ''}</dd>`).join('')}
-      ${row2('脚本专家思路', v('#nt-expert'))}${row2('其他要求', v('#nt-req'))}${row2('备注', v('#nt-notes'))}`)}`;
+  const langs = [...$$('[data-lang]:checked')].map((c) => INST_LANGS[c.dataset.lang]).join('、'), objs = NT.roles[0].candidates;
+  const full = defComplete({definition: v('#nt-definition'), success: v('#nt-success')});
+  $('#nt-summary').innerHTML = `<div class="callout">${ic('alert')}<div>${full ? '定义和成功判据都写了：提交后直接锁定，作为采集和评测的前置。'
+    : '提交后把任务详情顶部的「起草定义」交给 coding agent：它看视频写出任务定义、成功判据和物体角色，你核对后点「确认定义并锁定」。'}</div></div>
+    <section class="wz-group wz-sum"><div class="sec-h"><span>登记内容</span><button class="btn btn-ghost" type="button" onclick="wizGo(0)">${ic('edit')}修改</button></div><dl class="kv">
+      <dt>示例视频</dt><dd>${NEW_VIDEOS.length ? NEW_VIDEOS.map((f) => `${esc(f.name)}（${fileSize(f.size)}）`).join('<br>') : '<span class="muted">没有，只按文字说明</span>'}</dd>
+      ${row2('名称', v('#nt-name'))}<dt>任务 ID</dt><dd class="mono">${esc(taskId())}</dd>
+      <dt>说明</dt><dd>${esc(v('#nt-definition')) || '<span class="muted">由 coding agent 看视频总结</span>'}</dd>
+      ${row2('成功判据', v('#nt-success'))}${objs.length ? `<dt>用到的物体</dt><dd>${objs.slice(0, 6).map((o) => esc(objLabel(o))).join('、')}${objs.length > 6 ? ` 等 ${objs.length} 件` : ''}</dd>` : ''}
+      ${row2('指令', langs && `${langs}，每种 ${v('#nt-inst-n')} 条`)}${row2('用手', HANDS[v('#nt-hand')] === '未定' ? '' : HANDS[v('#nt-hand')])}
+      ${row2('负责人', memberName(v('#nt-owner')))}${row2('备注', v('#nt-notes'))}</dl></section>`;
 }
 async function openNewTask(btn) {
   if (restoreDraft('new-task', btn)) return;
-  try { CLUTTER = await api('/api/clutter'); } catch { CLUTTER = {}; }
   NT = {roles: [newRole()], dis: {candidates: [], holdout: []}, scenes: {train: [], holdout: []}};
-  WZ = {steps: TASK_WIZ, check: taskWizError, idCheck: taskIdError, onStep: (n) => n === 2 && renderTaskSummary()};
+  NEW_VIDEOS = [];
+  WZ = {steps: TASK_WIZ, check: taskWizError, idCheck: taskIdError, onStep: (n) => n === 1 && renderTaskSummary()};
   WIZ_AT = 0;
   openDrawer('new-task', 'new', btn);
-  renderRoles();
   wizGo(0);
   WZ.baseline = formState();  // what the wizard filled in itself, so an untouched form keeps no draft
 }
 const taskId = () => ($('#nt-mode').value === 'existing' ? $('#nt-existing').value : `g1d_${$('#nt-slug').value.trim()}`);
 function showTaskId() {  // the id check under the id field, live
   const el = $('#nt-id'), slug = $('#nt-slug').value.trim(), [e] = taskIdError();
-  el.textContent = !slug ? '按英文名称自动生成，也可以手改：小写字母、数字、下划线' : e || `任务 ID：${taskId()}`;
+  el.textContent = !slug ? '英文小写、数字、下划线' : e || `任务 ID：${taskId()}`;
   el.className = slug && e ? 'txt-bad' : '';
-}
-function suggestTaskId() {
-  const slug = $('#nt-slug');
-  if (!slug.dataset.edited) slug.value = $('#nt-name-en').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-  showTaskId();
 }
 function setTaskMode(mode) {
   $('#nt-mode').value = mode;
@@ -3681,77 +3720,81 @@ function taskModeChanged() {
   const existing = $('#nt-mode').value === 'existing', t = S.task.find((x) => x.id === $('#nt-existing').value);
   $('#nt-existing-fld').hidden = !existing;
   $('#nt-slug-fld').hidden = existing;
-  if (existing && t) {  // start from the task config's objects, grouped by label
-    const byLabel = {};
-    Object.entries(t.auto.objects || {}).forEach(([oid, labels]) => labels.forEach((l) => (byLabel[l] ||= []).push(oid)));
-    NT.roles = Object.keys(byLabel).length ? Object.entries(byLabel).map(([l, oids]) => newRole(l, oids)) : [newRole()];
+  if (existing && t) {  // the code task's objects as hints
+    NT.roles[0].candidates = Object.keys(t.auto.objects || {});
     NT.fromTask = t.id;
-    if (!$('#nt-name-en').value) $('#nt-name-en').value = t.id.replace(/^g1d_/, '').replace(/_/g, ' ');
-    renderRoles();
-  }
-  if (!existing && NT.fromTask) {  // roles taken from a code task do not carry over to a new one
-    NT.roles = [newRole()];
+    if (!$('#nt-name').value) $('#nt-name').value = t.id.replace(/^g1d_/, '').replace(/_/g, ' ');
+  } else if (!existing && NT.fromTask) {  // objects taken from a code task do not carry over to a new one
+    NT.roles[0].candidates = [];
     NT.fromTask = null;
-    renderRoles();
   }
+  $('#nt-chips-r0').innerHTML = ntChips('r0');
   if (!existing) showTaskId();
 }
 function taskIdError() {  // [message, field] when the task id is unusable, or ['']
   const existing = $('#nt-mode').value === 'existing';
-  if (existing) return $('#nt-existing').value ? [''] : ['选择要登记的已有任务', '#nt-existing'];
-  if (!/^[a-z0-9_]+$/.test($('#nt-slug').value.trim())) return ['任务名后缀只能含小写字母、数字和下划线', '#nt-slug'];
+  if (existing) return $('#nt-existing').value ? [''] : ['选择代码里的任务', '#nt-existing'];
+  if (!/^[a-z0-9_]+$/.test($('#nt-slug').value.trim())) return ['任务 ID 只能含小写字母、数字和下划线', '#nt-slug'];
   const t = S.task.find((x) => x.id === taskId());
   if (!t) return [''];
-  return [t.registered || t.auto.registered ? `${taskId()} 已经登记过，在任务定义列表里打开它` : `代码里已有 ${taskId()}；要给它补登记定义，选「补登记代码里的任务」`, '#nt-slug'];
+  return [t.registered || t.auto.registered ? `${taskId()} 已经登记过，在任务定义列表里打开它` : `代码里已有 ${taskId()}；选「代码里已有」补登记`, '#nt-slug'];
 }
 function taskWizError() {  // [message, field selector] blocking the current step, or ['']
   if (WIZ_AT === 0) {
     if (!$('#nt-name').value.trim()) return ['填写中文名称', '#nt-name'];
-    if (!$('#nt-name-en').value.trim()) return ['填写英文名称', '#nt-name-en'];
     const id = taskIdError();
     if (id[0]) return id;
-    if (!$('#nt-definition').value.trim()) return ['用中文写下任务定义，coding agent 据此总结语言指令', '#nt-definition'];
+    if (!NEW_VIDEOS.length && !$('#nt-definition').value.trim()) return ['传一条示例视频，或写一句话说明', '#nt-definition'];
     const n = Number($('#nt-inst-n').value);
-    if (!Number.isInteger(n) || n < 1 || n > 50) return ['指令转写数量为 1–50 的整数', '#nt-inst-n'];
-    if (!$$('[data-lang]:checked').length) return ['至少选一种指令语言', '[data-lang]'];
-    if (!$('#nt-success').value.trim()) return ['写下成功判据，否则无法实现 run_reward', '#nt-success'];
-  }
-  if (WIZ_AT === 1) {
-    const labels = NT.roles.map((r) => r.label);
-    const i = NT.roles.findIndex((r) => !/^\w+$/.test(r.label) || labels.indexOf(r.label) !== labels.lastIndexOf(r.label));
-    if (i >= 0) return ['每个角色要有唯一的 label（字母、数字、下划线）', `#nt-role-${i}`];
-    const j = NT.roles.findIndex((r) => !r.candidates.length);
-    if (j >= 0) return [`角色 ${NT.roles[j].label} 还没选候选物体`, `#nt-chips-r${j} + .opick input`];
-    const k = NT.roles.findIndex((r) => !(r.count >= 1));
-    if (k >= 0) return ['每回合数量至少为 1', `#nt-count-${k}`];
+    if (!Number.isInteger(n) || n < 1 || n > 50) return ['指令条数为 1–50 的整数（在「更多」里）', '#nt-inst-n'];
+    if (!$$('[data-lang]:checked').length) return ['至少选一种指令语言（在「更多」里）', '[data-lang]'];
   }
   return [''];
 }
 async function createTask(btn) {
-  const err = $('#no-err'), id = taskId(), value = (sel) => $(sel).value.trim();
+  const err = $('#no-err'), id = taskId(), value = (q) => $(q).value.trim();
   if (wizBlocked()) return;
   const reg = {
-    existing: $('#nt-mode').value === 'existing', name: value('#nt-name'), name_en: value('#nt-name-en'), definition: value('#nt-definition'),
+    existing: $('#nt-mode').value === 'existing', name: value('#nt-name'), definition: value('#nt-definition'), success: value('#nt-success'),
     instructions: {count: ntNum($('#nt-inst-n').value), languages: [...$$('[data-lang]:checked')].map((c) => c.dataset.lang)},
-    success: value('#nt-success'), hand: value('#nt-hand'), horizon_s: ntNum($('#nt-horizon').value),
-    roles: NT.roles.map((r) => ({label: r.label, candidates: r.candidates, count: r.count})),
-    expert: value('#nt-expert'), requirements: value('#nt-req'), notes: value('#nt-notes'),
+    hand: value('#nt-hand'), objects: NT.roles[0].candidates, notes: value('#nt-notes'),
   };
   btn.disabled = true;
-  btn.lastChild.textContent = '登记中…';
+  btn.lastChild.textContent = '提交中…';
   try {
     await api(`/api/items?kind=task&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({registered: true, reg, owner: value('#nt-owner')})});
+    const n = NEW_VIDEOS.length ? await uploadVideos(id, NEW_VIDEOS) : 0;
+    NEW_VIDEOS = [];
     await sync(true);
     openDrawer('task', id);
     delete DRAFTS['new-task'];
-    toast(`已登记 ${id}，定义已锁定；实现任务在抽屉顶部，采集在「数据采集」按轮次提交`);
+    toast(defComplete(reg) ? `已登记 ${id}，定义已锁定` : `已登记 ${id}${n ? `，上传 ${n} 条视频` : ''}；把抽屉顶部的「起草定义」交给 coding agent`);
   } catch (e) {
     err.textContent = `登记失败：${e.message}`;
     btn.disabled = false;
-    btn.lastChild.textContent = '重试登记';
+    btn.lastChild.textContent = '重试';
   }
 }
+function draftBrief(d) {  // before the definition is locked: the coding agent drafts it from the videos
+  const r = d.reg || {}, dir = `real2sim/tasks/${d.id}`, fact = (k, v) => (v ? `- ${k}：${v}` : null);
+  return [
+    `为 G1-D 任务 ${d.id}（${r.name}）起草任务定义：看真机数采的示例视频，写出定义、成功判据和物体角色，交给用户确认。按仓库 CLAUDE.md 和 scripts/datagen/SKILL.md 做；先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
+    '',
+    `输入（在平台所在机器的 ${INFO.data_root || INFO.root}/ 下，只读，先同步到本机）：`,
+    `- ${dir}/videos/：示例视频 ${(d.auto.videos || []).length} 条（不入库）`,
+    `- ${dir}/registration.json：用户填的内容`,
+    fact('名称', r.name), fact('用户的说明', r.definition), fact('用户写的成功判据', r.success), fact('用户指的物体', (r.objects || []).join('、')),
+    fact('用手', HANDS[r.hand || ''] === '未定' ? '' : HANDS[r.hand]), fact('备注', r.notes), d.auto.module ? `- 代码里已有实现：${d.auto.module}、${d.auto.config}，定义要和它一致` : null,
+    '',
+    '步骤：',
+    '1. 看视频（ffmpeg 抽关键帧），弄清楚：做什么、用到哪些物体、左右手各做什么、开始和结束的状态、一个回合大约多长。',
+    '2. 把物体对到平台的物体资产（real2sim/objects/ 和共享资产库）；没有的列出来，按 scripts/objects/SKILL.md 先去登记，不要在这里造。',
+    `3. 写 ${dir}/definition.json：{"name_en": "英文名称", "definition": "中文：做什么、对哪些物体、结束时什么状态", "success": "可量化、能写进 run_reward 的判据", "roles": [{"label": "source_cup", "count": 1, "candidates": ["物体 id"]}], "hand": "left|right|either|both", "horizon_s": 秒, "notes": "视频里看不清、要用户确认的点"}。用户已经写了的字段照用，和视频矛盾的写进 notes。`,
+    `4. 在 5090-2 上 r2s publish <运行目录>/${dir}/definition.json ${dir}/definition.json，并提交入库。用户在平台核对、确认后定义锁定，这个抽屉里的任务会换成实现任务；在那之前不要实现。`,
+  ].filter((x) => x !== null).join('\n');
+}
 function taskBrief(d) {  // the task for a coding agent that implements this registration; skipped fields are left out
+  if (!d.locked && !defComplete(d.reg)) return draftBrief(d);
   const r = d.reg || {}, dir = `real2sim/tasks/${d.id}`, fact = (k, v) => (v === undefined || v === null || v === '' ? null : `- ${k}：${v}`);
   const sceneLine = (use) => live(S.scene).filter((s) => r.scenes?.[s.id] === use)
     .map((s) => `${s.id}（${(s.auto.configs || []).join('、') || '还没建模'}）`).join('、');
@@ -3770,6 +3813,7 @@ function taskBrief(d) {  // the task for a coding agent that implements this reg
     fact('语言指令', r.instructions && `由你从任务定义总结，${instText(r.instructions)}`), fact('成功判据', r.success),
     fact('用手', HANDS[r.hand || ''] === '未定' ? '' : HANDS[r.hand]), fact('预计时长', r.horizon_s ? `${r.horizon_s} s` : ''), fact('合格回合目标', r.target),
     old ? '- 物体角色：' : '- 物体角色（默认物体，孪生 / L0 布局用）：', ...roles,
+    (d.auto.videos || []).length ? `- 真机示例视频：${dir}/videos/（${d.auto.videos.length} 条，在平台机器上，不入库）；脚本专家的动作顺序、用手和节奏参照它` : null,
     !old ? `- 定义已锁定，不要改 registration.json；和实际实现冲突时先报告。泛化方案（候选物体、干扰物、场景、档位）和训练布局按「数据采集」的每一轮做（real2sim/collections/${d.id}-r<n>/request.json），评测按「测试基准」，都不在这次实现里。` : null,
     !old ? null : dis.count || dis.candidates?.length || dis.holdout?.length || dis.clutter_library ? `- 干扰物：每回合 ${dis.count ? dis.count.join('–') : '若干'} 个${dis.candidates?.length ? `，训练从 ${dis.candidates.join('、')} 中取` : ''}${dis.holdout?.length ? `，评测保留 ${dis.holdout.join('、')}` : ''}${dis.clutter_library ? `，也从杂物库随机取（任务配置的 Clutter 段，yaml_path: Clutter/clutter.yml；${dis.clutter_categories?.length ? `只取类别 ${dis.clutter_categories.join('、')}，按这些类别另写一份 clutter 索引或在采样时过滤` : '整个杂物库'}）` : ''}` : '- 干扰物：无',
     ...(!old ? [] : [fact('训练场景', sceneLine('train')), fact('保留场景（场景视觉 L3）', sceneLine('holdout')),
@@ -3814,16 +3858,18 @@ function instructionList(d) {  // what was asked for, and what the coding agent 
 function taskRegSection(d) {
   const r = d.reg || {}, t = (f, label) => row(label, `reg.${f}`, area(d, `reg.${f}`, d.locked ? 'disabled' : ''));
   const scenes = (use) => live(S.scene).filter((s) => r.scenes?.[s.id] === use).map((s) => link('scene', s.id, sceneName(s))).join('、') || '—';
-  return `${d.implementation ? '' : sec(`${ic('terminal')}${r.existing ? '泛化方案' : '实现任务'}（给 coding agent）`, `<p class="hint" style="margin:0 0 8px">登记信息已写入
+  const drafting = !d.locked && !defComplete(r);
+  return `${d.implementation ? '' : sec(`${ic('terminal')}${drafting ? '起草定义' : '实现任务'}（给 coding agent）`, `<p class="hint" style="margin:0 0 8px">登记信息已写入
       <a target="_blank" rel="noopener" href="${file(`${INFO.root}/real2sim/tasks/${d.id}/registration.json`)}">real2sim/tasks/${esc(d.id)}/registration.json</a>。把下面这段交给 coding agent；实现后同步，流程自动推进。</p>${code(taskBrief(d))}`)}
+    ${taskVideos(d)}${draftSec(d)}
     ${sec('语言指令', instructionList(d))}
-    ${sec('登记的定义', `<dl class="kv"><dt>成功判据</dt><dd class="small">${esc(r.success || '—')}</dd><dt>物体角色</dt><dd>${(r.roles || []).map((x) => `<div><b class="mono">${esc(x.label)}</b> × ${x.count}：${x.candidates.map((o) => link('object', o, objLabel(o))).join('、')}${x.holdout?.length ? `<div class="small muted">评测保留：${x.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</div>`).join('') || '—'}</dd>
+    ${sec('登记的定义', `<dl class="kv">${r.success ? `<dt>成功判据</dt><dd class="small">${esc(r.success)}</dd>` : ''}${(r.roles || []).length ? `<dt>物体角色</dt><dd>${r.roles.map((x) => `<div><b class="mono">${esc(x.label)}</b> × ${x.count}：${x.candidates.map((o) => link('object', o, objLabel(o))).join('、')}${x.holdout?.length ? `<div class="small muted">评测保留：${x.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</div>`).join('')}</dd>` : ''}${(r.objects || []).length ? `<dt>用户指的物体</dt><dd>${r.objects.map((o) => link('object', o, objLabel(o))).join('、')}</dd>` : ''}
       ${r.generalization ? `<dt></dt><dd class="small muted">下面是分轮次之前登记的泛化方案，留作参考；以后的泛化在「数据采集」每一轮里定。</dd>` : ''}${!r.generalization ? '' : `<dt>干扰物</dt><dd>${r.distractors?.count ? `${r.distractors.count.join('–')} 个` : '—'}${(r.distractors?.candidates || []).length ? `：${r.distractors.candidates.map((o) => link('object', o, objLabel(o))).join('、')}` : ''}${r.distractors?.clutter_library ? `（含杂物库：${r.distractors.clutter_categories?.length ? esc(r.distractors.clutter_categories.join('、')) : '全部类别'}）` : ''}${(r.distractors?.holdout || []).length ? `<div class="small muted">评测保留：${r.distractors.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</dd>
       <dt>训练场景</dt><dd>${scenes('train')}</dd><dt>保留场景</dt><dd>${scenes('holdout')}</dd>
       <dt>泛化维度</dt><dd>${AXES.map(([k, name]) => `<div><b>${name}</b> · ${AXIS_TOP[axisTop(r, k)]}${Object.entries(r.generalization?.[k]?.ranges || {}).map(([l, t]) => `<div class="small"><b class="mono">${l}</b> ${esc(t)}</div>`).join('')}</div>`).join('')}</dd>`}
 </dl>
-      <p class="hint">${d.locked ? '定义已锁定，下面的字段只读；要改先由仿真平台管理员在上面解锁。' : '定义未锁定：下面的文字字段可以直接改，改动会写回 registration.json 并记进修改记录；改完确认锁定。'}物体角色要改就删除登记后重新登记。</p>
-      <div class="form">${t('definition', '任务定义')}${t('success', '成功判据')}${t('extra', '其他泛化')}${t('expert', '脚本专家思路')}${t('requirements', '其他要求')}${t('notes', '备注')}</div>`)}`;
+      <p class="hint">${d.locked ? '定义已锁定，只读；要改先由仿真平台管理员在上面解锁。' : `定义未锁定：可以直接改，改动写回 registration.json 并记进修改记录${d.auto.definition_draft ? '；留空的字段在确认时用定义草稿' : ''}。`}</p>
+      <div class="form">${t('definition', '任务定义')}${t('success', '成功判据')}${['extra', 'expert', 'requirements'].filter((f) => r[f]).map((f) => t(f, {extra: '其他泛化', expert: '脚本专家思路', requirements: '其他要求'}[f])).join('')}${t('notes', '备注')}</div>`)}`;
 }
 async function unregisterTask(id) {
   const d = S.task.find((x) => x.id === id);
@@ -3847,11 +3893,22 @@ function defState(d) {
 function taskLockSec(d) {
   if (!d.registered) return '';
   const h = d.lock_history || [], canLock = ME?.sim_admin || d.owner === ME?.username;
+  const ready = defComplete(d.reg) || defComplete(d.auto.definition_draft);
   const btn = d.locked ? (ME?.sim_admin ? `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="lockTask(this.dataset.id, 'unlock')">${ic('key')}解锁修改</button>` : '')
-    : canLock ? `<button class="btn btn-primary" type="button" data-id="${esc(d.id)}" onclick="lockTask(this.dataset.id, 'lock')">${ic('check')}确认定义并锁定</button>` : '';
+    : !ready ? '<span class="small muted">等 coding agent 看视频写出定义草稿（definition.json），再在这里确认</span>'
+    : canLock ? `<button class="btn btn-primary" type="button" data-id="${esc(d.id)}" onclick="lockTask(this.dataset.id, 'lock')">${ic('check')}确认定义并锁定</button>${defComplete(d.reg) ? '' : '<span class="small muted">没填的字段用下面的定义草稿</span>'}` : '';
   return sec(`任务定义 ${defState(d)}`, `<p class="hint" style="margin:0 0 8px">定义是采集和评测的前置，登记后锁定。确实要改，由仿真平台管理员解锁并写明原因，改完由管理员或负责人再锁定；已采的轮次和测试基准都按改之前的定义做过。</p>
     ${btn ? `<div class="toolbar">${btn}</div>` : ''}
     ${h.length ? `<ul class="small" style="margin:8px 0 0; padding-left:18px">${h.slice().reverse().map((e) => `<li>${fmtTime(e.at)} · ${esc(e.by)} · ${LOCK_ACT[e.action] || e.action}${e.note ? `：${esc(e.note)}` : ''}</li>`).join('')}</ul>` : ''}`);
+}
+function draftSec(d) {  // the coding agent's draft definition, until it is confirmed into the registration
+  const x = d.auto.definition_draft;
+  if (!x || d.locked) return '';
+  const row2 = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
+  return sec('定义草稿（coding agent 看视频起草）', `<dl class="kv">${row2('英文名称', x.name_en)}${row2('任务定义', x.definition)}${row2('成功判据', x.success)}
+    ${(x.roles || []).length ? `<dt>物体角色</dt><dd>${x.roles.map((r) => `<div><b class="mono">${esc(r.label)}</b> × ${r.count ?? 1}：${(r.candidates || []).map((o) => link('object', o, objLabel(o))).join('、')}</div>`).join('')}</dd>` : ''}
+    ${row2('用手', HANDS[x.hand] || x.hand)}${row2('预计时长', x.horizon_s && `${x.horizon_s} s`)}${row2('要你确认', x.notes)}</dl>
+    <p class="hint">核对没问题就点上面的「确认定义并锁定」；有不对的，在下面的字段里改（你写的优先于草稿），或让 coding agent 改了重新发布。</p>`);
 }
 async function lockTask(id, action) {
   const note = action === 'unlock' ? prompt('为什么要改任务定义？会记进修改记录。') : '';
@@ -3881,7 +3938,7 @@ function taskCollected(d) {  // accepted episodes: QA-passed platform episodes p
   return {q, target, rounds: rounds.length};
 }
 function taskRoundsSec(d) {
-  const rounds = roundsOf(d.id), can = d.registered || d.auto.module;
+  const rounds = roundsOf(d.id), can = d.locked || d.auto.module;
   return sec('采集轮次', `${rounds.length ? `<div class="table-wrap"><table class="plain"><thead><tr><th>轮次</th><th>来源</th><th>状态</th><th class="num">合格 / 目标</th><th>数据集</th></tr></thead><tbody>
     ${rounds.map((r) => `<tr><td>${link('collection', r.id, `第 ${roundNo(r)} 轮`)}</td><td class="small">${esc(ROUND_SOURCES[roundReg(r).source] || roundReg(r).source || '—')}</td>
       <td>${st(evalState(roundStatus(r)), ROUND_STATUS[roundStatus(r)] || roundStatus(r))}</td><td class="num">${r.auto?.result?.accepted ?? '—'} / ${roundReg(r).target ?? '—'}</td>
@@ -3965,7 +4022,7 @@ const ROUND_WIZ = [
   ['场景', '本轮在哪些场景里采。'],
   ['泛化', '本轮训练布局在每个维度上随机到哪一档（最高 L2；L3 只用于评测，在「测试基准」里定）。'],
 ];
-const roundTasks = () => live(S.task).filter((t) => t.registered || (t.auto.module && t.auto.dimension === 'custom')).sort((x, y) => x.id.localeCompare(y.id));
+const roundTasks = () => live(S.task).filter((t) => t.locked || (t.auto.module && t.auto.dimension === 'custom')).sort((x, y) => x.id.localeCompare(y.id));
 function defRoles(task) {  // the task definition's roles, with its default objects as this round's candidates
   const t = S.task.find((x) => x.id === task);
   if (t?.reg?.roles?.length) return t.reg.roles.map((r) => ({...newRole(r.label, [...r.candidates]), count: r.count || 1}));
@@ -4001,7 +4058,7 @@ function drawerNewRound() {
     title: '提交一轮采集', sub: '提交后生成给 coding agent 的采集任务；结果写回 result.json 后在这里显示',
     body: `${wzNav(ROUND_WIZ)}
     ${pane(0, group('任务与目标', `<div class="wz-grid">
-      ${fld('nr-task', '任务', `<select id="nr-task" onchange="roundTaskChanged()">${opts(tasks, UI.roundTask || '')}</select>`, {req: true, hint: '只列出平台登记了定义的任务和代码里的 G1-D 任务'})}
+      ${fld('nr-task', '任务', `<select id="nr-task" onchange="roundTaskChanged()">${opts(tasks, UI.roundTask || '')}</select>`, {req: true, hint: '只列出定义已确认锁定的任务和代码里的 G1-D 任务'})}
       <div class="fld"><label>轮次编号</label><code id="nr-id" class="wz-id">选择任务后生成</code></div>
       ${fld('nr-source', '来源', `<select id="nr-source">${opts(ROUND_SOURCES, 'expert')}</select>`)}
       ${fld('nr-target', '合格回合目标', '<input id="nr-target" type="number" min="1" step="10" value="100">', {req: true})}
@@ -4745,20 +4802,20 @@ function wizardDirty(kind) {
   const changed = formState() !== WZ?.baseline;
   const lists = kind === 'new-task' || kind === 'new-round' ? NT && [...NT.roles.flatMap((r) => [...r.candidates, ...r.holdout]), ...NT.dis.candidates, ...NT.dis.holdout, ...NT.scenes.train, ...NT.scenes.holdout].length
     : kind === 'new-eval' ? NE && NE.tasks.length + NE.scenes.length : 0;
-  return changed || NEW_PHOTOS.length > 0 || lists > 0;
+  return changed || NEW_PHOTOS.length > 0 || NEW_VIDEOS.length > 0 || lists > 0;
 }
 function stashDraft() {  // true if the open wizard's form was kept
   const x = UI.drawer, dr = $('#drawer');
   if (!x?.kind.startsWith('new-') || dr.dataset.k !== `${x.kind}|new`) return false;
   if (!wizardDirty(x.kind)) { delete DRAFTS[x.kind]; return false; }
   $('#obj-preview').hidden = true;
-  DRAFTS[x.kind] = {nodes: [...dr.childNodes], state: {WIZ_AT, WZ, NT, NE, NEW_PHOTOS, NEW_MESHES}};
+  DRAFTS[x.kind] = {nodes: [...dr.childNodes], state: {WIZ_AT, WZ, NT, NE, NEW_PHOTOS, NEW_MESHES, NEW_VIDEOS}};
   return true;
 }
 function restoreDraft(kind, btn) {  // true if the wizard reopened with its kept form
   const draft = DRAFTS[kind], dr = $('#drawer');
   if (!draft) return false;
-  ({WIZ_AT, WZ, NT, NE, NEW_PHOTOS, NEW_MESHES = []} = draft.state);
+  ({WIZ_AT, WZ, NT, NE, NEW_PHOTOS, NEW_MESHES = [], NEW_VIDEOS = []} = draft.state);
   dr.replaceChildren(...draft.nodes);
   dr.dataset.k = `${kind}|new`;  // renderDrawer keeps a wizard whose key is unchanged
   openDrawer(kind, 'new', btn);

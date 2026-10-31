@@ -11,7 +11,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 | 层 | 位置 | 入库 |
 | :-- | :-- | :-- |
-| 任务定义 | `real2sim/tasks/<任务>/registration.json`：数采平台「任务定义」登记的中文任务定义、指令转写要求（每种语言 N 条，中文 / 英文）、成功判据、物体角色和默认物体（2026-10-31 之前的登记还带候选物体、干扰物、场景和泛化档位）；登记后 `locked: true`，改定义要平台管理员解锁并写原因（`lock_history`），coding agent 不改这个文件。任务抽屉里有给 coding agent 的实现任务文本。coding agent 从任务定义总结指令并转写，写进同目录的 `instructions.json`（`{"zh": [...], "en": [...]}`），`gen_instruction` 返回这些句子。句子里的物体写成角色标签占位符（如 `<source_cup>`），每回合按句子语言从该物体 `description.json` 的 `names`（大类名称加 3 个从简到详的名称，见 `scripts/objects/SKILL.md`「指令名称」）里取一个填入，两个物体共有的名称不用 | 是 |
+| 任务定义 | `real2sim/tasks/<任务>/registration.json`：数采平台「任务定义」登记的名称、可选的一句话说明和成功判据、用户指的物体（`object_hints`）、指令转写要求（每种语言 N 条，中文 / 英文）；同目录 `videos/` 是真机数采的示例视频（只在平台状态目录，不入库）。用户没写全定义时，coding agent 看视频写 `definition.json`（`name_en`、`definition`、`success`、`roles`、`hand`、`horizon_s`、`notes`），`r2s publish` 到平台，用户确认后合进登记并 `locked: true`；之后改定义要平台管理员解锁并写原因（`lock_history`），coding agent 不改 `registration.json`。（2026-10-31 之前的登记还带候选物体、干扰物、场景和泛化档位。）任务抽屉里有给 coding agent 的实现任务文本。coding agent 从任务定义总结指令并转写，写进同目录的 `instructions.json`（`{"zh": [...], "en": [...]}`），`gen_instruction` 返回这些句子。句子里的物体写成角色标签占位符（如 `<source_cup>`），每回合按句子语言从该物体 `description.json` 的 `names`（大类名称加 3 个从简到详的名称，见 `scripts/objects/SKILL.md`「指令名称」）里取一个填入，两个物体共有的名称不用 | 是 |
 | 采集轮次 | `real2sim/collections/<任务>-r<n>/`：平台「数据采集」提交的 `request.json`（本轮的候选物体、干扰物、场景、各维度档位和范围、目标合格回合），或 agent 自己跑的轮次写的 `round.json`（同样的字段）；跑完写 `result.json` | 是 |
 | 流水线代码、任务插件 | `scripts/datagen/`、`scripts/datagen/plugins/<任务>.py`；专家动作在 `scripts/g1d/scripted_demo.py` | 是 |
 | 数据集登记 | `scripts/datagen/registry.json` | 是 |
