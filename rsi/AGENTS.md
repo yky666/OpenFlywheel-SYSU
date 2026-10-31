@@ -1,4 +1,4 @@
-# RSI：生成对抗式自我提升协议（v0.9，2026-10-31）
+# RSI：生成对抗式自我提升协议（v0.10，2026-10-31）
 
 给定**模型**、**可用训练资源**和**评测平台**，在 RoboDojo（dual X5）上做多轮"生成数据 → 训练 → 对抗评测"的迭代，提高模型的泛化能力。本文件是所有参与这件事的 coding agent 的最高规则；和别的文档冲突时以本文件为准。目标与消融设计见 Notion「生成对抗式 RSI」。
 
@@ -225,6 +225,13 @@ dsw-6:<data_root>/rsi-<名>/   训练数据（历轮通过审计的生成数据 
 | 步骤 7 训练 | `scripts/datagen/rsi_train.py`（stage / train / finalize / push）：官方 + 生成数据各占每批一半，从 M_{r-1} 接着训，沿用 M_0 的归一化；10-30 在 `dsw-6` 8 卡 smoke 跑通，M_r 推到评测机后 1 个 stack_bowls 回合能加载、跑完 | 每轮 3000 步（用户 10-30 定，约 5 小时；单任务微调 4000 步就开始过拟合，而 `init: previous` 下步数逐轮累加），第 1 轮还没跑 |
 | 隔离 | — | 服务器上两方和运维 Agent 的 Unix 用户和目录权限、三个 agent 的启动提示词 |
 | 运维 Agent | 这几轮手工排查过的故障可以写进它的运维手册：`--device cuda:N` 时 cuRobo 跨卡、Isaac 不理 SIGTERM（按 cwd `kill -9`）、液体场景并行环境过多会非法内存访问、一个 seed 最多跑任务自带回合数个布局、同名 `ROBODOJO_RUN_ID` 会续跑、GitHub 的 SSH 复用连接失效 | 作业清单格式、`ops.jsonl` 格式、运维手册 |
+
+## 五之二、数据的保存（v0.10，用户 10-31 定，长期规则）
+
+- **每一轮的数据都以 LeRobot v3 保存**，不保留原始 HDF5。采集时仍然先写官方 X5 的 HDF5（`collect.py`），它只是临时的原始数据。
+- **顺序**：数据方提交 → 裁判审计（G3，需要 HDF5 里的物体位姿）→ 裁判把通过审计的回合用 `scripts/datagen/export.py`（XPolicyLab 官方转换器 + 逐条和 HDF5 核对）转成 LeRobot v3 → `scripts/datagen/upload.py` 上传 ModelScope **私有**数据集仓并逐文件核对 sha256 → 登记 `scripts/datagen/registry.json` → 删除所有主机上这一轮的 HDF5（采集机、训练机、OSS）。只保留每个回合的验收文件（json）和布局。
+- **仓库**：每轮一个私有仓，`rsi_<运行名>_round<NN>`（例：`rsi_openwam_x5_r6_round01`）；没通过验收的回合也转成 LeRobot v3，放单独的私有仓 `rsi_<运行名>_round<NN>_rejected`。
+- **训练**直接读 LeRobot v3：给 OpenWAM 加 RoboDojo 的 LeRobot v3 读取器（XPolicyLab 的改动走它自己的 PR），读出的状态、动作、指令必须和 HDF5 读取器一致，图像是视频解码帧。读取器验证通过之前，已有轮次的 HDF5 不删（第 2 轮训练要用第 1 轮的数据）。
 
 ## 六、裁判的审计清单（数据进训练前必须全部通过）
 
