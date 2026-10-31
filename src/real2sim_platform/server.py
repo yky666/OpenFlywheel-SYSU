@@ -106,12 +106,14 @@ COLLECTIONS_DIR = ROOT / "real2sim" / "collections"  # <task>-r<n>/: request.jso
 ROUND_ID = re.compile(r"([A-Za-z]\w*)-r([1-9]\d{0,3})")  # collection round <n> of a task, e.g. g1d_stack_blocks-r2
 EVAL_ID = re.compile(r"[a-z0-9][a-z0-9_-]*")  # also the policy name in eval_result/, e.g. openwam-step1000-20261021
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
-SERVED_SUFFIXES = IMAGE_SUFFIXES | {".mp4", ".webm", ".md", ".json", ".glb"}
+SERVED_SUFFIXES = IMAGE_SUFFIXES | {".mp4", ".webm", ".mov", ".md", ".json", ".glb"}
 MAX_UPLOAD = 25 << 20
 # a scene's scan or CAD, optional next to its photos: one self-contained file each (a .gltf with side files goes
 # in a .zip, as does an .obj with its .mtl and textures)
 MESH_SUFFIXES = {".glb", ".usdz", ".usd", ".usdc", ".usda", ".obj", ".fbx", ".ply", ".stl", ".e57", ".zip"}
 MAX_MESH = 2 << 30
+VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".mkv"}  # a task's real-robot example videos, <task>/videos/
+MAX_VIDEO = 2 << 30
 # photos and videos: fresh for a minute, then shown from cache at once while the ETag is rechecked in the background;
 # private, because they are only served to signed-in users
 FILE_CACHE = "private, max-age=60, stale-while-revalidate=604800"
@@ -630,16 +632,27 @@ def scan_tasks(assets):
             "objects": config_objects(ROOT / t["config"]) if t["config"] and t["dimension"] == "custom" else {},
             "layouts": {cfg: n for (task, cfg), n in sorted(layouts.items()) if task == t["name"]},
             "registered": (TASKS_DIR / t["name"] / "registration.json").is_file(),
-            "instructions": load_json(TASKS_DIR / t["name"] / "instructions.json"),  # written by the coding agent
+            **task_files(t["name"]),
         }
     for path in sorted(TASKS_DIR.glob("*/registration.json")):  # registered on the platform, not implemented yet
         found.setdefault(
             path.parent.name,
             {"dimension": "custom", "runnable": False, "module": None, "config": None, "step_lim": None}
             | {"objects": {}, "layouts": {}, "registered": True}
-            | {"instructions": load_json(path.parent / "instructions.json")},
+            | task_files(path.parent.name),
         )
     return found
+
+
+def task_files(task):
+    """What sits next to a task's registration: the instructions and the draft definition the coding agent wrote, and
+    the real-robot example videos uploaded with it."""
+    d = TASKS_DIR / task
+    return {
+        "instructions": load_json(d / "instructions.json"),
+        "definition_draft": load_json(d / "definition.json"),  # drafted from the videos, confirmed when locking
+        "videos": sorted(str(v) for v in (d / "videos").glob("*") if v.suffix.lower() in VIDEO_SUFFIXES),
+    }
 
 
 def scan_objects(assets, tasks, keep):
@@ -1009,6 +1022,7 @@ def write_task_registration(doc, names=None):
         "target_episodes": r.get("target"),
         "owner": doc.get("owner") and {"username": doc["owner"], "name": (names or {}).get(doc["owner"], doc["owner"])},
         "objects": r.get("roles"),  # [{label, candidates, holdout, count}]; holdout = only in object-axis L3 layouts
+        "object_hints": r.get("objects"),  # objects the user picked without roles; the coding agent assigns them
         # {count, candidates, holdout, clutter_library, clutter_categories: [] = the whole Clutter library}
         "distractors": r.get("distractors"),
         "scenes": scenes,
@@ -1144,6 +1158,18 @@ def scan_evaluations():
             "result_at": result.stat().st_mtime if result.is_file() else None,
         }
     return found
+
+
+DRAFT_FIELDS = ("name_en", "definition", "success", "roles", "hand", "horizon_s")
+
+
+def definition_complete(reg):
+    return bool((reg or {}).get("definition") and (reg or {}).get("success"))
+
+
+def with_draft(reg, draft):
+    """The registration with the coding agent's draft definition (definition.json) filling what the user left empty."""
+    return {**reg, **{k: draft[k] for k in DRAFT_FIELDS if not reg.get(k) and (draft or {}).get(k)}}
 
 
 def scan_collections():
@@ -1489,6 +1515,8 @@ class Handler(BaseHTTPRequestHandler):
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path == "/api/mesh":
             return self.upload_mesh(query.get("id", ""), Path(query.get("name", "")).name)
+        if url.path == "/api/task-video":
+            return self.upload_task_video(query.get("id", ""), Path(query.get("name", "")).name)
         if url.path != "/api/photo":
             return self.send_error(404)
         oid, name = query.get("id", ""), Path(query.get("name", "")).name
@@ -1525,9 +1553,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": f"不支持 {suffix or '无扩展名'}，可用 {allowed}"}, 400)
         if not 0 < size <= MAX_MESH:
             return self.send_json({"error": f"网格文件要在 {MAX_MESH >> 30} GB 以内"}, 400)
-        folder = build_asset.SCENES_DIR / sid / "mesh"
-        folder.mkdir(exist_ok=True)
-        stem = re.sub(r"[^\w.-]", "_", Path(name).stem)[:80] or "mesh"
+        self.stream_upload(build_asset.SCENES_DIR / sid / "mesh", name, size, "mesh")
+
+    def upload_task_video(self, task, name):
+        """A real-robot example video of a registered task into real2sim/tasks/<task>/videos/, streamed."""
+        size, suffix = int(self.headers.get("Content-Length", 0)), Path(name).suffix.lower()
+        if not TASK_ID.fullmatch(task) or not (self.store.get("task", task) or {}).get("registered"):
+            return self.send_json({"error": f"没有登记的任务 {task}"}, 400)
+        if suffix not in VIDEO_SUFFIXES:
+            return self.send_json(
+                {"error": f"不支持 {suffix or '无扩展名'}，可用 {'、'.join(sorted(VIDEO_SUFFIXES))}"}, 400
+            )
+        if not 0 < size <= MAX_VIDEO:
+            return self.send_json({"error": f"视频要在 {MAX_VIDEO >> 30} GB 以内"}, 400)
+        self.stream_upload(TASKS_DIR / task / "videos", name, size, "video")
+
+    def stream_upload(self, folder, name, size, default):
+        """Write the request body to `folder`/<name> in chunks, renaming on a clash; replies with the path."""
+        suffix = Path(name).suffix.lower()
+        folder.mkdir(parents=True, exist_ok=True)
+        stem = re.sub(r"[^\w.-]", "_", Path(name).stem)[:80] or default
         path, n = folder / f"{stem}{suffix}", 1
         while path.exists():
             path, n = folder / f"{stem}-{n}{suffix}", n + 1
@@ -1592,11 +1637,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "解锁要写明为什么改定义"}, 400)
         if action == "lock" and not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
             return self.send_json({"error": "只有仿真平台管理员或任务负责人可以确认定义"}, 403)
+        update = {"locked": action == "lock"}
+        if action == "lock":
+            reg = with_draft(current.get("reg") or {}, (current.get("auto") or {}).get("definition_draft"))
+            if not definition_complete(reg):
+                return self.send_json(
+                    {"error": "还没有任务定义和成功判据：等 coding agent 看视频写出 definition.json"}, 409
+                )
+            update["reg"] = reg
         entry = {"action": action, "by": self.user["name"], "at": time.time(), "note": note}
-        history = [*(current.get("lock_history") or []), entry][-50:]
-        doc = self.store.update(
-            "task", id_, {"locked": action == "lock", "lock_history": history}, by=self.user["name"]
-        )
+        update["lock_history"] = [*(current.get("lock_history") or []), entry][-50:]
+        doc = self.store.update("task", id_, update, by=self.user["name"])
         write_task_registration(doc, {u["username"]: u["name"] for u in self.store.users()})
         return self.send_json(doc)
 
@@ -1662,8 +1713,10 @@ class Handler(BaseHTTPRequestHandler):
             unregister = fields.get("registered") is False and self.user["sim_admin"]
             if current.get("locked") and changed and not unregister:
                 return self.send_json({"error": "任务定义已锁定；要改先由仿真平台管理员解锁并写明原因"}, 409)
-            if fields.get("registered") and not current.get("registered"):  # a new definition is confirmed as entered
-                fields["locked"] = True
+            if fields.get("registered") and not current.get("registered") and definition_complete(fields.get("reg")):
+                fields["locked"] = (
+                    True  # entered in full: confirmed as entered; else locked once the draft is confirmed
+                )
                 fields["lock_history"] = [
                     {"action": "lock", "by": self.user["name"], "at": time.time(), "note": "登记"}
                 ]
@@ -1677,8 +1730,8 @@ class Handler(BaseHTTPRequestHandler):
             fields = {k: v for k, v in fields.items() if k != "submitter"}  # set by the server only
             if fields.get("registered") and not self.store.get(kind, id_):
                 task = self.store.get("task", m[1])
-                if not task or not (task.get("registered") or task.get("auto", {}).get("module")):
-                    return self.send_json({"error": f"没有任务定义 {m[1]}；先登记任务"}, 400)
+                if not task or not (task.get("locked") or task.get("auto", {}).get("module")):
+                    return self.send_json({"error": f"任务 {m[1]} 还没有确认锁定的定义；先登记并确认"}, 400)
                 fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
         if (kind == "task" and not TASK_ID.fullmatch(id_)) or (
             kind == "embodiment" and not EMBODIMENT_ID.fullmatch(id_)
@@ -1772,12 +1825,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.accounts("DELETE")
         if url.path == "/api/photo":
             path = Path(parse_qs(url.query).get("path", [""])[0]).resolve()
-            photo = (path.parent.name == "reference" and path.suffix.lower() in IMAGE_SUFFIXES) or (
-                path.parent.name == "mesh"
-                and path.suffix.lower() in MESH_SUFFIXES
-                and path.is_relative_to(build_asset.SCENES_DIR.resolve())
+            photo = (
+                (path.parent.name == "reference" and path.suffix.lower() in IMAGE_SUFFIXES)
+                or (
+                    path.parent.name == "mesh"
+                    and path.suffix.lower() in MESH_SUFFIXES
+                    and path.is_relative_to(build_asset.SCENES_DIR.resolve())
+                )
+                or (
+                    path.parent.name == "videos"
+                    and path.suffix.lower() in VIDEO_SUFFIXES
+                    and path.is_relative_to(TASKS_DIR.resolve())
+                )
             )
-            owners = (OBJECTS_DIR.resolve(), build_asset.SCENES_DIR.resolve(), EMBODIMENTS_DIR.resolve())
+            owners = (
+                OBJECTS_DIR.resolve(),
+                build_asset.SCENES_DIR.resolve(),
+                EMBODIMENTS_DIR.resolve(),
+                TASKS_DIR.resolve(),
+            )
             if not (photo and path.is_file() and any(path.is_relative_to(d) for d in owners)):
                 return self.send_error(400)
             path.unlink()
