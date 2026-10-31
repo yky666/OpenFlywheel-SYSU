@@ -15,6 +15,11 @@ env_cfg, XPolicyLab with the checkpoints, policy env). The tasks planned on that
 (over ssh, --tasks, its ops lines streamed into --ops tagged with the host); when it ends, its result dirs and job logs
 are copied back into this checkout's eval_result/ and logs/, and G2 judges every job here. --tasks alone is the split
 mode: one runner per host by hand, then the same rsync back.
+
+Lane capacity on a 32 GB card: the OpenWAM server (25 GB) needs a GPU of its own and serves one client only (the
+model keeps the last update_obs_batch for the next get_action_batch, so a second client would get actions computed
+from the other client's observations). An Isaac client with ten envs peaks at about 14.5 GB: two lanes may share an
+env GPU (e.g. 0:1,2:1); four on one card run out of device memory and hang.
 """
 
 import argparse
