@@ -15,7 +15,7 @@ todo() {  # files of listing $1 ("path size") not present with that size in any 
 }
 mkdir -p "$stage" "$dst"
 for attempt in $(seq 1 30); do
-    remote "cd $src && find . -type f -printf \"%P %s\n\"" > /tmp/remote_$$.txt || { sleep 30; continue; }
+    remote "cd $src && find . -type f -not -path \"./.ms_upload_cache*\" -not -path \"./.cache/*\" -printf \"%P %s\n\"" > /tmp/remote_$$.txt || { sleep 30; continue; }
     files=$(todo /tmp/remote_$$.txt "$stage" "$dst")
     [ -z "$files" ] && break
     echo "pull attempt $attempt: $(echo "$files" | wc -l) files, $streams streams"

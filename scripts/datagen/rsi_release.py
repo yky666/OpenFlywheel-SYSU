@@ -32,6 +32,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.datagen import audit, export  # noqa: E402
+from scripts.datagen.upload import local_files  # noqa: E402
 
 SAME = ("fps", "cameras", "state_keys", "physics_dt")
 # Mean absolute difference (0-255) allowed between a decoded video frame and its source JPEG; AV1 CRF 18 stays near 1.
@@ -382,10 +383,10 @@ def anonymous_status(repo):
         return exc.code
 
 
-def upload(dataset_dir, name):
-    """upload.py check, upload, verify; returns the verify report."""
+def upload(dataset_dir, name, verify_only=False):
+    """upload.py check, upload, verify (verify_only: check, verify); returns the verify report."""
     report = {}
-    for mode in ("check", "upload", "verify"):
+    for mode in ("check", "verify") if verify_only else ("check", "upload", "verify"):
         cmd = [sys.executable, str(ROOT / "scripts/datagen/upload.py"), "--dataset", str(dataset_dir), "--name", name]
         result = subprocess.run([*cmd, mode], capture_output=True, text=True)
         lines = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
@@ -403,7 +404,7 @@ def release_record(dataset_dir, name, kind, run, host, remote, anonymous):
     for e in episodes:
         counts[e["task"]] = counts.get(e["task"], 0) + 1
     v = final["export"]
-    size = sum(p.stat().st_size for p in dataset_dir.rglob("*") if p.is_file())
+    size = sum(p.stat().st_size for p in local_files(dataset_dir).values())
     record = dict(
         name=name,
         status="released",
@@ -455,7 +456,7 @@ def main():
     parser.add_argument("--limit", type=int, help="export only the first N episodes (dry runs into a scratch --output)")
     parser.add_argument("--shards", type=int, default=1, help="export: parallel converter processes")
     parser.add_argument("--audit", type=Path, help="referee audit.json (default <run>/referee/rounds/r<N>/audit.json)")
-    parser.add_argument("--verify-only", action="store_true", help="export: re-verify an existing conversion")
+    parser.add_argument("--verify-only", action="store_true", help="re-verify (export) / only verify the repo (upload)")
     parser.add_argument("--revision", help="release code commit (default: git, else the REVISION file)")
     parser.add_argument("--host", default="5090-2", help="SSH alias recorded in the registry")
     parser.add_argument("--delete-hdf5", action="store_true")
@@ -497,7 +498,7 @@ def main():
     elif args.mode == "upload":
         for kind in kinds:
             dataset_dir = output / names[kind]
-            remote = upload(dataset_dir, names[kind])
+            remote = upload(dataset_dir, names[kind], args.verify_only)
             anonymous = anonymous_status(remote["repo"])
             if anonymous != 404:
                 raise SystemExit(f"{remote['repo']} answers {anonymous} without login; make it private")

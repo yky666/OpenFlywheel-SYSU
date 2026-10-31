@@ -12,11 +12,13 @@ import json
 from pathlib import Path
 import sys
 
+# Not dataset content: raw image dumps, and the local caches the ModelScope / Hugging Face SDKs write into the folder.
+SKIP = (".cache", ".ms_upload_cache", "images")
+
 
 def local_files(root):
-    return {
-        str(p.relative_to(root)): p for p in root.rglob("*") if p.is_file() and p.relative_to(root).parts[0] != "images"
-    }
+    files = (p for p in root.rglob("*") if p.is_file() and p.relative_to(root).parts[0] not in SKIP)
+    return {str(p.relative_to(root)): p for p in files}
 
 
 def main():
@@ -44,7 +46,7 @@ def main():
             folder_path=str(args.dataset),
             repo_type="dataset",
             commit_message=f"{args.name}: {final['export']['episodes']} episodes ({final['acceptance_version']})",
-            ignore_patterns=["images/**"],
+            ignore_patterns=[f"{d}/**" for d in SKIP],
         )
         print(json.dumps(dict(repo=repo, uploaded=True)))
     elif args.mode == "verify":
