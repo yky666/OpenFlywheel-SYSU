@@ -593,7 +593,8 @@ def half_cup_actions(env):
 
 
 class Robot:
-    """Both arms: one moves to Cartesian targets, the other holds its last command."""
+    """Both arms: one moves to Cartesian targets; the other holds its last command, or follows its own Cartesian path
+    in the background (send_aside), one step per action of the first."""
 
     def __init__(self, env):
         self.env, self.lm = env, env.scene_manager.layout_manager
@@ -602,6 +603,7 @@ class Robot:
         self.grip = {a.grip_key: [1.0] for a in self.arms}
         self.home = {a.arm_key: (a.grasp_point(), a.pose()[1]) for a in self.arms}
         self.home_q = {a.arm_key: a.q() for a in self.arms}
+        self.background = {}  # arm key -> iterator of joint targets, advanced while another arm moves
         self.settle = (
             None  # (m, actions): after each key hold its target until the arm is this close, at most this long
         )
@@ -626,6 +628,7 @@ class Robot:
     def _command(self, arm, point, rot, grip):
         self.hold[arm.arm_key] = arm.ik(point, rot)
         self.grip[arm.grip_key] = [float(grip)]
+        self._advance(arm.arm_key)
         if self.step % 20 == 0:
             err = np.linalg.norm(arm.grasp_point() - point)
             print(f"[scripted_demo] {self.step:3d} {arm.arm_key} err {err:.3f}", flush=True)
@@ -712,13 +715,27 @@ class Robot:
             point, rot = self.home[arm.arm_key]
             yield from self.move(arm, [(point, rot, 1, 54), (point, rot, 1, 12)])
 
-    def home_joints(self, arm, n=45):
-        """Back to the start pose in joint space: a Cartesian path from a contorted pose can stay contorted."""
-        q0, q1 = arm.q(), self.home_q[arm.arm_key]
+    def send_aside(self, arm, point, n):
+        """Move `arm` to `point`, hand turned as it is, in the background: one step per action while another arm moves;
+        finish() runs it out."""
+        path = waypoints(arm.grasp_point(), arm.pose()[1], [(point, arm.pose()[1], 1.0, n)])
         self.grip[arm.grip_key] = [1.0]
-        for i in range(1, n + 1):
-            s = (i / n) ** 2 * (3 - 2 * i / n)
-            self.hold[arm.arm_key] = q0 + (q1 - q0) * s
+        self.background[arm.arm_key] = (arm.ik(p, rot) for p, rot, _ in path)
+
+    def _advance(self, busy):
+        """One step of every background path but `busy`'s."""
+        for key, path in list(self.background.items()):
+            if key != busy:
+                q = next(path, None)
+                if q is None:
+                    del self.background[key]
+                else:
+                    self.hold[key] = q
+
+    def finish(self):
+        """Run the background paths out."""
+        while self.background:
+            self._advance(None)
             self.step += 1
             yield dict(self.hold) | self.grip
 
@@ -911,6 +928,9 @@ PATTERN_TURN_RATE = 0.4 / 30  # rad per action, half of REAL_ARM_VMAX
 # Limiter slows the long first moves from the start pose: the arm fell 9 cm behind on the way to a block and swept it
 # away low down. Every key is held until the arm is this close (m), for at most this many actions.
 PATTERN_SETTLE = (0.005, 60)
+# |x|, y, height above the table (m) a hand waits at while the other one works, and the actions to get there. Its way
+# back to the start pose in joint space first swung it in front of the chest, into the other hand reaching for a block
+PATTERN_ASIDE, PATTERN_ASIDE_ACTIONS = (0.16, -0.40, 0.12), 45
 LANDED_TOL = 0.03  # m: a block set down further than this from plan does not steer the next places
 
 
@@ -919,8 +939,9 @@ def block_pattern_actions(env):
     across its local Y (its 30 mm depth; a half-cylinder then holds its dome to the front) and set down with the hand
     at PATTERN_PLACE_YAW, the fingers closing along the pattern's depth: they pass in front of and behind it, not into
     the gap to a neighbour, and the block gets its pattern yaw. Each place is corrected by how far the blocks already
-    set down landed from plan, set onto the measured top of the blocks under it; that arm goes back to its start pose
-    in joint space before the next block."""
+    set down landed from plan, set onto the measured top of the blocks under it. A hand that picks the next block too
+    goes straight on to it; one that does not moves aside, above its own side of the table (PATTERN_ASIDE), while the
+    other hand starts on the next block, and picks its next block from there."""
     robot = Robot(env)
     robot.settle = PATTERN_SETTLE
     pattern = env.pattern[0]
@@ -934,7 +955,11 @@ def block_pattern_actions(env):
         period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
         prefer = np.radians(block_patterns.grip_yaw(*robot.object(label)[0][:2]))
         arm, hand, offset, grip_height, open_cmd, close_cmd = yield from robot.pick(
-            label, lift=HOVER, across=1, prefer=dict.fromkeys(robot.home, prefer), period=period
+            label,
+            lift=HOVER,
+            across=1,
+            prefer=dict.fromkeys(robot.home, prefer),
+            period=period,
         )
         width = block_patterns.SIZES[cat][0]
         under = [
@@ -959,7 +984,12 @@ def block_pattern_actions(env):
         )
         landed[label] = robot.object(label)[0][:2]
         print(f"[scripted_demo] {label} landed at {landed[label].round(3)} (planned {planned[label].round(3)})")
-        yield from robot.home_joints(arm)
+        following = labels[i + 1] if i + 1 < len(labels) else None
+        if following is None or robot.arm_for(robot.object(following)[0][0]) is not arm:
+            x, y, up = PATTERN_ASIDE
+            side = np.sign(robot.home[arm.arm_key][0][0])
+            robot.send_aside(arm, np.array([side * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
     poses = [robot.lm.get_instance_pose(0, label=label) for label in labels]
     xy, z, tilt, yaw = pattern_error(
         [as_np(p) for p, _ in poses],
