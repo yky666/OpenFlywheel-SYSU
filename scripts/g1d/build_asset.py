@@ -37,7 +37,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
-from scripts.objects import block_patterns  # noqa: E402
 
 UNITREE_RAW = "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/"
 V4_URDF = "g1_d_full_dex1_v4.urdf"
@@ -657,6 +656,8 @@ SIDE_X = 0.005  # m: a piece whose target is further off the midline is bound to
 
 def block_pattern_layout(assets, room, room_pos, params, rng, index):
     """Pattern `index` (mod the patterns): its card and its blocks scattered as PATTERN_TASKS says."""
+    from scripts.objects import block_patterns  # numpy: not at import, the platform (stdlib only) imports this
+
     top = params["table"]["top_z"]
     pattern_idx = index % len(block_patterns.PATTERNS)
     pattern = block_patterns.PATTERNS[pattern_idx]
