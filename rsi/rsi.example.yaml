@@ -29,6 +29,8 @@ training:                  # fixed recipe from round 0 on; the data agent never 
            normalization: M_0 normalization_stats.npy}
   command: "python scripts/datagen/rsi_train.py train --run-root {data_root}/rsi-{name} --round {r} --init {M_prev}
             --official {official} --steps {steps_per_round} --batch-size 16"
+  # alternative: `train --backend dlc --nodes 4` (PAI-DLC, global batch 128 = 4 x 8 x 4, data via OSS; 10-31 test:
+  # 1.6 s/step vs 5.5 on dsw-6, ~15 min job overhead + ~20 min to upload a round's generated data to OSS)
 
 eval_platform:
   host: 5090-2
