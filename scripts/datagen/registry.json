@@ -2,6 +2,26 @@
   "about": "Every generated dataset: what it is, how it was made, where it lives. One entry per release or abandoned batch; status released | superseded | incomplete. Update it in the same commit as the HANDOFF entry. location.host is an SSH alias from the maintainers' ~/.ssh/config.",
   "datasets": [
     {
+      "name": "g1d_lab_pour_half_cup_red_beans_eps380_100",
+      "status": "incomplete",
+      "created": "2026-11-01",
+      "task": "g1d_pour_beans_half_cup",
+      "scene": "real_scene3_lab (Shanghai lab desk raised to 0.83 m) at the real G1D-PourBeansEps380 stand",
+      "env_cfg": "g1d_lab_beans_eps380 (robot g1d_lab_eps380; physics 1/600 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 55016,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); instruction per layout from the real episode or instructions.json, naming the grey or blue cup",
+      "acceptance": "half_cup_v1 (840 beans; target cup 30-75% of its capacity, both cups upright <= 15 deg and resting on the desk, grippers open, spill <= 5% of the poured beans, for the last 30 frames); 113 of 140 attempts (9 rejected at the start: beans outside the source cup; 18 expert failures); fill 0.447-0.493",
+      "assets": "measuring_cup/00001 (measured), plastic_cup/00008 blue (measured) and 00009 grey (dimensions from the video, not tape-measured), 5.6 mm PBD beans: ~850, half a target cup, where the real cup is ~85% full; copied into the run dir's Assets on 5090-4, not in the shared library",
+      "code": "0f8bb2e (PR #78)",
+      "layouts": "240 candidates in g1d_lab/600 from scripts/g1d/prepare_pour_half_layouts.py train (the 34 reference-stand real episodes, each cup +-3 cm, target drawn grey/blue, start joints of the real first frame), sharded into seeds 611-622, split=train; the L0 eval layouts are g1d_lab/950",
+      "location": {"host": "5090-4", "run": "/data/robodojo-runs/pour-half-20261101", "path": "output/datagen/r1/lerobot/g1d_lab_pour_half_cup_red_beans_eps380_100"},
+      "published": "no",
+      "validation": "export read-back 100 / 55016; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of 6 episodes (seed 611 layouts 0/2/3, seed 617 layouts 4/11/18): arm state within 3.4e-3 rad, gripper within 6e-3, 5 reaccepted, beans in the target differ by 9-533 (seed 611 layout 2 replayed to 15% fill)",
+      "notes": "Collection round g1d_pour_beans_half_cup-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Known twin gaps: half the real bean load, so the expert tilts to ~100 deg with the target cup lifted 12 cm (real ~31 deg, 6 cm). Collected on 5090-4 because 5090-2 had no free GPU."
+    },
+    {
       "name": "g1d_aurora_v3_wide_45mm_delivery_sample",
       "source_archive": "github-release:g1d-aurora-fusion-v3-20261024/g1d_aurora_fusion_v3_20261024.zip (real2sim/ARCHIVES.md)",
       "status": "incomplete",

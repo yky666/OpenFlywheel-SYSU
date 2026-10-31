@@ -1,0 +1,59 @@
+{
+  "round": "g1d_pour_beans_half_cup-r1",
+  "status": "collecting",
+  "task": "g1d_pour_beans_half_cup",
+  "source": "expert",
+  "target": 100,
+  "notes": "agent 代提交：第一轮小批量，以真机 G1D-PourBeansEps380 参考站位的 34 个回合为中心",
+  "roles": [
+    {
+      "label": "source_cup",
+      "count": 1,
+      "candidates": [
+        "Rigid/measuring_cup/00001"
+      ]
+    },
+    {
+      "label": "target_cup",
+      "count": 1,
+      "candidates": [
+        "Rigid/plastic_cup/00009",
+        "Rigid/plastic_cup/00008"
+      ]
+    }
+  ],
+  "scenes": [
+    "real_scene3_lab"
+  ],
+  "env_cfg": "g1d_lab_beans_eps380",
+  "generalization": {
+    "spatial": {
+      "max": 1,
+      "ranges": {
+        "L1": "两只杯子在真机回合的杯位附近各 ±3 cm，朝向不变（真机都放正）；站位、桌高（0.83 m）与真机一致；起始关节用该回合首帧"
+      }
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 0
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 01:41:18"
+}

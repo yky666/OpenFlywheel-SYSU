@@ -1,0 +1,11 @@
+{
+  "collected_at": "2026-11-01 03:02",
+  "summary": "脚本专家在真机 G1D-PourBeansEps380 参考站位附近（34 个真机回合的杯位各 ±3 cm、目标杯灰 / 蓝随机、起始关节取真机首帧）采了 140 回合，113 回合通过 half_cup_v1，导出其中 100 回合（LeRobot v3.0，55016 帧），审计通过。",
+  "attempts": 140,
+  "accepted": 113,
+  "expert_success_rate": 0.807,
+  "dataset": "g1d_lab_pour_half_cup_red_beans_eps380_100",
+  "location": "5090-4:/data/robodojo-runs/pour-half-20261101/output/datagen/r1/lerobot/g1d_lab_pour_half_cup_red_beans_eps380_100",
+  "layouts": {"g1d_lab_beans_eps380": [611, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622]},
+  "issues": "27 回合不合格：9 回合开局就有豆子在源杯外（生成的豆堆略高出杯口），18 回合专家没倒好（洒落超过倒出量的 5% 或没倒进去，其中 8 回合几乎全洒在杯外）。与真机的已知差异：源杯只装 ~850 颗（约半个目标杯，真机约 85% 满），所以要倾到 ~100°、目标杯抬 12 cm（真机 ~31°、6 cm）。开环回放抽查 6 回合（seed 611 布局 0/2/3、seed 617 布局 4/11/18）：手臂关节偏差 ≤ 3.4e-3 rad，5/6 仍合格；豆子结果不能逐颗复现（目标杯里差 9–533 颗，seed 611 布局 2 回放只到 15%）。未上传 ModelScope；只在 5090-4（5090-2 当时 8 卡都被占满）。"
+}

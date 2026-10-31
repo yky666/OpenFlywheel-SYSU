@@ -1,0 +1,21 @@
+{
+  "evaluated_at": "2026-11-01 03:20",
+  "summary": "脚本专家在倒半杯 L0 孪生布局（34 个真机回合逐个复现：真机站位、杯位、首帧关节、真机指令）上 33/34 成功（97.1%）。唯一失败的布局 31：源杯在右侧最外，倒出 61%，只有 56% 落进目标杯。",
+  "runs": [
+    {
+      "task": "g1d_pour_beans_half_cup",
+      "env_cfg": "g1d_lab_beans_eps380",
+      "seed": 950,
+      "level": "L0",
+      "layouts": 34,
+      "repeats": 1,
+      "episodes": 34,
+      "success_rate": 0.971,
+      "ci95": [0.851, 0.995],
+      "expert_success_rate": 0.971,
+      "eval_time": 34,
+      "result_dir": "5090-4:/data/robodojo-runs/pour-half-20261101/eval_result/RoboDojo/g1d_pour_beans_half_cup/scripted_demo/g1d_lab/950_scripted/2026-11-01_03-02-{29,32,35,38,41,44}"
+    }
+  ],
+  "issues": "6 张卡并行（布局 0–5、6–11、12–17、18–23、24–28、29–33 各一个进程），每份 _result.json 的 eval_time 6/6/6/6/5/5，进程退出码都是 0。代码 0f8bb2e（PR #78）。5090-2 当时 8 卡都被占满，在 5090-4 跑。95% 区间是 Wilson 区间。"
+}

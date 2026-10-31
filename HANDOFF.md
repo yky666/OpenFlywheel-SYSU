@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-01
-本会话分支：`chongzheng/pour-half-flow`（worktree `../RoboDojo-benchmarks`）：用 OSS 上 G1D 自采的真机倒豆数据（G1D-PourBeansEps380）在平台上走完任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测，顺带改平台表单（「最近任务」第一节）。
+本会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)，已合并、已部署 `98309d8`）和收尾的 `chongzheng/pour-half-r1`（worktree `../RoboDojo-benchmarks`）：用 OSS 上 G1D 自采的真机倒豆数据（G1D-PourBeansEps380）在平台上走完任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测，顺带改平台表单（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第二节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
@@ -62,8 +62,10 @@
 - **布局**：`scripts/g1d/prepare_pour_half_layouts.py`：`l0` 每个真机回合一个布局（真机杯位、真机首帧关节、真机指令），`g1d_lab` seed 950，34 个；`train` 每个真机回合附近两杯各 ±3 cm、目标杯随机，seed 600，240 个，`split=train`。都只在 5090-4 运行目录，未装共享库。
 - **表单**（`index.html`）：测试基准页新增「新建测试基准」（名称、slug 校验、任务条目从任务 / env 配置 / seed 选，布局数自动带出），基准详情加「跑脚本专家基线」；采集轮次向导加 env 配置（候选列出所有 G1-D env 配置）；登记任务的「更多」里可填真机数据集和示例回合。服务端：`PUT` 一个不存在的 `<slug>@v1` 新建草稿基准；`/api/info` 给出 `env_cfgs`。
 - **GPU**：5090-2 的 8 张卡都被别人占满，探针和采集在 5090-4 `/data/robodojo-runs/pour-half-20261101/`（它的共享库是旧的，Room/real_scene3、杯子、布局从 5090-2 拷进运行目录 `Assets/`）。
-- **验证**：本机 `bash scripts/check.sh` 159 passed、5 skipped（新增 `test_pour_half.py` 4 项、基准新建测试）；本机临时库浏览器走通新建基准、专家基线、轮次 env 配置候选。
-- **进行中**：5090-4 `run_batch.py`（`output/datagen/r1`，seed 611–622，6 卡 × 2 进程，目标 100 条，revision `0f8bb2e`）。之后：导出、审计、registry、`real2sim/collections/g1d_pour_beans_half_cup-r1/result.json`；建 L0 基准 `pour_half@v1`、跑专家基线并回填。
+- **采集（第 1 轮）**：5090-4 `run_batch.py`（`output/datagen/r1`，候选 seed 600 切成 611–622，6 卡 × 2 进程，revision `0f8bb2e`，11-01 01:39–03:02）：140 回合 113 合格（80.7%；9 回合开局就有豆子在源杯外，18 回合专家没倒好）。`export.py` 导出 100 回合 `g1d_lab_pour_half_cup_red_beans_eps380_100`（LeRobot v3，55016 帧，3.8 GB），`audit.py` 通过（装到容量 44.7%–49.3%）。开环回放抽查 6 回合：手臂 ≤ 3.4e-3 rad，5/6 仍合格，豆子不能逐颗复现（目标杯里差 9–533 颗）。已登记 `registry.json`（`incomplete`：没上传 ModelScope / OSS），`real2sim/collections/g1d_pour_beans_half_cup-r1/result.json` 已 `r2s publish`，平台上这一轮「已完成」。
+- **L0 测试基准** `pour_half@v1`（平台 DB，已启用）：一个条目 `g1d_pour_beans_half_cup` × `g1d_lab_beans_eps380` × seed 950 × 34 布局；孪生对齐勾了站位、摆放、起始姿态，物体没勾（灰杯没卷尺实测、豆量只有真机一半，写在孪生说明里）。脚本专家基线评测 `scripted-pour-half-v1-20261101`：eval client 进程内跑，34 个布局分 6 卡，33/34（97.1%，Wilson 95% 区间 85.1%–99.5%），失败的是布局 31（源杯在右侧最外，56% 进杯）；`real2sim/evals/scripted-pour-half-v1-20261101/result.json` 已发布，平台上「已完成」。
+- **验证**：本机 `bash scripts/check.sh` 159 passed、5 skipped（PR #78；新增 `test_pour_half.py` 4 项、基准新建测试）；本机临时库浏览器走通新建基准、专家基线、轮次 env 配置候选；线上平台用 API 确认任务可运行、轮次和评测的结果都读到了（没在浏览器里登录线上平台看）。
+- **剩余**：L0 布局、训练布局、灰杯 / 蓝杯 / 量杯的新编号和抬高桌面的房间只在 5090-4 运行目录，装进 5090-2 共享库要先征得同意（否则 5090-2 上跑不了这个基准）；数据集没上传；灰杯待卷尺实测；源杯豆量（~850 vs 真机 ~1740）是已知孪生差异；任务定义是 agent 代负责人确认锁定的，负责人可在平台复核。
 
 ### 登记任务改成「示例视频 + 名称」，定义由 coding agent 起草（2026-10-31，`chongzheng/platform-task-video`）
 
