@@ -1,5 +1,6 @@
 import importlib
 from pathlib import Path
+import subprocess
 import sys
 import types
 
@@ -80,3 +81,9 @@ def test_sizes_match_the_built_blocks(monkeypatch):
         ext = np.ptp(wb.build(shape)["pts"], axis=0)
         assert np.allclose(ext, bp.SIZES[shape["cat"]], atol=5e-4), shape["cat"]
     assert set(bp.SIZES) == {s["cat"] for s in wb.SHAPES}
+
+
+def test_build_asset_imports_without_numpy():
+    """The Real2Sim platform runs on the stdlib only and imports build_asset for its scene table."""
+    code = "import sys; sys.modules['numpy'] = None; sys.path.insert(0, 'scripts/g1d'); import build_asset"
+    subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[2], check=True)
