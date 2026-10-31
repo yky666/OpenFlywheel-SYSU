@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sys
 
+import pytest
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -58,7 +59,7 @@ def test_train_overrides_pin_init_stats_and_mix():
     ov = rsi_train.train_overrides(a, "/m/M_1", "/w/r02")
     assert "dataloader=rsi_mix" in ov and "training.finetune_ckpt_path=/m/M_1" in ov
     assert "dataloader.datasets.generated.dataset_dir=/d/rsi-x/generated" in ov
-    assert "training.save_steps=0" in ov and "dataloader.datasets.generated.weight=0.5" in ov
+    assert "training.save_steps=3000" in ov and "dataloader.datasets.generated.weight=0.5" in ov
     stats = [o for o in ov if "normalization_stats_path" in o]
     assert len(stats) == 2 and all(o.endswith("=/m/M_1/normalization_stats.npy") for o in stats)
     assert (rsi_train.MIX_CONFIGS / "dataloader" / "rsi_mix.yaml").is_file()
@@ -79,3 +80,52 @@ def test_latest_checkpoint(tmp_path):
         (tmp_path / f"checkpoint_step_{s}.safetensors").write_bytes(b"")
     step, path = rsi_train.latest_checkpoint(tmp_path)
     assert step == 1000 and path.name == "checkpoint_step_1000.safetensors"
+
+
+def _train_args(monkeypatch, *extra):
+    argv = ["train", "--run-root", "/root/rsi-x", "--round", "2", "--init", "/mnt/data/m/M_1", "--steps", "3000"]
+    seen = {}
+    monkeypatch.setattr(rsi_train, "cmd_train_dlc", lambda a: seen.setdefault("a", a))
+    rsi_train.main([*argv, "--backend", "dlc", *extra])
+    return seen["a"]
+
+
+def test_global_batch_splits_over_nodes():
+    assert [rsi_train.per_gpu_batch(128, n) for n in (1, 2, 4, 8)] == [16, 8, 4, 2]
+    with pytest.raises(SystemExit):
+        rsi_train.per_gpu_batch(128, 3)
+
+
+def test_dlc_job_spec(monkeypatch):
+    a = _train_args(monkeypatch, "--nodes", "4")
+    job = rsi_train.dlc_job("rsi-x-r02", "echo hi", 4, a)
+    assert job["JobType"] == "PyTorchJob" and job["ResourceId"] == "quotajz7caynwy4i"
+    assert job["DataSources"] == [
+        {"DataSourceId": "d-88tn5egxf1zduc4xk1", "MountPath": "/mnt/data", "MountAccess": "RW"}
+    ]
+    (spec,) = job["JobSpecs"]
+    assert spec["Type"] == "Worker" and spec["PodCount"] == 4 and spec["ResourceConfig"]["GPU"] == "8"
+    assert spec["Image"].endswith("sglang:jepa-wam") and job["Settings"]["EnableRDMA"] is True
+    assert json.loads(json.dumps(job)) == job
+
+
+def test_worker_keeps_the_recipe_but_the_per_gpu_batch(monkeypatch):
+    a = _train_args(monkeypatch, "--nodes", "2", "--save-steps", "1000", "training.foo=1")
+    argv = rsi_train.worker_argv(a, "/mnt/data/r/rsi-x", "/mnt/data/m/M_1", "/mnt/data/r/rsi-x/jobs/j", 8)
+    got = {}
+    monkeypatch.setattr(rsi_train, "cmd_dlc_worker", lambda w: got.setdefault("w", w))
+    rsi_train.main(["dlc-worker", *argv])
+    w = got["w"]
+    assert (w.round, w.init, w.job_dir) == (2, "/mnt/data/m/M_1", "/mnt/data/r/rsi-x/jobs/j")
+    a.run_root = w.run_root
+    ov_dsw, ov_dlc = (rsi_train.train_overrides(x, "/i", "/o") for x in (a, w))
+    assert [o for o in ov_dsw if o not in ov_dlc] == ["training.batch_size=16"]
+    assert [o for o in ov_dlc if o not in ov_dsw] == ["training.batch_size=8"]
+    assert "training.save_steps=1000" in ov_dlc and ov_dlc[-1] == "training.foo=1"
+
+
+def test_steps_per_hour_from_tqdm():
+    log = "boot\r  10/3000 [00:55<4:30:00, 5.5s/step]\r 20/3000 [01:50<4:29:00]\r1010/3000 [1:33:30<3:00:00]"
+    steps, rate = rsi_train.steps_per_hour(log)
+    assert steps == 1010 and rate == pytest.approx(1000 * 3600 / (5610 - 55))
+    assert rsi_train.steps_per_hour("no progress") is None

@@ -12,6 +12,12 @@ Runs on the training host (rsi.example.yaml `training.host`); every path below i
     python scripts/datagen/rsi_train.py push --model /root/rsi-train/runs/models/M_1 \
         --dest 5090-2:/data/robodojo-runs/rsi-<name>/models
 
+`train --backend dlc --nodes N` runs step 2 as a PAI-DLC PyTorchJob instead (any DSW host with the ossfs /mnt/data and
+the aliyun CLI): it mirrors generated/ and the init model onto OSS under --oss-root/<run-root name>/, submits N nodes x
+8 GPUs at the same global batch (--global-batch / 8N per GPU), polls, saves the pod logs, and copies the final run dir
+back into --work/r<RR>/ for finalize. Each pod copies official + generated + init from the OSS mount to its local disk
+first (the reader is slow on ossfs) and rank 0 writes the run dir back to the job dir on OSS.
+
 Layout under --run-root: generated/<task>/arx_x5/data/episode_r<RR>_<NNNNNN>.hdf5 (cumulative over rounds, the
 OpenWAM robodojo reader's layout), generated/manifest.jsonl (one line per staged episode), models/M_<r>/.
 Training writes to --work on the local disk; ossfs only holds data and finished models.
@@ -27,6 +33,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -39,6 +46,11 @@ OFFICIAL = "/mnt/data/datasets/RoboDojo/data/RoboDojo"
 EMBODIMENT = "arx_x5"
 POSITION_DIMS = (0, 1, 2, 10, 11, 12)  # EEF20 xyz of both arms; rot6d and grippers are bounded by construction
 CKPT = re.compile(r"checkpoint_step_(\d+)\.safetensors$")
+MOUNT = "/mnt/data"  # ossfs mount of oss://ai-yw2030-oss/2030-EAI/ on the DSW hosts, and DLC data source DATA_SOURCE
+DATA_SOURCE = "d-88tn5egxf1zduc4xk1"
+REGION = "cn-beijing"
+GPUS_PER_NODE = 8
+POD_DISK = "/root/rsi-dlc"
 
 
 def accepted_episodes(src_dirs):
@@ -146,7 +158,7 @@ def train_overrides(a, init, out):
         f"training.output_path={out}",
         "training.num_epochs=null",
         f"training.max_steps={a.steps}",
-        f"training.save_steps={a.save_steps}",
+        f"training.save_steps={a.save_steps or a.steps}",  # OpenWAM writes no final weights at save_steps=0
         f"training.learning_rate={a.lr}",
         f"training.batch_size={a.batch_size}",
         f"training.gradient_accumulation_steps={a.grad_accum}",
@@ -163,6 +175,8 @@ def train_overrides(a, init, out):
 
 
 def cmd_train(a):
+    if a.backend == "dlc":
+        return cmd_train_dlc(a)
     out = Path(a.work) / f"r{a.round:02d}"
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, CUDA_VISIBLE_DEVICES=a.gpus, NPROC_PER_NODE=str(len(a.gpus.split(","))))
@@ -171,6 +185,206 @@ def cmd_train(a):
     print("[rsi_train]", " ".join(cmd), flush=True)
     with open(out / "train.log", "ab") as log:
         sys.exit(subprocess.run(cmd, cwd=OPENWAM, env=env, stdout=log, stderr=subprocess.STDOUT).returncode)
+
+
+def per_gpu_batch(global_batch, nodes, gpus=GPUS_PER_NODE):
+    if global_batch % (nodes * gpus):
+        sys.exit(f"global batch {global_batch} does not split over {nodes} x {gpus} GPUs")
+    return global_batch // (nodes * gpus)
+
+
+def dlc_job(name, command, nodes, a):
+    """CreateJob body: `nodes` Worker pods of 8 GPUs; DLC sets RANK / WORLD_SIZE / MASTER_ADDR, which train.sh reads."""
+    resources = dict(CPU=str(a.cpus), GPU=str(GPUS_PER_NODE), Memory=a.memory, SharedMemory=a.shm)
+    spec = dict(Type="Worker", PodCount=nodes, Image=a.image, RestartPolicy="Never", ResourceConfig=resources)
+    return dict(
+        WorkspaceId=a.workspace,
+        DisplayName=name,
+        JobType="PyTorchJob",
+        ResourceId=a.resource_id,
+        Accessibility="PRIVATE",
+        JobMaxRunningTimeMinutes=a.max_minutes,
+        DataSources=[dict(DataSourceId=a.data_source, MountPath=MOUNT, MountAccess="RW")],
+        JobSpecs=[spec],
+        Settings=dict(EnableRDMA=True),
+        UserCommand=command,
+    )
+
+
+def worker_argv(a, run_root, init, job_dir, batch):
+    """dlc-worker arguments: the train recipe of `a` with OSS paths and the per-GPU batch for this node count."""
+    argv = ["--run-root", run_root, "--round", a.round, "--init", init, "--official", a.official]
+    argv += ["--mix-official", a.mix_official, "--steps", a.steps, "--save-steps", a.save_steps, "--lr", a.lr]
+    argv += ["--batch-size", batch, "--grad-accum", a.grad_accum, "--grad-ckpt" if a.grad_ckpt else "--no-grad-ckpt"]
+    argv += ["--warmup-ratio", a.warmup_ratio, "--lr-min-ratio", a.lr_min_ratio, "--workers", a.workers]
+    return [str(x) for x in argv + ["--job-dir", job_dir, *a.extra]]
+
+
+def steps_per_hour(log):
+    """From the last two tqdm `N/M [h:mm:ss<` marks of a train.log: (steps, steps per hour since the first mark)."""
+    marks = re.findall(r"(\d+)/\d+ \[(?:(\d+):)?(\d+):(\d+)<", log)
+    if len(marks) < 2:
+        return None
+    (n0, *t0), (n1, *t1) = marks[0], marks[-1]
+    secs = [int(h or 0) * 3600 + int(m) * 60 + int(s) for h, m, s in (t0, t1)]
+    return int(n1), (int(n1) - int(n0)) * 3600 / max(secs[1] - secs[0], 1)
+
+
+def mirror(src, dst):
+    """Copy files of src missing in dst or of another size, one at a time: parallel writes on ossfs go stale."""
+    src, dst = Path(src), Path(dst)
+    n = size = 0
+    for f in sorted(p for p in src.rglob("*") if p.is_file()):
+        d = dst / f.relative_to(src)
+        if d.is_file() and d.stat().st_size == f.stat().st_size:
+            continue
+        d.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, d)
+        n, size = n + 1, size + f.stat().st_size
+    return n, size
+
+
+def fetch(src, dst, threads=32):
+    """Parallel copy of a dir from the OSS mount to the pod's disk (reads only); returns GB copied."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    files = [p for p in Path(src).rglob("*") if p.is_file()]
+    for d in {(Path(dst) / f.relative_to(src)).parent for f in files}:
+        d.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(threads) as pool:
+        list(pool.map(lambda f: shutil.copyfile(f, Path(dst) / f.relative_to(src)), files))
+    return sum(f.stat().st_size for f in files) / 1e9
+
+
+def aliyun(action, **params):
+    exe = shutil.which("aliyun") or "/etc/dsw/runtime/export_bin/aliyun"
+    cmd = [exe, "pai-dlc", action, "--region", REGION]
+    if "body" in params:
+        cmd += ["--header", "Content-Type=application/json", "--body", json.dumps(params.pop("body"))]
+    for k, v in params.items():
+        cmd += [f"--{k}", str(v)]
+    for attempt in range(5):
+        got = subprocess.run(cmd, capture_output=True, text=True)
+        if not got.returncode:
+            return json.loads(got.stdout)
+        time.sleep(10 * (attempt + 1))
+    sys.exit(f"aliyun pai-dlc {action} failed: {got.stderr.strip()[-500:]}")
+
+
+def code_tar(path):
+    """rsi_train.py, the mix configs, the vendored OpenWAM and the XPolicyLab shim its reader imports."""
+    import tarfile
+
+    skip = {"outputs", "wandb", "__pycache__"}
+    xpl = ROOT / "XPolicyLab"
+    with tarfile.open(path, "w") as tar:
+        for p in (Path(__file__), MIX_CONFIGS, OPENWAM, xpl / "XPolicyLab.py", xpl / "__init__.py", xpl / "utils"):
+            tar.add(p, arcname=str(p.relative_to(ROOT)), filter=lambda t: None if skip & set(t.name.split("/")) else t)
+
+
+def save_pod_logs(job, dest):
+    dest.mkdir(parents=True, exist_ok=True)
+    for pod in job.get("Pods") or []:
+        logs = aliyun("GetPodLogs", JobId=job["JobId"], PodId=pod["PodId"], MaxLines=5000).get("Logs") or []
+        (dest / f"{pod['PodId']}.log").write_text("\n".join(logs) + "\n")
+
+
+def cmd_train_dlc(a):
+    if not a.official.startswith(MOUNT + "/"):
+        sys.exit(f"--official must be on the OSS mount {MOUNT} for --backend dlc")
+    batch = per_gpu_batch(a.global_batch, a.nodes)
+    run = Path(a.oss_root) / Path(a.run_root).name
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    job_dir = run / "jobs" / f"r{a.round:02d}-{stamp}"
+    job_dir.mkdir(parents=True)
+    t0 = time.time()
+    n, size = mirror(Path(a.run_root) / "generated", run / "generated")
+    print(f"[rsi_train] generated/ -> {run}: {n} files, {size / 1e9:.1f} GB in {time.time() - t0:.0f} s", flush=True)
+    init = Path(a.init).resolve()
+    if not str(init).startswith(MOUNT + "/"):
+        init = run / "models" / init.name
+        t1 = time.time()
+        n, size = mirror(a.init, init)
+        print(f"[rsi_train] init -> {init}: {n} files, {size / 1e9:.1f} GB in {time.time() - t1:.0f} s", flush=True)
+    code_tar(job_dir / "code.tar")
+    argv = worker_argv(a, run, init, job_dir, batch)
+    command = f"set -e; mkdir -p {POD_DISK}/code; tar xf {job_dir}/code.tar -C {POD_DISK}/code; cd {POD_DISK}/code; "
+    command += "exec python -u scripts/datagen/rsi_train.py dlc-worker " + shlex.join(argv)
+    name = f"rsi-{Path(a.run_root).name}-r{a.round:02d}-{a.nodes}n-{stamp.lower()}"
+    body = dlc_job(name, command, a.nodes, a)
+    (job_dir / "job.json").write_text(json.dumps(body, indent=2) + "\n")
+    job_id = aliyun("CreateJob", body=body)["JobId"]
+    print(f"[rsi_train] {job_id} {name}: {a.nodes} x {GPUS_PER_NODE} GPUs x {batch} = {a.global_batch}", flush=True)
+    seen = None
+    while True:
+        job = aliyun("GetJob", JobId=job_id)
+        if job["Status"] != seen:
+            seen = job["Status"]
+            print(f"[rsi_train] {time.strftime('%F %T')} {job_id} {seen} {job.get('ReasonMessage', '')}", flush=True)
+        if seen in ("Succeeded", "Failed", "Stopped"):
+            break
+        time.sleep(a.poll)
+    out = Path(a.work) / f"r{a.round:02d}"
+    save_pod_logs(job, out / f"dlc-{job_id}")
+    (out / f"dlc-{job_id}" / "get_job.json").write_text(json.dumps(job, indent=2) + "\n")  # Gmt*Time: queueing
+    for f in job_dir.glob("*.json"):
+        shutil.copyfile(f, out / f"dlc-{job_id}" / f.name)
+    if seen != "Succeeded":
+        sys.exit(f"{job_id} {seen}; logs in {out / f'dlc-{job_id}'}, job dir {job_dir}")
+    runs = sorted(p for p in (job_dir / "out").iterdir() if p.is_dir())
+    latest_checkpoint(runs[-1])
+    t2 = time.time()
+    mirror(runs[-1], out / runs[-1].name)
+    print(f"[rsi_train] {runs[-1].name} -> {out} in {time.time() - t2:.0f} s; next: finalize", flush=True)
+
+
+def cmd_dlc_worker(a):
+    """On every DLC pod: copy the data to the local disk, train, and (rank 0) write the run dir to the job dir."""
+    rank, nodes = int(os.environ.get("RANK", 0)), int(os.environ.get("WORLD_SIZE", 1))
+    job_dir, local = Path(a.job_dir), Path(POD_DISK)
+    timing = dict(rank=rank, nodes=nodes, host=os.uname().nodename, start=time.time())
+    wheels = sorted(str(w) for w in (job_dir.parents[2] / "wheels").glob("*.whl"))
+    if wheels:  # what dsw-6's environment adds to the image (pip freeze); none of it is on the training path
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--no-index", *wheels], check=True)
+    local.mkdir(parents=True, exist_ok=True)
+    paths = dict(init=Path(a.init), generated=Path(a.run_root) / "generated", official=Path(a.official))
+    dsts = dict(init=local / "init", generated=local / "run" / "generated", official=local / "official")
+    for key, src in list(paths.items()):
+        need = sum(f.stat().st_size for f in src.rglob("*") if f.is_file())
+        timing[f"{key}_gb"], timing[f"{key}_free_gb"] = need / 1e9, shutil.disk_usage(local).free / 1e9
+        if need + 100e9 > shutil.disk_usage(local).free:  # keep room for the run dir; read this one off the mount
+            print(f"[rsi_train] rank {rank}: {key} {need / 1e9:.0f} GB does not fit, read from {src}", flush=True)
+            continue
+        t = time.time()
+        fetch(src, dsts[key])
+        paths[key], timing[f"{key}_s"] = dsts[key], time.time() - t
+        print(f"[rsi_train] rank {rank}: {key} {need / 1e9:.0f} GB in {timing[f'{key}_s']:.0f} s", flush=True)
+    a.official, a.run_root = str(paths["official"]), str(paths["generated"].parent)
+    out = local / "out"
+    out.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, NNODES=str(nodes), NODE_RANK=str(rank))
+    env.setdefault("WANDB_MODE", "offline")
+    cmd = ["bash", "scripts/train.sh", *train_overrides(a, paths["init"], out)]
+    print("[rsi_train]", " ".join(cmd), flush=True)
+    timing["train_start"] = time.time()
+    with open(out / "train.log", "wb") as log:
+        proc = subprocess.Popen(cmd, cwd=OPENWAM, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        while chunk := proc.stdout.read1(1 << 16):
+            log.write(chunk)
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.flush()
+    timing["train_end"], timing["returncode"] = time.time(), proc.wait()
+    timing["steps"], timing["steps_per_hour"] = steps_per_hour((out / "train.log").read_text(errors="replace")) or (
+        0,
+        0,
+    )
+    shutil.copyfile(out / "train.log", job_dir / f"train-rank{rank}.log")
+    if rank == 0 and not timing["returncode"]:
+        for run_dir in (p for p in out.iterdir() if p.is_dir()):
+            mirror(run_dir, job_dir / "out" / run_dir.name)
+        timing["upload_s"] = time.time() - timing["train_end"]
+    (job_dir / f"timing-rank{rank}.json").write_text(json.dumps(timing, indent=2) + "\n")
+    sys.exit(timing["returncode"])
 
 
 def latest_checkpoint(run_dir):
@@ -270,21 +484,41 @@ def main(argv=None):
     p.add_argument("--from", dest="from_host", help="SSH alias holding the episode dirs; pulled first")
     p.add_argument("--streams", type=int, default=3, help="dirs pulled at once")
     p.add_argument("src", nargs="+", help="collect.py output dirs (episode_*.hdf5 + episode_*.json)")
+
+    def train_args(p):
+        run_args(p)
+        p.add_argument("--official", default=OFFICIAL)
+        p.add_argument("--mix-official", type=float, default=0.5, help="share of each batch from official data")
+        p.add_argument("--steps", type=int, required=True, help="training.steps_per_round")
+        p.add_argument("--save-steps", type=int, default=0, help="0: only the final save; a crash restarts the round")
+        p.add_argument("--lr", type=float, default=2e-5)
+        p.add_argument("--batch-size", type=int, default=16, help="per GPU; 16 peaks at 59 GB on an H20")
+        p.add_argument("--grad-accum", type=int, default=1)
+        p.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)
+        p.add_argument("--warmup-ratio", type=float, default=0.05)
+        p.add_argument("--lr-min-ratio", type=float, default=0.1)
+        p.add_argument("--workers", type=int, default=8, help="DataLoader workers per GPU")
+        p.add_argument("extra", nargs="*", help="further Hydra overrides")
+
     p = sub.add_parser("train", help="train M_r on official + generated/")
-    run_args(p)
-    p.add_argument("--official", default=OFFICIAL)
-    p.add_argument("--mix-official", type=float, default=0.5, help="share of each batch from official data")
-    p.add_argument("--steps", type=int, required=True, help="training.steps_per_round")
-    p.add_argument("--save-steps", type=int, default=0, help="0: only the final save; a crash restarts the round")
-    p.add_argument("--lr", type=float, default=2e-5)
-    p.add_argument("--batch-size", type=int, default=16, help="per GPU; 16 peaks at 59 GB on an H20")
-    p.add_argument("--grad-accum", type=int, default=1)
-    p.add_argument("--grad-ckpt", action=argparse.BooleanOptionalAction, default=True)
-    p.add_argument("--warmup-ratio", type=float, default=0.05)
-    p.add_argument("--lr-min-ratio", type=float, default=0.1)
-    p.add_argument("--workers", type=int, default=8, help="DataLoader workers per GPU")
+    train_args(p)
     p.add_argument("--gpus", default="0,1,2,3,4,5,6,7")
-    p.add_argument("extra", nargs="*", help="further Hydra overrides")
+    p.add_argument("--backend", choices=("local", "dlc"), default="local")
+    p.add_argument("--nodes", type=int, default=2, help="dlc: pods of 8 GPUs")
+    p.add_argument("--global-batch", type=int, default=128, help="dlc: replaces --batch-size; 8 x 16 as on dsw-6")
+    p.add_argument("--oss-root", default=f"{MOUNT}/chongzheng/rsi-dlc", help="dlc: data, models and job dirs")
+    p.add_argument("--image", default="acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam")
+    p.add_argument("--workspace", default=os.environ.get("PAI_WORKSPACE_ID", "419331"))
+    p.add_argument("--resource-id", default="quotajz7caynwy4i", help="the workspace's Lingjun quota")
+    p.add_argument("--data-source", default=DATA_SOURCE)
+    p.add_argument("--cpus", type=int, default=160)
+    p.add_argument("--memory", default="1600Gi")
+    p.add_argument("--shm", default="256Gi")
+    p.add_argument("--max-minutes", type=int, default=1440)
+    p.add_argument("--poll", type=int, default=60, help="seconds between GetJob calls")
+    p = sub.add_parser("dlc-worker", help="(run by train --backend dlc on each pod)")
+    train_args(p)
+    p.add_argument("--job-dir", required=True)
     p = sub.add_parser("finalize", help="assemble the deployable M_r and archive it under run-root/models")
     run_args(p)
     p.add_argument("--name", help="model dir name (default M_<round>)")
@@ -293,7 +527,9 @@ def main(argv=None):
     p.add_argument("--dest", required=True, help="<ssh alias>:<dir>")
     p.add_argument("--streams", type=int, default=8)
     a = ap.parse_args(argv)
-    {"stage": cmd_stage, "train": cmd_train, "finalize": cmd_finalize, "push": cmd_push}[a.cmd](a)
+    cmds = {"stage": cmd_stage, "train": cmd_train, "dlc-worker": cmd_dlc_worker}
+    cmds |= {"finalize": cmd_finalize, "push": cmd_push}
+    cmds[a.cmd](a)
 
 
 if __name__ == "__main__":
