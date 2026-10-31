@@ -19,6 +19,7 @@ round's HDF5 and only removes them with both flags.
 import argparse
 from datetime import date
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -467,6 +468,9 @@ def main():
     kinds = [args.only] if args.only else list(names)
 
     if args.mode == "export":
+        # LeRobot's encoder writes each episode's video to the temp dir first; a full root disk silently drops episodes.
+        os.environ.setdefault("TMPDIR", str(output / ".tmp"))
+        Path(os.environ["TMPDIR"]).mkdir(parents=True, exist_ok=True)
         revision = args.revision or revision_of_checkout()
         submission = json.loads((round_dir / "submission.json").read_text())
         audit_path = args.audit or run / "referee/rounds" / f"r{args.round}" / "audit.json"
