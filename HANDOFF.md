@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库（「最近任务」第一节）。
-上一会话分支：`chongzheng/objects-wooden-blocks`（[PR #66](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/66)，已合并、分支已删）：按商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`。
+本会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第一节）。
+上一会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库（「最近任务」第一节）。
+更早会话分支：`chongzheng/objects-wooden-blocks`（[PR #66](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/66)，已合并、分支已删）：按商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`。
 更早会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
 更早会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第三节。
 前一会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
@@ -27,7 +28,7 @@
   - 学校的纸杯 `paper_cup/0000{0,1}`、纸盘 `paper_plate/0000{0,1,2}` 是孪生的拟合几何，没在平台登记，没有实测，未装共享库。平台上能看到它们（10-20 部署，见下面「数采平台」）。
   - 耳机充电盒 `airpods/00000`：第一件按 `scripts/objects/SKILL.md` 从平台登记建的物体，实测尺寸和质量，已装共享库。
   - 农夫山泉塑料瓶 `Clutter/plastic_bottle/00000` 和 5 个泛化变体：按平台登记建，带盖、贴图标签；另有能拧盖的 `Articulation/plastic_bottle/0000{0..5}`。都已装共享库（2026-10-23，见「最近任务」）。
-  - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 件（2026-10-31），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；已装共享库，无任务使用。
+  - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 种形状 × 8 色 = 88 件（2026-10-31；每类 `00000` 原木色，`00001–00007` 漆色变体），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；已装共享库，无任务使用。
   - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
   - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。平台 83 件完备物体（含变体）都有，共享库里已装的 95 件（含关节瓶子）已写入；平台物体卡片显示大类，详情列出全族名称（10-30，「最近任务」第一节）。
 - **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
@@ -45,6 +46,16 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 积木形状和颜色解耦（2026-10-31，`chongzheng/objects-block-colors`）
+
+- **用户要求**：积木和颜色解耦，颜色作为变体。用户选的方案：固定调色板的颜色变体资产（名称带颜色），以后任务层还可以叠加运行时随机色；本体用原木色（带木纹）；调色板用商品图的 7 种。
+- **资产**：11 种形状各一个类别（原来同类别里的两种尺寸拆开：`plank` / `short_plank`、`cylinder` / `short_cylinder`、`prism` / `small_prism`，另有 `tile`、`cuboid`、`cube`、`arch`、`half_cylinder`），每类 `00000` 原木色，`00001–00007` 依次是蓝、红、橙红、绿、黄、橙、粉，`metadata.json` 写 `variant_of: Rigid/<类别>/00000`，几何和质量与本体相同。**旧 id 的含义变了**：`plank/00001`、`cylinder/00001`、`prism/00001` 原来是 60 mm 长条、矮圆柱、小三棱柱，现在是对应本体的蓝色变体（还没有任务用这些 id）。
+- **木纹**：`make_wood_blocks.py` 的 `wood_texture()` 程序生成可平铺的榉木纹（FFT 滤波噪声的色带和细纹，加按环绕方式画的短斑点），1024 px 对 60 mm；颜色 `WOOD` 按实验室原木拱形的照片对着渲染调了三轮。UV 是 faceVarying `st`：按面法向投影，木纹沿 X；圆柱侧面按柱面展开，绕一圈取整数个贴图周期，接缝连续。贴图打进 usdz（`textures/wood.png`），OmniPBR `diffuse_texture`。
+- **名称**：大类 积木 / block；第一级只有形状（「长条积木 / 短条积木」「高圆柱积木 / 矮圆柱积木」「大三棱柱积木 / 小三棱柱积木」，同族不同尺寸不重名），第二级颜色 + 形状，第三级再加尺寸；`object_names.json` 共 199 条。运行时换色会让第二、三级的颜色不对，只有大类和第一级还准。
+- **验证**（`5090-2:/data/robodojo-runs/block-colors-20261031-161253/`）：脚本自检通过，尺寸与目标差 ≤ 0.2 mm；`check_object.py` 88/88 OK。88 件一次开 88 个渲染相机会耗尽 RTX 描述符资源、卡在崩溃对话框上，改成每个类别一批、分到 6 张卡（运行目录的 `check_batches.sh`）。- **本机检查**：`bash scripts/check.sh` 142 passed、5 skipped；唯一失败的 `test_aurora_integration` 是新 worktree 里 aurora 网格的 LFS 没拉下来，`git lfs pull` 后单独重跑 6 passed。
+- **共享库**：积木库里原来的 11 件先打包备份到 `/data/robodojo-assets/backups/blocks-before-colors-20261031-170147.tar.gz`，删掉后整体拷入 11 个类别 88 件，`diff -r` 与运行目录一致，264 个文件的 sha256 清单在运行目录 `install-sha256.txt`。回滚：删掉 `Object/Blocks/Rigid/wood_block_*`，解开备份，再 `r2s scan`。
+- **平台**：`r2s publish` 了 88 件的 `preview/`（按类别 11 次，约 7 分钟，每次都重扫）；在线备份数据库 `state/backups/blocks-colors-20261031-171056.sqlite3` 后，管理员临时会话把 88 件写成 `library: blocks`、`twin: false`，更新「积木库」说明（脚本 `blocks_colors_platform.py`，结果 `blocks-colors-platform.json`）。回读：88 件都在库、77 件是变体、都有渲染和名称，没有写孪生 spec。新类别 `short_plank`、`short_cylinder`、`small_prism` 的「生成脚本」要等部署本分支后才识别。
 
 ### 积木单独成库（2026-10-31，`chongzheng/objects-block-library`）
 
