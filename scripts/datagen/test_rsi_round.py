@@ -116,6 +116,73 @@ def test_manifest_hold_and_gate():
     assert history["exploration"]["share"] == 0.0 and history["jobs"][0]["seed"] // 100 == 52  # nothing new left
 
 
+def test_plan_round2():
+    """Round 2 at L2: only the L3 levels above are new, so more goes one level up; the capability set is reused."""
+    out, _ = fake_round(R.plan(LEVELS, 1, 250, SUBJECTS))
+    levels = {"levels": {f: dict.fromkeys(SUBJECTS["axes"], "L2") | {"surfaces": "L1"} for f in FAMILIES}}
+    up = {"instances": 17, "clutter": 17, "surfaces": 17, "lighting": 15, "camera": 24}
+    history = [out / "manifest.json"]
+    p = R.plan(levels, 2, 250, SUBJECTS, history, capability_tasks=GAPS[1:], up=up, capability_from=history[0])
+    assert not [j for j in p["jobs"] if j["role"] == "capability"]
+    assert (
+        p["capability"]["folder"] == str(out.resolve() / "layouts/arx_x5/5000")
+        and len(p["capability"]["layouts"]) == 20
+    )
+    by = tally(p["jobs"])
+    assert sum(by[("up", "camera", "L3")].values()) == 24 and sum(by[("up", "surfaces", "L2")].values()) == 17
+    assert all(sum(by[("frontier", a, "L1" if a == "surfaces" else "L2")].values()) == 30 for a in SUBJECTS["axes"])
+    e = p["exploration"]
+    assert e["new_episodes"] == 24 + 17 + 17 + 15 and e["share"] == round(73 / 240, 3) and e["share_with_anchors"] < 0.3
+    assert all(5200 <= j["seed"] < 5300 for j in p["jobs"])
+    top, m = fake_round(p)
+    assert m["capability"]["reused_from"] == str(history[0])
+    assert R.check(top / "manifest.json")["passed"]  # the share counts the questions, the anchors come on top
+
+
+def test_plan_round3():
+    """Every level next to the frontier examined: exploration questions at surfaces L3 carry the new share; 36 frontier
+    episodes per axis without the gap tasks; the capability set comes from seed folders of earlier rounds."""
+    out, _ = fake_round(R.plan(LEVELS, 1, 250, SUBJECTS))
+    sweep = Path(tempfile.mkdtemp()) / "arx_x5" / "5001"
+    write(sweep / "report_sweep_blocks.json", {"layouts": dict.fromkeys(f"sweep_blocks_{i}.json" for i in range(10))})
+    levels = {"levels": {f: dict.fromkeys(SUBJECTS["axes"], "L2") | {"surfaces": "L1"} for f in FAMILIES}}
+    gaps = ["arrange_largest_number", "stack_blocks"]
+    p = R.plan(
+        levels,
+        3,
+        250,
+        SUBJECTS,
+        [out / "manifest.json"],
+        capability_tasks=gaps,
+        up=dict.fromkeys(SUBJECTS["axes"], 0),
+        frontier_min=36,
+        explore={"surfaces": ("L3", 78)},
+        capability_sets=[("push_T", out / "layouts/arx_x5/5000"), ("sweep_blocks", sweep)],
+        exclude_tables=["material_ph_wooden_floor_01"],
+    )
+    by = tally(p["jobs"])
+    assert all(sum(v.values()) == 36 for (role, _, _), v in by.items() if role == "frontier")
+    assert not [j for j in p["jobs"] if j["role"] == "up"]
+    explore = by[("explore", "surfaces", "L3")]
+    assert sum(explore.values()) == 78 and max(explore.values()) - min(explore.values()) <= 1
+    assert not [j for j in p["jobs"] if j["task"] in gaps and j["role"] != "anchor"]
+    assert {j["seed"] for j in p["jobs"] if j["role"] == "explore"} == {5333}
+    assert p["exploration"]["share"] == round(78 / (180 + 78), 3)  # surfaces L3 was never examined, the rest was
+    cap = p["capability"]
+    assert cap["tasks"] == ["push_T", "sweep_blocks"] and [s["seed"] for s in cap["sets"]] == [5000, 5001]
+    assert len(cap["layouts"]) == 20 and not [j for j in p["jobs"] if j["role"] == "capability"]
+    top, m = fake_round(p)
+    assert m["min_frontier"] == 36 and m["exclude_tables"] == ["material_ph_wooden_floor_01"]
+    assert R.check(top / "manifest.json")["passed"]
+    assert not R.check(_with(top, m, min_frontier=37))["gate"]["frontier_min"]
+
+
+def _with(out, m, **fields):
+    path = out / "manifest_variant.json"
+    write(path, m | fields)
+    return path
+
+
 def test_topup():
     """Lost layouts and gap tasks leave axes short; the top-up fills them on the families with the fewest."""
     out, m = fake_round(R.plan(LEVELS, 1, 250, SUBJECTS))

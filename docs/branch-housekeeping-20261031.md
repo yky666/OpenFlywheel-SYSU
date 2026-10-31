@@ -10,6 +10,8 @@ Cleanup result: 105 → 31 local branches (including this housekeeping branch); 
 
 ## Integration queue
 
+Update: `rsi-lerobot`, `rsi-release`, `rsi-openwam-start`, and `rsi-exam-r1` were integrated together after CPU checks (142 passed, 5 skipped, 82 subtests passed). The table below preserves the pre-integration inventory; those four entries and their ancestor snapshots are no longer pending. Expert collection remains separate.
+
 Counts below are commits outside main, not independent changes; ancestor branches overlap. No simulation code was merged as part of housekeeping.
 
 | Branch | Commits outside main | Disposition |
