@@ -9,13 +9,14 @@ whose measured values replace the nominal ones:
 - Rigid/wooden_arch_block/00000 (杨开元, 2026-10-30 09:56:02): 60.10 x 29.72 x 30.04 mm, 9.58 mm over the opening,
   24.6 g.
 Those registrations keep their own ids and assets; this is a separate family (wood_block_*), user decision 2026-10-31.
+These blocks are not twins, so they live in the Blocks object library (Object/Blocks/), not Object/Real2Sim/.
 Unmeasured masses are mesh volume x the mean density of the two weighed blocks. Edge radii, the small prism's height
 and the half-cylinder's height are estimated from the photo. Friction is unmeasured: runtime defaults.
 
 Usage:
-    python scripts/objects/make_wood_blocks.py [RIGID_DIR]    # default Assets/Object/Real2Sim/Rigid
-    python scripts/objects/object_names.py apply Assets/Object/Real2Sim
-    python scripts/objects/check_object.py Assets/Object/Real2Sim/Rigid/wood_block_*/0000*
+    python scripts/objects/make_wood_blocks.py [RIGID_DIR]    # default Assets/Object/Blocks/Rigid
+    python scripts/objects/object_names.py apply Assets/Object/Blocks
+    python scripts/objects/check_object.py Assets/Object/Blocks/Rigid/wood_block_*/0000*
 Writes RIGID_DIR/wood_block_<shape>/<index>/{object.usdz, metadata.json, description.json}. Needs what
 make_pitcher.py needs.
 
@@ -41,7 +42,7 @@ import make_pitcher as mp  # noqa: E402  (shared USD helpers; starts Kit when px
 from make_pitcher import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade  # noqa: E402
 import make_plastic_cups as pc  # noqa: E402  (add_collision, metadata)
 
-RIGID_DIR = Path(__file__).resolve().parents[2] / "Assets/Object/Real2Sim/Rigid"
+RIGID_DIR = Path(__file__).resolve().parents[2] / "Assets/Object/Blocks/Rigid"
 FILLET = 0.0015  # radius of the edges along the extrusion, estimated from the photos
 BEVEL = 0.0012  # radius of the edges round the end faces, estimated; < FILLET keeps the end faces simple polygons
 ARC_STEP = np.radians(15)  # visual sampling of the fillets

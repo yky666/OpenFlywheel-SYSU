@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/objects-wooden-blocks`（worktree `../RoboDojo-wooden-blocks`，变基到 `origin/main@ea58126`）：按用户给的商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`，已装共享库（「最近任务」第一节）。
-上一会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
+本会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」（「最近任务」第一节）。
+上一会话分支：`chongzheng/objects-wooden-blocks`（[PR #66](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/66)，已合并、分支已删）：按商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`。
+更早会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
 更早会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第三节。
 前一会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
 上次会话分支：`chongzheng/merge-open-prs-1031`：处理开着的 6 个 PR（仓库已改名 `Zheng-Chong/BanzhiFlywheel`，旧地址自动跳转）。[#45](https://github.com/Zheng-Chong/RoboRSR/pull/45)（倒豆评测记录）、[#48](https://github.com/Zheng-Chong/RoboRSR/pull/48)（GenieSim 资产导入，顺带修了 `geniesim.py` 两处 ruff UP038）、[#53](https://github.com/Zheng-Chong/RoboRSR/pull/53)（yky666 的柔性布片 / 软块生成与检查）依次合并 `main`、解决冲突、CI 通过后合并（`9400e29`、`b195c9c`、`efe3cdf`），三者的记录是「最近任务」前三节。[#46](https://github.com/Zheng-Chong/RoboRSR/pull/46)、[#49](https://github.com/Zheng-Chong/RoboRSR/pull/49) 的内容早已经 `ce6c434` 进了 `main`，已关闭。草稿 [#54](https://github.com/Zheng-Chong/RoboRSR/pull/54)（线缆代理复位、柔性验收绑定模型版本）合进最新 `main` 后 CI 通过，仍是草稿，等作者转 ready；合并时按 #53 的改名把失败项写成 `reset_state`，`articulation` 走资产默认参数但不进 FEM 分支（见 PR 评论）。验证：每个 PR 合并后本机 `bash scripts/check.sh`（uv 临时环境）和 GitHub CI 都通过；没跑 GPU，也**没有 `r2s deploy`**：#48 的 `index.html`、#53 的平台验收项改名 / 柔性 prompt 版本（只让柔性旧确认失效）要部署后才在线上生效。上一个会话 `chongzheng/objects-name-levels`（worktree `../RoboDojo-name-levels`，基于 `origin/main@8b2a527`）：物体指令名称改成「大类 + 3 个从简到详的名称」，平台 83 件完备物体都写好并装进共享库，平台物体卡片和详情显示大类和名称（「最近任务」第一节）。上一个会话 `chongzheng/scenes-overlay-fix`：修办公室和吧台的照片叠图，办公室桌子按照片重新拟合、已装库，吧台没修（「最近任务」第二节）。再上一个会话 `chongzheng/scenes-complete-steps`（[PR #56](https://github.com/Zheng-Chong/RoboRSR/pull/56)）：平台上 4 个「完备」场景的离线检查、灯光对色、照片叠图、Isaac 渲染验证、装共享库，并在平台标记（「最近任务」第三节）。更早的会话 `chongzheng/platform-dataset-admin`：数据集标签补色、数据集管理员可在平台上改数据集、权限按仿真平台 / 数据集分开，[PR #52](https://github.com/Zheng-Chong/RoboRSR/pull/52) 已合并（`5a8e312`），10-30 10:1x 已 `r2s deploy`。更早的会话 `chongzheng/platform-isolation`：数采平台和 `5090-2` 上的工作区隔离，PR #50 已合并，10-30 00:23 线上已切换。之前的会话（场景 3D 预览、场景审核、办公室布局、物体指令名称、BanzhiFlywheel 改版等）都已进 `main` 并部署，见「最近任务」。下行保留主线历史。
@@ -26,7 +27,7 @@
   - 学校的纸杯 `paper_cup/0000{0,1}`、纸盘 `paper_plate/0000{0,1,2}` 是孪生的拟合几何，没在平台登记，没有实测，未装共享库。平台上能看到它们（10-20 部署，见下面「数采平台」）。
   - 耳机充电盒 `airpods/00000`：第一件按 `scripts/objects/SKILL.md` 从平台登记建的物体，实测尺寸和质量，已装共享库。
   - 农夫山泉塑料瓶 `Clutter/plastic_bottle/00000` 和 5 个泛化变体：按平台登记建，带盖、贴图标签；另有能拧盖的 `Articulation/plastic_bottle/0000{0..5}`。都已装共享库（2026-10-23，见「最近任务」）。
-  - 彩色实木积木 `Rigid/wood_block_*` 11 件（2026-10-31）：按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；已装共享库，无任务使用。
+  - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 件（2026-10-31），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；已装共享库，无任务使用。
   - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
   - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。平台 83 件完备物体（含变体）都有，共享库里已装的 95 件（含关节瓶子）已写入；平台物体卡片显示大类，详情列出全族名称（10-30，「最近任务」第一节）。
 - **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
@@ -44,6 +45,13 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 积木单独成库（2026-10-31，`chongzheng/objects-block-library`）
+
+- **用户要求**：积木不是实物孪生，不该放在「Real2Sim 实物孪生」里，单独做一个积木库。
+- **代码**：`env/global_configs.py` 的 `OBJECT_LIBRARIES` 改成 `("Real2Sim", "Blocks", "RoboDojo")`，加载器、布局、平台扫描、编号分配都按这个顺序找（id 仍是 `<类型>/<类别>/<编号>`，各库不重复）；`make_wood_blocks.py` 默认写 `Assets/Object/Blocks/Rigid`；`test_server.py` 加了 Blocks 库物体的扫描断言（`library == "Blocks"`、生成脚本识别）。文档：README 第 4 步、`scripts/objects/SKILL.md`、`ASSETS.md`（积木移到单独一节「积木库」）、`server.py` docstring。
+- **服务器**（合并后做）：`r2s deploy` 新 `main`；共享库 `Object/Real2Sim/Rigid/wood_block_*` 整体移到 `Object/Blocks/Rigid/`；平台建资产库 `blocks`（积木库），11 件的 `library` 设为 `blocks`、`twin` 为 false。结果和验证见本节下一条。
+- **验证**：本机 `bash scripts/check.sh` 142 passed、5 skipped、82 subtests。
 
 ### 彩色实木积木 11 件（2026-10-31，`chongzheng/objects-wooden-blocks`）
 

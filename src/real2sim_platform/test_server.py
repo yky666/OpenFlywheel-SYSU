@@ -348,6 +348,11 @@ def test_http():
         assert found["Rigid/pitcher/00007"]["generator"] is None
         assert found["Rigid/pitcher/00008"]["generator"] == "scripts/objects/make_pitcher.py"
         assert found["Rigid/pitcher/00009"]["library"] is None  # registered, not built yet
+        (tmp / "Object/Blocks/Rigid/wood_block_cube/00000").mkdir(parents=True)  # a block set: not a twin
+        (tmp / "Object/Blocks/Rigid/wood_block_cube/00000/metadata.json").write_text("{}")
+        found = server.scan_objects(tmp, {}, ["Rigid/wood_block_cube/00000"])["Rigid/wood_block_cube/00000"]
+        assert found["in_library"] and found["library"] == "Blocks"
+        assert found["generator"] == "scripts/objects/make_wood_blocks.py"
         preview = tmp / "objects/Rigid/cup/00004/preview"  # built and checked, not in the library yet
         preview.mkdir(parents=True)
         check = {"settle": "pass", "mass_kg": 0.038, "size_m": [0.05, 0.04, 0.02], "measurements_mm": {"高": 46.4}}
