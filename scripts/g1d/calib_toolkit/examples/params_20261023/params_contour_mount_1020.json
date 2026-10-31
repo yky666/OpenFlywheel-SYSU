@@ -1,0 +1,21 @@
+{
+  "format": "g1d_calib_params_v1",
+  "status": "IDENTIFIED",
+  "sign_verified": false,
+  "description": "shoulder_pitch frame deltas ON TOP OF the dual_trans URDF, fitted to the arm outline in the head images (contour_fit.py); apply with --nominal <dual_trans dir>",
+  "convention": "q_model = q_encoder + zero (radians)",
+  "values": {
+    "left_shoulder_pitch_joint/zero": -0.029187977899872816,
+    "left_shoulder_pitch_joint/rot_u": -0.03599826805277486,
+    "left_shoulder_pitch_joint/rot_v": -0.02181113898988896,
+    "left_shoulder_pitch_joint/dx": -0.002682704368744807,
+    "left_shoulder_pitch_joint/dy": 0.00019814855560951577,
+    "left_shoulder_pitch_joint/dz": 0.002697299857232775,
+    "right_shoulder_pitch_joint/zero": -0.016305649954256568,
+    "right_shoulder_pitch_joint/rot_u": -0.038378494126178615,
+    "right_shoulder_pitch_joint/rot_v": -0.005770123301459939,
+    "right_shoulder_pitch_joint/dx": -0.003113999924551142,
+    "right_shoulder_pitch_joint/dy": -0.0006140169257871219,
+    "right_shoulder_pitch_joint/dz": 0.0018406473999205153
+  }
+}

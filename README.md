@@ -192,6 +192,7 @@ env_cfg/robot/g1d{,_counter,_lab}.yml   各场景的机器人站位、升降柱�
 env_cfg/sim/g1d_sim_config.yml          仿真步长 1/300 s
 env_cfg/camera/g1d_camera.yml           头部双目 + 双腕相机
 scripts/g1d/                            资产构建、脚本专家演示
+  calib_toolkit/                        同事的 G1-D 相机 + 动作标定工具包 V2（真机/PC/服务器脚本，原样入库，未接入）
 scripts/objects/                        壶/杯生成、刚体/流体物理检验；SKILL.md：按平台登记给实物建模的流程
 src/real2sim_platform/                  Real2Sim 数采管理平台（场景重建、物体资产、任务采集、数据质检）
 task/RoboDojo/{config,tasks}/g1d_*      G1-D 任务
@@ -200,8 +201,10 @@ scripts/scenes/                         场景工具：ChArUco 标定板、相�
 scripts/check.sh                        提交前的 CPU 检查（CI 也运行它）
 real2sim/                               自建资产（随仓库，二进制走 Git LFS）
   ASSETS.md                             自建资产登记表：真实对应物、匹配程度、共享库状态、待实测清单
+  ARCHIVES.md                           归档包登记表：压缩包放 GitHub Release，这里记 tag、SHA256 和仓库里的对应
   objects/<类型>/<类别>/<编号>/          物体实拍照片 reference/（入库）和仿真渲染 preview/（不入库）
   robot/g1d_v4/                         G1-D + Dex1-1 v4 URDF、网格、physics_contract（build_asset.py 的输入）
+  robot/g1d_calibrated_colored/         九华山 G1-D 标定版上色 URDF（同事交付，原样入库，未接入 build_asset.py）
   scenes/real_scene1_office/            办公室孪生场景 → Room/real_scene1
   scenes/real_scene2_counter/           台面孪生场景 → Room/real_scene2
   scenes/real_scene3_lab/               实验室孪生场景 → Room/real_scene3
@@ -239,7 +242,7 @@ HANDOFF.md                              跨会话交接记录（当前状态、�
 ### 新增或修改资产
 
 1. **能用脚本生成的**（参数化物体、布局）：只提交脚本，并在「快速开始」第 4 步或第 5 步加上生成命令。按数采平台的登记给实物建模，照 [`scripts/objects/SKILL.md`](scripts/objects/SKILL.md) 的流程做。
-2. **不能生成的**（照片重建的场景、实测的 URDF 和网格）：放进 `real2sim/`。`.usd`、`.usdc`、`.stl`/`.STL`、`.png`、`.jpg`/`.jpeg` 会自动走 LFS；其他二进制格式（如 `.usdz`、`.glb`、`.obj`、`.mp4`）要先加到 `.gitattributes`，否则会以普通文件进入 git 历史，之后只能改写历史才能清掉。
+2. **不能生成的**（照片重建的场景、实测的 URDF 和网格）：放进 `real2sim/`。`.usd`、`.usdc`、`.stl`/`.STL`、`.png`、`.jpg`/`.jpeg` 会自动走 LFS；其他二进制格式（如 `.usdz`、`.glb`、`.obj`、`.mp4`）要先加到 `.gitattributes`，否则会以普通文件进入 git 历史，之后只能改写历史才能清掉。**压缩包（交付包、工具包、数据样例）不要提交，也不要从网页上传到仓库**：传到 GitHub Release，在 [`real2sim/ARCHIVES.md`](real2sim/ARCHIVES.md) 登记，仓库要用的内容解压后入库。`scripts/check.sh` 会拒绝新增的压缩包和 10 MB 以上的非 LFS 文件。
 3. **安装到 `Assets/`** 统一交给 `build_asset.py`，不要手动拷贝：新场景加到 `SCENES`（同时新增 `env_cfg/g1d_<场景>.yml` 和 `env_cfg/robot/g1d_<场景>.yml`），新任务的布局加到 `G1D_TASKS`。
 4. **登记**：在 `real2sim/ASSETS.md` 加一行或更新对应行（真实对应物、各属性的匹配等级和依据、共享库状态）。
 

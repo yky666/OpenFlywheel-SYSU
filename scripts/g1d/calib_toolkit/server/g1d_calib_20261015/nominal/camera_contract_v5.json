@@ -1,0 +1,179 @@
+{
+  "version": 5,
+  "source": "https://serviceconsole.unitree.com/#/help/031354",
+  "assumptions": [
+    "Official dimensions interpreted as mm; diagram does not explicitly label units.",
+    "Reference posture treated as G1-D full URDF zero pose based on matching bent-arm geometry, not manufacturer-certified joint values.",
+    "Official base frame treated as AGV_link; final hardware calibration remains outstanding.",
+    "Requested fx/fy are derived from published FOV; installed Isaac Lab renders their average as square-pixel pinhole. Actual K is recorded per frame and actual FOV in fourview_audit.json. No calibrated distortion.",
+    "Reference camera pose uses +X forward,+Y left,+Z up; wrist local transforms follow the project assembly."
+  ],
+  "resolution": [
+    960,
+    720
+  ],
+  "fps": 30,
+  "urdf_sha256": "46c519c45141aa7aec5c23eac51f52b916723b3c77d224ba5ab2ab28df20ae4f",
+  "views": [
+    {
+      "name": "head_left",
+      "parent": "head_link",
+      "T_parent_camera_world_convention": [
+        [
+          0.6743023875837233,
+          0.0,
+          0.7384553406258838,
+          0.04416506993409499
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          0.029632282
+        ],
+        [
+          -0.7384553406258838,
+          0.0,
+          0.6743023875837233,
+          0.4899914340000001
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "reference_position_mm": [
+        101.5,
+        29.8,
+        1169.5
+      ],
+      "reference_pitch_down_deg": 47.6,
+      "hfov_deg": 115,
+      "vfov_deg": 80,
+      "fx": 305.7937251875968,
+      "fy": 429.0312933339156
+    },
+    {
+      "name": "head_right",
+      "parent": "head_link",
+      "T_parent_camera_world_convention": [
+        [
+          0.6743023875837233,
+          0.0,
+          0.7384553406258838,
+          0.04416506993409499
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          -0.029967718
+        ],
+        [
+          -0.7384553406258838,
+          0.0,
+          0.6743023875837233,
+          0.4899914340000001
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "reference_position_mm": [
+        101.5,
+        -29.8,
+        1169.5
+      ],
+      "reference_pitch_down_deg": 47.6,
+      "hfov_deg": 115,
+      "vfov_deg": 80,
+      "fx": 305.7937251875968,
+      "fy": 429.0312933339156
+    },
+    {
+      "name": "left_wrist",
+      "parent": "left_dex1_base_link",
+      "T_parent_camera_world_convention": [
+        [
+          0.8660528610825101,
+          -0.00019158999853865027,
+          0.4999524028385812,
+          0.06268785621684625
+        ],
+        [
+          0.00013592466109437024,
+          0.9999999798460046,
+          0.0001477581718289039,
+          -0.0006061323812968644
+        ],
+        [
+          -0.4999524210715307,
+          -6.0010526541584845e-05,
+          0.8660528696698904,
+          0.05546436382467734
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "reference_position_mm": [
+        361.3,
+        148.2,
+        840.2
+      ],
+      "reference_pitch_down_deg": 30,
+      "hfov_deg": 118,
+      "vfov_deg": 87,
+      "fx": 288.413097133229,
+      "fy": 379.3608451011464
+    },
+    {
+      "name": "right_wrist",
+      "parent": "right_dex1_base_link",
+      "T_parent_camera_world_convention": [
+        [
+          0.8660528610825101,
+          0.00019158999853865027,
+          0.4999524028385812,
+          0.06268779003476344
+        ],
+        [
+          -0.00013592466109437024,
+          0.9999999798460046,
+          -0.0001477581718289039,
+          0.00026069638825879093
+        ],
+        [
+          -0.4999524210715307,
+          6.0010526541584845e-05,
+          0.8660528696698904,
+          0.05546434309488102
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "reference_position_mm": [
+        361.3,
+        -148.2,
+        840.2
+      ],
+      "reference_pitch_down_deg": 30,
+      "hfov_deg": 118,
+      "vfov_deg": 87,
+      "fx": 288.413097133229,
+      "fy": 379.3608451011464
+    }
+  ]
+}

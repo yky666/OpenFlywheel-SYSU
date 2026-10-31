@@ -1,0 +1,13 @@
+{
+  "format": "g1d_calib_params_v1",
+  "status": "PLACEHOLDER",
+  "sign_verified": false,
+  "description": "PLACEHOLDER test parameters, not a calibration result. left_shoulder_roll zero offset +2.6 deg taken from an unspecified sim-vs-real comparison; sign and axis unverified. Positive left_shoulder_roll moves the left arm outward (abduction) in the URDF.",
+  "convention": "q_model = q_encoder + zero (radians)",
+  "values": {
+    "left_shoulder_roll_joint/zero": 0.04537856055185257
+  },
+  "values_deg_for_reading": {
+    "left_shoulder_roll_joint/zero": 2.6
+  }
+}

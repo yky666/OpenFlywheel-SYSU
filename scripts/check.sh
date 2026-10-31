@@ -9,12 +9,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 base="${1:-origin/main}"
 git rev-parse -q --verify "$base^{commit}" >/dev/null || base=origin/main
-files=$(git diff --name-only --diff-filter=ACMR "$base" -- '*.py' | grep -vE '^(third_party|XPolicyLab|real2sim)/' || true)
+files=$(git diff --name-only --diff-filter=ACMR "$base" -- '*.py' | grep -vE '^(third_party|XPolicyLab|real2sim|scripts/g1d/calib_toolkit)/' || true)
 if [ -n "$files" ]; then
     ruff check $files
     ruff format --check $files
 fi
 git diff --check "$base"
+python scripts/internal/check_large_files.py "$base"
 python -m pytest -q scripts/datagen scripts/scenes scripts/objects/test_manitwin.py scripts/objects/test_gso.py scripts/objects/test_geniesim.py scripts/objects/test_object_names.py scripts/objects/test_deformable.py scripts/prototypes/test_genie_bridge.py scripts/g1d/test_office_beans.py scripts/g1d/test_g1d_body.py scripts/g1d/test_randomize.py \
     src/real2sim_platform/test_server.py src/real2sim_platform/test_deformables.py scripts/g1d/test_aurora_integration.py scripts/g1d/xense_gripper
 python scripts/internal/task_inventory.py --format json --check >/dev/null

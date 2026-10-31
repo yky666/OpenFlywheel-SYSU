@@ -19,8 +19,9 @@
 
 `delivery/apply_manifest.json` 和 `delivery/SOURCE_README_zh.md` 是原始交付记录。
 原应用器面向旧基线，不能再次覆盖当前仓库；当前接入采用新增文件复制及已有文件的增量合并。
-2026-10-25 用户明确要求完整资料随分支上传，因此原始 ZIP 已作为例外放到本体目录的
-`delivery/g1d_aurora_fusion_v3_20261024.zip`，使用 Git LFS 保存。它包含全部审阅视频、
+2026-10-25 用户明确要求完整资料随分支上传，原始 ZIP 当时作为例外用 Git LFS 放在本体目录的
+`delivery/g1d_aurora_fusion_v3_20261024.zip`；2026-10-31 移到 GitHub Release
+`g1d-aurora-fusion-v3-20261024`（`real2sim/ARCHIVES.md`），不再在 Git 树里。它包含全部审阅视频、
 轨迹、HDF5/LeRobot 样例、预览和原覆盖文件；不另行将解压输出散落到源码目录。
 厂家私有运行包不在原 ZIP 内，本地数据库及临时测试环境仍不入 Git。
 
@@ -33,9 +34,10 @@
 - 完整 ZIP 的预期 SHA256 见 `delivery/provenance.json`。在 Linux/macOS 上可从仓库根执行：
 
   ```bash
-  git lfs pull --include="real2sim/embodiments/g1d_aurora_lite_ws/delivery/*.zip"
+  gh release download g1d-aurora-fusion-v3-20261024 -R Zheng-Chong/BanzhiFlywheel -D .cache/archives
+  echo "4193982fd25d8ed307213938f6b8b8de09c4bc4b418fb09efc43f3813c1dd339  .cache/archives/g1d_aurora_fusion_v3_20261024.zip" | shasum -a 256 -c
   mkdir -p .cache/aurora-v3-delivery
-  python -m zipfile -e real2sim/embodiments/g1d_aurora_lite_ws/delivery/g1d_aurora_fusion_v3_20261024.zip .cache/aurora-v3-delivery
+  python -m zipfile -e .cache/archives/g1d_aurora_fusion_v3_20261024.zip .cache/aurora-v3-delivery
   ```
 
   Windows 也可用同一组 Python/Git 命令。解压后的样例路径与 `registry.json` 中的记录一致。
