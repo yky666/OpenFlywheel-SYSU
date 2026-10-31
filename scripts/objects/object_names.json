@@ -451,55 +451,440 @@
     },
     "Rigid/wood_block_plank/00000": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["plank block", "long blue plank block", "blue wooden plank block nine centimetres long"],
-        "zh": ["长条积木", "蓝色长条积木", "9厘米长的蓝色木质长条积木"]
+        "en": ["long plank block", "natural wood long plank block", "unpainted wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "原木色长条积木", "9厘米长的原木色木质长条积木"]
     },
     "Rigid/wood_block_plank/00001": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["plank block", "short blue plank block", "blue wooden plank block six centimetres long"],
-        "zh": ["长条积木", "蓝色短条积木", "6厘米长的蓝色木质长条积木"]
+        "en": ["long plank block", "blue long plank block", "blue wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "蓝色长条积木", "9厘米长的蓝色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["long plank block", "red long plank block", "red wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "红色长条积木", "9厘米长的红色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["long plank block", "orange-red long plank block", "orange-red wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "橙红色长条积木", "9厘米长的橙红色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["long plank block", "green long plank block", "green wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "绿色长条积木", "9厘米长的绿色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["long plank block", "yellow long plank block", "yellow wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "黄色长条积木", "9厘米长的黄色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["long plank block", "orange long plank block", "orange wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "橙色长条积木", "9厘米长的橙色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["long plank block", "pink long plank block", "pink wooden long plank block nine centimetres long"],
+        "zh": ["长条积木", "粉色长条积木", "9厘米长的粉色木质长条积木"]
+    },
+    "Rigid/wood_block_short_plank/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "natural wood short plank block", "unpainted wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "原木色短条积木", "6厘米长的原木色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "blue short plank block", "blue wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "蓝色短条积木", "6厘米长的蓝色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "red short plank block", "red wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "红色短条积木", "6厘米长的红色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "orange-red short plank block", "orange-red wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "橙红色短条积木", "6厘米长的橙红色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "green short plank block", "green wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "绿色短条积木", "6厘米长的绿色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "yellow short plank block", "yellow wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "黄色短条积木", "6厘米长的黄色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "orange short plank block", "orange wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "橙色短条积木", "6厘米长的橙色木质短条积木"]
+    },
+    "Rigid/wood_block_short_plank/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short plank block", "pink short plank block", "pink wooden short plank block six centimetres long"],
+        "zh": ["短条积木", "粉色短条积木", "6厘米长的粉色木质短条积木"]
     },
     "Rigid/wood_block_tile/00000": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["square tile block", "blue square tile block", "thin blue wooden square tile block"],
+        "en": ["square tile block", "natural wood square tile block", "unpainted wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "原木色方片积木", "1.5厘米厚的原木色木质方片积木"]
+    },
+    "Rigid/wood_block_tile/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "blue square tile block", "blue wooden square tile block one and a half centimetres thick"],
         "zh": ["方片积木", "蓝色方片积木", "1.5厘米厚的蓝色木质方片积木"]
     },
+    "Rigid/wood_block_tile/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "red square tile block", "red wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "红色方片积木", "1.5厘米厚的红色木质方片积木"]
+    },
+    "Rigid/wood_block_tile/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "orange-red square tile block", "orange-red wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "橙红色方片积木", "1.5厘米厚的橙红色木质方片积木"]
+    },
+    "Rigid/wood_block_tile/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "green square tile block", "green wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "绿色方片积木", "1.5厘米厚的绿色木质方片积木"]
+    },
+    "Rigid/wood_block_tile/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "yellow square tile block", "yellow wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "黄色方片积木", "1.5厘米厚的黄色木质方片积木"]
+    },
+    "Rigid/wood_block_tile/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "orange square tile block", "orange wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "橙色方片积木", "1.5厘米厚的橙色木质方片积木"]
+    },
+    "Rigid/wood_block_tile/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "pink square tile block", "pink wooden square tile block one and a half centimetres thick"],
+        "zh": ["方片积木", "粉色方片积木", "1.5厘米厚的粉色木质方片积木"]
+    },
     "Rigid/wood_block_cuboid/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "natural wood cuboid block", "unpainted wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "原木色长方体积木", "6厘米长的原木色木质长方体积木"]
+    },
+    "Rigid/wood_block_cuboid/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "blue cuboid block", "blue wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "蓝色长方体积木", "6厘米长的蓝色木质长方体积木"]
+    },
+    "Rigid/wood_block_cuboid/00002": {
         "category": {"en": "block", "zh": "积木"},
         "en": ["cuboid block", "red cuboid block", "red wooden cuboid block six centimetres long"],
         "zh": ["长方体积木", "红色长方体积木", "6厘米长的红色木质长方体积木"]
     },
+    "Rigid/wood_block_cuboid/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "orange-red cuboid block", "orange-red wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "橙红色长方体积木", "6厘米长的橙红色木质长方体积木"]
+    },
+    "Rigid/wood_block_cuboid/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "green cuboid block", "green wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "绿色长方体积木", "6厘米长的绿色木质长方体积木"]
+    },
+    "Rigid/wood_block_cuboid/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "yellow cuboid block", "yellow wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "黄色长方体积木", "6厘米长的黄色木质长方体积木"]
+    },
+    "Rigid/wood_block_cuboid/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "orange cuboid block", "orange wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "橙色长方体积木", "6厘米长的橙色木质长方体积木"]
+    },
+    "Rigid/wood_block_cuboid/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "pink cuboid block", "pink wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "粉色长方体积木", "6厘米长的粉色木质长方体积木"]
+    },
     "Rigid/wood_block_cube/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "natural wood cube block", "unpainted wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "原木色正方体积木", "边长3厘米的原木色木质正方体积木"]
+    },
+    "Rigid/wood_block_cube/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "blue cube block", "blue wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "蓝色正方体积木", "边长3厘米的蓝色木质正方体积木"]
+    },
+    "Rigid/wood_block_cube/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "red cube block", "red wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "红色正方体积木", "边长3厘米的红色木质正方体积木"]
+    },
+    "Rigid/wood_block_cube/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "orange-red cube block", "orange-red wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "橙红色正方体积木", "边长3厘米的橙红色木质正方体积木"]
+    },
+    "Rigid/wood_block_cube/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "green cube block", "green wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "绿色正方体积木", "边长3厘米的绿色木质正方体积木"]
+    },
+    "Rigid/wood_block_cube/00005": {
         "category": {"en": "block", "zh": "积木"},
         "en": ["cube block", "yellow cube block", "yellow wooden cube block three centimetres wide"],
         "zh": ["正方体积木", "黄色正方体积木", "边长3厘米的黄色木质正方体积木"]
     },
+    "Rigid/wood_block_cube/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "orange cube block", "orange wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "橙色正方体积木", "边长3厘米的橙色木质正方体积木"]
+    },
+    "Rigid/wood_block_cube/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "pink cube block", "pink wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "粉色正方体积木", "边长3厘米的粉色木质正方体积木"]
+    },
     "Rigid/wood_block_cylinder/00000": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["cylinder block", "tall red cylinder block", "tall red wooden cylinder block six centimetres high"],
-        "zh": ["圆柱积木", "红色高圆柱积木", "6厘米高的红色木质圆柱积木"]
+        "en": ["tall cylinder block", "natural wood tall cylinder block", "unpainted wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "原木色高圆柱积木", "6厘米高的原木色木质高圆柱积木"]
     },
     "Rigid/wood_block_cylinder/00001": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["cylinder block", "short orange cylinder block", "short orange wooden cylinder block three centimetres high"],
-        "zh": ["圆柱积木", "橙色矮圆柱积木", "3厘米高的橙色木质圆柱积木"]
+        "en": ["tall cylinder block", "blue tall cylinder block", "blue wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "蓝色高圆柱积木", "6厘米高的蓝色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["tall cylinder block", "red tall cylinder block", "red wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "红色高圆柱积木", "6厘米高的红色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["tall cylinder block", "orange-red tall cylinder block", "orange-red wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "橙红色高圆柱积木", "6厘米高的橙红色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["tall cylinder block", "green tall cylinder block", "green wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "绿色高圆柱积木", "6厘米高的绿色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["tall cylinder block", "yellow tall cylinder block", "yellow wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "黄色高圆柱积木", "6厘米高的黄色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["tall cylinder block", "orange tall cylinder block", "orange wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "橙色高圆柱积木", "6厘米高的橙色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["tall cylinder block", "pink tall cylinder block", "pink wooden tall cylinder block six centimetres high"],
+        "zh": ["高圆柱积木", "粉色高圆柱积木", "6厘米高的粉色木质高圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "natural wood short cylinder block", "unpainted wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "原木色矮圆柱积木", "3厘米高的原木色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "blue short cylinder block", "blue wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "蓝色矮圆柱积木", "3厘米高的蓝色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "red short cylinder block", "red wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "红色矮圆柱积木", "3厘米高的红色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "orange-red short cylinder block", "orange-red wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "橙红色矮圆柱积木", "3厘米高的橙红色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "green short cylinder block", "green wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "绿色矮圆柱积木", "3厘米高的绿色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "yellow short cylinder block", "yellow wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "黄色矮圆柱积木", "3厘米高的黄色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "orange short cylinder block", "orange wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "橙色矮圆柱积木", "3厘米高的橙色木质矮圆柱积木"]
+    },
+    "Rigid/wood_block_short_cylinder/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["short cylinder block", "pink short cylinder block", "pink wooden short cylinder block three centimetres high"],
+        "zh": ["矮圆柱积木", "粉色矮圆柱积木", "3厘米高的粉色木质矮圆柱积木"]
     },
     "Rigid/wood_block_arch/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "natural wood arch block", "unpainted wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "原木色拱形积木", "底部有半圆拱洞的原木色木质拱形积木"]
+    },
+    "Rigid/wood_block_arch/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "blue arch block", "blue wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "蓝色拱形积木", "底部有半圆拱洞的蓝色木质拱形积木"]
+    },
+    "Rigid/wood_block_arch/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "red arch block", "red wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "红色拱形积木", "底部有半圆拱洞的红色木质拱形积木"]
+    },
+    "Rigid/wood_block_arch/00003": {
         "category": {"en": "block", "zh": "积木"},
         "en": ["arch block", "orange-red arch block", "orange-red wooden arch block with a half-round opening"],
         "zh": ["拱形积木", "橙红色拱形积木", "底部有半圆拱洞的橙红色木质拱形积木"]
     },
+    "Rigid/wood_block_arch/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "green arch block", "green wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "绿色拱形积木", "底部有半圆拱洞的绿色木质拱形积木"]
+    },
+    "Rigid/wood_block_arch/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "yellow arch block", "yellow wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "黄色拱形积木", "底部有半圆拱洞的黄色木质拱形积木"]
+    },
+    "Rigid/wood_block_arch/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "orange arch block", "orange wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "橙色拱形积木", "底部有半圆拱洞的橙色木质拱形积木"]
+    },
+    "Rigid/wood_block_arch/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "pink arch block", "pink wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "粉色拱形积木", "底部有半圆拱洞的粉色木质拱形积木"]
+    },
     "Rigid/wood_block_prism/00000": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["triangular prism block", "large green triangular prism block", "large green wooden triangular prism block six centimetres wide"],
-        "zh": ["三棱柱积木", "绿色大三棱柱积木", "底宽6厘米的绿色木质大三棱柱积木"]
+        "en": ["large triangular prism block", "natural wood large triangular prism block", "unpainted wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "原木色大三棱柱积木", "底宽6厘米的原木色木质大三棱柱积木"]
     },
     "Rigid/wood_block_prism/00001": {
         "category": {"en": "block", "zh": "积木"},
-        "en": ["triangular prism block", "small orange triangular prism block", "small orange wooden triangular prism block four centimetres wide"],
-        "zh": ["三棱柱积木", "橙色小三棱柱积木", "底宽4厘米的橙色木质小三棱柱积木"]
+        "en": ["large triangular prism block", "blue large triangular prism block", "blue wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "蓝色大三棱柱积木", "底宽6厘米的蓝色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["large triangular prism block", "red large triangular prism block", "red wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "红色大三棱柱积木", "底宽6厘米的红色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["large triangular prism block", "orange-red large triangular prism block", "orange-red wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "橙红色大三棱柱积木", "底宽6厘米的橙红色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["large triangular prism block", "green large triangular prism block", "green wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "绿色大三棱柱积木", "底宽6厘米的绿色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["large triangular prism block", "yellow large triangular prism block", "yellow wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "黄色大三棱柱积木", "底宽6厘米的黄色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["large triangular prism block", "orange large triangular prism block", "orange wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "橙色大三棱柱积木", "底宽6厘米的橙色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["large triangular prism block", "pink large triangular prism block", "pink wooden large triangular prism block six centimetres wide"],
+        "zh": ["大三棱柱积木", "粉色大三棱柱积木", "底宽6厘米的粉色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "natural wood small triangular prism block", "unpainted wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "原木色小三棱柱积木", "底宽4厘米的原木色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "blue small triangular prism block", "blue wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "蓝色小三棱柱积木", "底宽4厘米的蓝色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "red small triangular prism block", "red wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "红色小三棱柱积木", "底宽4厘米的红色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "orange-red small triangular prism block", "orange-red wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "橙红色小三棱柱积木", "底宽4厘米的橙红色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "green small triangular prism block", "green wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "绿色小三棱柱积木", "底宽4厘米的绿色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "yellow small triangular prism block", "yellow wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "黄色小三棱柱积木", "底宽4厘米的黄色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "orange small triangular prism block", "orange wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "橙色小三棱柱积木", "底宽4厘米的橙色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_small_prism/00007": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["small triangular prism block", "pink small triangular prism block", "pink wooden small triangular prism block four centimetres wide"],
+        "zh": ["小三棱柱积木", "粉色小三棱柱积木", "底宽4厘米的粉色木质小三棱柱积木"]
     },
     "Rigid/wood_block_half_cylinder/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "natural wood half-cylinder block", "unpainted wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "原木色半圆柱积木", "直径3厘米的原木色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "blue half-cylinder block", "blue wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "蓝色半圆柱积木", "直径3厘米的蓝色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "red half-cylinder block", "red wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "红色半圆柱积木", "直径3厘米的红色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "orange-red half-cylinder block", "orange-red wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "橙红色半圆柱积木", "直径3厘米的橙红色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00004": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "green half-cylinder block", "green wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "绿色半圆柱积木", "直径3厘米的绿色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00005": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "yellow half-cylinder block", "yellow wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "黄色半圆柱积木", "直径3厘米的黄色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00006": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "orange half-cylinder block", "orange wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "橙色半圆柱积木", "直径3厘米的橙色木质半圆柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00007": {
         "category": {"en": "block", "zh": "积木"},
         "en": ["half-cylinder block", "pink half-cylinder block", "pink wooden half-cylinder block three centimetres across"],
         "zh": ["半圆柱积木", "粉色半圆柱积木", "直径3厘米的粉色木质半圆柱积木"]
