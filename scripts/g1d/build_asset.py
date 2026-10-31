@@ -37,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
+from scripts.objects import block_patterns  # noqa: E402
 
 UNITREE_RAW = "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/"
 V4_URDF = "g1_d_full_dex1_v4.urdf"
@@ -637,6 +638,121 @@ def build_lounge_layouts(assets, config, room, room_pos, dst):
         print(f"wrote {len(LOUNGE_SEEDS) * LOUNGE_LAYOUTS} {task} layouts to {dst}")
 
 
+# Block patterns (scripts/objects/block_patterns.py), drawn per layout from a seeded RNG: env config: {task: generator};
+# PATTERN_LAYOUTS layouts in each seed folder, the patterns in turn. The card lies flat beyond the build space (the
+# robot builds about block_patterns.BUILD_XY), its picture upright to the robot; the pattern's blocks
+# (unpainted, index 0) lie to the side of their place in it, each footprint clear of the others and of the build
+# space, turned so the hand on their side can grip them across.
+PATTERN_SEEDS, PATTERN_LAYOUTS = (0, 1, 2), 12
+# |x|, y of a scattered block's centre: further out than |x| 0.19 or nearer than y -0.37 the hands grip at the edge of
+# their reach (blocks at y -0.34 .. -0.35 and a cube at x -0.20, y -0.45 were missed)
+SCATTER_X, SCATTER_Y = (0.10, 0.19), (-0.53, -0.37)
+# blocks under 2 cm high (planks, tile, half-cylinder), gripped near the fingertips, only in this band: a grasp probe
+# held all three kinds at y -0.40 .. -0.43 (60 deg fingers, tips 5-6 mm up); nearer the robot is not probed
+FLAT_Y = (-0.45, -0.37)
+BUILD_CLEAR, SCATTER_GAP = 0.09, 0.015  # m: footprints this far out from the midline, this far apart
+GRASP_YAW = 20.0  # deg: a block's grip yaw (its local Y, mod its symmetry) this close to block_patterns.grip_yaw
+SIDE_X = 0.005  # m: a piece whose target is further off the midline is bound to that side
+
+
+def block_pattern_layout(assets, room, room_pos, params, rng, index):
+    """Pattern `index` (mod the patterns): its card and its blocks scattered as PATTERN_TASKS says."""
+    top = params["table"]["top_z"]
+    pattern_idx = index % len(block_patterns.PATTERNS)
+    pattern = block_patterns.PATTERNS[pattern_idx]
+
+    def entry(cat, idx, label, xy, yaw):
+        meta = object_meta(assets, f"Rigid/{cat}/{idx:05d}")
+        return {
+            "category": cat,
+            "category_idx": idx,
+            "label": label,
+            "default_pos": [*map(float, xy), top + meta["physics"]["size"][2] / 2 + 1e-3],
+            "default_ori": _yaw_quat(yaw),
+            "scale": [1.0, 1.0, 1.0],
+            "physics": dict(meta["physics"], type="rigid"),
+            "visual": {},
+            "relative_plane": "Table",
+            "need_check_stable": True,
+        }
+
+    rigid = {"block_pattern_card": [entry("block_pattern_card", pattern_idx, "card", block_patterns.CARD_XY, 0.0)]}
+
+    def placing_order(piece):
+        """Flat blocks first (their band is narrow), then those bound to a side, then the larger ones."""
+        cat, x, _ = piece[1]
+        w, d, h = block_patterns.SIZES[cat]
+        return h >= 0.02, abs(x) <= SIDE_X, -math.hypot(w, d)
+
+    def scatter():
+        """{piece index: xy} or None. A piece off the midline lies on its target's side, so the hand that picks it
+        does not reach across (a cube carried over to x 0.07 landed 1-2 cm off and the bridge's top fell); a centred
+        piece goes to the side with less taken so far. A side-bound piece with no room on its side: None."""
+        placed, taken, out = [], {-1: 0.0, 1: 0.0}, {}
+        first = rng.choice((-1, 1))
+        for i, (cat, x, _) in sorted(enumerate(pattern["pieces"]), key=placing_order):
+            w, d, h = block_patterns.SIZES[cat]
+            radius = math.hypot(w, d) / 2
+            ys = FLAT_Y if h < 0.02 else SCATTER_Y
+            bound = abs(x) > SIDE_X
+            side = (1 if x > 0 else -1) if bound else min((first, -first), key=lambda s: taken[s])
+            xy = None
+            for s in (side,) if bound else (side, -side):
+                for _ in range(1000):
+                    xy = (s * rng.uniform(*SCATTER_X), rng.uniform(*ys))
+                    if abs(xy[0]) - radius >= BUILD_CLEAR and all(
+                        math.dist(xy, q) >= radius + r + SCATTER_GAP for q, r in placed
+                    ):
+                        break
+                    xy = None
+                if xy:
+                    side = s
+                    break
+            if xy is None:
+                return None
+            placed.append((xy, radius))
+            taken[side] += w * d
+            out[i] = xy
+        return out
+
+    spots = next(filter(None, (scatter() for _ in range(50))), None)
+    if spots is None:
+        raise RuntimeError(f"no room for the blocks of {pattern['name']}")
+    pieces = {}  # labels keep the pattern's piece order
+    for i, xy in spots.items():
+        cat = pattern["pieces"][i][0]
+        # turned so the top grasp across the block's depth (local Y, at its yaw + 90, or every 90 deg for a square
+        # block) is one the hand on its side reaches well; round blocks are gripped so at any yaw
+        period = block_patterns.YAW_PERIOD[cat]
+        if period:
+            yaw = (
+                block_patterns.grip_yaw(*xy)
+                - 90.0
+                + rng.uniform(-GRASP_YAW, GRASP_YAW)
+                + period * rng.randrange(360 // period)
+            )
+        else:
+            yaw = rng.uniform(0.0, 360.0)
+        pieces[i] = (cat, entry(cat, 0, f"block_{i}", xy, yaw))
+    for i in sorted(pieces):
+        rigid.setdefault(pieces[i][0], []).append(pieces[i][1])
+    return {"Rigid": rigid, "Room": room_entry(room, room_pos, top)}
+
+
+PATTERN_TASKS = {"g1d": {"g1d_build_block_pattern": block_pattern_layout}}
+
+
+def build_pattern_layouts(assets, config, room, room_pos, dst):
+    params = json.loads((assets / "Room" / room / "usd" / "build_params.json").read_text())
+    for task, make in PATTERN_TASKS.get(config, {}).items():
+        for seed in PATTERN_SEEDS:
+            (dst / str(seed)).mkdir(parents=True, exist_ok=True)
+            for i in range(PATTERN_LAYOUTS):
+                layout = make(assets, room, room_pos, params, random.Random(f"{task}/{seed}/{i}"), i)
+                (dst / str(seed) / f"{task}_{i}.json").write_text(json.dumps(layout, indent=4))
+        print(f"wrote {len(PATTERN_SEEDS) * PATTERN_LAYOUTS} {task} layouts to {dst}")
+
+
 def _layout_sort_key(path):
     tail = path.stem.rpartition("_")[2]
     return str(path.parent), int(tail) if tail.isdigit() else -1, path.stem
@@ -688,6 +804,7 @@ def build_layouts(assets):
                         counts[key] = seq + 1
         print(f"wrote {sum(counts.values())} G1-D task layouts to {dst}")
         build_lounge_layouts(assets, config, room, room_pos, dst)
+        build_pattern_layouts(assets, config, room, room_pos, dst)
 
 
 def main():
