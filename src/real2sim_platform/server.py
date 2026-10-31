@@ -55,6 +55,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE)] + [str(ROOT / "scripts" / s) for s in ("internal", "g1d", "scenes", "datagen")]
 sys.path.append(str(ROOT))
 import appearance  # a scene's surface materials and desk height -> layouts
+import benchmarks
 import build_asset  # SCENES: env config -> real2sim scene
 import catalog_policy
 import deformables
@@ -64,7 +65,18 @@ import task_inventory
 
 from env.global_configs import OBJECT_LIBRARIES, object_dir
 
-KINDS = ("scene", "object", "task", "episode", "embodiment", "evaluation", "prototype", "library", "dataset")
+KINDS = (
+    "scene",
+    "object",
+    "task",
+    "episode",
+    "embodiment",
+    "evaluation",
+    "prototype",
+    "library",
+    "dataset",
+    "benchmark",
+)
 # a dataset doc holds a dataset admin's edits over the page's catalog (or a whole entry they added, custom: true)
 DATASET_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 DATASET_TEXT = {"name": 80, "org": 80, "url": 300, "desc": 1000, "note": 1000}  # field -> max length
@@ -771,7 +783,7 @@ def delete_blocker(kind, doc, user):
         return 409, "任务已在代码里实现，在仓库里删除；平台里只能撤销登记"
     if kind == "evaluation" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
         return 403, "只有仿真平台管理员或提交人可以删除评测"
-    if kind in ("episode", "prototype", "library") and not user["sim_admin"]:
+    if kind in ("episode", "prototype", "library", "benchmark") and not user["sim_admin"]:
         return 403, "只有仿真平台管理员可以删除这类记录"
     return None
 
@@ -1417,6 +1429,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True})
         if url.path == "/api/scan":
             return self.send_json(scan(self.store, *self.scan_args))
+        if url.path == "/api/benchmark-fork":
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以新建基准版本"}, 403)
+            doc = benchmarks.fork(self.store, (self.body() or {}).get("id", ""), self.user["name"])
+            return self.send_json(doc) if doc else self.send_json({"error": "没有这个基准版本"}, 404)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path == "/api/mesh":
             return self.upload_mesh(query.get("id", ""), Path(query.get("name", "")).name)
@@ -1517,6 +1534,18 @@ class Handler(BaseHTTPRequestHandler):
         fields = self.body()
         if not kind or fields is None or (kind == "object" and not OBJECT_ID.fullmatch(id_)):
             return self.send_error(400)
+        if kind == "benchmark":
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以修改测试基准"}, 403)
+            current = self.store.get(kind, id_)
+            if not current:
+                return self.send_json({"error": "新基准从已有版本新建版本，或由平台默认写入"}, 404)
+            if "jobs" in fields and fields["jobs"] != current.get("jobs") and current.get("status") != "draft":
+                return self.send_json({"error": "已启用或弃用的版本不能改任务条目（保证成绩可比），请新建版本"}, 409)
+            fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
+            if error := benchmarks.error({**current, **fields}, {d["id"] for d in self.store.list("task")}):
+                return self.send_json({"error": error}, 400)
+            return self.send_json(self.store.update(kind, id_, fields, by=self.user["name"]))
         if kind == "dataset":  # the whole edit each time: a field left out goes back to the inventory value
             if not self.user["ds_admin"]:
                 return self.send_json({"error": "只有数据集管理员可以修改数据集"}, 403)
@@ -1573,6 +1602,12 @@ class Handler(BaseHTTPRequestHandler):
             if not EVAL_ID.fullmatch(id_):
                 return self.send_error(400)
             fields = {k: v for k, v in fields.items() if k != "submitter"}  # set by the server only
+            bench_id = (fields.get("reg") or {}).get("benchmark")
+            if bench_id:  # the request carries the jobs of that version, so it stays what was asked for
+                bench = self.store.get("benchmark", bench_id)
+                if not bench or bench.get("status") != "active":
+                    return self.send_json({"error": f"测试基准 {bench_id} 不存在或未启用"}, 400)
+                fields["reg"] = {**fields["reg"], "benchmark_jobs": bench["jobs"]}
             if fields.get("registered") and not any(d["id"] == id_ for d in self.store.list(kind)):
                 # a new request: stamped with who submitted it, starting as submitted
                 fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
@@ -1831,6 +1866,8 @@ def main():
     store = Store(args.db)
     if args.add_user or args.remove_user or args.list_users:
         return manage_users(parser, store, args)
+    if added := benchmarks.seed_defaults(store):
+        print(f"wrote {added} default benchmark(s)", flush=True)
     if not any(user["admin"] for user in store.users()):
         print(f"no admin account yet: python3 {Path(__file__).relative_to(ROOT)} --add-user NAME --admin", flush=True)
     assets = args.assets.resolve()

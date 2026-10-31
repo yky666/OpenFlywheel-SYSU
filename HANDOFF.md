@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-benchmarks`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@56300a1`）：平台新增「测试基准」，定义存平台数据库、带版本，模型按基准打加权成功率和 macro；默认「倒豆」「积木」两个 v1（「最近任务」第一节）。
+上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
 更早会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库。
 更早会话分支：`chongzheng/objects-wooden-blocks`（[PR #66](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/66)，已合并、分支已删）：按商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`。
@@ -47,6 +48,19 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 测试基准（2026-10-31，`chongzheng/platform-benchmarks`）
+
+- **起因**（用户）：模型评测应基于「基准」而不是单个任务；基准 = 场景 + 一组任务（不一定采集）+ 布局，不同模型可以用不同基准。定义不进代码，存平台数据库，可修改、有 v1 / v2 版本；加权成功率（按布局数）和 macro 都记录、都展示；先落地之前测过的 EWAM 倒豆，要求 L0 孪生（机器人位置和距离与真机一致），再加一个积木试点。用户还指出基准和 OpenWAM 等模型无关，按任务命名。
+- **模型**：`src/real2sim_platform/benchmarks.py`，数据库 kind `benchmark`，id `<slug>@v<n>`，不参与扫描。字段：名称、状态（草稿 / 启用 / 弃用）、级别、场景、描述、`jobs`（每条 task、env_cfg、seed、layouts、notes，同一任务 + env 配置不重复）、`twin`（站位、摆放、起始姿态、物体四项孪生检查）和说明。**已启用或弃用的版本不能改 `jobs`**（409），要改就「新建版本」（`POST /api/benchmark-fork`，复制为下一个版本号的草稿）；改基准、新建版本、删除只限仿真平台管理员。平台启动时给还没有任何版本的 slug 写默认 v1（`seed_defaults`），已有的不覆盖。
+- **成绩**：页面按各评测 `result.json` 的 `runs` 算：每个条目找 task、env_cfg（有 seed 时也要一致）相同的一条，全部条目都有才上榜；加权 = Σ 成功率 × 回合数 / Σ 回合数，macro = 各条目成功率平均。提交时选了基准的评测只进该版本的榜；没选基准的老评测按条目匹配进榜（标注「按任务和 env 配置匹配」）。
+- **和「模型评测」的衔接**：提交向导第 2 步可选启用中的基准（基准抽屉里「用它提交评测」直接带上），选了就不用选任务、等级、布局数；服务端把该版本的 `jobs` 复制进 `reg.benchmark_jobs`，写进 `request.json`，coding agent 的任务文本按条目列 env 配置、seed、布局数，并要求 `result.json` 每个条目一条 run。
+- **默认基准**：
+  - `pour_beans@v1` 倒豆：`g1d_pour_beans_cup_or_mug` × `g1d_shenzhen_lab_beans_collect` × seed 900 × 50，和 10-22 EWAM / OpenWAM / π0.5 深圳倒豆评测同一批布局，13 条已有评测直接上榜（OpenWAM step3000-c096 80%、EWAM 2kRobot15w step20000 47%、π0.5 0%）。seed 900 的布局只在 `5090-2:/data/robodojo-runs/sz-cupmug-eval-20261022/` 运行目录的 Assets 里，共享库没有。
+  - `blocks@v1` 积木：深圳实验室 `g1d_shenzhen_lab` seed 0 的 `g1d_stack_blocks`（55 个布局）+ `g1d_general_pickup`（34 个），共享库里有，还没有评测。
+- **L0 孪生没达到**（四项孪生检查都是未通过，页面显示「L0（孪生待对齐）」）：深圳站位没实测（`g1d_shenzhen_lab` 根节点 y=-0.73 是估计），seed 900 是随机摆位加 2–5 个干扰物，起始姿态是仿真默认。要和真机一致，需要现场卷尺量桌沿到根节点、横向偏移，用头部画面叠图；杯位和起始关节从真机回合首帧取（做法同上海 eps380 对齐）。做完生成对齐后的布局，作为 `pour_beans@v2`。积木的布局是 `build_asset.py` 从上游任务换算的，积木也还是 RoboDojo 官方积木。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）143 passed、5 skipped；新增 `test_benchmarks`（默认写入一次、非管理员 403、启用版本改条目 409、新建版本、条目校验、版本号不可改、评测选草稿基准被拒、`request.json` 带条目、删除权限）；页面脚本 `node --check`。本机临时库浏览器：基准列表、倒豆榜单 13 条、积木抽屉、从基准打开评测向导（基准预选、跳过任务校验）。没跑 GPU。
+- **部署**：合并进 `main` 后 `r2s deploy`；首次启动写入两个默认 v1。
 
 ### 压缩包移到 GitHub Release，同事的标定包解压入库（2026-10-31，`chongzheng/assets-g1d-archives`）
 
