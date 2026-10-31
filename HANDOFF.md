@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/platform-task-rounds`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@05ec75d`）：任务定义和数据采集拆开，定义登记后锁定，采集按轮次（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-task-drawer`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@fba171e`）：「登记任务」向导重排，加确认步（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-task-rounds`（[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72)，已合并、已部署）：任务定义和数据采集拆开，定义登记后锁定，采集按轮次（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-benchmarks`（[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71)，已合并、已部署）：平台新增「测试基准」，定义存平台数据库、带版本，模型按基准打加权成功率和 macro；默认「倒豆」「积木」两个 v1（「最近任务」第一节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
@@ -49,6 +50,12 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 「登记任务」向导重排（2026-10-31，`chongzheng/platform-task-drawer`）
+
+- **用户要求**：再优化任务登记的抽屉。
+- **改动**（`index.html`，只动页面）：第 1 步拆成「登记方式」（分段按钮：新建 / 补登记代码里的任务，后者才显示任务下拉框）、「名称与编号」（任务 ID 一个输入框带固定前缀 `g1d_`，按英文名称自动生成，下面实时显示编号或冲突原因：平台已登记过 / 代码里已有）、「任务内容」（定义、成功判据）、「语言指令」、「执行与负责人」（三列）。第 2 步每个角色一张卡片，标题行放删除按钮；「实现要求」标为可选。新增第 3 步「确认」：汇总定义和物体角色，每段可「修改」跳回，提醒登记后锁定，按钮改为「确认登记并锁定」。从「补登记」切回「新建」时清掉从代码任务带出的角色。删掉没用的 `addExtra` / `EXTRA_PRESETS`；访客隐藏的操作加上 `lockTask`、`forkBench`。
+- **验证**：本机 `bash scripts/check.sh origin/main` 144 passed、5 skipped；`node --check`。本机临时库浏览器：三步截图核对、自动生成 ID、两种编号冲突提示、补登记带出角色和切回清空、提交后锁定。测试写出的 `real2sim/tasks/` 目录已删。
 
 ### 任务定义与数据采集分开，采集按轮次（2026-10-31，`chongzheng/platform-task-rounds`）
 
