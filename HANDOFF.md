@@ -46,7 +46,7 @@
 - 干跑（dsw-1，CPU，第 3 轮规则作用在 round01 + round02 上）：保留 843 条（r01 0 条、r02 843 条）：叠块 230 条 79628 帧、排数字 252 条 174860 帧、叠碗 361 条 134566 帧，三个都正好卡在 3 倍上限；倒水 0 条。r01 叠碗被上限挤掉（r02 已占满）。用真实读取器加名单读 OSS 上的两个数据集，逐任务回合数、帧数和报告一致。报告在 `dsw-1:/mnt/workspace/rsi-train/datafilter-scratch/select_r3/`。
 - **要裁判定**：3 倍帧数上限管不住样本占比。混合是官方 / 生成各 0.5，生成那一半只有这 3 个任务，官方那一半分给 35 个任务，所以这 3 个任务的生成样本占比仍是 0.93（帧数比例混合时才是 0.75）。要压占比得改 `--mix-official`（按帧数比例约 0.83）或按任务给权重，这是训练配方的改动。
 - 验证：`scripts/check.sh origin/chongzheng/rsi-openwam-start`（123 passed，1 skipped）；XPolicyLab `tests/dataloader/test_robodojo_lerobot.py` 在 dsw-1 7 passed（含新的名单测试）。没有提交训练作业。
-- 第 3 轮训练前要做：dsw-1 的 `/mnt/workspace/rsi-train/RoboDojo` 现在检出的是 `chongzheng/rsi-lerobot@6cb78e1`，要切到 `chongzheng/rsi-openwam-start`，并把 `XPolicyLab/` 拉到 fork 的 `38c0308`。
+- dsw-1 的 `/mnt/workspace/rsi-train/RoboDojo` 已从 `chongzheng/rsi-lerobot` 切到 `chongzheng/rsi-openwam-start`（`d37fdf9`），`XPolicyLab/` 拉到 fork 的 `38c0308`（当时没有作业在跑）；在这个检出上重跑 `select` 结果和干跑一致，读取器检查通过。`round_dlc.sh 3` 会把 round03 一起纳入挑选（最新一轮优先占上限）。
 
 ### 第 2 轮收尾、第 3 轮开始（2026-11-01 早）
 
