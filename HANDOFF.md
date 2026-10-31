@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
+本会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第一节。
+前一会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
 上次会话分支：`chongzheng/merge-open-prs-1031`：处理开着的 6 个 PR（仓库已改名 `Zheng-Chong/BanzhiFlywheel`，旧地址自动跳转）。[#45](https://github.com/Zheng-Chong/RoboRSR/pull/45)（倒豆评测记录）、[#48](https://github.com/Zheng-Chong/RoboRSR/pull/48)（GenieSim 资产导入，顺带修了 `geniesim.py` 两处 ruff UP038）、[#53](https://github.com/Zheng-Chong/RoboRSR/pull/53)（yky666 的柔性布片 / 软块生成与检查）依次合并 `main`、解决冲突、CI 通过后合并（`9400e29`、`b195c9c`、`efe3cdf`），三者的记录是「最近任务」前三节。[#46](https://github.com/Zheng-Chong/RoboRSR/pull/46)、[#49](https://github.com/Zheng-Chong/RoboRSR/pull/49) 的内容早已经 `ce6c434` 进了 `main`，已关闭。草稿 [#54](https://github.com/Zheng-Chong/RoboRSR/pull/54)（线缆代理复位、柔性验收绑定模型版本）合进最新 `main` 后 CI 通过，仍是草稿，等作者转 ready；合并时按 #53 的改名把失败项写成 `reset_state`，`articulation` 走资产默认参数但不进 FEM 分支（见 PR 评论）。验证：每个 PR 合并后本机 `bash scripts/check.sh`（uv 临时环境）和 GitHub CI 都通过；没跑 GPU，也**没有 `r2s deploy`**：#48 的 `index.html`、#53 的平台验收项改名 / 柔性 prompt 版本（只让柔性旧确认失效）要部署后才在线上生效。上一个会话 `chongzheng/objects-name-levels`（worktree `../RoboDojo-name-levels`，基于 `origin/main@8b2a527`）：物体指令名称改成「大类 + 3 个从简到详的名称」，平台 83 件完备物体都写好并装进共享库，平台物体卡片和详情显示大类和名称（「最近任务」第一节）。上一个会话 `chongzheng/scenes-overlay-fix`：修办公室和吧台的照片叠图，办公室桌子按照片重新拟合、已装库，吧台没修（「最近任务」第二节）。再上一个会话 `chongzheng/scenes-complete-steps`（[PR #56](https://github.com/Zheng-Chong/RoboRSR/pull/56)）：平台上 4 个「完备」场景的离线检查、灯光对色、照片叠图、Isaac 渲染验证、装共享库，并在平台标记（「最近任务」第三节）。更早的会话 `chongzheng/platform-dataset-admin`：数据集标签补色、数据集管理员可在平台上改数据集、权限按仿真平台 / 数据集分开，[PR #52](https://github.com/Zheng-Chong/RoboRSR/pull/52) 已合并（`5a8e312`），10-30 10:1x 已 `r2s deploy`。更早的会话 `chongzheng/platform-isolation`：数采平台和 `5090-2` 上的工作区隔离，PR #50 已合并，10-30 00:23 线上已切换。之前的会话（场景 3D 预览、场景审核、办公室布局、物体指令名称、BanzhiFlywheel 改版等）都已进 `main` 并部署，见「最近任务」。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
 当前目标：
@@ -40,6 +41,12 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 物体建模 prompt 加「泛化」一节（2026-10-31，`chongzheng/platform-prompt-variants`，未部署）
+
+- **起因**（用户）：问 prompt 有没有变体相关内容。原来只把登记的 `gen` 原样塞进输入 JSON，加上标签、名称两节里各一句，变体怎么建全靠 Agent 自己读 SKILL，结果农夫山泉、东方树叶两族变体各做各的。
+- **改动**：`object_registration.py` 新增 `generalization()`、`generalization_section()`，登记 `gen.count > 0` 或开了 `rt_color`/`rt_scale` 时才输出「泛化」：变体数量和编号（同类别后续空号、不覆盖）、同一脚本参数表、`variant_of`、`ASSETS.md` 标注；按登记列出允许变化和必须与本体一致的属性，逐条落实泛化要求；变体之间要一眼可区分但同类、任务可用（共用部件可互换，窄边 ≤ 80 mm）；估计值注明依据，标签用虚构品牌；每个变体单独检查加总览图；运行时随机不建资产、`color_parts`、改任务布局先问用户。照柔性协议的先例，版本号对这类登记加 `-gen-v1` 后缀，其余登记的确认不受影响。SKILL 第 8 步加总览图，`ASSET_WORKFLOW.md` 同步。
+- **验证**：本机 `test_server.py` 15 passed（新增 `test_generalization_section_only_when_registered`），ruff 0.11.7 check/format、`git diff --check` 通过；用 `uvx`/`uv run` 临时环境，没跑完整 `scripts/check.sh`。没部署。
 
 ### 分支整理与收尾规则（2026-10-31）
 
@@ -1199,6 +1206,7 @@
 
 ## 最近历史
 
+- 2026-10-31：物体建模 prompt 新增「泛化」一节（只对填了变体或运行时随机的登记，版本后缀 `-gen-v1`）。
 - 2026-10-30：物体指令名称改为大类 + 中英文各 3 级，83 件完备物体写好并装共享库（95 个文件），平台物体卡片显示大类、详情列全族名称。
 - 2026-10-30：办公室桌子按照片拟合成 1.186 × 0.590 × 0.715 m（原先验 1.20 × 0.62 × 0.68），升降柱和 `g1d` 布局 +3.5 cm，已装库，照片叠图 4.0 px；吧台现有照片修不了叠图，要补拍。
 - 2026-10-30：平台四个完备场景（办公室、吧台、上海 / 深圳实验室）做完离线检查、RTX 照片对色、照片叠图、Isaac 验证和装库，并在平台标记。办公室、吧台的灯光按照片改过，吧台新版 Room（岛台、客区）进了共享库。
