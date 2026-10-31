@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第一节。
+本会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
+上一会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第一节。
 前一会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
 上次会话分支：`chongzheng/merge-open-prs-1031`：处理开着的 6 个 PR（仓库已改名 `Zheng-Chong/BanzhiFlywheel`，旧地址自动跳转）。[#45](https://github.com/Zheng-Chong/RoboRSR/pull/45)（倒豆评测记录）、[#48](https://github.com/Zheng-Chong/RoboRSR/pull/48)（GenieSim 资产导入，顺带修了 `geniesim.py` 两处 ruff UP038）、[#53](https://github.com/Zheng-Chong/RoboRSR/pull/53)（yky666 的柔性布片 / 软块生成与检查）依次合并 `main`、解决冲突、CI 通过后合并（`9400e29`、`b195c9c`、`efe3cdf`），三者的记录是「最近任务」前三节。[#46](https://github.com/Zheng-Chong/RoboRSR/pull/46)、[#49](https://github.com/Zheng-Chong/RoboRSR/pull/49) 的内容早已经 `ce6c434` 进了 `main`，已关闭。草稿 [#54](https://github.com/Zheng-Chong/RoboRSR/pull/54)（线缆代理复位、柔性验收绑定模型版本）合进最新 `main` 后 CI 通过，仍是草稿，等作者转 ready；合并时按 #53 的改名把失败项写成 `reset_state`，`articulation` 走资产默认参数但不进 FEM 分支（见 PR 评论）。验证：每个 PR 合并后本机 `bash scripts/check.sh`（uv 临时环境）和 GitHub CI 都通过；没跑 GPU，也**没有 `r2s deploy`**：#48 的 `index.html`、#53 的平台验收项改名 / 柔性 prompt 版本（只让柔性旧确认失效）要部署后才在线上生效。上一个会话 `chongzheng/objects-name-levels`（worktree `../RoboDojo-name-levels`，基于 `origin/main@8b2a527`）：物体指令名称改成「大类 + 3 个从简到详的名称」，平台 83 件完备物体都写好并装进共享库，平台物体卡片和详情显示大类和名称（「最近任务」第一节）。上一个会话 `chongzheng/scenes-overlay-fix`：修办公室和吧台的照片叠图，办公室桌子按照片重新拟合、已装库，吧台没修（「最近任务」第二节）。再上一个会话 `chongzheng/scenes-complete-steps`（[PR #56](https://github.com/Zheng-Chong/RoboRSR/pull/56)）：平台上 4 个「完备」场景的离线检查、灯光对色、照片叠图、Isaac 渲染验证、装共享库，并在平台标记（「最近任务」第三节）。更早的会话 `chongzheng/platform-dataset-admin`：数据集标签补色、数据集管理员可在平台上改数据集、权限按仿真平台 / 数据集分开，[PR #52](https://github.com/Zheng-Chong/RoboRSR/pull/52) 已合并（`5a8e312`），10-30 10:1x 已 `r2s deploy`。更早的会话 `chongzheng/platform-isolation`：数采平台和 `5090-2` 上的工作区隔离，PR #50 已合并，10-30 00:23 线上已切换。之前的会话（场景 3D 预览、场景审核、办公室布局、物体指令名称、BanzhiFlywheel 改版等）都已进 `main` 并部署，见「最近任务」。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
@@ -41,6 +42,14 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### OpenWAM RSI 链路合并（2026-10-31，进行中）
+
+- 目标：把 `rsi-lerobot`、`rsi-release`、`rsi-openwam-start`、`rsi-exam-r1` 的已提交改动整合到最新主线。专家采集侧 `rsi-data-experts`、`x5-stack-bowls-loop` 不在本次范围。
+- 训练链包括 OpenWAM 官方/生成数据混合、LeRobot v3 输入、DLC 一轮驱动、finalize 目录修复；发布链包括按轮导出与审计；考试链包括分层试卷、封存探针、成绩单、账本、数据审计与 v0.11 布局复用豁免。
+- 保留当前主线 HANDOFF 的结构和现有任务；分支历史交接记录可用各源分支提交查看，不把旧交接整份覆盖回来。原 worktree 的未提交改动保留原处，不自动纳入。
+- 验证：训练链 CPU 检查 132 passed、5 skipped、82 subtests passed；ruff/格式、任务清单、Node 22 catalog 检查通过；后续分支合并后复查。按用户要求不运行 GPU/训练/仿真任务。合并不代表重新确认历史实验结果，也不执行数据发布或删除。
+
 
 ### 物体建模 prompt 加「泛化」一节（2026-10-31，`chongzheng/platform-prompt-variants`，未部署）
 

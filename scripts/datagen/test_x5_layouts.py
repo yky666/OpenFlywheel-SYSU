@@ -1,6 +1,7 @@
 """x5_layouts.py on a tiny synthetic asset tree and the real stack_bowls / stack_bowls_random configs (no Isaac)."""
 
 import json
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -208,6 +209,48 @@ def test_instance_tasks():
         assert (gen.extra.get(("Rigid", "bowl")) == [16]) is joins
 
 
+def test_swap_takes_official_rest_pose():
+    """A swapped-in instance takes the orientation and height an official layout rests it at, not a bbox guess."""
+    a, b = template(0), template(0)
+    tilt = [0.92388, 0.38268, 0.0, 0.0]  # 45 deg about x
+    for bowl, idx in zip(b["Rigid"]["bowl"], (5, 7, 8)):
+        bowl["category_idx"] = idx
+    b["Rigid"]["bowl"][0].update(default_ori=tilt, default_pos=[0.0, 0.0, 0.9])
+    gen = X.Generator("stack_bowls", {"instances": True}, assets(), [("a.json", a), ("b.json", b)], POOLS)
+    found = 0
+    for seed in range(30):
+        layout, _ = gen.layout(0, seed)  # template a, which never shows bowl 5
+        for bowl in layout["Rigid"]["bowl"]:
+            if bowl["category_idx"] == 5:
+                assert bowl["default_ori"] == tilt and bowl["default_pos"][2] == 0.9
+                found += 1
+            if bowl["category_idx"] == 16:  # in no official layout: rests on its bbox
+                low = X.bottom(gen.assets.meta("Rigid", "bowl", 16), bowl["scale"], bowl["default_ori"])
+                assert abs(bowl["default_pos"][2] + low - 0.765) < 1e-6
+    assert found
+
+
+def test_yaw_base_takes_the_place_frame():
+    """pack_objects_into_box: the box's place frame turns it 90 deg and the template yaw is that +-25 deg; drawing the
+    yaw about qpos instead left its long side along y, where the task's check never passes."""
+
+    def rz(deg):
+        return t3d.quaternions.axangle2quat([0, 0, 1], math.radians(deg))
+
+    def place(deg):  # the place frame of an object the engine turns by `deg`
+        return {"active": {"place": {"up": {"projection_circle": {"center": [0, 0, 0, *rz(-deg)]}}}}}
+
+    entry = {"qpos": [1, 0, 0, 0], "default_ori": rz(95).tolist(), "rotate_deg": 25}  # a box
+    base, yaw = X.yaw_base(entry, place(90))
+    assert np.allclose(np.abs(base), np.abs(rz(90))) and abs(yaw - 5) < 1e-6
+    entry = {"qpos": [1, 0, 0, 0], "default_ori": rz(114.4).tolist(), "rotate_deg": [135, 225]}  # a broom shovel
+    base, yaw = X.yaw_base(entry, place(-90))
+    assert np.allclose(np.abs(base), np.abs(rz(-90))) and abs(yaw % 360 - 204.4) < 1e-6
+    entry = {"qpos": [1, 0, 0, 0], "default_ori": rz(10).tolist(), "rotate_deg": 30}  # an upright mug
+    base, yaw = X.yaw_base(entry, place(90))
+    assert np.allclose(base, [1, 0, 0, 0]) and abs(yaw - 10) < 1e-6
+
+
 def test_restyle_scale():
     root = assets()
     real = X.RESTYLE["stack_bowls"]
@@ -274,9 +317,10 @@ def test_camera_configs():
         name = X.camera_configs("stack_bowls", {"ori_deg": 2})
     finally:
         X.ROOT = real
+    assert name == X.env_cfg_name("stack_bowls", {"ori_deg": 2}) == "arx_x5_rsi_stack_bowls_cam2"  # one per angle
     env = X.load_yaml(root / "env_cfg" / f"{name}.yml")
-    cam = X.load_yaml(root / "env_cfg" / "camera" / "rsi_stack_bowls.yml")["random"]["cam_head"]
-    assert env["config"]["camera"] == "rsi_stack_bowls"
+    cam = X.load_yaml(root / "env_cfg" / "camera" / "rsi_stack_bowls_cam2.yml")["random"]["cam_head"]
+    assert env["config"]["camera"] == "rsi_stack_bowls_cam2" and env["config_name"] == name
     assert cam == {"enabled": True, "ori": {"min": [-2, -2, -2], "max": [2, 2, 2]}}  # no position jitter
 
 
