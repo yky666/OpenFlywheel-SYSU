@@ -535,7 +535,7 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .wz-group > h4 { margin: 0 0 12px; color: var(--text-2); font-size: 13px; font-weight: 650; }
 .wz-group .opt { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 500; }
 .wz-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
-@media (max-width: 560px) { .wz-grid { grid-template-columns: 1fr; } .wz-t { display: none; } .wz-steps button.on .wz-t { display: inline; } }
+@media (max-width: 560px) { .wz-grid, .wz-grid.cols3 { grid-template-columns: 1fr; } .wz-t { display: none; } .wz-steps button.on .wz-t { display: inline; } }
 .fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .fld.wide { grid-column: 1 / -1; }
 .fld > label { color: var(--text-2); font-size: 12.5px; font-weight: 550; }
@@ -547,6 +547,15 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .wz-id { display: flex; align-items: center; min-height: 34px; padding: 6px 10px; border: 1px dashed var(--primary-line); border-radius: 8px; background: var(--primary-soft); color: var(--primary); font-size: 12.5px; overflow-wrap: anywhere; }
 .wz-id.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
 .unit { display: flex; }
+.unit.pre span { order: -1; border-left: 1px solid var(--border-strong); border-right: 0; border-radius: 8px 0 0 8px; font-family: var(--mono); }
+.unit.pre input { border-radius: 0 8px 8px 0 !important; }
+.wz-grid.cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nt-role-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.nt-role-h b { font-size: 13px; }
+.nt-role-h .btn { margin-left: auto; }
+.wz-sum { margin-top: 18px; }
+.wz-sum .sec-h { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; color: var(--text-2); font-size: 13px; font-weight: 650; }
+.wz-sum .kv dd { word-break: normal; overflow-wrap: anywhere; white-space: pre-wrap; }
 .unit input { flex: 1; min-width: 0; border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
 .unit span { display: grid; place-items: center; padding: 0 12px; border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 8px 8px 0; background: var(--surface-2); color: var(--muted); font-size: 12.5px; }
 .drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-2); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
@@ -1133,7 +1142,7 @@ function segSlide(before) {
 window.addEventListener('resize', () => segSlide());
 // guests read everything and change nothing: the server refuses their writes, and here the controls that would try
 // are hidden (actions, uploads, bulk ticks) or locked (record fields stay readable and copyable)
-const GUEST_HIDE = /^(setQA|reviewRecord|bulk\w+|save\w+|remove\w+|delete\w+|gen\w+|unregisterTask|toggleTag|sync|setReal|resetPassword|openNew\w+|confirmObjectModeling|addExtra|addBuiltScenes|discardDraft)\(/;
+const GUEST_HIDE = /^(setQA|reviewRecord|bulk\w+|save\w+|remove\w+|delete\w+|gen\w+|unregisterTask|toggleTag|sync|setReal|resetPassword|openNew\w+|confirmObjectModeling|lockTask|forkBench|addBuiltScenes|discardDraft)\(/;
 function guestLock(root) {
   if (!ME?.guest || !root || (UI.tab === 'datasets' && ME.ds_admin)) return;  // a guest here may still run the datasets
   root.querySelectorAll('button[onclick]').forEach((b) => { if (GUEST_HIDE.test(b.getAttribute('onclick'))) b.hidden = true; });
@@ -3426,14 +3435,15 @@ function drawerTask(d) {
   };
 }
 const TASK_WIZ = [
-  ['任务定义', '新建一个 G1-D 任务，或给代码里已有的任务补登记定义。任务定义和成功判据要写清楚：语言指令由 coding agent 从定义总结并转写，判据会变成 run_reward 里的检查。登记后定义锁定，作为采集和评测的前置。'],
-  ['物体角色', '每个角色是任务里的一类物体（对应任务配置的 label），选它的默认物体（孪生 / L0 用）。候选物体、干扰物、场景和泛化档位不在这里定，在每轮采集里定。'],
+  ['任务定义', '写清楚做什么、怎样算成功：语言指令由 coding agent 从定义总结并转写，成功判据会变成 run_reward 里的检查。'],
+  ['物体角色', '每个角色是任务里的一类物体（任务配置的 label），选它的默认物体，孪生 / L0 布局用。候选物体、干扰物、场景和泛化档位在每轮采集里定。'],
+  ['确认', '提交前核对一遍，哪一段不对就点「修改」回去改。'],
 ];
+
 const HANDS = {'': '未定', left: '左手', right: '右手', either: '任一手（随布局）', both: '双手'};
 const INST_LANGS = {zh: '中文', en: '英文'};
 let CLUTTER = {};  // {category: instances} of the Clutter library, loaded when the task wizard opens
 const CLUTTER_N = () => (Object.keys(CLUTTER).length ? `${Object.keys(CLUTTER).length} 类、${sum(Object.values(CLUTTER))} 个` : '镜像里没有');
-const EXTRA_PRESETS = ['物体初始姿态（倒放 / 侧放）', '手臂初始姿态', '控制延迟 / 动作噪声'];
 const langText = (ins) => (ins?.languages || []).map((l) => INST_LANGS[l] || l).join('、');
 const instText = (ins) => `${langText(ins)}${ins.languages.length > 1 ? '各' : ''} ${ins.count} 条`;
 let NT = null;  // the task wizard's lists: {roles: [{label, candidates, holdout, count}], dis: {candidates, holdout}, scenes: {train, holdout}}
@@ -3581,48 +3591,70 @@ function pickPreview(anchor, key, id) {  // a card beside `anchor`, or hidden wi
 }
 const ntNum = (v) => (v === '' ? null : Number(v));
 function renderRoles() {
-  $('#nt-roles').innerHTML = NT.roles.map((r, i) => `<div class="nt-role"><div class="wz-grid">
-    ${wzFld(`nt-role-${i}`, `角色 ${i + 1}`, `<input id="nt-role-${i}" class="mono" value="${esc(r.label)}" placeholder="source_cup" autocomplete="off" oninput="NT.roles[${i}].label = this.value.trim()">`, {req: true, hint: '任务配置的 label，字母数字下划线'})}
+  $('#nt-roles').innerHTML = NT.roles.map((r, i) => `<div class="nt-role"><div class="nt-role-h"><b>角色 ${i + 1}</b>
+    ${NT.roles.length > 1 ? `<button class="btn btn-icon btn-ghost" type="button" aria-label="删除角色 ${i + 1}" title="删除角色" onclick="NT.roles.splice(${i}, 1); renderRoles()">${ic('trash')}</button>` : ''}</div>
+    <div class="wz-grid">
+    ${wzFld(`nt-role-${i}`, 'label', `<input id="nt-role-${i}" class="mono" value="${esc(r.label)}" placeholder="source_cup" autocomplete="off" oninput="NT.roles[${i}].label = this.value.trim()">`, {req: true, hint: '任务配置里的 label：字母、数字、下划线'})}
     ${wzFld(`nt-count-${i}`, '每回合数量', `<input id="nt-count-${i}" type="number" min="1" step="1" value="${r.count}" oninput="NT.roles[${i}].count = ntNum(this.value)">`)}
-    <div class="fld wide"><label>默认物体<em aria-hidden="true">*</em></label>${objPicker(`r${i}`)}<small>孪生 / L0 布局用的物体；每轮采集可以另选候选物体</small></div>
-    <div class="fld" style="justify-content:flex-end">${NT.roles.length > 1 ? `<button class="btn" type="button" onclick="NT.roles.splice(${i}, 1); renderRoles()">${ic('trash')}删除角色</button>` : ''}</div></div></div>`).join('');
+    <div class="fld wide"><label>默认物体<em aria-hidden="true">*</em></label>${objPicker(`r${i}`)}<small>孪生 / L0 布局用；每轮采集可以另选候选物体</small></div></div></div>`).join('');
 }
 function drawerNewTask() {
   const fld = wzFld, group = wzGroup, pane = (n, body) => wzPane(TASK_WIZ, n, body);
   const text = (id, ph = '', attrs = '') => `<input id="${id}" placeholder="${esc(ph)}" autocomplete="off" ${attrs}>`;
   const note = (id, ph, rows = 2) => `<textarea id="${id}" rows="${rows}" placeholder="${esc(ph)}"></textarea>`;
-  const existing = live(S.task).filter((t) => t.auto.dimension === 'custom' && t.auto.module && !t.registered).map((t) => t.id).sort();
+  const existing = live(S.task).filter((t) => t.auto.dimension === 'custom' && t.auto.module && !t.registered && !t.auto.registered).map((t) => t.id).sort();
+  const mode = [['new', '新建任务'], ['existing', `补登记代码里的任务${existing.length ? ` <span class="muted">${existing.length}</span>` : ''}`]];
   return {
-    title: '登记任务', sub: '登记后生成给 coding agent 的实现任务；实现后同步，流程自动推进',
+    title: '登记任务', sub: '登记后定义锁定，并生成给 coding agent 的实现任务；实现后同步，流程自动推进',
     body: `<datalist id="dl-task-objs">${live(S.object).map((o) => `<option value="${esc(o.id)}" label="${esc(objName(o))}">`).join('')}</datalist>${wzNav(TASK_WIZ)}
-    ${pane(0, `${group('任务', `<div class="wz-grid">
-      ${fld('nt-mode', '登记方式', `<select id="nt-mode" onchange="taskModeChanged()">${opts({new: '新建任务', existing: '给代码里已有的任务补登记定义'}, 'new')}</select>`)}
-      ${fld('nt-existing', '已有任务', `<select id="nt-existing" onchange="taskModeChanged()" disabled>${opts({'': '选择任务', ...Object.fromEntries(existing.map((t) => [t, t]))}, '')}</select>`, {hint: '只列出还没登记过的 G1-D 任务'})}
+    ${pane(0, `${group('登记方式', `<input id="nt-mode" type="hidden" value="new">
+      <div class="segctl" role="group" aria-label="登记方式">${mode.map(([k, label]) => `<button type="button" data-mode="${k}" aria-pressed="${k === 'new'}" onclick="setTaskMode('${k}')">${label}</button>`).join('')}</div>
+      <div id="nt-existing-fld" class="fld" style="margin-top:12px" hidden><label for="nt-existing">代码里的任务</label>
+        <select id="nt-existing" onchange="taskModeChanged()">${opts({'': existing.length ? '选择任务' : '没有还没登记的 G1-D 任务', ...Object.fromEntries(existing.map((t) => [t, t]))}, '')}</select>
+        <small>只列出 task/RoboDojo 里有实现、平台上还没登记的 G1-D 任务；物体角色从任务配置带出</small></div>`)}
+    ${group('名称与编号', `<div class="wz-grid">
       ${fld('nt-name', '中文名称', text('nt-name', '量杯对倒红豆'), {req: true})}
       ${fld('nt-name-en', '英文名称', text('nt-name-en', 'Pour Beans Measuring Cups', 'oninput="suggestTaskId()"'), {req: true})}
-      ${fld('nt-slug', '任务名后缀', text('nt-slug', 'pour_beans_measuring_cups', 'class="mono" autocapitalize="off" spellcheck="false" oninput="this.dataset.edited = 1; suggestTaskId()"'), {hint: '小写字母、数字、下划线'})}
-      <div class="fld"><label>任务 ID</label><code id="nt-id" class="wz-id">填写英文名称后生成</code></div>
-      ${fld('nt-definition', '任务定义', note('nt-definition', '机器人用左手拿起高量杯，把里面的红豆全部倒进右边的矮量杯，倒完把高量杯放回桌面', 3), {wide: true, req: true, hint: '用中文写清楚做什么、对哪些物体、结束时是什么状态；语言指令由 coding agent 据此总结并转写'})}
-      <div class="fld"><label for="nt-inst-n">指令转写数量<em aria-hidden="true">*</em></label><input id="nt-inst-n" type="number" min="1" max="50" step="1" value="5"><small>每种语言各 N 条，意思相同、说法不同</small></div>
-      <div class="fld"><label>指令语言<em aria-hidden="true">*</em></label><div class="toggles">${Object.entries(INST_LANGS).map(([k, t]) => `<label class="toggle"><input type="checkbox" data-lang="${k}" checked><span>${ic('check')}${t}</span></label>`).join('')}</div></div>
-      ${fld('nt-success', '成功判据', note('nt-success', '最后 1 秒内所有豆子都在矮杯杯腔内，两只杯子倾角 < 30°'), {wide: true, req: true, hint: '可量化的条件，会写进 run_reward'})}
+      <div id="nt-slug-fld" class="fld wide"><label for="nt-slug">任务 ID</label>
+        <div class="unit pre"><input id="nt-slug" class="mono" placeholder="pour_beans_measuring_cups" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="this.dataset.edited = 1; suggestTaskId()"><span>g1d_</span></div>
+        <small id="nt-id">按英文名称自动生成，也可以手改：小写字母、数字、下划线</small></div></div>`)}
+    ${group('任务内容', `<div class="wz-grid">
+      ${fld('nt-definition', '任务定义', note('nt-definition', '机器人用左手拿起高量杯，把里面的红豆全部倒进右边的矮量杯，倒完把高量杯放回桌面', 3), {wide: true, req: true, hint: '做什么、对哪些物体、结束时是什么状态'})}
+      ${fld('nt-success', '成功判据', note('nt-success', '最后 1 秒内所有豆子都在矮杯杯腔内，两只杯子倾角 < 30°'), {wide: true, req: true, hint: '可量化的条件，会写进 run_reward'})}</div>`)}
+    ${group('语言指令', `<div class="wz-grid">
+      <div class="fld"><label>语言<em aria-hidden="true">*</em></label><div class="toggles">${Object.entries(INST_LANGS).map(([k, t]) => `<label class="toggle"><input type="checkbox" data-lang="${k}" checked><span>${ic('check')}${t}</span></label>`).join('')}</div></div>
+      <div class="fld"><label for="nt-inst-n">每种语言条数<em aria-hidden="true">*</em></label><input id="nt-inst-n" type="number" min="1" max="50" step="1" value="5"><small>意思相同、说法不同，第一条是最直接的说法</small></div></div>`)}
+    ${group('执行与负责人', `<div class="wz-grid cols3">
       ${fld('nt-hand', '用手', `<select id="nt-hand">${opts(HANDS, '')}</select>`)}
-      ${fld('nt-horizon', '预计时长', wzUnit('nt-horizon', 's', 'step="1"'), {hint: '30 Hz，step_lim 按它留余量'})}
-      ${fld('nt-owner', '负责人', `<select id="nt-owner">${opts(memberOpts(), ME?.username || '')}</select>`, {hint: '从平台账号里选'})}</div>`)}`)}
+      ${fld('nt-horizon', '预计时长', wzUnit('nt-horizon', 's', 'step="1"'), {hint: 'step_lim 按它留余量'})}
+      ${fld('nt-owner', '负责人', `<select id="nt-owner">${opts(memberOpts(), ME?.username || '')}</select>`)}</div>`)}`)}
     ${pane(1, `${group('物体角色', `<div id="nt-roles"></div>
       <button class="btn" type="button" style="margin-top:10px" onclick="NT.roles.push(newRole()); renderRoles()">${ic('plus')}添加角色</button>`)}
-    ${group('实现要求', `<div class="wz-grid">
+    ${group('实现要求 <span class="opt">可选</span>', `<div class="wz-grid">
       ${fld('nt-expert', '脚本专家思路', note('nt-expert', '如：左手侧抓高杯杯身，抬起后移到矮杯上方倾倒，右手扶住矮杯'), {wide: true})}
-      ${fld('nt-req', '其他要求', note('nt-req', ''), {wide: true})}
-      ${fld('nt-notes', '备注', note('nt-notes', ''), {wide: true})}</div>`)}`)}
-    ${wzFoot('createTask', '登记并生成实现任务')}`,
+      ${fld('nt-req', '其他要求', note('nt-req', ''))}
+      ${fld('nt-notes', '备注', note('nt-notes', ''))}</div>`)}`)}
+    ${pane(2, '<div id="nt-summary"></div>')}
+    ${wzFoot('createTask', '确认登记并锁定')}`,
   };
+}
+function renderTaskSummary() {  // the confirm step: what will be registered and locked
+  const v = (q) => $(q).value.trim(), row2 = (k, x) => (x ? `<dt>${k}</dt><dd>${esc(x)}</dd>` : '');
+  const langs = [...$$('[data-lang]:checked')].map((c) => INST_LANGS[c.dataset.lang]).join('、');
+  const part = (title, step, body) => `<section class="wz-group wz-sum"><div class="sec-h"><span>${title}</span>
+    <button class="btn btn-ghost" type="button" onclick="wizGo(${step})">${ic('edit')}修改</button></div><dl class="kv">${body}</dl></section>`;
+  $('#nt-summary').innerHTML = `<div class="callout">${ic('alert')}<div>登记后定义锁定：采集轮次和测试基准都按它来做。要改得由仿真平台管理员解锁并写明原因，改动会留在修改记录里。</div></div>
+    ${part('任务定义', 0, `${row2('名称', [v('#nt-name'), v('#nt-name-en')].filter(Boolean).join(' · '))}<dt>任务 ID</dt><dd class="mono">${esc(taskId())}</dd>
+      ${row2('任务定义', v('#nt-definition'))}${row2('成功判据', v('#nt-success'))}${row2('语言指令', langs && `${langs}，每种 ${v('#nt-inst-n')} 条`)}
+      ${row2('用手', HANDS[v('#nt-hand')] === '未定' ? '' : HANDS[v('#nt-hand')])}${row2('预计时长', v('#nt-horizon') && `${v('#nt-horizon')} s`)}${row2('负责人', memberName(v('#nt-owner')))}`)}
+    ${part('物体角色', 1, `${NT.roles.map((r) => `<dt class="mono">${esc(r.label || '（未填）')} × ${r.count ?? '—'}</dt><dd>${r.candidates.slice(0, 6).map((o) => esc(objLabel(o))).join('、') || '<span class="txt-bad">还没选默认物体</span>'}${r.candidates.length > 6 ? ` 等 ${r.candidates.length} 件` : ''}</dd>`).join('')}
+      ${row2('脚本专家思路', v('#nt-expert'))}${row2('其他要求', v('#nt-req'))}${row2('备注', v('#nt-notes'))}`)}`;
 }
 async function openNewTask(btn) {
   if (restoreDraft('new-task', btn)) return;
   try { CLUTTER = await api('/api/clutter'); } catch { CLUTTER = {}; }
   NT = {roles: [newRole()], dis: {candidates: [], holdout: []}, scenes: {train: [], holdout: []}};
-  WZ = {steps: TASK_WIZ, check: taskWizError, idCheck: taskIdError};
+  WZ = {steps: TASK_WIZ, check: taskWizError, idCheck: taskIdError, onStep: (n) => n === 2 && renderTaskSummary()};
   WIZ_AT = 0;
   openDrawer('new-task', 'new', btn);
   renderRoles();
@@ -3630,30 +3662,47 @@ async function openNewTask(btn) {
   WZ.baseline = formState();  // what the wizard filled in itself, so an untouched form keeps no draft
 }
 const taskId = () => ($('#nt-mode').value === 'existing' ? $('#nt-existing').value : `g1d_${$('#nt-slug').value.trim()}`);
+function showTaskId() {  // the id check under the id field, live
+  const el = $('#nt-id'), slug = $('#nt-slug').value.trim(), [e] = taskIdError();
+  el.textContent = !slug ? '按英文名称自动生成，也可以手改：小写字母、数字、下划线' : e || `任务 ID：${taskId()}`;
+  el.className = slug && e ? 'txt-bad' : '';
+}
 function suggestTaskId() {
   const slug = $('#nt-slug');
   if (!slug.dataset.edited) slug.value = $('#nt-name-en').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-  $('#nt-id').textContent = taskId().replace(/^g1d_$/, '') || '填写英文名称后生成';
+  showTaskId();
+}
+function setTaskMode(mode) {
+  $('#nt-mode').value = mode;
+  $$('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  taskModeChanged();
 }
 function taskModeChanged() {
   const existing = $('#nt-mode').value === 'existing', t = S.task.find((x) => x.id === $('#nt-existing').value);
-  $('#nt-existing').disabled = !existing;
-  $('#nt-slug').disabled = existing;
+  $('#nt-existing-fld').hidden = !existing;
+  $('#nt-slug-fld').hidden = existing;
   if (existing && t) {  // start from the task config's objects, grouped by label
     const byLabel = {};
     Object.entries(t.auto.objects || {}).forEach(([oid, labels]) => labels.forEach((l) => (byLabel[l] ||= []).push(oid)));
     NT.roles = Object.keys(byLabel).length ? Object.entries(byLabel).map(([l, oids]) => newRole(l, oids)) : [newRole()];
+    NT.fromTask = t.id;
     if (!$('#nt-name-en').value) $('#nt-name-en').value = t.id.replace(/^g1d_/, '').replace(/_/g, ' ');
     renderRoles();
   }
-  $('#nt-id').textContent = existing ? (t?.id || '选择任务') : (taskId().replace(/^g1d_$/, '') || '填写英文名称后生成');
+  if (!existing && NT.fromTask) {  // roles taken from a code task do not carry over to a new one
+    NT.roles = [newRole()];
+    NT.fromTask = null;
+    renderRoles();
+  }
+  if (!existing) showTaskId();
 }
-function addExtra(btn) { const el = $('#nt-extra'), t = btn.textContent.trim(); el.value = el.value.trim() ? `${el.value.trim()}；${t}` : t; el.focus(); }
 function taskIdError() {  // [message, field] when the task id is unusable, or ['']
   const existing = $('#nt-mode').value === 'existing';
   if (existing) return $('#nt-existing').value ? [''] : ['选择要登记的已有任务', '#nt-existing'];
   if (!/^[a-z0-9_]+$/.test($('#nt-slug').value.trim())) return ['任务名后缀只能含小写字母、数字和下划线', '#nt-slug'];
-  return S.task.some((t) => t.id === taskId()) ? [`已有任务 ${taskId()}；要给它补登记定义，登记方式选「已有任务」`, '#nt-slug'] : [''];
+  const t = S.task.find((x) => x.id === taskId());
+  if (!t) return [''];
+  return [t.registered || t.auto.registered ? `${taskId()} 已经登记过，在任务定义列表里打开它` : `代码里已有 ${taskId()}；要给它补登记定义，选「补登记代码里的任务」`, '#nt-slug'];
 }
 function taskWizError() {  // [message, field selector] blocking the current step, or ['']
   if (WIZ_AT === 0) {
