@@ -83,11 +83,16 @@ class TaskEnv(BaseEnv):
     def reset(self, seed: Any | None = None, options: dict[str, Any] | None = None):
         super().reset(seed=seed, options=options)
         self.scene_manager.reload_scene()
-        self.robot_manager.reset()
+        self.robot_manager.reset(init_joints=self.layout_init_joints())
         for _ in range(300):
             self.sim_step(render=False)
         self.camera_manager.reset()
         self.capture_manager.reset()
+
+    def layout_init_joints(self):
+        """Per env, the arm joints its layout starts from (Robot.init_joint_pos), or None."""
+        saved = getattr(self.scene_manager.layout_manager, "saved_layouts", None) or [None] * self.num_envs
+        return [((lay or {}).get("Robot") or {}).get("init_joint_pos") for lay in saved]
 
     def step(self, meta_control_list: List[ControlSeq]):
         self.robot_manager.control_robot(meta_control_list=meta_control_list)

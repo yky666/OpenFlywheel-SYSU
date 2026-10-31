@@ -616,7 +616,8 @@ class SceneManager:
         exclude_types = exclude_types or []
         # Create new objects for this environment
         for physics_type in objects_cfg:
-            if physics_type in ["Light", "Room", "Ground", "Background", "Table"]:
+            # Robot (its start joints) and Instruction are layout metadata, not objects
+            if physics_type in ["Light", "Room", "Ground", "Background", "Table", "Robot", "Instruction"]:
                 continue
             for cat_name in objects_cfg[physics_type]:
                 if self.is_global_config_key(cat_name):

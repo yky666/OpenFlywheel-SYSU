@@ -877,7 +877,12 @@ def test_benchmarks(tmp_path, monkeypatch):
         assert call("bob", "PUT", v1, {"name": "x"})[0] == 403  # sim admins only
         assert call("boss", "PUT", v1, {"jobs": jobs})[0] == 409  # an active version keeps its jobs
         assert call("boss", "PUT", v1, {"twin": {"stand": True}})[1]["twin"] == {"stand": True}
-        assert call("boss", "PUT", "/api/items?kind=benchmark&id=new@v1", {"name": "x"})[0] == 404
+        new = "/api/items?kind=benchmark&id=pour_half@v1"
+        assert call("boss", "PUT", new, {"name": "x"})[0] == 400  # a new benchmark needs its jobs
+        assert call("boss", "PUT", "/api/items?kind=benchmark&id=pour_half@v2", {"name": "x", "jobs": jobs})[0] == 400
+        assert call("bob", "PUT", new, {"name": "倒半杯", "jobs": jobs})[0] == 403
+        status, doc = call("boss", "PUT", new, {"name": "倒半杯", "level": "L0", "jobs": jobs})
+        assert status == 200 and doc["version"] == 1 and doc["status"] == "draft" and doc["jobs"] == jobs
         assert call("bob", "POST", "/api/benchmark-fork", {"id": "blocks@v1"})[0] == 403
         status, doc = call("boss", "POST", "/api/benchmark-fork", {"id": "blocks@v1"})
         assert (

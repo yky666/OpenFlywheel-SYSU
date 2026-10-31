@@ -1,7 +1,8 @@
 # Project Handoff
 
-更新时间：2026-10-31
-本会话分支：`chongzheng/platform-task-video`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@5947f0c`，已合入 `76faa95`）：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第一节）。
+更新时间：2026-11-01
+本会话分支：`chongzheng/pour-half-flow`（worktree `../RoboDojo-benchmarks`）：用 OSS 上 G1D 自采的真机倒豆数据（G1D-PourBeansEps380）在平台上走完任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测，顺带改平台表单（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第二节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
@@ -50,6 +51,19 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 真机倒半杯：任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（2026-11-01，`chongzheng/pour-half-flow`）
+
+- **用户要求**（/goal）：用 OSS「G1D 自采数据」里已采的 G1-D 真机倒豆子数据，在平台上跑通任务定义（示例视频登记、agent 起草、确认锁定）、采集轮次、仿真小批量 100 条合格回合（导出、审计、登记 registry、result.json 回填）、L0 孪生评测环境（站位、物体摆放、起始姿态按真机，做成测试基准并跑通一次评测），过程中改平台表单减轻填写负担并部署。
+- **真机数据**：dsw-1 `/mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380`（LeRobot v3，380 回合，头部相机每回合一个视频）。参考站位的 34 个回合（`real2sim/tasks/g1d_pour_beans_half_cup/real_episodes.json`：指令、目标杯、两杯杯位（首帧 FK）、首帧 14 个手臂关节）由 `scripts/g1d/eps380_episodes.py` 抽取；站位 `stand.json`（相对 `g1d_lab` 后退 20.1 cm、左移 5.75 cm、偏航 -0.16°，robot `g1d_lab_eps380`、env `g1d_lab_beans_eps380`，桌面抬到 0.83 m）。
+- **平台**：任务 `g1d_pour_beans_half_cup` 用第 0 回合（灰杯）、第 184 回合（蓝杯）的视频登记，agent 起草 `definition.json` 后代负责人确认锁定（锁定记录里写明是 agent 代确认）；成功判据：目标杯装到容量 30%–75%、两杯直立放回桌面并松手、洒落 ≤ 倒出量 5%。采集轮次 `g1d_pour_beans_half_cup-r1`（专家、100 条、spatial L1 = 真机杯位 ±3 cm）已提交，状态「采集中」。
+- **任务与专家**：`task/RoboDojo/tasks/g1d_pour_beans_half_cup.py`（继承杯对杯倒豆，步数上限 1200，指令取布局里的真机指令或 `instructions.json` 模板）；采集插件 `scripts/datagen/plugins/g1d_pour_beans_half_cup.py`（验收 `half_cup_v1`，与锁定的判据一致）；专家 `half_cup_actions`：会合点相对底座取真机值（目标杯在底座前 40.7 cm、左 3.3 cm），目标杯抬 12 cm、左手握在杯口下 3.5 cm，倒出 90% 后两杯放回原位、松手后退。框架改动（只增不改）：布局可带 `Robot.init_joint_pos`（每个布局的起始关节，`RobotManager.reset(init_joints=)`）和 `Instruction`；eval client 每次 reset 后刷新指令模板（目标杯按布局变化时指令不再是旧的）。
+- **调参发现**（5090-4 运行目录 `logs/`）：PBD 豆按真机 85% 满（~1740 颗）会卡住后一次滑出，所以源杯只装 ~850 颗（约半个目标杯）；这么低的豆堆要倾到 ~100° 才整块滑出（真机满杯只转 ~31°）。真机只抬 6 cm 时高杯会撞到拿目标杯的手（0–80% 进杯）；会合点近 4–7 cm 时右手到不了位、到位时的冲击把豆甩出 10–22%；抬 12 cm 并握低到杯口下 3.5 cm 后 4/4 合格、零洒落（`s3_*`）。豆量和倾角是已知的孪生偏差。
+- **布局**：`scripts/g1d/prepare_pour_half_layouts.py`：`l0` 每个真机回合一个布局（真机杯位、真机首帧关节、真机指令），`g1d_lab` seed 950，34 个；`train` 每个真机回合附近两杯各 ±3 cm、目标杯随机，seed 600，240 个，`split=train`。都只在 5090-4 运行目录，未装共享库。
+- **表单**（`index.html`）：测试基准页新增「新建测试基准」（名称、slug 校验、任务条目从任务 / env 配置 / seed 选，布局数自动带出），基准详情加「跑脚本专家基线」；采集轮次向导加 env 配置（候选列出所有 G1-D env 配置）；登记任务的「更多」里可填真机数据集和示例回合。服务端：`PUT` 一个不存在的 `<slug>@v1` 新建草稿基准；`/api/info` 给出 `env_cfgs`。
+- **GPU**：5090-2 的 8 张卡都被别人占满，探针和采集在 5090-4 `/data/robodojo-runs/pour-half-20261101/`（它的共享库是旧的，Room/real_scene3、杯子、布局从 5090-2 拷进运行目录 `Assets/`）。
+- **验证**：本机 `bash scripts/check.sh` 159 passed、5 skipped（新增 `test_pour_half.py` 4 项、基准新建测试）；本机临时库浏览器走通新建基准、专家基线、轮次 env 配置候选。
+- **进行中**：5090-4 `run_batch.py`（`output/datagen/r1`，seed 611–622，6 卡 × 2 进程，目标 100 条，revision `0f8bb2e`）。之后：导出、审计、registry、`real2sim/collections/g1d_pour_beans_half_cup-r1/result.json`；建 L0 基准 `pour_half@v1`、跑专家基线并回填。
 
 ### 登记任务改成「示例视频 + 名称」，定义由 coding agent 起草（2026-10-31，`chongzheng/platform-task-video`）
 

@@ -47,6 +47,11 @@ class DescManager:
                 self.templates[env_idx] = self.env.gen_instruction(env_idx=env_idx)
                 self.get_random_description(env_idx=env_idx)
 
+    def refresh_templates(self):
+        """Instruction templates of the layouts just loaded: an instruction may name an object that changed."""
+        if hasattr(getattr(self, "env", None), "gen_instruction"):
+            self.templates = [self.env.gen_instruction(env_idx=env_idx) for env_idx in range(self.num_envs)]
+
     def reset(self):
         self.instruction = [[] for _ in range(self.num_envs)]
         for env_idx in range(self.num_envs):

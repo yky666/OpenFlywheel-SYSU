@@ -1023,6 +1023,7 @@ def write_task_registration(doc, names=None):
         "owner": doc.get("owner") and {"username": doc["owner"], "name": (names or {}).get(doc["owner"], doc["owner"])},
         "objects": r.get("roles"),  # [{label, candidates, holdout, count}]; holdout = only in object-axis L3 layouts
         "object_hints": r.get("objects"),  # objects the user picked without roles; the coding agent assigns them
+        "real_dataset": r.get("real_dataset"),  # {path, episodes}: where the agent cuts example clips from
         # {count, candidates, holdout, clutter_library, clutter_categories: [] = the whole Clutter library}
         "distractors": r.get("distractors"),
         "scenes": scenes,
@@ -1662,13 +1663,19 @@ class Handler(BaseHTTPRequestHandler):
             if not self.user["sim_admin"]:
                 return self.send_json({"error": "只有仿真平台管理员可以修改测试基准"}, 403)
             current = self.store.get(kind, id_)
-            if not current:
-                return self.send_json({"error": "新基准从已有版本新建版本，或由平台默认写入"}, 404)
+            if not current:  # a new benchmark: its first version, as a draft
+                m = benchmarks.BENCH_ID.fullmatch(id_)
+                if not m or m[2] != "1":
+                    return self.send_json({"error": "新基准的编号是 <标识>@v1：小写字母开头，字母、数字、下划线"}, 400)
+                if any(benchmarks.BENCH_ID.fullmatch(d["id"])[1] == m[1] for d in self.store.list(kind)):
+                    return self.send_json({"error": f"已有基准 {m[1]}，要改就新建版本"}, 409)
+                current = {"id": id_, "version": 1, "status": "draft", "twin": {}}
             if "jobs" in fields and fields["jobs"] != current.get("jobs") and current.get("status") != "draft":
                 return self.send_json({"error": "已启用或弃用的版本不能改任务条目（保证成绩可比），请新建版本"}, 409)
             fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
             if error := benchmarks.error({**current, **fields}, {d["id"] for d in self.store.list("task")}):
                 return self.send_json({"error": error}, 400)
+            fields = {**{k: v for k, v in current.items() if k not in ("id", "auto", "_by", "_at")}, **fields}
             return self.send_json(self.store.update(kind, id_, fields, by=self.user["name"]))
         if kind == "dataset":  # the whole edit each time: a field left out goes back to the inventory value
             if not self.user["ds_admin"]:
@@ -2051,6 +2058,7 @@ def main():
         "assets": str(assets),
         "assets_ok": (assets / "Object").is_dir(),
         "eval_roots": [str(p) for p in eval_roots],
+        "env_cfgs": sorted(p.stem for p in (ROOT / "env_cfg").glob("g1d*.yml")),  # for the env config pickers
     }
     print(f"scanned {scan(store, assets, eval_roots)}", flush=True)
     print(f"Real2Sim platform on http://{args.host}:{args.port}", flush=True)

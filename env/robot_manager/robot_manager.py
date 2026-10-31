@@ -88,14 +88,27 @@ class RobotManager:
             obs_list.extend(getattr(robot, "body_dims", {}))
         return obs_list
 
-    def set_robot_init_pose(self):
+    def set_robot_init_pose(self, init_joints=None):
+        """Drive every robot to its default joints. `init_joints` (per env: {joint name: rad} or None), e.g. a layout's
+        Robot.init_joint_pos (a real episode's first frame), replaces those joints and places them there at once, so
+        an arm does not sweep across the table on its way from the default pose."""
         for idx, robot in enumerate(self.robot_list):
             key = self.robot_key[idx]
             if robot.robot_type == "arm":
                 target_joints = key.data.default_joint_pos.clone()
                 target_vel = key.data.default_joint_vel.clone()
+                placed = []
+                for env_idx, joints in enumerate(init_joints or []):
+                    for name, value in (joints or {}).items():
+                        if name in key.joint_names:
+                            target_joints[env_idx, key.joint_names.index(name)] = float(value)
+                            placed.append(env_idx)
                 key.set_joint_position_target(target_joints)
                 key.set_joint_velocity_target(target_vel)
+                if placed:
+                    env_ids = sorted(set(placed))
+                    ids = torch.tensor(env_ids, device=target_joints.device)
+                    key.write_joint_state_to_sim(target_joints[ids], target_vel[ids], env_ids=ids)
                 if hasattr(robot, "body_joint_indices"):
                     # The column (76.5 mm/s) and the chassis cannot drive back within the reset steps: place them.
                     ids = robot.body_joint_indices
@@ -481,13 +494,13 @@ class RobotManager:
         gripper_pose_quat = t3d.quaternions.mat2quat(gripper_pose_mat)
         return list(gripper_pose_pos) + list(gripper_pose_quat)
 
-    def reset(self):
+    def reset(self, init_joints=None):
         self.control_manager.reset()
         if self.robot_key is None or len(self.robot_key) == 0:
             self._setup_robot_key()
         self.robot_origin_endpose = [dict() for _ in range(self.num_envs)]
         self.robot_init_joint = [dict() for _ in range(self.num_envs)]
-        self.set_robot_init_pose()
+        self.set_robot_init_pose(init_joints)
 
     def _load_camera_cfg(self, config: DictConfig):
         was_struct = OmegaConf.is_struct(config)

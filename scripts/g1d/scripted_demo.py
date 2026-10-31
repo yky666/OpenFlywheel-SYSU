@@ -108,6 +108,18 @@ C2C_TILT, C2C_DRY = np.deg2rad(150), np.deg2rad(60)  # most tilt; nothing leaves
 C2C_DRY_RATE, C2C_TILT_RATE = np.deg2rad(2.0), np.deg2rad(1.0)  # per action; faster and the arm lags, the cup slips
 C2C_SETTLE, C2C_SETTLE_ERR = 40, 0.01  # most actions held in mid-air until both grasp points are this close
 C2C_POUR, C2C_FLOW = 0.85, 0.004  # of the beans out of the source cup; tilt further while less leaves per action
+# g1d_pour_beans_half_cup: the tall cup holds about half a target cup of beans (a fuller PBD heap jams), which lies
+# low in it and slides out at once at ~100 deg; pour most of them, then put both cups back where they stood and let go
+HALF_POUR = 0.9
+# where the real hands meet (eps380_episodes.py FK at the frame the right wrist rolls most): the target cup 40.7 cm
+# ahead of the robot base and 3.3 cm left of it. The real cup is lifted 6 cm, its tall cup rolling only ~31 deg, being
+# full; rolled to ~100 deg over a cup that low, the tall cup's body knocked the target hand (0-80% in the cup), so lift
+# it 12 cm as the other cup-to-cup pours and hold it 3.5 cm under the rim: the hand then stays under the tall cup's
+# sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm also keeps the tall cup in
+# reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk on reaching it threw out 10-22%
+HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.035}
+PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
+PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
 DAMPING = 0.05
 GRASP_ROT = Rotation.from_euler("z", 90, degrees=True)  # fingers forward (+y), wrist camera up: the G1-D zero pose
@@ -167,6 +179,9 @@ class Arm:
 
     def q(self):
         return as_np(self.key.data.joint_pos[0, self.cols])
+
+    def root(self):
+        return as_np(self.key.data.root_pos_w[0])[:3] - self.origin
 
     def pose(self):
         link = as_np(self.key.data.body_link_pose_w[0, self.body])
@@ -372,11 +387,15 @@ def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET,
         yield steer(0.0)
 
 
-def cup_to_cup_actions(env, pour_share=None):
+def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, rim_down=None):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
-    gone over; back upright."""
+    gone over; back upright. With `place`, both cups then go back down where they stood and the hands open and back
+    off. `meet` (x to the target's side, y ahead; m) puts the target cup's mid-air axis relative to the robot base
+    instead of at the world C2C_MEET point; `lift` (m) replaces the target kind's C2C_LIFT; `rim_down` overrides
+    C2C_RIM_DOWN entries."""
     pour_share = C2C_POUR if pour_share is None else pour_share
+    rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
     lm = env.scene_manager.layout_manager
     fluid = lm.get_scene_object(0, lm.get_instance_name(0, "beans"))
     src0 = as_np(lm.get_instance_pose(0, label="source_cup")[0])
@@ -389,14 +408,14 @@ def cup_to_cup_actions(env, pour_share=None):
         name = lm.get_instance_name(0, label)
         bbox = lm.get_instance_bbox_vertices(name, 0)
         heights[label] = bbox[:, 2].max() - bbox[:, 2].min()
-        kinds[label] = kind = next(c for c in C2C_RIM_DOWN if name.startswith(c))
-        heights[label + "_grip"] = heights[label] - C2C_RIM_DOWN[kind]
+        kinds[label] = kind = next(c for c in rim_down if name.startswith(c))
+        heights[label + "_grip"] = heights[label] - rim_down[kind]
         rot = from_wxyz(as_np(lm.get_instance_pose(0, label=label)[1]))
         turns[label] = flat_turn(rot, out) if kind == "measuring_cup" else 0.0
         circle = (lm.get_instance_metadata(0, label=label) or {}).get("active", {}).get("place", {}).get("up", {})
         center = circle.get("contact_circle", {}).get("center", (0.0, 0.0))  # cup axis in the cup (bbox centre) frame
         axes[label] = np.r_[center[0], center[1], 0.0]
-    lift = C2C_LIFT[kinds["target_cup"]]
+    lift = C2C_LIFT[kinds["target_cup"]] if lift is None else lift
     s_grip, s_hand, s_rim, s_r, s_open = cup_grasp(
         lm, side, "source_cup", heights["source_cup_grip"], C2C_PITCH[kinds["source_cup"]], turns["source_cup"]
     )
@@ -411,7 +430,11 @@ def cup_to_cup_actions(env, pour_share=None):
     roll_axis = s_hand.apply([1.0, 0.0, 0.0])
     pour_dir = -side * np.cross(roll_axis, [0.0, 0.0, 1.0])  # the way the mouth tips: toward the target, slanted
     pour_dir /= np.linalg.norm(pour_dir)
-    t_air = np.array([-side * C2C_MEET_X, C2C_MEET_Y, t_grip[2] + lift])
+    if meet is None:
+        t_air = np.array([-side * C2C_MEET_X, C2C_MEET_Y, t_grip[2] + lift])
+    else:
+        root = src_arm.root()
+        t_air = np.array([root[0] - side * meet[0], root[1] + meet[1], t_grip[2] + lift])
     # source cup frame (origin at the bbox centre): its rim point that tips lowest, its bbox corners; the grasp point
     # and hand rotation in it, as planned until measured in mid-air (the cup sits lower or turned in the soft grip)
     lip_c = np.r_[s_r * pour_dir[:2], height / 2]
@@ -543,6 +566,30 @@ def cup_to_cup_actions(env, pour_share=None):
         yield steer(theta)
     for _ in range(STEP_MARGIN):
         yield steer(0.0)
+    if not place:
+        return
+    paths = []
+    for arm, grip, hand, opening in ((src_arm, s_grip, s_hand, s_open), (tgt_arm, t_grip, t_hand, t_open)):
+        now = arm.grasp_point()
+        over = np.r_[grip[:2], max(now[2], grip[2] + C2C_RAISE)]  # back over its place at the carry height, then down
+        down = grip + [0.0, 0.0, PLACE_CLEAR]
+        back = down - hand.apply([PLACE_BACK, 0.0, 0.0]) + [0.0, 0.0, PLACE_BACK]
+        keys = [
+            (over, hand, 0, carry(now, over)),
+            (down, hand, 0, carry(over, down) + 10),
+            (down, hand, opening, PLACE_OPEN),
+            (back, hand, opening, carry(down, back)),
+        ]
+        paths.append(list(waypoints(now, arm.pose()[1], keys)))
+    for s, t in itertools.zip_longest(*paths):
+        yield act(s or paths[0][-1], t or paths[1][-1])
+
+
+def half_cup_actions(env):
+    """g1d_pour_beans_half_cup: the cup-to-cup pour of about half a cup, both cups put back on the desk."""
+    return cup_to_cup_actions(
+        env, pour_share=HALF_POUR, place=True, meet=HALF_MEET, lift=HALF_LIFT, rim_down=HALF_RIM_DOWN
+    )
 
 
 class Robot:
@@ -935,6 +982,7 @@ DEMOS = {
     "g1d_pour_water_into_cup": pour_actions,
     "g1d_pour_beans_cup_to_cup": cup_to_cup_actions,
     "g1d_pour_beans_measuring_cups": cup_to_cup_actions,
+    "g1d_pour_beans_half_cup": half_cup_actions,
     "g1d_general_pickup": pickup_actions,
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
