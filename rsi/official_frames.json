@@ -1,0 +1,145 @@
+{
+ "dataset": "/mnt/data/datasets/RoboDojo/data/RoboDojo",
+ "tasks": {
+  "arrange_largest_number": {
+   "episodes": 100,
+   "frames": 58333
+  },
+  "build_tower": {
+   "episodes": 100,
+   "frames": 72678
+  },
+  "classify_objects": {
+   "episodes": 100,
+   "frames": 69762
+  },
+  "cover_blocks": {
+   "episodes": 100,
+   "frames": 54396
+  },
+  "deposit_coin": {
+   "episodes": 100,
+   "frames": 18466
+  },
+  "dlc": {
+   "episodes": 100,
+   "frames": 65603
+  },
+  "fasten_screws": {
+   "episodes": 100,
+   "frames": 139042
+  },
+  "fill_egg_holder": {
+   "episodes": 100,
+   "frames": 41898
+  },
+  "fill_pen_holder": {
+   "episodes": 100,
+   "frames": 71472
+  },
+  "fold_clothes": {
+   "episodes": 100,
+   "frames": 30351
+  },
+  "hang_mugs": {
+   "episodes": 100,
+   "frames": 52853
+  },
+  "imitate_sorting_sequence": {
+   "episodes": 100,
+   "frames": 120998
+  },
+  "insert_key": {
+   "episodes": 100,
+   "frames": 17932
+  },
+  "insert_tubes": {
+   "episodes": 100,
+   "frames": 32239
+  },
+  "make_kong": {
+   "episodes": 100,
+   "frames": 37271
+  },
+  "make_toast": {
+   "episodes": 100,
+   "frames": 66952
+  },
+  "match_and_pick_from_conveyor": {
+   "episodes": 100,
+   "frames": 43366
+  },
+  "organize_table": {
+   "episodes": 100,
+   "frames": 61285
+  },
+  "pack_objects_into_box": {
+   "episodes": 100,
+   "frames": 83422
+  },
+  "play_Xylophone": {
+   "episodes": 100,
+   "frames": 30962
+  },
+  "play_stacking_toy": {
+   "episodes": 100,
+   "frames": 92605
+  },
+  "play_tic_tac_toe": {
+   "episodes": 100,
+   "frames": 87924
+  },
+  "plug_in_charger": {
+   "episodes": 100,
+   "frames": 23215
+  },
+  "pour_balls_into_vase": {
+   "episodes": 100,
+   "frames": 33925
+  },
+  "pour_liquid_into_cup": {
+   "episodes": 100,
+   "frames": 24276
+  },
+  "press_by_number": {
+   "episodes": 100,
+   "frames": 38921
+  },
+  "push_T": {
+   "episodes": 100,
+   "frames": 32304
+  },
+  "put_bottles_into_dustbin": {
+   "episodes": 100,
+   "frames": 41916
+  },
+  "sort_nesting_dolls_by_size": {
+   "episodes": 100,
+   "frames": 59013
+  },
+  "stack_blocks": {
+   "episodes": 100,
+   "frames": 26550
+  },
+  "stack_bowls": {
+   "episodes": 100,
+   "frames": 44874
+  },
+  "store_laptop_and_headphones": {
+   "episodes": 100,
+   "frames": 52734
+  },
+  "swap_T": {
+   "episodes": 100,
+   "frames": 27685
+  },
+  "swap_blocks": {
+   "episodes": 100,
+   "frames": 43609
+  },
+  "sweep_blocks": {
+   "episodes": 100,
+   "frames": 60770
+  }
+ }
+}

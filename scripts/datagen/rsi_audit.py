@@ -10,7 +10,8 @@ and < 5 deg), every listed episode accepted by its quality sidecar. Objects the 
 narrower than 2 cm, or absent) cannot move, so they are listed as fixtures, not as reuse. The exploration share is
 recomputed from the accepted episodes of the batches flagged as exploring. A batch failing any check is rejected
 whole. With --official, a task whose later official sets reuse the first set's layouts in >= EXEMPT_RATE of cases has
-too little room to avoid reuse and is exempt from the reuse check (v0.11).
+too little room to avoid reuse and is exempt from the reuse check (v0.11). An accepted episode longer than MAX_LEN_RATIO
+of its task's eval step limit is rejected on its own (`too_long`), not with its batch (v0.12).
 """
 
 import argparse
@@ -27,6 +28,18 @@ POS_TOL, ANG_TOL = 0.02, 5.0  # m, deg (rule 2)
 EXEMPT_RATE = 0.05  # v0.11: official sets colliding this often among themselves leave no room to avoid reuse
 SEEDS = (1000, 4999)
 SECTIONS = ("Rigid", "Geometry", "Articulation", "Garment", "Dynamic")
+MAX_LEN_RATIO = 0.8  # v0.12: a demo the policy cannot finish within the eval step limit teaches a timeout
+TASKS = Path(__file__).resolve().parents[2] / "task" / "RoboDojo" / "tasks"
+STEP_LIM = re.compile(r"self\.step_lim\s*=\s*(\d+)")
+
+
+def step_limits(tasks_dir=TASKS):
+    """{task: eval step limit}, read from `self.step_lim = N` in the task modules without importing them."""
+    out = {}
+    for f in sorted(Path(tasks_dir).glob("*.py")):
+        if m := STEP_LIM.search(f.read_text()):
+            out[f.stem] = int(m.group(1))
+    return out
 
 
 def width(lim):
@@ -102,7 +115,20 @@ def self_collision(official_dirs, whole_layout=True):
     return {t: hits[t] / counts[t] for t in sorted(counts)}
 
 
-def audit_batch(b, pools, idx, whole_layout=False, exempt=()):
+def episode_checks(b, limit):
+    """(not accepted, too long): episodes of a batch whose sidecar is not accepted; accepted ones over `limit`."""
+    ep_dir = Path(b["episode_dir"])
+    quality = {e: json.loads((ep_dir / e).with_suffix(".json").read_text()) for e in b["episodes"]}
+    not_accepted = [e for e, q in quality.items() if not q.get("accepted")]
+    too_long = [
+        {"episode": e, "frames": q["frames"], "limit": limit}
+        for e, q in quality.items()
+        if q.get("accepted") and q["frames"] > limit
+    ]
+    return not_accepted, too_long
+
+
+def audit_batch(b, pools, idx, whole_layout=False, exempt=(), limits=None):
     import rsi_assets
 
     lay_dir = Path(b["layouts"])
@@ -113,11 +139,8 @@ def audit_batch(b, pools, idx, whole_layout=False, exempt=()):
         h, fx = reuse(f, idx, whole_layout)
         reused += [(f.name, *x) for x in h]
         fixtures.update(fx)
-    ep_dir = Path(b["episode_dir"])
-    not_accepted = [
-        e for e in b["episodes"]
-        if not json.loads((ep_dir / e).with_suffix(".json").read_text()).get("accepted")
-    ]  # fmt: skip
+    limits = step_limits() if limits is None else limits
+    not_accepted, too_long = episode_checks(b, MAX_LEN_RATIO * limits[b["task"]])
     checks = {
         "assets": not rsi_assets.audit(lay_dir, pools, "train"),
         "seed": SEEDS[0] <= int(b["seed"]) <= SEEDS[1],
@@ -126,9 +149,9 @@ def audit_batch(b, pools, idx, whole_layout=False, exempt=()):
         "accepted": not not_accepted and len(b["episodes"]) == b["accepted"],
     }
     return {
-        "batch": b["name"], "task": b["task"], "layouts": len(files), "episodes": len(b["episodes"]),
+        "batch": b["name"], "task": b["task"], "layouts": len(files), "episodes": len(b["episodes"]) - len(too_long),
         "explores": bool(b.get("explores")), "checks": checks, "passed": all(checks.values()),
-        "reused": reused[:20], "fixtures": sorted(fixtures), "not_accepted": not_accepted,
+        "reused": reused[:20], "fixtures": sorted(fixtures), "not_accepted": not_accepted, "too_long": too_long,
         "reuse_exempt": b["task"].removesuffix("_random") in exempt,
     }  # fmt: skip
 
@@ -149,7 +172,8 @@ def main(argv=None):
     idx = reference_index(a.refs)
     rates = self_collision(a.official, a.whole_layout) if len(a.official) > 1 else {}
     exempt = {t for t, r in rates.items() if r >= EXEMPT_RATE}
-    batches = [audit_batch(b, pools, idx, a.whole_layout, exempt) for b in sub["batches"]]
+    limits = step_limits()
+    batches = [audit_batch(b, pools, idx, a.whole_layout, exempt, limits) for b in sub["batches"]]
     ok = [b for b in batches if b["passed"]]
     accepted = sum(b["episodes"] for b in ok)
     explore = sum(b["episodes"] for b in ok if b["explores"]) / accepted if accepted else 0.0
@@ -162,12 +186,14 @@ def main(argv=None):
         "rejected_batches": [b["batch"] for b in batches if not b["passed"]], "by_task": dict(by_task),
         "references": len(set().union(*([r for r, _ in v] for v in idx.values()))) if idx else 0,
         "official_self_collision": rates, "reuse_exempt_tasks": sorted(exempt),
+        "max_len_ratio": MAX_LEN_RATIO, "too_long_episodes": sum(len(b["too_long"]) for b in ok),
         "detail": batches,
     }  # fmt: skip
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n")
     print(
         f"accepted={report['accepted']} episodes={accepted} explore={explore:.3f} rejected={report['rejected_batches']}"
+        f" too_long={report['too_long_episodes']}"
     )
     return 0 if report["accepted"] else 1
 

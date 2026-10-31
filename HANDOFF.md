@@ -1,7 +1,7 @@
 # Project Handoff
 
-更新时间：2026-10-31
-本会话分支：`komari/feat-g1d-aurora-tactile`；独立 worktree `../RoboRSR-g1d-aurora`，原基于 `8e0d7a7`，现合并远端 `main@961a9f5`。下行保留主线历史。
+更新时间：2026-11-01
+本会话分支：`chongzheng/rsi-datafilter`（worktree `../RoboDojo-rsi-datafilter`，从 `origin/chongzheng/rsi-openwam-start@f915bf8` 开出，已合回该分支）。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
 当前目标：
 - **榜单冲分（2026-10-22 起，20 天）**：用本平台做多轮 Coding Agent 仿真数据 → 评测 → 对抗式（找失败、补难例和恢复数据）迭代，提高 OpenWAM、pi0.5 在上游 RoboDojo 榜单（54 个 dual X5 任务）上的成功率。用户确认：榜单允许用自生成数据训练；训练在 dsw-4（一轮 ≤ 1 天）。见「最近任务」第一节。
@@ -36,6 +36,24 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 训练数据挑选和超长回合审计（2026-11-01，协议 v0.12，`chongzheng/rsi-datafilter` 已合进本分支）
+
+- 裁判诊断：M_2 倒水 0 分（之前 30–40）是第 2 轮 416 条倒水演示教了错误倒法、占倒水训练样本 84%；第 1 轮叠块、排数字的演示大多超过考试步数上限（550、1050），这两个任务 93–95% 的样本是生成数据。
+- 规则（`rsi/train_selection.json`，`from_round: 3`）：整组剔除 r02 倒水、r01 叠块、r01 排数字；所有轮次剔除长度 > 0.8 × `step_lim` 的回合；每个任务生成帧数 ≤ 3 × 官方帧数（`rsi/official_frames.json`，从 dsw-1 的官方 HDF5 数出：35 个目录含 `dlc`，共 1859602 帧），超出时最新一轮优先、轮内按种子 0 随机。
+- 实现：`rsi_train.py train`（local 和 dlc）在 round ≥ from_round 时算出 `episode_allowlist.json`（数据集目录名 → episode_index）连同 `selection.json`、`selection.txt` 写进作业目录（dlc：OSS 上的 job dir，`*.json` 也会拷进 `--work/r<RR>/dlc-<job>/`），以 `++dataloader.datasets.generated.episode_allowlist=` 交给读取器，dlc pod 经 `--episode-allowlist` 拿到；`finalize` 按名单统计 `generated_episodes`。`rsi_train.py select` 只出报告；`rsi_train.py official-frames` 重数官方帧数。读取器改动在 XPolicyLab fork 分支 `chongzheng/openwam-robodojo-lerobot@38c0308`（[PR #217](https://github.com/XPolicyLab/XPolicyLab/pull/217) 跟着更新）：`episode_allowlist` 参数、`from_config` 透传；没有这个改动时旧读取器会**静默忽略**名单，所以 `train` 先检查读取器源码，不支持就退出。子模块指针没动（仍是上游 `53c5da5`，dsw-1 用 fork 分支检出）。
+- 审计 G3（`rsi_audit.py`）：通过验收但长度 > 0.8 × `step_lim` 的回合逐条剔除，列在每批的 `too_long`，`episodes`、`by_task`、探索占比都不再算它们；`audit.json` 顶层加 `too_long_episodes`。`step_lim` 用正则从 `task/RoboDojo/tasks/<任务>.py` 读（`rsi_audit.step_limits()`）。
+- 干跑（dsw-1，CPU，第 3 轮规则作用在 round01 + round02 上）：保留 843 条（r01 0 条、r02 843 条）：叠块 230 条 79628 帧、排数字 252 条 174860 帧、叠碗 361 条 134566 帧，三个都正好卡在 3 倍上限；倒水 0 条。r01 叠碗被上限挤掉（r02 已占满）。用真实读取器加名单读 OSS 上的两个数据集，逐任务回合数、帧数和报告一致。报告在 `dsw-1:/mnt/workspace/rsi-train/datafilter-scratch/select_r3/`。
+- 裁判 11-01 定（回答上面的疑问）：从 `from_round` 起官方 / 生成按帧数比例混合，`train` 不传 `--mix-official` 时自动取官方总帧数 ÷（官方 + 选中生成帧数），记进 `selection.json`、`selection.txt`（`mix_source: frames | explicit`）和 `rsi_train.json`（`mix_official`，取自运行配置）；显式 `--mix-official` 仍优先，挑选轮次之前默认 0.5。第 3 轮干跑：`mix_official=0.8270`，叠块、排数字、叠碗的生成样本占比都是 0.75（之前 0.5/0.5 时是 0.93）。上限下最新一轮优先、无官方数据的任务不设上限、`dlc` 计入官方帧数，都按现状接受。
+- 验证：`scripts/check.sh origin/chongzheng/rsi-openwam-start`（123 passed，1 skipped）；XPolicyLab `tests/dataloader/test_robodojo_lerobot.py` 在 dsw-1 7 passed（含新的名单测试）。没有提交训练作业。
+- dsw-1 的 `/mnt/workspace/rsi-train/RoboDojo` 已从 `chongzheng/rsi-lerobot` 切到 `chongzheng/rsi-openwam-start`（`d37fdf9`），`XPolicyLab/` 拉到 fork 的 `38c0308`（当时没有作业在跑）；在这个检出上重跑 `select` 结果和干跑一致，读取器检查通过。`round_dlc.sh 3` 会把 round03 一起纳入挑选（最新一轮优先占上限）。
+
+### 第 2 轮收尾、第 3 轮开始（2026-11-01 早）
+
+- 封存探针（82 作业）01:5x 考完，G2 通过；ledger 第 2 行已写，G4 不退步（成绩只在裁判目录）。
+- exam_r3：5090-4 上 13 个作业的策略服务加载时 CUDA OOM（00:56–01:11，那张卡上有别的用户的一组进程，事后查不到），`rc=no_server`；`close_round.sh` 当时在 G2 失败后照样发了缺 123 回合的成绩单。05:12 用 `referee/run/retry_r3.sh`（同 run id 补跑这 13 个，122 回合）补考，`rounds/r3/g2.json` 是合并后的 G2（378 计划、377 计分、1 个不稳定），原始的留在 `g2_first.json`、补考的在 `g2_retry.json`；06:39 重算并重发了第 3 轮成绩单（数据方 `out/data/scorecard_r3.json`，评测方 `out/exam/levels_3.json`、`results_r3`）。
+- `close_round.sh` 改成 G2 失败就退出、不发成绩单（旧版 `close_round.sh.bak`）。注意 `rsi_exam_run.py --regate` 只沿用原记录里的 rc，不认补考结果，补考后要按上面的办法合并。
+- 第 3 轮：评测方出 exam_r4（5090-6 GPU 6、7）；数据方按 scorecard_r3 造第 3 轮数据（5090-3、5090-4 GPU 0–5、5090-5、5090-6 GPU 0–5），倒水暂停，等裁判复核第 2 轮倒水演示的数据质量。
 
 ### M_2 考试改成三台机器按空闲卡开路（2026-10-31 22:49）
 

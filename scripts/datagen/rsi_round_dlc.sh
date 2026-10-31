@@ -3,7 +3,9 @@
 # stage the round's LeRobot v3 release, train M_r from M_{r-1} on DLC, finalize, push M_r to the eval host.
 #   RUN_ROOT=/mnt/data/<user>/rsi-dlc/rsi-<name> PUSH=<alias>:<models dir> bash scripts/datagen/rsi_round_dlc.sh <round>
 # LEROBOT: the round's release (default $RUN_ROOT/lerobot/round<RR>, the OSS copy; or modelscope:<owner>/<repo>).
-# A round already in $RUN_ROOT/lerobot/datasets.jsonl is not staged again.
+# A round already in $RUN_ROOT/lerobot/datasets.jsonl is not staged again. From rsi/train_selection.json's from_round
+# on, train reads only the selected episodes (needs XPolicyLab's reader with episode_allowlist); the selection report
+# is in the job dir and in $WORK/r<RR>/dlc-<job>/.
 set -euo pipefail
 r=${1:?usage: rsi_round_dlc.sh <round>}
 rr=$(printf %02d "$r")
