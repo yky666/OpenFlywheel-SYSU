@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」（「最近任务」第一节）。
+本会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-wooden-blocks`（[PR #66](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/66)，已合并、分支已删）：按商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`。
 更早会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
 更早会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第三节。
@@ -50,8 +50,9 @@
 
 - **用户要求**：积木不是实物孪生，不该放在「Real2Sim 实物孪生」里，单独做一个积木库。
 - **代码**：`env/global_configs.py` 的 `OBJECT_LIBRARIES` 改成 `("Real2Sim", "Blocks", "RoboDojo")`，加载器、布局、平台扫描、编号分配都按这个顺序找（id 仍是 `<类型>/<类别>/<编号>`，各库不重复）；`make_wood_blocks.py` 默认写 `Assets/Object/Blocks/Rigid`；`test_server.py` 加了 Blocks 库物体的扫描断言（`library == "Blocks"`、生成脚本识别）。文档：README 第 4 步、`scripts/objects/SKILL.md`、`ASSETS.md`（积木移到单独一节「积木库」）、`server.py` docstring。
-- **服务器**（合并后做）：`r2s deploy` 新 `main`；共享库 `Object/Real2Sim/Rigid/wood_block_*` 整体移到 `Object/Blocks/Rigid/`；平台建资产库 `blocks`（积木库），11 件的 `library` 设为 `blocks`、`twin` 为 false。结果和验证见本节下一条。
-- **验证**：本机 `bash scripts/check.sh` 142 passed、5 skipped、82 subtests。
+- **服务器**：[PR #67](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/67) 合并（`61e6cfc`）后 `r2s deploy 61e6cfc`（上一个 release `40e89b1`，两者之间的平台代码只多一处 RSI 页面相机配置名，回滚 `r2s rollback`）。共享库 `Object/Real2Sim/Rigid/wood_block_*` 用 `mv` 移到新建的 `Object/Blocks/Rigid/`（目录 uid 1008、775），33 个文件 sha256 前后一致（清单 `5090-2:/data/robodojo-runs/wood-blocks-20261031-152706/blocks-move-sha256.txt`），`Real2Sim` 里不再有积木。平台：先在线备份数据库到 `state/backups/blocks-library-20261031-155318.sqlite3`，管理员临时会话调 `PUT /api/items` 建资产库 `blocks`（积木库），11 件写 `library: blocks`、`twin: false`、`asset_origin: procedural`，`POST /api/scan`，用完 `end_session`（脚本和回读结果：同一运行目录的 `blocks_platform.py`、`blocks-platform.json`）。回滚：把这 8 个目录移回 `Real2Sim/Rigid/`，在平台上把 11 件的库改回、删掉 `blocks` 库。
+- **验证**：本机 `bash scripts/check.sh` 142 passed、5 skipped、82 subtests；PR CI 通过。部署后回读：11 件都在 `blocks` 库，`in_library: true`，目录 `Object/Blocks/...`，生成脚本识别为 `make_wood_blocks.py`，没有写孪生 `spec.json`；release 里的 `object_dir` 找到积木在 Blocks、airpods 仍在 Real2Sim；页面 200、未登录 API 401。没开浏览器看页面（没有平台密码）。
+- **注意**：`5090-2:/root/RoboDojo` 和旧运行目录里的代码副本还是两库的 `OBJECT_LIBRARIES`，在那里跑任务要先更新到 `61e6cfc` 之后，否则找不到积木。
 
 ### 彩色实木积木 11 件（2026-10-31，`chongzheng/objects-wooden-blocks`）
 
