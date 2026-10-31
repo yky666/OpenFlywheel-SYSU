@@ -37,6 +37,13 @@
 
 ## 最近任务
 
+### 长期规则：RSI 数据只存 LeRobot v3 + ModelScope 私有仓（2026-10-31，协议 v0.10）
+
+- 用户定：每轮数据转成 LeRobot v3，上传 ModelScope 私有仓（每轮一个：`rsi_openwam_x5_r6_round<NN>`；没通过验收的另放 `..._round<NN>_rejected`），之后删掉所有主机上的 HDF5。顺序：审计（要 HDF5 里的物体位姿）→ `export.py` 转换并逐条核对 → `upload.py` 上传并逐文件核对 → `registry.json` → 删 HDF5。
+- 训练改为直接读 LeRobot v3：给 OpenWAM 加 RoboDojo 的 LeRobot v3 读取器（XPolicyLab 分支 `chongzheng/openwam-robodojo-lerobot`，能推就提 PR），和 HDF5 读取器逐条比对后接进 `rsi_train.py`（裁判运维 subagent，分支 `chongzheng/rsi-lerobot`）。读取器验证通过前，第 1 轮的 HDF5 不删（第 2 轮训练要用）。
+- 第 1 轮的发布由另一个裁判运维 subagent 做（分支 `chongzheng/rsi-release`，可复用的 `rsi_release.py --round N`）。
+- `dsw-1` 10-31 中午重启过，`/root` 下的东西全没了（只剩 `~/.ssh`）：DSW 系统盘不持久，训练工作目录改放 NAS `/mnt/workspace/rsi-train/`。
+
 ### RSI 多机考试（2026-10-31，`chongzheng/rsi-evalspeed` 已合进本分支）
 
 - `5090-6` 是第二台裁判考试机：`/data/robodojo-runs/rsi-openwam-x5-r6/referee/run` 与 5090-3 同路径镜像（M_0、M_1 sha256 已核对，仿真环境用 5090-6 自带的 `/root/miniconda3/envs/RoboDojo`，策略环境整拷）；5090-3 的 ssh 别名 `5090-6` → 192.168.0.228。
