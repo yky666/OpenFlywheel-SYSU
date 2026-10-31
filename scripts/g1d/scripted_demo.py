@@ -13,6 +13,9 @@ under policy name "scripted_demo".
     g1d_pour_beans_measuring_cups  the same with the 500 ml (source) and 400 ml measuring cups
     g1d_general_pickup        top-down grasp across the target's narrow side, lift 15 cm
     g1d_stack_blocks          stack the two outer blocks on the middle one, each with the arm on its side; arms back
+    g1d_build_block_pattern   the card's block pattern (scripts/objects/block_patterns.py) about its build space,
+                              bottom-up: each block picked top-down by the arm on its side, turned to its place with the
+                              fingers closing along the pattern's depth, set down, that arm home before the next
     g1d_deliver_cup_to_lounge (g1d_counter_mobile) pick the cup from the counter, back off, drive to a gap between the
                               chairs at the lounge's round table, face it and set the cup down
     g1d_pour_water_deliver_to_lounge (g1d_counter_mobile) the jug pour above with water, the jug set back down, then
@@ -33,7 +36,9 @@ from scipy.spatial.transform import Rotation, Slerp
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from env.reward_manager.pattern_match import pattern_error  # noqa: E402
 from scripts.objects import (
+    block_patterns,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
 )
@@ -549,21 +554,36 @@ class Robot:
         self.hold = {a.arm_key: a.q() for a in self.arms}
         self.grip = {a.grip_key: [1.0] for a in self.arms}
         self.home = {a.arm_key: (a.grasp_point(), a.pose()[1]) for a in self.arms}
+        self.home_q = {a.arm_key: a.q() for a in self.arms}
+        self.settle = (
+            None  # (m, actions): after each key hold its target until the arm is this close, at most this long
+        )
         self.step = 0
 
     def arm_for(self, x):
         return min(self.arms, key=lambda a: abs(self.home[a.arm_key][0][0] - x))
 
     def move(self, arm, keys):
-        """Follow `keys` [(grip point, hand rotation, gripper, actions)] with `arm`."""
-        for point, rot, grip in waypoints(arm.grasp_point(), arm.pose()[1], keys):
-            self.hold[arm.arm_key] = arm.ik(point, rot)
-            self.grip[arm.grip_key] = [float(grip)]
-            if self.step % 20 == 0:
-                err = np.linalg.norm(arm.grasp_point() - point)
-                print(f"[scripted_demo] {self.step:3d} {arm.arm_key} err {err:.3f}", flush=True)
-            self.step += 1
-            yield dict(self.hold) | self.grip
+        """Follow `keys` [(grip point, hand rotation, gripper, actions)] with `arm`; with `settle`, wait at each."""
+        for path in [keys] if self.settle is None else [[key] for key in keys]:
+            for point, rot, grip in waypoints(arm.grasp_point(), arm.pose()[1], path):
+                yield self._command(arm, point, rot, grip)
+            if self.settle is not None:
+                point, rot, grip, _ = path[-1]
+                tol, most = self.settle
+                for _ in range(most):
+                    if np.linalg.norm(arm.grasp_point() - point) < tol:
+                        break
+                    yield self._command(arm, point, rot, grip)
+
+    def _command(self, arm, point, rot, grip):
+        self.hold[arm.arm_key] = arm.ik(point, rot)
+        self.grip[arm.grip_key] = [float(grip)]
+        if self.step % 20 == 0:
+            err = np.linalg.norm(arm.grasp_point() - point)
+            print(f"[scripted_demo] {self.step:3d} {arm.arm_key} err {err:.3f}", flush=True)
+        self.step += 1
+        return dict(self.hold) | self.grip
 
     def object(self, label):
         """World centre, rotation, local bbox extents and world z bounds of an object."""
@@ -574,20 +594,27 @@ class Robot:
         z = (as_np(pos) + rot.apply(bbox))[:, 2]
         return as_np(pos) + rot.apply((lo + hi) / 2), rot, hi - lo, z.min(), z.max()
 
-    def pick(self, label, lift=LIFT, close=False):
-        """Top-down grasp across the narrow side, lifted; returns (arm, hand, offset, grip_z, open_cmd, close_cmd)."""
+    def pick(self, label, lift=LIFT, close=False, across=None, prefer=None, period=np.pi):
+        """Top-down grasp across the narrow side (or the local axis `across`), lifted; returns (arm, hand, offset,
+        grip_z, open_cmd, close_cmd). With `prefer` (rad, per arm key): of the hand yaws that grasp the object alike
+        (every `period`: pi for the symmetric jaw, less for a symmetric object, 0 for a round one), the one nearest
+        it."""
         centre, rot, ext, bottom, top = self.object(label)
         axes = rot.as_matrix()  # columns are the object's local axes in world frame
         up = int(np.argmax(np.abs(axes[2])))
-        narrow = min((a for a in range(3) if a != up), key=lambda a: ext[a])
+        narrow = across if across is not None else min((a for a in range(3) if a != up), key=lambda a: ext[a])
         yaw = np.arctan2(axes[1, narrow], axes[0, narrow])  # close along the narrow horizontal local axis
         yaw = (yaw + np.pi / 2) % np.pi - np.pi / 2  # the jaw is symmetric: keep the wrist camera facing forward
         open_cmd = pad_open(ext[narrow])
         grip = np.r_[centre[:2], max(top - 0.03, bottom + FINGER_TIPS + TABLE_CLEAR)]
         arm = self.arm_for(centre[0])
-        if abs(yaw) > np.deg2rad(60):  # sideways grasp: point the wrist toward the shoulder so it stays in reach
-            if (arm.arm_key.startswith("right") and yaw > 0) or (arm.arm_key.startswith("left") and yaw < 0):
-                yaw += -np.pi if yaw > 0 else np.pi
+        if prefer is None:
+            if abs(yaw) > np.deg2rad(60):  # sideways grasp: point the wrist toward the shoulder so it stays in reach
+                if (arm.arm_key.startswith("right") and yaw > 0) or (arm.arm_key.startswith("left") and yaw < 0):
+                    yaw += -np.pi if yaw > 0 else np.pi
+        else:
+            want = prefer[arm.arm_key]
+            yaw = want if not period else yaw + period * round((want - yaw) / period)
         hand = Rotation.from_euler("z", yaw) * TOP_ROT
         print(
             f"[scripted_demo] pick {label} at {centre.round(3)} size {ext.round(3)}"
@@ -601,32 +628,52 @@ class Robot:
                 (grip, hand, 0, 18),  # close on the table so both fingers stop against the object
             ],
         )
+        tilt_err = np.degrees((hand * arm.pose()[1].inv()).magnitude())
         fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
         close_cmd = 0.0 if close else float(np.clip((0.023 - fingers.mean()) / 0.0445, 0.0, 1.0))  # 1.5 mm linear PD
         yield from self.move(arm, [(grip + [0, 0, lift], hand, close_cmd, 30)])
         centre, _, _, _, _ = self.object(label)
         fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
-        print(f"[scripted_demo] lifted {label} to {centre.round(3)} (grip {grip.round(3)}), fingers {fingers.round(4)}")
+        print(
+            f"[scripted_demo] lifted {label} to {centre.round(3)} (grip {grip.round(3)}), fingers {fingers.round(4)},"
+            f" hand {tilt_err:.1f} deg off at the grasp"
+        )
         return arm, hand, arm.pose()[1].inv().apply(centre - arm.grasp_point()), grip[2] - bottom, open_cmd, close_cmd
 
-    def place(self, arm, hand, offset_local, grip_height, open_cmd, close_cmd, xy, surface):
-        """Lower the held object onto `surface` (z) at `xy`, release to `open_cmd` and back off upward."""
+    def place(self, arm, hand, offset_local, grip_height, open_cmd, close_cmd, xy, surface, carry=48, label=None):
+        """Lower the held object onto `surface` (z) at `xy`, release to `open_cmd` and back off upward; `carry`
+        actions to above the spot. With the held object's `label`, the hand is moved over the spot by where the
+        object actually is once there (it may have slipped in the hand on the way)."""
         point = np.r_[np.asarray(xy) - hand.apply(offset_local)[:2], surface + grip_height + PLACE_GAP]
         print(f"[scripted_demo] place at {point.round(3)} on surface {surface:.3f}")
-        yield from self.move(
-            arm,
-            [
-                (point + [0, 0, HOVER], hand, close_cmd, 48),
-                (point, hand, close_cmd, 30),
-                (point, hand, open_cmd, 12),  # release
-                (point + [0, 0, HOVER], hand, open_cmd, 24),
-            ],
-        )
+        keys = [
+            (point + [0, 0, HOVER], hand, close_cmd, carry),
+            (point, hand, close_cmd, 30),
+            (point, hand, open_cmd, 12),  # release
+            (point + [0, 0, HOVER], hand, open_cmd, 24),
+        ]
+        if label is None:
+            yield from self.move(arm, keys)
+            return
+        yield from self.move(arm, keys[:1])
+        fix = np.asarray(xy) - self.object(label)[0][:2]
+        print(f"[scripted_demo] {label} {np.linalg.norm(fix) * 1000:.0f} mm off over the spot, corrected")
+        yield from self.move(arm, [(p + [*fix, 0.0], r, g, n) for p, r, g, n in keys[1:]])
 
     def go_home(self):
         for arm in self.arms:
             point, rot = self.home[arm.arm_key]
             yield from self.move(arm, [(point, rot, 1, 54), (point, rot, 1, 12)])
+
+    def home_joints(self, arm, n=45):
+        """Back to the start pose in joint space: a Cartesian path from a contorted pose can stay contorted."""
+        q0, q1 = arm.q(), self.home_q[arm.arm_key]
+        self.grip[arm.grip_key] = [1.0]
+        for i in range(1, n + 1):
+            s = (i / n) ** 2 * (3 - 2 * i / n)
+            self.hold[arm.arm_key] = q0 + (q1 - q0) * s
+            self.step += 1
+            yield dict(self.hold) | self.grip
 
     def chassis(self):
         """Chassis (AGV_link) position (x, y) and heading of its +X axis, env frame."""
@@ -806,8 +853,83 @@ def stack_actions(env):
     yield from robot.go_home()
 
 
+# Block patterns: the hand yaw every block is set down with, fingers closing along the pattern's depth. Probed from the
+# start pose: each hand reaches its side's scattered blocks within 75 deg of fingers forward, and the build space
+# with the fingers pointing across at it (left -90, right +90 deg) from 3 cm up at y -0.40 .. -0.44 (2 cm short at
+# y -0.36); turned the other way neither reaches the midline. Blocks are gripped at block_patterns.grip_yaw, the
+# layouts turn them to within 20 deg of it (build_asset.GRASP_YAW): the hand turns at most ~95 deg on the way, at
+# PATTERN_TURN_RATE per action under Limiter.
+PATTERN_PLACE_YAW = {"left_arm_joint_state": -np.pi / 2, "right_arm_joint_state": np.pi / 2}
+PATTERN_TURN_RATE = 0.4 / 30  # rad per action, half of REAL_ARM_VMAX
+# Limiter slows the long first moves from the start pose: the arm fell 9 cm behind on the way to a block and swept it
+# away low down. Every key is held until the arm is this close (m), for at most this many actions.
+PATTERN_SETTLE = (0.005, 60)
+LANDED_TOL = 0.03  # m: a block set down further than this from plan does not steer the next places
+
+
+def block_pattern_actions(env):
+    """Build the card's pattern about block_patterns.BUILD_XY, bottom-up in its piece order. Every block is gripped
+    across its local Y (its 30 mm depth; a half-cylinder then holds its dome to the front) and set down with the hand
+    at PATTERN_PLACE_YAW, the fingers closing along the pattern's depth: they pass in front of and behind it, not into
+    the gap to a neighbour, and the block gets its pattern yaw. Each place is corrected by how far the blocks already
+    set down landed from plan, set onto the measured top of the blocks under it; that arm goes back to its start pose
+    in joint space before the next block."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    pattern = env.pattern[0]
+    labels = block_patterns.labels(pattern)
+    table = min(robot.object(label)[3] for label in labels)
+    site = np.asarray(block_patterns.BUILD_XY, dtype=float)
+    planned, landed = {}, {}
+    print(f"[scripted_demo] pattern {pattern['name']} ({pattern['zh']}), {len(labels)} blocks, table {table:.3f}")
+    for i, (cat, x, z) in enumerate(pattern["pieces"]):
+        label = labels[i]
+        period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
+        prefer = np.radians(block_patterns.grip_yaw(*robot.object(label)[0][:2]))
+        arm, hand, offset, grip_height, open_cmd, close_cmd = yield from robot.pick(
+            label, lift=HOVER, across=1, prefer=dict.fromkeys(robot.home, prefer), period=period
+        )
+        width = block_patterns.SIZES[cat][0]
+        under = [
+            labels[j]
+            for j, (c, xb, zb) in enumerate(pattern["pieces"][:i])
+            if abs(zb + block_patterns.SIZES[c][2] - z) < 0.0015
+            and min(x + width / 2, xb + block_patterns.SIZES[c][0] / 2)
+            > max(x - width / 2, xb - block_patterns.SIZES[c][0] / 2)
+        ]
+        surface = max((robot.object(b)[4] for b in under), default=table + z)
+        good = [landed[b] - planned[b] for b in landed if np.linalg.norm(landed[b] - planned[b]) < LANDED_TOL]
+        shift = np.mean(good, axis=0) if good else np.zeros(2)
+        planned[label] = site + [x, 0.0]
+        yaw = (hand * TOP_ROT.inv()).as_euler("zyx")[0]  # pick() turned TOP_ROT this much about z
+        turn = wrap(PATTERN_PLACE_YAW[arm.arm_key] - yaw)
+        target = planned[label] + shift
+        print(f"[scripted_demo] {label} {cat} to {target.round(3)} on {surface:.3f}, turn {np.degrees(turn):.0f}")
+        carry = max(48, int(np.ceil(abs(turn) / PATTERN_TURN_RATE)))
+        held = Rotation.from_euler("z", turn) * hand
+        yield from robot.place(
+            arm, held, offset, grip_height, open_cmd, close_cmd, target, surface, carry=carry, label=label
+        )
+        landed[label] = robot.object(label)[0][:2]
+        print(f"[scripted_demo] {label} landed at {landed[label].round(3)} (planned {planned[label].round(3)})")
+        yield from robot.home_joints(arm)
+    poses = [robot.lm.get_instance_pose(0, label=label) for label in labels]
+    xy, z, tilt, yaw = pattern_error(
+        [as_np(p) for p, _ in poses],
+        [from_wxyz(as_np(q)).as_matrix() for _, q in poses],
+        block_patterns.targets(pattern),
+        [block_patterns.YAW_PERIOD[cat] for cat, _, _ in pattern["pieces"]],
+        pattern["anchor"],
+    )
+    built = env.reward_manager.call_func_parser(env.built_check(0), 0)
+    print(
+        f"[scripted_demo] pattern built {built:.0f}: worst xy {xy * 1000:.0f} mm, z {z * 1000:.0f} mm,"
+        f" tilt {tilt:.0f} deg, yaw {yaw:.0f} deg"
+    )
+
+
 # experts whose commands go through Limiter (the others predate it; their datasets were made without it)
-LIMITED = {"g1d_pour_water_deliver_to_lounge"}
+LIMITED = {"g1d_pour_water_deliver_to_lounge", "g1d_build_block_pattern"}
 
 DEMOS = {
     "g1d_pour_water_into_cup": pour_actions,
@@ -817,6 +939,7 @@ DEMOS = {
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
     "g1d_pour_water_deliver_to_lounge": pour_deliver_actions,
+    "g1d_build_block_pattern": block_pattern_actions,
 }
 
 

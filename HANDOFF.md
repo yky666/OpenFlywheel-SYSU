@@ -2,9 +2,8 @@
 
 更新时间：2026-10-31
 本会话分支：`chongzheng/platform-task-video`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@5947f0c`）：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-task-drawer`（[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73)，已合并、已部署）：「登记任务」向导重排，加确认步（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-task-rounds`（[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72)，已合并、已部署）：任务定义和数据采集拆开，定义登记后锁定，采集按轮次（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-benchmarks`（[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71)，已合并、已部署）：平台新增「测试基准」，定义存平台数据库、带版本，模型按基准打加权成功率和 macro；默认「倒豆」「积木」两个 v1（「最近任务」第一节）。
+上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第一节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
+更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
 更早会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库。
@@ -60,6 +59,20 @@
 - **服务端**：`POST /api/task-video?id=&name=`（只给已登记的任务，分块写盘，和场景网格共用 `stream_upload`）；`DELETE /api/photo` 也能删 `tasks/<任务>/videos/` 里的视频；`scan_tasks` 新增 `videos`、`definition_draft`；`registration.json` 新增 `object_hints`；`.mov` 可直接播放。`.gitignore` 排除 `real2sim/tasks/*/videos/`（视频只在平台状态目录）。
 - **抽屉**：新增「真机示例视频」（播放、补传、删除）和「定义草稿」；「登记的定义」只列有值的项，可改字段只剩任务定义、成功判据、备注（旧登记填过的其他字段照常显示）。
 - **验证**：本机 `bash scripts/check.sh origin/main` 145 passed、5 skipped；新增 `test_task_videos_and_draft`（未登记不能传、格式校验、文件名清洗、扫描、无草稿锁定 409、未锁定不能开轮次、确认时合并草稿且用户的字段优先、锁定后能开轮次、删除视频）；`node --check`。本机临时库浏览器：用 ffmpeg 生成的 3 s 视频走完向导、上传、抽屉里播放、模拟 agent 写 `definition.json` 后显示草稿、确认锁定后抽屉换成实现任务。测试文件已删。
+
+### 搭积木任务 `g1d_build_block_pattern`（2026-10-31，`chongzheng/task-block-patterns`）
+
+- **用户要求**（/goal）：用积木库的积木设计几个类似「推土机、小汽车、小狗」商品图那样的造型；桌上放一张印着图案的纸当视觉参考，指令「用积木搭出这个形状」；脚本专家从零散积木搭成图案；第一版全用原木色。
+- **图案**（`scripts/objects/block_patterns.py`，只依赖 numpy，布局、纸卡、判据、专家都从这里读）：小房子（两块正方体 + 60 mm 长条 + 大三棱柱屋顶）、牌坊（两根高圆柱 + 90 mm 长条 + 半圆柱）、拱桥（拱形 + 两侧正方体 + 90 mm 长条 + 小三棱柱）。积木都是自然放置的姿态，只绕竖轴转；并排的积木留 10 mm。小汽车试过：立着的圆柱从正面看是长方形、当不了轮子，换成了牌坊。
+- **任务**：`task/RoboDojo/tasks/g1d_build_block_pattern.py` + `config/…yml`（登记为 `task_inventory` 的 custom）。纸卡 `Rigid/block_pattern_card/0000N`（N = 图案编号）决定图案，积木标签 `block_<i>` 按图案的放置顺序。判据：`env/reward_manager/pattern_match.py`（新的 `is_pattern_built`，`func_parser` / `reward_manager` 只增不改）以图案里一块长条形积木定图案坐标系，逐块查相对位置（xy 15 mm、z 10 mm）、竖直（10°）、朝向（按形状对称性取模，15°），图案可以在桌上任意位置、任意朝向；再加两手松开（0.8）。指令中英文各三条同义句（「用积木搭出这个形状」/ "Build this shape with the blocks." 等）。步数上限 2700。
+- **纸卡**：`scripts/objects/make_pattern_cards.py`，A6 横版 2 mm 卡纸，正面印图案正视图（木纹填充、描边、地面线），图案上方朝 +Y（正对机器人）；`check_object.py` 3/3 OK。
+- **布局**（`scripts/g1d/build_asset.py` 的 `PATTERN_TASKS`，只给 `g1d` 办公室）：每个种子 12 个，布局编号 i 是第 i mod 3 个图案；纸卡在 (0, -0.26)，搭建区在 (0, -0.42)；积木散放在 |x| 0.10–0.19、y -0.53 – -0.37（15 mm 以下的扁平积木只放 y -0.45 – -0.37）。目标不在中线上的积木一定放在目标那一侧（放不下就整张布局重抽），中线上的放到已占面积小的一侧；朝向按它那一侧的手最好抓的角度 ±20°（`block_patterns.grip_yaw`）。
+- **专家**（`scripts/g1d/scripted_demo.py` 的 `block_pattern_actions`，过 `Limiter`）：逐块从上方夹积木的 30 mm 厚度方向，放下时左手偏航 -90°、右手 +90°（手指沿图案纵深闭合，不碰左右邻块），叠放取下面积木的实测顶面，按已放积木的偏差修正落点，每块之后关节空间回初始位置；`Robot.move` 可选每段等手到位（`settle`，只这个任务开）。`Robot.pick` 加了可选的 `across` / `prefer` / `period`，默认行为不变。
+- **调通过程中的发现**（都写在代码常量注释里）：抓起后抬 15 cm 撞手腕俯仰极限，改 6 cm；探针（`block-patterns-20261031-193104/scripts/g1d/probe_yaw.py`）显示左手在搭建区只能用负偏航、在自己一侧散放区 ±75° 都行，±90° 的放置在 y -0.40 – -0.44 才在 3 cm 低处到位，所以搭建区从 -0.36 挪到 -0.42；笛卡尔回初始位置会卡在别扭构型，改关节空间；Limiter 下首段移动落后 9 cm、低处横扫把积木推走，加 settle；扁平积木的抓取探针（`probe_flat.py`）：60° 手指、指尖离桌 5–6 mm 才夹得住（压低到 -5 mm 反而三种都夹空，75°/90° 全失败）；拱桥正方体离长条端只有 2 mm 时上层会塌，改成 ±0.070；v13 拱桥 3/4，失败那次是目标在右侧的正方体被散放在左侧，左手跨中线放到 x 0.07 时跟踪误差涨到 41 mm、放偏 1 cm，长条和三棱柱跟着偏，于是改成上面的「放在目标那一侧」；放置前还按积木在手里的实际位置修正落点（`Robot.place` 的 `label`）。
+- **验证**（`5090-2:/data/robodojo-runs/block-patterns-20261031-193104/`，office `g1d`，最终代码、重新生成的布局，v14）：脚本专家三个图案各 4 个布局全部搭成：小房子种子 0 布局 0/3/6/9、牌坊种子 1 布局 1/4/7/10、拱桥种子 2 布局 2/5/8/11，三份 `_result.json`（`eval_result/RoboDojo/g1d_build_block_pattern/scripted_demo/g1d/{0,1,2}_scripted/2026-10-31_23-09-16/`）都是 `success_rate` 1.0、`eval_time` 4，进程退出码 0；开局 / 结束画面在运行目录 `frames/v14/`。本机 `bash scripts/check.sh` 153 passed、5 skipped（新增 `test_block_patterns.py` 9 项：图案能立、判据对平移/旋转/对称件通过、偏 2 cm / 浮 2 cm / 转 30° / 倒下 / 互换都判失败、`SIZES` 和生成的积木一致）。
+- **装库**：共享库新增 `Object/Blocks/Rigid/block_pattern_card/0000{0,1,2}` 和 `Eval_Layout/RoboDojo/g1d/{0,1,2}/g1d_build_block_pattern_*.json`（36 个），都是新文件，sha256 清单在运行目录 `install-patterns-sha256.txt`；布局 23:32 换成 v14 用的新版（旧版备份 `/data/robodojo-assets/backups/block-pattern-layouts-20261031-233243.tar.gz`，新版 sha256 在运行目录 `install-layouts-v14-sha256.txt`）；纸卡预览已 `r2s publish`，平台上归「积木库」（数据库备份 `state/backups/pattern-cards-20261031-214056.sqlite3`）。已 `r2s deploy 360bc1e`（PR #74 + 修复 #75），平台扫描到这个任务：custom、可运行、步数上限 2700，`g1d` 36 个布局，物体是 3 张图案卡和 8 种原木积木。
+- **部署**：PR #74 合并（`6cb2c09`）后第一次 `r2s deploy` 没起来、自动切回 `5947f0c`：平台只用标准库，启动时 `import build_asset` 取场景表，而 `build_asset.py` 顶部导入了依赖 numpy 的 `block_patterns`。改成在 `block_pattern_layout` 里导入，`test_block_patterns.py` 加了「屏蔽 numpy 也能导入 build_asset」（对旧版失败、新版通过）；改后在服务器重新生成的 36 个布局和共享库逐个相同。
+- **剩余**：只在办公室 `g1d` 有布局；纸卡上的图案还没有在真实打印件上核对；没跑策略评测；彩色变体版本（用户说「最开始的版本」全用原木色）留给下一版。
 
 ### 「登记任务」向导重排（2026-10-31，`chongzheng/platform-task-drawer`）
 

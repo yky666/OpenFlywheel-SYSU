@@ -1012,6 +1012,29 @@ class RewardManager:
         args = {"label": label, "percentage": percentage, "tag": tag}
         return ("is_joint_position_below_ratio", args)
 
+    def is_pattern_built(
+        self,
+        label_list,
+        target,
+        yaw_period,
+        anchor=0,
+        xy_threshold=0.015,
+        z_threshold=0.01,
+        tilt_threshold=10,
+        yaw_threshold=15,
+    ):
+        args = {
+            "label_list": label_list,
+            "target": target,
+            "yaw_period": yaw_period,
+            "anchor": anchor,
+            "xy_threshold": xy_threshold,
+            "z_threshold": z_threshold,
+            "tilt_threshold": tilt_threshold,
+            "yaw_threshold": yaw_threshold,
+        }
+        return ("is_pattern_built", args)
+
     def is_A_xy_distance_close_to_pos(self, label, pos, dis_threshold=0.03):
         args = {"label": label, "pos": pos, "dis_threshold": dis_threshold}
         return ("is_A_xy_distance_close_to_pos", args)
