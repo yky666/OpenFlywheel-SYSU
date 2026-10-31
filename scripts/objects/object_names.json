@@ -889,6 +889,21 @@
         "en": ["half-cylinder block", "pink half-cylinder block", "pink wooden half-cylinder block three centimetres across"],
         "zh": ["半圆柱积木", "粉色半圆柱积木", "直径3厘米的粉色木质半圆柱积木"]
     },
+    "Rigid/block_pattern_card/00000": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "house pattern card", "card with a drawing of a block house"],
+        "zh": ["图案卡", "小房子图案卡", "画着积木小房子的卡片"]
+    },
+    "Rigid/block_pattern_card/00001": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "gate pattern card", "card with a drawing of a block gate"],
+        "zh": ["图案卡", "牌坊图案卡", "画着积木牌坊的卡片"]
+    },
+    "Rigid/block_pattern_card/00002": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "bridge pattern card", "card with a drawing of a block bridge"],
+        "zh": ["图案卡", "拱桥图案卡", "画着积木拱桥的卡片"]
+    },
     "Articulation/plastic_bottle/00000": "Clutter/plastic_bottle/00000",
     "Articulation/plastic_bottle/00001": "Clutter/plastic_bottle/00001",
     "Articulation/plastic_bottle/00002": "Clutter/plastic_bottle/00002",

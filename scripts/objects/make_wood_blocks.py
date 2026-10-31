@@ -39,7 +39,6 @@ import traceback
 import uuid
 
 import numpy as np
-from PIL import Image
 from scipy.spatial import ConvexHull
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -364,6 +363,8 @@ def self_check(b, c):
 def wood_texture(path, seed=0):
     """Tileable beech grain, TEX_PX square for TEX_M of wood, grain along the image x axis: broad streaks, fine dark
     lines and the short dark ray flecks of beech. Periodic by construction (filtered FFT noise, wrapped flecks)."""
+    from PIL import Image  # only here: the geometry needs no PIL
+
     rng = np.random.default_rng(seed)
     n = TEX_PX
     f = np.fft.fftfreq(n) * n  # cycles per tile

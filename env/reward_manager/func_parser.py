@@ -6,6 +6,7 @@ from shapely.geometry import Point, Polygon
 import torch
 import transforms3d as t3d
 
+from env.reward_manager.pattern_match import pattern_built
 from utils.transformer import *
 
 if TYPE_CHECKING:
@@ -1927,6 +1928,29 @@ class Func_Parser:
         if xy_dis < dis_threshold:
             return 1.0
         return 0.0
+
+    def is_pattern_built(self, args):
+        """The objects `label_list` stand in the pattern `target` (per object: centre x, y, z and yaw in deg, in a
+        pattern frame fixed by object `anchor`), within the tolerances; see pattern_match."""
+        env_idx = args["env_idx"]
+        positions, rotations = [], []
+        for label in args["label_list"]:
+            inst_name = self.layout_manager.get_instance_name(label=label, env_idx=env_idx)
+            pos, quat = self.layout_manager.get_instance_pose(inst_name=inst_name, env_idx=env_idx)
+            positions.append(np.asarray(pos, dtype=float))
+            rotations.append(quat_to_mat(quat))
+        built = pattern_built(
+            positions,
+            rotations,
+            args["target"],
+            args["yaw_period"],
+            args["anchor"],
+            args["xy_threshold"],
+            args["z_threshold"],
+            args["tilt_threshold"],
+            args["yaw_threshold"],
+        )
+        return 1.0 if built else 0.0
 
     def is_A_functional_point_close_to_B_functional_point(self, args):
         env_idx = args["env_idx"]
