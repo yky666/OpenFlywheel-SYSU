@@ -54,6 +54,7 @@ def test_train_overrides_pin_init_stats_and_mix():
         lr_min_ratio=0.1,
         workers=8,
         round=2,
+        generated="hdf5",
         extra=[],
     )
     ov = rsi_train.train_overrides(a, "/m/M_1", "/w/r02")
@@ -110,7 +111,7 @@ def test_dlc_job_spec(monkeypatch):
 
 
 def test_worker_keeps_the_recipe_but_the_per_gpu_batch(monkeypatch):
-    a = _train_args(monkeypatch, "--nodes", "2", "--save-steps", "1000", "training.foo=1")
+    a = _train_args(monkeypatch, "--nodes", "2", "--save-steps", "1000", "--generated", "hdf5", "training.foo=1")
     argv = rsi_train.worker_argv(a, "/mnt/data/r/rsi-x", "/mnt/data/m/M_1", "/mnt/data/r/rsi-x/jobs/j", 8)
     got = {}
     monkeypatch.setattr(rsi_train, "cmd_dlc_worker", lambda w: got.setdefault("w", w))
@@ -129,3 +130,77 @@ def test_steps_per_hour_from_tqdm():
     steps, rate = rsi_train.steps_per_hour(log)
     assert steps == 1010 and rate == pytest.approx(1000 * 3600 / (5610 - 55))
     assert rsi_train.steps_per_hour("no progress") is None
+
+
+def _stage_rows(run_root, *rows):
+    (run_root / "lerobot").mkdir(parents=True, exist_ok=True)
+    with open(run_root / "lerobot" / rsi_train.LEROBOT_INDEX, "a") as f:
+        for rnd, name, tasks in rows:
+            f.write(json.dumps({"round": rnd, "name": name, "tasks": tasks}) + "\n")
+
+
+def test_lerobot_rounds_are_cumulative(tmp_path):
+    _stage_rows(tmp_path, (2, "round02", {"stack_bowls": 3}), (1, "round01", {"hang_mugs": 1}))
+    _stage_rows(tmp_path, (1, "round01", {"hang_mugs": 2}))
+    assert rsi_train.lerobot_dirs(tmp_path, 1) == [tmp_path / "lerobot" / "round01"]
+    assert [d.name for d in rsi_train.lerobot_dirs(tmp_path, 3)] == ["round01", "round02"]
+    assert rsi_train.lerobot_rows(tmp_path)["round01"]["tasks"] == {"hang_mugs": 2}
+    assert rsi_train.lerobot_dirs(tmp_path / "none", 3) == []
+
+
+def test_lerobot_overrides_list_every_staged_round(tmp_path, monkeypatch):
+    _stage_rows(tmp_path, (1, "round01", {}), (2, "round02", {}))
+    a = _train_args(monkeypatch)
+    a.run_root, a.round = str(tmp_path), 2
+    ov = rsi_train.train_overrides(a, "/m/M_1", "/w/r02")
+    lerobot = tmp_path / "lerobot"
+    assert "dataloader=rsi_mix_lerobot" in ov and "dataloader=rsi_mix" not in ov
+    assert f"dataloader.datasets.generated.dataset_dir=['{lerobot / 'round01'}','{lerobot / 'round02'}']" in ov
+    stats = [o for o in ov if "normalization_stats_path" in o]
+    assert stats == [
+        f"++dataloader.datasets.{s}.normalization_stats_path=/m/M_1/normalization_stats.npy"
+        for s in ("official", "generated")
+    ]
+    pod = rsi_train.train_overrides(a, "/i", "/o", [Path("/root/rsi-dlc/run/lerobot/round01")])
+    assert "dataloader.datasets.generated.dataset_dir=['/root/rsi-dlc/run/lerobot/round01']" in pod
+    a.round = 0
+    with pytest.raises(SystemExit):
+        rsi_train.train_overrides(a, "/i", "/o")
+    mix = yaml.safe_load((rsi_train.MIX_CONFIGS / "dataloader" / "rsi_mix_lerobot.yaml").read_text())
+    assert mix["defaults"][:2] == ["robodojo@datasets.official", "robodojo_lerobot@datasets.generated"]
+
+
+def test_worker_argv_passes_the_generated_source(monkeypatch):
+    a = _train_args(monkeypatch, "--nodes", "4")
+    argv = rsi_train.worker_argv(a, "/mnt/data/r/rsi-x", "/mnt/data/m/M_1", "/mnt/data/r/rsi-x/jobs/j", 4)
+    assert argv[argv.index("--generated") + 1] == "lerobot"
+
+
+def test_stage_takes_lerobot_or_hdf5(tmp_path, monkeypatch):
+    import numpy as np
+
+    init = tmp_path / "M_0"
+    init.mkdir()
+    np.save(init / "normalization_stats.npy", {"eef": {"min": np.zeros(20), "max": np.ones(20)}})
+    argv = ["stage", "--run-root", str(tmp_path), "--round", "1", "--init", str(init)]
+    for extra in ([], ["--lerobot", "/x/round01", "/some/batch"]):
+        with pytest.raises(SystemExit):
+            rsi_train.main([*argv, *extra])
+    seen = {}
+    monkeypatch.setattr(rsi_train, "stage_lerobot", lambda a, run_root, lo, hi: seen.update(name=a.name, src=a.lerobot))
+    rsi_train.main([*argv, "--lerobot", "modelscope:me/rsi_x_round01"])
+    assert seen == {"name": None, "src": "modelscope:me/rsi_x_round01"}
+
+
+def test_finalize_counts_the_generated_data_the_run_read(tmp_path):
+    _stage_rows(tmp_path, (1, "round01", {"hang_mugs": 2, "stack_bowls": 1}), (2, "round02", {"stack_bowls": 4}))
+    cfg = {"dataloader": {"datasets": {"generated": {"type": "robodojo_lerobot", "dataset_dir": ["/pod/round01"]}}}}
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg))
+    got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
+    assert got == {"generated_episodes": {"r01": {"hang_mugs": 2, "stack_bowls": 1}}, "generated_datasets": ["round01"]}
+    cfg["dataloader"]["datasets"]["generated"] = {"type": "robodojo", "dataset_dir": str(tmp_path / "generated")}
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg))
+    (tmp_path / "generated").mkdir()
+    (tmp_path / "generated" / "manifest.jsonl").write_text(json.dumps({"round": 1, "task": "stack_bowls"}) + "\n")
+    got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
+    assert got == {"generated_episodes": {"r01": {"stack_bowls": 1}}}
