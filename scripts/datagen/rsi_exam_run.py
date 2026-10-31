@@ -18,8 +18,9 @@ mode: one runner per host by hand, then the same rsync back.
 
 Lane capacity on a 32 GB card: the OpenWAM server (25 GB) needs a GPU of its own and serves one client only (the
 model keeps the last update_obs_batch for the next get_action_batch, so a second client would get actions computed
-from the other client's observations). An Isaac client with ten envs peaks at about 14.5 GB: two lanes may share an
-env GPU (e.g. 0:1,2:1); four on one card run out of device memory and hang.
+from the other client's observations). Give every lane its own env GPU too: an Isaac client with ten envs peaks at
+14.5 GB on stack_* but two make_toast / pour_liquid_into_cup clients on one card reach 32 GB and fail with
+ERROR_OUT_OF_DEVICE_MEMORY (four stack_* clients on one card hang the same way).
 """
 
 import argparse
