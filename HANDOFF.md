@@ -37,6 +37,14 @@
 
 ## 最近任务
 
+### RSI 多机考试（2026-10-31，`chongzheng/rsi-evalspeed` 已合进本分支）
+
+- `5090-6` 是第二台裁判考试机：`/data/robodojo-runs/rsi-openwam-x5-r6/referee/run` 与 5090-3 同路径镜像（M_0、M_1 sha256 已核对，仿真环境用 5090-6 自带的 `/root/miniconda3/envs/RoboDojo`，策略环境整拷）；5090-3 的 ssh 别名 `5090-6` → 192.168.0.228。
+- `rsi_exam_run.py --lanes 0:4,...,5090-6:0:4,...`：远端路在远端起 runner，ops 实时写回主机，结束后按 run id 拉回结果，G2 在主机统一做；长任务按负载拆块。实测每路每小时约 14–16 回合；8 路时 exam_r3（约 450 回合）约 4 小时、封存探针约 1 小时。
+- 一个 OpenWAM 策略服务不能接两个仿真客户端：`update_obs_batch` 和 `get_action_batch` 是两次调用，客户端会拿到对方观测算出的动作（不报错）。要共享得在 XPolicyLab 给 OpenWAM 加原子的 `infer_batch`。两路共用一张仿真卡也会显存不足。现有考试每路独占策略服务，不受影响。
+- 新脚本 `5090-3:.../referee/run/eval_model_mh.sh <r> [下一轮 manifest]`：校验并链接 M_r（两台）、把考卷布局 / env_cfg / 封存布局同步到 5090-6、等两台 GPU 全空（最多 3 小时）、8 路封存探针并计分、8 路下一轮考卷。`close_round.sh` 推送到 5090-2 加了重试。`rounds/r3/manifest_referee.json` 已生成（exam_r3 + 能力集合，378 回合）。
+- 用户定：裁判机在两次考试之间借给数据方采集（10-31 起数据方在 5090-3、5090-6 上各 8 卡），M_r 要考试前通知数据方让出。
+
 ### RSI 训练改到 PAI-DLC（2026-10-31，`chongzheng/rsi-dlc` 已合进本分支）
 
 - `rsi_train.py train --backend dlc --nodes N`：镜像用 dsw-6 的 `acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam`（缺的 9 个 wheel 在 OSS `chongzheng/rsi-dlc/wheels` 启动时装），PyTorchJob、灵骏配额 `quotajz7caynwy4i`、数据源 `d-88tn5egxf1zduc4xk1` 挂 `/mnt/data`（= `oss://ai-yw2030-oss/2030-EAI/`）；pod 先把 M_{r-1}、生成数据、官方数据拷到本地盘（每 pod 808 GB 约 7.5 分钟）再训。全局 batch 保持 128（4 节点每卡 4）。
