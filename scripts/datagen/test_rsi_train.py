@@ -94,6 +94,7 @@ def _train_args(monkeypatch, *extra):
     seen = {}
     monkeypatch.setattr(rsi_train, "cmd_train_dlc", lambda a: seen.setdefault("a", a))
     rsi_train.main([*argv, "--backend", "dlc", *extra])
+    seen["a"].mix_official = 0.5 if seen["a"].mix_official is None else seen["a"].mix_official  # as cmd_train_dlc
     return seen["a"]
 
 
@@ -201,15 +202,20 @@ def test_stage_takes_lerobot_or_hdf5(tmp_path, monkeypatch):
 def test_finalize_counts_the_generated_data_the_run_read(tmp_path):
     _stage_rows(tmp_path, (1, "round01", {"hang_mugs": 2, "stack_bowls": 1}), (2, "round02", {"stack_bowls": 4}))
     cfg = {"dataloader": {"datasets": {"generated": {"type": "robodojo_lerobot", "dataset_dir": ["/pod/round01"]}}}}
+    cfg["dataloader"]["datasets"]["official"] = {"weight": 0.5}
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg))
     got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
-    assert got == {"generated_episodes": {"r01": {"hang_mugs": 2, "stack_bowls": 1}}, "generated_datasets": ["round01"]}
+    assert got == {
+        "generated_episodes": {"r01": {"hang_mugs": 2, "stack_bowls": 1}},
+        "generated_datasets": ["round01"],
+        "mix_official": 0.5,
+    }
     cfg["dataloader"]["datasets"]["generated"] = {"type": "robodojo", "dataset_dir": str(tmp_path / "generated")}
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg))
     (tmp_path / "generated").mkdir()
     (tmp_path / "generated" / "manifest.jsonl").write_text(json.dumps({"round": 1, "task": "stack_bowls"}) + "\n")
     got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
-    assert got == {"generated_episodes": {"r01": {"stack_bowls": 1}}}
+    assert got == {"generated_episodes": {"r01": {"stack_bowls": 1}}, "mix_official": 0.5}
 
 
 RULES = dict(from_round=3, max_len_ratio=0.8, cap_official_ratio=3.0, seed=0, exclude=[{"round": 1, "task": "a"}])
@@ -249,19 +255,28 @@ def test_train_writes_the_allowlist_from_the_selection_round(tmp_path, monkeypat
     a = _train_args(monkeypatch, "--selection", str(rules), "--official-frames", str(official))
     a.run_root, a.official = str(tmp_path), "/d/official"
     assert rsi_train.write_selection(a, tmp_path / "job") is None  # round 2 < from_round
-    a.round = 3
+    a.round, a.mix_official = 3, None
     allow = rsi_train.write_selection(a, tmp_path / "job")
     assert json.loads(allow.read_text()) == {"round01": [0], "round02": []}  # 500 > 0.8 x 550
-    assert (tmp_path / "job" / "selection.txt").is_file()
+    assert a.mix_official == pytest.approx(1000 / 1100)  # by frames: official 1000, generated kept 100
+    report = json.loads((tmp_path / "job" / "selection.json").read_text())
+    assert report["mix_source"] == "frames" and report["tasks"][0]["gen_share"] == pytest.approx(100 / 1100)
+    assert "mix_official=0.9091 (frames)" in (tmp_path / "job" / "selection.txt").read_text()
+    a.mix_official = 0.5
+    rsi_train.write_selection(a, tmp_path / "job2")
+    explicit = json.loads((tmp_path / "job2" / "selection.json").read_text())
+    assert a.mix_official == 0.5 and explicit["mix_source"] == "explicit"
     a.episode_allowlist = str(allow)
     assert f"++dataloader.datasets.generated.episode_allowlist={allow}" in rsi_train.train_overrides(a, "/i", "/o")
     argv = rsi_train.worker_argv(a, "/mnt/data/r", "/mnt/data/m", "/mnt/data/j", 4)
     assert argv[argv.index("--episode-allowlist") + 1] == str(allow)
     cfg = {"dataloader": {"datasets": {"generated": {"type": "robodojo_lerobot", "episode_allowlist": str(allow)}}}}
+    cfg["dataloader"]["datasets"]["official"] = {"weight": 0.9}
     cfg["dataloader"]["datasets"]["generated"]["dataset_dir"] = ["/pod/round01", "/pod/round02"]
     (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg))
     got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
     assert got["generated_episodes"] == {"r01": {"stack_blocks": 1}} and got["episode_allowlist"] == str(allow)
+    assert got["mix_official"] == 0.9
 
 
 def test_committed_selection_rules():
