@@ -37,6 +37,14 @@
 
 ## 最近任务
 
+### RSI 训练改到 PAI-DLC（2026-10-31，`chongzheng/rsi-dlc` 已合进本分支）
+
+- `rsi_train.py train --backend dlc --nodes N`：镜像用 dsw-6 的 `acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam`（缺的 9 个 wheel 在 OSS `chongzheng/rsi-dlc/wheels` 启动时装），PyTorchJob、灵骏配额 `quotajz7caynwy4i`、数据源 `d-88tn5egxf1zduc4xk1` 挂 `/mnt/data`（= `oss://ai-yw2030-oss/2030-EAI/`）；pod 先把 M_{r-1}、生成数据、官方数据拷到本地盘（每 pod 808 GB 约 7.5 分钟）再训。全局 batch 保持 128（4 节点每卡 4）。
+- 实测：dsw-6 5.5 s/步；DLC 2 节点 3.19 s/步、4 节点约 1.62 s/步（扩展效率约 85%）。一轮 3000 步含开销：4 节点约 2 小时，dsw-6 约 4.6 小时。用户看到的 3.82% GPU 利用率是 80 步测试任务里启动占了 11 分钟、训练只有 2.5 分钟。
+- 修了已有 bug：OpenWAM 在 `save_steps=0` 时不存权重，现在 0 改成按总步数存最终一次（第 1 轮传的 1000，没受影响）。
+- 第 2 轮起从 `dsw-1` 发起：`dsw-1:/root/rsi-train/round_dlc.sh <r> <M_prev> 3000 <5090-3 上的数据目录>…`（stage 从 5090-3 拉 → DLC 4 节点 → finalize → push 到 5090-3）。代码在 `dsw-1:/root/rsi-train/RoboDojo`（OpenWAM 从 5090-3 的 leaderboard-baseline XPolicyLab 拉的），累计清单在 `/root/rsi-train/rsi-openwam-x5-r6/generated/manifest.jsonl`，OSS 上的累计生成数据在 `/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/generated`（只增不删）。dsw-6 的反向隧道 10-31 断了，连不上。dsw-1 没有 tmux。
+- 风险：看不到配额余量（GetQuota 无权限），排队可能很长；实例角色的 OSS API 403，只能走 ossfs 单流写（约 215 MB/s）。从 5090 来的公网入口 116.63.180.90 并发多时会重置 SSH 连接。
+
 ### RSI exam_r3 和裁判判定（2026-10-31）
 
 - 评测方出了 exam_r3（358 个布局：考题 258、锚点 100，每个维度前沿 36，G1 通过；分支 `chongzheng/rsi-exam-r1` 0a38dbe）。考 M_2，等第 2 轮训练完再考。
