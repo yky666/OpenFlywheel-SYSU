@@ -12,7 +12,8 @@ never in rho. The frontier
 level of an axis moves up when rho's 95% lower bound >= UP, down when the upper bound < DOWN, by one level, inside
 L1..L3; the pooled decision applies to every family on that axis. Writes
 - out/rounds/r<N>/scores.json: every number, referee only;
-- out/out/data/scorecard_r<N>.json: banded (score per 5 points, rho per 0.1), subjects with n >= MIN_N only;
+- out/out/data/scorecard_r<N>.json: banded (score per 5 points, rho per 0.1), subjects with n >= --min-publish only
+  (level moves always need MIN_N);
 - out/out/exam/results_r<N>/episodes.json and out/levels_<N>.json (+ a copy for the exam side).
 """
 
@@ -113,14 +114,14 @@ def judge(eps, levels, prev_anchors=None):
     }  # fmt: skip
 
 
-def scorecard(j, rnd, model):
+def scorecard(j, rnd, model, min_publish=MIN_N):
     return {
         "round": rnd,
         "model": model,
         "subjects": [
             {"axis": r["axis"], "level": int(r["level"][1]), "n": r["n"], "score": band(r["score"], 5),
              "retention": band(r["rho"], 0.1)}
-            for r in j["subjects"] if r["n"] >= MIN_N
+            for r in j["subjects"] if r["n"] >= min_publish
         ],
         "capability": [{"task": t, "n": c["n"], "score": band(c["score"], 5)} for t, c in j["capability"].items()],
         "sealed_probe": None,
@@ -138,6 +139,7 @@ def main(argv=None):
     ap.add_argument("--round", type=int, required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--out", required=True, help="the run's referee/ dir")
+    ap.add_argument("--min-publish", type=int, default=MIN_N, help="episodes a subject needs to be published")
     a = ap.parse_args(argv)
 
     layouts = [lay for m in a.manifest for lay in json.loads(Path(m).read_text())["layouts"]]
@@ -149,7 +151,7 @@ def main(argv=None):
     full = {"round": r, "model": a.model, "episodes": len(eps), "missing": missing, **j}
     for path, data in (
         (out / "rounds" / f"r{r}" / "scores.json", full),
-        (out / "out" / "data" / f"scorecard_r{r}.json", scorecard(j, r, a.model)),
+        (out / "out" / "data" / f"scorecard_r{r}.json", scorecard(j, r, a.model, a.min_publish)),
         (out / "out" / "exam" / f"results_r{r}" / "episodes.json", eps),
         (out / f"levels_{r}.json", {"round": r, "levels": j["levels"], "capability": levels.get("capability")}),
         (out / "out" / "exam" / f"levels_{r}.json", {"round": r, "levels": j["levels"]}),

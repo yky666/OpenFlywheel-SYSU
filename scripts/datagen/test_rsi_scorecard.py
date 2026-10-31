@@ -53,4 +53,5 @@ def test_retention_levels_and_banding(tmp_path):
     card = rsi_scorecard.scorecard(j, 1, "m")
     assert card["subjects"] == [{"axis": "clutter", "level": 1, "n": 30, "score": "80-85", "retention": "1.0-1.1"}]
     assert {c["task"] for c in card["capability"]} == {"b", "p"}
+    assert rsi_scorecard.scorecard(j, 1, "m", min_publish=31)["subjects"] == []
     assert rsi_scorecard.judge(eps, levels) == j  # deterministic

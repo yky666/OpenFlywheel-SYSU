@@ -71,7 +71,7 @@ def report(rows, start=None, leaderboard=None, final=None):
         if "exam" not in r:
             continue
         e = r["exam"]
-        out += [f"### 第 {r['round']} 轮（{r['model']}，{e['episodes']} 回合）", "", "| 维度 | 级别 | n | Score | ρ | ρ 区间 |", "| :-- | :-- | --: | --: | --: | :-- |"]
+        out += [f"### 第 {r['round']} 轮考卷（考的是上一轮的模型，{e['episodes']} 回合）", "", "| 维度 | 级别 | n | Score | ρ | ρ 区间 |", "| :-- | :-- | --: | --: | --: | :-- |"]
         for s in e["subjects"]:
             out.append(f"| {s['axis']} | {s['level']} | {s['n']} | {s['score']:.1f} | {s['rho']:.2f} | [{s['rho_ci95'][0]:.2f}, {s['rho_ci95'][1]:.2f}] |")
         cap = ", ".join(f"{t} {c['score']:.1f}（n={c['n']}）" for t, c in e["capability"].items())
