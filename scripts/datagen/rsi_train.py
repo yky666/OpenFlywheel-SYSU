@@ -538,9 +538,16 @@ def generated_episodes(run_root, run_config):
     return dict(generated_episodes=episodes)
 
 
+def latest_run(out):
+    """The newest OpenWAM run dir in out/ (not the dlc-<job> log dirs train --backend dlc saves next to it)."""
+    runs = sorted(p for p in Path(out).iterdir() if p.is_dir() and not p.name.startswith("dlc-"))
+    if not runs:
+        sys.exit(f"no run dir in {out}")
+    return runs[-1]
+
+
 def cmd_finalize(a):
-    runs = sorted(p for p in (Path(a.work) / f"r{a.round:02d}").iterdir() if p.is_dir())
-    run_dir = runs[-1]
+    run_dir = latest_run(Path(a.work) / f"r{a.round:02d}")
     step, ckpt = latest_checkpoint(run_dir)
     init = Path(a.init)
     model = Path(a.work) / "models" / (a.name or f"M_{a.round}")

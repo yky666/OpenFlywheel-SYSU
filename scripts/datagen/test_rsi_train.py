@@ -83,6 +83,12 @@ def test_latest_checkpoint(tmp_path):
     assert step == 1000 and path.name == "checkpoint_step_1000.safetensors"
 
 
+def test_finalize_skips_the_dlc_log_dirs(tmp_path):
+    for name in ("2026-10-30_09-00-00", "2026-10-31_15-20-25", "dlc-dlc49xk3vkbb29jt"):
+        (tmp_path / name).mkdir()
+    assert rsi_train.latest_run(tmp_path).name == "2026-10-31_15-20-25"
+
+
 def _train_args(monkeypatch, *extra):
     argv = ["train", "--run-root", "/root/rsi-x", "--round", "2", "--init", "/mnt/data/m/M_1", "--steps", "3000"]
     seen = {}
