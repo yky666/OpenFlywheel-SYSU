@@ -37,6 +37,14 @@
 
 ## 最近任务
 
+### 第 1、2 轮 LeRobot 发布和 M_2 训练链（2026-10-31 晚）
+
+- 四个数据集用修好的转换器重导并逐条核对通过（视频帧数 = 行数 = HDF5 长度，状态动作逐帧一致，5 个位置抽查帧平均像素差 ≤ 3.44/255）：round01 1048 条 / round01_rejected 567 条 / round02 1825 条 / round02_rejected 907 条（另有 203 次只有验收 json 的规划失败）。新读取器在两轮通过集上完整读过（归一化最大差约 2e-6）。LeRobot 压缩比只有约 4 倍（第 1 轮 242 GB → 65 GB）。
+- ModelScope：第 1 轮上传被拒，403 `OperationNotAllowed`（当前 token 不再允许用 API 建数据集仓，要在网站上操作或换 token）；第 2 轮仓库 `ChongZheng/rsi_openwam_x5_r6_round02` 已存在，上传进行中被裁判暂停，把 5090 的公网出口让给训练数据。**HDF5 还没删**：要等两轮都上传并核对完。
+- OSS：`/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/round01`（404 个文件、69 GB，sha256 全对）已登记；round02 在拷：5090 公网出口单连接只有约 5 MB/s，改 6 路并行拉到 dsw-1 本地盘（约 15 MB/s）再单流写 ossfs（`/mnt/workspace/rsi-train/copy_r2_oss.sh`）。
+- 训练链在 dsw-1 上自动接力（`/mnt/workspace/rsi-train/chain_r2.sh`，日志 `/mnt/workspace/rsi-train/logs/`）：round02 拷完且 sha256 干净 → `bash -l round_dlc.sh 2`（登记 round02 → DLC 4 节点 3000 步 → finalize → push 5090-3）→ ssh 5090-3 起 tmux `eval-m2`（`eval_model_mh.sh 2 ../rounds/r3/manifest_referee.json` 后接 `close_round.sh 2`）。dsw-1 的 key 已加到 5090-4。
+- 教训：在远端用 `pkill -f <脚本名>` 会连带杀掉自己的 ssh 会话（命令行里有同样的字符串），停进程要写成脚本文件再执行。
+
 ### OpenWAM 的 RoboDojo LeRobot v3 读取器（2026-10-31，`chongzheng/rsi-lerobot` 已合进本分支）
 
 - 读取器 `robodojo_lerobot`（XPolicyLab fork 分支 `chongzheng/openwam-robodojo-lerobot`，[PR #217](https://github.com/XPolicyLab/XPolicyLab/pull/217)）：官方转换器只存关节角和夹爪，读取器用 `X5A.urdf` 正运动学重建 link6 位姿（要照搬 Isaac 放机械臂根部时 w=0.707 只归一化向量部分的细节），再交给 HDF5 读取器原有的标定、归一化、窗口流程。8 个第 1 轮回合上和 HDF5 读取器比：窗口索引完全一致，位置最大差 4.5e-7 m，拼图 PSNR 44 dB（`scripts/datagen/rsi_lerobot_check.py`）。
