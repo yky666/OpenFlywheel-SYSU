@@ -2,8 +2,11 @@
 
 Runs on the training host (rsi.example.yaml `training.host`); every path below is on that host.
 
-    # 1. add a round's audited episodes (collect.py output: episode_*.hdf5 + episode_*.json quality sidecars)
-    python scripts/datagen/rsi_train.py stage --run-root /mnt/data/<user>/rsi/rsi-<name> --round 1 \
+    # 1. add a round's released LeRobot v3 dataset (rsi_release.py output: an OSS copy, or its ModelScope repo)
+    python scripts/datagen/rsi_train.py stage --run-root /mnt/data/<user>/rsi-dlc/rsi-<name> --round 1 \
+        --lerobot /mnt/data/<user>/rsi-dlc/rsi-<name>/lerobot/round01      # or modelscope:<owner>/rsi_<name>_round01
+    #    (transition: audited HDF5 episodes, collect.py output, with --generated hdf5 at train time)
+    python scripts/datagen/rsi_train.py stage --run-root ... --round 1 \
         --from 5090-2 /data/robodojo-runs/rsi-<name>/data/rounds/r1/episodes/<batch> ...
     # 2. train M_1 from M_0 (init: previous; data: cumulative), 8 GPUs
     python scripts/datagen/rsi_train.py train --run-root ... --round 1 --init <M_0 dir> --steps 3000
@@ -18,13 +21,16 @@ the aliyun CLI): it mirrors generated/ and the init model onto OSS under --oss-r
 back into --work/r<RR>/ for finalize. Each pod copies official + generated + init from the OSS mount to its local disk
 first (the reader is slow on ossfs) and rank 0 writes the run dir back to the job dir on OSS.
 
-Layout under --run-root: generated/<task>/arx_x5/data/episode_r<RR>_<NNNNNN>.hdf5 (cumulative over rounds, the
-OpenWAM robodojo reader's layout), generated/manifest.jsonl (one line per staged episode), models/M_<r>/.
-Training writes to --work on the local disk; ossfs only holds data and finished models.
+Layout under --run-root: lerobot/<name>/ (one LeRobot v3 dataset per round) and lerobot/datasets.jsonl (one line per
+staged round); with HDF5, generated/<task>/arx_x5/data/episode_r<RR>_<NNNNNN>.hdf5 (cumulative over rounds, the
+OpenWAM robodojo reader's layout) and generated/manifest.jsonl (one line per staged episode); models/M_<r>/.
+Training writes to --work; ossfs only holds data and finished models.
 
-The generated episodes are already in the official X5 trajectory format (scripts/datagen/CONTRACT.md), so staging only
-keeps accepted episodes, renames them into that layout and validates them with the reader itself. Normalization stays
-M_0's normalization_stats.npy for every round: generated poses outside its min-max range are reported, not refit.
+M_r trains on official RoboDojo (HDF5, OpenWAM `robodojo` reader) plus the generated data of rounds 1..r:
+`--generated lerobot` (default) reads every staged round's LeRobot dataset with OpenWAM's `robodojo_lerobot` reader
+(same EEF20 samples as the HDF5 reader, rebuilt from joint states; images decoded from video), `--generated hdf5`
+reads generated/. Staging validates the data with the reader itself. Normalization stays M_0's
+normalization_stats.npy for every round: generated poses outside its min-max range are reported, not refit.
 """
 
 import argparse
@@ -51,6 +57,7 @@ DATA_SOURCE = "d-88tn5egxf1zduc4xk1"
 REGION = "cn-beijing"
 GPUS_PER_NODE = 8
 POD_DISK = "/root/rsi-dlc"
+LEROBOT_INDEX = "datasets.jsonl"
 
 
 def accepted_episodes(src_dirs):
@@ -122,14 +129,69 @@ def check_episode(path, lo, hi):
     return frames, float(max((lo - pos).max(), (pos - hi).max(), 0.0))
 
 
+def lerobot_rows(run_root):
+    """{dataset name: datasets.jsonl row}; a restaged name keeps its last row."""
+    index = Path(run_root) / "lerobot" / LEROBOT_INDEX
+    rows = [json.loads(line) for line in index.read_text().splitlines() if line] if index.is_file() else []
+    return {r["name"]: r for r in rows}
+
+
+def lerobot_dirs(run_root, rnd):
+    """LeRobot datasets staged for rounds 1..rnd, in round order: the generated source of M_rnd."""
+    rows = sorted(
+        (r for r in lerobot_rows(run_root).values() if r["round"] <= rnd), key=lambda r: (r["round"], r["name"])
+    )
+    return [Path(run_root) / "lerobot" / r["name"] for r in rows]
+
+
+def fetch_lerobot(src, dst):
+    """A released dataset into dst: from ModelScope (`modelscope:<owner>/<repo>`) or a dir on this host."""
+    if src.startswith("modelscope:"):
+        cmd = ["modelscope", "download", "--dataset", src.split(":", 1)[1], "--local_dir", str(dst)]
+        subprocess.run(cmd, check=True)
+    elif Path(src).resolve() != Path(dst).resolve():
+        n, size = mirror(src, dst)
+        print(f"[rsi_train] {src} -> {dst}: {n} files, {size / 1e9:.1f} GB", flush=True)
+
+
+def check_lerobot(path, lo, hi):
+    """Validate with the OpenWAM reader; returns (episodes per task, frames, worst excess beyond M_0's positions)."""
+    from openwam.dataloader.robodojo_lerobot import lerobot_state_to_eef20, load_lerobot_episodes
+
+    tasks, frames, excess = {}, 0, 0.0
+    for e in load_lerobot_episodes(path):
+        pos = lerobot_state_to_eef20(e.state)[:, POSITION_DIMS]
+        tasks[e.task] = tasks.get(e.task, 0) + 1
+        frames += len(pos)
+        excess = max(excess, float(max((lo - pos).max(), (pos - hi).max(), 0.0)))
+    return tasks, frames, excess
+
+
+def stage_lerobot(a, run_root, lo, hi):
+    name = a.name or Path(a.lerobot.removeprefix("modelscope:")).name
+    dst = run_root / "lerobot" / name
+    fetch_lerobot(a.lerobot, dst)
+    tasks, frames, excess = check_lerobot(dst, lo, hi)
+    row = dict(round=a.round, name=name, src=a.lerobot, episodes=sum(tasks.values()), frames=frames, tasks=tasks)
+    with open(run_root / "lerobot" / LEROBOT_INDEX, "a") as index:
+        index.write(json.dumps(row | {"pos_excess_m": round(excess, 4)}) + "\n")
+    if excess > 0.02:
+        print(f"[rsi_train] {name}: poses up to {excess:.3f} m outside M_0's range", flush=True)
+    print(f"[rsi_train] staged {name} ({row['episodes']} episodes, {frames} frames) for round {a.round}: {tasks}")
+
+
 def cmd_stage(a):
     import numpy as np
 
     sys.path.insert(0, str(OPENWAM))
     run_root = Path(a.run_root)
-    src = pull(a.from_host, a.src, run_root / "incoming" / f"r{a.round:02d}", a.streams) if a.from_host else a.src
     stats = np.load(Path(a.init) / "normalization_stats.npy", allow_pickle=True).item()["eef"]
     lo, hi = (np.asarray(stats[k])[list(POSITION_DIMS)] for k in ("min", "max"))
+    if bool(a.lerobot) == bool(a.src):
+        sys.exit("stage takes either --lerobot or HDF5 episode dirs")
+    if a.lerobot:
+        return stage_lerobot(a, run_root, lo, hi)
+    src = pull(a.from_host, a.src, run_root / "incoming" / f"r{a.round:02d}", a.streams) if a.from_host else a.src
     plan = stage_plan(accepted_episodes(src), run_root / "generated", a.round)
     with open(run_root / "generated" / "manifest.jsonl", "a") as manifest:
         for h5, dst, task in plan:
@@ -145,13 +207,23 @@ def cmd_stage(a):
     print(f"[rsi_train] staged {len(plan)} episodes of round {a.round} into {run_root / 'generated'}")
 
 
-def train_overrides(a, init, out):
+def generated_overrides(a, lerobot=None):
+    """Mix config and generated dataset dir(s): every staged round <= a.round (or the given dirs) for lerobot."""
+    if a.generated == "hdf5":
+        return ["dataloader=rsi_mix", f"dataloader.datasets.generated.dataset_dir={Path(a.run_root) / 'generated'}"]
+    dirs = lerobot_dirs(a.run_root, a.round) if lerobot is None else lerobot
+    if not dirs:
+        sys.exit(f"no LeRobot dataset staged for rounds <= {a.round} under {Path(a.run_root) / 'lerobot'}")
+    listed = ",".join(f"'{d}'" for d in dirs)
+    return ["dataloader=rsi_mix_lerobot", f"dataloader.datasets.generated.dataset_dir=[{listed}]"]
+
+
+def train_overrides(a, init, out, lerobot=None):
     stats = Path(init) / "normalization_stats.npy"
     ov = [
         f"hydra.searchpath=[file://{MIX_CONFIGS}]",
-        "dataloader=rsi_mix",
+        *generated_overrides(a, lerobot),
         f"dataloader.datasets.official.dataset_dir={a.official}",
-        f"dataloader.datasets.generated.dataset_dir={Path(a.run_root) / 'generated'}",
         f"dataloader.datasets.official.weight={a.mix_official}",
         f"dataloader.datasets.generated.weight={1 - a.mix_official}",
         f"training.finetune_ckpt_path={init}",
@@ -170,7 +242,7 @@ def train_overrides(a, init, out):
         f"project.seed={a.round}",
     ]
     for source in ("official", "generated"):
-        ov.append(f"+dataloader.datasets.{source}.normalization_stats_path={stats}")
+        ov.append(f"++dataloader.datasets.{source}.normalization_stats_path={stats}")
     return ov + a.extra
 
 
@@ -213,7 +285,18 @@ def dlc_job(name, command, nodes, a):
 
 def worker_argv(a, run_root, init, job_dir, batch):
     """dlc-worker arguments: the train recipe of `a` with OSS paths and the per-GPU batch for this node count."""
-    argv = ["--run-root", run_root, "--round", a.round, "--init", init, "--official", a.official]
+    argv = [
+        "--run-root",
+        run_root,
+        "--round",
+        a.round,
+        "--init",
+        init,
+        "--official",
+        a.official,
+        "--generated",
+        a.generated,
+    ]
     argv += ["--mix-official", a.mix_official, "--steps", a.steps, "--save-steps", a.save_steps, "--lr", a.lr]
     argv += ["--batch-size", batch, "--grad-accum", a.grad_accum, "--grad-ckpt" if a.grad_ckpt else "--no-grad-ckpt"]
     argv += ["--warmup-ratio", a.warmup_ratio, "--lr-min-ratio", a.lr_min_ratio, "--workers", a.workers]
@@ -289,6 +372,23 @@ def save_pod_logs(job, dest):
         (dest / f"{pod['PodId']}.log").write_text("\n".join(logs) + "\n")
 
 
+def mirror_generated(a, run):
+    """The generated data M_<a.round> trains on, from --run-root to the OSS run dir the pods read."""
+    if a.generated == "hdf5":
+        return mirror(Path(a.run_root) / "generated", run / "generated")
+    dirs = lerobot_dirs(a.run_root, a.round)
+    if not dirs:
+        sys.exit(f"no LeRobot dataset staged for rounds <= {a.round} under {Path(a.run_root) / 'lerobot'}")
+    n = size = 0
+    for d in dirs:
+        dn, ds = mirror(d, run / "lerobot" / d.name)
+        n, size = n + dn, size + ds
+    index = Path(a.run_root) / "lerobot" / LEROBOT_INDEX
+    if index.resolve() != (run / "lerobot" / LEROBOT_INDEX).resolve():
+        shutil.copyfile(index, run / "lerobot" / LEROBOT_INDEX)
+    return n, size
+
+
 def cmd_train_dlc(a):
     if not a.official.startswith(MOUNT + "/"):
         sys.exit(f"--official must be on the OSS mount {MOUNT} for --backend dlc")
@@ -298,8 +398,8 @@ def cmd_train_dlc(a):
     job_dir = run / "jobs" / f"r{a.round:02d}-{stamp}"
     job_dir.mkdir(parents=True)
     t0 = time.time()
-    n, size = mirror(Path(a.run_root) / "generated", run / "generated")
-    print(f"[rsi_train] generated/ -> {run}: {n} files, {size / 1e9:.1f} GB in {time.time() - t0:.0f} s", flush=True)
+    n, size = mirror_generated(a, run)
+    print(f"[rsi_train] {a.generated} data -> {run}: {n} files, {size / 1e9:.1f} GB in {time.time() - t0:.0f} s")
     init = Path(a.init).resolve()
     if not str(init).startswith(MOUNT + "/"):
         init = run / "models" / init.name
@@ -347,8 +447,12 @@ def cmd_dlc_worker(a):
     if wheels:  # what dsw-6's environment adds to the image (pip freeze); none of it is on the training path
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "--no-index", *wheels], check=True)
     local.mkdir(parents=True, exist_ok=True)
-    paths = dict(init=Path(a.init), generated=Path(a.run_root) / "generated", official=Path(a.official))
-    dsts = dict(init=local / "init", generated=local / "run" / "generated", official=local / "official")
+    paths = dict(init=Path(a.init), official=Path(a.official))
+    dsts = dict(init=local / "init", official=local / "official")
+    if a.generated == "hdf5":
+        paths["generated"], dsts["generated"] = Path(a.run_root) / "generated", local / "run" / "generated"
+    for d in lerobot_dirs(a.run_root, a.round) if a.generated == "lerobot" else []:
+        paths[f"lerobot/{d.name}"], dsts[f"lerobot/{d.name}"] = d, local / "run" / "lerobot" / d.name
     for key, src in list(paths.items()):
         need = sum(f.stat().st_size for f in src.rglob("*") if f.is_file())
         timing[f"{key}_gb"], timing[f"{key}_free_gb"] = need / 1e9, shutil.disk_usage(local).free / 1e9
@@ -359,12 +463,13 @@ def cmd_dlc_worker(a):
         fetch(src, dsts[key])
         paths[key], timing[f"{key}_s"] = dsts[key], time.time() - t
         print(f"[rsi_train] rank {rank}: {key} {need / 1e9:.0f} GB in {timing[f'{key}_s']:.0f} s", flush=True)
-    a.official, a.run_root = str(paths["official"]), str(paths["generated"].parent)
+    a.official, a.run_root = str(paths["official"]), str(local / "run")
+    lerobot = [paths[k] for k in paths if k.startswith("lerobot/")] if a.generated == "lerobot" else None
     out = local / "out"
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, NNODES=str(nodes), NODE_RANK=str(rank))
     env.setdefault("WANDB_MODE", "offline")
-    cmd = ["bash", "scripts/train.sh", *train_overrides(a, paths["init"], out)]
+    cmd = ["bash", "scripts/train.sh", *train_overrides(a, paths["init"], out, lerobot)]
     print("[rsi_train]", " ".join(cmd), flush=True)
     timing["train_start"] = time.time()
     with open(out / "train.log", "wb") as log:
@@ -413,9 +518,36 @@ def sha256(path):
     return h.hexdigest()
 
 
+def generated_episodes(run_root, run_config):
+    """{generated_episodes: {r<RR>: {task: episodes}}} of the generated data the run read, plus the dataset names."""
+    import yaml
+
+    generated = yaml.safe_load(Path(run_config).read_text())["dataloader"]["datasets"]["generated"]
+    episodes = {}
+    if generated["type"] == "robodojo_lerobot":
+        rows = [lerobot_rows(run_root)[Path(d).name] for d in generated["dataset_dir"]]
+        for r in rows:
+            for task, n in r["tasks"].items():
+                key = f"r{r['round']:02d}"
+                episodes.setdefault(key, {})[task] = episodes.get(key, {}).get(task, 0) + n
+        return dict(generated_episodes=episodes, generated_datasets=[r["name"] for r in rows])
+    manifest = Path(run_root) / "generated" / "manifest.jsonl"
+    for r in [json.loads(line) for line in manifest.read_text().splitlines()] if manifest.is_file() else []:
+        episodes.setdefault(f"r{r['round']:02d}", {}).setdefault(r["task"], 0)
+        episodes[f"r{r['round']:02d}"][r["task"]] += 1
+    return dict(generated_episodes=episodes)
+
+
+def latest_run(out):
+    """The newest OpenWAM run dir in out/ (not the dlc-<job> log dirs train --backend dlc saves next to it)."""
+    runs = sorted(p for p in Path(out).iterdir() if p.is_dir() and not p.name.startswith("dlc-"))
+    if not runs:
+        sys.exit(f"no run dir in {out}")
+    return runs[-1]
+
+
 def cmd_finalize(a):
-    runs = sorted(p for p in (Path(a.work) / f"r{a.round:02d}").iterdir() if p.is_dir())
-    run_dir = runs[-1]
+    run_dir = latest_run(Path(a.work) / f"r{a.round:02d}")
     step, ckpt = latest_checkpoint(run_dir)
     init = Path(a.init)
     model = Path(a.work) / "models" / (a.name or f"M_{a.round}")
@@ -425,13 +557,8 @@ def cmd_finalize(a):
     shutil.copytree(init / "tokenizer", model / "tokenizer", dirs_exist_ok=True)
     weights = model / ckpt.name
     os.replace(ckpt, weights)
-    manifest = Path(a.run_root) / "generated" / "manifest.jsonl"
-    rows = [json.loads(line) for line in manifest.read_text().splitlines()] if manifest.is_file() else []
-    episodes = {}
-    for r in rows:
-        episodes.setdefault(f"r{r['round']:02d}", {}).setdefault(r["task"], 0)
-        episodes[f"r{r['round']:02d}"][r["task"]] += 1
-    info = dict(round=a.round, init=str(init), run_dir=str(run_dir), step=step, generated_episodes=episodes)
+    info = dict(round=a.round, init=str(init), run_dir=str(run_dir), step=step)
+    info |= generated_episodes(a.run_root, run_dir / "config.yaml")
     info["sha256"] = sha256(weights)
     (model / "rsi_train.json").write_text(json.dumps(info, indent=2) + "\n")
     archive = Path(a.run_root) / "models" / model.name
@@ -481,13 +608,16 @@ def main(argv=None):
 
     p = sub.add_parser("stage", help="add accepted episodes of a round to generated/")
     run_args(p)
+    p.add_argument("--lerobot", help="the round's LeRobot v3 release: a dir on this host or modelscope:<owner>/<repo>")
+    p.add_argument("--name", help="--lerobot: dataset name under run-root/lerobot (default: the source's basename)")
     p.add_argument("--from", dest="from_host", help="SSH alias holding the episode dirs; pulled first")
     p.add_argument("--streams", type=int, default=3, help="dirs pulled at once")
-    p.add_argument("src", nargs="+", help="collect.py output dirs (episode_*.hdf5 + episode_*.json)")
+    p.add_argument("src", nargs="*", help="HDF5: collect.py output dirs (episode_*.hdf5 + episode_*.json)")
 
     def train_args(p):
         run_args(p)
         p.add_argument("--official", default=OFFICIAL)
+        p.add_argument("--generated", choices=("lerobot", "hdf5"), default="lerobot", help="staged generated data")
         p.add_argument("--mix-official", type=float, default=0.5, help="share of each batch from official data")
         p.add_argument("--steps", type=int, required=True, help="training.steps_per_round")
         p.add_argument("--save-steps", type=int, default=0, help="0: only the final save; a crash restarts the round")
