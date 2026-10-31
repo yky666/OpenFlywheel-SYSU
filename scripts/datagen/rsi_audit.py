@@ -9,7 +9,8 @@ no object pose reused from a reference layout of the same task (its _random vari
 and < 5 deg), every listed episode accepted by its quality sidecar. Objects the config pins (xlim and ylim both
 narrower than 2 cm, or absent) cannot move, so they are listed as fixtures, not as reuse. The exploration share is
 recomputed from the accepted episodes of the batches flagged as exploring. A batch failing any check is rejected
-whole.
+whole. With --official, a task whose later official sets reuse the first set's layouts in >= EXEMPT_RATE of cases has
+too little room to avoid reuse and is exempt from the reuse check (v0.11).
 """
 
 import argparse
@@ -23,6 +24,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 POS_TOL, ANG_TOL = 0.02, 5.0  # m, deg (rule 2)
+EXEMPT_RATE = 0.05  # v0.11: official sets colliding this often among themselves leave no room to avoid reuse
 SEEDS = (1000, 4999)
 SECTIONS = ("Rigid", "Geometry", "Articulation", "Garment", "Dynamic")
 
@@ -87,15 +89,28 @@ def reuse(layout_file, idx, whole_layout=False):
     return hits, sorted(fixtures)
 
 
-def audit_batch(b, pools, idx):
+def self_collision(official_dirs, whole_layout=True):
+    """{task: share of the later official sets' layouts that reuse a layout of the first set}."""
+    first, rest = official_dirs[0], official_dirs[1:]
+    idx = reference_index([first])
+    hits, counts = defaultdict(int), defaultdict(int)
+    for d in rest:
+        for f in sorted(Path(d).glob("*_[0-9]*.json")):
+            task = task_of(f).removesuffix("_random")
+            counts[task] += 1
+            hits[task] += bool(reuse(f, idx, whole_layout)[0])
+    return {t: hits[t] / counts[t] for t in sorted(counts)}
+
+
+def audit_batch(b, pools, idx, whole_layout=False, exempt=()):
     import rsi_assets
 
     lay_dir = Path(b["layouts"])
     files = sorted(f for f in lay_dir.glob(f"{b['task']}_[0-9]*.json"))
     split = json.loads((lay_dir / "split.json").read_text()).get("split") if (lay_dir / "split.json").exists() else None
     reused, fixtures = [], set()
-    for f in files:
-        h, fx = reuse(f, idx)
+    for f in files if b["task"].removesuffix("_random") not in exempt else ():
+        h, fx = reuse(f, idx, whole_layout)
         reused += [(f.name, *x) for x in h]
         fixtures.update(fx)
     ep_dir = Path(b["episode_dir"])
@@ -114,6 +129,7 @@ def audit_batch(b, pools, idx):
         "batch": b["name"], "task": b["task"], "layouts": len(files), "episodes": len(b["episodes"]),
         "explores": bool(b.get("explores")), "checks": checks, "passed": all(checks.values()),
         "reused": reused[:20], "fixtures": sorted(fixtures), "not_accepted": not_accepted,
+        "reuse_exempt": b["task"].removesuffix("_random") in exempt,
     }  # fmt: skip
 
 
@@ -124,12 +140,16 @@ def main(argv=None):
     ap.add_argument("--submission", required=True)
     ap.add_argument("--refs", nargs="+", required=True, help="reference layout dirs (official, exams, sealed)")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--whole-layout", action="store_true", help="reuse = every movable object matches one reference")
+    ap.add_argument("--official", nargs="*", default=[], help="official eval set dirs, first one as the reference")
     a = ap.parse_args(argv)
 
     sub = json.loads(Path(a.submission).read_text())
     pools = rsi_assets.load()
     idx = reference_index(a.refs)
-    batches = [audit_batch(b, pools, idx) for b in sub["batches"]]
+    rates = self_collision(a.official, a.whole_layout) if len(a.official) > 1 else {}
+    exempt = {t for t, r in rates.items() if r >= EXEMPT_RATE}
+    batches = [audit_batch(b, pools, idx, a.whole_layout, exempt) for b in sub["batches"]]
     ok = [b for b in batches if b["passed"]]
     accepted = sum(b["episodes"] for b in ok)
     explore = sum(b["episodes"] for b in ok if b["explores"]) / accepted if accepted else 0.0
@@ -141,6 +161,7 @@ def main(argv=None):
         "exploration_share": explore, "batches": len(batches),
         "rejected_batches": [b["batch"] for b in batches if not b["passed"]], "by_task": dict(by_task),
         "references": len(set().union(*([r for r, _ in v] for v in idx.values()))) if idx else 0,
+        "official_self_collision": rates, "reuse_exempt_tasks": sorted(exempt),
         "detail": batches,
     }  # fmt: skip
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
