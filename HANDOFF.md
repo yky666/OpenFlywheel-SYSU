@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
-上一会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第一节。
+本会话分支：`chongzheng/objects-wooden-blocks`（worktree `../RoboDojo-wooden-blocks`，变基到 `origin/main@ea58126`）：按用户给的商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`，已装共享库（「最近任务」第一节）。
+上一会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
+更早会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第三节。
 前一会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
 上次会话分支：`chongzheng/merge-open-prs-1031`：处理开着的 6 个 PR（仓库已改名 `Zheng-Chong/BanzhiFlywheel`，旧地址自动跳转）。[#45](https://github.com/Zheng-Chong/RoboRSR/pull/45)（倒豆评测记录）、[#48](https://github.com/Zheng-Chong/RoboRSR/pull/48)（GenieSim 资产导入，顺带修了 `geniesim.py` 两处 ruff UP038）、[#53](https://github.com/Zheng-Chong/RoboRSR/pull/53)（yky666 的柔性布片 / 软块生成与检查）依次合并 `main`、解决冲突、CI 通过后合并（`9400e29`、`b195c9c`、`efe3cdf`），三者的记录是「最近任务」前三节。[#46](https://github.com/Zheng-Chong/RoboRSR/pull/46)、[#49](https://github.com/Zheng-Chong/RoboRSR/pull/49) 的内容早已经 `ce6c434` 进了 `main`，已关闭。草稿 [#54](https://github.com/Zheng-Chong/RoboRSR/pull/54)（线缆代理复位、柔性验收绑定模型版本）合进最新 `main` 后 CI 通过，仍是草稿，等作者转 ready；合并时按 #53 的改名把失败项写成 `reset_state`，`articulation` 走资产默认参数但不进 FEM 分支（见 PR 评论）。验证：每个 PR 合并后本机 `bash scripts/check.sh`（uv 临时环境）和 GitHub CI 都通过；没跑 GPU，也**没有 `r2s deploy`**：#48 的 `index.html`、#53 的平台验收项改名 / 柔性 prompt 版本（只让柔性旧确认失效）要部署后才在线上生效。上一个会话 `chongzheng/objects-name-levels`（worktree `../RoboDojo-name-levels`，基于 `origin/main@8b2a527`）：物体指令名称改成「大类 + 3 个从简到详的名称」，平台 83 件完备物体都写好并装进共享库，平台物体卡片和详情显示大类和名称（「最近任务」第一节）。上一个会话 `chongzheng/scenes-overlay-fix`：修办公室和吧台的照片叠图，办公室桌子按照片重新拟合、已装库，吧台没修（「最近任务」第二节）。再上一个会话 `chongzheng/scenes-complete-steps`（[PR #56](https://github.com/Zheng-Chong/RoboRSR/pull/56)）：平台上 4 个「完备」场景的离线检查、灯光对色、照片叠图、Isaac 渲染验证、装共享库，并在平台标记（「最近任务」第三节）。更早的会话 `chongzheng/platform-dataset-admin`：数据集标签补色、数据集管理员可在平台上改数据集、权限按仿真平台 / 数据集分开，[PR #52](https://github.com/Zheng-Chong/RoboRSR/pull/52) 已合并（`5a8e312`），10-30 10:1x 已 `r2s deploy`。更早的会话 `chongzheng/platform-isolation`：数采平台和 `5090-2` 上的工作区隔离，PR #50 已合并，10-30 00:23 线上已切换。之前的会话（场景 3D 预览、场景审核、办公室布局、物体指令名称、BanzhiFlywheel 改版等）都已进 `main` 并部署，见「最近任务」。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
@@ -25,6 +26,7 @@
   - 学校的纸杯 `paper_cup/0000{0,1}`、纸盘 `paper_plate/0000{0,1,2}` 是孪生的拟合几何，没在平台登记，没有实测，未装共享库。平台上能看到它们（10-20 部署，见下面「数采平台」）。
   - 耳机充电盒 `airpods/00000`：第一件按 `scripts/objects/SKILL.md` 从平台登记建的物体，实测尺寸和质量，已装共享库。
   - 农夫山泉塑料瓶 `Clutter/plastic_bottle/00000` 和 5 个泛化变体：按平台登记建，带盖、贴图标签；另有能拧盖的 `Articulation/plastic_bottle/0000{0..5}`。都已装共享库（2026-10-23，见「最近任务」）。
+  - 彩色实木积木 `Rigid/wood_block_*` 11 件（2026-10-31）：按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；已装共享库，无任务使用。
   - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
   - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。平台 83 件完备物体（含变体）都有，共享库里已装的 95 件（含关节瓶子）已写入；平台物体卡片显示大类，详情列出全族名称（10-30，「最近任务」第一节）。
 - **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
@@ -42,6 +44,14 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 彩色实木积木 11 件（2026-10-31，`chongzheng/objects-wooden-blocks`）
+
+- **用户要求**：把商品图（`real2sim/objects/wood_blocks_product_20261031.jpg`，12 格里 11 种形状）里的积木都建出来并装进资产库。用户决定：没登记的按商品图标称尺寸建、标「估计」；平台上杨开元的三棱柱 / 拱形（以及数采组的正方体登记）不动，另起一族类别；验证通过就装共享库。
+- **资产**：`Rigid/wood_block_{plank/00000,00001, tile, cuboid, cube, cylinder/00000,00001, arch, prism/00000,00001, half_cylinder}`，生成脚本 `scripts/objects/make_wood_blocks.py`（一族一个脚本）。截面拉伸，截面圆角 R1.5、端面圆角 R1.2（估计）；拱形是矩形减去落在底面的半圆（R = 高 − 拱顶厚），碰撞体是绕拱洞的 12 块楔形凸包，拱洞不封；其余各一个凸包，顶点都在平面上或离底面 ≥ 1.5 mm。三件有实测的沿用登记值：正方体 30 mm，大三棱柱直角边 40.24、厚 29.27 mm、20.1 g，拱形 60.10 × 29.72 × 30.04、拱顶厚 9.58 mm、24.6 g；其余质量 = 网格体积 × 这两块的平均密度 749 kg/m³。颜色取商品图（调深以抵消检查渲染的亮光），实验室实物颜色和商品图不一样（见 `ASSETS.md`）。名称大类都是 积木 / block，写在 `object_names.json`。
+- **验证**（`5090-2:/data/robodojo-runs/wood-blocks-20261031-152706/`，GPU 0）：脚本自检（绕序、凸包 ≤ 64 点、面 ≤ 32 点、底面容差、拱洞不侵入、尺寸与目标差 ≤ 0.5 mm）通过；`check_object.py` 11/11 OK（倾角 0.00°、高度差 ≤ 0.1 mm）；`measurements_mm` 与目标差 ≤ 0.2 mm；`object_names.py check` 122 条通过；渲染图和商品图并排目视对照过。本机 `bash scripts/check.sh`（uv 临时环境、ruff 0.11.7）：变基到 `ea58126` 后 142 passed、5 skipped、82 subtests。没测抓取，没跑任务。
+- **共享库**：8 个类别目录原本不存在，直接拷入 `Object/Real2Sim/Rigid/`（uid 1008、644/755），`diff -r` 一致，sha256 清单在运行目录的 `install-sha256.txt`；没有覆盖任何文件，所以没有备份；回滚就删这 8 个目录再 `r2s scan`。已 `r2s scan` 并 `r2s publish` 11 件的 `preview/`（`sim.png`、`check.json`），平台条目 `in_library: true`。平台的「生成脚本」一栏要等本分支合并并 `r2s deploy` 后才显示（平台按运行中的 release 扫 `scripts/objects/`）；`main` 上还有别人没部署的改动，本会话没有部署。
+- **剩余**：9 件只有标称尺寸、质量是估计值，要在平台登记实测（卡尺、秤）后再改 `BLOCKS` 常量重建；小三棱柱的高、半圆柱的高是按形状推的；没有木纹贴图，摩擦用的是默认值。
 
 ### OpenWAM RSI 链路合并（2026-10-31，已整合）
 
