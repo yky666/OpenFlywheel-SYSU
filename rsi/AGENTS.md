@@ -171,6 +171,8 @@ dsw-6:<data_root>/rsi-<名>/   训练数据（历轮通过审计的生成数据 
 
 步骤 1–3 和 4–5 不能并行：数据方要等成绩单。步骤 7 的同时，评测方就可以开始准备下一轮的出卷方案，但要等 M_r 出来才能定稿。
 
+审计（步骤 6）后，裁判把数据方这一轮同步到数采平台的「数据采集」：每个任务一条 `real2sim/collections/<任务>-r<轮>/`，`round.json` 只写 `task`、`source: "rsi"`、`target`、`status`，`result.json` 只写 `attempts`、`accepted`、`dataset`、`collected_at`，用 `r2s publish` 发布（格式见 `scripts/datagen/SKILL.md`「数据采集轮次」）。平台对评测方也可见，所以**不发**计划、维度组合、级别、随机方案、场景和布局（规则 3）。
+
 ### 5.4 检查门
 
 | 门 | 位置 | 通过条件 | 不通过怎么办 |

@@ -903,6 +903,81 @@ def test_benchmarks(tmp_path, monkeypatch):
         httpd.shutdown()
 
 
+def test_task_lock_and_rounds(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "TASKS_DIR", tmp_path / "tasks")
+    monkeypatch.setattr(server, "COLLECTIONS_DIR", tmp_path / "collections")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    store.add_user("carl", "password1", "负责人")
+    store.sync("task", {"g1d_stack_blocks": {"module": "task/RoboDojo/tasks/g1d_stack_blocks.py"}})
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        body = resp.read()
+        try:
+            return resp.status, json.loads(body or "null")
+        except ValueError:  # send_error() answers HTML
+            return resp.status, None
+
+    task = "/api/items?kind=task&id=g1d_wipe_table"
+    reg = {"name": "擦桌子", "definition": "用海绵擦掉污渍", "success": "污渍清除", "roles": []}
+    try:
+        status, doc = call("bob", "PUT", task, {"registered": True, "reg": reg, "owner": "carl", "locked": False})
+        assert status == 200 and doc["locked"] and doc["lock_history"][0]["note"] == "登记"  # locked as entered
+        written = json.loads((tmp_path / "tasks/g1d_wipe_table/registration.json").read_text(encoding="utf-8"))
+        assert written["locked"] is True
+        assert call("bob", "PUT", task, {"reg": {**reg, "success": "x"}})[0] == 409
+        assert call("bob", "PUT", task, {"notes": "备注不在定义里"})[0] == 200
+        assert call("bob", "PUT", task, {"lock_action": "unlock", "lock_note": "改判据"})[0] == 403
+        assert call("boss", "PUT", task, {"lock_action": "unlock"})[0] == 400  # a reason is required
+        assert call("boss", "PUT", task, {"lock_action": "unlock", "reg": {}})[0] == 400
+        assert not call("boss", "PUT", task, {"lock_action": "unlock", "lock_note": "改判据"})[1]["locked"]
+        status, doc = call("bob", "PUT", task, {"reg": {**reg, "success": "污渍面积 < 5%"}})
+        assert status == 200 and doc["lock_history"][-1]["action"] == "edit"
+        assert call("bob", "PUT", task, {"lock_action": "lock"})[0] == 403  # admins or the owner confirm
+        status, doc = call("carl", "PUT", task, {"lock_action": "lock"})
+        assert status == 200 and [e["action"] for e in doc["lock_history"]] == ["lock", "unlock", "edit", "lock"]
+        assert call("boss", "PUT", "/api/items?kind=task&id=g1d_stack_blocks", {"lock_action": "lock"})[0] == 409
+        assert call("bob", "DELETE", task)[0] == 403  # a locked definition: admins only
+
+        r1 = "/api/items?kind=collection&id=g1d_wipe_table-r1"
+        plan = {"task": "g1d_wipe_table", "source": "expert", "target": 100, "scenes": ["real_scene3_lab"]}
+        assert call("bob", "PUT", "/api/items?kind=collection&id=g1d_wipe_table", {"registered": True})[0] == 400
+        assert (
+            call("bob", "PUT", "/api/items?kind=collection&id=g1d_nope-r1", {"registered": True, "reg": plan})[0] == 400
+        )
+        status, doc = call("bob", "PUT", r1, {"registered": True, "reg": plan, "submitter": "forged"})
+        assert status == 200 and doc["submitter"] == "bob" and doc["status"] == "submitted"
+        request = json.loads((tmp_path / "collections/g1d_wipe_table-r1/request.json").read_text(encoding="utf-8"))
+        assert request["round"] == "g1d_wipe_table-r1" and request["target"] == 100
+        code_round = "/api/items?kind=collection&id=g1d_stack_blocks-r1"  # a task defined in code also gets rounds
+        assert call("bob", "PUT", code_round, {"registered": True, "reg": {"task": "g1d_stack_blocks"}})[0] == 200
+
+        synced = tmp_path / "collections/g1d_stack_blocks-r2"  # an RSI round the agent ran and published itself
+        synced.mkdir(parents=True)
+        (synced / "round.json").write_text(json.dumps({"task": "g1d_stack_blocks", "source": "rsi", "target": 300}))
+        (synced / "result.json").write_text(json.dumps({"accepted": 280, "attempts": 400, "dataset": "d"}))
+        (tmp_path / "collections/bad name").mkdir()
+        found = server.scan_collections()
+        assert set(found) == {"g1d_wipe_table-r1", "g1d_stack_blocks-r1", "g1d_stack_blocks-r2"}
+        assert found["g1d_stack_blocks-r2"]["round"]["source"] == "rsi" and found["g1d_stack_blocks-r2"]["result"]
+        store.sync("collection", found)
+        assert call("boss", "DELETE", "/api/items?kind=collection&id=g1d_stack_blocks-r2")[0] == 409
+        store.add_user("dave", "password1")
+        assert call("dave", "DELETE", r1)[0] == 403 and call("bob", "DELETE", r1)[0] == 200
+        assert not (tmp_path / "collections/g1d_wipe_table-r1/request.json").exists()
+    finally:
+        httpd.shutdown()
+
+
 def test_object_review_and_libraries(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "OBJECTS_DIR", tmp_path / "objects")
     store = server.Store(tmp_path / "db.sqlite3")

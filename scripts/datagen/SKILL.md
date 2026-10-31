@@ -11,7 +11,8 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 | 层 | 位置 | 入库 |
 | :-- | :-- | :-- |
-| 任务登记 | `real2sim/tasks/<任务>/registration.json`：数采平台「登记任务」写的中文任务定义、指令转写要求（每种语言 N 条，中文 / 英文）、成功判据、物体角色和候选物体、干扰物、训练 / 保留场景、五个泛化维度的最高档和各档范围、各综合等级和单维度诊断的评测布局数；任务抽屉里有给 coding agent 的实现任务文本。coding agent 从任务定义总结指令并转写，写进同目录的 `instructions.json`（`{"zh": [...], "en": [...]}`），`gen_instruction` 返回这些句子。句子里的物体写成角色标签占位符（如 `<source_cup>`），每回合按句子语言从该物体 `description.json` 的 `names`（大类名称加 3 个从简到详的名称，见 `scripts/objects/SKILL.md`「指令名称」）里取一个填入，两个物体共有的名称不用 | 是 |
+| 任务定义 | `real2sim/tasks/<任务>/registration.json`：数采平台「任务定义」登记的中文任务定义、指令转写要求（每种语言 N 条，中文 / 英文）、成功判据、物体角色和默认物体（2026-10-31 之前的登记还带候选物体、干扰物、场景和泛化档位）；登记后 `locked: true`，改定义要平台管理员解锁并写原因（`lock_history`），coding agent 不改这个文件。任务抽屉里有给 coding agent 的实现任务文本。coding agent 从任务定义总结指令并转写，写进同目录的 `instructions.json`（`{"zh": [...], "en": [...]}`），`gen_instruction` 返回这些句子。句子里的物体写成角色标签占位符（如 `<source_cup>`），每回合按句子语言从该物体 `description.json` 的 `names`（大类名称加 3 个从简到详的名称，见 `scripts/objects/SKILL.md`「指令名称」）里取一个填入，两个物体共有的名称不用 | 是 |
+| 采集轮次 | `real2sim/collections/<任务>-r<n>/`：平台「数据采集」提交的 `request.json`（本轮的候选物体、干扰物、场景、各维度档位和范围、目标合格回合），或 agent 自己跑的轮次写的 `round.json`（同样的字段）；跑完写 `result.json` | 是 |
 | 流水线代码、任务插件 | `scripts/datagen/`、`scripts/datagen/plugins/<任务>.py`；专家动作在 `scripts/g1d/scripted_demo.py` | 是 |
 | 数据集登记 | `scripts/datagen/registry.json` | 是 |
 | 候选布局、训练分片 | GPU 服务器运行目录的 `Assets/Eval_Layout/RoboDojo/<配置>/<seed>/` | 否 |
@@ -107,8 +108,17 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 - 生成后要在 Isaac 里看一遍画面再用：用一个只保持姿态的策略模块（`--policy_module`）跑 10 个布局，检查头部相机最后一帧没有大面积黑块、亮度不过曝。
 - RSI 每轮数据的发布（`rsi/AGENTS.md` 五之二）：`scripts/datagen/rsi_release.py --run <rsi 运行根目录> --round <N>`，在带 `XPolicyLab/` 的代码目录里按步骤跑：`export`（导出环境的 python；先核对 `submission.json` 和裁判 `audit.json` 的批次、回合数、帧数，再把审计过的回合和 `rejected/` 里有录像的回合各转成一个 LeRobot v3，逐回合核对长度、指令、state / action 逐位相等、三路相机首尾帧，写 `rsi_episodes.json`（每回合的批次、组合、布局 seed / 编号、HDF5 sha256、质检单）、`final_validation.json`、`sha256.json`；两个数据集可以 `--only` 分两个进程并行），`upload`（上传环境的 python；私有仓、逐文件核对、未登录访问必须 404，写 `<名称>.release.json`），`registry`（本机仓库里把 release.json 合进 `registry.json`），`delete`（不带 `--delete-hdf5 --confirm <通过仓名>` 只列出要删的 HDF5；裁判下令前不删）。第 1 轮约 3.5 小时（转换器单进程，约 70 帧/秒），AV1 输出约每帧 70 KB。拷到训练用的 OSS：先经内网到 `5090-3`，再在 DSW 上单流 `ssh 5090-3 tar -c | tar -x` 写进 `/mnt/data`（ossfs 不能并发写），写完按 `sha256.json` 核对。
 
+## 数据采集轮次
+
+一个任务的数据按轮次采，每轮一个编号 `<任务>-r<n>`（n 从 1 递增）。任务定义不随轮次变；每轮自己定候选物体、干扰物、场景和泛化档位（训练只到 L2）。
+
+- **平台提交的轮次**：输入是 `real2sim/collections/<编号>/request.json`，抽屉里有给 coding agent 的采集任务文本。按上面「采集一批数据」做，seed 段不要和评测布局、测试基准用到的 seed 重叠；过程中在平台改状态（生成布局、采集中、导出与审计、已完成 / 失败）。
+- **agent 自己跑的轮次**（RSI 的轮次由裁判在审计后同步，而且只发轮次、来源、目标和合格数，见 `rsi/AGENTS.md` 5.3）：开跑时在运行目录写 `real2sim/collections/<编号>/round.json`（`task`、`source`: `rsi` / `expert` / `teleop` / `other`、`target`、`status`、`roles`、`distractors`、`scenes`、`generalization`、`notes`，字段同 `request.json`），用 `r2s publish` 发布，平台就会列出这一轮；跑完再发布 `result.json`。这种轮次在平台上只读，改动以文件为准，删除也在仓库里删。
+- `result.json`：`{"collected_at", "summary", "attempts", "accepted", "expert_success_rate", "dataset"（registry.json 里的名称）, "location", "layouts": {"<env_cfg>": [seed, ...]}, "issues"}`。平台按 `accepted` 累计任务的合格回合。两个文件都要提交入库。
+
 ## 用本仓库评估外部训练的 checkpoint
 
+- 模型评测按「测试基准」打分：基准（平台数据库，`<slug>@v<n>`）是一组任务 × env 配置 × 布局 seed，提交评测时选了基准，`request.json` 的 `benchmark_jobs` 就是要跑的条目，`result.json` 的 `runs` 每个条目一条（task、env_cfg 和条目一致，带 seed），平台按回合数加权和按条目平均两种算法出成绩。
 - 评测申请走数采平台「模型评测」：提交人填 checkpoint、部署代码、接口（本体、动作空间、图像、指令）、任务、场景、泛化等级和回合数，写到 `real2sim/evals/<编号>/request.json`；评测抽屉里有给 coding agent 的部署与评测任务。策略名用评测编号；跑完把运行目录的 `eval_result/` 同步到平台只读扫描的回合目录（页面「数据来源」里列出，当前是 `5090-2:/root/RoboDojo/eval_result/`），并写 `real2sim/evals/<编号>/result.json`，用 `r2s publish` 发布到平台（`summary`、`runs`：每个任务 × env 配置 × 等级的回合数、成功率、95% 区间、专家对照，`issues`），平台据此显示结果。凭据不要写进这两个文件。
 - 策略适配代码属于 XPolicyLab（子模块，不在本仓库里改）。LeRobot 格式的策略（ACT、SmolVLA、Pi0 等）读的是官方转换器的键名，只有按本契约导出的数据集能直接用。
 - G1-D 目前只注册在本仓库的 `env_cfg/robot/_robot_info.json` 里。XPolicyLab 的 `utils/robot/_robot_info.json` 还没有 `g1d*`，走 XPolicyLab 的 `train.sh` 会拿不到动作维度，需要给 XPolicyLab 提 PR。

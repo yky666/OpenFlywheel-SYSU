@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/platform-benchmarks`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@56300a1`）：平台新增「测试基准」，定义存平台数据库、带版本，模型按基准打加权成功率和 macro；默认「倒豆」「积木」两个 v1（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-task-rounds`（worktree `../RoboDojo-benchmarks`，基于 `origin/main@05ec75d`）：任务定义和数据采集拆开，定义登记后锁定，采集按轮次（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-benchmarks`（[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71)，已合并、已部署）：平台新增「测试基准」，定义存平台数据库、带版本，模型按基准打加权成功率和 macro；默认「倒豆」「积木」两个 v1（「最近任务」第一节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
 更早会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库。
@@ -48,6 +49,13 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 任务定义与数据采集分开，采集按轮次（2026-10-31，`chongzheng/platform-task-rounds`）
+
+- **起因**（用户）：任务定义是采集和评测的前置，录入后一般不变；采集分多轮（类似 RSI 每一轮）；评测按测试基准的版本更新。用户选定：定义确认后锁定，管理员可解锁并留修改记录；泛化全部放到每轮采集（定义只写目标、判据、物体角色）；轮次既可在平台提交给 agent，也可由 agent 跑 RSI 时自动同步。
+- **任务定义**（原「任务采集」页改名，tab 仍是 `#tasks`）：登记向导只剩两步（定义、物体角色 + 默认物体 + 实现要求），不再收候选物体、干扰物、场景、泛化档位和合格回合目标。新登记自动 `locked: true`；改定义（`reg`）在锁定时 409；`lock_action: unlock` 只限仿真平台管理员且要写原因，解锁后改动记 `edit`，管理员或负责人 `lock` 再锁；全部写进 `lock_history` 和 `registration.json`。锁定的定义只有管理员能删除登记。代码里的任务（没有平台登记）显示「代码」，改定义走 PR。之前登记的（如 `g1d_pour_beans_any_cups`）没有 `locked`，显示「可修改」，需要负责人确认锁定；它们旧的泛化方案在抽屉里留作参考，实现任务文本仍按旧方案输出。任务抽屉去掉了「分级泛化评测集」（归测试基准），新增「采集轮次」「测试基准」两块。
+- **数据采集**（新 kind `collection`，id `<任务>-r<n>`，目录 `real2sim/collections/<id>/`）：平台提交写 `request.json`（来源、目标合格回合、每个角色的候选物体、干扰物、场景、五个维度到 L2 的档位和范围），抽屉里有给 coding agent 的采集任务文本；agent 自己跑的轮次写 `round.json`（同字段），平台只读、不能从平台删；结果都写 `result.json`（`attempts`、`accepted`、`expert_success_rate`、`dataset`、`location`、`layouts`、`issues`）。任务的合格回合 = 平台质检通过的回合 + 各轮 `accepted`，目标 = 各轮目标之和。RSI 的轮次由裁判在审计后同步，只发轮次、来源、目标、合格数和数据集名（规则 3：平台对评测方可见），写进了 `rsi/AGENTS.md` 5.3；格式在 `scripts/datagen/SKILL.md`「数据采集轮次」。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv、ruff 0.11.7）144 passed、5 skipped；新增 `test_task_lock_and_rounds`（登记即锁、锁定时改定义 409、非定义字段可改、解锁权限和原因、改动记录、负责人确认、代码任务不能锁、删除权限；轮次 id 校验、无定义的任务被拒、提交人不可伪造、`request.json`、代码任务也能开轮次、agent 同步的 `round.json` 扫描且不能从平台删、删除权限）；页面脚本 `node --check`。本机临时库浏览器：任务定义列表（定义列、轮次、基准、合格回合按轮次累计）、两步登记向导登记后锁定、锁定后字段只读和解锁按钮、提交一轮采集（编号自动、角色来自定义、场景和档位）、模拟一轮 agent 同步的 RSI 轮次（已完成 280/400）。测试写出的 `real2sim/collections/`、`real2sim/tasks/g1d_wipe_table/` 已删。没跑 GPU。
 
 ### 测试基准（2026-10-31，`chongzheng/platform-benchmarks`）
 
