@@ -1,6 +1,6 @@
 # Project Handoff
 
-更新时间：2026-10-25
+更新时间：2026-10-31
 本会话分支：`komari/feat-g1d-aurora-tactile`；独立 worktree `../RoboRSR-g1d-aurora`，原基于 `8e0d7a7`，现合并远端 `main@961a9f5`。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
 当前目标：
@@ -37,10 +37,18 @@
 
 ## 最近任务
 
+### M_2 考试改成三台机器按空闲卡开路（2026-10-31 22:49）
+
+- M_2 在 DLC 上训满 3000 步（20:35，sha256 `b7335a82e7c6`，OSS 已归档），22:29 推到 5090-3，链路 `chain_r2.sh` 完成。
+- 5090-3、5090-6 都和别人（wuruihan）共用，原来"等两台 16 卡全空"的条件等不到。`5090-3:.../referee/run/eval_model_mh.sh` 改为：M_r 同步到 `MIRRORS="5090-6 5090-4"` 并逐台核对 sha256，然后把三台上显存 < 1.5 GB 的卡两两配成路，凑够 4 路就开考（路在开考时定死，中途空出的卡加不进来）。旧版留在 `eval_model_mh.sh.bak`。
+- `5090-4` 成了第三台考试机：`/data/robodojo-runs/rsi-openwam-x5-r6/referee/run` 与 5090-3 同路径镜像（代码、Assets、封存布局、M_2；XPolicyLab 和基座在 5090-4 自己的 `leaderboard-baseline-20261022`，已按 5090-3 同步），环境用它自带的 `/root/miniconda3/envs/{RoboDojo,openwam-bench}`。5090-3 的 ssh 别名 `5090-4` → 192.168.0.95，5090-3 的公钥已加进 5090-4。
+- 本次 8 路：5090-3 `2:4`，5090-6 四路，5090-4 GPU 0–5 三路。封存探针 + exam_r3（378 回合）预计 11-01 凌晨 4 点前后结束，之后自动 `close_round.sh 2`。停考试用按 cwd 匹配的脚本（`/tmp/rsi_stop_exam.sh` 的写法），不碰别人的进程。
+- 5090-2 的卡被别人的采集和推理服务占着显存；5090-5 有空卡但没有环境和资产，数据方在搭成采集机。
+
 ### 第 1、2 轮 LeRobot 发布和 M_2 训练链（2026-10-31 晚）
 
 - 四个数据集用修好的转换器重导并逐条核对通过（视频帧数 = 行数 = HDF5 长度，状态动作逐帧一致，5 个位置抽查帧平均像素差 ≤ 3.44/255）：round01 1048 条 / round01_rejected 567 条 / round02 1825 条 / round02_rejected 907 条（另有 203 次只有验收 json 的规划失败）。新读取器在两轮通过集上完整读过（归一化最大差约 2e-6）。LeRobot 压缩比只有约 4 倍（第 1 轮 242 GB → 65 GB）。
-- ModelScope：第 1 轮上传被拒，403 `OperationNotAllowed`（当前 token 不再允许用 API 建数据集仓，要在网站上操作或换 token）；第 2 轮仓库 `ChongZheng/rsi_openwam_x5_r6_round02` 已存在，上传进行中被裁判暂停，把 5090 的公网出口让给训练数据。**HDF5 还没删**：要等两轮都上传并核对完。
+- ModelScope：当前 token 不能用 API 建数据集仓（403 `OperationNotAllowed`），四个仓库在网站上建好后，10-31 22:04 前全部传完；远端文件数、大小、sha256 都和本地一致，但 `upload.py` 把本地 SDK 缓存 `.ms_upload_cache` 算成缺失文件，误判核对失败，发布 subagent 在修、重核、登记 registry 后删 HDF5。**HDF5 还没删**。
 - OSS：`/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/round01`（404 个文件、69 GB，sha256 全对）已登记；round02 在拷：5090 公网出口单连接只有约 5 MB/s，改 6 路并行拉到 dsw-1 本地盘（约 15 MB/s）再单流写 ossfs（`/mnt/workspace/rsi-train/copy_r2_oss.sh`）。
 - 训练链在 dsw-1 上自动接力（`/mnt/workspace/rsi-train/chain_r2.sh`，日志 `/mnt/workspace/rsi-train/logs/`）：round02 拷完且 sha256 干净 → `bash -l round_dlc.sh 2`（登记 round02 → DLC 4 节点 3000 步 → finalize → push 5090-3）→ ssh 5090-3 起 tmux `eval-m2`（`eval_model_mh.sh 2 ../rounds/r3/manifest_referee.json` 后接 `close_round.sh 2`）。dsw-1 的 key 已加到 5090-4。
 - 教训：在远端用 `pkill -f <脚本名>` 会连带杀掉自己的 ssh 会话（命令行里有同样的字符串），停进程要写成脚本文件再执行。
