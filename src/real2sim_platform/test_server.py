@@ -850,6 +850,59 @@ def test_scene_review(tmp_path, monkeypatch):
         httpd.shutdown()
 
 
+def test_benchmarks(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "EVALS_DIR", tmp_path / "evals")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    store.sync("task", {t: {} for t in ("g1d_pour_beans_cup_or_mug", "g1d_stack_blocks", "g1d_general_pickup")})
+    assert server.benchmarks.seed_defaults(store) == 2 and server.benchmarks.seed_defaults(store) == 0
+    for doc in store.list("benchmark"):
+        assert server.benchmarks.error(doc, {d["id"] for d in store.list("task")}) == ""
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    v1, v2 = "/api/items?kind=benchmark&id=blocks@v1", "/api/items?kind=benchmark&id=blocks@v2"
+    jobs = [{"task": "g1d_stack_blocks", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 10}]
+    try:
+        assert call("bob", "PUT", v1, {"name": "x"})[0] == 403  # sim admins only
+        assert call("boss", "PUT", v1, {"jobs": jobs})[0] == 409  # an active version keeps its jobs
+        assert call("boss", "PUT", v1, {"twin": {"stand": True}})[1]["twin"] == {"stand": True}
+        assert call("boss", "PUT", "/api/items?kind=benchmark&id=new@v1", {"name": "x"})[0] == 404
+        assert call("bob", "POST", "/api/benchmark-fork", {"id": "blocks@v1"})[0] == 403
+        status, doc = call("boss", "POST", "/api/benchmark-fork", {"id": "blocks@v1"})
+        assert (
+            status == 200
+            and doc["id"] == "blocks@v2"
+            and doc["status"] == "draft"
+            and doc["forked_from"] == "blocks@v1"
+        )
+        assert call("boss", "PUT", v2, {"jobs": [{**jobs[0], "task": "nope"}]})[0] == 400
+        assert call("boss", "PUT", v2, {"jobs": jobs + jobs})[0] == 400  # the same task and env config twice
+        assert call("boss", "PUT", v2, {"jobs": [{**jobs[0], "layouts": 0}]})[0] == 400
+        assert call("boss", "PUT", v2, {"jobs": jobs, "version": 9})[1]["version"] == 2  # the version is fixed
+        ev = "/api/items?kind=evaluation&id=m-20261031"
+        assert call("bob", "PUT", ev, {"registered": True, "reg": {"benchmark": "blocks@v2"}})[0] == 400  # a draft
+        status, doc = call(
+            "bob", "PUT", ev, {"registered": True, "reg": {"model_name": "m", "benchmark": "pour_beans@v1"}}
+        )
+        assert status == 200 and doc["reg"]["benchmark_jobs"][0]["seed"] == 900
+        request = json.loads((tmp_path / "evals/m-20261031/request.json").read_text(encoding="utf-8"))
+        assert request["benchmark"] == "pour_beans@v1" and request["benchmark_jobs"][0]["layouts"] == 50
+        assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
+    finally:
+        httpd.shutdown()
+
+
 def test_object_review_and_libraries(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "OBJECTS_DIR", tmp_path / "objects")
     store = server.Store(tmp_path / "db.sqlite3")
