@@ -141,6 +141,18 @@ def columns(dataset_dir, keys):
     return out
 
 
+def video_frames(path, cache):
+    """Sorted frame timestamps (s) of a video file, from its packets."""
+    import av
+
+    if path not in cache:
+        with av.open(str(path)) as container:
+            stream = container.streams.video[0]
+            pts = [p.pts for p in container.demux(stream) if p.pts is not None]
+            cache[path] = np.sort(np.array(pts, dtype=float) * float(stream.time_base))
+    return cache[path]
+
+
 def check_episodes(dataset_dir, name, records, first):
     """Episodes first.. of the dataset against `records`: (largest pixel difference, HDF5 sha256s, problems)."""
     import h5py
@@ -150,7 +162,7 @@ def check_episodes(dataset_dir, name, records, first):
 
     dataset = LeRobotDataset(name, root=dataset_dir)
     table = columns(dataset_dir, ["observation.state", "action", "episode_index", "frame_index"])
-    worst, sums, problems = 0.0, [], []
+    worst, sums, problems, cache = 0.0, [], [], {}
     for index, (path, quality, _) in enumerate(records, first):
         meta = dataset.meta.episodes[index]
         start, end, n = int(meta["dataset_from_index"]), int(meta["dataset_to_index"]), quality["frames"]
@@ -165,12 +177,25 @@ def check_episodes(dataset_dir, name, records, first):
         ):
             problems.append(f"{where}: rows {start}..{end} are not its frames")
             continue
+        for key in export.CAMERAS:
+            video = dataset_dir / dataset.meta.video_path.format(
+                video_key=f"observation.images.{key}",
+                chunk_index=int(meta[f"videos/observation.images.{key}/chunk_index"]),
+                file_index=int(meta[f"videos/observation.images.{key}/file_index"]),
+            )
+            low, high = (float(meta[f"videos/observation.images.{key}/{b}_timestamp"]) for b in ("from", "to"))
+            times, half = video_frames(video, cache), 0.5 / dataset.fps
+            count = int(((times >= low - half) & (times < high - half)).sum())
+            if count != n:
+                problems.append(f"{where} {key}: {count} video frames, {n} rows")
+        if len(cache) > 6:
+            cache.clear()
         with h5py.File(path, "r") as f:
             for group, key in (("state", "observation.state"), ("action", "action")):
                 source = np.concatenate([f[f"{group}/{k}s"][()] for k in quality["state_keys"]], axis=1)
                 if source.dtype != np.float32 or not np.array_equal(table[key][start:end], source):
                     problems.append(f"{where}: {key} differs from the HDF5")
-            picks = (0, n // 2, n - 1)
+            picks = sorted({int(i) for i in np.linspace(0, n - 1, 5).round()} | {n // 2})
             jpegs = {c: [f[f"vision/{c}/colors"][i] for i in picks] for c in quality["cameras"]}
         for which, offset in enumerate(picks):
             frame = dataset[start + offset]
@@ -211,7 +236,8 @@ def verify(dataset_dir, name, records, workers=1):
         frames=dataset.num_frames,
         fps=dataset.fps,
         state_action="bit-identical to the HDF5 for every frame",
-        images=f"first, middle and last frame of {len(export.CAMERAS)} cameras decoded for every episode",
+        video_frames=f"video frames of {len(export.CAMERAS)} cameras == rows == HDF5 length for every episode",
+        images=f"frames 0, n/4, n/2, 3n/4, n-1 of {len(export.CAMERAS)} cameras decoded and compared with the HDF5",
         max_mean_pixel_difference=round(worst, 3),
         frame_tolerance=FRAME_TOLERANCE,
     )
@@ -242,7 +268,7 @@ converter (AV1 video).
 - Acceptance: {versions}. Every episode is listed in `rsi_episodes.json` in dataset order (`episode_index`) with
   its batch, task, axis / level combo, batch seed, layout seed / id / file / sha256, collection env config, instruction,
   frames, source HDF5 path and sha256, and its full quality sidecar.
-- Verification: {verification["state_action"]}; {verification["images"]}
+- Verification: {verification["state_action"]}; {verification["video_frames"]}; {verification["images"]}
   (largest mean pixel difference to the source JPEG {verification["max_mean_pixel_difference"]}). `sha256.json` covers
   every file.
 - Code: release {revision}; collection commits in the quality sidecars.
@@ -337,6 +363,7 @@ def export_dataset(name, kind, records, output, report, revision, extra, attach,
         export=verification,
         audit=dict(round=report["round"], referee_accepted=report["accepted"], referee_episodes=report["episodes"]),
         revision=revision,
+        converter=dict(path=str(export.CONVERTER), sha256=audit.sha256(export.CONVERTER)),
     )
     (dataset_dir / "final_validation.json").write_text(json.dumps(final, indent=2) + "\n")
     (dataset_dir / "rsi").mkdir()
@@ -405,7 +432,7 @@ def release_record(dataset_dir, name, kind, run, host, remote, anonymous):
         published=f"ModelScope dataset {remote['repo']} (private, anonymous API {anonymous}), "
         f"{remote['local_files']} files checked against local size and sha256",
         size_bytes=size,
-        validation=f"{v['state_action']}; {v['images']}, largest mean pixel difference "
+        validation=f"{v['state_action']}; {v['video_frames']}; {v['images']}, largest mean pixel difference "
         f"{v['max_mean_pixel_difference']}; HDF5 sha256 per episode",
     )
     return record
