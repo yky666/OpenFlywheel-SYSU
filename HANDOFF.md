@@ -37,6 +37,14 @@
 
 ## 最近任务
 
+### RSI 第 1 轮结束、第 2 轮开始（2026-10-31）
+
+- M_1 的封存探针和 exam_r2 由 `eval-m1` 跑完（exam_r2 08:33 结束，单机 4 路约 7.5 小时，G2 通过）；`close_round.sh 1` 写了 ledger 第 1 行、算出第 2 轮成绩单，但推送到 `5090-2` 时被 sshd 拒绝而中止，已手动补发并生成 `referee/report.md`。封存探针结论只在 ledger（裁判）里：G4 不退步。
+- 第 2 轮成绩单剔除新判出的能力缺口（`stack_blocks`）后各维度前沿只剩 28–29 回合，按 30 的门槛发不出科目、级别不变。用户定（v0.9）：本轮发布门槛 25（`rsi_scorecard.py --min-publish 25`，升降级仍要 30），从第 3 轮起考卷每个维度前沿 ≥ 36 回合。
+- 用户要求加速：训练改用 PAI-DLC 多机多卡（从 `dsw-1` 提交，灵骏配额 `quotajz7caynwy4i`，工作空间 419331；裁判运维 subagent，分支 `chongzheng/rsi-dlc`）。2 机 16 卡的测试任务已跑通（排队约 4 分钟）；生成数据经 ossutil 传到 `/mnt/data/chongzheng/rsi-dlc/`（259 GB，20 分钟）。评测加速：`5090-6` 配成第二台考试机，测一个策略服务带两路仿真（分支 `chongzheng/rsi-evalspeed`）。DLC 的 H20 不能跑 Isaac 渲染，考试仍在 5090 上。
+- `rsi_ledger.py` 在 `e84315e` 被 `git commit -am` 带回旧版，`8b6b14c` 已恢复：提交前看清 `git status`。
+- 进行中：数据方造第 2 轮数据（叠块、排数字、叠碗、倒水，先按当前提交复核 R0.3）；评测方出 exam_r3。
+
 ### RSI 第 1 轮收尾（2026-10-30 夜）
 
 - M_1 训完（3000 步，14:02–18:44，sha256 `339ab4a7ec41`），18:57 推到 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/models/M_1`。本机的等待任务随会话丢了，评测 22:41 才手动启动：tmux `eval-m1` 跑 `referee/run/eval_model.sh 1 ../rounds/r2/manifest_referee.json`（校验 sha256 → 删 `train_in/r1` → 链接 checkpoint → 封存探针 → exam_r2）。
