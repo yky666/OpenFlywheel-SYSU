@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -37,6 +38,7 @@ SHARES = {"frontier": 0.6, "up": 0.25}
 MIN_FRONTIER = 30  # episodes per axis at its frontier level, families pooled (the scorecard's publication floor)
 MIN_ANCHORS = 10  # L0 episodes per exam task: a ratio of means divides by the task's L0 mean
 TOPUP_SEED = 60  # + round base: a top-up's seed folders, after the exam's base + 10 * axis + level
+QUESTIONS = ("frontier", "up", "explore")  # roles of exam questions; anchors and capability layouts come on top
 SPLIT = {"exam": "val", "train": "train"}
 SEED_BASE = {"exam": 5000, "train": 1000}  # + 100 * round; the capability set keeps the bare base
 HOLD_SEED = 8900  # + round: the exam pool's hold-pose check folder, never examined
@@ -105,13 +107,41 @@ def plan(
     min_anchors=MIN_ANCHORS,
     up=None,
     capability_from=None,
+    frontier_min=MIN_FRONTIER,
+    explore=None,
+    capability_sets=(),
+    exclude_tables=(),
 ):
     """Jobs of an exam from the referee's levels_<r> (levels: {family: {axis: level}}, capability: {...}); the
     capability-gap tasks get anchors only. up: {axis: episodes one level up} instead of the 25% share.
-    capability_from: an earlier manifest whose fixed capability set this exam reuses instead of generating one."""
+    explore: {axis: (level, episodes)} at a level neither the frontier nor one above, once those combinations have all
+    been examined. capability_from: an earlier manifest whose fixed capability set this exam reuses;
+    capability_sets: (task, seed folder) pairs it reuses instead. exclude_tables: materials no tabletop may draw."""
     axes, families, gap = list(subjects["axes"]), subjects["families"], set(capability_tasks)
     capability = levels.get("capability") or {}
-    if capability_from:
+    if capability_sets:
+        capability_block = {"tasks": [t for t, _ in capability_sets], "fixed": True, "sets": [], "layouts": []}
+        for task, folder in capability_sets:
+            folder = Path(folder).resolve()
+            report = json.loads((folder / f"report_{task}.json").read_text(encoding="utf-8"))
+            capability_block["sets"].append({"task": task, "folder": str(folder), "seed": int(folder.name)})
+            for name in sorted(report["layouts"], key=lambda n: int(Path(n).stem.rsplit("_", 1)[1])):
+                capability_block["layouts"].append(
+                    {
+                        "task": task,
+                        "family": capability.get("family") or "tool",
+                        "axis": None,
+                        "level": "L0",
+                        "role": "capability",
+                        "capability": True,
+                        "seed": int(folder.name),
+                        "env_cfg": folder.parent.name,
+                        "layout": name,
+                        "layout_id": int(Path(name).stem.rsplit("_", 1)[1]),
+                    }
+                )
+        capability = {"family": capability.get("family") or "tool"}
+    elif capability_from:
         reused = json.loads(Path(capability_from).read_text(encoding="utf-8"))
         folder = Path(capability_from).resolve().parent / reused["capability"]["folder"]
         capability_block = reused["capability"] | {"folder": str(folder), "reused_from": str(capability_from)}
@@ -147,8 +177,9 @@ def plan(
         job["episodes"] += n
 
     per_axis = {
-        "frontier": max(MIN_FRONTIER, round(budget * SHARES["frontier"] / len(axes))),
+        "frontier": max(frontier_min, round(budget * SHARES["frontier"] / len(axes))),
         "up": round(budget * SHARES["up"] / len(axes)),
+        "explore": 0,
     }
     for a, axis in enumerate(axes):
         open_tasks = {}
@@ -160,9 +191,12 @@ def plan(
                 blocked.append({"family": family, "axis": axis, "reason": "；".join(sorted(set(reasons.values())))})
         for role, n in per_axis.items():
             n = (up or {}).get(axis, n) if role == "up" else n
+            n = (explore or {}).get(axis, (None, 0))[1] if role == "explore" else n
+            if not n:
+                continue
             for family, k in spread(n, list(open_tasks), a).items():
                 frontier = levels["levels"][family][axis]
-                level = frontier if role == "frontier" else level_up(frontier)
+                level = {"frontier": frontier, "up": level_up(frontier)}.get(role) or (explore or {})[axis][0]
                 ts = open_tasks[family]
                 for task, m in spread(k, ts, cursor[family] % len(ts)).items():
                     add(task, family, axis, level, role, m)
@@ -171,7 +205,7 @@ def plan(
         for task in families[family]:
             add(task, family, None, "L0", "anchor", min_anchors)
     exam_jobs = list(jobs.values())
-    for task in [] if capability_from else capability.get("tasks") or []:
+    for task in [] if capability_from or capability_sets else capability.get("tasks") or []:
         exam_jobs.append(
             {
                 "task": task,
@@ -188,9 +222,11 @@ def plan(
         "round": round_,
         "pool": pool,
         "split": SPLIT[pool],
-        "budget": {"episodes": budget, "shares": SHARES, "up": up, "min_frontier_per_axis": MIN_FRONTIER},
+        "budget": {"episodes": budget, "shares": SHARES, "up": up, "explore": explore},
+        "min_frontier": frontier_min,
         "min_anchors": min_anchors,
         "capability_tasks": sorted(gap),
+        "exclude_tables": sorted(exclude_tables),
         "not_examinable": blocked,
         "capability": capability_block,
         "exploration": exploration(exam_jobs, history),
@@ -199,10 +235,10 @@ def plan(
 
 
 def exploration(jobs, history):
-    """Share of the questions (frontier and one level up; the anchors come on top of them, rsi/AGENTS.md section 4)
-    on combinations no earlier exam held."""
+    """Share of the questions (frontier, one level up, exploration; the anchors come on top of them, rsi/AGENTS.md
+    section 4) on combinations no earlier exam held."""
     before = examined(history)
-    questions = [j for j in jobs if j["role"] in ("frontier", "up")]
+    questions = [j for j in jobs if j["role"] in QUESTIONS]
     total = sum(j["episodes"] for j in questions)
     new = sum(j["episodes"] for j in questions if (j["family"], j["axis"], j["level"]) not in before)
     with_anchors = sum(j["episodes"] for j in jobs if j["role"] != "capability")
@@ -303,6 +339,8 @@ def generate(plan_path, assets):
         if job["profile"] not in profiles:
             levels = {} if job["axis"] is None else {job["axis"]: job["level"]}
             profile = rsi_profile.compose(subjects, levels, opts)
+            if profile.get("tables"):
+                profile["tables"] = [t for t in profile["tables"] if t not in set(p.get("exclude_tables") or [])]
             if error := rsi_profile.check(profile, opts):
                 raise SystemExit(f"{job['profile']}: {error}")
             (out / job["profile"]).parent.mkdir(parents=True, exist_ok=True)
@@ -356,9 +394,10 @@ def build_manifest(p, out):
                 "planned": job["episodes"],
                 "role": job["role"],
                 "folder": str(folder.relative_to(out)),
-                # a distant light reaches every parallel env of the stage, not only its own layout's
+                # a distant light reaches every parallel env of the stage, and the HDR dome is the first env's
                 "stage_wide_light": any(
-                    light["type"] == "Distant" for r in report["layouts"].values() for light in r.get("lights") or []
+                    r.get("hdr") or any(light["type"] == "Distant" for light in r.get("lights") or [])
+                    for r in report["layouts"].values()
                 ),
             }
         )
@@ -385,8 +424,12 @@ def build_manifest(p, out):
         "pool": p["pool"],
         "split": p["split"],
         "plan": "plan.json",
-        **{k: p[k] for k in ("min_anchors", "capability_tasks", "topup_of", "hold_seed") if k in p},
-        "capability": ({"folder": f"layouts/arx_x5/{p['capability']['seed']}"} if p["capability"]["tasks"] else {})
+        **{
+            k: p[k]
+            for k in ("min_frontier", "min_anchors", "capability_tasks", "exclude_tables", "topup_of", "hold_seed")
+            if k in p
+        },
+        "capability": ({"folder": f"layouts/arx_x5/{p['capability']['seed']}"} if "seed" in p["capability"] else {})
         | p["capability"],
         "env_cfg_files": "env_cfg/ (copy into the code checkout's env_cfg/ for the camera subjects)",
         "jobs": jobs,
@@ -456,7 +499,7 @@ def scored_layouts(m):
 def counts(manifest):
     """Episode counts the gate looks at; capability_tasks are left out of the frontier."""
     exam = [e for e in manifest["layouts"] if not e["capability"]]
-    questions = [e for e in exam if e["role"] in ("frontier", "up")]
+    questions = [e for e in exam if e["role"] in QUESTIONS]
     gap, low = set(manifest.get("capability_tasks") or []), manifest.get("min_anchors", 1)
     total = len(exam)
     by = {}
@@ -503,7 +546,7 @@ def check(manifest_path, results_root=None):
         "audit": not any(audit.values()),
         "split": all(v == m["split"] for v in splits.values()),
         "seeds": all(low <= s <= high for _, s in folders),
-        "frontier_min": all(n >= MIN_FRONTIER for n in frontier.values())
+        "frontier_min": all(n >= m.get("min_frontier", MIN_FRONTIER) for n in frontier.values())
         and {k.split("/")[0] for k in frontier} == set(load_subjects()["axes"]),
         "anchors_every_task": not c["tasks_short_of_anchors"],
         "new_share": c["new_share"] >= 0.3,
@@ -543,6 +586,10 @@ def main(argv=None):
     s.add_argument("--capability-tasks", default="", help="comma-separated capability-gap tasks: anchors only")
     s.add_argument("--up", default="", help="axis=n,... episodes one level up instead of the 25%% share")
     s.add_argument("--capability-from", type=Path, help="earlier manifest.json whose fixed capability set is reused")
+    s.add_argument("--capability-set", default="", help="task=<seed folder>,... fixed capability layouts reused")
+    s.add_argument("--frontier-min", type=int, default=MIN_FRONTIER, help="frontier episodes per axis without gaps")
+    s.add_argument("--explore", default="", help="axis=level:n,... questions at a level neither frontier nor up")
+    s.add_argument("--exclude-tables", default="", help="comma-separated materials no tabletop may draw")
     s.add_argument("--min-anchors", type=int, default=MIN_ANCHORS)
     s.add_argument("--out", type=Path, required=True)
     t = sub.add_parser("topup")
@@ -580,6 +627,12 @@ def main(argv=None):
                 min_anchors=args.min_anchors,
                 up=counted(args.up) or None,
                 capability_from=args.capability_from,
+                frontier_min=args.frontier_min,
+                explore={
+                    a: (lv, int(n)) for a, lv, n in (re.split("[=:]", item) for item in args.explore.split(",") if item)
+                },
+                capability_sets=[item.split("=") for item in args.capability_set.split(",") if item],
+                exclude_tables=[t for t in args.exclude_tables.split(",") if t],
             )
             p["levels"] = {"file": str(args.levels), "sha256": hashlib.sha256(args.levels.read_bytes()).hexdigest()}
         else:
