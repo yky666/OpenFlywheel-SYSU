@@ -189,6 +189,17 @@ Examples:
 
 `<contributor>/<scope>-<short-description>`  e.g. `zixuan/task-hang-mugs`
 
+### Branch and worktree lifecycle
+
+- Start each task from a freshly fetched `origin/main` in its own worktree; keep one short branch per task.
+- Before closing a task, commit its HANDOFF update, run applicable CPU checks, and fast-forward integrate or merge through a PR. Never force-push shared history.
+- After integration, verify the branch tip is an ancestor of `origin/main`, then delete its remote and local branch. Protect open PR heads.
+- Before removing a worktree, inspect tracked changes, untracked files, ignored files, and submodules. Preserve unfinished work and local assets. A worktree with local assets may be detached at its exact current commit and retained as an archive; record its path and SHA locally.
+- A branch contained in another unfinished branch is a dependency snapshot, not another independent task. Keep the descendant and archive the redundant name only after checking local changes and preserving its commit reference.
+- Keep `main` free of task edits and fast-forward it regularly. If it is dirty, preserve that work before attempting any update; never reset it to make cleanup easier.
+- For GitHub CLI commands, specify the repository matching `origin` with `--repo`; this fork also has an upstream remote and the CLI default can point there.
+- See `docs/branch-housekeeping-20261031.md` for the initial inventory and remaining integration work.
+
 ## Validation Loops
 
 Use the **smallest loop** that proves the current change.

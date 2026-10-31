@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/merge-open-prs-1031`：处理开着的 6 个 PR（仓库已改名 `Zheng-Chong/BanzhiFlywheel`，旧地址自动跳转）。[#45](https://github.com/Zheng-Chong/RoboRSR/pull/45)（倒豆评测记录）、[#48](https://github.com/Zheng-Chong/RoboRSR/pull/48)（GenieSim 资产导入，顺带修了 `geniesim.py` 两处 ruff UP038）、[#53](https://github.com/Zheng-Chong/RoboRSR/pull/53)（yky666 的柔性布片 / 软块生成与检查）依次合并 `main`、解决冲突、CI 通过后合并（`9400e29`、`b195c9c`、`efe3cdf`），三者的记录是「最近任务」前三节。[#46](https://github.com/Zheng-Chong/RoboRSR/pull/46)、[#49](https://github.com/Zheng-Chong/RoboRSR/pull/49) 的内容早已经 `ce6c434` 进了 `main`，已关闭。草稿 [#54](https://github.com/Zheng-Chong/RoboRSR/pull/54)（线缆代理复位、柔性验收绑定模型版本）合进最新 `main` 后 CI 通过，仍是草稿，等作者转 ready；合并时按 #53 的改名把失败项写成 `reset_state`，`articulation` 走资产默认参数但不进 FEM 分支（见 PR 评论）。验证：每个 PR 合并后本机 `bash scripts/check.sh`（uv 临时环境）和 GitHub CI 都通过；没跑 GPU，也**没有 `r2s deploy`**：#48 的 `index.html`、#53 的平台验收项改名 / 柔性 prompt 版本（只让柔性旧确认失效）要部署后才在线上生效。上一个会话 `chongzheng/objects-name-levels`（worktree `../RoboDojo-name-levels`，基于 `origin/main@8b2a527`）：物体指令名称改成「大类 + 3 个从简到详的名称」，平台 83 件完备物体都写好并装进共享库，平台物体卡片和详情显示大类和名称（「最近任务」第一节）。上一个会话 `chongzheng/scenes-overlay-fix`：修办公室和吧台的照片叠图，办公室桌子按照片重新拟合、已装库，吧台没修（「最近任务」第二节）。再上一个会话 `chongzheng/scenes-complete-steps`（[PR #56](https://github.com/Zheng-Chong/RoboRSR/pull/56)）：平台上 4 个「完备」场景的离线检查、灯光对色、照片叠图、Isaac 渲染验证、装共享库，并在平台标记（「最近任务」第三节）。更早的会话 `chongzheng/platform-dataset-admin`：数据集标签补色、数据集管理员可在平台上改数据集、权限按仿真平台 / 数据集分开，[PR #52](https://github.com/Zheng-Chong/RoboRSR/pull/52) 已合并（`5a8e312`），10-30 10:1x 已 `r2s deploy`。更早的会话 `chongzheng/platform-isolation`：数采平台和 `5090-2` 上的工作区隔离，PR #50 已合并，10-30 00:23 线上已切换。之前的会话（场景 3D 预览、场景审核、办公室布局、物体指令名称、BanzhiFlywheel 改版等）都已进 `main` 并部署，见「最近任务」。下行保留主线历史。
+本会话分支：`codex/branch-housekeeping`。整理分支引用和收尾规则，完整清单及恢复方式见 `docs/branch-housekeeping-20261031.md`。未合并任何 GPU/仿真功能，保留主工作区和所有未提交文件。
+上次会话分支：`chongzheng/merge-open-prs-1031`：处理开着的 6 个 PR（仓库已改名 `Zheng-Chong/BanzhiFlywheel`，旧地址自动跳转）。[#45](https://github.com/Zheng-Chong/RoboRSR/pull/45)（倒豆评测记录）、[#48](https://github.com/Zheng-Chong/RoboRSR/pull/48)（GenieSim 资产导入，顺带修了 `geniesim.py` 两处 ruff UP038）、[#53](https://github.com/Zheng-Chong/RoboRSR/pull/53)（yky666 的柔性布片 / 软块生成与检查）依次合并 `main`、解决冲突、CI 通过后合并（`9400e29`、`b195c9c`、`efe3cdf`），三者的记录是「最近任务」前三节。[#46](https://github.com/Zheng-Chong/RoboRSR/pull/46)、[#49](https://github.com/Zheng-Chong/RoboRSR/pull/49) 的内容早已经 `ce6c434` 进了 `main`，已关闭。草稿 [#54](https://github.com/Zheng-Chong/RoboRSR/pull/54)（线缆代理复位、柔性验收绑定模型版本）合进最新 `main` 后 CI 通过，仍是草稿，等作者转 ready；合并时按 #53 的改名把失败项写成 `reset_state`，`articulation` 走资产默认参数但不进 FEM 分支（见 PR 评论）。验证：每个 PR 合并后本机 `bash scripts/check.sh`（uv 临时环境）和 GitHub CI 都通过；没跑 GPU，也**没有 `r2s deploy`**：#48 的 `index.html`、#53 的平台验收项改名 / 柔性 prompt 版本（只让柔性旧确认失效）要部署后才在线上生效。上一个会话 `chongzheng/objects-name-levels`（worktree `../RoboDojo-name-levels`，基于 `origin/main@8b2a527`）：物体指令名称改成「大类 + 3 个从简到详的名称」，平台 83 件完备物体都写好并装进共享库，平台物体卡片和详情显示大类和名称（「最近任务」第一节）。上一个会话 `chongzheng/scenes-overlay-fix`：修办公室和吧台的照片叠图，办公室桌子按照片重新拟合、已装库，吧台没修（「最近任务」第二节）。再上一个会话 `chongzheng/scenes-complete-steps`（[PR #56](https://github.com/Zheng-Chong/RoboRSR/pull/56)）：平台上 4 个「完备」场景的离线检查、灯光对色、照片叠图、Isaac 渲染验证、装共享库，并在平台标记（「最近任务」第三节）。更早的会话 `chongzheng/platform-dataset-admin`：数据集标签补色、数据集管理员可在平台上改数据集、权限按仿真平台 / 数据集分开，[PR #52](https://github.com/Zheng-Chong/RoboRSR/pull/52) 已合并（`5a8e312`），10-30 10:1x 已 `r2s deploy`。更早的会话 `chongzheng/platform-isolation`：数采平台和 `5090-2` 上的工作区隔离，PR #50 已合并，10-30 00:23 线上已切换。之前的会话（场景 3D 预览、场景审核、办公室布局、物体指令名称、BanzhiFlywheel 改版等）都已进 `main` 并部署，见「最近任务」。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
 当前目标：
 - **榜单冲分（2026-10-22 起，20 天）**：用本平台做多轮 Coding Agent 仿真数据 → 评测 → 对抗式（找失败、补难例和恢复数据）迭代，提高 OpenWAM、pi0.5 在上游 RoboDojo 榜单（54 个 dual X5 任务）上的成功率。用户确认：榜单允许用自生成数据训练；训练在 dsw-4（一轮 ≤ 1 天）。见「最近任务」第一节。
@@ -39,6 +40,16 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 分支整理与收尾规则（2026-10-31）
+
+- 操作前保存全部本地/origin 分支引用和 Git bundle；恢复位置与命令见 `docs/branch-housekeeping-20261031.md`。备份不含未提交文件和 LFS 实体，原目录全部保留。
+- 本地分支 105 → 31（含整理分支），删除 57 个已完全合并的远程分支；37 个干净旧 worktree 在原 SHA detached，保留忽略的本地文件。未提交改动所在的分支与目录均未改动；主工作区 main 仍落后整理前 origin/main 314 提交，需要先处理原有改动才能快进。
+- 整理了 21 条未合并分支的提交数与包含关系。RSI 祖先快照的本地冗余名已归档；保留有独立工作的分支，不自动合并仿真逻辑。开放草稿 PR #54 保留。
+- `CLAUDE.md` 新增分支/worktree 收尾规则：从最新主线开始、合并后核验祖先再清分支、检查忽略文件、保留未提交工作、GitHub CLI 显式指定 origin 仓库。
+- 验证：uv 临时 CPU 环境中 pytest **97 passed, 5 skipped, 82 subtests passed**；任务清单和 diff 空白检查通过。系统旧 Node 不支持 `node:assert/strict`，切到已有 Node 22 后 dataset catalog 检查通过。未跑 GPU（文档和 Git 引用整理）。
+- 下一步：按清单审阅 RSI 末端分支间差异；由各任务处理 dirty worktree 后再移除其归档目录。此次仅文档/仓库管理，无功能行为改动，不写 Notion。
+
 
 ### 柔性物体生成与物理检查（2026-10-30，`yky666/objects-deformable-generation-checks`，[PR #53](https://github.com/Zheng-Chong/RoboRSR/pull/53)，10-31 合并进 `main`）
 
