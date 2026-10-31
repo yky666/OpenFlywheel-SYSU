@@ -38,6 +38,7 @@ SHARES = {"frontier": 0.6, "up": 0.25}
 MIN_FRONTIER = 30  # episodes per axis at its frontier level, families pooled (the scorecard's publication floor)
 MIN_ANCHORS = 10  # L0 episodes per exam task: a ratio of means divides by the task's L0 mean
 TOPUP_SEED = 60  # + round base: a top-up's seed folders, after the exam's base + 10 * axis + level
+COMBO_SEED = 70  # + round base + combo number: seed folders of multi-axis subjects
 QUESTIONS = ("frontier", "up", "explore")  # roles of exam questions; anchors and capability layouts come on top
 SPLIT = {"exam": "val", "train": "train"}
 SEED_BASE = {"exam": 5000, "train": 1000}  # + 100 * round; the capability set keeps the bare base
@@ -111,9 +112,12 @@ def plan(
     explore=None,
     capability_sets=(),
     exclude_tables=(),
+    combos=(),
 ):
     """Jobs of an exam from the referee's levels_<r> (levels: {family: {axis: level}}, capability: {...}); the
     capability-gap tasks get anchors only. up: {axis: episodes one level up} instead of the 25% share.
+    combos: ({axis: level, ...}, episodes) subjects of several axes at once, role "up" (the first axis one level above
+    its frontier, the others at theirs): axis "a+b", level "La+Lb", once every single-axis subject was examined.
     explore: {axis: (level, episodes)} at a level neither the frontier nor one above, once those combinations have all
     been examined. capability_from: an earlier manifest whose fixed capability set this exam reuses;
     capability_sets: (task, seed folder) pairs it reuses instead. exclude_tables: materials no tabletop may draw."""
@@ -157,7 +161,7 @@ def plan(
     exam_families = [f for f in families if f in levels["levels"] and f != capability.get("family")]
     jobs, blocked, cursor = {}, [], dict.fromkeys(exam_families, 0)
 
-    def add(task, family, axis, level, role, n):
+    def add(task, family, axis, level, role, n, seed=None, levels_of=None):
         if n <= 0:
             return
         key = (task, axis, level)
@@ -170,8 +174,9 @@ def plan(
                 "level": level,
                 "role": role,
                 "episodes": 0,
-                "seed": seed_of(pool, round_, axes, axis, level),
+                "seed": seed or seed_of(pool, round_, axes, axis, level),
                 "profile": f"profiles/{profile_name(axis, level)}.json",
+                **({"levels": levels_of} if levels_of else {}),
             },
         )
         job["episodes"] += n
@@ -201,6 +206,19 @@ def plan(
                 for task, m in spread(k, ts, cursor[family] % len(ts)).items():
                     add(task, family, axis, level, role, m)
                 cursor[family] += k
+    for c, (combo, n) in enumerate(combos):
+        axis, level = "+".join(combo), "+".join(combo.values())
+        seed = SEED_BASE[pool] + 100 * round_ + COMBO_SEED + c
+        open_tasks = {
+            f: ts
+            for f in exam_families
+            if (ts := [t for t in families[f] if t not in gap and not any(skip(t, a) for a in combo)])
+        }
+        for family, k in spread(n, list(open_tasks), c).items():
+            ts = open_tasks[family]
+            for task, m in spread(k, ts, cursor[family] % len(ts)).items():
+                add(task, family, axis, level, "up", m, seed=seed, levels_of=dict(combo))
+            cursor[family] += k
     for family in exam_families:
         for task in families[family]:
             add(task, family, None, "L0", "anchor", min_anchors)
@@ -222,7 +240,7 @@ def plan(
         "round": round_,
         "pool": pool,
         "split": SPLIT[pool],
-        "budget": {"episodes": budget, "shares": SHARES, "up": up, "explore": explore},
+        "budget": {"episodes": budget, "shares": SHARES, "up": up, "explore": explore, "combos": list(combos)},
         "min_frontier": frontier_min,
         "min_anchors": min_anchors,
         "capability_tasks": sorted(gap),
@@ -418,6 +436,7 @@ def build_manifest(p, out):
                     "new_combination": job["role"] != "capability"
                     and (job["family"], job["axis"], job["level"]) not in before,
                     "redrawn": name in (report.get("redrawn") or {}),
+                    **({"levels": job["levels"]} if job.get("levels") else {}),
                 }
             )
     return {
@@ -591,6 +610,7 @@ def main(argv=None):
     s.add_argument("--frontier-min", type=int, default=MIN_FRONTIER, help="frontier episodes per axis without gaps")
     s.add_argument("--explore", default="", help="axis=level:n,... questions at a level neither frontier nor up")
     s.add_argument("--exclude-tables", default="", help="comma-separated materials no tabletop may draw")
+    s.add_argument("--combos", default="", help="axis=level+axis=level:n;... multi-axis subjects, the first one up")
     s.add_argument("--min-anchors", type=int, default=MIN_ANCHORS)
     s.add_argument("--out", type=Path, required=True)
     t = sub.add_parser("topup")
@@ -634,6 +654,10 @@ def main(argv=None):
                 },
                 capability_sets=[item.split("=") for item in args.capability_set.split(",") if item],
                 exclude_tables=[t for t in args.exclude_tables.split(",") if t],
+                combos=[
+                    (dict(pair.split("=") for pair in spec.split("+")), int(n))
+                    for spec, n in (item.rsplit(":", 1) for item in args.combos.split(";") if item)
+                ],
             )
             p["levels"] = {"file": str(args.levels), "sha256": hashlib.sha256(args.levels.read_bytes()).hexdigest()}
         else:
