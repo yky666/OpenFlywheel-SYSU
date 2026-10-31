@@ -37,6 +37,20 @@
 
 ## 最近任务
 
+### OpenWAM 的 RoboDojo LeRobot v3 读取器（2026-10-31，`chongzheng/rsi-lerobot` 已合进本分支）
+
+- 读取器 `robodojo_lerobot`（XPolicyLab fork 分支 `chongzheng/openwam-robodojo-lerobot`，[PR #217](https://github.com/XPolicyLab/XPolicyLab/pull/217)）：官方转换器只存关节角和夹爪，读取器用 `X5A.urdf` 正运动学重建 link6 位姿（要照搬 Isaac 放机械臂根部时 w=0.707 只归一化向量部分的细节），再交给 HDF5 读取器原有的标定、归一化、窗口流程。8 个第 1 轮回合上和 HDF5 读取器比：窗口索引完全一致，位置最大差 4.5e-7 m，拼图 PSNR 44 dB（`scripts/datagen/rsi_lerobot_check.py`）。
+- `rsi_train.py`：`stage --lerobot <OSS 目录 | modelscope:<仓库>>`，`train --generated lerobot`（默认，`rsi_mix_lerobot.yaml` = 官方 HDF5 + 第 1..r 轮 LeRobot），`--generated hdf5` 保留过渡用；`finalize` 修了误选 DLC 日志目录的 bug。DLC 2 节点冒烟（作业 `dlc49xk3vkbb29jt`，30 步）成功。
+- dsw-1 持久工作目录：`/mnt/workspace/rsi-train/RoboDojo`（`chongzheng/rsi-lerobot` 检出，`XPolicyLab/` 是 fork 分支检出），驱动 `/mnt/workspace/rsi-train/round_dlc.sh <r>`（逻辑在 `scripts/datagen/rsi_round_dlc.sh`）。驱动不能接管已提交的 DLC 作业：dsw-1 重启的话要手动 finalize。
+- **LeRobot 0.4.4 的流式视频编码器在队列满 0.1 秒时会丢帧**（只打警告），丢一帧后面全部错开；首末帧比对查不出（结尾是静止段）。第 1 轮第一版导出已有 15/480 条中招，已叫停，用 fork 分支里修好的转换器（等待不丢帧、仍丢就判失败）重导，校验改为逐条核对视频帧数 = 行数并抽查中间帧。
+
+### 长期规则：RSI 数据只存 LeRobot v3 + ModelScope 私有仓（2026-10-31，协议 v0.10）
+
+- 用户定：每轮数据转成 LeRobot v3，上传 ModelScope 私有仓（每轮一个：`rsi_openwam_x5_r6_round<NN>`；没通过验收的另放 `..._round<NN>_rejected`），之后删掉所有主机上的 HDF5。顺序：审计（要 HDF5 里的物体位姿）→ `export.py` 转换并逐条核对 → `upload.py` 上传并逐文件核对 → `registry.json` → 删 HDF5。
+- 训练改为直接读 LeRobot v3：给 OpenWAM 加 RoboDojo 的 LeRobot v3 读取器（XPolicyLab 分支 `chongzheng/openwam-robodojo-lerobot`，能推就提 PR），和 HDF5 读取器逐条比对后接进 `rsi_train.py`（裁判运维 subagent，分支 `chongzheng/rsi-lerobot`）。读取器验证通过前，第 1 轮的 HDF5 不删（第 2 轮训练要用）。
+- 第 1 轮的发布由另一个裁判运维 subagent 做（分支 `chongzheng/rsi-release`，可复用的 `rsi_release.py --round N`）。
+- `dsw-1` 10-31 中午重启过，`/root` 下的东西全没了（只剩 `~/.ssh`）：DSW 系统盘不持久，训练工作目录改放 NAS `/mnt/workspace/rsi-train/`。
+
 ### RSI 多机考试（2026-10-31，`chongzheng/rsi-evalspeed` 已合进本分支）
 
 - `5090-6` 是第二台裁判考试机：`/data/robodojo-runs/rsi-openwam-x5-r6/referee/run` 与 5090-3 同路径镜像（M_0、M_1 sha256 已核对，仿真环境用 5090-6 自带的 `/root/miniconda3/envs/RoboDojo`，策略环境整拷）；5090-3 的 ssh 别名 `5090-6` → 192.168.0.228。
