@@ -118,3 +118,20 @@ def test_delete_is_gated(tmp_path):
     (output / f"{names['rejected']}.release.json").write_text(json.dumps(dict(status="incomplete", published="no")))
     with pytest.raises(SystemExit):
         rsi_release.delete(output, names, round_dir, really=True)
+
+
+def test_too_long_episodes_move_to_the_rejected_release(tmp_path):
+    _, _, submission, report = _round(tmp_path)
+    good = rsi_release.accepted(submission)
+    report |= dict(episodes=1, max_len_ratio=0.8)
+    report["detail"][0] |= dict(episodes=1, too_long=[dict(episode="episode_000001.hdf5", frames=10, limit=8.0)])
+    assert rsi_release.check_audit(submission, report, good) == []
+    kept, moved = rsi_release.split_too_long(good, report)
+    assert [p.name for p, _, _ in kept] == ["episode_000000.hdf5"] and [p.name for p, _, _ in moved] == [
+        "episode_000001.hdf5"
+    ]
+    info = moved[0][2]
+    assert info["referee_reject"] == "too_long" and info["reject_reason"] == "10 frames > 8 (0.8 x the task's step_lim)"
+    assert info["batch"] == "stack_bowls-L0" and "referee_reject" not in kept[0][2]
+    report["detail"][0]["episodes"] = 2  # an audit that still counts the too-long episode does not match
+    assert len(rsi_release.check_audit(submission, report, good)) == 1

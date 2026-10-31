@@ -7,7 +7,8 @@ Run from a code run dir with XPolicyLab (and env_cfg/) next to this script; <run
     <modelscope python> scripts/datagen/rsi_release.py --run <run> --round 1 upload
     python scripts/datagen/rsi_release.py --run <run> --round 1 registry   # merge release records into registry.json
     python scripts/datagen/rsi_release.py --run <run> --round 1 delete [--delete-hdf5 --confirm <accepted repo name>]
-export checks the submission against the referee's audit.json (same batches and counts, all passed), converts with
+export checks the submission against the referee's audit.json (same batches and counts, all passed; episodes the audit
+lists as too_long, v0.12, go to the rejected dataset with the reason in rsi_episodes.json), converts with
 XPolicyLab's official converter (export.convert), then checks every episode against its HDF5: length, instruction,
 state and action arrays bit for bit, first and last frame of every camera decoded and close to the source JPEG. It
 writes rsi_episodes.json (per episode: batch, task, level combo, layout seed and id, HDF5 sha256, quality sidecar),
@@ -88,8 +89,10 @@ def rejected(round_dir, submission):
 
 
 def check_audit(submission, report, records):
-    """Problems that stop the release: the accepted episodes must be exactly the batches the referee passed."""
+    """Problems that stop the release: the accepted episodes must be exactly the batches the referee passed, less the
+    episodes it rejected as too long."""
     problems = []
+    too_long = sum(len(d.get("too_long", [])) for d in report["detail"])
     if report["accepted"] is not True or report["rejected_batches"]:
         problems.append(f"round not accepted by the referee (rejected batches {report['rejected_batches']})")
     detail = {d["batch"]: d for d in report["detail"]}
@@ -98,16 +101,33 @@ def check_audit(submission, report, records):
         problems.append(f"audited batches {sorted(detail)} differ from submitted {sorted(names)}")
     for b in submission["batches"]:
         d = detail.get(b["name"])
-        n = len(b["episodes"])
+        n = len(b["episodes"]) - len(d.get("too_long", [])) if d else 0
         if d and (not d["passed"] or d["episodes"] != n):
-            problems.append(f"{b['name']}: passed {d['passed']}, {d['episodes']} audited, {n} submitted")
+            problems.append(
+                f"{b['name']}: passed {d['passed']}, {d['episodes']} audited, {n} submitted and not too long"
+            )
     frames = sum(q["frames"] for _, q, _ in records)
-    if not report["episodes"] == submission["accepted"] == len(records):
-        counts = f"{report['episodes']} audited, {submission['accepted']} submitted, {len(records)} found"
+    if not report["episodes"] == submission["accepted"] - too_long == len(records) - too_long:
+        counts = f"{report['episodes']} audited, {submission['accepted']} submitted, {len(records)} found, "
+        counts += f"{too_long} too long"
         problems.append(f"episodes: {counts}")
     if frames != submission["accepted_frames"]:
         problems.append(f"frames: submitted {submission['accepted_frames']}, sidecars {frames}")
     return problems
+
+
+def split_too_long(records, report):
+    """(kept, too long): accepted records less those the audit rejected as too long (v0.12), which carry the reason."""
+    listed = {(d["batch"], e["episode"]): e for d in report["detail"] for e in d.get("too_long", [])}
+    kept, moved = [], []
+    for path, quality, info in records:
+        e = listed.get((info["batch"], path.name))
+        if e is None:
+            kept.append((path, quality, info))
+            continue
+        reason = f"{e['frames']} frames > {e['limit']:g} ({report['max_len_ratio']} x the task's step_lim)"
+        moved.append((path, quality, info | dict(referee_reject="too_long", reject_reason=reason)))
+    return kept, moved
 
 
 def unreadable(path, quality):
@@ -256,8 +276,9 @@ def card(name, kind, records, verification, report, revision):
         f"Referee audit of round {report['round']}: accepted {report['accepted']}, {report['episodes']} episodes, "
         f"exploration share {report['exploration_share']:.3f}; copy in `rsi/audit.json`."
         if kind == "accepted"
-        else f"Episodes the task acceptance ({versions}) rejected; failure reasons in `rsi_episodes.json`. Not for "
-        "training as demonstrations."
+        else f"Episodes the task acceptance ({versions}) rejected, and accepted ones the referee audit rejected as "
+        "longer than 0.8 x the task's eval step limit (`referee_reject: too_long`); reasons in `rsi_episodes.json`. "
+        "Not for training as demonstrations."
     )
     return f"""# {name}
 
@@ -422,7 +443,8 @@ def release_record(dataset_dir, name, kind, run, host, remote, anonymous):
         + (
             f"referee audit round {final['audit']['round']} passed ({final['audit']['referee_episodes']} episodes)"
             if kind == "accepted"
-            else f"failed acceptance; {len(v.get('unrecorded', []))} rejected attempts without a recording and "
+            else f"failed acceptance or too long for the eval step limit ({v.get('too_long', 0)} episodes); "
+            f"{len(v.get('unrecorded', []))} rejected attempts without a recording and "
             f"{len(v.get('unconverted', []))} unreadable HDF5 not included"
         ),
         code=f"release {final['revision']}; collection "
@@ -480,16 +502,19 @@ def main():
         problems = check_audit(submission, report, good)
         if problems:
             raise SystemExit("Not releasing:\n" + "\n".join(problems))
+        good, too_long = split_too_long(good, report)
         bad, unrecorded = rejected(round_dir, submission)
         unconverted = [(str(p), why) for p, q, _ in bad if (why := unreadable(p, q))]
         bad = [r for r in bad if str(r[0]) not in dict(unconverted)]
-        broken = [(str(p), why) for p, q, _ in good if (why := unreadable(p, q))]
+        broken = [(str(p), why) for p, q, _ in good + too_long if (why := unreadable(p, q))]
+        bad += too_long
         if broken:
             raise SystemExit(f"Unreadable accepted episodes: {broken}")
         output.mkdir(parents=True, exist_ok=True)
         for kind in kinds:
             records = (good if kind == "accepted" else bad)[: args.limit]
             extra = {} if kind == "accepted" else dict(unrecorded=unrecorded, unconverted=unconverted)
+            extra |= {} if kind == "accepted" else dict(too_long=len(too_long))
             attach = dict(submission=round_dir / "submission.json")
             if kind == "accepted":
                 attach["audit"] = audit_path
