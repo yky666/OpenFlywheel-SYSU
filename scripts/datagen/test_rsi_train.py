@@ -210,3 +210,65 @@ def test_finalize_counts_the_generated_data_the_run_read(tmp_path):
     (tmp_path / "generated" / "manifest.jsonl").write_text(json.dumps({"round": 1, "task": "stack_bowls"}) + "\n")
     got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
     assert got == {"generated_episodes": {"r01": {"stack_bowls": 1}}}
+
+
+RULES = dict(from_round=3, max_len_ratio=0.8, cap_official_ratio=3.0, seed=0, exclude=[{"round": 1, "task": "a"}])
+
+
+def _rows(spec):
+    return [{"episode_index": i, "task": t, "frames": f} for i, (t, f) in enumerate(spec)]
+
+
+def test_selection_excludes_long_and_capped_episodes():
+    r1 = _rows([("a", 10), ("b", 10), ("b", 90)])
+    r2 = _rows([("a", 10), ("a", 10), ("b", 30), ("b", 30), ("b", 30), ("c", 5)])
+    official = {"a": {"frames": 10}, "b": {"frames": 20}}
+    limits = {"a": 100, "b": 100, "c": 100}
+    keep, tally = rsi_train.select_episodes([(1, "round01", r1), (2, "round02", r2)], RULES, limits, official)
+    assert keep["round01"] == [] and {0, 1, 5} < set(keep["round02"]) and len(keep["round02"]) == 5
+    assert tally[(1, "a")]["excluded"] == 1 and tally[(1, "b")]["too_long"] == 1
+    # b: cap 60 frames, round 2 first: two of its three 30-frame episodes, then round 1's 10-frame one does not fit
+    assert (tally[(2, "b")]["kept"], tally[(2, "b")]["cap"], tally[(1, "b")]["cap"]) == (2, 1, 1)
+    assert tally[(2, "a")]["kept"] == 2 and tally[(2, "c")]["kept"] == 1  # c has no official data: no cap
+    assert rsi_train.select_episodes([(1, "round01", r1), (2, "round02", r2)], RULES, limits, official)[0] == keep
+    rows, per_task = rsi_train.selection_report(tally, official, limits, 0.5)
+    b = next(t for t in per_task if t["task"] == "b")
+    assert b["kept_frames"] == 60 and b["ratio"] == 3.0 and 0 < b["gen_share"] < 1
+    assert next(t for t in per_task if t["task"] == "c")["ratio"] is None
+    assert len(rsi_train.selection_table(rows, per_task).splitlines()) == 1 + len(rows) + 2 + len(per_task)
+
+
+def test_train_writes_the_allowlist_from_the_selection_round(tmp_path, monkeypatch):
+    _stage_rows(tmp_path, (1, "round01", {}), (2, "round02", {}))
+    for name, rows in (("round01", _rows([("stack_blocks", 100)])), ("round02", _rows([("stack_blocks", 500)]))):
+        (tmp_path / "lerobot" / name).mkdir()
+        (tmp_path / "lerobot" / name / "rsi_episodes.json").write_text(json.dumps(rows))
+    rules, official = tmp_path / "rules.json", tmp_path / "official.json"
+    rules.write_text(json.dumps(RULES | {"exclude": []}))
+    official.write_text(json.dumps({"dataset": "/d/official", "tasks": {"stack_blocks": {"frames": 1000}}}))
+    a = _train_args(monkeypatch, "--selection", str(rules), "--official-frames", str(official))
+    a.run_root, a.official = str(tmp_path), "/d/official"
+    assert rsi_train.write_selection(a, tmp_path / "job") is None  # round 2 < from_round
+    a.round = 3
+    allow = rsi_train.write_selection(a, tmp_path / "job")
+    assert json.loads(allow.read_text()) == {"round01": [0], "round02": []}  # 500 > 0.8 x 550
+    assert (tmp_path / "job" / "selection.txt").is_file()
+    a.episode_allowlist = str(allow)
+    assert f"++dataloader.datasets.generated.episode_allowlist={allow}" in rsi_train.train_overrides(a, "/i", "/o")
+    argv = rsi_train.worker_argv(a, "/mnt/data/r", "/mnt/data/m", "/mnt/data/j", 4)
+    assert argv[argv.index("--episode-allowlist") + 1] == str(allow)
+    cfg = {"dataloader": {"datasets": {"generated": {"type": "robodojo_lerobot", "episode_allowlist": str(allow)}}}}
+    cfg["dataloader"]["datasets"]["generated"]["dataset_dir"] = ["/pod/round01", "/pod/round02"]
+    (tmp_path / "config.yaml").write_text(yaml.safe_dump(cfg))
+    got = rsi_train.generated_episodes(tmp_path, tmp_path / "config.yaml")
+    assert got["generated_episodes"] == {"r01": {"stack_blocks": 1}} and got["episode_allowlist"] == str(allow)
+
+
+def test_committed_selection_rules():
+    rules = json.loads(rsi_train.SELECTION.read_text())
+    assert rules["from_round"] == 3 and rules["max_len_ratio"] == 0.8 and rules["cap_official_ratio"] == 3.0
+    assert {(e["round"], e["task"]) for e in rules["exclude"]} == {
+        (2, "pour_liquid_into_cup"),
+        (1, "stack_blocks"),
+        (1, "arrange_largest_number"),
+    }
