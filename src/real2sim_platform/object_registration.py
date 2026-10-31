@@ -36,9 +36,30 @@ LABELS = {
 }
 
 
+GEN_ATTRS = {"color": "颜色", "material": "材质", "size": "尺寸", "shape": "形状"}
+
+
+def generalization(doc):
+    """(variant asset count, runtime color, runtime scale percent) from the registration's gen block."""
+    gen = doc.get("gen") or {}
+
+    def number(key):
+        try:
+            return max(int(float(gen.get(key) or 0)), 0)
+        except (TypeError, ValueError):
+            return 0
+
+    return number("count"), bool(gen.get("rt_color")), number("rt_scale")
+
+
 def version(doc):
-    """Changing the flexible protocol invalidates only flexible modeling confirmations."""
-    return VERSION + "-deformable-v2" if (doc.get("deformable") or {}).get("family") else VERSION
+    """Changing the flexible or generalization protocol invalidates only the confirmations that use it."""
+    v = VERSION
+    if (doc.get("deformable") or {}).get("family"):
+        v += "-deformable-v2"
+    if any(generalization(doc)):
+        v += "-gen-v1"
+    return v
 
 
 def physical_origin(doc):
@@ -126,6 +147,44 @@ def state(doc):
     }
 
 
+def generalization_section(doc):
+    count, rt_color, rt_scale = generalization(doc)
+    if not (count or rt_color or rt_scale):
+        return []
+    gen = doc.get("gen") or {}
+    free = "、".join(t for k, t in GEN_ATTRS.items() if gen.get(k)) or "无"
+    fixed = "、".join(t for k, t in GEN_ATTRS.items() if not gen.get(k)) or "无"
+    lines = ["## 泛化"]
+    if count:
+        lines += [
+            f"- 本体按上文建成实物孪生；另建 {count} 个泛化变体资产，编号取同类别后续空号"
+            "（先查共享库和 real2sim/objects，不覆盖已有编号），和本体放同一个生成脚本的参数表里，"
+            f'metadata.json 顶层写 "variant_of": "{doc["id"]}"，ASSETS.md 标为泛化变体。',
+            f"- 允许变化：{free}；必须与本体一致：{fixed}。"
+            f"泛化要求逐条落实：{str(gen.get('requirements') or '').strip() or '无'}。",
+            "- 变体之间、变体与本体之间要一眼能区分，不能只差一点色相或几毫米；但仍是同一类物体、同一任务能用："
+            "可抓部位、开口等任务相关结构保留，和本体共用的部件（瓶口与瓶盖、杯口与杯盖）保持能互换，"
+            "改尺寸后窄边仍 ≤ 80 mm（Dex1-1 能夹住）。",
+            "- 变体没有实物：尺寸、质量、摩擦都是估计，写明依据（如质量按容积或体积从本体换算），不写成实测。"
+            "标签用虚构品牌绘制（不用真实商标），位置和覆盖范围沿用本体；名称按「指令名称」每个变体各写一套。",
+            "- 每个变体单独跑和本体相同的类型检查、单独出渲染图，另交一张本体加全部变体的并排总览图；"
+            "未通过的变体单独列出，不标通过，也不影响本体入库。",
+        ]
+    if rt_color or rt_scale:
+        modes = "、".join(m for m in ("换色" if rt_color else "", f"整体缩放 ±{rt_scale}%" if rt_scale else "") if m)
+        lines.append(
+            f"- 运行时随机（{modes}）只建本体一份，不建资产。"
+            + (
+                '换色默认作用于整件；要保留标签、透明件时在 metadata.json 的 visual 写 color_parts（如 ["model"]）。'
+                if rt_color
+                else ""
+            )
+            + (f"放大到 +{rt_scale}% 后窄边仍 ≤ 80 mm。" if rt_scale else "")
+            + "在任务里打开随机（build_asset.py 的 RANDOMIZE）会改任务布局，先问用户。"
+        )
+    return lines + [""]
+
+
 def prompt(doc):
     """Generate from current inputs only; never expand missing values into invented facts."""
     data = inputs(doc)
@@ -156,6 +215,7 @@ def prompt(doc):
             "泛化变体可换虚构品牌的绘制标签，但位置和覆盖范围沿用本体。",
             "- 按参考照片的视角各渲染一张，与照片并排做成对照图；标签缺失、位置或颜色与照片不符，都不算完成。",
             "",
+            *generalization_section(doc),
             "## 指令名称",
             "- 训练指令里的 <标签> 由物体名称填入。本体和每个泛化变体各写一个大类名称（category，即泛化名称，"
             "如 cup / 杯子），再写英文（en）、中文（zh）各 3 个名称，从简到详："

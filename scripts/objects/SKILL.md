@@ -179,6 +179,7 @@ CUDA_VISIBLE_DEVICES=<卡> PYTHONPATH=. python scripts/objects/check_object.py o
 ### 8. 外观
 
 - 按 `reference/` 每张照片的视角各渲染一张，和照片并排拼成对照图放进 `preview/`：逐项核对截面形状、肩颈比例、颜色、透明度、把手位置，以及每块标签的位置、大小、颜色和文字。标签缺失或与照片对不上就不算完成，回到第 4 步。
+- 建了泛化变体时，再拼一张本体加全部变体的并排总览图：变体之间要一眼能区分（不能只差一点色相或几毫米），登记没允许变的属性要和本体一致。
 - 把 `preview/` 同步回本机，并发布到平台：在 `5090-2` 上 `r2s publish <运行目录>/real2sim/objects/<id>/preview real2sim/objects/<id>/preview`（被替换的旧文件进 `state/backups/`，发布后自动重新扫描）。这个目录不入库。
 - `preview/check.json` 由 `check_object.py` 写：落地结果（`settle`）、资产的质量、尺寸和 `measurements_mm`。其余物理检验做了哪项，就在里面加 `"checks": {"collision" | "grasp" | "liquid" | "render": "pass" | "fail" | "na"}` 和 `"notes": {项: 依据}`（如「容器口未封，check_cup_beans 保留 100%」「非容器」）；没做的不写，不要为了通过而写 pass。重跑 `check_object.py` 会覆盖这个文件，补写的项要重新加。平台上人工选的结论优先。
 

@@ -730,6 +730,41 @@ def test_registration_confirmation_and_stale_prompt(tmp_path):
     assert "实测质量" in registration.missing(measured)
 
 
+def test_generalization_section_only_when_registered():
+    import object_registration as registration
+
+    doc = {
+        "id": "Clutter/plastic_bottle/00006",
+        "twin": True,
+        "name": "东方树叶",
+        "name_en": "plastic bottle",
+        "material": "PP 塑料",
+        "color": "透明",
+        "features": "带标签",
+        "requirements": "带盖",
+        "reference_source": "实物照片",
+        "physics_requirements": "刚体",
+        "dimension_policy": "existing",
+        "mass_policy": "unknown",
+        "auto": {},
+    }
+    plain = registration.prompt(doc)
+    assert "## 泛化" not in plain and registration.version(doc) == registration.VERSION
+    assert registration.version({**doc, "gen": {"count": 0, "color": True}}) == registration.VERSION
+
+    gen = {"count": "6", "color": True, "shape": True, "requirements": "标签允许泛化", "rt_scale": 10}
+    varied = {**doc, "gen": gen}
+    text = registration.prompt(varied)
+    assert registration.version(varied).endswith("-gen-v1")
+    assert "另建 6 个泛化变体" in text and '"variant_of": "Clutter/plastic_bottle/00006"' in text
+    assert "允许变化：颜色、形状；必须与本体一致：材质、尺寸" in text and "标签允许泛化" in text
+    assert "整体缩放 ±10%" in text and "换色默认作用于整件" not in text
+
+    confirmed = {**doc, "modeling_confirmation": registration.confirm(doc, "种政")}
+    assert registration.state(confirmed)["confirmed"]
+    assert not registration.state({**confirmed, "gen": {"rt_color": True}})["confirmed"]
+
+
 def test_physical_source_does_not_require_measurements(tmp_path, monkeypatch):
     import object_registration as registration
 
