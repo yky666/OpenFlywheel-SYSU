@@ -54,3 +54,21 @@ def test_whole_layout_reuse_needs_every_movable_object(tmp_path):
     idx = rsi_audit.reference_index([ref])
     assert rsi_audit.reuse(gen / "stack_bowls_1.json", idx, whole_layout=True)[0] == []  # the cup is elsewhere
     assert rsi_audit.reuse(gen / "stack_bowls_1.json", idx)[0]  # per object, the bowl alone collides
+
+
+def test_cli_takes_whole_layout():
+    import inspect
+
+    assert "whole_layout" in inspect.signature(rsi_audit.audit_batch).parameters
+    assert "--whole-layout" in inspect.getsource(rsi_audit.main)
+
+
+def test_self_collision_exempts_cramped_tasks(tmp_path):
+    sets = [tmp_path / s for s in ("0", "1")]
+    for d in sets:
+        d.mkdir()
+    _layout(sets[0] / "pour_0.json", (0.10, -0.20, 0.78))
+    _layout(sets[1] / "pour_0.json", (0.11, -0.20, 0.78))
+    _layout(sets[0] / "stack_0.json", (0.10, -0.20, 0.78))
+    _layout(sets[1] / "stack_0.json", (0.30, -0.10, 0.78))
+    assert rsi_audit.self_collision(sets) == {"pour": 1.0, "stack": 0.0}
