@@ -61,7 +61,7 @@ def accepted(submission):
     records = []
     for b in submission["batches"]:
         for name in b["episodes"]:
-            path = Path(b["episode_dir"]) / name
+            path = Path(b["episode_dir"].split(":", 1)[-1]) / name  # "<host>:<dir>" when collected elsewhere
             quality = json.loads(path.with_suffix(".json").read_text())
             if quality["accepted"] is not True or quality["task"] != b["task"]:
                 raise ValueError(f"{path} is not an accepted {b['task']} episode")
@@ -141,23 +141,21 @@ def columns(dataset_dir, keys):
     return out
 
 
-def verify(dataset_dir, name, records):
-    """Every episode against its HDF5; returns the verification summary and each HDF5's sha256."""
+def check_episodes(dataset_dir, name, records, first):
+    """Episodes first.. of the dataset against `records`: (largest pixel difference, HDF5 sha256s, problems)."""
     import h5py
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
     from XPolicyLab.utils.process_data import decode_image_bit
 
     dataset = LeRobotDataset(name, root=dataset_dir)
-    frames = sum(q["frames"] for _, q, _ in records)
-    if (dataset.num_episodes, dataset.num_frames, dataset.fps) != (len(records), frames, records[0][1]["fps"]):
-        raise ValueError(f"{name}: {dataset.num_episodes} episodes / {dataset.num_frames} frames, expected {frames}")
     table = columns(dataset_dir, ["observation.state", "action", "episode_index", "frame_index"])
     worst, sums, problems = 0.0, [], []
-    for index, (path, quality, _) in enumerate(records):
+    for index, (path, quality, _) in enumerate(records, first):
         meta = dataset.meta.episodes[index]
         start, end, n = int(meta["dataset_from_index"]), int(meta["dataset_to_index"]), quality["frames"]
         where = f"Episode {index} ({path})"
+        sums.append(audit.sha256(path))
         if end - start != n or list(meta["tasks"]) != [quality["instruction"]]:
             problems.append(f"{where}: length or instruction differs")
             continue
@@ -172,18 +170,39 @@ def verify(dataset_dir, name, records):
                 source = np.concatenate([f[f"{group}/{k}s"][()] for k in quality["state_keys"]], axis=1)
                 if source.dtype != np.float32 or not np.array_equal(table[key][start:end], source):
                     problems.append(f"{where}: {key} differs from the HDF5")
-            jpegs = {c: (f[f"vision/{c}/colors"][0], f[f"vision/{c}/colors"][n - 1]) for c in quality["cameras"]}
-        for row, which in ((start, 0), (end - 1, 1)):
-            frame = dataset[row]
+            picks = (0, n // 2, n - 1)
+            jpegs = {c: [f[f"vision/{c}/colors"][i] for i in picks] for c in quality["cameras"]}
+        for which, offset in enumerate(picks):
+            frame = dataset[start + offset]
             for key, camera in export.CAMERAS.items():
                 video = frame[f"observation.images.{key}"].numpy().transpose(1, 2, 0) * 255
                 diff = float(np.abs(video - decode_image_bit(jpegs[camera][which])).mean())
                 if diff > FRAME_TOLERANCE:
-                    problems.append(f"{where} {key} frame {row - start}: mean pixel difference {diff:.2f}")
+                    problems.append(f"{where} {key} frame {offset}: mean pixel difference {diff:.2f}")
                 worst = max(worst, diff)
-        sums.append(audit.sha256(path))
-        if (index + 1) % 50 == 0:
-            print(f"verify {name} {index + 1}/{len(records)}", flush=True)
+    print(f"verified {name} episodes {first}..{first + len(records) - 1}", flush=True)
+    return worst, sums, problems
+
+
+def verify(dataset_dir, name, records, workers=1):
+    """Every episode against its HDF5, in `workers` processes; returns the verification summary and HDF5 sha256s."""
+    from concurrent.futures import ProcessPoolExecutor
+    import multiprocessing
+
+    from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
+    dataset = LeRobotDataset(name, root=dataset_dir)
+    frames = sum(q["frames"] for _, q, _ in records)
+    if (dataset.num_episodes, dataset.num_frames, dataset.fps) != (len(records), frames, records[0][1]["fps"]):
+        raise ValueError(f"{name}: {dataset.num_episodes} episodes / {dataset.num_frames} frames, expected {frames}")
+    size = -(-len(records) // workers)
+    firsts = list(range(0, len(records), size))
+    with ProcessPoolExecutor(len(firsts), mp_context=multiprocessing.get_context("spawn")) as pool:
+        parts = [(dataset_dir, name, records[i : i + size], i) for i in firsts]
+        results = list(pool.map(check_episodes, *zip(*parts, strict=True)))
+    worst = max(r[0] for r in results)
+    sums = [s for r in results for s in r[1]]
+    problems = [p for r in results for p in r[2]]
     if problems:
         raise ValueError(f"{name}: {len(problems)} problems\n" + "\n".join(problems[:100]))
     summary = dict(
@@ -192,7 +211,7 @@ def verify(dataset_dir, name, records):
         frames=dataset.num_frames,
         fps=dataset.fps,
         state_action="bit-identical to the HDF5 for every frame",
-        images=f"first and last frame of {len(export.CAMERAS)} cameras decoded for every episode",
+        images=f"first, middle and last frame of {len(export.CAMERAS)} cameras decoded for every episode",
         max_mean_pixel_difference=round(worst, 3),
         frame_tolerance=FRAME_TOLERANCE,
     )
@@ -242,7 +261,40 @@ converter (AV1 video).
 """
 
 
-def export_dataset(name, kind, records, output, report, revision, extra, attach, verify_only=False):
+def stage(name, records):
+    """data/<name>/rsi/arx_x5/data/episode_<i>.hdf5 links, the converter's input in dataset order."""
+    inputs = ROOT / "data" / name / "rsi" / "arx_x5" / "data"
+    inputs.mkdir(parents=True)
+    for index, (path, _, _) in enumerate(records):
+        (inputs / f"episode_{index:06d}.hdf5").symlink_to(path.resolve())
+    return f"{name}.rsi.arx_x5"
+
+
+def convert(name, records, output, shards):
+    """The official converter, on `shards` contiguous slices in parallel joined by LeRobot's aggregate_datasets."""
+    if shards == 1:
+        export.convert(stage(name, records), name, len(records), output)
+        shutil.rmtree(ROOT / "data" / name)
+        return
+    from concurrent.futures import ProcessPoolExecutor
+    import multiprocessing
+
+    work, size = output / f"{name}.shards", -(-len(records) // shards)
+    parts = [records[i : i + size] for i in range(0, len(records), size)]
+    names = [f"{name}_shard{k:03d}" for k in range(len(parts))]
+    jobs = [(stage(n, part), n, len(part), work) for n, part in zip(names, parts, strict=True)]
+    # Not multiprocessing.Pool: its daemonic workers cannot start LeRobot's image writer processes.
+    with ProcessPoolExecutor(len(jobs), mp_context=multiprocessing.get_context("spawn")) as pool:
+        list(pool.map(export.convert, *zip(*jobs, strict=True)))
+    from lerobot.datasets.aggregate import aggregate_datasets
+
+    aggregate_datasets(names, name, roots=[work / n for n in names], aggr_root=output / name)
+    for n in names:
+        shutil.rmtree(ROOT / "data" / n)
+    shutil.rmtree(work)
+
+
+def export_dataset(name, kind, records, output, report, revision, extra, attach, verify_only=False, shards=1):
     """Convert (verify_only: reuse an earlier conversion that failed verification), verify, write the release files."""
     dataset_dir, staging = output / name, ROOT / "data" / name
     mixed = [k for k in SAME if len({json.dumps(q[k]) for _, q, _ in records}) > 1]
@@ -251,15 +303,10 @@ def export_dataset(name, kind, records, output, report, revision, extra, attach,
     if not verify_only:
         if dataset_dir.exists() or staging.exists():
             raise SystemExit(f"{dataset_dir} or {staging} already exists")
-        inputs = staging / "rsi" / "arx_x5" / "data"
-        inputs.mkdir(parents=True)
-        for index, (path, _, _) in enumerate(records):
-            (inputs / f"episode_{index:06d}.hdf5").symlink_to(path.resolve())
-        export.convert(f"{name}.rsi.arx_x5", name, len(records), output)
-        shutil.rmtree(staging)
+        convert(name, records, output, shards)
     else:
         shutil.rmtree(dataset_dir / "rsi", ignore_errors=True)
-    verification, sums = verify(dataset_dir, name, records)
+    verification, sums = verify(dataset_dir, name, records, max(shards, 1))
     verification |= extra
     episodes = [
         dict(
@@ -378,6 +425,8 @@ def main():
     parser.add_argument("mode", choices=("export", "upload", "registry", "delete"))
     parser.add_argument("--only", choices=("accepted", "rejected"), help="export or upload one of the two datasets")
     parser.add_argument("--limit", type=int, help="export only the first N episodes (dry runs into a scratch --output)")
+    parser.add_argument("--shards", type=int, default=1, help="export: parallel converter processes")
+    parser.add_argument("--audit", type=Path, help="referee audit.json (default <run>/referee/rounds/r<N>/audit.json)")
     parser.add_argument("--verify-only", action="store_true", help="export: re-verify an existing conversion")
     parser.add_argument("--revision", help="release code commit (default: git, else the REVISION file)")
     parser.add_argument("--host", default="5090-2", help="SSH alias recorded in the registry")
@@ -393,7 +442,8 @@ def main():
     if args.mode == "export":
         revision = args.revision or revision_of_checkout()
         submission = json.loads((round_dir / "submission.json").read_text())
-        report = json.loads((run / "referee/rounds" / f"r{args.round}" / "audit.json").read_text())
+        audit_path = args.audit or run / "referee/rounds" / f"r{args.round}" / "audit.json"
+        report = json.loads(audit_path.read_text())
         good = accepted(submission)
         problems = check_audit(submission, report, good)
         if problems:
@@ -410,8 +460,9 @@ def main():
             extra = {} if kind == "accepted" else dict(unrecorded=unrecorded, unconverted=unconverted)
             attach = dict(submission=round_dir / "submission.json")
             if kind == "accepted":
-                attach["audit"] = run / "referee/rounds" / f"r{args.round}" / "audit.json"
-            export_dataset(names[kind], kind, records, output, report, revision, extra, attach, args.verify_only)
+                attach["audit"] = audit_path
+            options = dict(verify_only=args.verify_only, shards=args.shards)
+            export_dataset(names[kind], kind, records, output, report, revision, extra, attach, **options)
     elif args.mode == "upload":
         for kind in kinds:
             dataset_dir = output / names[kind]
