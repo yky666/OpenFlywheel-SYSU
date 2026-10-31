@@ -809,10 +809,10 @@ const base = (p) => String(p).split('/').pop();
 const opts = (options, value) => Object.entries(options).map(([k, l]) => `<option value="${esc(k)}" ${k === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 const ic = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-const KINDS = ['scene', 'object', 'task', 'episode', 'embodiment', 'evaluation', 'prototype', 'benchmark'];
-const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa', embodiment: 'robots', evaluation: 'evals', prototype: 'prototypes', benchmark: 'benchmarks'};
-const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准'};
-const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: []};
+const KINDS = ['scene', 'object', 'task', 'episode', 'embodiment', 'evaluation', 'prototype', 'benchmark', 'collection'];
+const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa', embodiment: 'robots', evaluation: 'evals', prototype: 'prototypes', benchmark: 'benchmarks', collection: 'collections'};
+const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准', collection: '采集轮次'};
+const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: []};
 const UI = {
   tab: 'overview', drawer: null, ep: null, taskDim: 'custom', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
   osel: new Set(),  // objects ticked on the objects page, for bulk review and owner assignment
@@ -968,7 +968,6 @@ const AXES = [
     '简短或详细描述（颜色、尺寸、相对位置）；场景里放同类干扰物，必须靠描述区分目标',
     '没见过的说法和属性组合；干扰物和目标只差一个属性']],
 ];
-const AXIS_NAME = Object.fromEntries(AXES.map(([k, name]) => [k, name]));
 const AXIS_TOP = {0: 'L0 不变', 1: 'L1 轻度', 2: 'L2 训练范围全开', 3: 'L3 分布外'};
 const GRADES = [
   ['G0', '孪生', '所有维度 L0，与真机评测一一对应', 25],
@@ -981,7 +980,6 @@ const DIAG_N = 10;  // diagnostic layouts per axis and level
 const axisTop = (r, k) => (r?.generalization ? r.generalization[k]?.max ?? 0 : 3);
 const gradesOf = (r) => GRADES.filter((g, i) => !i || AXES.some(([k]) => axisTop(r, k) >= i));
 const gradeMix = (r, i) => AXES.map(([k, name]) => `${name} L${Math.min(i, axisTop(r, k))}`).join('、');
-const diagCount = (r) => (r?.diagnostic ?? DIAG_N) * sum(AXES.map(([k]) => axisTop(r, k)));
 const experts = (eps) => eps.filter((e) => e.auto.policy === 'scripted_demo');
 const rate = (eps) => (eps.length ? eps.filter((e) => e.auto.success).length / eps.length : null);
 const qualified = (eps) => eps.filter((e) => e.qa === 'pass' && e.auto.success);
@@ -1001,8 +999,8 @@ const TASK_STAGES = [
     return !e.length ? todo('还没有 scripted_demo 回合') : (rate(e) >= 0.8 ? ok : bad)(`${pct(rate(e))}（${e.length} 回合）`);
   }],
   ['collect', '合格回合', (d) => {
-    const eps = EP_BY_TASK[d.id] || [], q = qualified(eps).length, target = d.target || d.reg?.target || 500;
-    return (q >= target ? ok : todo)(`质检通过且成功 ${q}/${target}（已采 ${eps.length}）`);
+    const {q, target, rounds} = taskCollected(d);
+    return (q >= target ? ok : todo)(`合格 ${q}/${target}${rounds ? `，${rounds} 轮采集` : ''}（平台回合 ${(EP_BY_TASK[d.id] || []).length}）`);
   }],
   ['qa', '质检', (d) => {
     const eps = EP_BY_TASK[d.id] || [], pending = eps.filter((e) => !e.qa || e.qa === 'pending').length;
@@ -1184,7 +1182,8 @@ function renderNav() {
     ['objects', '物体资产', 'box', live(S.object).filter(isBase).length],
     ['robots', '本体管理', 'bot', live(S.embodiment).length],
     ['prototypes', '研究资产', 'layers', live(S.prototype).length],
-    ['tasks', '任务采集', 'list', live(S.task).filter((t) => t.auto.dimension === 'custom').length],
+    ['tasks', '任务定义', 'list', live(S.task).filter((t) => t.auto.dimension === 'custom').length],
+    ['collections', '数据采集', 'database', live(S.collection).filter((d) => !['done', 'failed', 'cancelled'].includes(roundStatus(d))).length],
     ['qa', '数据质检', 'clipboard', pending],
     ['evals', '模型评测', 'compare', live(S.evaluation).filter((d) => !['done', 'failed', 'cancelled'].includes(d.status)).length],
     ['benchmarks', '测试基准', 'table', S.benchmark.filter((b) => b.status === 'active').length],
@@ -3298,17 +3297,17 @@ function viewTasks() {
   const q = UI.taskQ.toLowerCase();
   const docs = live(S.task).filter((t) => (UI.taskDim === 'all' || t.auto.dimension === UI.taskDim) && (!q || t.id.toLowerCase().includes(q)))
     .sort((x, y) => x.id.localeCompare(y.id));
-  return `<div class="page">${pageHead('任务采集', '任务来自 task/RoboDojo（与 robodojo.sh tasks 一致）和平台登记；合格回合 = 质检通过且仿真成功',
+  return `<div class="page">${pageHead('任务定义', '任务是什么：目标、成功判据、物体角色和指令，是采集和评测的前置；平台登记的定义确认后锁定。泛化方案和采集量在「数据采集」里按轮次定，评测在「测试基准」里按版本定。',
     `<button class="btn btn-primary" type="button" onclick="openNewTask(this)">${ic('plus')}登记任务</button>`)}${assetsWarning()}
   <div class="toolbar filters">${searchBox('task-q', UI.taskQ, 'UI.taskQ', '搜索任务')}
     ${dropdown('task-dim', '能力维度', Object.entries({...DIMS, all: '全部维度'}), UI.taskDim, (v) => { UI.taskDim = v; })}<span class="muted small">${docs.length} 个任务</span></div>
-  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>评测布局</th><th class="num">回合</th><th class="num">仿真成功率</th><th class="num">专家成功率</th><th style="min-width:150px">合格回合</th><th style="min-width:170px">流程</th></tr></thead><tbody>
+  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>定义</th><th>评测布局</th><th class="num">采集轮次</th><th class="num">测试基准</th><th class="num">专家成功率</th><th style="min-width:150px">合格回合</th><th style="min-width:170px">流程</th></tr></thead><tbody>
   ${docs.map((d) => {
-    const eps = EP_BY_TASK[d.id] || [], e = experts(eps), q2 = qualified(eps).length, target = d.target || d.reg?.target || 500, layouts = Object.entries(d.auto.layouts || {});
+    const eps = EP_BY_TASK[d.id] || [], e = experts(eps), {q: q2, target} = taskCollected(d), layouts = Object.entries(d.auto.layouts || {});
     return `<tr data-open="task" data-id="${esc(d.id)}" tabindex="0" class="${UI.drawer?.id === d.id ? 'sel' : ''}">
       <td><div class="t-main mono">${esc(d.id)}${d.registered ? ` <span class="tag">${d.implementation?.engine ? `${esc(d.implementation.engine)} 已实现` : d.auto.module ? '已登记' : '待实现'}</span>` : ''}</div><div class="t-sub">${d.reg?.name ? `${esc(d.reg.name)} · ` : ''}${esc(DIMS[d.auto.dimension] || d.auto.dimension || '—')} · step_lim ${d.auto.step_lim ?? '继承'}${d.owner || d.reg?.owner ? ` · ${esc(memberName(d.owner || d.reg.owner))}` : ''}</div>${d.implementation?.progress ? `<div class="t-sub">${esc(d.implementation.progress)}</div>` : ''}</td>
-      <td><div class="chips">${layouts.map(([c, n]) => `<span class="tag">${esc(c)} ${n}</span>`).join('') || '<span class="muted small">—</span>'}</div></td>
-      <td class="num">${eps.length}</td><td class="num">${pct(rate(eps))}</td><td class="num ${e.length && rate(e) < 0.8 ? 'txt-bad' : ''}">${e.length ? pct(rate(e)) : '—'}</td>
+      <td>${defState(d)}</td><td><div class="chips">${layouts.map(([c, n]) => `<span class="tag">${esc(c)} ${n}</span>`).join('') || '<span class="muted small">—</span>'}</div></td>
+      <td class="num">${roundsOf(d.id).length || '—'}</td><td class="num">${benchesOf(d.id).length || '—'}</td><td class="num ${e.length && rate(e) < 0.8 ? 'txt-bad' : ''}">${e.length ? pct(rate(e)) : '—'}</td>
       <td><div class="progress-row"><div class="bar" style="flex:1"><i class="ok" style="width:${Math.min(100, (q2 / target) * 100)}%"></i></div><span class="small mono">${q2}/${target}</span></div></td>
       <td>${progress(evalStages(TASK_STAGES, d))}</td></tr>`;
   }).join('')}</tbody></table></div>` : `<div class="card">${empty('list', '没有符合条件的任务', '换一个维度或清空搜索')}</div>`}</div>`;
@@ -3409,15 +3408,9 @@ function drawerTask(d) {
     title: d.reg?.name ? `${d.reg.name} · ${d.id}` : d.id,
     sub: d.implementation?.engine ? `${d.implementation.engine} 独立实现 · 平台统一任务接口待接入` : a.module ? `${DIMS[a.dimension] || a.dimension} · ${a.module} · ${a.config}` : `平台登记，还没实现 · real2sim/tasks/${d.id}/registration.json`,
     actions: d.registered ? `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="unregisterTask(this.dataset.id)">${ic('trash')}删除登记</button>` : '',
-    body: `${d.implementation ? sec('自主数采与训练进展', `<p>${esc(d.implementation.progress)}</p><p>${esc(d.implementation.detail)}</p><p>实现入口：<code>${esc(d.implementation.path)}</code></p><div class="toolbar">${(d.implementation.evidence || []).map((p) => `<a class="btn" target="_blank" rel="noopener" href="${file(p)}">${esc(base(p))}</a>`).join('')}</div>`) : ''}${d.registered ? taskRegSection(d) : ''}${a.dimension !== 'custom' && a.pools ? rsiSection(d) : ''}${sec('流程', `${progress(rs)}<div style="height:10px"></div>${stageList(rs)}`)}
-    ${sec('采集计划', `<div class="form">${row('负责人', 'owner', sel(d, 'owner', memberOpts(d.owner)), '从平台账号里选')}
-      ${row('合格回合目标', 'target', inp(d, 'target', 'number', 'min="0" placeholder="500"'))}${row('备注', 'notes', area(d, 'notes'))}</div>`)}
-    ${sec('分级泛化评测集', `<p class="hint" style="margin:0 0 10px">五个维度各分 L1–L3，L3 不进训练；综合等级 Gk 让所有维度同时升到第 k 档（不超过该维度的最高档），难度逐级递增；单维度诊断每次只升一个维度。布局预先生成为固定 JSON，并先用 scripted_demo 过滤，G0–G2 专家成功率目标 ≥ 80%。</p>
-      <div class="table-wrap"><table class="plain"><thead><tr><th>等级</th><th>各维度档位</th><th class="num">目标</th><th>已生成</th></tr></thead><tbody>
-      ${[...gradesOf(d.reg).map(([g, name, desc, target]) => [g, name, d.reg?.generalization ? gradeMix(d.reg, Number(g[1])) : desc, d.reg?.grades?.[g] ?? target]),
-        ['D', '单维度诊断', `每个维度每档 ${d.reg?.diagnostic ?? DIAG_N} 个，其余维度 L0`, diagCount(d.reg)]].map(([g, name, desc, target]) => `<tr><td class="nowrap"><b class="mono">${g}</b> ${name}</td>
-        <td class="small">${esc(desc)}</td><td class="num">${target}</td>
-        <td style="width:110px">${inp(d, `grades.${g}`, 'number', `min="0" style="width:90px" aria-label="${g} 已生成布局数"`)}</td></tr>`).join('')}</tbody></table></div>`)}
+    body: `${taskLockSec(d)}${d.implementation ? sec('自主数采与训练进展', `<p>${esc(d.implementation.progress)}</p><p>${esc(d.implementation.detail)}</p><p>实现入口：<code>${esc(d.implementation.path)}</code></p><div class="toolbar">${(d.implementation.evidence || []).map((p) => `<a class="btn" target="_blank" rel="noopener" href="${file(p)}">${esc(base(p))}</a>`).join('')}</div>`) : ''}${d.registered ? taskRegSection(d) : ''}${a.dimension !== 'custom' && a.pools ? rsiSection(d) : ''}${sec('流程', `${progress(rs)}<div style="height:10px"></div>${stageList(rs)}`)}
+    ${taskRoundsSec(d)}${taskBenchSec(d)}
+    ${sec('负责人', `<div class="form">${row('负责人', 'owner', sel(d, 'owner', memberOpts(d.owner)), '从平台账号里选')}${row('备注', 'notes', area(d, 'notes'))}</div>`)}
     ${sec('物体与标签', objects.length ? `<div class="chips">${objects.map(([oid, labels]) => `<a class="tag" href="#objects" data-go="object" data-id="${esc(oid)}">${esc(oid)}${labels.length ? ` · ${esc(labels.join(', '))}` : ''}</a>`).join('')}</div>`
       : '<div class="small muted">只解析 G1-D 自建任务用到的物体</div>')}
     ${sec('评测布局', Object.keys(a.layouts || {}).length ? `<div class="chips">${Object.entries(a.layouts).map(([c, n]) => `<span class="tag">${esc(c)} · ${n}</span>`).join('')}</div>`
@@ -3433,10 +3426,8 @@ function drawerTask(d) {
   };
 }
 const TASK_WIZ = [
-  ['任务定义', '新建一个 G1-D 任务，或给已有任务登记泛化方案。任务定义和成功判据要写清楚：语言指令由 coding agent 从定义总结并转写，判据会变成 run_reward 里的检查。'],
-  ['物体与干扰物', '每个角色是任务里的一类物体（对应任务配置的 label），从物体资产里选它可用的物体；干扰物另选。评测保留物体只用于物体属性 L3；位置、朝向等随机在第 4 步设。'],
-  ['可用场景', '训练场景用于采集数据；保留场景只用于场景视觉 L3 的评测，不进训练。'],
-  ['泛化等级', '五个维度各选最高开到哪一档，并调整各档范围：L1 轻度、L2 训练范围全开、L3 分布外（不进训练）。综合等级 G0–G3 和单维度诊断按这里自动生成。'],
+  ['任务定义', '新建一个 G1-D 任务，或给代码里已有的任务补登记定义。任务定义和成功判据要写清楚：语言指令由 coding agent 从定义总结并转写，判据会变成 run_reward 里的检查。登记后定义锁定，作为采集和评测的前置。'],
+  ['物体角色', '每个角色是任务里的一类物体（对应任务配置的 label），选它的默认物体（孪生 / L0 用）。候选物体、干扰物、场景和泛化档位不在这里定，在每轮采集里定。'],
 ];
 const HANDS = {'': '未定', left: '左手', right: '右手', either: '任一手（随布局）', both: '双手'};
 const INST_LANGS = {zh: '中文', en: '英文'};
@@ -3446,29 +3437,6 @@ const EXTRA_PRESETS = ['物体初始姿态（倒放 / 侧放）', '手臂初始�
 const langText = (ins) => (ins?.languages || []).map((l) => INST_LANGS[l] || l).join('、');
 const instText = (ins) => `${langText(ins)}${ins.languages.length > 1 ? '各' : ''} ${ins.count} 条`;
 let NT = null;  // the task wizard's lists: {roles: [{label, candidates, holdout, count}], dis: {candidates, holdout}, scenes: {train, holdout}}
-// L3 of these axes needs held-out assets picked in an earlier step: [check, what is missing]
-const AXIS_NEEDS = {
-  object: [() => NT.roles.some((r) => r.holdout.length), '第 2 步没有给角色选评测保留物体'],
-  scene: [() => NT.scenes.holdout.length, '第 3 步没有选保留场景'],
-};
-function renderAxes() {  // the axes (top level, ranges per level), then the grades and the diagnostic set they make
-  AXES.forEach(([k]) => {  // held-out assets picked earlier open L3 until the top level is set by hand
-    if (AXIS_NEEDS[k] && !NT.axes[k].set) NT.axes[k].max = AXIS_NEEDS[k][0]() ? 3 : 2;
-  });
-  const reg = {generalization: NT.axes};
-  $('#nt-levels').innerHTML = AXES.map(([k, name, what]) => {
-    const ax = NT.axes[k], need = AXIS_NEEDS[k];
-    return `<div class="nt-level${ax.max ? '' : ' off'}">
-    <div class="nt-level-h"><b>${name}</b><span class="small muted">${what}</span>
-      <select id="nt-top-${k}" aria-label="${name}最高档" style="margin-left:auto" onchange="NT.axes.${k}.max = Number(this.value); NT.axes.${k}.set = true; renderAxes()">${opts(AXIS_TOP, String(ax.max))}</select></div>
-    ${need && ax.max === 3 && !need[0]() ? `<small class="txt-bad">L3 需要保留资产：${need[1]}</small>` : ''}
-    ${ax.max ? `<div class="wz-grid">${ax.ranges.slice(0, ax.max).map((t, i) => `<div class="fld wide"><label for="nt-range-${k}-${i}">L${i + 1} ${AXIS_TOP[i + 1].slice(3)}</label>
-      <textarea id="nt-range-${k}-${i}" rows="2" oninput="NT.axes.${k}.ranges[${i}] = this.value">${esc(t)}</textarea></div>`).join('')}</div>` : ''}</div>`;
-  }).join('') + `<div class="nt-level"><div class="nt-level-h"><b>评测布局</b><span class="small muted">综合等级让所有维度同时升档，单维度诊断每次只升一个</span></div>
-    <div class="wz-grid">${gradesOf(reg).map(([g, name]) => `<div class="fld"><label for="nt-grade-${g}"><b class="mono">${g}</b> ${name}</label>
-      <input id="nt-grade-${g}" type="number" min="0" step="5" value="${NT.grades[g]}" oninput="NT.grades.${g} = ntNum(this.value)"><small>${esc(gradeMix(reg, Number(g[1])))}</small></div>`).join('')}
-    <div class="fld"><label for="nt-diag"><b class="mono">D</b> 单维度诊断（每维度每档）</label><input id="nt-diag" type="number" min="0" step="5" value="${NT.diag}" oninput="NT.diag = ntNum(this.value)" onchange="renderAxes()"><small>共 ${diagCount({...reg, diagnostic: NT.diag})} 个</small></div></div></div>`;
-}
 const newRole = (label = '', candidates = []) => ({label, candidates, holdout: [], count: 1});
 // picker keys: r<i> / h<i> = role i's training candidates / held-out objects, dis / dish = distractors, sc-* = scenes
 const ntList = (key) => (RS_LISTS[key] ? RS[RS_LISTS[key]] : null) || (key.startsWith('mt-') ? AP[key.split('-')[1]][key.split('-')[2]] : null)
@@ -3495,7 +3463,7 @@ const PICK = {
     all: () => live(S.task).sort((x, y) => Number(y.auto.dimension === 'custom') - Number(x.auto.dimension === 'custom') || x.id.localeCompare(y.id)),
     get: (id) => S.task.find((x) => x.id === id), name: (x) => x.reg?.name || x.id, img: () => null, icon: 'list',
     text: (x) => `${x.id} ${x.reg?.name || ''} ${DIMS[x.auto.dimension] || ''}`,
-    empty: '没有匹配的任务；新任务先在「任务采集」登记',
+    empty: '没有匹配的任务；新任务先在「任务定义」登记',
     card: (x) => `<div class="small">${esc(DIMS[x.auto.dimension] || x.auto.dimension || '')}${x.auto.module ? '' : ' · 还没实现'}</div>
       <div class="small muted">${Object.keys(x.auto.layouts || {}).length ? `评测布局：${esc(Object.entries(x.auto.layouts).map(([c, n]) => `${c} ${n}`).join('、'))}` : '资产库里没有布局'}</div>`,
   },
@@ -3616,8 +3584,7 @@ function renderRoles() {
   $('#nt-roles').innerHTML = NT.roles.map((r, i) => `<div class="nt-role"><div class="wz-grid">
     ${wzFld(`nt-role-${i}`, `角色 ${i + 1}`, `<input id="nt-role-${i}" class="mono" value="${esc(r.label)}" placeholder="source_cup" autocomplete="off" oninput="NT.roles[${i}].label = this.value.trim()">`, {req: true, hint: '任务配置的 label，字母数字下划线'})}
     ${wzFld(`nt-count-${i}`, '每回合数量', `<input id="nt-count-${i}" type="number" min="1" step="1" value="${r.count}" oninput="NT.roles[${i}].count = ntNum(this.value)">`)}
-    <div class="fld wide"><label>训练候选<em aria-hidden="true">*</em></label>${objPicker(`r${i}`)}<small>训练布局每回合从中选</small></div>
-    <div class="fld wide"><label>评测保留 <span class="opt">物体属性 L3 用</span></label>${objPicker(`h${i}`, '训练里没见过的同类物体（尺寸、颜色、材质不同）')}<small>只在物体属性 L3 的评测布局里出现，不进训练</small></div>
+    <div class="fld wide"><label>默认物体<em aria-hidden="true">*</em></label>${objPicker(`r${i}`)}<small>孪生 / L0 布局用的物体；每轮采集可以另选候选物体</small></div>
     <div class="fld" style="justify-content:flex-end">${NT.roles.length > 1 ? `<button class="btn" type="button" onclick="NT.roles.splice(${i}, 1); renderRoles()">${ic('trash')}删除角色</button>` : ''}</div></div></div>`).join('');
 }
 function drawerNewTask() {
@@ -3629,7 +3596,7 @@ function drawerNewTask() {
     title: '登记任务', sub: '登记后生成给 coding agent 的实现任务；实现后同步，流程自动推进',
     body: `<datalist id="dl-task-objs">${live(S.object).map((o) => `<option value="${esc(o.id)}" label="${esc(objName(o))}">`).join('')}</datalist>${wzNav(TASK_WIZ)}
     ${pane(0, `${group('任务', `<div class="wz-grid">
-      ${fld('nt-mode', '登记方式', `<select id="nt-mode" onchange="taskModeChanged()">${opts({new: '新建任务', existing: '给已有任务登记泛化方案'}, 'new')}</select>`)}
+      ${fld('nt-mode', '登记方式', `<select id="nt-mode" onchange="taskModeChanged()">${opts({new: '新建任务', existing: '给代码里已有的任务补登记定义'}, 'new')}</select>`)}
       ${fld('nt-existing', '已有任务', `<select id="nt-existing" onchange="taskModeChanged()" disabled>${opts({'': '选择任务', ...Object.fromEntries(existing.map((t) => [t, t]))}, '')}</select>`, {hint: '只列出还没登记过的 G1-D 任务'})}
       ${fld('nt-name', '中文名称', text('nt-name', '量杯对倒红豆'), {req: true})}
       ${fld('nt-name-en', '英文名称', text('nt-name-en', 'Pour Beans Measuring Cups', 'oninput="suggestTaskId()"'), {req: true})}
@@ -3641,28 +3608,9 @@ function drawerNewTask() {
       ${fld('nt-success', '成功判据', note('nt-success', '最后 1 秒内所有豆子都在矮杯杯腔内，两只杯子倾角 < 30°'), {wide: true, req: true, hint: '可量化的条件，会写进 run_reward'})}
       ${fld('nt-hand', '用手', `<select id="nt-hand">${opts(HANDS, '')}</select>`)}
       ${fld('nt-horizon', '预计时长', wzUnit('nt-horizon', 's', 'step="1"'), {hint: '30 Hz，step_lim 按它留余量'})}
-      ${fld('nt-target', '合格回合目标', '<input id="nt-target" type="number" min="0" step="10" value="500">')}
       ${fld('nt-owner', '负责人', `<select id="nt-owner">${opts(memberOpts(), ME?.username || '')}</select>`, {hint: '从平台账号里选'})}</div>`)}`)}
     ${pane(1, `${group('物体角色', `<div id="nt-roles"></div>
       <button class="btn" type="button" style="margin-top:10px" onclick="NT.roles.push(newRole()); renderRoles()">${ic('plus')}添加角色</button>`)}
-    ${group('干扰物 <span class="opt">可选</span>', `<div class="wz-grid">
-      <div class="fld"><label>每回合数量</label><div class="pair"><input id="nt-dis-min" type="number" min="0" step="1" placeholder="最少" aria-label="干扰物最少"><input id="nt-dis-max" type="number" min="0" step="1" placeholder="最多" aria-label="干扰物最多"></div></div>
-      <div class="fld wide"><label>训练用干扰物</label>${objPicker('dis')}<small>从物体资产里挑，训练布局随机放</small></div>
-      <div class="fld wide"><label>评测保留干扰物 <span class="opt">场景视觉 L3 用</span></label>${objPicker('dish', '训练里没见过的干扰物')}<small>只在场景视觉 L3 的评测布局里出现</small></div>
-      <div class="fld wide"><label class="check"><input id="nt-dis-lib" type="checkbox" onchange="$('#nt-clutter').hidden = !this.checked">也从杂物库随机取</label>
-        <small>杂物库是共享资产库的 Object/RoboDojo/Clutter/（${CLUTTER_N()}），由其中的 clutter.yml 索引；任务配置的 Clutter 段引用它，生成布局时按数量和区域随机摆放。</small>
-        <div id="nt-clutter" hidden>${Object.keys(CLUTTER).length ? `<div class="toggles clutter-cats">${Object.entries(CLUTTER).map(([c, n]) => `<label class="toggle"><input type="checkbox" data-clutter="${esc(c)}"><span>${ic('check')}${esc(c)} <small class="muted">${n}</small></span></label>`).join('')}</div>
-          <small>只取选中的类别；一个都不选就是整个杂物库。杂物没有渲染图，只显示类别名。</small>` : '<small class="txt-bad">资产库镜像里没有杂物库，无法列出类别；不选就是整个杂物库。</small>'}</div></div></div>`)}
-`)}
-    ${pane(2, `${group('训练场景', `${picker('sc-train', '搜索场景名称、类型、id 或 env 配置')}
-      <div class="presets"><button type="button" onclick="addBuiltScenes()">${ic('plus', 'ic-sm')}加入全部已建模场景</button></div>
-      <small class="muted">采集训练数据用；还没建模的场景也能选，coding agent 等它建好再生成布局。</small>`)}
-    ${group('保留场景 <span class="opt">场景视觉 L3 用</span>', `${picker('sc-holdout', '搜索场景名称、类型、id 或 env 配置')}
-      <small class="muted">只在场景视觉 L3 的评测布局里出现，不进训练。选进这里会自动从训练场景里移走。</small>`)}`)}
-    ${pane(3, `${group('泛化维度', `<div id="nt-levels"></div>
-      <small class="muted">训练布局按每个维度的最高档随机，但不超过 L2；L3 只出现在评测布局里。范围是默认值，由 coding agent 按任务和场景实测细化。评测布局只用于评测、不进训练，让不同策略在同一批布局上比较；训练数据量看第 1 步的合格回合目标。</small>`)}
-    ${group('其他泛化 <span class="opt">可选</span>', `<textarea id="nt-extra" rows="3" placeholder="五个维度没覆盖的变化和范围"></textarea>
-      <div class="presets">${EXTRA_PRESETS.map((t) => `<button type="button" onclick="addExtra(this)">${ic('plus', 'ic-sm')}${esc(t)}</button>`).join('')}</div>`)}
     ${group('实现要求', `<div class="wz-grid">
       ${fld('nt-expert', '脚本专家思路', note('nt-expert', '如：左手侧抓高杯杯身，抬起后移到矮杯上方倾倒，右手扶住矮杯'), {wide: true})}
       ${fld('nt-req', '其他要求', note('nt-req', ''), {wide: true})}
@@ -3673,10 +3621,8 @@ function drawerNewTask() {
 async function openNewTask(btn) {
   if (restoreDraft('new-task', btn)) return;
   try { CLUTTER = await api('/api/clutter'); } catch { CLUTTER = {}; }
-  NT = {roles: [newRole()], dis: {candidates: [], holdout: []}, scenes: {train: [], holdout: []},
-    axes: Object.fromEntries(AXES.map(([k, , , ranges]) => [k, {max: 3, ranges: [...ranges]}])),
-    grades: Object.fromEntries(GRADES.map(([g, , , target]) => [g, target])), diag: DIAG_N};
-  WZ = {steps: TASK_WIZ, check: taskWizError, idCheck: taskIdError, onStep: (n) => n === 3 && renderAxes()};
+  NT = {roles: [newRole()], dis: {candidates: [], holdout: []}, scenes: {train: [], holdout: []}};
+  WZ = {steps: TASK_WIZ, check: taskWizError, idCheck: taskIdError};
   WIZ_AT = 0;
   openDrawer('new-task', 'new', btn);
   renderRoles();
@@ -3707,7 +3653,7 @@ function taskIdError() {  // [message, field] when the task id is unusable, or [
   const existing = $('#nt-mode').value === 'existing';
   if (existing) return $('#nt-existing').value ? [''] : ['选择要登记的已有任务', '#nt-existing'];
   if (!/^[a-z0-9_]+$/.test($('#nt-slug').value.trim())) return ['任务名后缀只能含小写字母、数字和下划线', '#nt-slug'];
-  return S.task.some((t) => t.id === taskId()) ? [`已有任务 ${taskId()}；要给它登记泛化方案，登记方式选「已有任务」`, '#nt-slug'] : [''];
+  return S.task.some((t) => t.id === taskId()) ? [`已有任务 ${taskId()}；要给它补登记定义，登记方式选「已有任务」`, '#nt-slug'] : [''];
 }
 function taskWizError() {  // [message, field selector] blocking the current step, or ['']
   if (WIZ_AT === 0) {
@@ -3729,32 +3675,18 @@ function taskWizError() {  // [message, field selector] blocking the current ste
     if (j >= 0) return [`角色 ${NT.roles[j].label} 还没选候选物体`, `#nt-chips-r${j} + .opick input`];
     const k = NT.roles.findIndex((r) => !(r.count >= 1));
     if (k >= 0) return ['每回合数量至少为 1', `#nt-count-${k}`];
-    const lo = ntNum($('#nt-dis-min').value), hi = ntNum($('#nt-dis-max').value);
-    if (lo != null && hi != null && lo > hi) return ['干扰物最少数量不能大于最多数量', '#nt-dis-min'];
-  }
-  if (WIZ_AT === 2 && !NT.scenes.train.length) return ['至少选一个训练场景', '#nt-chips-sc-train + .opick input'];
-  if (WIZ_AT === 3) {
-    const k = Object.keys(AXIS_NEEDS).find((x) => NT.axes[x].max === 3 && !AXIS_NEEDS[x][0]());
-    if (k) return [`${AXIS_NAME[k]}开到 L3 需要保留资产（${AXIS_NEEDS[k][1]}），或把最高档降到 L2`, `#nt-top-${k}`];
   }
   return [''];
 }
 async function createTask(btn) {
   const err = $('#no-err'), id = taskId(), value = (sel) => $(sel).value.trim();
   if (wizBlocked()) return;
-  const lo = ntNum($('#nt-dis-min').value), hi = ntNum($('#nt-dis-max').value);
   const reg = {
     existing: $('#nt-mode').value === 'existing', name: value('#nt-name'), name_en: value('#nt-name-en'), definition: value('#nt-definition'),
     instructions: {count: ntNum($('#nt-inst-n').value), languages: [...$$('[data-lang]:checked')].map((c) => c.dataset.lang)},
-    success: value('#nt-success'), hand: value('#nt-hand'), horizon_s: ntNum($('#nt-horizon').value), target: ntNum($('#nt-target').value),
-    roles: NT.roles.map((r) => ({label: r.label, candidates: r.candidates, holdout: r.holdout, count: r.count})),
-    distractors: {count: lo == null && hi == null ? null : [lo ?? 0, hi ?? lo], candidates: NT.dis.candidates, holdout: NT.dis.holdout, clutter_library: $('#nt-dis-lib').checked,
-      clutter_categories: $('#nt-dis-lib').checked ? [...$$('[data-clutter]:checked')].map((c) => c.dataset.clutter) : []},
-    scenes: Object.fromEntries([...NT.scenes.train.map((id) => [id, 'train']), ...NT.scenes.holdout.map((id) => [id, 'holdout'])]),
-    generalization: Object.fromEntries(AXES.map(([k]) => [k, {max: NT.axes[k].max,
-      ranges: Object.fromEntries(NT.axes[k].ranges.slice(0, NT.axes[k].max).map((t, i) => [`L${i + 1}`, t]))}])),
-    grades: Object.fromEntries(gradesOf({generalization: NT.axes}).map(([g]) => [g, NT.grades[g]])), diagnostic: NT.diag,
-    extra: value('#nt-extra'), expert: value('#nt-expert'), requirements: value('#nt-req'), notes: value('#nt-notes'),
+    success: value('#nt-success'), hand: value('#nt-hand'), horizon_s: ntNum($('#nt-horizon').value),
+    roles: NT.roles.map((r) => ({label: r.label, candidates: r.candidates, count: r.count})),
+    expert: value('#nt-expert'), requirements: value('#nt-req'), notes: value('#nt-notes'),
   };
   btn.disabled = true;
   btn.lastChild.textContent = '登记中…';
@@ -3763,7 +3695,7 @@ async function createTask(btn) {
     await sync(true);
     openDrawer('task', id);
     delete DRAFTS['new-task'];
-    toast(`已登记 ${id}；实现任务在抽屉顶部`);
+    toast(`已登记 ${id}，定义已锁定；实现任务在抽屉顶部，采集在「数据采集」按轮次提交`);
   } catch (e) {
     err.textContent = `登记失败：${e.message}`;
     btn.disabled = false;
@@ -3775,11 +3707,11 @@ function taskBrief(d) {  // the task for a coding agent that implements this reg
   const sceneLine = (use) => live(S.scene).filter((s) => r.scenes?.[s.id] === use)
     .map((s) => `${s.id}（${(s.auto.configs || []).join('、') || '还没建模'}）`).join('、');
   const roles = (r.roles || []).map((x) => `  - ${x.label} × ${x.count}：训练 ${x.candidates.join('、') || '（未选）'}${x.holdout?.length ? `；评测保留 ${x.holdout.join('、')}` : ''}`);
-  const dis = r.distractors || {}, top = (k) => axisTop(r, k);
+  const dis = r.distractors || {}, top = (k) => axisTop(r, k), old = Boolean(r.generalization);  // registered before rounds
   const grades = gradesOf(r).map(([g, name]) => `  - ${g} ${name}（${r.grades?.[g] ?? '—'} 个布局）：${gradeMix(r, Number(g[1]))}`);
   return [
     r.existing
-      ? `为已有的 G1-D 任务 ${d.id}（${r.name}）按平台登记的方案补齐泛化评测布局和采集设置，按仓库 CLAUDE.md 的任务约定和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`
+      ? `为已有的 G1-D 任务 ${d.id}（${r.name}）按平台登记的定义对齐任务配置、成功判据和语言指令，按仓库 CLAUDE.md 的任务约定和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`
       : `为 RoboDojo 实现一个新的 G1-D 任务 ${d.id}（${r.name}），按仓库 CLAUDE.md 的任务约定（任务文件结构、YAML 配置、PR 检查表）和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
     '',
     `输入：${dir}/registration.json（平台登记信息），在平台所在机器的 ${INFO.data_root || INFO.root}/${dir}/（只读），本机没有就先同步过来。`,
@@ -3788,20 +3720,21 @@ function taskBrief(d) {  // the task for a coding agent that implements this reg
     fact('名称', [r.name, r.name_en].filter(Boolean).join('，')), fact('任务定义', r.definition),
     fact('语言指令', r.instructions && `由你从任务定义总结，${instText(r.instructions)}`), fact('成功判据', r.success),
     fact('用手', HANDS[r.hand || ''] === '未定' ? '' : HANDS[r.hand]), fact('预计时长', r.horizon_s ? `${r.horizon_s} s` : ''), fact('合格回合目标', r.target),
-    '- 物体角色：', ...roles,
-    dis.count || dis.candidates?.length || dis.holdout?.length || dis.clutter_library ? `- 干扰物：每回合 ${dis.count ? dis.count.join('–') : '若干'} 个${dis.candidates?.length ? `，训练从 ${dis.candidates.join('、')} 中取` : ''}${dis.holdout?.length ? `，评测保留 ${dis.holdout.join('、')}` : ''}${dis.clutter_library ? `，也从杂物库随机取（任务配置的 Clutter 段，yaml_path: Clutter/clutter.yml；${dis.clutter_categories?.length ? `只取类别 ${dis.clutter_categories.join('、')}，按这些类别另写一份 clutter 索引或在采样时过滤` : '整个杂物库'}）` : ''}` : '- 干扰物：无',
-    fact('训练场景', sceneLine('train')), fact('保留场景（场景视觉 L3）', sceneLine('holdout')),
-    '- 泛化维度（各分 L1 轻度、L2 训练范围全开、L3 分布外；范围是默认值，按任务和场景实测细化，写进任务配置和交付说明）：',
-    ...AXES.map(([k, name]) => (top(k) ? `  - ${name}（最高 L${top(k)}）：${Object.entries(r.generalization?.[k]?.ranges || {}).map(([l, t]) => `${l} ${t}`).join('；')}` : `  - ${name}：不变，所有布局与孪生一致`)),
-    '- 训练布局：每个维度按 min(最高档, L2) 随机；L3 的范围、保留物体、保留场景、保留说法都不能出现在任何训练布局里。',
-    '- 评测布局（固定 JSON，只用于评测）：综合等级每个维度同时取 min(k, 最高档)，难度逐级递增：', ...grades,
-    `  - D 单维度诊断：每个维度每档 ${r.diagnostic ?? DIAG_N} 个，只升这一个维度，其余维度 L0`,
-    top('spatial') >= 2 ? '- 空间关系 L2 起随机机器人底座位姿：env_cfg/robot/ 下的 default_root_pos 是固定的，要让每个布局能覆盖底座位姿并确认 reset 时生效；范围以场景登记的机器人站位为中心，按真机多次停靠的实测定，没有实测时用默认值并在交付说明里写明。' : null,
-    top('camera') ? '- 视角成像的图像扰动（亮度、饱和度、噪声等）要在观测送进策略之前做；评测客户端还没有这个接口，先实现，做不了的在交付说明里列出。' : null,
-    top('language') >= 2 ? `- 语言对齐 L2 起要能靠指令区分目标：布局里放同类干扰物；${dir}/instructions.json 另加 "detailed"（带颜色、尺寸、相对位置的描述）${top('language') === 3 ? '和 "holdout"（只用于 L3 评测的说法和属性组合，不能出现在训练里）' : ''}。` : null,
+    old ? '- 物体角色：' : '- 物体角色（默认物体，孪生 / L0 布局用）：', ...roles,
+    !old ? `- 定义已锁定，不要改 registration.json；和实际实现冲突时先报告。泛化方案（候选物体、干扰物、场景、档位）和训练布局按「数据采集」的每一轮做（real2sim/collections/${d.id}-r<n>/request.json），评测按「测试基准」，都不在这次实现里。` : null,
+    !old ? null : dis.count || dis.candidates?.length || dis.holdout?.length || dis.clutter_library ? `- 干扰物：每回合 ${dis.count ? dis.count.join('–') : '若干'} 个${dis.candidates?.length ? `，训练从 ${dis.candidates.join('、')} 中取` : ''}${dis.holdout?.length ? `，评测保留 ${dis.holdout.join('、')}` : ''}${dis.clutter_library ? `，也从杂物库随机取（任务配置的 Clutter 段，yaml_path: Clutter/clutter.yml；${dis.clutter_categories?.length ? `只取类别 ${dis.clutter_categories.join('、')}，按这些类别另写一份 clutter 索引或在采样时过滤` : '整个杂物库'}）` : ''}` : '- 干扰物：无',
+    ...(!old ? [] : [fact('训练场景', sceneLine('train')), fact('保留场景（场景视觉 L3）', sceneLine('holdout')),
+      '- 泛化维度（各分 L1 轻度、L2 训练范围全开、L3 分布外；范围是默认值，按任务和场景实测细化，写进任务配置和交付说明）：',
+      ...AXES.map(([k, name]) => (top(k) ? `  - ${name}（最高 L${top(k)}）：${Object.entries(r.generalization?.[k]?.ranges || {}).map(([l, t]) => `${l} ${t}`).join('；')}` : `  - ${name}：不变，所有布局与孪生一致`)),
+      '- 训练布局：每个维度按 min(最高档, L2) 随机；L3 的范围、保留物体、保留场景、保留说法都不能出现在任何训练布局里。',
+      '- 评测布局（固定 JSON，只用于评测）：综合等级每个维度同时取 min(k, 最高档)，难度逐级递增：', ...grades,
+      `  - D 单维度诊断：每个维度每档 ${r.diagnostic ?? DIAG_N} 个，只升这一个维度，其余维度 L0`]),
+    old && top('spatial') >= 2 ? '- 空间关系 L2 起随机机器人底座位姿：env_cfg/robot/ 下的 default_root_pos 是固定的，要让每个布局能覆盖底座位姿并确认 reset 时生效；范围以场景登记的机器人站位为中心，按真机多次停靠的实测定，没有实测时用默认值并在交付说明里写明。' : null,
+    old && top('camera') ? '- 视角成像的图像扰动（亮度、饱和度、噪声等）要在观测送进策略之前做；评测客户端还没有这个接口，先实现，做不了的在交付说明里列出。' : null,
+    old && top('language') >= 2 ? `- 语言对齐 L2 起要能靠指令区分目标：布局里放同类干扰物；${dir}/instructions.json 另加 "detailed"（带颜色、尺寸、相对位置的描述）${top('language') === 3 ? '和 "holdout"（只用于 L3 评测的说法和属性组合，不能出现在训练里）' : ''}。` : null,
     (r.roles || []).some((x) => x.holdout?.length) ? '- 角色的评测保留物体只出现在物体属性 L3 的布局里（G3 和对应诊断），用它们替换同一角色的训练物体。' : null,
     dis.holdout?.length ? '- 评测保留干扰物只出现在场景视觉 L3 的布局里。' : null,
-    fact('其他泛化', r.extra),
+    old ? fact('其他泛化', r.extra) : null,
     fact('脚本专家思路', r.expert), fact('其他要求', r.requirements), fact('备注', r.notes),
     '',
     '验收：',
@@ -3809,9 +3742,12 @@ function taskBrief(d) {  // the task for a coding agent that implements this reg
       ? `1. 配置和任务代码沿用 task/RoboDojo/config/${d.id}.yml、task/RoboDojo/tasks/${d.id}.py；物体角色和登记不一致时，先对齐 YAML 的 label 和代码，再改候选物体。`
       : `1. 新建 task/RoboDojo/config/${d.id}.yml 和 task/RoboDojo/tasks/${d.id}.py（导出类名与模块名一致，继承 TaskEnv）。Rigid 每个角色一组：category 列候选物体，select_mode.label 用角色名，和代码里的 label 一字不差；干扰物用 Clutter。run_reward 用 self.reward_manager.check 按上面的成功判据实现，不能恒为真；step_lim 按预计时长 × 30 Hz 留余量。`,
     `2. 语言指令：从任务定义总结出${langText(r.instructions)}指令，每种语言 ${r.instructions?.count ?? 'N'} 条转写。意思和任务定义一致，换说法和句式，不加定义里没有的信息（物体颜色、位置等只有定义里写了才能用）；提到候选物体时写成它的角色标签占位符（如 <source_cup>），desc_manager 按句子语言从该物体 description.json 的 names 里取一个名称填入；英文自然口语、祈使句。第一条是最直接的规范说法。写进 ${dir}/instructions.json，格式 {"zh": [...], "en": [...]}（只放选了的语言），任务的 gen_instruction 返回这些句子（desc_manager 每回合随机选一句）。用户审过 instructions.json 再批量采集。`,
-    '3. 候选物体、干扰物和保留实例必须已在共享资产库；缺的先按 scripts/objects/SKILL.md 建（平台登记的在 real2sim/objects/）。保留实例不进训练布局。',
-    `4. 在 scripts/g1d/scripted_demo.py 加（或沿用）这个任务的脚本专家，在 scripts/g1d/build_asset.py 里为每个训练场景的 env 配置生成训练布局；按上面的方案为每个综合等级和单维度诊断各生成一套固定评测布局，先用 scripted_demo 过滤，G0–G2 专家成功率 ≥ 80%。场景视觉 L3 的布局只放在保留场景里；还没建模的场景等它建好再生成。`,
-    '5. 在 5090-2 的隔离目录（/data/robodojo-runs/）每个训练场景跑一次 scripted_demo seed 0：_result.json 的 eval_time ≥ 1、三路相机视频齐全；通过后再按 scripts/datagen/SKILL.md 批量采集。',
+    old ? '3. 候选物体、干扰物和保留实例必须已在共享资产库；缺的先按 scripts/objects/SKILL.md 建（平台登记的在 real2sim/objects/）。保留实例不进训练布局。'
+      : '3. 默认物体必须已在共享资产库；缺的先按 scripts/objects/SKILL.md 建（平台登记的在 real2sim/objects/）。',
+    old ? `4. 在 scripts/g1d/scripted_demo.py 加（或沿用）这个任务的脚本专家，在 scripts/g1d/build_asset.py 里为每个训练场景的 env 配置生成训练布局；按上面的方案为每个综合等级和单维度诊断各生成一套固定评测布局，先用 scripted_demo 过滤，G0–G2 专家成功率 ≥ 80%。场景视觉 L3 的布局只放在保留场景里；还没建模的场景等它建好再生成。`
+      : '4. 在 scripts/g1d/scripted_demo.py 加（或沿用）这个任务的脚本专家，用默认物体在一个已建模场景里生成一小批 L0 布局（seed 0）验证任务和专家；批量的训练布局等「数据采集」提交轮次再生成。',
+    old ? '5. 在 5090-2 的隔离目录（/data/robodojo-runs/）每个训练场景跑一次 scripted_demo seed 0：_result.json 的 eval_time ≥ 1、三路相机视频齐全；通过后再按 scripts/datagen/SKILL.md 批量采集。'
+      : '5. 在 5090-2 的隔离目录（/data/robodojo-runs/）跑一次 scripted_demo seed 0：_result.json 的 eval_time ≥ 1、三路相机视频齐全、成功判据能判成功也能判失败。',
     `6. 跑 python scripts/internal/task_inventory.py --format json --check 和 bash scripts/check.sh；提交配置、任务代码、专家、build_asset.py 改动、${dir}/registration.json 和 instructions.json。改共享资产库前先征得同意。`,
   ].filter((line) => line !== null).join('\n');
 }
@@ -3827,17 +3763,17 @@ function instructionList(d) {  // what was asked for, and what the coding agent 
   }).join('');
 }
 function taskRegSection(d) {
-  const r = d.reg || {}, t = (f, label) => row(label, `reg.${f}`, area(d, `reg.${f}`));
+  const r = d.reg || {}, t = (f, label) => row(label, `reg.${f}`, area(d, `reg.${f}`, d.locked ? 'disabled' : ''));
   const scenes = (use) => live(S.scene).filter((s) => r.scenes?.[s.id] === use).map((s) => link('scene', s.id, sceneName(s))).join('、') || '—';
   return `${d.implementation ? '' : sec(`${ic('terminal')}${r.existing ? '泛化方案' : '实现任务'}（给 coding agent）`, `<p class="hint" style="margin:0 0 8px">登记信息已写入
       <a target="_blank" rel="noopener" href="${file(`${INFO.root}/real2sim/tasks/${d.id}/registration.json`)}">real2sim/tasks/${esc(d.id)}/registration.json</a>。把下面这段交给 coding agent；实现后同步，流程自动推进。</p>${code(taskBrief(d))}`)}
     ${sec('语言指令', instructionList(d))}
-    ${sec('登记的方案', `<dl class="kv"><dt>物体角色</dt><dd>${(r.roles || []).map((x) => `<div><b class="mono">${esc(x.label)}</b> × ${x.count}：${x.candidates.map((o) => link('object', o, objLabel(o))).join('、')}${x.holdout?.length ? `<div class="small muted">评测保留：${x.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</div>`).join('') || '—'}</dd>
-      <dt>干扰物</dt><dd>${r.distractors?.count ? `${r.distractors.count.join('–')} 个` : '—'}${(r.distractors?.candidates || []).length ? `：${r.distractors.candidates.map((o) => link('object', o, objLabel(o))).join('、')}` : ''}${r.distractors?.clutter_library ? `（含杂物库：${r.distractors.clutter_categories?.length ? esc(r.distractors.clutter_categories.join('、')) : '全部类别'}）` : ''}${(r.distractors?.holdout || []).length ? `<div class="small muted">评测保留：${r.distractors.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</dd>
+    ${sec('登记的定义', `<dl class="kv"><dt>成功判据</dt><dd class="small">${esc(r.success || '—')}</dd><dt>物体角色</dt><dd>${(r.roles || []).map((x) => `<div><b class="mono">${esc(x.label)}</b> × ${x.count}：${x.candidates.map((o) => link('object', o, objLabel(o))).join('、')}${x.holdout?.length ? `<div class="small muted">评测保留：${x.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</div>`).join('') || '—'}</dd>
+      ${r.generalization ? `<dt></dt><dd class="small muted">下面是分轮次之前登记的泛化方案，留作参考；以后的泛化在「数据采集」每一轮里定。</dd>` : ''}${!r.generalization ? '' : `<dt>干扰物</dt><dd>${r.distractors?.count ? `${r.distractors.count.join('–')} 个` : '—'}${(r.distractors?.candidates || []).length ? `：${r.distractors.candidates.map((o) => link('object', o, objLabel(o))).join('、')}` : ''}${r.distractors?.clutter_library ? `（含杂物库：${r.distractors.clutter_categories?.length ? esc(r.distractors.clutter_categories.join('、')) : '全部类别'}）` : ''}${(r.distractors?.holdout || []).length ? `<div class="small muted">评测保留：${r.distractors.holdout.map((o) => link('object', o, objLabel(o))).join('、')}</div>` : ''}</dd>
       <dt>训练场景</dt><dd>${scenes('train')}</dd><dt>保留场景</dt><dd>${scenes('holdout')}</dd>
-      <dt>泛化维度</dt><dd>${AXES.map(([k, name]) => `<div><b>${name}</b> · ${AXIS_TOP[axisTop(r, k)]}${Object.entries(r.generalization?.[k]?.ranges || {}).map(([l, t]) => `<div class="small"><b class="mono">${l}</b> ${esc(t)}</div>`).join('')}</div>`).join('')}</dd>
+      <dt>泛化维度</dt><dd>${AXES.map(([k, name]) => `<div><b>${name}</b> · ${AXIS_TOP[axisTop(r, k)]}${Object.entries(r.generalization?.[k]?.ranges || {}).map(([l, t]) => `<div class="small"><b class="mono">${l}</b> ${esc(t)}</div>`).join('')}</div>`).join('')}</dd>`}
 </dl>
-      <p class="hint">物体、场景和等级要改就删除登记后重新登记；下面的文字字段可以直接改，改动会写回 registration.json。</p>
+      <p class="hint">${d.locked ? '定义已锁定，下面的字段只读；要改先由仿真平台管理员在上面解锁。' : '定义未锁定：下面的文字字段可以直接改，改动会写回 registration.json 并记进修改记录；改完确认锁定。'}物体角色要改就删除登记后重新登记。</p>
       <div class="form">${t('definition', '任务定义')}${t('success', '成功判据')}${t('extra', '其他泛化')}${t('expert', '脚本专家思路')}${t('requirements', '其他要求')}${t('notes', '备注')}</div>`)}`;
 }
 async function unregisterTask(id) {
@@ -3851,6 +3787,247 @@ async function unregisterTask(id) {
     closeDrawer();
   } else if (!await save('task', id, {registered: false, reg: null})) return;
   toast('已删除登记');
+}
+
+// ---------- task definition lock ----------
+const LOCK_ACT = {lock: '确认并锁定', unlock: '解锁', edit: '修改定义'};
+function defState(d) {
+  if (d.registered || d.auto.registered) return d.locked ? st('ok', '已锁定') : st('todo', '可修改');
+  return d.auto.module ? st('na', '代码') : st('todo', '未登记');
+}
+function taskLockSec(d) {
+  if (!d.registered) return '';
+  const h = d.lock_history || [], canLock = ME?.sim_admin || d.owner === ME?.username;
+  const btn = d.locked ? (ME?.sim_admin ? `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="lockTask(this.dataset.id, 'unlock')">${ic('key')}解锁修改</button>` : '')
+    : canLock ? `<button class="btn btn-primary" type="button" data-id="${esc(d.id)}" onclick="lockTask(this.dataset.id, 'lock')">${ic('check')}确认定义并锁定</button>` : '';
+  return sec(`任务定义 ${defState(d)}`, `<p class="hint" style="margin:0 0 8px">定义是采集和评测的前置，登记后锁定。确实要改，由仿真平台管理员解锁并写明原因，改完由管理员或负责人再锁定；已采的轮次和测试基准都按改之前的定义做过。</p>
+    ${btn ? `<div class="toolbar">${btn}</div>` : ''}
+    ${h.length ? `<ul class="small" style="margin:8px 0 0; padding-left:18px">${h.slice().reverse().map((e) => `<li>${fmtTime(e.at)} · ${esc(e.by)} · ${LOCK_ACT[e.action] || e.action}${e.note ? `：${esc(e.note)}` : ''}</li>`).join('')}</ul>` : ''}`);
+}
+async function lockTask(id, action) {
+  const note = action === 'unlock' ? prompt('为什么要改任务定义？会记进修改记录。') : '';
+  if (action === 'unlock' && !note?.trim()) return;
+  try {
+    const doc = await api(`/api/items?kind=task&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({lock_action: action, lock_note: note})});
+    S.task[S.task.findIndex((x) => x.id === id)] = doc;
+    toast(action === 'lock' ? '定义已锁定' : '已解锁，改完记得再锁定');
+    render();
+  } catch (err) { toast(`操作失败：${err.message}`, true); }
+}
+
+// ---------- collection rounds ----------
+const ROUND_STATUS = {submitted: '待受理', generating: '生成布局', collecting: '采集中', exporting: '导出与审计', done: '已完成', failed: '失败', cancelled: '已取消'};
+const ROUND_SOURCES = {expert: '脚本专家', rsi: 'RSI 数据方', teleop: '遥操作', other: '其他'};
+const roundReg = (d) => d.reg || d.auto?.round || {};  // asked for on the platform, or the round.json an agent synced
+const roundTask = (d) => d.id.replace(/-r\d+$/, '');
+const roundNo = (d) => Number(d.id.match(/-r(\d+)$/)?.[1]);
+const roundStatus = (d) => d.status || d.auto?.round?.status || (d.auto?.result ? 'done' : 'submitted');
+const roundsOf = (task) => live(S.collection).filter((d) => roundTask(d) === task).sort((x, y) => roundNo(x) - roundNo(y));
+const benchesOf = (task) => S.benchmark.filter((b) => (b.jobs || []).some((j) => j.task === task));
+const taskName = (id) => S.task.find((t) => t.id === id)?.reg?.name || id;
+function taskCollected(d) {  // accepted episodes: QA-passed platform episodes plus what the rounds' result.json report
+  const rounds = roundsOf(d.id), eps = EP_BY_TASK[d.id] || [];
+  const q = qualified(eps).length + sum(rounds.map((r) => Number(r.auto?.result?.accepted) || 0));
+  const target = sum(rounds.map((r) => Number(roundReg(r).target) || 0)) || d.target || d.reg?.target || 500;
+  return {q, target, rounds: rounds.length};
+}
+function taskRoundsSec(d) {
+  const rounds = roundsOf(d.id), can = d.registered || d.auto.module;
+  return sec('采集轮次', `${rounds.length ? `<div class="table-wrap"><table class="plain"><thead><tr><th>轮次</th><th>来源</th><th>状态</th><th class="num">合格 / 目标</th><th>数据集</th></tr></thead><tbody>
+    ${rounds.map((r) => `<tr><td>${link('collection', r.id, `第 ${roundNo(r)} 轮`)}</td><td class="small">${esc(ROUND_SOURCES[roundReg(r).source] || roundReg(r).source || '—')}</td>
+      <td>${st(evalState(roundStatus(r)), ROUND_STATUS[roundStatus(r)] || roundStatus(r))}</td><td class="num">${r.auto?.result?.accepted ?? '—'} / ${roundReg(r).target ?? '—'}</td>
+      <td class="small mono">${esc(r.auto?.result?.dataset || '—')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small muted">还没有采集轮次</div>'}
+    ${can ? `<div class="toolbar" style="margin-top:8px"><button class="btn" type="button" data-id="${esc(d.id)}" onclick="openNewRound(this, this.dataset.id)">${ic('plus')}提交一轮采集</button></div>` : ''}`);
+}
+function taskBenchSec(d) {
+  const bs = benchesOf(d.id);
+  return bs.length ? sec('测试基准', `<div class="chips">${bs.map((b) => `<a class="tag" href="#benchmarks" data-go="benchmark" data-id="${esc(b.id)}">${esc(b.name)} v${b.version} · ${esc(BENCH_STATUS[b.status] || b.status)}</a>`).join('')}</div>`) : '';
+}
+function viewRounds() {
+  const f = UI.roundStatus ?? 'all';
+  const docs = live(S.collection).filter((d) => f === 'all' || (f === 'open' ? !['done', 'failed', 'cancelled'].includes(roundStatus(d)) : roundStatus(d) === f))
+    .sort((x, y) => roundTask(x).localeCompare(roundTask(y)) || roundNo(y) - roundNo(x));
+  return `<div class="page">${pageHead('数据采集', '每个任务按轮次采集：每一轮定这次用的场景、候选物体、干扰物和泛化档位，以及要多少合格回合；可以在这里提交给 coding agent，也可以由 agent（如 RSI 数据方）自己跑完把轮次同步上来。任务定义在「任务定义」，不随轮次变。',
+    `<button class="btn btn-primary" type="button" onclick="openNewRound(this)">${ic('plus')}提交一轮采集</button>`)}
+  <div class="toolbar filters">${dropdown('round-status', '状态', Object.entries({open: '未完成', all: '全部', ...ROUND_STATUS}), f, (v) => { UI.roundStatus = v; })}<span class="muted small">${docs.length} 轮</span></div>
+  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>任务 · 轮次</th><th>来源</th><th>状态</th><th>场景</th><th class="num">合格 / 尝试</th><th class="num">目标</th><th>数据集</th><th>负责人</th><th>更新</th></tr></thead><tbody>
+  ${docs.map((d) => {
+    const r = roundReg(d), res = d.auto?.result || {};
+    return `<tr data-open="collection" data-id="${esc(d.id)}" tabindex="0" class="${UI.drawer?.id === d.id ? 'sel' : ''}">
+      <td><div class="t-main">${esc(taskName(roundTask(d)))} · 第 ${roundNo(d)} 轮</div><div class="t-sub mono">${esc(d.id)}${d.auto?.round ? ' · agent 同步' : ''}</div></td>
+      <td class="small">${esc(ROUND_SOURCES[r.source] || r.source || '—')}</td><td>${st(evalState(roundStatus(d)), ROUND_STATUS[roundStatus(d)] || roundStatus(d))}</td>
+      <td class="small">${(r.scenes || []).map((x) => esc(sceneName(S.scene.find((y) => y.id === x) || {id: x}))).join('、') || '—'}</td>
+      <td class="num">${res.accepted ?? '—'} / ${res.attempts ?? '—'}</td><td class="num">${r.target ?? '—'}</td><td class="small mono">${esc(res.dataset || '—')}</td>
+      <td class="small">${esc(memberName(d.assignee || r.assignee) || '—')}</td><td class="small muted nowrap num">${fmtTime(d._at || d.auto?.result_at)}</td></tr>`;
+  }).join('')}</tbody></table></div>` : `<div class="card">${empty('database', '没有采集轮次', '点「提交一轮采集」，或在任务定义的详情里提交')}</div>`}</div>`;
+}
+function roundScheme(r) {  // the round's plan as text lines, for the brief and the drawer
+  const dis = r.distractors || {}, gen = r.generalization || {};
+  return [
+    ...(r.roles || []).map((x) => `- ${x.label} × ${x.count}：候选 ${x.candidates.join('、') || '（沿用任务配置）'}`),
+    dis.count || dis.candidates?.length || dis.clutter_library ? `- 干扰物：每回合 ${dis.count ? dis.count.join('–') : '若干'} 个${dis.candidates?.length ? `，从 ${dis.candidates.join('、')} 中取` : ''}${dis.clutter_library ? `，也从杂物库取（${dis.clutter_categories?.length ? dis.clutter_categories.join('、') : '全部类别'}）` : ''}` : '- 干扰物：无',
+    `- 场景：${(r.scenes || []).map((x) => { const sc = S.scene.find((y) => y.id === x); return `${x}（${(sc?.auto.configs || []).join('、') || '还没建模'}）`; }).join('、') || '（未选）'}`,
+    '- 泛化（本轮训练布局的随机范围）：',
+    ...AXES.map(([k, name]) => (gen[k]?.max ? `  - ${name} 到 L${gen[k].max}：${Object.entries(gen[k].ranges || {}).map(([l, t]) => `${l} ${t}`).join('；')}` : `  - ${name}：不变，与孪生一致`)),
+    r.extra ? `- 其他：${r.extra}` : null,
+  ].filter((x) => x !== null);
+}
+function roundBrief(d) {
+  const r = roundReg(d), task = roundTask(d), dir = `real2sim/collections/${d.id}`;
+  return [
+    `为任务 ${task}（${taskName(task)}）采集第 ${roundNo(d)} 轮数据（编号 ${d.id}），按 scripts/datagen/SKILL.md 和 scripts/datagen/CONTRACT.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
+    '',
+    `输入：${dir}/request.json（本轮申请）和 real2sim/tasks/${task}/registration.json（任务定义，已锁定，不要改；和实际不符先报告），在平台所在机器的 ${INFO.data_root || INFO.root}/ 下（只读）。`,
+    '',
+    `本轮：来源 ${ROUND_SOURCES[r.source] || r.source || '—'}，目标合格回合 ${r.target ?? '—'}${r.due ? `，截止 ${r.due}` : ''}`,
+    ...roundScheme(r),
+    r.notes ? `- 备注：${r.notes}` : null,
+    '',
+    '步骤：',
+    `1. 在 5090-2 开隔离运行目录 /data/robodojo-runs/collect-${d.id}-<时间>/。按上面的方案生成候选布局：每个维度只到登记的档位，不超过 L2；seed 段不要和评测布局、测试基准用到的 seed 重叠（用到的看平台「测试基准」）。`,
+    '2. 先单回合探针（joint_names、夹爪 state、三路图像），再用 run_batch.py 分片（标 split=train）、多卡采集；export.py 导出，audit.py 独立复算验收，replay.py 抽查回放。',
+    '3. 在 scripts/datagen/registry.json 登记这批数据集，名称写进下面 result.json 的 dataset。',
+    `4. 写 ${dir}/result.json：{"collected_at": "...", "summary": "一两句结论", "attempts": 尝试回合数, "accepted": 合格回合数, "expert_success_rate": 0.xx, "dataset": "registry 里的名称", "location": "主机:路径", "layouts": {"<env_cfg>": [seed, ...]}, "issues": "问题"}。在 5090-2 上 r2s publish <运行目录>/${dir}/result.json ${dir}/result.json，并提交入库。`,
+    '5. 过程中在平台把这一轮的状态改成「生成布局」「采集中」「导出与审计」，完成后「已完成」或「失败」，在记录里写原因。',
+  ].filter((x) => x !== null).join('\n');
+}
+function drawerRound(d) {
+  const r = roundReg(d), res = d.auto?.result, task = roundTask(d), synced = Boolean(d.auto?.round);
+  const canDelete = !synced && (ME?.sim_admin || d.submitter === ME?.username);
+  return {
+    title: `${taskName(task)} · 第 ${roundNo(d)} 轮`, sub: `${d.id} · ${ROUND_STATUS[roundStatus(d)] || roundStatus(d)} · ${synced ? 'coding agent 同步（round.json）' : `提交人 ${memberName(d.submitter) || '—'}`}`,
+    actions: canDelete ? `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="removeDoc('collection', this.dataset.id)">${ic('trash')}删除</button>` : '',
+    body: `${synced ? '' : sec(`${ic('terminal')}采集任务（给 coding agent）`, `<p class="hint" style="margin:0 0 8px">申请写在 real2sim/collections/${esc(d.id)}/request.json。负责人把下面这段交给 coding agent；结果写回 result.json 后同步，这里自动显示。</p>${code(roundBrief(d))}`)}
+    ${synced ? '' : sec('受理', `<div class="form">${row('状态', 'status', sel(d, 'status', ROUND_STATUS))}${row('负责人', 'assignee', sel(d, 'assignee', memberOpts(d.assignee)))}
+      ${row('记录', 'handling_notes', area(d, 'handling_notes', 'placeholder="进展、问题、失败原因"'))}</div>`)}
+    ${sec('结果', res ? `<dl class="kv"><dt>合格 / 尝试</dt><dd><b class="mono">${res.accepted ?? '—'}</b> / ${res.attempts ?? '—'}${num(res.accepted) && num(res.attempts) && res.attempts ? `（${pct(res.accepted / res.attempts)}）` : ''}</dd>
+      <dt>专家成功率</dt><dd>${pct(res.expert_success_rate)}</dd><dt>数据集</dt><dd class="mono small">${esc(res.dataset || '—')}</dd><dt>位置</dt><dd class="mono small">${esc(res.location || '—')}</dd>
+      <dt>布局</dt><dd class="small mono">${esc(Object.entries(res.layouts || {}).map(([c, seeds]) => `${c}: ${[].concat(seeds).join(', ')}`).join('；') || '—')}</dd>
+      <dt>结论</dt><dd class="small">${esc(res.summary || '—')}</dd></dl>${res.issues ? `<div class="callout" style="margin-top:10px">${ic('alert')}<div>${esc(res.issues)}</div></div>` : ''}`
+      : '<div class="small muted">还没有 result.json</div>')}
+    ${sec('本轮方案', `<p class="small">任务定义：${link('task', task, taskName(task))} · 来源 ${esc(ROUND_SOURCES[r.source] || r.source || '—')} · 目标 ${r.target ?? '—'}${r.due ? ` · 截止 ${esc(r.due)}` : ''}</p>
+      <pre class="small" style="white-space:pre-wrap;margin:0">${esc(roundScheme(r).join('\n'))}</pre>${r.notes ? `<p class="small">${esc(r.notes)}</p>` : ''}`)}
+    ${sec('同任务的其他轮次', `<div class="chips">${roundsOf(task).filter((x) => x.id !== d.id).map((x) => `<a class="tag" href="#collections" data-go="collection" data-id="${esc(x.id)}">第 ${roundNo(x)} 轮 · ${esc(ROUND_STATUS[roundStatus(x)] || roundStatus(x))}</a>`).join('') || '<span class="small muted">没有</span>'}</div>`)}`,
+  };
+}
+const ROUND_WIZ = [
+  ['任务与目标', '选一个已有定义的任务；这一轮要多少合格回合、用什么方式采。轮次编号按任务自动递增。'],
+  ['物体与干扰物', '角色来自任务定义，这里只选本轮每个角色的候选物体（默认是定义里的默认物体）和干扰物。'],
+  ['场景', '本轮在哪些场景里采。'],
+  ['泛化', '本轮训练布局在每个维度上随机到哪一档（最高 L2；L3 只用于评测，在「测试基准」里定）。'],
+];
+const roundTasks = () => live(S.task).filter((t) => t.registered || (t.auto.module && t.auto.dimension === 'custom')).sort((x, y) => x.id.localeCompare(y.id));
+function defRoles(task) {  // the task definition's roles, with its default objects as this round's candidates
+  const t = S.task.find((x) => x.id === task);
+  if (t?.reg?.roles?.length) return t.reg.roles.map((r) => ({...newRole(r.label, [...r.candidates]), count: r.count || 1}));
+  const byLabel = {};
+  Object.entries(t?.auto.objects || {}).forEach(([oid, labels]) => labels.forEach((l) => (byLabel[l] ||= []).push(oid)));
+  return Object.entries(byLabel).map(([l, oids]) => newRole(l, oids));
+}
+const roundId = () => { const task = $('#nr-task')?.value; return task ? `${task}-r${Math.max(0, ...live(S.collection).filter((d) => roundTask(d) === task).map(roundNo)) + 1}` : ''; };
+function roundTaskChanged() {
+  NT.roles = defRoles($('#nr-task').value);
+  $('#nr-id').textContent = roundId() || '选择任务后生成';
+}
+function renderRoundRoles() {
+  $('#nr-roles').innerHTML = NT.roles.length ? NT.roles.map((r, i) => `<div class="nt-role"><div class="wz-grid">
+    <div class="fld"><label>角色</label><code class="wz-id">${esc(r.label)}</code></div>
+    ${wzFld(`nr-count-${i}`, '每回合数量', `<input id="nr-count-${i}" type="number" min="1" step="1" value="${r.count}" oninput="NT.roles[${i}].count = ntNum(this.value)">`)}
+    <div class="fld wide"><label>本轮候选物体</label>${objPicker(`r${i}`)}<small>每回合从中选；留空就沿用任务配置</small></div></div></div>`).join('')
+    : '<div class="small muted">任务定义里没有物体角色，按任务配置采</div>';
+}
+function renderRoundAxes() {
+  $('#nr-levels').innerHTML = AXES.map(([k, name, what]) => {
+    const ax = NT.axes[k];
+    return `<div class="nt-level${ax.max ? '' : ' off'}"><div class="nt-level-h"><b>${name}</b><span class="small muted">${what}</span>
+      <select id="nr-top-${k}" aria-label="${name}本轮档位" style="margin-left:auto" onchange="NT.axes.${k}.max = Number(this.value); renderRoundAxes()">${opts({0: AXIS_TOP[0], 1: AXIS_TOP[1], 2: AXIS_TOP[2]}, String(ax.max))}</select></div>
+      ${ax.max ? `<div class="wz-grid">${ax.ranges.slice(0, ax.max).map((t, i) => `<div class="fld wide"><label for="nr-range-${k}-${i}">L${i + 1} ${AXIS_TOP[i + 1].slice(3)}</label>
+        <textarea id="nr-range-${k}-${i}" rows="2" oninput="NT.axes.${k}.ranges[${i}] = this.value">${esc(t)}</textarea></div>`).join('')}</div>` : ''}</div>`;
+  }).join('');
+}
+function drawerNewRound() {
+  const fld = wzFld, group = wzGroup, pane = (n, body) => wzPane(ROUND_WIZ, n, body);
+  const tasks = Object.fromEntries([['', '选择任务'], ...roundTasks().map((t) => [t.id, t.reg?.name ? `${t.reg.name}（${t.id}）` : t.id])]);
+  return {
+    title: '提交一轮采集', sub: '提交后生成给 coding agent 的采集任务；结果写回 result.json 后在这里显示',
+    body: `${wzNav(ROUND_WIZ)}
+    ${pane(0, group('任务与目标', `<div class="wz-grid">
+      ${fld('nr-task', '任务', `<select id="nr-task" onchange="roundTaskChanged()">${opts(tasks, UI.roundTask || '')}</select>`, {req: true, hint: '只列出平台登记了定义的任务和代码里的 G1-D 任务'})}
+      <div class="fld"><label>轮次编号</label><code id="nr-id" class="wz-id">选择任务后生成</code></div>
+      ${fld('nr-source', '来源', `<select id="nr-source">${opts(ROUND_SOURCES, 'expert')}</select>`)}
+      ${fld('nr-target', '合格回合目标', '<input id="nr-target" type="number" min="1" step="10" value="100">', {req: true})}
+      ${fld('nr-assignee', '负责人', `<select id="nr-assignee">${opts(memberOpts(), ME?.username || '')}</select>`)}
+      ${fld('nr-due', '截止日期', '<input id="nr-due" type="date">')}
+      ${fld('nr-notes', '备注', '<textarea id="nr-notes" rows="2" placeholder="这一轮想补什么、和上一轮比改了什么"></textarea>', {wide: true})}</div>`))}
+    ${pane(1, `${group('物体角色', '<div id="nr-roles"></div>')}
+    ${group('干扰物 <span class="opt">可选</span>', `<div class="wz-grid">
+      <div class="fld"><label>每回合数量</label><div class="pair"><input id="nr-dis-min" type="number" min="0" step="1" placeholder="最少" aria-label="干扰物最少"><input id="nr-dis-max" type="number" min="0" step="1" placeholder="最多" aria-label="干扰物最多"></div></div>
+      <div class="fld wide"><label>干扰物</label>${objPicker('dis')}<small>从物体资产里挑，随机放</small></div>
+      <div class="fld wide"><label class="check"><input id="nr-dis-lib" type="checkbox" onchange="$('#nr-clutter').hidden = !this.checked">也从杂物库随机取</label>
+        <div id="nr-clutter" hidden>${Object.keys(CLUTTER).length ? `<div class="toggles clutter-cats">${Object.entries(CLUTTER).map(([c, n]) => `<label class="toggle"><input type="checkbox" data-rclutter="${esc(c)}"><span>${ic('check')}${esc(c)} <small class="muted">${n}</small></span></label>`).join('')}</div>
+          <small>只取选中的类别；一个都不选就是整个杂物库。</small>` : '<small class="txt-bad">资产库镜像里没有杂物库，无法列出类别；不选就是整个杂物库。</small>'}</div></div></div>`)}`)}
+    ${pane(2, group('场景', `${picker('sc-train', '搜索场景名称、类型、id 或 env 配置')}
+      <div class="presets"><button type="button" onclick="addBuiltScenes()">${ic('plus', 'ic-sm')}加入全部已建模场景</button></div>
+      <small class="muted">还没建模的场景也能选，coding agent 等它建好再生成布局。</small>`))}
+    ${pane(3, `${group('泛化维度', '<div id="nr-levels"></div>')}
+    ${group('其他 <span class="opt">可选</span>', '<textarea id="nr-extra" rows="3" placeholder="五个维度没覆盖的变化，如手臂初始姿态、控制延迟"></textarea>')}`)}
+    ${wzFoot('createRound', '提交并生成采集任务')}`,
+  };
+}
+async function openNewRound(btn, task = '') {
+  if (!task && restoreDraft('new-round', btn)) return;
+  try { CLUTTER = await api('/api/clutter'); } catch { CLUTTER = {}; }
+  UI.roundTask = task;
+  NT = {roles: defRoles(task), dis: {candidates: [], holdout: []}, scenes: {train: [], holdout: []},
+    axes: Object.fromEntries(AXES.map(([k, , , ranges]) => [k, {max: k === 'spatial' ? 2 : 0, ranges: [...ranges]}]))};
+  WZ = {steps: ROUND_WIZ, check: roundWizError, idCheck: () => (roundId() ? [''] : ['选择任务', '#nr-task']),
+    onStep: (n) => { if (n === 1) renderRoundRoles(); if (n === 3) renderRoundAxes(); }};
+  WIZ_AT = 0;
+  openDrawer('new-round', 'new', btn);
+  $('#nr-id').textContent = roundId() || '选择任务后生成';
+  wizGo(0);
+  WZ.baseline = formState();
+}
+function roundWizError() {
+  if (WIZ_AT === 0) {
+    if (!$('#nr-task').value) return ['选择任务', '#nr-task'];
+    if (!(Number($('#nr-target').value) >= 1)) return ['合格回合目标至少为 1', '#nr-target'];
+  }
+  if (WIZ_AT === 1) {
+    const k = NT.roles.findIndex((r) => !(r.count >= 1));
+    if (k >= 0) return ['每回合数量至少为 1', `#nr-count-${k}`];
+    const lo = ntNum($('#nr-dis-min').value), hi = ntNum($('#nr-dis-max').value);
+    if (lo != null && hi != null && lo > hi) return ['干扰物最少数量不能大于最多数量', '#nr-dis-min'];
+  }
+  if (WIZ_AT === 2 && !NT.scenes.train.length) return ['至少选一个场景', '#nt-chips-sc-train + .opick input'];
+  return [''];
+}
+async function createRound(btn) {
+  if (wizBlocked()) return;
+  const value = (q) => $(q).value.trim(), id = roundId(), lo = ntNum($('#nr-dis-min').value), hi = ntNum($('#nr-dis-max').value);
+  const reg = {
+    task: value('#nr-task'), source: value('#nr-source'), target: ntNum($('#nr-target').value), due: value('#nr-due'), notes: value('#nr-notes'),
+    roles: NT.roles.map((r) => ({label: r.label, count: r.count, candidates: r.candidates})),
+    distractors: {count: lo == null && hi == null ? null : [lo ?? 0, hi ?? lo], candidates: NT.dis.candidates, clutter_library: $('#nr-dis-lib').checked,
+      clutter_categories: $('#nr-dis-lib').checked ? [...$$('[data-rclutter]:checked')].map((c) => c.dataset.rclutter) : []},
+    scenes: NT.scenes.train,
+    generalization: Object.fromEntries(AXES.map(([k]) => [k, {max: NT.axes[k].max,
+      ranges: Object.fromEntries(NT.axes[k].ranges.slice(0, NT.axes[k].max).map((t, i) => [`L${i + 1}`, t]))}])),
+    extra: value('#nr-extra'),
+  };
+  btn.disabled = true;
+  btn.lastChild.textContent = '提交中…';
+  try {
+    await api(`/api/items?kind=collection&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({registered: true, reg, assignee: value('#nr-assignee')})});
+    await sync(true);
+    openDrawer('collection', id);
+    delete DRAFTS['new-round'];
+    toast(`已提交 ${id}；采集任务在抽屉顶部`);
+  } catch (err) {
+    toast(`提交失败：${err.message}`, true);
+    btn.disabled = false;
+    btn.lastChild.textContent = '重试提交';
+  }
 }
 
 // ---------- QA ----------
@@ -4512,12 +4689,12 @@ function closeLB() { $('#lightbox').classList.remove('on'); LB.ret?.focus?.(); }
 // registration wizards keep their form when the drawer closes or switches away (a stray click on the scrim, Esc, another
 // row, another tab): the drawer's nodes and the wizard state, restored the next time the same wizard opens
 const DRAFTS = {};
-const WIZ_OPENERS = () => ({'new-object': openNewObject, 'new-scene': openNewScene, 'new-task': openNewTask, 'new-robot': openNewRobot, 'new-eval': openNewEval});
+const WIZ_OPENERS = () => ({'new-object': openNewObject, 'new-scene': openNewScene, 'new-task': openNewTask, 'new-robot': openNewRobot, 'new-eval': openNewEval, 'new-round': openNewRound});
 const formState = () => JSON.stringify([...$$('#drawer .dr-b input, #drawer .dr-b textarea, #drawer .dr-b select')]
   .filter((e) => e.type !== 'file').map((e) => (e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value)));
 function wizardDirty(kind) {
   const changed = formState() !== WZ?.baseline;
-  const lists = kind === 'new-task' ? NT && [...NT.roles.flatMap((r) => [...r.candidates, ...r.holdout]), ...NT.dis.candidates, ...NT.dis.holdout, ...NT.scenes.train, ...NT.scenes.holdout].length
+  const lists = kind === 'new-task' || kind === 'new-round' ? NT && [...NT.roles.flatMap((r) => [...r.candidates, ...r.holdout]), ...NT.dis.candidates, ...NT.dis.holdout, ...NT.scenes.train, ...NT.scenes.holdout].length
     : kind === 'new-eval' ? NE && NE.tasks.length + NE.scenes.length : 0;
   return changed || NEW_PHOTOS.length > 0 || lists > 0;
 }
@@ -4576,9 +4753,9 @@ function renderDrawer() {
   const wizard = x.kind.startsWith('new-');
   if ((wizard || dsEditing || x.kind === 'account' || x.kind === 'libraries') && dr.dataset.k === key) return;  // keep typed input
   const d = S[x.kind]?.find((y) => y.id === x.id);
-  const view = x.kind === 'new-object' ? drawerNewObject() : x.kind === 'new-scene' ? drawerNewScene() : x.kind === 'new-task' ? drawerNewTask() : x.kind === 'new-robot' ? drawerNewRobot() : x.kind === 'new-eval' ? drawerNewEval() : x.kind === 'account' ? drawerAccount() : x.kind === 'libraries' ? drawerLibraries()
+  const view = x.kind === 'new-object' ? drawerNewObject() : x.kind === 'new-scene' ? drawerNewScene() : x.kind === 'new-task' ? drawerNewTask() : x.kind === 'new-robot' ? drawerNewRobot() : x.kind === 'new-eval' ? drawerNewEval() : x.kind === 'new-round' ? drawerNewRound() : x.kind === 'account' ? drawerAccount() : x.kind === 'libraries' ? drawerLibraries()
     : x.kind === 'dataset' ? drawerDataset(DATASETS.find((y) => y.id === x.id) || (dsEditing ? {...DS_BLANK(), id: x.id, custom: true} : undefined))
-    : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench}[x.kind](d) : {title: '记录不存在', body: ''};
+    : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench, collection: drawerRound}[x.kind](d) : {title: '记录不存在', body: ''};
   const scroll = dr.dataset.k === key ? $('#drawer .dr-b')?.scrollTop : 0;
   dr.innerHTML = `<div class="dr-h"><div style="min-width:0;flex:1"><h2 id="drawer-title">${esc(view.title)}</h2>${view.sub ? `<p>${esc(view.sub)}</p>` : ''}</div>
     ${view.actions || ''}<button class="btn btn-icon dr-close" type="button" aria-label="关闭（Esc）" onclick="closeDrawer()">${ic('close')}</button></div>
@@ -4829,7 +5006,7 @@ function onClick(ev) {
 }
 
 // ---------- render ----------
-const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets};
+const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets};
 function render() {
   EP_BY_TASK = group(live(S.episode), (e) => e.auto.task);
   renderNav();

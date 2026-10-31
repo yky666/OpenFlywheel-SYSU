@@ -13,9 +13,11 @@ Scan results go to each record's "auto"; what is entered in the page (measuremen
 and survives rescans. A registered real object (twin) is also written to real2sim/objects/<id>/spec.json, next to its
 photos, as the input for modeling it; the built asset reports its size per measured dimension (by name) in
 metadata.json "measurements_mm", which the page checks against the measured values. A registered scene is written the
-same way to real2sim/scenes/<scene>/registration.json, next to its reference/ photos, and a registered task (objects,
-distractors, scenes, generalization levels) to real2sim/tasks/<task>/registration.json; a registered task shows in
-the task list before it is implemented. Records live in one SQLite file
+same way to real2sim/scenes/<scene>/registration.json, next to its reference/ photos, and a registered task definition
+(goal, success check, object roles; locked once entered) to real2sim/tasks/<task>/registration.json; a registered task
+shows in the task list before it is implemented. Data is collected in rounds per task
+(real2sim/collections/<task>-r<n>/, each round with its own objects, scenes and generalization), and models are scored
+on test benchmarks (benchmarks.py). Records live in one SQLite file
 (--db), together with the accounts: everyone signs in, and every change is stamped with the signed-in account's name.
 System admins manage accounts in the page (成员管理) and give each account a role per product: on the simulation
 platform admin, member or guest (read-only), on the datasets admin or viewer. The first system admin is created on the
@@ -76,6 +78,7 @@ KINDS = (
     "library",
     "dataset",
     "benchmark",
+    "collection",
 )
 # a dataset doc holds a dataset admin's edits over the page's catalog (or a whole entry they added, custom: true)
 DATASET_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -99,6 +102,8 @@ TASK_ID = re.compile(r"[A-Za-z]\w*")  # task module name; new G1-D tasks are g1d
 EMBODIMENTS_DIR = ROOT / "real2sim" / "embodiments"  # <id>/registration.json and reference/ photos of a robot body
 EMBODIMENT_ID = re.compile(r"[a-z][a-z0-9_]*")  # robot_name, e.g. g1d, g1d_mobile, x5
 EVALS_DIR = ROOT / "real2sim" / "evals"  # <id>/request.json from the platform, <id>/result.json from the coding agent
+COLLECTIONS_DIR = ROOT / "real2sim" / "collections"  # <task>-r<n>/: request.json or round.json, and result.json
+ROUND_ID = re.compile(r"([A-Za-z]\w*)-r([1-9]\d{0,3})")  # collection round <n> of a task, e.g. g1d_stack_blocks-r2
 EVAL_ID = re.compile(r"[a-z0-9][a-z0-9_-]*")  # also the policy name in eval_result/, e.g. openwam-step1000-20261021
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 SERVED_SUFFIXES = IMAGE_SUFFIXES | {".mp4", ".webm", ".md", ".json", ".glb"}
@@ -783,6 +788,12 @@ def delete_blocker(kind, doc, user):
         return 409, "任务已在代码里实现，在仓库里删除；平台里只能撤销登记"
     if kind == "evaluation" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
         return 403, "只有仿真平台管理员或提交人可以删除评测"
+    if kind == "collection" and auto.get("round"):
+        return 409, "这一轮是 coding agent 同步来的（round.json），在仓库里删"
+    if kind == "collection" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
+        return 403, "只有仿真平台管理员或提交人可以删除采集轮次"
+    if kind == "task" and (doc or {}).get("locked") and not user["sim_admin"]:
+        return 403, "任务定义已锁定，只有仿真平台管理员可以删除登记"
     if kind in ("episode", "prototype", "library", "benchmark") and not user["sim_admin"]:
         return 403, "只有仿真平台管理员可以删除这类记录"
     return None
@@ -1010,6 +1021,8 @@ def write_task_registration(doc, names=None):
         "expert": r.get("expert"),
         "requirements": r.get("requirements"),
         "notes": r.get("notes"),
+        "locked": doc.get("locked"),  # a confirmed definition; changes only after an admin unlocks it (lock_history)
+        "lock_history": doc.get("lock_history"),
         "updated_by": doc.get("_by"),
         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(doc["_at"])),
     }
@@ -1133,6 +1146,44 @@ def scan_evaluations():
     return found
 
 
+def scan_collections():
+    """Collection rounds: requested on the platform (request.json), or recorded by a coding agent that ran the round
+    itself, e.g. an RSI round (round.json, same fields); with the result the agent wrote (result.json)."""
+    found = {}
+    for d in sorted(p for p in COLLECTIONS_DIR.glob("*") if p.is_dir() and ROUND_ID.fullmatch(p.name)):
+        files = {name: d / f"{name}.json" for name in ("request", "round", "result")}
+        if not any(f.is_file() for f in files.values()):
+            continue
+        found[d.name] = {
+            "round": load_json(files["round"]),
+            "result": load_json(files["result"]),
+            "result_at": files["result"].stat().st_mtime if files["result"].is_file() else None,
+        }
+    return found
+
+
+def write_round_request(doc, names=None):
+    """A collection round asked for on the platform as real2sim/collections/<task>-r<n>/request.json."""
+    path = COLLECTIONS_DIR / doc["id"] / "request.json"
+    if not doc.get("registered"):
+        return path.unlink(missing_ok=True)
+
+    def account(username):
+        return username and {"username": username, "name": (names or {}).get(username, username)}
+
+    body = {
+        "round": doc["id"],
+        "status": doc.get("status"),
+        **(doc.get("reg") or {}),
+        "submitter": account(doc.get("submitter")),
+        "assignee": account(doc.get("assignee")),
+        "updated_by": doc.get("_by"),
+        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(doc["_at"])),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(compact(body), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def write_eval_request(doc, names=None):
     """An evaluation request as real2sim/evals/<id>/request.json: the input for deploying and evaluating the model."""
     path = EVALS_DIR / doc["id"] / "request.json"
@@ -1213,6 +1264,7 @@ def scan(store, assets, eval_roots):
         "episode": scan_episodes(eval_roots),
         "embodiment": scan_embodiments(),
         "evaluation": scan_evaluations(),
+        "collection": scan_collections(),
         "prototype": scan_prototypes(),
     }
     for kind, items in found.items():
@@ -1527,6 +1579,27 @@ class Handler(BaseHTTPRequestHandler):
         fields["review"] = {**entry, "history": history[-20:]}
         return False
 
+    def task_lock(self, id_, current, fields):
+        """Confirm (lock) or reopen (unlock) a registered task definition; every action goes to lock_history."""
+        action, note = fields.get("lock_action"), str(fields.get("lock_note") or "").strip()[:500]
+        if set(fields) - {"lock_action", "lock_note"} or action not in ("lock", "unlock"):
+            return self.send_json({"error": "锁定请求只能带 lock_action（lock / unlock）和 lock_note"}, 400)
+        if not current.get("registered"):
+            return self.send_json({"error": "只有平台登记的任务定义可以锁定；代码里的任务改代码"}, 409)
+        if action == "unlock" and not self.user["sim_admin"]:
+            return self.send_json({"error": "只有仿真平台管理员可以解锁任务定义"}, 403)
+        if action == "unlock" and not note:
+            return self.send_json({"error": "解锁要写明为什么改定义"}, 400)
+        if action == "lock" and not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+            return self.send_json({"error": "只有仿真平台管理员或任务负责人可以确认定义"}, 403)
+        entry = {"action": action, "by": self.user["name"], "at": time.time(), "note": note}
+        history = [*(current.get("lock_history") or []), entry][-50:]
+        doc = self.store.update(
+            "task", id_, {"locked": action == "lock", "lock_history": history}, by=self.user["name"]
+        )
+        write_task_registration(doc, {u["username"]: u["name"] for u in self.store.users()})
+        return self.send_json(doc)
+
     def do_PUT(self):
         if urlparse(self.path).path == "/api/users":
             return self.accounts("PUT")
@@ -1580,6 +1653,33 @@ class Handler(BaseHTTPRequestHandler):
             self.store.update(kind, id_, fields, by=self.user["name"])  # stamps who changed it
             looks = load_json(build_asset.SCENES_DIR / id_ / "appearance.json")
             return self.send_json(self.store.set_auto(kind, id_, "appearance", looks))
+        if kind == "task":
+            current = self.store.get(kind, id_) or {}
+            if "lock_action" in fields:
+                return self.task_lock(id_, current, fields)
+            fields = {k: v for k, v in fields.items() if k not in ("locked", "lock_history")}  # task_lock() only
+            changed = "reg" in fields and fields["reg"] != current.get("reg")
+            unregister = fields.get("registered") is False and self.user["sim_admin"]
+            if current.get("locked") and changed and not unregister:
+                return self.send_json({"error": "任务定义已锁定；要改先由仿真平台管理员解锁并写明原因"}, 409)
+            if fields.get("registered") and not current.get("registered"):  # a new definition is confirmed as entered
+                fields["locked"] = True
+                fields["lock_history"] = [
+                    {"action": "lock", "by": self.user["name"], "at": time.time(), "note": "登记"}
+                ]
+            elif changed and current.get("registered") and not unregister:
+                edit = {"action": "edit", "by": self.user["name"], "at": time.time(), "note": ""}
+                fields["lock_history"] = [*(current.get("lock_history") or []), edit][-50:]
+        if kind == "collection":
+            m = ROUND_ID.fullmatch(id_)
+            if not m:
+                return self.send_error(400)
+            fields = {k: v for k, v in fields.items() if k != "submitter"}  # set by the server only
+            if fields.get("registered") and not self.store.get(kind, id_):
+                task = self.store.get("task", m[1])
+                if not task or not (task.get("registered") or task.get("auto", {}).get("module")):
+                    return self.send_json({"error": f"没有任务定义 {m[1]}；先登记任务"}, 400)
+                fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
         if (kind == "task" and not TASK_ID.fullmatch(id_)) or (
             kind == "embodiment" and not EMBODIMENT_ID.fullmatch(id_)
         ):
@@ -1658,6 +1758,8 @@ class Handler(BaseHTTPRequestHandler):
             write_embodiment_registration(doc, {u["username"]: u["name"] for u in self.store.users()})
         elif kind == "evaluation":
             write_eval_request(doc, {u["username"]: u["name"] for u in self.store.users()})
+        elif kind == "collection":
+            write_round_request(doc, {u["username"]: u["name"] for u in self.store.users()})
         if kind == "object":
             doc = public_object(doc, variant_base(doc, lambda i: self.store.get("object", i)))
         if kind == "scene":
@@ -1722,6 +1824,8 @@ class Handler(BaseHTTPRequestHandler):
             (EMBODIMENTS_DIR / id_ / "registration.json").unlink(missing_ok=True)
         elif kind == "evaluation" and EVAL_ID.fullmatch(id_):
             (EVALS_DIR / id_ / "request.json").unlink(missing_ok=True)
+        elif kind == "collection" and ROUND_ID.fullmatch(id_):
+            (COLLECTIONS_DIR / id_ / "request.json").unlink(missing_ok=True)
         self.send_json({"ok": True})
 
     def target(self):
