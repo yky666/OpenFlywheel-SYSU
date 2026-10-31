@@ -1,0 +1,488 @@
+{
+ "format": "g1d_calib_measurements_v1",
+ "root_link": "torso_link",
+ "cameras": {
+  "head_left": {
+   "parent": "head_link",
+   "T_parent_camera": [
+    [
+     0.6743023875837233,
+     0.0,
+     0.7384553406258838,
+     0.04416506993409499
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.029632282
+    ],
+    [
+     -0.7384553406258838,
+     0.0,
+     0.6743023875837233,
+     0.4899914340000001
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "model": "opencv",
+   "K": [
+    [
+     245.0,
+     0,
+     320.0
+    ],
+    [
+     0,
+     245.0,
+     240.0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "dist": [
+    -0.28,
+    0.07,
+    0.0,
+    0.0,
+    -0.008
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "intrinsics_sigma": {
+    "fx": 0.5,
+    "fy": 0.5,
+    "cx": 0.5,
+    "cy": 0.5,
+    "k1": 0.003,
+    "k2": 0.002,
+    "p1": 0.0002,
+    "p2": 0.0002,
+    "k3": 0.0005
+   }
+  },
+  "head_right": {
+   "parent": "head_link",
+   "T_parent_camera": [
+    [
+     0.6743023875837233,
+     0.0,
+     0.7384553406258838,
+     0.04416506993409499
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     -0.029967718
+    ],
+    [
+     -0.7384553406258838,
+     0.0,
+     0.6743023875837233,
+     0.4899914340000001
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "model": "opencv",
+   "K": [
+    [
+     245.0,
+     0,
+     320.0
+    ],
+    [
+     0,
+     245.0,
+     240.0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "dist": [
+    -0.28,
+    0.07,
+    0.0,
+    0.0,
+    -0.008
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "intrinsics_sigma": {
+    "fx": 0.5,
+    "fy": 0.5,
+    "cx": 0.5,
+    "cy": 0.5,
+    "k1": 0.003,
+    "k2": 0.002,
+    "p1": 0.0002,
+    "p2": 0.0002,
+    "k3": 0.0005
+   }
+  },
+  "left_wrist": {
+   "parent": "left_dex1_base_link",
+   "T_parent_camera": [
+    [
+     0.8660528610825101,
+     -0.00019158999853865027,
+     0.4999524028385812,
+     0.06268785621684625
+    ],
+    [
+     0.00013592466109437024,
+     0.9999999798460046,
+     0.0001477581718289039,
+     -0.0006061323812968644
+    ],
+    [
+     -0.4999524210715307,
+     -6.0010526541584845e-05,
+     0.8660528696698904,
+     0.05546436382467734
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "model": "opencv",
+   "K": [
+    [
+     222.6,
+     0,
+     320.0
+    ],
+    [
+     0,
+     222.6,
+     240.0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "dist": [
+    -0.3,
+    0.08,
+    0.0,
+    0.0,
+    -0.009
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "intrinsics_sigma": {
+    "fx": 0.5,
+    "fy": 0.5,
+    "cx": 0.5,
+    "cy": 0.5,
+    "k1": 0.003,
+    "k2": 0.002,
+    "p1": 0.0002,
+    "p2": 0.0002,
+    "k3": 0.0005
+   }
+  },
+  "right_wrist": {
+   "parent": "right_dex1_base_link",
+   "T_parent_camera": [
+    [
+     0.8660528610825101,
+     0.00019158999853865027,
+     0.4999524028385812,
+     0.06268779003476344
+    ],
+    [
+     -0.00013592466109437024,
+     0.9999999798460046,
+     -0.0001477581718289039,
+     0.00026069638825879093
+    ],
+    [
+     -0.4999524210715307,
+     6.0010526541584845e-05,
+     0.8660528696698904,
+     0.05546434309488102
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "model": "opencv",
+   "K": [
+    [
+     222.6,
+     0,
+     320.0
+    ],
+    [
+     0,
+     222.6,
+     240.0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ],
+   "dist": [
+    -0.3,
+    0.08,
+    0.0,
+    0.0,
+    -0.009
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "intrinsics_sigma": {
+    "fx": 0.5,
+    "fy": 0.5,
+    "cx": 0.5,
+    "cy": 0.5,
+    "k1": 0.003,
+    "k2": 0.002,
+    "p1": 0.0002,
+    "p2": 0.0002,
+    "k3": 0.0005
+   }
+  }
+ },
+ "boards": {
+  "gripper_left": {
+   "type": "charuco",
+   "squares_x": 5,
+   "squares_y": 4,
+   "square_length_m": 0.028,
+   "marker_length_m": 0.021,
+   "dictionary": "DICT_4X4_50",
+   "parent": "left_dex1_base_link",
+   "T_parent_board": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     -0.05
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0,
+     0.056
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0,
+     0.095
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "table": {
+   "type": "charuco",
+   "squares_x": 9,
+   "squares_y": 7,
+   "square_length_m": 0.035,
+   "marker_length_m": 0.026,
+   "dictionary": "DICT_5X5_100",
+   "parent": "torso_link",
+   "T_parent_board": [
+    [
+     1.0,
+     0.0,
+     0.0,
+     0.2425
+    ],
+    [
+     0.0,
+     -1.0,
+     0.0,
+     0.12250000000000001
+    ],
+    [
+     0.0,
+     0.0,
+     -1.0,
+     -0.088
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ]
+  }
+ },
+ "samples": [
+  {
+   "id": "A_stereo_left_000",
+   "joints": {
+    "right_shoulder_pitch_joint": 0.1,
+    "right_shoulder_roll_joint": -0.25,
+    "right_shoulder_yaw_joint": 0.0,
+    "right_elbow_joint": 1.2,
+    "right_wrist_roll_joint": 0.0,
+    "right_wrist_pitch_joint": 0.0,
+    "right_wrist_yaw_joint": 0.0,
+    "left_shoulder_pitch_joint": -0.586593,
+    "left_shoulder_roll_joint": 0.90926,
+    "left_shoulder_yaw_joint": -2.404619,
+    "left_elbow_joint": 0.37499,
+    "left_wrist_roll_joint": -0.491341,
+    "left_wrist_pitch_joint": -0.892138,
+    "left_wrist_yaw_joint": 0.277849
+   },
+   "observations": [
+    {
+     "type": "board_pixels",
+     "camera": "head_left",
+     "board": "gripper_left",
+     "corner_ids": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "pixels": [
+      [
+       227.8,
+       386.42
+      ],
+      [
+       243.23,
+       390.11
+      ],
+      [
+       258.4,
+       392.38
+      ],
+      [
+       272.49,
+       393.95
+      ]
+     ],
+     "sigma_px": 0.5
+    },
+    {
+     "type": "board_pixels",
+     "camera": "head_right",
+     "board": "gripper_left",
+     "corner_ids": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "pixels": [
+      [
+       194.36,
+       381.29
+      ],
+      [
+       210.99,
+       384.61
+      ],
+      [
+       225.24,
+       388.36
+      ],
+      [
+       239.85,
+       390.25
+      ]
+     ],
+     "sigma_px": 0.5
+    }
+   ]
+  },
+  {
+   "id": "B_wrist_left_000",
+   "joints": {
+    "right_shoulder_pitch_joint": 0.1,
+    "right_shoulder_roll_joint": -0.25,
+    "right_shoulder_yaw_joint": 0.0,
+    "right_elbow_joint": 1.2,
+    "right_wrist_roll_joint": 0.0,
+    "right_wrist_pitch_joint": 0.0,
+    "right_wrist_yaw_joint": 0.0,
+    "left_shoulder_pitch_joint": 1.463533,
+    "left_shoulder_roll_joint": -0.122908,
+    "left_shoulder_yaw_joint": 1.390843,
+    "left_elbow_joint": -0.843675,
+    "left_wrist_roll_joint": -0.920314,
+    "left_wrist_pitch_joint": -0.401142,
+    "left_wrist_yaw_joint": -1.256669
+   },
+   "observations": [
+    {
+     "type": "board_pixels",
+     "camera": "left_wrist",
+     "board": "table",
+     "corner_ids": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "pixels": [
+      [
+       434.88,
+       196.69
+      ],
+      [
+       424.12,
+       187.39
+      ],
+      [
+       415.99,
+       180.87
+      ],
+      [
+       405.76,
+       173.29
+      ]
+     ],
+     "sigma_px": 0.5
+    }
+   ]
+  }
+ ]
+}

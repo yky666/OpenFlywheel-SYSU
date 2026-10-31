@@ -1,0 +1,247 @@
+{
+ "format": "g1d_camera_setup_v1",
+ "description": "Our calibrated head stereo + wrist cameras for g1d_dex1_calib.urdf / g1d_mobile_dex1_calib.urdf (RoboDojo G1-D asset + params_final_sq382j arm calibration, board square 38.2 mm). Mounts already include the identified camera deltas; K/dist already include the identified intrinsics deltas. Camera frame convention: +x forward, +y left, +z up (Isaac 'world' camera convention); optical = OpenCV (z forward, y down).",
+ "physical_ports": {
+  "head_stereo": 55555,
+  "left_wrist (JR0002)": 55556,
+  "right_wrist (JR0001)": 55557
+ },
+ "views": {
+  "head_left": {
+   "parent": "head_link",
+   "T_parent_camera_world_convention": [
+    [
+     0.67430239,
+     0.0,
+     0.73845534,
+     0.04416507
+    ],
+    [
+     0.0,
+     1.0,
+     0.0,
+     0.02963228
+    ],
+    [
+     -0.73845534,
+     0.0,
+     0.67430239,
+     0.48999143
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "K": [
+    [
+     279.3204,
+     0.0,
+     314.9971
+    ],
+    [
+     0.0,
+     279.8745,
+     234.187
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "dist_k1k2p1p2k3": [
+    0.093616,
+    -0.105871,
+    0.007352,
+    -0.002534,
+    0.031005
+   ],
+   "port": null,
+   "notes": "fixed focus"
+  },
+  "head_right": {
+   "parent": "head_link",
+   "T_parent_camera_world_convention": [
+    [
+     0.67577411,
+     -0.00729832,
+     0.73707265,
+     0.04392368
+    ],
+    [
+     0.00994358,
+     0.99995025,
+     0.00078465,
+     -0.02896892
+    ],
+    [
+     -0.73704171,
+     0.0067989,
+     0.67581306,
+     0.49047985
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "K": [
+    [
+     279.7516,
+     0.0,
+     311.9736
+    ],
+    [
+     0.0,
+     280.3892,
+     246.2867
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "dist_k1k2p1p2k3": [
+    0.080135,
+    -0.084976,
+    0.004817,
+    -0.006136,
+    0.018222
+   ],
+   "port": null,
+   "notes": "fixed focus; mount = head_left mount + stereoCalibrate R,T (2026-10-16)"
+  },
+  "left_wrist": {
+   "parent": "left_dex1_base_link",
+   "T_parent_camera_world_convention": [
+    [
+     0.87458408,
+     -0.01441747,
+     0.48465949,
+     0.07090972
+    ],
+    [
+     0.01221888,
+     0.99989574,
+     0.00769515,
+     -0.00169105
+    ],
+    [
+     -0.4847199,
+     -0.00080806,
+     0.87466906,
+     0.04521653
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "K": [
+    [
+     299.7454,
+     0.0,
+     310.8592
+    ],
+    [
+     0.0,
+     300.0175,
+     234.7593
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "dist_k1k2p1p2k3": [
+    0.072822,
+    -0.0987,
+    -0.002169,
+    -0.004437,
+    0.029634
+   ],
+   "port": 55557,
+   "notes": "wrist autofocus: fx valid for the 0.2-0.4 m working range (identified AF delta applied)"
+  },
+  "right_wrist": {
+   "parent": "right_dex1_base_link",
+   "T_parent_camera_world_convention": [
+    [
+     0.86311764,
+     -0.01723164,
+     0.50470883,
+     0.07199286
+    ],
+    [
+     0.00619379,
+     0.99970372,
+     0.02353945,
+     0.0011598
+    ],
+    [
+     -0.50496492,
+     -0.01719126,
+     0.86296865,
+     0.04438013
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "resolution": [
+    640,
+    480
+   ],
+   "K": [
+    [
+     295.6446,
+     0.0,
+     337.6676
+    ],
+    [
+     0.0,
+     296.7372,
+     257.357
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "dist_k1k2p1p2k3": [
+    0.065807,
+    -0.088303,
+    0.006143,
+    -0.002582,
+    0.026132
+   ],
+   "port": 55556,
+   "notes": "wrist autofocus: fx valid for the 0.2-0.4 m working range (identified AF delta applied)"
+  }
+ }
+}

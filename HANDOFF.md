@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-10-31
-本会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第一节）。
-上一会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库（「最近任务」第一节）。
+本会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
+上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
+更早会话分支：`chongzheng/objects-block-library`（worktree `../RoboDojo-block-library`，基于 `origin/main@8e4fe70`）：用户说积木不该放在「Real2Sim 实物孪生」，单独建积木库：磁盘上新增物体库 `Assets/Object/Blocks/`，平台上新建资产库「积木库」；已部署（`61e6cfc`）并搬好共享库。
 更早会话分支：`chongzheng/objects-wooden-blocks`（[PR #66](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/66)，已合并、分支已删）：按商品图建了彩色实木积木 11 件 `Rigid/wood_block_*`。
 更早会话分支：`codex/merge-rsi-chain`：整合 OpenWAM RSI 训练、LeRobot 发布、启动审计和考试分支。原有任务与运维状态保留，详见「最近任务」。
 更早会话分支：`chongzheng/platform-prompt-variants`（worktree `../RoboDojo-prompt-variants`）：物体建模 prompt 加「泛化」一节，见「最近任务」第三节。
@@ -19,7 +20,7 @@
 
 - **机器人** G1-D + Dex1-1（带相机版夹爪）：两条 7 自由度手臂加两指夹爪，关节角控制，30 Hz。分两个版本（对应官方标准版 / 旗舰版）：桌面版 `g1d` 底盘固定，腰（`waist_joint_state`）和升降（`lift_joint_state`）是可选动作键，不发就保持；移动版 `g1d_mobile` 再加差速底盘 `base_velocity` [vx, vyaw]，不发就停车。已有数据和策略都只用 16 维手臂 + 夹爪，不受影响。细节见 README「机器人本体」和 CONTRACT「观测与动作」。
   - 头部用双目的左眼 `cam_head`（棋盘格标定 fx≈279.5，宇树合同外参），两个腕部相机 fx≈314；投影到真机画面核对过（误差 0.4–3.6 px）。
-  - 关节驱动参数（刚度 4400、阻尼 40）和夹爪力是拍定的，没做系统辨识。夹爪从 10-21 起改为每指刚度 3.6e4 N/m、上限 55 N，是按真机 kp 估算的（见「剩余事项」），之前是 1e4 和 20 N；官方规格（零售商转载）是 5–120 N 可调。开合速度从 10-23 起限到每指 0.064 m/s（真机遥操作数据的合爪速度；之前是 URDF 的 0.2 m/s，即 Dex1-1 最快档）。两项在 10-27 一起合进 `main`（PR #24、#26）。仿真里能读到夹持力：`obs["gripper_force"]`（指垫 ContactSensor，单位 N，不进数据集）。同事把"相机+动作标定工具包"作为 `g1d_calib_toolkit_20261019.zip` 传到了仓库根目录，还没接入。
+  - 关节驱动参数（刚度 4400、阻尼 40）和夹爪力是拍定的，没做系统辨识。夹爪从 10-21 起改为每指刚度 3.6e4 N/m、上限 55 N，是按真机 kp 估算的（见「剩余事项」），之前是 1e4 和 20 N；官方规格（零售商转载）是 5–120 N 可调。开合速度从 10-23 起限到每指 0.064 m/s（真机遥操作数据的合爪速度；之前是 URDF 的 0.2 m/s，即 Dex1-1 最快档）。两项在 10-27 一起合进 `main`（PR #24、#26）。仿真里能读到夹持力：`obs["gripper_force"]`（指垫 ContactSensor，单位 N，不进数据集）。同事（heming1218-hub）的相机 + 动作标定工具包 V2 在 `scripts/g1d/calib_toolkit/`，他标定的九华山机上色 URDF（参数 `sq382j`）在 `real2sim/robot/g1d_calibrated_colored/`，都是原样解压、还没接入；原 zip 在 GitHub Release（`real2sim/ARCHIVES.md`）。
   - 构建：`python scripts/g1d/build_asset.py`（读 `real2sim/robot/g1d_v4`）。下载官方资产后先跑一次 `utils/update_embodiment_config_path.py`。
 - **场景**（`real2sim/scenes/`）：env 配置 `g1d` 是办公室，`g1d_counter` 是吧台（移动版 `g1d_counter_mobile` 加了左侧客区；10-28 起过道里有高吧台和绿色岛台，见「最近任务」第一节），`g1d_lab` 是公司实验室，`g1d_school` 是学校实验室绿幕桌，`g1d_shenzhen_lab` 是深圳实验室办公桌。前三个从照片拟合，尺度靠先验；学校的来自同事用真机相机画面拟合的 MuJoCo 孪生；深圳实验室是第一个按平台登记、用卷尺定尺度的场景（卷尺三项通过，站位和叠图待做），10-27 起按房间全景补成整层房间。其余都没有卷尺实测，都没有机器人相机叠图。状态汇总：`python scripts/scenes/acceptance.py`（按机器人相机和现场记录的口径，目前全部 pending）。10-30 起办公室、吧台、上海实验室、深圳实验室有手机照片叠图（`scene_spec.json` 的 `photo_overlay`：上海 2.8 px、深圳 3.7 px、办公室 4.0 px（10-30 下午桌子重新拟合后，样本外）通过，吧台 9.1 px 不通过）和 RTX 照片对色（`lighting.photo_match`），办公室、吧台的灯光按对色改过，四个场景的共享库都和 `main` 一致。新场景先在数采平台登记（≥ 5 张照片 + 卷尺实测，写 `registration.json`），再按 `real2sim/scenes/SKILL.md` 交给 coding agent 建模。新场景先在数采平台「登记场景」（至少 5 张照片 + 卷尺实测，写 `real2sim/scenes/<场景>/registration.json`），再按 `real2sim/scenes/SKILL.md` 建模。
 - **物体**：每件资产的来源和匹配程度看 `real2sim/ASSETS.md`。按数采平台的登记（`real2sim/objects/<id>/spec.json` + 照片）给实物建模，交给 coding agent 时按 `scripts/objects/SKILL.md`；平台物体页生成的「建模任务」文本第一行就指向它。
@@ -46,6 +47,16 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 压缩包移到 GitHub Release，同事的标定包解压入库（2026-10-31，`chongzheng/assets-g1d-archives`）
+
+- **起因**（用户）：仓库里 G1-D 相关的大文件、压缩包怎么整理更好。盘点 `origin/main`：LFS 共 1.28 GB，其中 Aurora v3 交付 zip 一个就 907 MB（每次带 LFS 的 clone 都要下载）；根目录 3 个 zip（9.4 MB）是同事网页上传的，绕过了 `check.sh`，且不在 LFS 规则内；`scene3_pour_pack` 的 122 个 checklist 变体 `.usdc`（32 MB LFS）没有代码使用。用户选定：全部压缩包移到 Release、工具包 V2 解压成源码、标定 URDF 入库、Aurora 包也移、checklist 变体移到 Release、加防护检查。
+- **Release**（私有仓库，权限同仓库；tag 指向各文件最初入库的提交）：`g1d-aurora-fusion-v3-20261024`、`g1d-calib-toolkit-20261019`、`g1d-calib-toolkit-20261026`、`g1d-calibrated-colored-20261026`、`scene3-pour-pack-checklist-assets`。登记表 `real2sim/ARCHIVES.md`（tag、SHA256、来源、仓库里的对应、下载校验命令）。5 个附件在 GitHub 上的 `digest` 都和原文件 SHA256 一致；按文档命令下载 `g1d-calib-toolkit-20261019` 校验通过。
+- **入库**：工具包 V2 → `scripts/g1d/calib_toolkit/`（325 个文件，包内 `SHA256SUMS.txt` 324 项全部一致），从 ruff（`pyproject.toml`、`check.sh` 的 lint 过滤）和 pre-commit 中排除，保持同事原样；九华山标定版 URDF → `real2sim/robot/g1d_calibrated_colored/`（95 项校验一致；31 个网格与 `g1d_v4` 字节相同，LFS 按 oid 去重，不另占空间，所以没有改 URDF 的网格路径）。两个包是 Windows 打的：文件名 GBK、路径反斜杠、CRLF，`.gitattributes` 给两个目录设 `-text whitespace=cr-at-eol`。两者都**没有接入** `build_asset.py` 或任何流程。
+- **移出 Git 树**：4 个 zip，`scene3_pour_pack/assets/{checklist,objects/checklist,objects/checklist_scene2}/`（`.gitignore` 了原路径，Release 包在 `real2sim/` 下解压即还原；`checklist_asset_manifest.json` 保留）。checklist 变体**不能重新生成**：`build_checklist_assets.py` 要读的 `scean3_50episode/`、`scean3_50-100episode/` 从没入库，5090-2 的 `/root/unitree_sim_isaaclab` 下也没有。删掉了 `.gitattributes` 里 Aurora zip 的专用 LFS 规则；引用改到 Release：`INTEGRATION.md` 恢复命令、`delivery/provenance.json`、`registry.json` 的 `source_archive`、两个本体的标定说明、README 目录与「新增或修改资产」规则。
+- **防护**：`scripts/internal/check_large_files.py`（`check.sh` 调用，CI 也跑）：相对 base 新增或修改的压缩包，或 10 MB 以上的非 LFS 文件，直接失败。阈值取 10 MB 是因为办公室 `background.usda`（5.9 MB，文本）是合法的非 LFS 文件。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7，XPolicyLab 子模块已初始化、Aurora 冻结模型 LFS 已拉）143 passed、4 skipped、82 subtests；全部暂存后单独对新脚本跑 ruff check/format、`check_large_files.py`、`git diff --check` 都通过；手动造一个 zip 和一个 11 MB 非 LFS 文件，检查报错，LFS 下的同尺寸文件不报。没跑 GPU（只动了文件位置和文档）。
+- **注意**：历史没改写。根目录 zip 仍在旧提交里，Aurora 的 907 MB LFS 对象也仍占着 GitHub 的 LFS 存储，按 GitHub 文档要删库重建才能真正释放；本次的收益是新 clone 不再下载。已有 worktree 里如果还有 `delivery/*.zip` 的本地副本，不会自动删除。
 
 ### 积木形状和颜色解耦（2026-10-31，`chongzheng/objects-block-colors`）
 
@@ -690,7 +701,7 @@
 ### Aurora 分支同步主线与完整资料上传（2026-10-25）
 
 - 用户要求先同步远端更新，再上传本分支；明确确认包括完整原始 v3 ZIP（907,275,550 bytes）。已合并 `origin/main@961a9f5` 的 28 个新增提交，三处文本冲突保留双方内容。
-- 原 ZIP 放在 `real2sim/embodiments/g1d_aurora_lite_ws/delivery/g1d_aurora_fusion_v3_20261024.zip`，通过专用 Git LFS 规则上传；SHA256 `4193982fd25d8ed307213938f6b8b8de09c4bc4b418fb09efc43f3813c1dd339`，含全部原始视频、轨迹、HDF5/LeRobot 样例、预览和原覆盖文件。此为用户明确授权的归档例外，解压输出和私有厂家运行包仍不直接入库。恢复命令见 `scripts/g1d/xense_gripper/INTEGRATION.md`。
+- 原 ZIP 当时放在 `real2sim/embodiments/g1d_aurora_lite_ws/delivery/g1d_aurora_fusion_v3_20261024.zip`，通过专用 Git LFS 规则上传（10-31 起移到 GitHub Release `g1d-aurora-fusion-v3-20261024`）；SHA256 `4193982fd25d8ed307213938f6b8b8de09c4bc4b418fb09efc43f3813c1dd339`，含全部原始视频、轨迹、HDF5/LeRobot 样例、预览和原覆盖文件。此为用户明确授权的归档例外，解压输出和私有厂家运行包仍不直接入库。恢复命令见 `scripts/g1d/xense_gripper/INTEGRATION.md`。
 - 合并发现主线新增 Dex1 `finger_coupling` 会被 Aurora 继承，但其开闭方向相反；在 Aurora mixin 中显式设为 None，保持交付控制目标。新增回归用例先复现继承 0.002 的失败，再验证修复，Dex1 原逻辑保留。
 - 只做 CPU 合并检查，不安装或复测 Isaac/XENSE。`bash scripts/check.sh origin/main` 通过：76 tests / 82 subtests，lint、format、任务清单及 diff 均通过；结果见本体的 `delivery/sync_validation_20261025.json`。下一步沿用该分支，不修改主 worktree 的 `main`。
 
@@ -1173,6 +1184,7 @@
 
 ## 剩余事项与风险
 
+- **同事的 G1-D 标定包**（`scripts/g1d/calib_toolkit/`、`real2sim/robot/g1d_calibrated_colored/`）只是原样入库：要不要让仿真里的 `g1d` 用 `sq382j` 标定（它标的是九华山那台机器）、相机内参是否替换、`build_asset.py` 是否改读标定版 URDF，都还没定。工具包脚本写死了主机、路径、端口（见包内 `docs/环境配置_zh.md`），要在本仓库跑先按那份文档改。同事以后的交付请直接发 Release 并登记 `real2sim/ARCHIVES.md`，不要网页上传 zip（`check.sh` 现在会拦）。
 - **X5 随机布局**：
   - 官方资产只有 1 张 HDR，"背景随机"实际只随机亮度；
   - 灯光亮度倍数 0.5–1.5 加 HDR 1400 加平行光时有几帧明显过曝（桌面发白），默认范围要调低或按画面亮度筛；

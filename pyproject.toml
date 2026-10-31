@@ -19,6 +19,7 @@ extend-exclude = [
     "XPolicyLab",
     "Assets",
     "real2sim",
+    "scripts/g1d/calib_toolkit",  # colleague's toolkit, kept byte-identical to its SHA256SUMS.txt
     "logs",
     "scripts/logs",
 ]

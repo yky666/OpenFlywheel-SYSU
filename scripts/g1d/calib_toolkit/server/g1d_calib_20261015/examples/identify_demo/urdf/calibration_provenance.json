@@ -1,0 +1,224 @@
+{
+  "variants": {
+    "g1_d_upper_dex1_v4.urdf": {
+      "nominal": "/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled/g1_d_upper_dex1_v4.urdf",
+      "nominal_sha256": "dc5c71de1308059aeb1f420d73e7086a9f151fc90ccf93edbb877c279e6ed12d",
+      "calibrated": "examples/identify_demo/urdf/g1_d_upper_dex1_v4.urdf",
+      "calibrated_sha256": "07805cbd1cffe82903ca02e75c447a2e4d15147ab2a063a8680270e790c4515a",
+      "changed_joints": [
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint",
+        "left_elbow_joint",
+        "left_wrist_roll_joint",
+        "left_wrist_pitch_joint",
+        "left_wrist_yaw_joint"
+      ]
+    },
+    "g1_d_full_dex1_v4.urdf": {
+      "nominal": "/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled/g1_d_full_dex1_v4.urdf",
+      "nominal_sha256": "46c519c45141aa7aec5c23eac51f52b916723b3c77d224ba5ab2ab28df20ae4f",
+      "calibrated": "examples/identify_demo/urdf/g1_d_full_dex1_v4.urdf",
+      "calibrated_sha256": "c7f370918eea149dc4d7ce0e8c214390bb23400a4a31e1093352a1078458720c",
+      "changed_joints": [
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint",
+        "left_elbow_joint",
+        "left_wrist_roll_joint",
+        "left_wrist_pitch_joint",
+        "left_wrist_yaw_joint"
+      ]
+    }
+  },
+  "joints": {
+    "left_shoulder_roll_joint": {
+      "type": "revolute",
+      "parameters": {
+        "zero": 0.050714981313106075,
+        "rot_v": -0.004469449487319016
+      },
+      "origin_nominal": {
+        "xyz": "0 0.038 -0.013831",
+        "rpy": "-0.27925 0 0"
+      },
+      "origin_calibrated": {
+        "xyz": "0.0 0.038 -0.013831",
+        "rpy": "-0.2285350186868939 0.0 -0.004469449487319005"
+      },
+      "axis_child_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits_encoder_unchanged": [
+        -1.5882,
+        2.2515
+      ],
+      "physical_range_in_nominal_geometry": [
+        -1.537485018686894,
+        2.302214981313106
+      ],
+      "zero_deg": 2.905754387325816
+    },
+    "left_shoulder_yaw_joint": {
+      "type": "revolute",
+      "parameters": {
+        "zero": 0.004604661678875812,
+        "rot_v": -0.002784022933267887
+      },
+      "origin_nominal": {
+        "xyz": "0 0.00624 -0.1032",
+        "rpy": "0 0 0"
+      },
+      "origin_calibrated": {
+        "xyz": "0.0 0.00624 -0.1032",
+        "rpy": "-1.281947153188457e-05 -0.0027839934185509563 0.0046046795235495245"
+      },
+      "axis_child_frame": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limits_encoder_unchanged": [
+        -2.618,
+        2.618
+      ],
+      "physical_range_in_nominal_geometry": [
+        -2.613395338321124,
+        2.6226046616788756
+      ],
+      "zero_deg": 0.263827680285208
+    },
+    "left_elbow_joint": {
+      "type": "revolute",
+      "parameters": {
+        "zero": 0.008175035091250478,
+        "rot_v": -0.002601938314479306
+      },
+      "origin_nominal": {
+        "xyz": "0.015783 0 -0.080518",
+        "rpy": "0 0 0"
+      },
+      "origin_calibrated": {
+        "xyz": "0.015783 0.0 -0.080518",
+        "rpy": "-0.002602025261836338 0.008175007417816849 -2.127138688814219e-05"
+      },
+      "axis_child_frame": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits_encoder_unchanged": [
+        -1.0472,
+        2.0944
+      ],
+      "physical_range_in_nominal_geometry": [
+        -1.0390249649087495,
+        2.10257503509125
+      ],
+      "zero_deg": 0.46839500809999823
+    },
+    "left_wrist_roll_joint": {
+      "type": "revolute",
+      "parameters": {
+        "zero": -0.007782952540848155,
+        "rot_v": -0.009850365812276097
+      },
+      "origin_nominal": {
+        "xyz": "0.100 0.00188791 -0.010",
+        "rpy": "0 0 0"
+      },
+      "origin_calibrated": {
+        "xyz": "0.1 0.00188791 -0.01",
+        "rpy": "-0.007782952540848155 0.0 -0.009850365812276099"
+      },
+      "axis_child_frame": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limits_encoder_unchanged": [
+        -1.972222054,
+        1.972222054
+      ],
+      "physical_range_in_nominal_geometry": [
+        -1.980005006540848,
+        1.9644391014591518
+      ],
+      "zero_deg": -0.44593033274121974
+    },
+    "left_wrist_pitch_joint": {
+      "type": "revolute",
+      "parameters": {
+        "zero": -0.01299593828855859,
+        "rot_v": -0.0004059374118052028
+      },
+      "origin_nominal": {
+        "xyz": "0.038 0 0",
+        "rpy": "0 0 0"
+      },
+      "origin_calibrated": {
+        "xyz": "0.038 0.0 0.0",
+        "rpy": "-2.710505431213761e-20 -0.012995938288558495 0.00040593741180520277"
+      },
+      "axis_child_frame": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limits_encoder_unchanged": [
+        -1.614429558,
+        1.614429558
+      ],
+      "physical_range_in_nominal_geometry": [
+        -1.6274254962885586,
+        1.6014336197114416
+      ],
+      "zero_deg": -0.7446124147468774
+    },
+    "left_wrist_yaw_joint": {
+      "type": "revolute",
+      "parameters": {
+        "rot_v": 0.005804405336352544
+      },
+      "origin_nominal": {
+        "xyz": "0.046 0 0",
+        "rpy": "0 0 0"
+      },
+      "origin_calibrated": {
+        "xyz": "0.046 0.0 0.0",
+        "rpy": "-0.005804405336352544 0.0 0.0"
+      },
+      "axis_child_frame": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  },
+  "status": "IDENTIFIED",
+  "sign_verified": true,
+  "description": "Identified by identify.py; joint values keep encoder semantics (q_model = q_encoder + zero).",
+  "convention": "q_model = q_encoder + zero; rot_u/rot_v/rx..rz act in the joint frame before the joint motion; dx/dy/dz in the parent-link frame",
+  "limit_policy": "Limits are kept unchanged in encoder values. The real controller enforces limits on encoder readings, and the URDF joint value is the encoder value, so commanded ranges are identical on both sides. The physical range expressed in the nominal geometry becomes [lower + zero, upper + zero]; it is reported, not written.",
+  "camera_and_intrinsics_deltas": {
+    "camera:left_wrist/rx": 0.021728019159839965,
+    "camera:left_wrist/ry": 0.012243586219290031,
+    "camera:left_wrist/rz": -0.022738139664238478,
+    "camera:left_wrist/dx": 0.0029601064350182863,
+    "camera:left_wrist/dy": -0.002909942690106653,
+    "camera:left_wrist/dz": 0.005353898984046213,
+    "intrinsics:left_wrist/fx": 0.610766798188463,
+    "intrinsics:left_wrist/fy": 0.026212022060495676,
+    "intrinsics:left_wrist/cx": -1.0782579362745819,
+    "intrinsics:left_wrist/cy": 1.2324231050525287,
+    "intrinsics:left_wrist/k1": -0.0028677150469156483,
+    "intrinsics:left_wrist/k2": -0.0003324823496843549,
+    "intrinsics:left_wrist/p1": -0.00011517363759859778,
+    "intrinsics:left_wrist/p2": 0.00029596847795144515,
+    "intrinsics:left_wrist/k3": 3.799611943838906e-05
+  },
+  "scene_root_deltas": {},
+  "created": "2026-10-15T14:48:05",
+  "params_file": "/root/unitree_sim_isaaclab/real2sim_calib_20261015/examples/identify_demo/params_B_left.json",
+  "params_sha256": "87d9aeb61045b2e594508723730c080065cb971da4adc5d4b410a5eab4ecf7ad"
+}

@@ -52,6 +52,8 @@ python run_pour.py --device cpu --water-ml 0
 | `assets/objects/basket_left.usdc`、`basket_right.usdc` | 两个篮子 |
 | `robot/g1_dex1.usdc` | 官方 G1 29DoF mode 15 + Dex1-1，经本包转换成 USD 的关节资产 |
 
+50 回合 checklist 用的 122 个桌面 / 杯子变体（原 `assets/checklist/`、`assets/objects/checklist/`、`assets/objects/checklist_scene2/`）不在仓库里，在 GitHub Release `scene3-pour-pack-checklist-assets`（见 `real2sim/ARCHIVES.md`），在仓库的 `real2sim/` 下解压即可还原到原位置；`assets/checklist_asset_manifest.json` 仍记录每个变体的参数和 SHA256。`scripts/build_checklist_assets.py` 要读的回合配置 `scean3_50episode/`、`scean3_50-100episode/` 不在仓库，所以不能重新生成。
+
 USD 使用米、千克、Z 向上。各物体为独立资产。直接在 Isaac Sim 中打开完整 USD 可以查看和运行场景物理；**自动倒水与注水需要启动 `run_pour.py`，USD 本身不包含自动执行 Python 逻辑。**
 
 ## 3. 桌面布局与机器人站位
