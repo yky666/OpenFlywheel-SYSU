@@ -449,6 +449,61 @@
         "en": ["wipe bag", "pet wipe bag with blue lid", "sealed plastic pet wipe bag with blue lid and animal label"],
         "zh": ["湿巾袋", "带蓝色翻盖的宠物湿巾袋", "带蓝色翻盖和动物标签的封口塑料宠物湿巾袋"]
     },
+    "Rigid/wood_block_plank/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["plank block", "long blue plank block", "blue wooden plank block nine centimetres long"],
+        "zh": ["长条积木", "蓝色长条积木", "9厘米长的蓝色木质长条积木"]
+    },
+    "Rigid/wood_block_plank/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["plank block", "short blue plank block", "blue wooden plank block six centimetres long"],
+        "zh": ["长条积木", "蓝色短条积木", "6厘米长的蓝色木质长条积木"]
+    },
+    "Rigid/wood_block_tile/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["square tile block", "blue square tile block", "thin blue wooden square tile block"],
+        "zh": ["方片积木", "蓝色方片积木", "1.5厘米厚的蓝色木质方片积木"]
+    },
+    "Rigid/wood_block_cuboid/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cuboid block", "red cuboid block", "red wooden cuboid block six centimetres long"],
+        "zh": ["长方体积木", "红色长方体积木", "6厘米长的红色木质长方体积木"]
+    },
+    "Rigid/wood_block_cube/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "yellow cube block", "yellow wooden cube block three centimetres wide"],
+        "zh": ["正方体积木", "黄色正方体积木", "边长3厘米的黄色木质正方体积木"]
+    },
+    "Rigid/wood_block_cylinder/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cylinder block", "tall red cylinder block", "tall red wooden cylinder block six centimetres high"],
+        "zh": ["圆柱积木", "红色高圆柱积木", "6厘米高的红色木质圆柱积木"]
+    },
+    "Rigid/wood_block_cylinder/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cylinder block", "short orange cylinder block", "short orange wooden cylinder block three centimetres high"],
+        "zh": ["圆柱积木", "橙色矮圆柱积木", "3厘米高的橙色木质圆柱积木"]
+    },
+    "Rigid/wood_block_arch/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["arch block", "orange-red arch block", "orange-red wooden arch block with a half-round opening"],
+        "zh": ["拱形积木", "橙红色拱形积木", "底部有半圆拱洞的橙红色木质拱形积木"]
+    },
+    "Rigid/wood_block_prism/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["triangular prism block", "large green triangular prism block", "large green wooden triangular prism block six centimetres wide"],
+        "zh": ["三棱柱积木", "绿色大三棱柱积木", "底宽6厘米的绿色木质大三棱柱积木"]
+    },
+    "Rigid/wood_block_prism/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["triangular prism block", "small orange triangular prism block", "small orange wooden triangular prism block four centimetres wide"],
+        "zh": ["三棱柱积木", "橙色小三棱柱积木", "底宽4厘米的橙色木质小三棱柱积木"]
+    },
+    "Rigid/wood_block_half_cylinder/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["half-cylinder block", "pink half-cylinder block", "pink wooden half-cylinder block three centimetres across"],
+        "zh": ["半圆柱积木", "粉色半圆柱积木", "直径3厘米的粉色木质半圆柱积木"]
+    },
     "Articulation/plastic_bottle/00000": "Clutter/plastic_bottle/00000",
     "Articulation/plastic_bottle/00001": "Clutter/plastic_bottle/00001",
     "Articulation/plastic_bottle/00002": "Clutter/plastic_bottle/00002",
