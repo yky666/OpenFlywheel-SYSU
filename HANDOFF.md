@@ -48,7 +48,7 @@
 - 目标：把 `rsi-lerobot`、`rsi-release`、`rsi-openwam-start`、`rsi-exam-r1` 的已提交改动整合到最新主线。专家采集侧 `rsi-data-experts`、`x5-stack-bowls-loop` 不在本次范围。
 - 训练链包括 OpenWAM 官方/生成数据混合、LeRobot v3 输入、DLC 一轮驱动、finalize 目录修复；发布链包括按轮导出与审计；考试链包括分层试卷、封存探针、成绩单、账本、数据审计与 v0.11 布局复用豁免。
 - 保留当前主线 HANDOFF 的结构和现有任务；分支历史交接记录可用各源分支提交查看，不把旧交接整份覆盖回来。原 worktree 的未提交改动保留原处，不自动纳入。
-- 验证：训练链 CPU 检查 132 passed、5 skipped、82 subtests passed；ruff/格式、任务清单、Node 22 catalog 检查通过；后续分支合并后复查。按用户要求不运行 GPU/训练/仿真任务。合并不代表重新确认历史实验结果，也不执行数据发布或删除。
+- 验证：训练链 CPU 检查 132 passed、5 skipped、82 subtests passed；ruff/格式、任务清单、Node 22 catalog 检查通过；发布链加入后完整检查 138 passed、5 skipped、82 subtests passed，checks passed。后续分支合并后复查。按用户要求不运行 GPU/训练/仿真任务。合并不代表重新确认历史实验结果，也不执行数据发布或删除。
 
 
 ### 物体建模 prompt 加「泛化」一节（2026-10-31，`chongzheng/platform-prompt-variants`，未部署）

@@ -110,10 +110,20 @@ def main():
         audit=dict(episodes=len(qualities), recomputed_acceptance=True, distinct_layouts=True, coverage_plot=plotted),
     )
     (root / "final_validation.json").write_text(json.dumps(final, indent=2) + "\n")
-    files = sorted(p for p in root.rglob("*") if p.is_file() and p.name != "sha256.json")
-    sums = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-    (root / "sha256.json").write_text(json.dumps(sums, indent=2) + "\n")
+    write_checksums(root)
     print(json.dumps(dict(final, metrics=summary)), flush=True)
+
+
+def sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def write_checksums(root):
+    """sha256.json over every file of the dataset folder; upload.py verifies the remote copy against it."""
+    files = sorted(p for p in root.rglob("*") if p.is_file() and p.name != "sha256.json")
+    sums = {str(p.relative_to(root)): sha256(p) for p in files}
+    (root / "sha256.json").write_text(json.dumps(sums, indent=2) + "\n")
 
 
 if __name__ == "__main__":
