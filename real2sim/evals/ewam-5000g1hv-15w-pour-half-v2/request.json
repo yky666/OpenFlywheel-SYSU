@@ -1,0 +1,44 @@
+{
+  "evaluation": "ewam-5000g1hv-15w-pour-half-v2",
+  "status": "done",
+  "model_name": "EWAM 预训练 5000+g1+humanvideo 15w",
+  "framework": "EWAM（MotusV2：WAN 2.2 5B + Qwen3-VL-2B）",
+  "checkpoint": "dsw-1:/mnt/workspace/wanghao/ewam_ws/weights/pretrain/5000+g1+humanvideo/15w/mp_rank_00_model_states.pt",
+  "code": "5090-6:/data/ewam-eval/serve_ewam_g1d_c30.py（由 serve_ewam_g1d.py 改成 combined30，正解用 InferenceMotusV2 的 eef_delta.py）+ code/cfg/g1d_pretrain_c30.yaml；仿真端 scripts/g1d/remote_policy.py",
+  "embodiment": "g1d",
+  "action_space": "joint16（combined30 的前 16 维）",
+  "cameras": [
+    "head",
+    "left_wrist",
+    "right_wrist"
+  ],
+  "language": "zh",
+  "benchmark": "pour_half@v2",
+  "tasks": [
+    "g1d_pour_beans_half_cup"
+  ],
+  "scenes": [
+    "real_scene3_lab"
+  ],
+  "repeats": 1,
+  "notes": "零样本：EWAM 预训练底座（没在 G1-D 倒半杯上微调），combined30 动作空间（关节 16 维 + 两手 TCP 在头部相机系的 14 维；按 rtx5090-180:/home/work/wenjj/InferenceMotusV2 的 G1-D 约定：状态里夹爪用 Dex1 原始读数，只执行前 16 维）。降采样倍率按 G1-D eef30 微调配置取 4（16 个动作每 4 帧一个，线性插值到 64 帧）；这两个权重自己的训练配置没找到，倍率是推断的。解码：夹爪阈值 0.96、动作块高斯平滑 σ=2、块间混合 8 步（同 10-26 的 EWAM 评测）。",
+  "benchmark_jobs": [
+    {
+      "task": "g1d_pour_beans_half_cup",
+      "env_cfg": "g1d_lab_beans_eps380",
+      "seed": 951,
+      "layouts": 34,
+      "notes": "一个布局对应一个真机回合（杯位、首帧关节、指令取真机）；v1 的 seed 950 换成满杯新豆子。布局和三只杯子已装 5090-2 共享库（11-01）"
+    }
+  ],
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 19:00:59"
+}
