@@ -239,7 +239,7 @@ def test_http():
     store = server.Store(tmp / "db.sqlite3")
     store.add_user("alice", "password1", "张三", admin=True)
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp, [tmp]), [tmp]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     evals_dir = server.EVALS_DIR
@@ -817,7 +817,7 @@ def test_scene_review(tmp_path, monkeypatch):
     sid, var = "real_scene9_test", "g1d_bench_test"
     store.sync("scene", {sid: {"built": False}, var: {"built": True, "source_scene": sid, "model_version": "v"}})
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
@@ -860,7 +860,7 @@ def test_benchmarks(tmp_path, monkeypatch):
     for doc in store.list("benchmark"):
         assert server.benchmarks.error(doc, {d["id"] for d in store.list("task")}) == ""
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
@@ -917,7 +917,7 @@ def test_task_lock_and_rounds(tmp_path, monkeypatch):
     store.add_user("carl", "password1", "负责人")
     store.sync("task", {"g1d_stack_blocks": {"module": "task/RoboDojo/tasks/g1d_stack_blocks.py"}})
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
@@ -989,7 +989,7 @@ def test_task_videos_and_draft(tmp_path, monkeypatch):
     store = server.Store(tmp_path / "db.sqlite3")
     store.add_user("bob", "password1", "成员")
     server.Handler.store, server.Handler.scan_args = store, (tmp_path, [tmp_path])
-    server.Handler.roots, server.Handler.failures, server.FAIL_DELAY = [tmp_path], {}, 0
+    server.Handler.roots, server.Handler.failures, server.core.FAIL_DELAY = [tmp_path], {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     cookie = {"Cookie": f"{server.COOKIE}={store.open_session('bob')}"}
@@ -1038,7 +1038,7 @@ def test_object_review_and_libraries(tmp_path, monkeypatch):
     oid = "Rigid/cup/00000"
     store.sync("object", {oid: {"built": False}})
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 

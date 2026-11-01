@@ -847,6 +847,11 @@ let INFO = {};
 let ME = null;
 let USERS = [];
 let MEMBERS = [];  // [{username, name}] of every account, to pick owners from
+// behind gateway.py each product has its own backend (simulation: 5090-2, datasets: dsw-1); one being down leaves the
+// other working. DOWN: product -> why its last load failed
+let DOWN = {};
+let SIM_STATUS = null, DS_STATUS = null;  // /api/sim/status (GPUs), /api/datasets/status (inventory, OSS scan)
+let KEYS = null;  // the account's API keys (system admins: everyone's when UI.keysAll)
 const memberName = (u) => typeof u === 'object' && u ? (u.name || u.username || '') : (MEMBERS.find((m) => m.username === u)?.name || u || '');
 const memberOpts = (value) => ({'': '未指定', ...Object.fromEntries(MEMBERS.map((m) => [m.username, `${m.name}（${m.username}）`])),
   ...(value && !MEMBERS.some((m) => m.username === value) ? {[value]: `${value}（不是平台账号）`} : {})});
@@ -1222,7 +1227,7 @@ function renderNav() {
   $('#me').innerHTML = ME ? `${ME.guest ? `<span class="tag guest-tag" title="在仿真平台只能查看，不能修改">${ic('eye', 'ic-sm')}访客 · 只读</span>` : ''}<span class="avatar" aria-hidden="true">${esc([...ME.name][0] || '?')}</span>
     <span class="me-name"><b>${esc(ME.name)}</b><small>${esc(ME.username)}</small></span><span class="sp"></span>
     ${ME.admin ? `<a class="btn btn-icon btn-ghost" href="#users" aria-label="成员管理" title="成员管理 · ${USERS.length} 个账号" ${UI.tab === 'users' ? 'aria-current="page"' : ''}>${ic('users')}</a>` : ''}
-    <button class="btn btn-icon btn-ghost" type="button" data-open="account" aria-label="修改密码" title="修改密码">${ic('key')}</button>
+    <button class="btn btn-icon btn-ghost" type="button" data-open="account" aria-label="密码与 API key" title="密码与 API key">${ic('key')}</button>
     <button class="btn btn-icon btn-ghost" type="button" onclick="logout()" aria-label="退出登录" title="退出登录">${ic('logout')}</button>` : '';
 }
 
@@ -1570,7 +1575,7 @@ function dsMergeEdits() {
     ...DS_EDITS.filter((e) => e.custom && !known.has(e.id)).map((e) => dsWithEdit({...DS_BLANK(), id: e.id, custom: true}, e))];
 }
 async function loadDatasetInventory() {
-  try { applyDatasetInventory(await api(file(`${INFO.root}/output/dataset_inventory.json`), {cache: 'no-cache'})); }
+  try { applyDatasetInventory(await api('/api/datasets/inventory', {cache: 'no-cache'})); }
   catch (err) { DS_INVENTORY_ERROR = `完整盘点未加载：${err.message}。当前仅显示 ${DATASETS.length} 条缓存目录。`; }
 }
 // Episode range on a log scale between the smallest and largest known counts: slider positions 0..100
@@ -1658,6 +1663,9 @@ function viewDatasets() {
       <div class="ds-kpis"><div><span>数据集系列</span><b>${DATASETS.length}</b></div><div><span>归组已知 Episode</span><b title="${sum('episodes').toLocaleString()} 条；按版本选择汇总，合集之间仍可能重叠，视频片段另列">${kpiUnit(fmtCount(sum('episodes')))}</b></div>
         <div><span>归组已知时长</span><b title="${sum('hours').toLocaleString(undefined, {maximumFractionDigits: 3})} h；含部分实测，未完成跨合集内容去重">${kpiUnit(fmtHours(sum('hours')))}</b></div><div><span>有本地副本 / 元数据</span><b>${DATASETS.filter((d) => d.f.local[0] !== 'none').length}<small>/ ${DATASETS.length}</small></b></div></div></section>
     ${DS_INVENTORY_ERROR ? `<p class="callout">${esc(DS_INVENTORY_ERROR)}</p>` : ''}<p class="hint">${esc(DS_INVENTORY?.method || '缓存目录范围有限，不代表全部本地数据。')}</p>
+    <details class="card" style="margin:12px 0"${UI.dsStatusOpen ? ' open' : ''} ontoggle="UI.dsStatusOpen = this.open"><summary class="card-h" style="cursor:pointer"><h2>盘点与 OSS 扫描进度</h2>
+      <button class="btn btn-sm btn-ghost" type="button" onclick="event.preventDefault(); refreshStatus()" style="margin-left:auto">${ic('refresh', 'ic-sm')}刷新</button></summary>
+      <div class="card-b" id="ds-status">${dsStatusBody()}</div></details>
     <div class="ds-layout">${dsSidebar()}
       <section class="ds-main" aria-label="数据集列表">
         <div class="ds-bar"><h2 class="ds-n">数据集 <span class="num">${shown.length}</span></h2>
@@ -1819,6 +1827,8 @@ function viewOverview() {
       ? tagCount.map(([t, n]) => `<div class="meter"><span class="lbl">${esc(t)}</span><div class="bar"><i class="bad" style="width:${(n / rejected.length) * 100}%"></i></div><span class="val">${n}</span></div>`).join('')
       : empty('clipboard', '没有带标签的拒绝回合', '拒绝时选上问题标签，这里按原因统计')}</div></section>
   </div>
+  <h2 class="section-title">${ic('monitor')}仿真服务器实时状态<button class="btn btn-sm btn-ghost" type="button" onclick="refreshStatus()" style="margin-left:auto">${ic('refresh', 'ic-sm')}刷新</button></h2>
+  <section class="card"><div class="card-b" id="sim-status">${simStatusBody()}</div></section>
   <h2 class="section-title">最近操作</h2>
   ${recent.length ? `<div class="table-wrap"><table><thead><tr><th>时间</th><th>操作人</th><th>类型</th><th>对象</th></tr></thead><tbody>${recent.map(({k, d}) => `<tr>
     <td class="small muted nowrap num">${fmtTime(d._at)}</td><td>${esc(d._by || '匿名')}</td><td><span class="tag">${KIND_LABEL[k]}</span></td>
@@ -4343,7 +4353,7 @@ function viewUsers() {
 
 // ---------- actions ----------
 async function api(url, options = {}) {
-  if (ME?.guest && (options.method || 'GET') !== 'GET' && !['/api/logout', '/api/password'].includes(url) && !url.startsWith('/api/items?kind=dataset&')) {
+  if (ME?.guest && (options.method || 'GET') !== 'GET' && !['/api/logout', '/api/password'].includes(url) && !url.startsWith('/api/items?kind=dataset&') && !url.startsWith('/api/keys')) {
     toast('访客账号只能查看，不能修改', true);
     throw new Error('访客账号只能查看');
   }
@@ -4385,6 +4395,7 @@ async function logout() {
   await fetch('/api/logout', {method: 'POST'}).catch(() => null);
   KINDS.forEach((k) => { S[k] = []; });
   USERS = [];
+  KEYS = UI.newKey = null;
   UI.loaded = false;
   UI.cred = UI.nu = null;
   showLogin();
@@ -4392,7 +4403,7 @@ async function logout() {
 async function enter() {
   $('#login').hidden = true;
   document.querySelector('.app').hidden = false;
-  INFO = await api('/api/info');
+  INFO = await api('/api/info').catch(() => ({}));  // load() tells the simulation backend is down
   USERS = ME.admin ? await api('/api/users') : [];
   renderNav();
   await load();
@@ -4423,8 +4434,59 @@ function drawerAccount() {
     body: sec('修改密码', `<form class="form" onsubmit="event.preventDefault(); changePassword()">
       ${pw('pw-old', '当前密码', 'current-password')}${pw('pw-new', '新密码', 'new-password')}${pw('pw-again', '再输一次', 'new-password')}
       <span></span><div class="ctl"><p id="pw-err" class="field-error" role="alert"></p></div>
-      <span></span><div class="ctl"><button class="btn btn-primary" type="submit">${ic('key')}修改密码</button><span class="hint">至少 8 位；修改后其他设备需要重新登录</span></div></form>`),
+      <span></span><div class="ctl"><button class="btn btn-primary" type="submit">${ic('key')}修改密码</button><span class="hint">至少 8 位；修改后其他设备需要重新登录</span></div></form>`)
+      + sec('API Key', keysSection()),
   };
+}
+// API keys (core.py): for scripts and coding agents, with the account's rights, narrowed
+function keysSection() {
+  if (KEYS === null) { loadKeys(); return '<p class="small muted">读取中…</p>'; }
+  const scope = {read: '只读', write: '读写（不能删除）'};
+  const made = UI.newKey ? `<div class="callout ok">${ic('check')}<div style="flex:1;min-width:0"><b>key「${esc(UI.newKey.key.name)}」已创建</b>，只显示这一次，关掉就看不到了；丢了就撤销再建。
+    <div style="margin-top:8px">${code(UI.newKey.token, '复制 key')}</div>
+    <div style="margin-top:8px">${code(`curl -H "Authorization: Bearer ${UI.newKey.token}" "${location.origin}/api/items?kind=task"`)}</div></div>
+    <button class="btn btn-icon btn-ghost" type="button" aria-label="关闭" onclick="UI.newKey = null; redrawAccount()">${ic('close')}</button></div>` : '';
+  const rows = KEYS.map((k) => `<tr><td>${esc(k.name)}${UI.keysAll ? ` <span class="muted small">${esc(k.username)}</span>` : ''}</td><td class="small">${scope[k.scope] || esc(k.scope)}</td>
+    <td class="mono small">${esc(k.prefix)}…</td><td class="small muted nowrap">${fmtTime(k.created)}</td><td class="small muted nowrap">${fmtTime(k.expires)}</td>
+    <td class="small muted nowrap">${k.last_used ? fmtTime(k.last_used) : '没用过'}</td>
+    <td><button class="btn btn-sm" type="button" onclick="revokeKey('${/^[0-9a-f]+$/.test(k.id) ? k.id : ''}')">${ic('trash', 'ic-sm')}撤销</button></td></tr>`).join('');
+  return `<p class="hint" style="margin:0 0 10px">给脚本和 coding agent 用：请求头带 <span class="mono">Authorization: Bearer &lt;key&gt;</span>，接口和网页相同（<span class="mono">/api/items?kind=…</span>）。
+    key 跟随账号的当前权限，并且更窄：只读 key 只能查看；读写 key 还能新建记录、修改本账号登记 / 负责 / 提交的记录，板块管理员的 key 能改本板块的全部记录；任何 key 都不能删除，也不能登录、改密码、管理账号和 key。</p>
+    ${made}
+    <form class="form" onsubmit="event.preventDefault(); createKey()">
+      <label for="key-name">用途</label><div class="ctl"><input id="key-name" maxlength="40" placeholder="如：采集脚本 5090-2" style="flex:1 1 220px;max-width:320px"></div>
+      <label for="key-scope">权限</label><div class="ctl"><select id="key-scope"><option value="read">只读</option><option value="write">读写（不能删除）</option></select>
+        <select id="key-days" aria-label="有效期">${[30, 90, 180, 365].map((d) => `<option value="${d}" ${d === 90 ? 'selected' : ''}>${d} 天有效</option>`).join('')}</select></div>
+      <span></span><div class="ctl"><p id="key-err" class="field-error" role="alert"></p></div>
+      <span></span><div class="ctl"><button class="btn btn-primary" type="submit">${ic('plus')}新建 key</button>
+        ${ME.admin ? `<label class="small"><input type="checkbox" ${UI.keysAll ? 'checked' : ''} onchange="UI.keysAll = this.checked; KEYS = null; redrawAccount()"> 显示所有账号的 key</label>` : ''}</div></form>
+    ${KEYS.length ? `<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>用途</th><th>权限</th><th>前缀</th><th>创建</th><th>到期</th><th>最近使用</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : '<p class="small muted" style="margin-top:12px">还没有 key</p>'}`;
+}
+function redrawAccount() {
+  if (UI.drawer?.kind !== 'account') return;
+  $('#drawer').dataset.k = '';  // the account drawer keeps typed input across renders; this one is on purpose
+  renderDrawer();
+}
+async function loadKeys() {
+  try { KEYS = await api(`/api/keys${UI.keysAll ? '?all=1' : ''}`); } catch (err) { KEYS = []; toast(`读取 key 失败：${err.message}`, true); }
+  redrawAccount();
+}
+async function createKey() {
+  const name = $('#key-name').value.trim(), scope = $('#key-scope').value, days = Number($('#key-days').value);
+  if (!name) { $('#key-err').textContent = '写明这个 key 用在哪里'; return; }
+  try {
+    UI.newKey = await api('/api/keys', {method: 'POST', body: JSON.stringify({name, scope, days})});
+    KEYS = null;
+    redrawAccount();
+  } catch (err) { $('#key-err').textContent = err.message; }
+}
+async function revokeKey(id) {
+  if (!confirm(`撤销 key「${KEYS.find((k) => k.id === id)?.name || id}」？用它的脚本会立刻失去访问权限。`)) return;
+  try { await api(`/api/keys?id=${encodeURIComponent(id)}`, {method: 'DELETE'}); } catch (err) { return toast(`撤销失败：${err.message}`, true); }
+  KEYS = null;
+  redrawAccount();
+  toast('已撤销');
 }
 const userApi = (username, options) => api(`/api/users?username=${encodeURIComponent(username)}`, options);
 async function createUser() {
@@ -4462,13 +4524,56 @@ async function deleteUser(username) {
   } catch (err) { toast(`删除失败：${err.message}`, true); }
 }
 async function load() {
-  await Promise.all([loadDatasetInventory(), ...KINDS.map(async (k) => { S[k] = await api(`/api/items?kind=${k}`); }), api('/api/items?kind=library').then((l) => { S.library = l; }), api('/api/members').then((m) => { MEMBERS = m; }),
-    api('/api/items?kind=dataset').then((x) => { DS_EDITS = x; }),
-    api('/api/materials').then((m) => { MATS = m; }), ...['train', 'exam'].map((p) => api(`/api/rsi-options?pool=${p}`).then((o) => { RSI_OPTS[p] = o; }).catch(() => {}))]);
+  DOWN = {};
+  const sim = (p) => p.catch((err) => { DOWN.sim ||= err.message; }), data = (p) => p.catch((err) => { DOWN.data ||= err.message; });
+  if (!INFO.root) INFO = await sim(api('/api/info')) || {};
+  await Promise.all([loadDatasetInventory(), ...KINDS.map((k) => sim(api(`/api/items?kind=${k}`).then((x) => { S[k] = x; }))), sim(api('/api/items?kind=library').then((l) => { S.library = l; })), api('/api/members').then((m) => { MEMBERS = m; }),
+    data(api('/api/items?kind=dataset').then((x) => { DS_EDITS = x; })),
+    sim(api('/api/materials').then((m) => { MATS = m; })), ...['train', 'exam'].map((p) => api(`/api/rsi-options?pool=${p}`).then((o) => { RSI_OPTS[p] = o; }).catch(() => {})),
+    loadStatus()]);
   dsMergeEdits();
   UI.loaded = true;
   UI.syncedAt = new Date().toLocaleTimeString('zh-CN', {hour12: false});
   render();
+}
+// live state of the two servers: GPUs and the runs on them, the dataset inventory and the OSS scan
+const loadStatus = () => Promise.all([api('/api/sim/status').then((s) => { SIM_STATUS = s; }).catch(() => {}),
+  api('/api/datasets/status').then((s) => { DS_STATUS = s; }).catch(() => {})]);
+async function refreshStatus() {
+  await loadStatus();
+  for (const [id, view] of [['sim-status', simStatusBody], ['ds-status', dsStatusBody]]) if ($(`#${id}`)) $(`#${id}`).innerHTML = view();
+}
+setInterval(() => { if (ME && !document.hidden && ['overview', 'datasets'].includes(UI.tab)) refreshStatus(); }, 30000);
+function simStatusBody() {
+  const s = SIM_STATUS;
+  if (!s) return `<p class="small muted">${DOWN.sim ? '仿真后端连不上，读不到 GPU 状态' : '还没有读到 GPU 状态'}</p>`;
+  if (s.error) return `<p class="small muted">${esc(s.error)}</p>`;
+  const busy = s.gpus.filter((g) => g.procs.length).length;
+  const run = (p) => (p.cwd || '').replace(/^\/data\/robodojo-runs\//, '') || p.name || `pid ${p.pid}`;
+  return `<p class="small muted" style="margin:0 0 8px">${s.gpus.length} 张卡，${busy} 张有任务 · 读取于 ${fmtTime(s.at)}，每 30 秒刷新</p>
+    <div class="table-wrap"><table><thead><tr><th>GPU</th><th>使用率</th><th>显存</th><th>温度</th><th>运行中（工作目录）</th></tr></thead><tbody>${s.gpus.map((g) => `<tr>
+      <td class="nowrap num">${g.index}</td><td style="min-width:120px"><div class="meter"><div class="bar"><i class="${g.util > 90 ? 'bad' : 'pri'}" style="width:${g.util || 0}%"></i></div><span class="val">${g.util ?? '—'}%</span></div></td>
+      <td class="nowrap num small">${g.mem_total ? `${(g.mem / 1024).toFixed(1)} / ${(g.mem_total / 1024).toFixed(0)} GB` : '—'}</td><td class="nowrap num small">${g.temp ?? '—'}°C</td>
+      <td class="small">${g.procs.length ? g.procs.map((p) => `<span class="mono" title="${esc(`${p.name || ''} · pid ${p.pid} · ${p.cwd || ''}`)}">${esc(run(p))}</span>`).join('<br>') : '<span class="muted">空闲</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function dsStatusBody() {
+  const s = DS_STATUS;
+  if (!s) return `<p class="small muted">${DOWN.data ? '数据集后端连不上，读不到盘点和扫描进度' : '还没有读到盘点状态'}</p>`;
+  const inv = s.inventory ? `盘点文件 ${esc(s.inventory.date || '?')} · ${s.inventory.records ?? '?'} 条记录 / ${s.inventory.groups} 组` : '没有盘点文件';
+  if (!s.scan) return `<p class="small muted" style="margin:0">${inv} · 这台服务器上没有 OSS 扫描</p>`;
+  const rows = s.scan.datasets, open = rows.filter((r) => !r.complete);
+  const bar = (r) => (r.units_planned ? Math.min(100, (100 * r.units_done) / r.units_planned) : 0);
+  return `<p class="small muted" style="margin:0 0 8px">${inv} · OSS 扫描：${rows.length - open.length}/${rows.length} 个数据集已完成，${s.scan.scanners} 个扫描进程在跑 · 读取于 ${fmtTime(s.at)}</p>
+    ${open.length ? `<div class="table-wrap"><table><thead><tr><th>未完成</th><th>进度（单元）</th><th>Episode</th><th>时长</th><th>错误</th><th>汇总于</th></tr></thead><tbody>${open.map((r) => `<tr>
+      <td>${esc(r.name)}</td><td style="min-width:160px"><div class="meter"><div class="bar"><i class="pri" style="width:${bar(r)}%"></i></div><span class="val num">${r.units_done ?? 0}/${r.units_planned || '?'}</span></div></td>
+      <td class="num">${fmtCount(r.episodes || 0)}</td><td class="num">${fmtHours(r.hours || 0)}</td><td class="num">${(r.errors || 0) + (r.failed_units || 0)}</td><td class="small muted nowrap">${fmtTime(r.updated)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+}
+function downNotice() {
+  const product = UI.tab === 'datasets' ? 'data' : UI.tab === 'users' ? '' : 'sim';
+  if (!product || !DOWN[product]) return '';
+  const [label, other] = product === 'sim' ? ['仿真平台后端（5090-2）', '数据集'] : ['数据集后端（dsw-1）', '仿真平台'];
+  return `<div class="callout" style="margin:16px 24px 0" title="${esc(DOWN[product])}">${ic('alert')}<div style="flex:1">${label}暂时连不上，这里的内容可能是空的或旧的；「${other}」不受影响。</div>
+    <button class="btn btn-sm" type="button" onclick="load()">${ic('refresh', 'ic-sm')}重试</button></div>`;
 }
 async function sync(quiet = false) {
   UI.syncing = true;
@@ -4930,6 +5035,7 @@ function closeDrawer() {
   if (stashDraft()) toast('没提交的内容已暂存，重新点登记按钮可以继续填写');
   UI.drawer = null;
   UI.dsEdit = null;
+  UI.newKey = null;  // a new key's token is shown once
   render();
   UI.drawerRet?.focus?.();
 }
@@ -5202,7 +5308,7 @@ function render() {
   if (!UI.loaded) return;
   const focus = document.activeElement?.id, scroll = $('.qa-list')?.scrollTop, oldVideos = $('#qa-videos'), opening = UI.drawerFocus;
   const sideScroll = $('.ds-side')?.scrollTop, segs = segSnapshot();
-  $('#main').innerHTML = VIEWS[UI.tab]();
+  $('#main').innerHTML = downNotice() + VIEWS[UI.tab]();
   if (sideScroll && $('.ds-side')) $('.ds-side').scrollTop = sideScroll;
   placeMenus();
   const slot = $('#qa-videos');

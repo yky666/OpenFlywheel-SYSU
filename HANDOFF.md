@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-01
-本会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第一节）。
+同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第一节）。
 同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第二节。
 上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第三节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
 上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第四节）。
@@ -48,12 +49,34 @@
 - **数据**：所有数据集登记在 `scripts/datagen/registry.json`。目前有 2 份办公室量杯全量倒豆数据，各 100 条，LeRobot v3.0，都是按旧的 legacy 格式导出的：
   - 固定朝向的一份，已上传 ModelScope 私有仓库；
   - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
-- **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据集」两个板块）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。
+- **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据集」两个板块）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
 - **服务器**：只用 `5090-2`（8×5090）。
   - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 平台 API key + 拆分成网关和两个后端（2026-11-01 傍晚，`chongzheng/platform-split-apikeys`，PR #85，18:13 上线）
+
+- **用户问**（/goal）：平台的两个板块（仿真在 `5090-2`，数据集在 PAI OSS / `dsw-1`）能否把网页直接放阿里云，两台机器各开服务给网页实时访问，做到隔离；以及给每个用户建 key 读写平台数据，不许删除，修改要有权限、只能改自己权限内的。
+- **现状核对**（只读）：阿里云 2 核、1.8 GB、系统 Python 3.6.8（`server.py` 要 3.10），上面另有 mihomo、DSW 隧道等服务，`dnf` 有 `python3.11`；现在的公网入口 10081 就是 `5090-2` 反向隧道直接绑在阿里云 `0.0.0.0` 上。`dsw-1` 是 DSW 容器（PID 1 是 tini，supervisord 是平台自己的，不能用），Python 3.12，`/mnt/workspace` 是持久 NAS，`/root` 是容器层；已有一条 autossh 反向隧道到阿里云（10000 → ssh）。数据集盘点现在是 `dsw-1` 扫描 → 拷到 `5090-2` 合并 → `r2s publish`。
+- **代码**（`src/real2sim_platform/`）：
+  - `core.py`（新）：`Store`（从 `server.py` 原样移出，`server.Store` 仍可用）加 `api_keys`、`members` 两张表；`Store.update(..., creator=)` 给新建的记录写 `_creator`（不能由请求写入，扫描出来的记录不算谁建的）；账号、登录、改密码、成员、key 的接口做成 `AccountRoutes`；网关签名 `sign_identity` / `verify_identity`（HMAC-SHA256 签 时间戳 + 方法 + 路径 + 身份，5 分钟有效）；`key_refusal`、`may_change` 是 key 规则。
+  - **key 规则**：`Authorization: Bearer r2s_<id>_<secret>`；只读 key 只能 GET；读写 key 能新建、能改本账号的记录（`_creator` / `owner` / `submitter` / `assignee` 是本账号），板块管理员的 key 能改本板块全部记录；任何 key 都不能 DELETE、不能碰登录 / 密码 / 账号 / key 接口；权限随账号当前角色（访客的写 key 仍不能改仿真平台）。库里只存 SHA-256，默认 90 天、最长 365 天，每人最多 20 个，系统管理员能看、能撤销所有人的。网页登录的人规则不变。访客也能建 key（`GUEST_WRITES` 加了 `/api/keys`）。
+  - `datasets.py`（新）：数据集修改的校验和接口（从 `server.py` 移出），加 `GET /api/datasets/inventory`（页面改从这里取盘点，不再用 `/file?path=<root>/output/...`）和 `GET /api/datasets/status`（盘点日期、条数；每个数据集 `_stats/*/summary.json` 的进度，最多每分钟读一次 OSS；正在跑的 `ds_scan.py` 进程数）。
+  - `server.py`：`--gateway-secret FILE`（或环境变量 `R2S_GATEWAY_SECRET`）时只认网关签名、不处理账号；`PUT /api/_members` 收网关推来的显示名（只认网关自身签名，不动原 `users` 表）；`GET /api/_health`；`GET /api/sim/status`（nvidia-smi 每卡使用率、显存、温度和卡上进程的工作目录，缓存 10 s）。不带这个参数时行为同以前，另加 key。
+  - `data_service.py`（新，`dsw-1`）：数据集后端，自己的 SQLite，`--import-from` 导入旧平台库里的数据集修改。`gateway.py`（新，阿里云）：页面、账号、key，按路径把 `/api/datasets/*`、`kind=dataset` 转给数据后端，其余（含 `/file`）转给仿真后端，请求体和响应都 1 MB 分块流式转发（视频 Range、2 GB 上传）；后端连不上回 502，`/api/backends` 报两个后端状态；`--import-accounts` 导入旧库的账号和未过期会话（公网地址不变，已登录的人不用重登）。
+  - `index.html`：右上角「密码与 API key」抽屉里建 / 列 / 撤销 key（明文只显示一次，附 curl 示例）；总览加「仿真服务器实时状态」GPU 表，数据集页加「盘点与 OSS 扫描进度」，开着页面每 30 s 刷新；一个后端加载失败时顶部提示、另一个板块照常。
+  - 部署：`split.sh`（新，本机运行：`install-gateway`、`install-data`、`gateway|data SHA`、`rollback`、`status`）；`ops.sh scan` 在 `platform.env` 有 `R2S_GATEWAY_SECRET` 时改用签名；`scripts/datasets/ds_sync.sh` 在 `dsw-1` 上有 `/mnt/workspace/r2s-data/state/dataset_inventory.json` 时就地更新那份，否则照旧发布到 `5090-2`。架构、切换和回滚步骤：`SPLIT.md`。
+- **决定**：网关用标准库写，不引入 nginx（阿里云资源小、上面已有别的服务，部署只拷本目录）；两个后端各一把密钥；`dsw-1` 的库放 NAS、代码和密钥放容器层（实例重建后重跑 `split.sh install-data`）；数据服务不在线重算 `ds_report.py`（要读 OSS 上全部单元，且 OSS 并发上限 8），只读已汇总的 `summary.json`。
+- **验证**：`bash scripts/check.sh`（uv 临时环境，Python 3.11）通过：168 passed、5 skipped；新 `test_split.py` 3 项（签名篡改 / 过期 / 换密钥都拒；key 的读写、禁删、他人记录 403、管理员 key、访客 key、撤销；网关 + 两个后端端到端：未签名直连后端 401、`_by`/`_creator` 来自签名身份、数据集修改只落在数据后端、Range 和 keep-alive、3 MB 分块上传、成员推送不动原账号表、数据后端停掉后数据集 502 而仿真照常）在 3.10 / 3.11 / 3.13 都过。本机起三进程（快照：`5090-2` 线上盘点文件、`dsw-1` 三个 `summary.json`）用浏览器看过：经网关登录、总览 GPU 表（注入 8 卡假数据看样式）、数据集页盘点 281 条 / 99 组和扫描进度、建 key 后 curl 读 67 个任务、建 / 改自己的记录 200、DELETE 和 `/api/keys` 403、停数据后端后提示条出现而仿真数据还在。`5090-2` 上只读跑了 `gpu_status` 用到的两条 nvidia-smi 查询和 `/proc/<pid>/cwd`，字段有效。
+- **上线**（用户选「合并后整体切换」，11-01 18:10–18:15）：
+  - 阿里云：`split.sh install-gateway`（`dnf` 装 `python3.11` 3.11.13，`/opt/r2s-gateway/{releases,state}`、`sim.secret` / `data.secret`、systemd `r2s-gateway`，`MemoryMax=300M`）；`authorized_keys` 先备份为 `authorized_keys.bak-real2sim-20261101-181048`，`5090-2` 隧道那行加 `permitlisten="127.0.0.1:18765"`（**旧的 `0.0.0.0:10081` 暂时保留，作回滚用**），新增 `dsw-1` 隧道一行（只许 `127.0.0.1:18766`）。阿里云登录 shell 会往 stdout 打横幅（`scp` 因此失败，传文件改用 `ssh … 'cat > f'`），shell 里还设了代理变量（`no_proxy` 含 127.0.0.1）。
+  - `dsw-1`：`split.sh install-data` + `split.sh data 81fb5f9`；代码和密钥 `/root/r2s-data`，库、盘点、日志 `/mnt/workspace/r2s-data/state/`；盘点文件从 `5090-2` 状态目录拷来（`2026-10-31`，281 条 / 99 组），旧库的 1 条数据集修改已导入。服务和隧道两个循环是 `setsid nohup run.sh` 起的，**DSW 实例重启后要重跑 `split.sh install-data`**。
+  - `5090-2`：`platform.env`、`tunnel.env` 备份为 `*.bak-split-20261101-181229`，加 `R2S_GATEWAY_SECRET=/data/r2s-platform/gateway.secret`（与阿里云 `sim.secret` 相同），隧道改 `127.0.0.1:18765`；`r2s deploy 81fb5f9`（顺带上线 #83 的 `scripted-pour-half-v2-20261101` 评测结果），`systemctl restart r2s-platform-tunnel`。
+  - 阿里云网关导入 `5090-2` 库的 14 个账号和 37 个未过期会话（切换前一刻再导一次），18:13 启动，接管 10081。
+- **上线后核对**（公网，管理员临时会话，用完注销）：首页 200、未登录 401；`/api/backends` 两个后端 ok（76 ms / 13 ms）；物体 2359、任务 72、回合 508、评测 21、基准 7；GPU 8 张都在用，进程工作目录读得到；盘点 281 条 / 99 组，扫描 13 个数据集里 2 个未完成；缩略图 200（WebP 4.8 KB，0.3 s）；浏览器经公网打开总览和 GPU 表正常；成员名单 14 人已推到 `5090-2`；`r2s scan` 走签名正常。生产上建了一把只读 key：读任务 72、读数据集状态 200、写返回「只读」、删返回「不能删除」，撤销后 401，现在库里没有 key。`5090-2` 和本机的数据库快照副本已删。
+- **回滚**：阿里云 `systemctl stop r2s-gateway`；`5090-2` 把 `platform.env`、`tunnel.env` 换回 `*.bak-split-20261101-181229` 后 `systemctl restart r2s-platform r2s-platform-tunnel`（隧道回到公网 10081，`authorized_keys` 还允许）。之后网关上新建的账号、改的密码、key 和 `dsw-1` 上的数据集修改不会带回。
 
 ### 其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重评测（2026-11-01 下午，`chongzheng/beans-other-tasks`）
 
@@ -61,7 +84,10 @@
 - **其他任务**：`prepare_bean_pour_layouts.py`（深圳杯或马克杯）、`prepare_office_beans_layouts.py`（办公室量杯）生成的布局显式取 `RED_BEAN_PHYSICS`（原来照抄模板的 0.2）；新增 `scripts/g1d/rebean_layouts.py`：把一个 seed 文件夹原样复制成新 seed、只换豆子物理。`g1d_pour_beans_cup_to_cup`（含 `cup_or_mug`、`measuring_cups`）和 `g1d_pour_water_into_cup` 的 `trigger_check` 是 `rising_edge`（源杯每次回正时检查），条件是生效的，**不用改**（上一节说它们和倒半杯一样不看条件，说错了）。
 - **基准 v2**（平台 DB，都已启用）：`pour_half@v2` = `g1d_lab_beans_eps380` seed 951（满杯新豆子的 34 个 L0 布局）；`pour_beans@v2` = `g1d_shenzhen_lab_beans_collect` seed 901（seed 900 经 `rebean_layouts.py`，只换豆子，布局在 5090-2 运行目录 `sz-cupmug-eval-20261022/Assets`）。脚本专家基线 `scripted-pour-half-v2-20261101`：22/34（64.7%），已发布。
 - **共享库**（用户同意）：5090-2 `/data/robodojo-assets/Assets` 新增 `Object/Real2Sim/Rigid/plastic_cup/0000{8,9}`、`Object/Real2Sim/Rigid/measuring_cup/00001`、`Eval_Layout/RoboDojo/g1d_lab/951`（44 个文件，全是新增，属主 1008、644；sha256 清单 `5090-2:/data/robodojo-runs/pour-half-20261101/install-20261101/sha256.txt`）。
-- **EWAM**：两个权重（各 17 GB）已 rsync 到 `5090-4:/data/ewam-eval/dl/{5000g1_15w,5000g1hv_15w}`；Eps380 的 T5 缓存（按 sha1(指令)，含两句倒半杯中文指令）在 `dl/t5_eps380`；评测脚本 `5090-4:/data/robodojo-runs/pour-half-20261101/run_ewam_{server,sim}.sh`，指令表 `output/ewam_prompts_951.json`。**卡住**：这两个预训练权重的动作 / 状态是 30 维、动作块 16 步（`pos_embedding` 22），而 `serve_ewam_g1d.py` 和 XPolicyLab `policy/EWAM` 都是 16 维（G1-D 微调配置动作块 64 步），加载报尺寸不符；权重里没有训练配置，dsw-1 `ewam_ws` 和 `Motus/configs` 里也没找到 30 维的配置，要用户给出 G1-D 在 30 维里的槽位、单位 / 归一化、控制频率和指令格式。5090-4 GPU 6、7 上 10-26 的两个旧 EWAM 服务端（2kRobot15w / 3kHuman6w step20000，空闲 6 天）已停。
+- **EWAM 结果**（零样本，`pour_half@v2` 下两条评测 `ewam-5000g1-15w-pour-half-v2`、`ewam-5000g1hv-15w-pour-half-v2`，已发布）：两版都是 **0/33**（严格验收和任务判据都 0，布局 31 开局被拒）；没有一颗豆子进目标杯，`5000+g1` 平均碰洒高杯 5%、加人类视频那版 0.7%；看过的回合里手停在起始位置附近、没伸向杯子，夹爪在空中合上。它们是预训练底座、没在 G1-D 倒豆数据上微调，0 是预期。
+- **EWAM 怎么接的**：两个权重是 `qpos_unified_eef_combined30`（30 维 = 关节 16 维 [L7, LG, R7, RG]，夹爪 Dex1 原始读数 0–5.4 + 两手 TCP 在头部相机光学系的 [xyz, rotvec, 夹爪] ×2；动作的后 14 维是相对条件位姿的偏移、不执行），动作块 16 步（`pos_embedding` 22 = 16 + 1 + 4）。约定取自用户给的 `rtx5090-180:/home/work/wenjj/InferenceMotusV2`（`scripts/motusv2_adapter/{adapter,eef_delta}.py`，正解用它自带的 `assets/g1_body29_hand14.urdf`，头部相机安装取 `d435_joint` 默认值）；降采样倍率取 4（G1-D eef30 微调配置，`test_adapter_combined30.py` 的 STRIDE；多源预训练配置是 3，这两个权重自己的配置没找到），16 个动作每 4 帧一个、从当前状态线性插值成 64 帧。服务端 `5090-6:/data/ewam-eval/serve_ewam_g1d_c30.py` + `code/cfg/g1d_pretrain_c30.yaml`（由 `serve_ewam_g1d.py` 生成，脚本 `c30/make_c30.py`），加载 missing=0 / unexpected=0。
+- **在哪跑的**：`5090-4` 被 RSI 第 6 轮裁判占满（腾出的 GPU 6、7 也马上被占），改在用户指定的 `5090-6`：权重从 `dsw-1` 直传 `/data/ewam-eval/dl/{5000g1_15w,5000g1hv_15w}`（`dsw-1` 用 `/mnt/workspace/wanghao/ssh_config` 的 `5090_34146` 能直连，经本机中转只有 ~1 MB/s）；EWAM venv 叠在 RoboDojo 环境上，额外装了 diffusers 0.39.0、accelerate 1.14.0、timm、peft、ftfy、sentencepiece、transformers 5.8.1、websockets 15.0.1、pin 4.1.0（pin 要 `PYTHONPATH` 指到 venv 的 `cmeel.prefix`，否则导入到系统 2.7）；仿真运行目录 `5090-6:/data/robodojo-runs/ewam-pour-half-20261101`（`main@b7acc91` 的 archive + 从 `5090-4` 运行目录拷的资产子集，`Material/Fluid` 链到 `motus-lab-beans-20261023`）。每版两个服务端（GPU 0/4、1/6）、各 4 个仿真，16:42–19:00；跑完服务端已停。`5090-4` 上那份 `/data/ewam-eval/dl/{5000g1_15w,5000g1hv_15w}` 和 `serve_ewam_g1d_c30.py` 也在。
+- **平台接口**：网关上线（PR #85）后后端只认网关签名，运行目录里的 `r2s_api.py` 改成照 `ops.sh scan` 的做法用 `platform.env` 的 `R2S_GATEWAY_SECRET` 给本次请求签名（`via: agent`），没有密钥时退回临时会话。
 
 ### 搭积木任务入库 + 按卡片分拣积木（2026-11-01，`chongzheng/task-blocks-ingest-sort`）
 
@@ -1336,7 +1362,8 @@
 - **可达性**：杯对杯 seed 1、壶倒杯 seed 0 都是够不到的老问题。G1 手臂在桌面高度的可达距离约 0.45 m，自有任务的物体应放在 y≈[-0.55, -0.25]。
 - **数采平台**：
   - 线上登记的场景（`registration.json` 和照片）和任务（`real2sim/tasks/*/registration.json`）要像物体登记那样拷回入库；
-  - HTTP 明文传密码；数据集修改只存在平台数据库里（备份随状态目录），没有导出入库；
+  - HTTP 明文传密码，API key 同样明文：给外部脚本长期用之前，网关要加 HTTPS（域名 + 证书）；数据集修改只存在平台数据库里（备份随状态目录），没有导出入库；
+  - 拆分已上线：阿里云 `authorized_keys` 里 `5090-2` 隧道那行还留着 `permitlisten="0.0.0.0:10081"`（回滚用），稳定几天后删掉，只留 `127.0.0.1:18765`；`dsw-1` 的数据服务和隧道不随 DSW 实例重启自动恢复（重跑 `split.sh install-data`）；阿里云 2 核 1.8 GB，网关限 300 MB，留意 `state/gateway.log`；回滚到单机时，网关上新建的账号、改的密码、key 和 `dsw-1` 上的数据集修改不会自动带回；`_creator` 只有新记录有，旧记录靠 `owner` / `submitter` / `assignee` 或板块管理员的 key 改；
   - `5090-2` 上的资产库是手动刷新的元数据镜像；学校纸杯、纸盘的 `metadata.json`/`description.json` 是 10-20 从隔离目录 `school-scene-20261020-114517` 的 `ovl/Rigid/` 手动放进镜像的（共享库里没有），平台因此显示为「已入库」；下次整体重刷镜像会被删掉，要么先装共享库，要么重刷后再放一次；
   - 看不到 `scripts/datagen` 的产出（`quality.json`、数据集登记表）；
   - 场景的 `preview/scene.glb` 和 `preview/render/sim.jpg` 不入库，是手动同步到部署机的，场景重建后要重跑 `export_glb.py` / `render_scenes.py` 再同步；3D 预览要浏览器能访问 `registry.npmmirror.com`（three.js），访问不了时抽屉里显示加载失败，卡片和其他内容不受影响；
@@ -1348,6 +1375,7 @@
 
 ## 下一会话
 
+0. 平台拆分已上线（11-01 18:13）：改平台代码后，仿真后端照旧 `r2s deploy <sha>`，页面和账号相关改动还要 `split.sh gateway <sha>`（`index.html` 由网关提供），数据集相关 `split.sh data <sha>`；`split.sh status` 看三处。账号只在网关上管（成员管理页或 `gateway.py --add-user`，`5090-2` 的 `--add-user` 不再生效）。数据集盘点用 `ds_sync.sh`，它会就地更新 `dsw-1` 那份。要给外部长期用 key，先给网关上 HTTPS。
 0. 场景验收（`chongzheng/scenes-complete-steps`）：四个完备场景的灯光、Isaac、共享库已在平台标完成；剩下的要去现场：卷尺（桌高、长宽、桌沿到根节点）、机器人头部 / 腕部画面加关节角（`overlay.py`，写进 `overlay`），以及灯光现场记录；吧台的照片叠图要补照片或卷尺后再拟合；办公室几何改过，请管理员在平台上重新审核。
 0. 数据集管理（PR #52，已部署）：在成员管理里按人设两个板块的角色（原 2 个管理员现在是系统管理员）。
 0. 物体指令名称（大类 + 3 级，`chongzheng/objects-name-levels`）：量杯 `00000/00001`、马克杯 6 件装库时跑 `apply`；新物体完备前在 `object_names.json` 补条目（`check` 会拦格式），重新生成过的物体要再 `apply`。同事的篮子、纸杯、塑料瓶生成脚本（不在 `main`）重跑会写回旧的 5 级名称或丢掉 `names`，重跑后要 `apply`。`z/objects-*` 分支合并时检查名称表是否对得上变体；实现 `g1d_pour_beans_any_cups` 时指令写成 `<source_cup>`、`<target_cup>`。
@@ -1366,6 +1394,7 @@
 
 ## 最近历史
 
+- 2026-11-01：平台 API key（读 / 写、禁删、只改本账号的记录）；平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端（PR #85），18:13 上线。
 - 2026-10-31：物体建模 prompt 新增「泛化」一节（只对填了变体或运行时随机的登记，版本后缀 `-gen-v1`）。
 - 2026-10-30：物体指令名称改为大类 + 中英文各 3 级，83 件完备物体写好并装共享库（95 个文件），平台物体卡片显示大类、详情列全族名称。
 - 2026-10-30：办公室桌子按照片拟合成 1.186 × 0.590 × 0.715 m（原先验 1.20 × 0.62 × 0.68），升降柱和 `g1d` 布局 +3.5 cm，已装库，照片叠图 4.0 px；吧台现有照片修不了叠图，要补拍。

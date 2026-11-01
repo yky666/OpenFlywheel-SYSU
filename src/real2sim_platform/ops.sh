@@ -5,8 +5,10 @@
 #   $R2S_HOME/current          -> the release the service runs; $R2S_HOME/previous: the one before
 #   $R2S_DATA/state/           everything the platform writes: platform.sqlite3, platform.log, real2sim/
 #                              (registrations, photos, and what agents publish), output/, cache/ (thumbnails), backups/
-#   $R2S_DATA/platform.env     R2S_PORT, R2S_ASSETS (the shared library, read live), R2S_EVAL_ARGS (--eval-root ...)
+#   $R2S_DATA/platform.env     R2S_PORT, R2S_ASSETS (the shared library, read live), R2S_EVAL_ARGS (--eval-root ...),
+#                              optional R2S_GATEWAY_SECRET (a file): behind gateway.py, which then holds the accounts
 #   $R2S_DATA/tunnel.env       optional, not in git: R2S_TUNNEL_KEY, R2S_TUNNEL_LISTEN (addr:port), R2S_TUNNEL_HOST
+#                              (behind the gateway: 127.0.0.1:18765 on the gateway host, see split.sh)
 # A release's real2sim/, output/ and .cache/ are links into state/, so the scripts the platform imports (build_asset,
 # appearance, rsi_profile) read and write there as well. The service may write nothing but state/ (systemd
 # ProtectSystem=strict); the asset library, eval results and the release are read-only to it.
@@ -36,6 +38,7 @@ export PYTHONDONTWRITEBYTECODE=1  # releases are immutable; their bytecode is co
 
 die() { echo "ops.sh: $*" >&2; exit 1; }
 port() { sed -n 's/^R2S_PORT=//p' "$R2S_DATA/platform.env"; }  # a systemd EnvironmentFile, not shell
+secret() { sed -n 's/^R2S_GATEWAY_SECRET=//p' "$R2S_DATA/platform.env"; }  # set: behind gateway.py (SPLIT.md)
 excludes() { for f in "${OWNED[@]}"; do printf -- '--exclude=%s\n' "$f"; done; }
 
 init() {
@@ -166,8 +169,8 @@ rollback() {
   echo "running $(basename "$prev")"
 }
 
-scan() {  # a short-lived session of the first admin, like the page's button
-  python3 - "$R2S_HOME/current/src/real2sim_platform" "$STATE/platform.sqlite3" "$(port)" <<'PY'
+scan() {  # as the first admin, like the page's button: a short-lived session, or behind the gateway a signed identity
+  python3 - "$R2S_HOME/current/src/real2sim_platform" "$STATE/platform.sqlite3" "$(port)" "$(secret)" <<'PY'
 import sys
 import urllib.request
 
@@ -175,14 +178,20 @@ sys.path.insert(0, sys.argv[1])
 import server
 
 store = server.Store(sys.argv[2])
-token = store.open_session(next(u["username"] for u in store.users() if u["admin"]))
+admin = next(u for u in store.users() if u["admin"])
+token = None
+if sys.argv[4]:
+    secret = open(sys.argv[4], "rb").read().strip()
+    headers = server.core.sign_identity(secret, "POST", "/api/scan", {**admin, "via": "ops"})
+else:
+    token = store.open_session(admin["username"])
+    headers = {"Cookie": f"{server.COOKIE}={token}"}
 try:
-    req = urllib.request.Request(
-        f"http://127.0.0.1:{sys.argv[3]}/api/scan", method="POST", headers={"Cookie": f"{server.COOKIE}={token}"}
-    )
+    req = urllib.request.Request(f"http://127.0.0.1:{sys.argv[3]}/api/scan", method="POST", headers=headers)
     print(urllib.request.urlopen(req, timeout=600).read().decode())
 finally:
-    store.end_session(token)
+    if token:
+        store.end_session(token)
 PY
 }
 
