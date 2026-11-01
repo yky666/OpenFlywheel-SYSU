@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-01
-本会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)，已合并、已部署 `98309d8`）和收尾的 `chongzheng/pour-half-r1`（worktree `../RoboDojo-benchmarks`）：用 OSS 上 G1D 自采的真机倒豆数据（G1D-PourBeansEps380）在平台上走完任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测，顺带改平台表单（「最近任务」第一节）。
+本会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第一节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第二节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
@@ -51,6 +52,18 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 红豆按真机倒豆标定（2026-11-01，`chongzheng/beans-real-flow`）
+
+- **用户要求**（/goal）：修复豆子使其和真实更接近（起因：倒半杯只装了约 850 颗，说是 PBD 满杯会卡住后整块滑出）。
+- **真机参照**（`scripts/g1d/eps380_episodes.py tilt` → `real2sim/tasks/g1d_pour_beans_half_cup/real_pour.json`）：高杯装到 131 mm（17 cm 杯，ep0 头部首帧），按 FK 倾角峰值中位数 95.6°（p10–p90 86.7–98.9°，34 个参考站位回合；之前说的「真机只转 ~31°」是会合帧的手腕滚转，错的）；左腕视频里目标杯 86–90° 才开始接到豆子（6 个灰杯回合，人眼判读），之后 3–8 s 里随倾角从 ~90° 加到 ~98° 连续流入，倒到约半杯，即高杯的四分之一。
+- **探针** `scripts/g1d/bean_tilt_probe.py`（`--policy_module`，不用机器人：高杯静置、抬 12 cm、绕杯沿按真机 35°/s 到 70° 再 2°/s 转，记录倒出比例随倾角、豆堆高度、倒在桌上的堆角；运行目录 `5090-4:/data/robodojo-runs/pour-half-20261101/output/bean_probe/`，布局 g1d_lab seed 990）。发现：
+  - 「满杯卡住整块滑出」不成立：1740 颗在真机的平稳倾转下是逐渐流出的；整块滑出的是 850 颗那版（5% → 90% 只隔 6°）。之前看到的卡住和整块滑出来自专家的快速倾转和碰撞。
+  - 1740 颗只堆到 77–83 mm（杯高 47%），不是 85%：生成用简单立方格子（堆积 0.52）而且只填流体网格内部，堆积密度和静置后差不多，网格比杯腔窄。新增 `Fluid.physics.spawn: {region: box, packing: hex}`（`env/scene_manager/objects/fluid.py`，填网格的包围盒、六方密排 0.74；默认不变），3123 颗堆到 129–131 mm。
+  - 满杯时摩擦 0.2：82° 出 5%、92° 出 25%，堆角 13.5°（≈ atan 0.2）；**0.3：88° / 98°，堆角 18.5°**（真机 86–90° / 93–99°）；0.4：93° / 103°，23°。颗粒间摩擦系数 ×0.3 只在 1740 颗时显得好；粒径 4.5 mm、初始位置扰动都几乎没影响（扰动已删）。豆子–杯壁摩擦调高会推迟起流。真实红豆堆角约 25–30°，仍偏低。
+- **改动**：`build_asset.RED_BEAN_PHYSICS` 摩擦 0.2 → 0.3（只影响以后生成的布局；已有布局和数据集的 `Fluid` 条目写着 0.2，`CONTRACT.md`、`ASSETS.md` 已注明）；`prepare_pour_half_layouts.py` 高杯按真机装满（高度缩放 2.15、box + hex、物理取 `RED_BEAN_PHYSICS`）；倒半杯任务判定改为按目标杯容量（新 `func_parser.is_fluid_fill_in_range` + `scripts/objects/round_cup_shape.py`，插件 half_cup_v1 用同一个 `fill_ok`），并且装填、两杯放回直立、松手要同时成立（原来的 `trigger_check` 在 "level" 模式下根本不看条件，倒到半空中就判成功；v1 基线 33/34 因此偏高）；专家按目标杯容量停倒（`HALF_FILL` 0.4）、首段倾转降到真机的 ~30°/s（`HALF_DRY_RATE`）。`collect_office_beans.in_round_cavity` 和插件的容量都改从 `round_cup_shape` 取。
+- **验证**（5090-4，满杯 L0 布局 g1d_lab seed 951）：采集插件试跑 14/15 合格（装填 0.47–0.51、撒 1–12 颗、倒出高杯的 26%）；eval client 跑完整 L0 两轮都是 22/34（64.7%），失败的布局两轮不同，失败几乎都是**倒之前**（倾角 < 60°）高杯被碰到 / 手追上会合点时甩出 2–27%，倒的过程本身只多洒 1–2%（`fail_phase.py`）。杯对杯倒豆回归（办公室 seed 0 布局 0–3，只改摩擦）：0.3 和 0.2 都是 1/3、失败同样是够不到，成功的 87% / 88% 进杯。本机 `check.sh` 160 passed、5 skipped（新增 `test_fill_check`、布局里的新豆子物理）。
+- **剩余**：专家搬满杯不够稳（会合时碰杯、手追位置），是满杯 L0 成功率 65% 的主因，下一步先看会合点源杯和目标杯 / 目标手的间隙；`g1d_pour_beans_cup_to_cup`（深圳 `cup_or_mug` 继承它）和 `g1d_pour_water_into_cup` 也用 `trigger_check` level 模式，成功判据同样不看条件，改它会改变 `pour_beans@v1` 等已发布评测的口径，没动，需要和用户确认；倒半杯 r1 数据（850 颗、摩擦 0.2）和新豆子不一致；L0 v2 基准、杯子和布局装 5090-2 共享库（用户已同意）还没做；L0 布局 31 开局就有 48 颗不在高杯（疑似首帧右手离杯太近）。
 
 ### 真机倒半杯：任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（2026-11-01，`chongzheng/pour-half-flow`）
 

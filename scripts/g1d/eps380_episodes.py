@@ -13,6 +13,7 @@ Inputs (DSW: /mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380):
     tasks_zh_backup.jsonl  the instructions (meta/)
 
     python scripts/g1d/eps380_episodes.py rows states.npz tasks_zh_backup.jsonl
+    python scripts/g1d/eps380_episodes.py tilt states.npz      # real_pour.json: how far the real tall cup tilts
 """
 
 import json
@@ -125,5 +126,51 @@ def rows(states, tasks_file):
     print(f"{len(at)} episodes at the stand, {len(out)} usable ({grey} grey, {blue} blue)")
 
 
+# Where the real target cup first shows beans (left wrist camera, judged by eye at 60/70/80/85/90/95 deg and the peak
+# of the tall cup's tilt; the grey cup is see-through, the blue one is not), 2026-11-01
+ONSET_SEEN = {0: "88-90", 10: "90-93", 120: "~90", 134: "86-90", 148: "80-85", 158: "~88"}
+
+
+def tilt(states):
+    """real_pour.json: per episode, the tall cup's tilt (its axis off vertical: the right hand's rotation since it
+    closed on the upright cup, FK) at its peak and how long it stays near it; the reference of bean_tilt_probe.py."""
+    from real2sim.scene3_pour_pack.motion.kinematics import G1Kinematics
+
+    kin = G1Kinematics(ROOT / "real2sim/robot/g1d_v4/g1_d_full_dex1_v4.urdf")
+    d = np.load(states)
+    ep, fr, s = d["ep"], d["fr"], d["s"]
+    out = {}
+    for r in json.loads((TASK_DIR / "real_episodes.json").read_text(encoding="utf-8"))["episodes"]:
+        S = s[ep == r["episode"]][np.argsort(fr[ep == r["episode"]])]
+        close = int(np.flatnonzero(S[:, 18] < S[0, 18] - CLOSE)[0])
+        rot = [
+            Rotation.from_matrix(
+                kin.fk({"LZ_mt_Joint": 0.0, "LZ_it_Joint": 0.0, **dict(zip(ARMS, map(float, q)))})[
+                    "right_dex1_base_link"
+                ][:3, :3]
+            )
+            for q in S[close:, :14]
+        ]
+        deg = np.degrees([np.arccos(np.clip((R * rot[0].inv()).apply([0, 0, 1])[2], -1, 1)) for R in rot])
+        peak = int(np.argmax(deg))
+        out[r["episode"]] = dict(
+            target_object=r["target_object"],
+            peak_deg=round(float(deg[peak]), 1),
+            s_close_to_peak=round(peak / 30, 2),
+            s_over_80_deg=round(float((deg > 80).sum()) / 30, 2),
+            onset_seen_deg=ONSET_SEEN.get(r["episode"]),
+        )
+    peaks = [v["peak_deg"] for v in out.values()]
+    body = dict(
+        note="tall-cup tilt from FK of the recorded joints; onset_seen_deg: the tilt at which beans first reach the "
+        "target cup in the left wrist video (by eye, grey-cup episodes)",
+        peak_deg_median=round(float(np.median(peaks)), 1),
+        peak_deg_p10_p90=np.percentile(peaks, [10, 90]).round(1).tolist(),
+        episodes=out,
+    )
+    (TASK_DIR / "real_pour.json").write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"{len(out)} episodes: peak tilt median {body['peak_deg_median']}, p10/p90 {body['peak_deg_p10_p90']}")
+
+
 if __name__ == "__main__":
-    {"extract": extract, "rows": rows}[sys.argv[1]](*sys.argv[2:])
+    {"extract": extract, "rows": rows, "tilt": tilt}[sys.argv[1]](*sys.argv[2:])
