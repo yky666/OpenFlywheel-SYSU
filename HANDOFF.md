@@ -37,6 +37,16 @@
 
 ## 最近任务
 
+### RSI 第 3 轮：审计、发布、M_3 训练链（2026-11-01，发布 subagent，分支 `chongzheng/rsi-release`）
+
+- 审计 G3（代裁判做）：`5090-2:/data/robodojo-runs/rsi-openwam-x5-r6/referee/code` 更新到 `7c8f751`（只覆盖 `scripts/ rsi/ task/ env_cfg/`，`REVISION` 已改）；5090-4 上 28 批的质检 json 拷到 `referee/rounds/r3/sidecars/`，`submission_audit.json` 指向它们；参照目录列在 `referee/rounds/r3/ref_dirs.txt`（官方 0/1/2、`exam/rounds/r1..r4` 下所有布局目录含 r1 topup、r2 candidates、`referee/sealed/layouts`，共 11045 个参照布局），`rsi_audit.py --whole-layout --official <官方 0 1 2>`。结论：通过，28 批无拒，提交 1645 条中超长剔除 197 条（叠块 149、排数字 48），收 1448 条（叠块 439、排数字 510、叠碗 499），无整布局复用，探索占比 0.394。`audit.json` 在 5090-2 和 5090-3 的 `referee/rounds/r3/`（md5 一致）。
+- 发布（`5090-4:/data/robodojo-runs/rsi-release-20261031`，代码 `7c8f751`，转换器 fork `d0d316c`，32 分片）：round03 1448 条 691042 帧 55 GB；round03_rejected 900 条 486516 帧 40 GB（验收失败 703 + 超长 197，另 233 次没有录像的尝试只记名）。两个都逐条核对通过（视频帧数 = 行数 = HDF5 长度、状态动作逐位一致、5 个位置抽查帧平均像素差 ≤ 3.66）；读取器对照 round03 全部 1448 条无问题（EEF20 最大差 2.2e-6，PSNR 44.0 dB）。为腾空间删了 5090-4 上第 1 轮两个数据集的副本（5090-2 原件、OSS、ModelScope 都在）。
+- ModelScope：`ChongZheng/rsi_openwam_x5_r6_round03`、`..._round03_rejected` 还不存在（token 不能建仓），**没上传**；建好后在 5090-4 发布目录跑 `ms-venv/bin/python scripts/datagen/rsi_release.py --run /data/robodojo-runs/rsi-openwam-x5-r6 --round 3 --host 5090-4 upload`，再 `registry`，两条 registry 现在是 `incomplete`。
+- OSS：`/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/round03`（345 个文件 sha256 全对）；`round03_rejected`（267 个文件 sha256 全对，12:31，由训练链的后台分支拷）。
+- 训练链 `dsw-1:/mnt/workspace/rsi-train/chain_r3.sh`（setsid nohup，日志 `logs/chain_r3.log`、`logs/round3.log`）：等 round03 在 5090-4 核对通过 → `rsi_oss_copy.sh` 拷 OSS 并核对 → `round_dlc.sh 3`（DLC 作业 `dlc1c55xjfuzpc92`，4 节点，3000 步，从 M_2 接着训，11:14 开始跑）→ finalize → push 到 5090-3 → 5090-3 起 tmux `eval-m3`（`eval_model_mh.sh 3 ../rounds/r4/manifest_referee.json` 后接 `close_round.sh 3`）。挑选报告：r01 叠块 / 排数字、r02 倒水整组剔除，超长剔除，3 倍上限下三个任务的生成数据全部来自第 3 轮（叠块 228 条、排数字 254 条、叠碗 359 条），生成帧占比都是 0.75，整体 `mix_official` 0.8272。
+- HDF5：第 3 轮的 HDF5 留在 5090-4（`data/rounds/r3/episodes`、`rejected`），等 ModelScope 上传核对后再删（v0.10）。
+- 公网入口这次单连接约 1–5 MB/s、多路合计最高约 60 MB/s，拷 55 GB 用了约 55 分钟，最后几个大文件只剩一两路在跑。
+
 ### 训练数据挑选和超长回合审计（2026-11-01，协议 v0.12，`chongzheng/rsi-datafilter` 已合进本分支）
 
 - 裁判诊断：M_2 倒水 0 分（之前 30–40）是第 2 轮 416 条倒水演示教了错误倒法、占倒水训练样本 84%；第 1 轮叠块、排数字的演示大多超过考试步数上限（550、1050），这两个任务 93–95% 的样本是生成数据。
