@@ -98,7 +98,7 @@ SCENE_CFG_DIR = ROOT / "env_cfg" / "scene"  # the benchmark's own scenes, shown 
 BENCH_SCENES_DIR = ROOT / "real2sim" / "benchmark_scenes"  # <name>/preview/render/: their card renders
 BENCH_SCENE_NAMES = {"default": "RoboDojo 默认桌面", "conveyor": "RoboDojo 传送带"}
 TASKS_DIR = ROOT / "real2sim" / "tasks"  # <task>/registration.json: a task registered on the platform
-TASK_ID = re.compile(r"[A-Za-z]\w*")  # task module name; new G1-D tasks are g1d_<name>
+TASK_ID = re.compile(r"[A-Za-z]\w*")  # task module name
 EMBODIMENTS_DIR = ROOT / "real2sim" / "embodiments"  # <id>/registration.json and reference/ photos of a robot body
 EMBODIMENT_ID = re.compile(r"[a-z][a-z0-9_]*")  # robot_name, e.g. g1d, g1d_mobile, x5
 EVALS_DIR = ROOT / "real2sim" / "evals"  # <id>/request.json from the platform, <id>/result.json from the coding agent
@@ -1023,7 +1023,6 @@ def write_task_registration(doc, names=None):
         "owner": doc.get("owner") and {"username": doc["owner"], "name": (names or {}).get(doc["owner"], doc["owner"])},
         "objects": r.get("roles"),  # [{label, candidates, holdout, count}]; holdout = only in object-axis L3 layouts
         "object_hints": r.get("objects"),  # objects the user picked without roles; the coding agent assigns them
-        "real_dataset": r.get("real_dataset"),  # {path, episodes}: where the agent cuts example clips from
         # {count, candidates, holdout, clutter_library, clutter_categories: [] = the whole Clutter library}
         "distractors": r.get("distractors"),
         "scenes": scenes,

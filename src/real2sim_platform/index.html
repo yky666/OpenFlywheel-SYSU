@@ -3684,7 +3684,7 @@ let NEW_VIDEOS = [];
 const videoDrop = () => `<label class="drop" ondragover="event.preventDefault(); this.classList.add('over')" ondragleave="this.classList.remove('over')"
     ondrop="event.preventDefault(); this.classList.remove('over'); addVideos(event.dataTransfer.files)">
     <span class="drop-ic">${ic('video')}</span><b>拖入真机数采的示例视频，或点击选择</b><small>一两条完整、成功的回合就够，头部相机或第三人称都行 · mp4 / mov / webm / mkv · 单个 ≤ 2 GB</small>
-    <input type="file" accept="video/*,.mkv" multiple onchange="addVideos(this.files); this.value = ''" aria-label="选择示例视频"></label>`;
+    <input id="nt-video-drop" type="file" accept="video/*,.mkv" multiple onchange="addVideos(this.files); this.value = ''" aria-label="选择示例视频"></label>`;
 function addVideos(files) {
   for (const f of files) {
     if (!VIDEO_EXT.includes(meshExt(f.name))) { toast(`${f.name}：不是支持的视频格式（mp4 / mov / webm / mkv）`, true); continue; }
@@ -3734,19 +3734,16 @@ function drawerNewTask() {
   return {
     title: '登记任务', sub: '传示例视频、起个名字即可提交；其余由 coding agent 看视频起草，你确认后锁定',
     body: `${wzNav(TASK_WIZ)}
-    ${pane(0, `${group('真机示例 <span class="opt">推荐</span>', `${videoDrop()}<div id="nt-videos" class="vid-list"></div>
-      <div class="wz-grid" style="margin-top:12px">
-      ${fld('nt-dataset', '或者：真机数据集', '<input id="nt-dataset" class="mono" placeholder="/mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380 或 ModelScope 名" autocomplete="off">', {hint: '不想自己截视频就填数据集，coding agent 从里面截'})}
-      ${fld('nt-episodes', '参考回合', '<input id="nt-episodes" placeholder="0, 184（可选）" autocomplete="off">', {hint: '和这个任务一样的、成功的回合号'})}</div>`)}
+    ${pane(0, `${group('真机示例视频<em aria-hidden="true">*</em>', `${videoDrop()}<div id="nt-videos" class="vid-list"></div>`)}
     ${group('名称', `<input id="nt-mode" type="hidden" value="new">
       <div class="segctl" role="group" aria-label="新任务还是代码里已有的任务" style="margin-bottom:12px">${mode.map(([k, label]) => `<button type="button" data-mode="${k}" aria-pressed="${k === 'new'}" onclick="setTaskMode('${k}')">${label}</button>`).join('')}</div>
       <div class="wz-grid">
       ${fld('nt-name', '中文名称', '<input id="nt-name" placeholder="量杯对倒红豆" autocomplete="off">', {req: true})}
       <div id="nt-slug-fld" class="fld"><label for="nt-slug">任务 ID<em aria-hidden="true">*</em></label>
-        <div class="unit pre"><input id="nt-slug" class="mono" placeholder="pour_beans" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="showTaskId()"><span>g1d_</span></div>
-        <small id="nt-id">英文小写、数字、下划线</small></div>
+        <input id="nt-slug" class="mono" placeholder="pour_beans_half_cup" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="showTaskId()">
+        <small id="nt-id">小写字母开头，只含小写字母、数字、下划线</small></div>
       <div id="nt-existing-fld" class="fld" hidden><label for="nt-existing">代码里的任务</label>
-        <select id="nt-existing" onchange="taskModeChanged()">${opts({'': existing.length ? '选择任务' : '没有还没登记的 G1-D 任务', ...Object.fromEntries(existing.map((t) => [t, t]))}, '')}</select>
+        <select id="nt-existing" onchange="taskModeChanged()">${opts({'': existing.length ? '选择任务' : '没有还没登记的任务', ...Object.fromEntries(existing.map((t) => [t, t]))}, '')}</select>
         <small>task/RoboDojo 里有实现、平台上还没登记的</small></div></div>`)}
     ${group('一句话说明 <span class="opt">可选</span>', '<textarea id="nt-definition" rows="2" placeholder="如：左手拿起高量杯，把红豆全倒进右边的矮量杯。留空就由 coding agent 看视频总结"></textarea>')}
     <details class="wz-more"><summary>更多（可选）：成功判据、用到的物体、指令、负责人</summary>
@@ -3770,7 +3767,6 @@ function renderTaskSummary() {  // the confirm step
     : '提交后把任务详情顶部的「起草定义」交给 coding agent：它看视频写出任务定义、成功判据和物体角色，你核对后点「确认定义并锁定」。'}</div></div>
     <section class="wz-group wz-sum"><div class="sec-h"><span>登记内容</span><button class="btn btn-ghost" type="button" onclick="wizGo(0)">${ic('edit')}修改</button></div><dl class="kv">
       <dt>示例视频</dt><dd>${NEW_VIDEOS.length ? NEW_VIDEOS.map((f) => `${esc(f.name)}（${fileSize(f.size)}）`).join('<br>') : '<span class="muted">没有</span>'}</dd>
-      ${v('#nt-dataset') ? `<dt>真机数据集</dt><dd class="mono small">${esc(v('#nt-dataset'))}${v('#nt-episodes') ? `，回合 ${esc(v('#nt-episodes'))}` : ''}</dd>` : ''}
       ${row2('名称', v('#nt-name'))}<dt>任务 ID</dt><dd class="mono">${esc(taskId())}</dd>
       <dt>说明</dt><dd>${esc(v('#nt-definition')) || '<span class="muted">由 coding agent 看视频总结</span>'}</dd>
       ${row2('成功判据', v('#nt-success'))}${objs.length ? `<dt>用到的物体</dt><dd>${objs.slice(0, 6).map((o) => esc(objLabel(o))).join('、')}${objs.length > 6 ? ` 等 ${objs.length} 件` : ''}</dd>` : ''}
@@ -3787,10 +3783,10 @@ async function openNewTask(btn) {
   wizGo(0);
   WZ.baseline = formState();  // what the wizard filled in itself, so an untouched form keeps no draft
 }
-const taskId = () => ($('#nt-mode').value === 'existing' ? $('#nt-existing').value : `g1d_${$('#nt-slug').value.trim()}`);
+const taskId = () => ($('#nt-mode').value === 'existing' ? $('#nt-existing').value : $('#nt-slug').value.trim());
 function showTaskId() {  // the id check under the id field, live
   const el = $('#nt-id'), slug = $('#nt-slug').value.trim(), [e] = taskIdError();
-  el.textContent = !slug ? '英文小写、数字、下划线' : e || `任务 ID：${taskId()}`;
+  el.textContent = !slug ? '小写字母开头，只含小写字母、数字、下划线' : e || `任务 ID：${taskId()}`;
   el.className = slug && e ? 'txt-bad' : '';
 }
 function setTaskMode(mode) {
@@ -3816,7 +3812,7 @@ function taskModeChanged() {
 function taskIdError() {  // [message, field] when the task id is unusable, or ['']
   const existing = $('#nt-mode').value === 'existing';
   if (existing) return $('#nt-existing').value ? [''] : ['选择代码里的任务', '#nt-existing'];
-  if (!/^[a-z0-9_]+$/.test($('#nt-slug').value.trim())) return ['任务 ID 只能含小写字母、数字和下划线', '#nt-slug'];
+  if (!/^[a-z][a-z0-9_]*$/.test($('#nt-slug').value.trim())) return ['任务 ID 以小写字母开头，只含小写字母、数字和下划线', '#nt-slug'];
   const t = S.task.find((x) => x.id === taskId());
   if (!t) return [''];
   return [t.registered || t.auto.registered ? `${taskId()} 已经登记过，在任务定义列表里打开它` : `代码里已有 ${taskId()}；选「代码里已有」补登记`, '#nt-slug'];
@@ -3826,7 +3822,7 @@ function taskWizError() {  // [message, field selector] blocking the current ste
     if (!$('#nt-name').value.trim()) return ['填写中文名称', '#nt-name'];
     const id = taskIdError();
     if (id[0]) return id;
-    if (!NEW_VIDEOS.length && !$('#nt-dataset').value.trim() && !$('#nt-definition').value.trim()) return ['传示例视频、填真机数据集，或写一句话说明', '#nt-definition'];
+    if ($('#nt-mode').value === 'new' && !NEW_VIDEOS.length) return ['上传真机示例视频', '#nt-video-drop'];
     const n = Number($('#nt-inst-n').value);
     if (!Number.isInteger(n) || n < 1 || n > 50) return ['指令条数为 1–50 的整数（在「更多」里）', '#nt-inst-n'];
     if (!$$('[data-lang]:checked').length) return ['至少选一种指令语言（在「更多」里）', '[data-lang]'];
@@ -3841,7 +3837,6 @@ async function createTask(btn) {
     instructions: {count: ntNum($('#nt-inst-n').value), languages: [...$$('[data-lang]:checked')].map((c) => c.dataset.lang)},
     hand: value('#nt-hand'), objects: NT.roles[0].candidates, notes: value('#nt-notes'),
   };
-  if (value('#nt-dataset')) reg.real_dataset = {path: value('#nt-dataset'), episodes: (value('#nt-episodes').match(/\d+/g) || []).map(Number)};
   btn.disabled = true;
   btn.lastChild.textContent = '提交中…';
   try {
@@ -3861,11 +3856,10 @@ async function createTask(btn) {
 function draftBrief(d) {  // before the definition is locked: the coding agent drafts it from the videos
   const r = d.reg || {}, dir = `real2sim/tasks/${d.id}`, fact = (k, v) => (v ? `- ${k}：${v}` : null);
   return [
-    `为 G1-D 任务 ${d.id}（${r.name}）起草任务定义：看真机数采的示例视频，写出定义、成功判据和物体角色，交给用户确认。按仓库 CLAUDE.md 和 scripts/datagen/SKILL.md 做；先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
+    `为任务 ${d.id}（${r.name}）起草任务定义：看真机数采的示例视频，写出定义、成功判据和物体角色，交给用户确认。按仓库 CLAUDE.md 和 scripts/datagen/SKILL.md 做；先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
     '',
     `输入（在平台所在机器的 ${INFO.data_root || INFO.root}/ 下，只读，先同步到本机）：`,
     `- ${dir}/videos/：示例视频 ${(d.auto.videos || []).length} 条（不入库）`,
-    r.real_dataset ? `- 真机数据集 ${r.real_dataset.path}${r.real_dataset.episodes?.length ? `，参考回合 ${r.real_dataset.episodes.join('、')}` : ''}：从里面截头部相机的示例片段（转 H.264），用 POST /api/task-video 传到这个任务，再看` : null,
     `- ${dir}/registration.json：用户填的内容`,
     fact('名称', r.name), fact('用户的说明', r.definition), fact('用户写的成功判据', r.success), fact('用户指的物体', (r.objects || []).join('、')),
     fact('用手', HANDS[r.hand || ''] === '未定' ? '' : HANDS[r.hand]), fact('备注', r.notes), d.auto.module ? `- 代码里已有实现：${d.auto.module}、${d.auto.config}，定义要和它一致` : null,
@@ -3887,8 +3881,8 @@ function taskBrief(d) {  // the task for a coding agent that implements this reg
   const grades = gradesOf(r).map(([g, name]) => `  - ${g} ${name}（${r.grades?.[g] ?? '—'} 个布局）：${gradeMix(r, Number(g[1]))}`);
   return [
     r.existing
-      ? `为已有的 G1-D 任务 ${d.id}（${r.name}）按平台登记的定义对齐任务配置、成功判据和语言指令，按仓库 CLAUDE.md 的任务约定和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`
-      : `为 RoboDojo 实现一个新的 G1-D 任务 ${d.id}（${r.name}），按仓库 CLAUDE.md 的任务约定（任务文件结构、YAML 配置、PR 检查表）和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
+      ? `为已有的任务 ${d.id}（${r.name}）按平台登记的定义对齐任务配置、成功判据和语言指令，按仓库 CLAUDE.md 的任务约定和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`
+      : `为 RoboDojo 实现一个新任务 ${d.id}（${r.name}；用哪个本体按示例视频定），按仓库 CLAUDE.md 的任务约定（任务文件结构、YAML 配置、PR 检查表）和 scripts/datagen/SKILL.md 做。先 git fetch，从最新的 origin/main 开独立 worktree 和短分支。`,
     '',
     `输入：${dir}/registration.json（平台登记信息），在平台所在机器的 ${INFO.data_root || INFO.root}/${dir}/（只读），本机没有就先同步过来。`,
     '',
