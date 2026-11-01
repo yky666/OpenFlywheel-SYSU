@@ -1,0 +1,57 @@
+# 平台拆分：阿里云网关 + 仿真后端 + 数据集后端
+
+BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场景、物体、任务、回合、评测、GPU）在 `5090-2`，数据集的盘点和 OSS 扫描在 `dsw-1`。
+拆分后网页和账号放在阿里云，两个板块各自一个后端，各走一条反向隧道：
+
+```
+浏览器 ──HTTP──> Aliyun:10081  gateway.py   页面、登录、账号、API key；按路径转发，每个请求带签名身份
+                     ├─ 127.0.0.1:18765 ──隧道──> 5090-2  server.py --gateway-secret   仿真平台（含 /file、/api/sim/status）
+                     └─ 127.0.0.1:18766 ──隧道──> dsw-1   data_service.py               数据集（/api/datasets/*、kind=dataset）
+```
+
+- **隔离**：两个后端只监听本机 `127.0.0.1`，隧道在阿里云一端也只绑 `127.0.0.1`，公网只看得到网关。后端只认网关用各自密钥签的身份（`core.sign_identity`，HMAC-SHA256，含方法、路径和时间戳，5 分钟内有效），浏览器的 cookie 和 API key 不出阿里云；拿到一个后端的密钥也冒充不了另一个。一个后端挂了只影响它的板块：页面顶部提示，另一个板块照常（`GET /api/backends` 查两个后端）。
+- **数据就地读**：数据集后端直接读 `dsw-1` 上的盘点文件和 `_stats/<数据集>/summary.json`（最多每分钟一次，OSS 并发限制见 HANDOFF），不再经 `5090-2` 中转发布；数据集管理员的修改存在 `dsw-1` 自己的库里。
+- **单机照旧**：不带 `--gateway-secret` 时 `server.py` 仍是完整平台（账号、API key、数据集都在一台机器上），现在线上就是这种。
+
+## API key
+
+每个账号在页面右上角「密码与 API key」里建 key，给脚本和 coding agent 用：请求头 `Authorization: Bearer r2s_<id>_<secret>`，接口和网页相同。
+
+| | 只读 key | 读写 key |
+| :-- | :-- | :-- |
+| 查看（GET） | 可以 | 可以 |
+| 新建记录、上传照片 / 视频到新记录 | 不行 | 可以 |
+| 修改已有记录 | 不行 | 本账号的记录（`_creator` 是本账号，或是记录上的 `owner` / `submitter` / `assignee`）；该板块管理员的 key 可改本板块全部记录 |
+| 删除 | 不行 | 不行 |
+| 登录、改密码、管理账号和 key | 不行 | 不行 |
+
+- key 跟随账号的**当前**权限，再按上表收窄：访客的读写 key 仍然不能改仿真平台，非数据集管理员的 key 改不了数据集。账号被删、key 被撤销或过期（默认 90 天，最长 365 天）立即失效。
+- 库里只存 key 的 SHA-256，明文只在创建时显示一次。每个账号最多 20 个；系统管理员能看到并撤销所有人的 key。
+- 网页登录的人不受「只改本账号的记录」限制，规则和以前一样。`_creator` 从这次起写入新建的记录，旧记录没有，只能靠 `owner` / `submitter` / `assignee` 或板块管理员。
+- **公网入口还是明文 HTTP**，key 和密码一样会被链路上的人看到。要给外部脚本长期用，先给网关加 HTTPS（域名 + 证书，或前面放 Caddy / nginx）。
+
+## 部署
+
+代码只部署本目录（标准库，不依赖仓库其他部分）。仿真后端仍用 `ops.sh`（`r2s deploy`）；网关和数据集后端用 `split.sh`，在本机运行。
+
+一次性准备：
+
+1. `split.sh install-gateway`：阿里云装 `python3.11`（系统自带 3.6 跑不了），建 `/opt/r2s-gateway/{releases,state}`、两份密钥、systemd `r2s-gateway`（内存上限 300 MB；这台只有 2 核 1.8 GB，上面还有别的服务）。
+2. `split.sh install-data`：`dsw-1` 上建 `/root/r2s-data`（代码、密钥，容器层）和 `/mnt/workspace/r2s-data/state`（库、盘点、日志，NAS），生成隧道密钥并起服务和隧道两个循环（`run.sh`，`setsid nohup`；DSW 实例重建后要重跑）。按它打印的那行把公钥加到阿里云 `authorized_keys`（只许监听 `127.0.0.1:18766`）。
+3. 把 `5090-2` 上现行的盘点文件拷到 `dsw-1` 的 `state/dataset_inventory.json`，再 `data_service.py --db … --import-from <5090-2 的 platform.sqlite3 副本>` 导入数据集修改。
+4. `split.sh data <sha>`、`split.sh gateway <sha>`；网关先 `--import-accounts <platform.sqlite3 副本>`，账号、密码和未过期的会话都带过去（公网地址不变，已登录的人不用重新登录）。
+
+切换（几十秒中断）：
+
+1. `5090-2`：`platform.env` 加 `R2S_GATEWAY_SECRET=/data/r2s-platform/gateway.secret`（内容同阿里云 `sim.secret`，600）；`tunnel.env` 的 `R2S_TUNNEL_LISTEN` 改成 `127.0.0.1:18765`，阿里云 `authorized_keys` 里这把隧道密钥的 `permitlisten` 同步改（改前备份）。
+2. `r2s deploy <sha>`（已合并的提交）并 `systemctl restart r2s-platform-tunnel`：隧道让出公网 10081。
+3. `systemctl start r2s-gateway`：网关接管 10081。`split.sh status` 看两条隧道和服务；浏览器登录，两个板块都能打开，`/api/backends` 两个都 `ok`。
+
+回滚：停 `r2s-gateway`，`5090-2` 删掉 `R2S_GATEWAY_SECRET`、隧道改回 `0.0.0.0:10081`，重启 `r2s-platform` 和隧道。`5090-2` 的账号表一直没动过，可以直接登录；拆分期间在网关上新建的账号、改的密码、建的 key，以及 `dsw-1` 上的数据集修改不会自动带回来。
+
+## 约束
+
+- 网关和数据集后端要 Python ≥ 3.10（`dsw-1` 是 3.12）。
+- 账号的显示名每 5 分钟、以及每次账号变动时由网关推给仿真后端（`PUT /api/_members`，只认网关自身的签名），用于登记文件里的署名；`5090-2` 原有的 `users` 表不被覆盖。
+- `r2s scan` 在拆分后用签名身份调用（`platform.env` 里有 `R2S_GATEWAY_SECRET` 就走这条）。
+- 图片和视频仍从 `5090-2` 经隧道传到阿里云再到浏览器：拆分带来的是隔离和可用性，不是带宽；公网带宽受限于阿里云出口。
