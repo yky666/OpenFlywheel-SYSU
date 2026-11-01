@@ -123,6 +123,10 @@ HALF_DRY_RATE = np.deg2rad(1.0)  # per action
 # stays under the tall cup's sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm
 # also keeps the tall cup in reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk threw out 10-22%
 HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.035}
+# HALF_LIFT is the grey cup's; a taller target cup is lifted less, so that its rim and the tall cup's path stay where
+# they were probed. Full, the tall cup throws beans when it nears its reach (the 10 cm blue cup at 0.12 m: 9/22 L0
+# episodes failed against 3/12 grey, 2026-11-01)
+HALF_RIM_TOP = 0.089 + HALF_LIFT  # m, the target rim above the desk in mid-air
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
@@ -392,13 +396,25 @@ def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET,
         yield steer(0.0)
 
 
-def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, rim_down=None, dry_rate=C2C_DRY_RATE):
+def cup_to_cup_actions(
+    env,
+    pour_share=None,
+    place=False,
+    meet=None,
+    lift=None,
+    rim_down=None,
+    dry_rate=C2C_DRY_RATE,
+    carry_speed=CUP_SPEED,
+    arrive_above=0.0,
+):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
     gone over; back upright. With `place`, both cups then go back down where they stood and the hands open and back
     off. `meet` (x to the target's side, y ahead; m) puts the target cup's mid-air axis relative to the robot base
     instead of at the world C2C_MEET point; `lift` (m) replaces the target kind's C2C_LIFT; `rim_down` overrides
-    C2C_RIM_DOWN entries; `dry_rate` (rad per action) is the first roll's rate, up to C2C_DRY."""
+    C2C_RIM_DOWN entries; `dry_rate` (rad per action) is the first roll's rate, up to C2C_DRY; `carry_speed` (m per
+    action) the cups' carry speed; `arrive_above` (m): the source cup comes in this far above its pour start and then
+    goes straight down to it."""
     pour_share = C2C_POUR if pour_share is None else pour_share
     rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
     lm = env.scene_manager.layout_manager
@@ -455,7 +471,7 @@ def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, 
         return lip + rot.apply(grasp_c - lip_c), tilt * hand_rot, lip
 
     def carry(a, b):
-        return max(int(np.ceil(np.linalg.norm(b - a) / CUP_SPEED)), 12)
+        return max(int(np.ceil(np.linalg.norm(b - a) / carry_speed)), 12)
 
     s_start = pour(0.0, t_air[:2], t_rim + lift)[0]
     keys = []
@@ -465,7 +481,8 @@ def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, 
         # the source first rises to its pour height over its own place, then moves across: its bottom is then above
         # the target's rim (pour() keeps BODY_CLEAR), where a straight carry brushed the target cup in ~40% of the
         # ShenZhen episodes (2026-10-21)
-        high = np.r_[raised[:2], max(raised[2], air[2])] if grip is s_grip else raised
+        over = air + [0, 0, arrive_above if grip is s_grip else 0.0]
+        high = np.r_[raised[:2], max(raised[2], over[2])] if grip is s_grip else raised
         keys.append(
             [
                 (approach + [0, 0, HOVER], hand, opening, 54),
@@ -474,7 +491,8 @@ def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, 
                 (grip, hand, 0, 15),  # close
                 (raised, hand, 0, carry(grip, raised)),  # straight up first
                 (high, hand, 0, carry(raised, high)),
-                (air, hand, 0, carry(high, air)),
+                (over, hand, 0, carry(high, over)),
+                *([(air, hand, 0, carry(over, air))] if arrive_above else []),
             ]
         )
 
@@ -595,12 +613,13 @@ def half_cup_actions(env):
     lm = env.scene_manager.layout_manager
     beans = len(lm.get_scene_object(0, lm.get_instance_name(0, "beans")).get_particle_positions()[0])
     cavity = lm.get_scene_object(0, lm.get_instance_name(0, "target_cup")).instance_config["cavity"]
+    lift = HALF_RIM_TOP - cavity["height"]
     return cup_to_cup_actions(
         env,
         pour_share=HALF_FILL * round_cup_shape.capacity(cavity) / beans,
         place=True,
         meet=HALF_MEET,
-        lift=HALF_LIFT,
+        lift=lift,
         rim_down=HALF_RIM_DOWN,
         dry_rate=HALF_DRY_RATE,
     )

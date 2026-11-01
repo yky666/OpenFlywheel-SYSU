@@ -32,16 +32,17 @@ class G1dPourBeansHalfCupCommon(G1dPourBeansCupToCupCommon):
         )
 
     def run_reward(self):
-        # both cups back on the desk, upright, both hands open
-        self.reward_manager.trigger_check(
+        # all at once: about half a cup poured, both cups back on the desk upright, both hands open. Not trigger_check:
+        # in its "level" mode the conditions are not looked at, so a fill reached mid-pour, cups still held up, passed
+        self.reward_manager.check(
             [
+                self.pour_check(),
                 self.reward_manager.is_all_gripper_open(),
                 self.reward_manager.is_axis_up(label="source_cup", axis=[0, 0, 1], threshold=15),
                 self.reward_manager.is_axis_up(label="target_cup", axis=[0, 0, 1], threshold=15),
                 self.reward_manager.is_not_lift(label="source_cup", z_threshold=0.01),
                 self.reward_manager.is_not_lift(label="target_cup", z_threshold=0.01),
-            ],
-            [self.pour_check()],
+            ]
         )
 
     def gen_instruction(self, env_idx):
