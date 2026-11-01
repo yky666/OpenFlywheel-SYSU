@@ -119,7 +119,8 @@ def scorecard(j, rnd, model, min_publish=MIN_N):
         "round": rnd,
         "model": model,
         "subjects": [
-            {"axis": r["axis"], "level": int(r["level"][1]), "n": r["n"], "score": band(r["score"], 5),
+            {"axis": r["axis"], "level": r["level"] if "+" in r["axis"] else int(r["level"][1]), "n": r["n"],
+             "score": band(r["score"], 5),
              "retention": band(r["rho"], 0.1)}
             for r in j["subjects"] if r["n"] >= min_publish
         ],

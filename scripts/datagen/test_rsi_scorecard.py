@@ -55,3 +55,16 @@ def test_retention_levels_and_banding(tmp_path):
     assert {c["task"] for c in card["capability"]} == {"b", "p"}
     assert rsi_scorecard.scorecard(j, 1, "m", min_publish=31)["subjects"] == []
     assert rsi_scorecard.judge(eps, levels) == j  # deterministic
+
+
+def test_combo_subject_keeps_level_and_moves_nothing(tmp_path):
+    layouts = [_lay("a", 5100, i, None, "L0") for i in range(4)]
+    layouts += [_lay("a", 5470, i, "camera+surfaces", "L3+L1") for i in range(30)]
+    _result(tmp_path, "ex", "a", 5100, [0.8] * 4)
+    _result(tmp_path, "ex", "a", 5470, [0.8] * 30)
+    eps, _ = rsi_scorecard.episodes(layouts, tmp_path, ["ex"])
+    levels = {"levels": {"place": {"camera": "L2", "surfaces": "L1"}}}
+    j = rsi_scorecard.judge(eps, levels)
+    assert j["moves"] == {} and j["levels"] == levels["levels"]
+    (sub,) = rsi_scorecard.scorecard(j, 4, "m")["subjects"]
+    assert (sub["axis"], sub["level"], sub["n"]) == ("camera+surfaces", "L3+L1", 30)
