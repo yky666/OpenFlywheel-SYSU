@@ -1,0 +1,21 @@
+{
+  "evaluated_at": "2026-11-01 13:30",
+  "summary": "脚本专家在倒半杯 L0 v2（满杯新豆子）上 22/34（64.7%）。倒的过程本身只多洒 1–2%；失败几乎都是倒之前高杯被碰到或手追上会合点时甩出 2–27% 的豆子（专家搬满杯不够稳），同样设置另一轮也是 22/34、失败的布局不同。",
+  "runs": [
+    {
+      "task": "g1d_pour_beans_half_cup",
+      "env_cfg": "g1d_lab_beans_eps380",
+      "seed": 951,
+      "level": "L0",
+      "layouts": 34,
+      "repeats": 1,
+      "episodes": 34,
+      "success_rate": 0.647,
+      "ci95": [0.479, 0.785],
+      "expert_success_rate": 0.647,
+      "eval_time": 34,
+      "result_dir": "5090-4:/data/robodojo-runs/pour-half-20261101/eval_result/RoboDojo/g1d_pour_beans_half_cup/scripted_demo/g1d_lab/951_scripted/2026-11-01_13-04-*"
+    }
+  ],
+  "issues": "失败布局 4、5、11、14、15、17、22、23、24、27、28、31；上一轮（11:52，同代码除了已撤回的蓝杯抬高改动）失败 2、4、5、13、22、24、27–31、33。95% 区间是 Wilson 区间。"
+}
