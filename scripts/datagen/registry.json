@@ -2,6 +2,30 @@
   "about": "Every generated dataset: what it is, how it was made, where it lives. One entry per release or abandoned batch; status released | superseded | incomplete. Update it in the same commit as the HANDOFF entry. location.host is an SSH alias from the maintainers' ~/.ssh/config.",
   "datasets": [
     {
+      "name": "g1d_office_build_block_pattern_100",
+      "status": "incomplete",
+      "created": "2026-11-01",
+      "task": "g1d_build_block_pattern",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 126371,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one fixed instruction in every episode, \"Use the blocks to build the shape on the card.\" (DescManager seeds each env alike, so np.random.choice picks the same of the task's 6 templates)",
+      "acceptance": "pattern_built_v1 (each block at its pattern place relative to the anchor block: 10 mm horizontally, 6 mm in height, tilt 6 deg, yaw 10 deg; both grippers open >= 0.8; for the last 30 frames), stricter than the task check (15 mm, 10 mm, 10 deg, 15 deg); 103 of 106 attempts (3 gates with a piece tipped over, one off the table); exported: house 35, gate 31, bridge 34; final error 0.3-2.3 mm, yaw 0.2-6.2 deg",
+      "assets": "Blocks library: wood_block_* 00000 (natural wood, from the product photo, not measured), block_pattern_card/00000-00002; in the shared library on 5090-2, copied into the run dir's Assets on 5090-4",
+      "code": "1afa53c (scripted_demo.block_pattern_actions through Limiter; plugin scripts/datagen/plugins/g1d_build_block_pattern.py)",
+      "layouts": "150 candidates in g1d/600 from scripts/g1d/prepare_block_pattern_layouts.py --train (layout i shows pattern i mod 3), sharded into seeds 611-613, split=train; eval layouts are g1d/0-2 (build_asset.py) and the benchmark block_pattern@v1 g1d/900",
+      "location": {
+        "host": "5090-4",
+        "run": "/data/robodojo-runs/block-pattern-r1-20261101-102406",
+        "path": "output/datagen/r1/lerobot/g1d_office_build_block_pattern_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 126371; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of 6 episodes (seed 611 layouts 0/1/2, seed 613 layouts 3/4/5): all reaccepted and task success, arm state within 5.4e-5 rad, gripper within 1.7e-3",
+      "notes": "Collection round g1d_build_block_pattern-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-4 (GPU 0, 3 shards x 10 envs, 10:34-13:59) because 5090-2 had no free GPU."
+    },
+    {
       "name": "g1d_lab_pour_half_cup_red_beans_eps380_100",
       "status": "incomplete",
       "created": "2026-11-01",

@@ -658,6 +658,23 @@ GRASP_YAW = 20.0  # deg: a block's grip yaw (its local Y, mod its symmetry) this
 SIDE_X = 0.005  # m: a piece whose target is further off the midline is bound to that side
 
 
+def table_entry(assets, top, cat, idx, label, xy, yaw):
+    """A labelled rigid object standing on the tabletop (z `top`) at `xy`, turned `yaw` deg."""
+    meta = object_meta(assets, f"Rigid/{cat}/{idx:05d}")
+    return {
+        "category": cat,
+        "category_idx": idx,
+        "label": label,
+        "default_pos": [*map(float, xy), top + meta["physics"]["size"][2] / 2 + 1e-3],
+        "default_ori": _yaw_quat(yaw),
+        "scale": [1.0, 1.0, 1.0],
+        "physics": dict(meta["physics"], type="rigid"),
+        "visual": {},
+        "relative_plane": "Table",
+        "need_check_stable": True,
+    }
+
+
 def block_pattern_layout(assets, room, room_pos, params, rng, index):
     """Pattern `index` (mod the patterns): its card and its blocks scattered as PATTERN_TASKS says."""
     from scripts.objects import block_patterns  # numpy: not at import, the platform (stdlib only) imports this
@@ -667,19 +684,7 @@ def block_pattern_layout(assets, room, room_pos, params, rng, index):
     pattern = block_patterns.PATTERNS[pattern_idx]
 
     def entry(cat, idx, label, xy, yaw):
-        meta = object_meta(assets, f"Rigid/{cat}/{idx:05d}")
-        return {
-            "category": cat,
-            "category_idx": idx,
-            "label": label,
-            "default_pos": [*map(float, xy), top + meta["physics"]["size"][2] / 2 + 1e-3],
-            "default_ori": _yaw_quat(yaw),
-            "scale": [1.0, 1.0, 1.0],
-            "physics": dict(meta["physics"], type="rigid"),
-            "visual": {},
-            "relative_plane": "Table",
-            "need_check_stable": True,
-        }
+        return table_entry(assets, top, cat, idx, label, xy, yaw)
 
     rigid = {"block_pattern_card": [entry("block_pattern_card", pattern_idx, "card", block_patterns.CARD_XY, 0.0)]}
 
@@ -744,17 +749,93 @@ def block_pattern_layout(assets, room, room_pos, params, rng, index):
     return {"Rigid": rigid, "Room": room_entry(room, room_pos, top)}
 
 
-PATTERN_TASKS = {"g1d": {"g1d_build_block_pattern": block_pattern_layout}}
+def block_sort_layout(by):
+    """Layout generator of the sorting task by `by` ("color" / "shape"), block_sorting.py: two classes drawn at random
+    (two paints, or two shapes), one per tray; the left tray (box_0) and the right one (box_1) with the card of their
+    class behind them (card_0, card_1); PER_CLASS blocks of each class (by colour: any sorting shape in that paint;
+    by shape: that shape in any sorting paint) out to both sides, block_sorting.ACROSS of each class or none on the
+    side away from its tray, labels shuffled, each turned so the hand on its side grips it best."""
+
+    def make(assets, room, room_pos, params, rng, index):
+        # numpy: not at import (the platform imports this)
+        from scripts.objects import block_patterns, block_sorting as bs
+
+        top = params["table"]["top_z"]
+        classes = rng.sample(bs.COLORS if by == "color" else bs.SHAPES, 2)
+        rigid = {bs.BOX[0]: [], "block_sort_card": []}
+        for box, key in enumerate(classes):
+            rigid[bs.BOX[0]].append(table_entry(assets, top, bs.BOX[0], bs.BOX[1], f"box_{box}", bs.box_xy(box), 0.0))
+            card = table_entry(
+                assets, top, "block_sort_card", bs.card_index(by, key), f"card_{box}", bs.card_xy(box), 0.0
+            )
+            rigid["block_sort_card"].append(card)
+        # the same number of each class across from its box (ACROSS or none), so each side holds PER_CLASS blocks
+        across = rng.choice([0] + [bs.ACROSS] * 3)
+        blocks = []
+        for box, key in enumerate(classes):
+            for n in range(bs.PER_CLASS):
+                if by == "color":
+                    cat, paint = rng.choice(bs.SHAPES), key
+                else:
+                    cat, paint = key, rng.choice(bs.COLORS)
+                lies = -bs.side(box) if n < across else bs.side(box)  # the side of the midline it lies on
+                blocks.append((lies, cat, bs.PAINTS.index(paint)))
+        rng.shuffle(blocks)
+        for _ in range(1000):
+            placed = []
+            for lies, cat, _ in blocks:
+                w, d, h = block_patterns.SIZES[cat]
+                radius = math.hypot(w, d) / 2
+                for _ in range(200):
+                    xy = (lies * rng.uniform(*bs.SCATTER_X), rng.uniform(*(bs.FLAT_Y if h < 0.02 else bs.SCATTER_Y)))
+                    if all(math.dist(xy, q) >= radius + r + bs.SCATTER_GAP for q, r in placed):
+                        placed.append((xy, radius))
+                        break
+                else:
+                    break
+            if len(placed) == len(blocks):
+                break
+        else:
+            raise RuntimeError(f"no room for the blocks of sort layout {index}")
+        for i, ((lies, cat, paint), (xy, _)) in enumerate(zip(blocks, placed)):
+            period = block_patterns.YAW_PERIOD[cat]
+            if period:  # turned for the hand on its side, which picks it
+                grip = block_patterns.grip_yaw(lies, xy[1])
+                yaw = grip - 90.0 + rng.uniform(-GRASP_YAW, GRASP_YAW) + period * rng.randrange(360 // period)
+            else:
+                yaw = rng.uniform(0.0, 360.0)
+            rigid.setdefault(cat, []).append(table_entry(assets, top, cat, paint, f"block_{i}", xy, yaw))
+        return {"Rigid": rigid, "Room": room_entry(room, room_pos, top)}
+
+    return make
+
+
+# the layout generators above, per env config; build_pattern_layouts writes PATTERN_LAYOUTS of each per seed
+PATTERN_TASKS = {
+    "g1d": {
+        "g1d_build_block_pattern": block_pattern_layout,
+        "g1d_sort_blocks_by_color": block_sort_layout("color"),
+        "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
+    }
+}
+
+
+def write_pattern_layouts(assets, config, task, folder, seed, count):
+    """`count` layouts of PATTERN_TASKS[config][task] into `folder`, layout i drawn from its own RNG keyed by task,
+    seed and i (so no two seeds share a layout)."""
+    _, room, room_pos, _ = SCENES[config]
+    params = json.loads((assets / "Room" / room / "usd" / "build_params.json").read_text())
+    make = PATTERN_TASKS[config][task]
+    folder.mkdir(parents=True, exist_ok=True)
+    for i in range(count):
+        layout = make(assets, room, room_pos, params, random.Random(f"{task}/{seed}/{i}"), i)
+        (folder / f"{task}_{i}.json").write_text(json.dumps(layout, indent=4))
 
 
 def build_pattern_layouts(assets, config, room, room_pos, dst):
-    params = json.loads((assets / "Room" / room / "usd" / "build_params.json").read_text())
-    for task, make in PATTERN_TASKS.get(config, {}).items():
+    for task in PATTERN_TASKS.get(config, {}):
         for seed in PATTERN_SEEDS:
-            (dst / str(seed)).mkdir(parents=True, exist_ok=True)
-            for i in range(PATTERN_LAYOUTS):
-                layout = make(assets, room, room_pos, params, random.Random(f"{task}/{seed}/{i}"), i)
-                (dst / str(seed) / f"{task}_{i}.json").write_text(json.dumps(layout, indent=4))
+            write_pattern_layouts(assets, config, task, dst / str(seed), seed, PATTERN_LAYOUTS)
         print(f"wrote {len(PATTERN_SEEDS) * PATTERN_LAYOUTS} {task} layouts to {dst}")
 
 
