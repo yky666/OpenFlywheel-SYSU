@@ -26,6 +26,7 @@ def main():
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("mode", choices=("check", "upload", "verify"))
+    parser.add_argument("--token-file", type=Path, help="token allowed to create repos (the saved login may not be)")
     args = parser.parse_args()
     from modelscope.hub.api import HubApi, ModelScopeConfig
 
@@ -40,7 +41,8 @@ def main():
         if final["status"] != "validated":
             sys.exit("Run scripts/datagen/audit.py first")
         if not exists:
-            api.create_repo(repo, repo_type="dataset", visibility="private")
+            token = args.token_file.read_text().strip() if args.token_file else None
+            api.create_repo(repo, repo_type="dataset", visibility="private", token=token)
         api.upload_folder(
             repo_id=repo,
             folder_path=str(args.dataset),

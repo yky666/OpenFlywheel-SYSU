@@ -404,11 +404,12 @@ def anonymous_status(repo):
         return exc.code
 
 
-def upload(dataset_dir, name, verify_only=False):
+def upload(dataset_dir, name, verify_only=False, token_file=None):
     """upload.py check, upload, verify (verify_only: check, verify); returns the verify report."""
     report = {}
     for mode in ("check", "verify") if verify_only else ("check", "upload", "verify"):
         cmd = [sys.executable, str(ROOT / "scripts/datagen/upload.py"), "--dataset", str(dataset_dir), "--name", name]
+        cmd += ["--token-file", str(token_file)] if token_file else []
         result = subprocess.run([*cmd, mode], capture_output=True, text=True)
         lines = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
         print(*(json.dumps(line) for line in lines), sep="\n", flush=True)
@@ -481,6 +482,7 @@ def main():
     parser.add_argument("--verify-only", action="store_true", help="re-verify (export) / only verify the repo (upload)")
     parser.add_argument("--revision", help="release code commit (default: git, else the REVISION file)")
     parser.add_argument("--host", default="5090-2", help="SSH alias recorded in the registry")
+    parser.add_argument("--token-file", type=Path, help="upload: ModelScope token that can create the repos")
     parser.add_argument("--delete-hdf5", action="store_true")
     parser.add_argument("--confirm", help="the accepted repo name, required with --delete-hdf5")
     args = parser.parse_args()
@@ -523,7 +525,7 @@ def main():
     elif args.mode == "upload":
         for kind in kinds:
             dataset_dir = output / names[kind]
-            remote = upload(dataset_dir, names[kind], args.verify_only)
+            remote = upload(dataset_dir, names[kind], args.verify_only, args.token_file)
             anonymous = anonymous_status(remote["repo"])
             if anonymous != 404:
                 raise SystemExit(f"{remote['repo']} answers {anonymous} without login; make it private")
