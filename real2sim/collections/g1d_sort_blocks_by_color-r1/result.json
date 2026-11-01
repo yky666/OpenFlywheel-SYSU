@@ -1,0 +1,17 @@
+{
+  "collected_at": "2026-11-01 20:27",
+  "summary": "脚本专家（block_sort_actions，过 Limiter）在办公室 g1d 从 150 个训练布局采了 103 回合，全部通过 sorted_v1，导出其中 100 回合（LeRobot v3.0，108571 帧），审计通过。",
+  "attempts": 103,
+  "accepted": 103,
+  "expert_success_rate": 1.0,
+  "dataset": "g1d_office_sort_blocks_by_color_100",
+  "location": "5090-6:/data/robodojo-runs/block-sort-r1-20261101-153019/output/datagen/color_r1/lerobot/g1d_office_sort_blocks_by_color_100",
+  "layouts": {
+    "g1d": [
+      641,
+      642,
+      643
+    ]
+  },
+  "issues": "没有不合格回合。指令全是同一句英文「Put each block into the tray whose card matches it.」：DescManager 给每个 env 用同一个种子，np.random.choice 每回合都抽到任务 6 句模板里的同一句；评测时也是这一句，数据和评测一致，但不是中文。开环回放抽查 seed 641 布局 0/1/2 全部重新合格，手臂关节偏差 ≤ 8.2e-4 rad。代码 ce0b87a。未上传 ModelScope；只在 5090-6（5090-2 当时 8 卡都被占满；导出用 5090-6 上按 robodojo-lerobot 版本装的 venv）。"
+}
