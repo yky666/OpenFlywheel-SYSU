@@ -231,6 +231,32 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             plugin.audit(privileged, quality)
 
+    def test_block_pattern_audit_recomputes_the_pattern(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.datagen.plugins import g1d_build_block_pattern as plugin
+        from scripts.objects import block_patterns
+
+        hold, index = plugin.HOLD, 2  # the bridge: five blocks
+        pattern = block_patterns.PATTERNS[index]
+        target = block_patterns.targets(pattern)
+        turn = Rotation.from_euler("z", 30, degrees=True)  # built anywhere, turned any way
+        xyz = turn.apply(target[:, :3]) + [0.1, -0.4, 0.73]
+        wxyz = [np.roll(Rotation.from_euler("z", 30 + yaw, degrees=True).as_quat(), 1) for yaw in target[:, 3]]
+        poses = np.tile(np.c_[xyz, wxyz], (hold, 1, 1))
+        privileged = dict(block_poses=poses, gripper_openness=np.ones((hold, 2)))
+        quality = dict(frames=hold, pattern_index=index)
+        report = plugin.audit(privileged, quality)
+        self.assertEqual(report["pattern"], "bridge")
+        self.assertLess(report["max_xy_m"], 1e-6)
+        shifted = poses.copy()
+        shifted[-1, 3, 0] += 0.012  # the plank 12 mm off in the last frame: within the task's 15 mm, not here
+        closed = np.ones((hold, 2))
+        closed[0, 1] = 0.5  # a hand still holding a block
+        for changed in (dict(block_poses=shifted), dict(gripper_openness=closed)):
+            with self.assertRaises(AssertionError):
+                plugin.audit({**privileged, **changed}, quality)
+
     def test_cup_or_mug_audit_uses_the_target_cavity(self):
         from scripts.datagen.plugins import g1d_pour_beans_cup_or_mug as plugin
         from scripts.objects import measuring_cup_shape, plastic_mug_shape

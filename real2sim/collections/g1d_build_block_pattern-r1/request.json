@@ -1,0 +1,67 @@
+{
+  "round": "g1d_build_block_pattern-r1",
+  "status": "done",
+  "task": "g1d_build_block_pattern",
+  "source": "expert",
+  "target": 100,
+  "notes": "agent 代提交：第一轮，脚本专家（scripted_demo.block_pattern_actions，过 Limiter）在办公室 g1d 采 100 条合格回合，三个造型轮流；候选布局 seed 600（150 个，split=train），评测用的 seed 0–2、基准 seed 不重叠。验收 pattern_built_v1（比任务判据严：水平 10 mm、高度 6 mm、倾斜 6°、朝向 10°，两手张开 ≥ 0.8，连续 30 帧）。5090-2 的卡被占满，在 5090-4 跑。",
+  "roles": [
+    {
+      "label": "card",
+      "count": 1,
+      "candidates": [
+        "Rigid/block_pattern_card/00000",
+        "Rigid/block_pattern_card/00001",
+        "Rigid/block_pattern_card/00002"
+      ]
+    },
+    {
+      "label": "block",
+      "count": 5,
+      "candidates": [
+        "Rigid/wood_block_arch/00000",
+        "Rigid/wood_block_cube/00000",
+        "Rigid/wood_block_cylinder/00000",
+        "Rigid/wood_block_half_cylinder/00000",
+        "Rigid/wood_block_plank/00000",
+        "Rigid/wood_block_prism/00000",
+        "Rigid/wood_block_short_plank/00000",
+        "Rigid/wood_block_small_prism/00000"
+      ]
+    }
+  ],
+  "scenes": [
+    "real_scene1_office"
+  ],
+  "env_cfg": "g1d",
+  "generalization": {
+    "spatial": {
+      "max": 1,
+      "ranges": {
+        "L1": "积木散放在卡片和搭建区两侧 |x| 0.10–0.19 m、y -0.53 – -0.37 m（扁平积木 y -0.45 – -0.37 m），每块在它目标所在的一侧，朝向在该侧手最好抓的角度 ±20°；卡片和搭建区位置固定"
+      }
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 0
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 14:59:19"
+}

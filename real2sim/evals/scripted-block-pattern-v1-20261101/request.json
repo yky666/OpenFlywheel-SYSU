@@ -1,0 +1,44 @@
+{
+  "evaluation": "scripted-block-pattern-v1-20261101",
+  "status": "done",
+  "model_name": "脚本专家基线 · 照图搭积木 v1",
+  "framework": "scripted_demo",
+  "checkpoint": "无：scripts/g1d/scripted_demo.py 里各任务的脚本专家",
+  "code": "scripts/g1d/scripted_demo.py（--policy_module 进程内运行），代码 1afa53c，与第 1 轮采集同一版",
+  "embodiment": "g1d",
+  "action_space": "joint16",
+  "cameras": [
+    "head",
+    "left_wrist",
+    "right_wrist"
+  ],
+  "language": "zh",
+  "benchmark": "block_pattern@v1",
+  "tasks": [
+    "g1d_build_block_pattern"
+  ],
+  "scenes": [
+    "real_scene1_office"
+  ],
+  "repeats": 1,
+  "notes": "脚本专家作对照：有专家成绩，模型成绩才知道是布局难还是模型差",
+  "benchmark_jobs": [
+    {
+      "task": "g1d_build_block_pattern",
+      "env_cfg": "g1d",
+      "seed": 900,
+      "layouts": 30,
+      "notes": "布局 i 画图案 i mod 3，由 scripts/g1d/prepare_block_pattern_layouts.py --seed 900 --count 30 生成（build_asset.PATTERN_TASKS，随机数按任务、seed、编号取）；训练轮次用 seed 600 / 611–613，评测 seed 0–2 不重叠。"
+    }
+  ],
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 15:00:26"
+}

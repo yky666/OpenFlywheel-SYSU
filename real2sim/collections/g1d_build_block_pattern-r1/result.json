@@ -1,0 +1,17 @@
+{
+  "collected_at": "2026-11-01 13:59",
+  "summary": "脚本专家（block_pattern_actions，过 Limiter）在办公室 g1d 从 150 个训练布局（三个造型轮流）采了 106 回合，103 回合通过 pattern_built_v1，导出其中 100 回合（LeRobot v3.0，126371 帧；小房子 35、牌坊 31、拱桥 34），审计通过。",
+  "attempts": 106,
+  "accepted": 103,
+  "expert_success_rate": 0.972,
+  "dataset": "g1d_office_build_block_pattern_100",
+  "location": "5090-4:/data/robodojo-runs/block-pattern-r1-20261101-102406/output/datagen/r1/lerobot/g1d_office_build_block_pattern_100",
+  "layouts": {
+    "g1d": [
+      611,
+      612,
+      613
+    ]
+  },
+  "issues": "3 回合不合格，都是牌坊：有一块积木倒了（倾斜 90°），其中一回合有积木掉下桌。指令全是同一句英文「Use the blocks to build the shape on the card.」：DescManager 给每个 env 用同一个种子，np.random.choice 每回合都抽到任务 6 句模板里的同一句；评测时也是这一句，数据和评测一致，但不是任务定义里的中文指令。开环回放抽查 6 回合（seed 611 布局 0/1/2、seed 613 布局 3/4/5）全部重新合格，手臂关节偏差 ≤ 5.4e-5 rad。代码 1afa53c。未上传 ModelScope；只在 5090-4（5090-2 当时 8 卡都被占满）。"
+}

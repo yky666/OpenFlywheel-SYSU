@@ -31,7 +31,7 @@
 
 **任务和脚本专家**
 
-- 六个 G1-D 任务，默认放在重建的办公室场景 `real_scene1` 中：`g1d_pour_water_into_cup`（壶倒杯）、`g1d_pour_beans_cup_to_cup`（两杯空中对倒）、`g1d_pour_beans_measuring_cups`（两只量杯空中对倒，500 ml 倒进 400 ml）、`g1d_general_pickup`、`g1d_stack_blocks`、`g1d_build_block_pattern`（照着桌上图案卡，用散放的原木积木搭出小房子、牌坊或拱桥，指令「用积木搭出这个形状」；图案在 `scripts/objects/block_patterns.py`）。
+- 八个 G1-D 任务，默认放在重建的办公室场景 `real_scene1` 中：`g1d_pour_water_into_cup`（壶倒杯）、`g1d_pour_beans_cup_to_cup`（两杯空中对倒）、`g1d_pour_beans_measuring_cups`（两只量杯空中对倒，500 ml 倒进 400 ml）、`g1d_general_pickup`、`g1d_stack_blocks`、`g1d_build_block_pattern`（照着桌上图案卡，用散放的原木积木搭出小房子、牌坊或拱桥，指令「用积木搭出这个形状」；图案在 `scripts/objects/block_patterns.py`）、`g1d_sort_blocks_by_color` / `g1d_sort_blocks_by_shape`（桌子中间并排两只窄木托盘，每只后方平放一张分拣卡；把两侧散放的四块彩色积木按卡上的颜色或形状放进对应托盘，指令「按卡片把积木分拣到托盘里」；规则在 `scripts/objects/block_sorting.py`）。
 - `scripts/g1d/scripted_demo.py`：用仿真中的物体真值位姿和雅可比逆运动学写出抓取、搬运、倾倒路点，不需要策略服务器。拾取和叠块 seed 0 成功；杯对杯倒豆 seed 0/2 成功、seed 1 失败；量杯对倒吧台 seed 0/1/2、办公室和实验室 seed 0 成功；壶倒杯 seed 1 成功、seed 0 失败（详见 `HANDOFF.md`）。
 
 ## 快速开始
@@ -67,6 +67,8 @@ python scripts/objects/make_school_tableware.py   # 学校纸杯 paper_cup、纸
 python scripts/objects/make_airpods.py            # 耳机充电盒 airpods
 python scripts/objects/make_wood_blocks.py        # 积木库 Blocks：11 种形状 × 原木色 + 7 色 wood_block_*（88 件）；生成后运行 object_names.py apply Assets/Object/Blocks
 python scripts/objects/make_pattern_cards.py      # 积木库 Blocks：搭积木任务的图案卡 block_pattern_card（每个图案一张）
+python scripts/objects/make_sort_cards.py         # 积木库 Blocks：分拣任务的分拣卡 block_sort_card（5 种颜色、5 种形状）
+python scripts/objects/make_block_tray.py         # 积木库 Blocks：分拣任务的窄木托盘 block_tray
 python scripts/objects/make_paper_knife.py  # 裁纸刀本体与三个颜色变体；生成后运行 object_names.py apply
 python scripts/objects/make_lounge_chair.py       # 吧台客区的扶手椅 lounge_chair（蓝、白）
 python scripts/objects/make_plastic_cups.py       # 量杯 measuring_cup、塑料马克杯 plastic_mug（含 5 个泛化变体）

@@ -904,6 +904,61 @@
         "en": ["pattern card", "bridge pattern card", "card with a drawing of a block bridge"],
         "zh": ["图案卡", "拱桥图案卡", "画着积木拱桥的卡片"]
     },
+    "Rigid/block_tray/00000": {
+        "category": {"en": "tray", "zh": "托盘"},
+        "en": ["wooden tray", "narrow wooden tray", "narrow unpainted wooden tray for sorting blocks"],
+        "zh": ["木托盘", "窄木托盘", "分拣积木用的窄原木托盘"]
+    },
+    "Rigid/block_sort_card/00000": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["colour card", "blue colour card", "sorting card with a blue colour swatch"],
+        "zh": ["颜色卡", "蓝色颜色卡", "印着蓝色色块的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00001": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["colour card", "red colour card", "sorting card with a red colour swatch"],
+        "zh": ["颜色卡", "红色颜色卡", "印着红色色块的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00002": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["colour card", "green colour card", "sorting card with a green colour swatch"],
+        "zh": ["颜色卡", "绿色颜色卡", "印着绿色色块的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00003": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["colour card", "yellow colour card", "sorting card with a yellow colour swatch"],
+        "zh": ["颜色卡", "黄色颜色卡", "印着黄色色块的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00004": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["colour card", "pink colour card", "sorting card with a pink colour swatch"],
+        "zh": ["颜色卡", "粉色颜色卡", "印着粉色色块的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00005": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["shape card", "cube shape card", "sorting card with a grey cube block"],
+        "zh": ["形状卡", "正方体形状卡", "印着灰色正方体积木的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00006": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["shape card", "cylinder shape card", "sorting card with a grey cylinder block"],
+        "zh": ["形状卡", "圆柱形状卡", "印着灰色圆柱积木的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00007": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["shape card", "half-cylinder shape card", "sorting card with a grey half-cylinder block"],
+        "zh": ["形状卡", "半圆柱形状卡", "印着灰色半圆柱积木的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00008": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["shape card", "triangular prism shape card", "sorting card with a grey triangular prism block"],
+        "zh": ["形状卡", "三棱柱形状卡", "印着灰色三棱柱积木的分拣卡片"]
+    },
+    "Rigid/block_sort_card/00009": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["shape card", "square tile shape card", "sorting card with a grey square tile block"],
+        "zh": ["形状卡", "方片形状卡", "印着灰色方片积木的分拣卡片"]
+    },
     "Articulation/plastic_bottle/00000": "Clutter/plastic_bottle/00000",
     "Articulation/plastic_bottle/00001": "Clutter/plastic_bottle/00001",
     "Articulation/plastic_bottle/00002": "Clutter/plastic_bottle/00002",
