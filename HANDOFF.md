@@ -65,6 +65,7 @@
 - exam_r3：5090-4 上 13 个作业的策略服务加载时 CUDA OOM（00:56–01:11，那张卡上有别的用户的一组进程，事后查不到），`rc=no_server`；`close_round.sh` 当时在 G2 失败后照样发了缺 123 回合的成绩单。05:12 用 `referee/run/retry_r3.sh`（同 run id 补跑这 13 个，122 回合）补考，`rounds/r3/g2.json` 是合并后的 G2（378 计划、377 计分、1 个不稳定），原始的留在 `g2_first.json`、补考的在 `g2_retry.json`；06:39 重算并重发了第 3 轮成绩单（数据方 `out/data/scorecard_r3.json`，评测方 `out/exam/levels_3.json`、`results_r3`）。
 - `close_round.sh` 改成 G2 失败就退出、不发成绩单（旧版 `close_round.sh.bak`）。注意 `rsi_exam_run.py --regate` 只沿用原记录里的 rc，不认补考结果，补考后要按上面的办法合并。
 - exam_r4 已出（评测方分支 `chongzheng/rsi-exam-r4`，G1 通过，378 回合含能力集合 20，5 个 Distant 灯作业要单并行环境），已同步到 5090-3 `referee/rounds/r4/manifest_referee.json`（92 作业，布局和 17 个 env 配置都核对在）。裁判确认：单维度组合考完后，新组合按两个维度同时变的科目算（`axis: "camera+surfaces"`, `level: "L3+L1"`），占考题 30.2%；组合科目不改变任何维度的级别，`rsi_scorecard.py` 给数据方的成绩单保留组合级别字符串。判断 GPU 是否有人用按单个进程 > 300 MiB 算（别人留的空上下文约 250 MiB）。
+- ModelScope 建仓：用户给的能建仓的 token 存在 `5090-4:/root/.config/rsi/modelscope_token`（root 600，不入库）；用户定每轮的 `rsi_openwam_x5_r6_round<NN>` 和 `_rejected` 由发布 subagent 用它自己建（私有）。round03 两个仓 11-01 10:0x 已建。
 - 第 3 轮：数据方按 scorecard_r3 造第 3 轮数据（5090-3、5090-4 GPU 0–5、5090-5、5090-6 GPU 0–5），倒水暂停，等裁判复核第 2 轮倒水演示的数据质量。
 
 ### M_2 考试改成三台机器按空闲卡开路（2026-10-31 22:49）
