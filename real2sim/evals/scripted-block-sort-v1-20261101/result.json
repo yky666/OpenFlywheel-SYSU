@@ -1,0 +1,41 @@
+{
+  "evaluated_at": "2026-11-01 19:06",
+  "summary": "脚本专家在按卡片分拣积木基准 block_sort@v1（办公室 g1d，seed 900）上按颜色 30/30、按形状 30/30 成功（100%）。",
+  "runs": [
+    {
+      "task": "g1d_sort_blocks_by_color",
+      "env_cfg": "g1d",
+      "seed": 900,
+      "level": "L1",
+      "layouts": 30,
+      "repeats": 1,
+      "episodes": 30,
+      "success_rate": 1.0,
+      "ci95": [
+        0.886,
+        1.0
+      ],
+      "expert_success_rate": 1.0,
+      "eval_time": 30,
+      "result_dir": "5090-4:/data/robodojo-runs/block-sort-r1-20261101-153019/eval_result/RoboDojo/g1d_sort_blocks_by_color/scripted_demo/g1d/900_scripted/2026-11-01_18-05-{34,40}"
+    },
+    {
+      "task": "g1d_sort_blocks_by_shape",
+      "env_cfg": "g1d",
+      "seed": 900,
+      "level": "L1",
+      "layouts": 30,
+      "repeats": 1,
+      "episodes": 30,
+      "success_rate": 1.0,
+      "ci95": [
+        0.886,
+        1.0
+      ],
+      "expert_success_rate": 1.0,
+      "eval_time": 30,
+      "result_dir": "5090-4:/data/robodojo-runs/block-sort-r1-20261101-153019/eval_result/RoboDojo/g1d_sort_blocks_by_shape/scripted_demo/g1d/900_scripted/2026-11-01_18-05-{46,52}"
+    }
+  ],
+  "issues": "每个条目分两个进程（布局 0–14、15–29），4 个进程在 5090-4 的 GPU 1、3 上各两个（和别的会话共卡，利用率低），间隔 6 s 启动、结果目录各自独立；每份 _result.json 的 eval_time 都是 15，进程退出码都是 0。代码 ce0b87a（与第 1 轮采集同一版）。指令是同一句英文「Put each block into the tray whose card matches it.」（DescManager 每个 env 同一种子，每回合抽到同一句模板）。95% 区间是 Wilson 区间。5090-2 当时 8 卡都被占满。"
+}

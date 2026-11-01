@@ -1,11 +1,12 @@
 # Project Handoff
 
 更新时间：2026-11-01
-本会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第一节）。
-同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第二节。
-上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第三节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
-上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第四节）。
+本会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第二节）。
+同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第三节）。
+同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第四节。
+上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第五节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第六节）。
 上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第五节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
@@ -56,6 +57,21 @@
 
 ## 最近任务
 
+### 分拣任务登记、采集、测试基准（2026-11-01 晚，`chongzheng/task-blocks-sort-collect`）
+
+- **用户要求**（/goal）：开始设计、采集分拣任务，并加入积木的测试基准；用户选了新建独立基准 `block_sort@v1`，GPU 可用 5090-4 到 5090-6 的空卡，也可以和利用率低的卡共用。
+- **平台**：`g1d_sort_blocks_by_color`（按颜色分拣积木）、`g1d_sort_blocks_by_shape`（按形状分拣积木）按代码写定义登记，登记即锁定（`real2sim/tasks/<任务>/registration.json`）；示例视频是仿真专家四视角（seed 1 布局 0，在平台状态目录，`videos/` 不入库）。采集轮次 `g1d_sort_blocks_by_{color,shape}-r1` 已「已完成」。基准 `block_sort@v1`（已启用，L1）：两个条目，`g1d` seed 900 各 30 个布局，布局已装 5090-2 共享库（新增 60 个文件，清单 `/data/robodojo-assets/backups/block-sort-bench-install-*.added.txt`）。脚本专家基线 `scripted-block-sort-v1-20261101`：颜色 30/30、形状 30/30（Wilson 95% 88.6%–100%），「已完成」。
+- **代码**：采集插件 `scripts/datagen/plugins/g1d_sort_blocks_by_color.py`（形状变体的插件直接复用它）：验收 `sorted_v1`，每块积木中心在它托盘的内腔（外框减 5 mm 壁）里且低于托盘顶，托盘移动 < 2 cm、倾斜 < 5°，卡片移动 < 1 cm，两手张开 ≥ 0.8，连续 30 帧；记录积木、托盘、卡片位姿和夹爪开度，审计逐帧重算。`prepare_block_pattern_layouts.py` 加 `--task`（任何 `PATTERN_TASKS` 里的任务）。测试 `test_block_sort_audit_checks_trays_cards_and_cavities`。
+- **采集**：5090-6 `/data/robodojo-runs/block-sort-r1-20261101-153019`（代码 `ce0b87a`），候选 seed 640 / 650 各 150 个（split=train），分片 641–643 / 651–653。两个变体各 103 回合，**全部合格**；导出 `g1d_office_sort_blocks_by_color_100`（108571 帧）、`g1d_office_sort_blocks_by_shape_100`（108909 帧），各 3.7 GB，`audit.py` 通过，开环回放各 3 回合全部重新合格（手臂 ≤ 8.2e-4 rad）。已登记 `registry.json`（`incomplete`：没上传）。指令同样固定一句英文「Put each block into the tray whose card matches it.」。
+- **踩到的坑**：
+  - `git archive` 给子模块建空目录，`ln -s` 会把链接建进空目录里（`XPolicyLab/XPolicyLab`），结果 Kit 报「No device could be created」、eval client 找不到 `client_server`。建运行目录时先 `rmdir XPolicyLab third_party` 再链接。
+  - `collect.py` 不要设 `CUDA_VISIBLE_DEVICES`，照 `run_batch.py` 传 `--device cuda:<卡> --device_id <卡>`。
+  - `run_batch.py` 的 `status.json` 里 `accepted` 不是实时的，进度数 `raw/seed*/episode_*.json`。换卡续跑：放 `STOP` 让工作进程跑完手上的回合，再 `--resume --gpus ...`（并行数上限是分片数）。
+  - 5090-6 没有共享库，也没有 `robodojo-lerobot`：运行目录的 `Assets/` 从 5090-4 运行目录只拷办公室要用的部分（Background、Sensor、Traj、Material 的 `Base`/`Fluid`/`Garment`/`Templates`/`material_0122`/`material_0564`、`Room/real_scene1`、`Robots/g1d`、积木库），经本机中转 1.5 GB 用了 31 分钟（服务器之间不能直连：5090-6 上的 sshd 关了代理转发）；导出用运行目录里的 `lerobot-venv`（RoboDojo 环境的 python `--system-site-packages`，按 5090-4 `robodojo-lerobot` 的 `pip freeze` 精确版本装，去掉 torch / nvidia，lerobot 0.4.4）。
+  - 18:13 平台切到网关后，后端只认网关签名：agent 调接口照 `ops.sh scan` 用 `platform.env` 的 `R2S_GATEWAY_SECRET` 给每个请求签名（`via: agent`）。本机和服务器的 `/tmp/r2s_api.py` 被几个会话共用、互相覆盖过，脚本要用自己的文件名。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7，合并 `474cd8c` 之后）169 passed、5 skipped；GPU 上：探针 2 回合、采集 206 回合、导出读回、审计、回放 6 回合、基线 60 回合（`_result.json` eval_time 各 15、退出码 0）。没在浏览器里看线上平台，用平台 Store 读到任务锁定、轮次和评测「已完成」并带结果。
+- **剩余**：两个数据集没上传；指令固定一句英文的框架行为没改（要用户决定）；分拣专家过中线放置时跟踪误差偶尔大，这一轮没出失败。
+
 ### 平台 API key + 拆分成网关和两个后端（2026-11-01 傍晚，`chongzheng/platform-split-apikeys`，PR #85，18:13 上线）
 
 - **用户问**（/goal）：平台的两个板块（仿真在 `5090-2`，数据集在 PAI OSS / `dsw-1`）能否把网页直接放阿里云，两台机器各开服务给网页实时访问，做到隔离；以及给每个用户建 key 读写平台数据，不许删除，修改要有权限、只能改自己权限内的。
@@ -101,7 +117,7 @@
 - **专家结果**：最终代码（`s8_*`）在 seed 1 的 12 个布局上颜色 12/12、形状 12/12（`_result.json` eval_time 12）；上一版（悬停 6 cm，`s7_*`，seed 0）颜色 9/12、形状 10/12。剩下的风险是过中线放置：跟踪误差偶尔到 5–15 cm，靠投放的容差和对准修正救回来。
 - **资产与平台**：托盘、10 张分拣卡（`check_object.py` 全部 OK）、两个分拣任务 seed 0–2 的布局、基准 seed 900 布局都已装 5090-2 共享库（新增 145 个文件，清单 `/data/robodojo-assets/backups/blocks-sort-install-*.added.txt`，没有覆盖）；预览已 `r2s publish`。`object_names.json` 加了托盘和 10 张卡的名称。
 - **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7，合并 `ae93e40` 之后）165 passed、5 skipped；新增 `test_block_sorting.py` 4 项（卡片编号、积木类别、托盘格位、散放区和卡片避开托盘）。GPU 都在 5090-4（5090-2 8 卡被占满）：采集、导出、审计、回放和基线如上；分拣专家 `s8_*` 两个变体各 12 个布局（代码同本提交，`SORT_HOVER` 之后没再改专家）。两个基线 seed 900 布局用 `1afa53c` 和本提交的生成器各生成一遍，30 个文件哈希一致。没在浏览器里看线上平台，用平台 Store 读到轮次、评测「已完成」并带结果。
-- **剩余**：数据集没上传；分拣任务还没在平台登记任务定义、没有采集插件和数据；指令固定一句英文的框架行为（见上）是否要改，要用户决定。
+- **剩余**：数据集没上传；分拣任务的登记、采集和基准见上一节（`chongzheng/task-blocks-sort-collect`）；指令固定一句英文的框架行为（见上）是否要改，要用户决定。
 ### 红豆按真机倒豆标定（2026-11-01，`chongzheng/beans-real-flow`）
 
 - **用户要求**（/goal）：修复豆子使其和真实更接近（起因：倒半杯只装了约 850 颗，说是 PBD 满杯会卡住后整块滑出）。

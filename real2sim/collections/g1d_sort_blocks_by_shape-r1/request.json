@@ -1,0 +1,96 @@
+{
+  "round": "g1d_sort_blocks_by_shape-r1",
+  "status": "done",
+  "task": "g1d_sort_blocks_by_shape",
+  "source": "expert",
+  "target": 100,
+  "notes": "agent 代提交：第一轮，脚本专家（scripted_demo.block_sort_actions，过 Limiter）在办公室 g1d 采 100 条合格回合；候选布局 seed 650（150 个，split=train）切成 651–653，评测用的 seed 0–2、基准 seed 900 不重叠。验收 sorted_v1（比任务判据严：积木中心在托盘内腔（扣掉壁厚）且低于托盘顶，托盘移动 < 2 cm、倾斜 < 5°，卡片移动 < 1 cm，两手张开 ≥ 0.8，连续 30 帧）。",
+  "roles": [
+    {
+      "label": "box",
+      "count": 2,
+      "candidates": [
+        "Rigid/block_tray/00000"
+      ]
+    },
+    {
+      "label": "card",
+      "count": 2,
+      "candidates": [
+        "Rigid/block_sort_card/00005",
+        "Rigid/block_sort_card/00006",
+        "Rigid/block_sort_card/00007",
+        "Rigid/block_sort_card/00008",
+        "Rigid/block_sort_card/00009"
+      ]
+    },
+    {
+      "label": "block",
+      "count": 4,
+      "candidates": [
+        "Rigid/wood_block_cube/00001",
+        "Rigid/wood_block_cube/00002",
+        "Rigid/wood_block_cube/00004",
+        "Rigid/wood_block_cube/00005",
+        "Rigid/wood_block_cube/00007",
+        "Rigid/wood_block_short_cylinder/00001",
+        "Rigid/wood_block_short_cylinder/00002",
+        "Rigid/wood_block_short_cylinder/00004",
+        "Rigid/wood_block_short_cylinder/00005",
+        "Rigid/wood_block_short_cylinder/00007",
+        "Rigid/wood_block_half_cylinder/00001",
+        "Rigid/wood_block_half_cylinder/00002",
+        "Rigid/wood_block_half_cylinder/00004",
+        "Rigid/wood_block_half_cylinder/00005",
+        "Rigid/wood_block_half_cylinder/00007",
+        "Rigid/wood_block_small_prism/00001",
+        "Rigid/wood_block_small_prism/00002",
+        "Rigid/wood_block_small_prism/00004",
+        "Rigid/wood_block_small_prism/00005",
+        "Rigid/wood_block_small_prism/00007",
+        "Rigid/wood_block_tile/00001",
+        "Rigid/wood_block_tile/00002",
+        "Rigid/wood_block_tile/00004",
+        "Rigid/wood_block_tile/00005",
+        "Rigid/wood_block_tile/00007"
+      ]
+    }
+  ],
+  "scenes": [
+    "real_scene1_office"
+  ],
+  "env_cfg": "g1d",
+  "generalization": {
+    "spatial": {
+      "max": 1,
+      "ranges": {
+        "L1": "托盘和卡片位置固定（托盘中心 ±4.5 cm、y -0.42 m，卡片在托盘后方）；积木散放在托盘两侧 |x| 0.125–0.18 m、y -0.53 – -0.37 m（扁平积木 y -0.45 – -0.40 m），每类 1 块或 0 块在离它托盘较远的一侧，朝向在该侧手最好抓的角度 ±20°"
+      }
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 1,
+      "ranges": {
+        "L1": "两张卡从 5 种形状里随机取两种不同的；积木形状和漆色在 5 种形状 × 5 种漆色里随机（形状由卡片决定）"
+      }
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 22:01:42"
+}

@@ -257,6 +257,48 @@ class ContractTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 plugin.audit({**privileged, **changed}, quality)
 
+    def test_block_sort_audit_checks_trays_cards_and_cavities(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.datagen.plugins import g1d_sort_blocks_by_color as plugin, g1d_sort_blocks_by_shape as shape_plugin
+        from scripts.objects import block_sorting as bs
+
+        self.assertIs(shape_plugin.audit, plugin.audit)
+        self.assertEqual(shape_plugin.TASK, "g1d_sort_blocks_by_shape")
+        hold, up = plugin.HOLD, [1.0, 0, 0, 0]
+        z = 0.716 + bs.BOX_SIZE[2] / 2
+        trays = np.array([[*bs.box_xy(b), z, *up] for b in (0, 1)])
+        cards = np.array([[*bs.card_xy(b), 0.717, *up] for b in (0, 1)])
+        blocks = np.array([[*bs.slot_xy(b, s), 0.735, *up] for b in (0, 1) for s in (0, 1)])
+        start = dict(trays=trays.tolist(), cards=cards.tolist())
+        tile = lambda a: np.tile(a, (hold, 1, 1))  # noqa: E731
+        privileged = dict(
+            block_poses=tile(blocks),
+            tray_poses=tile(trays),
+            card_poses=tile(cards),
+            gripper_openness=np.ones((hold, 2)),
+        )
+        quality = dict(
+            frames=hold, labels=[f"block_{i}" for i in range(4)], tray_of=[0, 0, 1, 1], by="color", start=start
+        )
+        self.assertLess(plugin.audit(privileged, quality)["max_tray_move_m"], 1e-9)
+        outside = privileged["block_poses"].copy()
+        outside[-1, 0, 1] += 0.033  # slot 0 block 3.3 cm further: in the far wall, still inside the tray's outer bbox
+        moved = privileged["tray_poses"].copy()
+        moved[-1, 1, 0] += 0.025  # the right tray dragged 2.5 cm
+        tilted = privileged["tray_poses"].copy()
+        tilted[-1, 0, 3:] = np.roll(Rotation.from_euler("x", 8, degrees=True).as_quat(), 1)
+        for changed in (
+            dict(block_poses=outside),
+            dict(tray_poses=moved),
+            dict(tray_poses=tilted),
+            dict(gripper_openness=np.full((hold, 2), 0.5)),
+        ):
+            with self.assertRaises(AssertionError):
+                plugin.audit({**privileged, **changed}, quality)
+        with self.assertRaises(AssertionError):  # blocks of tray 0 counted for tray 1
+            plugin.audit(privileged, {**quality, "tray_of": [1, 1, 0, 0]})
+
     def test_cup_or_mug_audit_uses_the_target_cavity(self):
         from scripts.datagen.plugins import g1d_pour_beans_cup_or_mug as plugin
         from scripts.objects import measuring_cup_shape, plastic_mug_shape
