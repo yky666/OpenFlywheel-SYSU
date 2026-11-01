@@ -1,9 +1,10 @@
 # Project Handoff
 
 更新时间：2026-11-01
-本会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第一节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
-上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第二节）。
-上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第二节，已合并、已部署）。
+本会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第一节。
+上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第二节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第四节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
@@ -34,7 +35,7 @@
   - 学校的纸杯 `paper_cup/0000{0,1}`、纸盘 `paper_plate/0000{0,1,2}` 是孪生的拟合几何，没在平台登记，没有实测，未装共享库。平台上能看到它们（10-20 部署，见下面「数采平台」）。
   - 耳机充电盒 `airpods/00000`：第一件按 `scripts/objects/SKILL.md` 从平台登记建的物体，实测尺寸和质量，已装共享库。
   - 农夫山泉塑料瓶 `Clutter/plastic_bottle/00000` 和 5 个泛化变体：按平台登记建，带盖、贴图标签；另有能拧盖的 `Articulation/plastic_bottle/0000{0..5}`。都已装共享库（2026-10-23，见「最近任务」）。
-  - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 种形状 × 8 色 = 88 件（2026-10-31；每类 `00000` 原木色，`00001–00007` 漆色变体），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；已装共享库，无任务使用。
+  - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 种形状 × 8 色 = 88 件（2026-10-31；每类 `00000` 原木色，`00001–00007` 漆色变体），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；另有图案卡 `block_pattern_card`、分拣卡 `block_sort_card`（10 张）、窄木托盘 `block_tray`。都已装共享库，`g1d_build_block_pattern` 和两个分拣任务在用。
   - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
   - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。平台 83 件完备物体（含变体）都有，共享库里已装的 95 件（含关节瓶子）已写入；平台物体卡片显示大类，详情列出全族名称（10-30，「最近任务」第一节）。
 - **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
@@ -53,6 +54,19 @@
 
 ## 最近任务
 
+### 搭积木任务入库 + 按卡片分拣积木（2026-11-01，`chongzheng/task-blocks-ingest-sort`）
+
+- **用户要求**：把照图搭积木任务入库（平台任务定义登记并锁定；跑一轮采集：脚本专家 100 条合格、导出 LeRobot、审计、登记 registry、平台显示这一轮；做成测试基准 `block_pattern@v1` 并跑脚本专家基线），再设计分拣任务：按颜色、按形状两个变体，收纳容器前放一张印着该类颜色 / 形状的卡片，指令只说「按卡片分拣」。
+- **任务定义**：`real2sim/tasks/g1d_build_block_pattern/registration.json`（平台导出），已锁定。采集插件 `scripts/datagen/plugins/g1d_build_block_pattern.py`：验收 `pattern_built_v1`（比任务判据严：水平 10 mm、高度 6 mm、倾斜 6°、朝向 10°，两手张开 ≥ 0.8，连续 30 帧），审计按 `block_poses` 重算；`scripts/g1d/prepare_block_pattern_layouts.py` 按需生成更多布局（`--train` 标 split=train）。
+- **第 1 轮采集** `g1d_build_block_pattern-r1`：5090-4 `/data/robodojo-runs/block-pattern-r1-20261101-102406`（GPU 0，3 分片 × 10 env，代码 `1afa53c`，10:34–13:59），候选 seed 600 共 150 个布局切成 611–613：106 回合 103 合格（3 回合是牌坊有积木倒了）。导出 `g1d_office_build_block_pattern_100`（LeRobot v3，126371 帧，3.7 GB；小房子 35、牌坊 31、拱桥 34），`audit.py` 通过，开环回放 6 回合全部重新合格（手臂 ≤ 5.4e-5 rad）。已登记 `registry.json`（`incomplete`：未上传），`real2sim/collections/g1d_build_block_pattern-r1/result.json` 已 `r2s publish`，平台上「已完成」。
+- **测试基准** `block_pattern@v1`（平台 DB，已启用，L1）：`g1d_build_block_pattern` × `g1d` × seed 900 × 30 布局（三个造型各 10），布局已装共享库 `Eval_Layout/RoboDojo/g1d/900/`。脚本专家基线 `scripted-block-pattern-v1-20261101`：3 卡各 10 个布局，30/30（Wilson 95% 区间 88.6%–100%），`result.json` 已发布，平台上「已完成」。第一次跑两个进程同一秒启动，写进同一个结果目录互相覆盖（`_clobbered_2026-11-01_13-02-04`，不计入）：**并行跑 eval client 时启动要错开几秒**。
+- **指令固定成一句英文**：`DescManager` 给每个 env 用同一个种子，`np.random.choice` 每回合都抽到同一句模板，这一轮 100 条全是「Use the blocks to build the shape on the card.」；评测时也是这一句，所以数据和评测一致，但不是任务定义里的中文。框架行为，所有任务都一样，没改。
+- **分拣任务** `g1d_sort_blocks_by_color` / `g1d_sort_blocks_by_shape`（`task/RoboDojo/tasks/`，共用 `SortBlocksG1dCommon`；步数上限 1800）：桌子中间并排两只窄木托盘 `block_tray/00000`（70 × 130 × 25 mm，`make_block_tray.py`），每只后方平放一张 A7 分拣卡 `block_sort_card/0000x`（`make_sort_cards.py`：`00000–00004` 蓝红绿黄粉色块，`00005–00009` 正方体、圆柱、半圆柱、三棱柱、方片的灰色立体图标），两侧散放 4 块彩色积木（每类 2 块，每类 1 块或 0 块放在离它托盘远的一侧，所以积木在哪一侧不说明它进哪只托盘）。判据：每只托盘里是它卡片那一类的积木（`is_all_A_in_B` + 低于托盘顶），两手张开。指令「按卡片把积木分拣到托盘里」等，不点名颜色 / 形状。规则都在 `scripts/objects/block_sorting.py`，布局由 `build_asset.py` 的 `PATTERN_TASKS` 生成（seed 0–2 各 12 个）。
+- **设计过程**（5090-4 `/data/robodojo-runs/block-sort-20261101-104154/logs/`）：两只大收纳盒放两侧、积木在中间时，过中线抓取 7/7 失败（手腕转不过去）、过中线伸手只到中线外 3 cm；改成托盘居中（±4.5 cm）、积木在两侧由同侧手抓。之后又修了四处：伸进 6 cm 宽的托盘松手，张开的手指会勾住托盘壁把它带走 → 托盘壁降到 2.5 cm，积木从壁顶上方 4 mm 松手投进去；半圆柱在 y -0.374 两次从指间滑出 → 分拣任务的扁平积木只放 y ≤ -0.40、|x| ≤ 0.18；投放前悬停 6 cm 时，过中线的手偶尔跟丢 12–60 cm → 分拣专用悬停 3 cm（`SORT_HOVER`）；两张卡都显示成第 0 张的颜色 → 每张卡的贴图在 usdz 里用自己的文件名（`make_pattern_cards.write_usdz(texture=)`，图案卡不变）。
+- **专家结果**：最终代码（`s8_*`）在 seed 1 的 12 个布局上颜色 12/12、形状 12/12（`_result.json` eval_time 12）；上一版（悬停 6 cm，`s7_*`，seed 0）颜色 9/12、形状 10/12。剩下的风险是过中线放置：跟踪误差偶尔到 5–15 cm，靠投放的容差和对准修正救回来。
+- **资产与平台**：托盘、10 张分拣卡（`check_object.py` 全部 OK）、两个分拣任务 seed 0–2 的布局、基准 seed 900 布局都已装 5090-2 共享库（新增 145 个文件，清单 `/data/robodojo-assets/backups/blocks-sort-install-*.added.txt`，没有覆盖）；预览已 `r2s publish`。`object_names.json` 加了托盘和 10 张卡的名称。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7，合并 `ae93e40` 之后）165 passed、5 skipped；新增 `test_block_sorting.py` 4 项（卡片编号、积木类别、托盘格位、散放区和卡片避开托盘）。GPU 都在 5090-4（5090-2 8 卡被占满）：采集、导出、审计、回放和基线如上；分拣专家 `s8_*` 两个变体各 12 个布局（代码同本提交，`SORT_HOVER` 之后没再改专家）。两个基线 seed 900 布局用 `1afa53c` 和本提交的生成器各生成一遍，30 个文件哈希一致。没在浏览器里看线上平台，用平台 Store 读到轮次、评测「已完成」并带结果。
+- **剩余**：数据集没上传；分拣任务还没在平台登记任务定义、没有采集插件和数据；指令固定一句英文的框架行为（见上）是否要改，要用户决定。
 ### 红豆按真机倒豆标定（2026-11-01，`chongzheng/beans-real-flow`）
 
 - **用户要求**（/goal）：修复豆子使其和真实更接近（起因：倒半杯只装了约 850 颗，说是 PBD 满杯会卡住后整块滑出）。

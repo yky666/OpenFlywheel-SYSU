@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT))
 from env.reward_manager.pattern_match import pattern_error  # noqa: E402
 from scripts.objects import (
     block_patterns,  # noqa: E402
+    block_sorting,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
     round_cup_shape,  # noqa: E402
@@ -672,11 +673,11 @@ class Robot:
         z = (as_np(pos) + rot.apply(bbox))[:, 2]
         return as_np(pos) + rot.apply((lo + hi) / 2), rot, hi - lo, z.min(), z.max()
 
-    def pick(self, label, lift=LIFT, close=False, across=None, prefer=None, period=np.pi):
+    def pick(self, label, lift=LIFT, close=False, across=None, prefer=None, period=np.pi, arm=None):
         """Top-down grasp across the narrow side (or the local axis `across`), lifted; returns (arm, hand, offset,
         grip_z, open_cmd, close_cmd). With `prefer` (rad, per arm key): of the hand yaws that grasp the object alike
         (every `period`: pi for the symmetric jaw, less for a symmetric object, 0 for a round one), the one nearest
-        it."""
+        it. `arm`: this arm, else the one on the object's side."""
         centre, rot, ext, bottom, top = self.object(label)
         axes = rot.as_matrix()  # columns are the object's local axes in world frame
         up = int(np.argmax(np.abs(axes[2])))
@@ -685,7 +686,7 @@ class Robot:
         yaw = (yaw + np.pi / 2) % np.pi - np.pi / 2  # the jaw is symmetric: keep the wrist camera facing forward
         open_cmd = pad_open(ext[narrow])
         grip = np.r_[centre[:2], max(top - 0.03, bottom + FINGER_TIPS + TABLE_CLEAR)]
-        arm = self.arm_for(centre[0])
+        arm = arm or self.arm_for(centre[0])
         if prefer is None:
             if abs(yaw) > np.deg2rad(60):  # sideways grasp: point the wrist toward the shoulder so it stays in reach
                 if (arm.arm_key.startswith("right") and yaw > 0) or (arm.arm_key.startswith("left") and yaw < 0):
@@ -718,17 +719,19 @@ class Robot:
         )
         return arm, hand, arm.pose()[1].inv().apply(centre - arm.grasp_point()), grip[2] - bottom, open_cmd, close_cmd
 
-    def place(self, arm, hand, offset_local, grip_height, open_cmd, close_cmd, xy, surface, carry=48, label=None):
+    def place(
+        self, arm, hand, offset_local, grip_height, open_cmd, close_cmd, xy, surface, carry=48, label=None, hover=HOVER
+    ):
         """Lower the held object onto `surface` (z) at `xy`, release to `open_cmd` and back off upward; `carry`
         actions to above the spot. With the held object's `label`, the hand is moved over the spot by where the
         object actually is once there (it may have slipped in the hand on the way)."""
         point = np.r_[np.asarray(xy) - hand.apply(offset_local)[:2], surface + grip_height + PLACE_GAP]
         print(f"[scripted_demo] place at {point.round(3)} on surface {surface:.3f}")
         keys = [
-            (point + [0, 0, HOVER], hand, close_cmd, carry),
+            (point + [0, 0, hover], hand, close_cmd, carry),
             (point, hand, close_cmd, 30),
             (point, hand, open_cmd, 12),  # release
-            (point + [0, 0, HOVER], hand, open_cmd, 24),
+            (point + [0, 0, hover], hand, open_cmd, 24),
         ]
         if label is None:
             yield from self.move(arm, keys)
@@ -1033,8 +1036,65 @@ def block_pattern_actions(env):
     )
 
 
+def layout_entry(env, label):
+    """The layout entry (category, category_idx, ...) of the object `label` in env 0."""
+    rigid = env.scene_manager.config["env0"]["Rigid"]
+    return next(e for es in rigid.values() for e in es if e.get("label") == label)
+
+
+# m above the drop point (itself above the tray walls): HOVER there, 2.5 cm higher than on the table, left the hands
+# 12-60 cm off when reaching across the midline (2 of 13 short cylinders)
+SORT_HOVER = 0.03
+
+
+def block_sort_actions(env):
+    """Sort the blocks into the trays by their cards (block_sorting.py). Each block is picked by the hand on its side
+    (the hands neither pick nor reach far across the midline), gripped from above across its local Y, carried over its
+    tray and dropped into the tray's next free slot from just above the walls (open fingers inside the 6 cm tray
+    caught its walls); the trays stand in the middle, in both hands' reach.
+    The left hand's blocks first, one after the other, then the right hand's, the left hand moving aside meanwhile
+    (PATTERN_ASIDE: above its own side, where its blocks lay)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    groups = env.groups[0]
+    order = sorted(robot.arms, key=lambda a: robot.home[a.arm_key][0][0])  # left hand first
+    plan = [(robot.arm_for(robot.object(b)[0][0]), box, b) for box in env.BOXES for b in groups[box]]
+    plan.sort(key=lambda p: order.index(p[0]))
+    free = {box: [0, 1] for box in env.BOXES}
+    table = min(robot.object(label)[3] for *_, label in plan)
+    print(f"[scripted_demo] sort by {env.BY}: {groups}")
+    for n, (arm, box, label) in enumerate(plan):
+        cat = layout_entry(env, label)["category"]
+        centre = robot.object(label)[0]
+        period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
+        prefer = np.radians(block_patterns.grip_yaw(centre[0], centre[1]))
+        arm, hand, offset, grip_height, open_cmd, close_cmd = yield from robot.pick(
+            label, lift=HOVER, across=1, prefer=dict.fromkeys(robot.home, prefer), period=period, arm=arm
+        )
+        slot = free[box].pop(0)
+        target = np.asarray(block_sorting.slot_xy(env.BOXES.index(box), slot))
+        rim = robot.object(box)[4]
+        print(f"[scripted_demo] {label} {cat} into {box} slot {slot} at {target.round(3)}")
+        yield from robot.place(
+            arm, hand, offset, grip_height, open_cmd, close_cmd, target, rim, label=label, hover=SORT_HOVER
+        )
+        print(f"[scripted_demo] {label} landed at {robot.object(label)[0].round(3)}")
+        if n + 1 == len(plan) or plan[n + 1][0] is not arm:
+            x, y, up = PATTERN_ASIDE
+            out = np.sign(robot.home[arm.arm_key][0][0])
+            robot.send_aside(arm, np.array([out * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+    checks = [env.reward_manager.call_func_parser(c, 0) for c in env.sorted_checks(0)]
+    print(f"[scripted_demo] sorted checks {checks}")
+
+
 # experts whose commands go through Limiter (the others predate it; their datasets were made without it)
-LIMITED = {"g1d_pour_water_deliver_to_lounge", "g1d_build_block_pattern"}
+LIMITED = {
+    "g1d_pour_water_deliver_to_lounge",
+    "g1d_build_block_pattern",
+    "g1d_sort_blocks_by_color",
+    "g1d_sort_blocks_by_shape",
+}
 
 DEMOS = {
     "g1d_pour_water_into_cup": pour_actions,
@@ -1046,6 +1106,8 @@ DEMOS = {
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
     "g1d_pour_water_deliver_to_lounge": pour_deliver_actions,
     "g1d_build_block_pattern": block_pattern_actions,
+    "g1d_sort_blocks_by_color": block_sort_actions,
+    "g1d_sort_blocks_by_shape": block_sort_actions,
 }
 
 

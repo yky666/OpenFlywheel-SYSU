@@ -78,9 +78,9 @@ def draw(pattern, wood):
     return img
 
 
-def card_meshes():
+def card_meshes(card=CARD):
     """Card box and the picture quad on its top face (with UVs), card frame (centre at the origin)."""
-    w, h, t = CARD
+    w, h, t = card
     box = mp.prism([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], -t / 2, t / 2)
     z = t / 2 + PRINT_UP
     quad = np.array([(-w / 2, -h / 2, z), (w / 2, -h / 2, z), (w / 2, h / 2, z), (-w / 2, h / 2, z)])
@@ -88,7 +88,7 @@ def card_meshes():
     return box, (quad, [[0, 1, 2, 3]]), uv
 
 
-def write_usdz(out, picture):
+def write_usdz(out, picture, card=CARD, texture=PRINT_TEX):
     tmp = Path(tempfile.mkdtemp())
     picture.save(tmp / "pattern.png")
     st = Usd.Stage.CreateNew(str(tmp / "object.usdc"))
@@ -98,7 +98,7 @@ def write_usdz(out, picture):
     st.SetDefaultPrim(root.GetPrim())
     UsdPhysics.RigidBodyAPI.Apply(root.GetPrim())
     mp.add_xform(st, "/root/visual")
-    (box_pts, box_faces), (quad, quad_faces), uv = card_meshes()
+    (box_pts, box_faces), (quad, quad_faces), uv = card_meshes(card)
     assert mp.signed_volume(box_pts, box_faces) > 0, "card has inward-facing winding"
     card = mp.add_mesh(st, "/root/visual/model", box_pts, box_faces, mp.vertex_normals(box_pts, box_faces))
     rgb = wb.srgb(PAPER)
@@ -117,14 +117,14 @@ def write_usdz(out, picture):
     )  # fmt: skip
     UsdShade.Shader.Get(st, "/root/_materials/Print/Shader").CreateInput(
         "diffuse_texture", Sdf.ValueTypeNames.Asset
-    ).Set(Sdf.AssetPath(PRINT_TEX))
+    ).Set(Sdf.AssetPath(texture))
     UsdShade.MaterialBindingAPI.Apply(face.GetPrim()).Bind(ink)
     pc.add_collision(st, [box_pts[np.unique(np.concatenate(box_faces))]])
     st.Save()
     zip_writer = getattr(Sdf, "ZipFileWriter", None) or Usd.ZipFileWriter
     zw = zip_writer.CreateNew(str(out))
     zw.AddFile(str(tmp / "object.usdc"), "object.usdc")
-    zw.AddFile(str(tmp / "pattern.png"), PRINT_TEX)
+    zw.AddFile(str(tmp / "pattern.png"), texture)
     zw.Save()
 
 
