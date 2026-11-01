@@ -60,7 +60,7 @@ EOF
 
 install_data() {
   local secret
-  secret=$(ssh "$GATEWAY_HOST" cat "$GW_HOME/data.secret")
+  secret=$(ssh "$GATEWAY_HOST" cat "$GW_HOME/data.secret" | grep -xE '[0-9a-f]{64}' || true)  # login banners print too
   [ -n "$secret" ] || die "no $GW_HOME/data.secret on $GATEWAY_HOST: run install-gateway first"
   ssh "$DATA_HOST" "umask 077 && mkdir -p $DATA_HOME && cat > $DATA_HOME/gateway.secret" <<<"$secret"
   ssh "$DATA_HOST" bash -s -- "$(ssh -G "$GATEWAY_HOST" | awk '/^hostname /{print $2}')" <<EOF
