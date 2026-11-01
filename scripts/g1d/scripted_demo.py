@@ -123,10 +123,6 @@ HALF_DRY_RATE = np.deg2rad(1.0)  # per action
 # stays under the tall cup's sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm
 # also keeps the tall cup in reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk threw out 10-22%
 HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.035}
-# HALF_LIFT is the grey cup's; a taller target cup is lifted less, so that its rim and the tall cup's path stay where
-# they were probed. Full, the tall cup throws beans when it nears its reach (the 10 cm blue cup at 0.12 m: 9/22 L0
-# episodes failed against 3/12 grey, 2026-11-01)
-HALF_RIM_TOP = 0.089 + HALF_LIFT  # m, the target rim above the desk in mid-air
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
@@ -613,13 +609,12 @@ def half_cup_actions(env):
     lm = env.scene_manager.layout_manager
     beans = len(lm.get_scene_object(0, lm.get_instance_name(0, "beans")).get_particle_positions()[0])
     cavity = lm.get_scene_object(0, lm.get_instance_name(0, "target_cup")).instance_config["cavity"]
-    lift = HALF_RIM_TOP - cavity["height"]
     return cup_to_cup_actions(
         env,
         pour_share=HALF_FILL * round_cup_shape.capacity(cavity) / beans,
         place=True,
         meet=HALF_MEET,
-        lift=lift,
+        lift=HALF_LIFT,
         rim_down=HALF_RIM_DOWN,
         dry_rate=HALF_DRY_RATE,
     )
