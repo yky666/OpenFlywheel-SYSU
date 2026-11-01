@@ -66,8 +66,12 @@ SCENES = {  # env config: (scene dir, Room category, Room position, object (x, y
 RED_BEAN_COLOR = "color(0.15, 0.008, 0.01)"
 RED_BEAN_MDL = "$Robodojo_ASSETS/Material/Fluid/RedBean.mdl"
 # Beans are PBD solid (granular) particles: 5.6 mm spheres of 0.1 g, the volume and mass of a real 7 x 5 x 5 mm bean,
-# smooth (friction 0.2), no cohesion. The 13 mm pitcher pour opening jams beans above ~5 mm, so the pitcher task no
-# longer pours (4 mm spheres did; check_pitcher_fluid.py --red-beans).
+# no cohesion. Friction 0.3 is fitted to the real G1D-PourBeansEps380 pours (scripts/g1d/bean_tilt_probe.py, 2026-11-01:
+# the tall cup filled to the real 131 mm, rolled at the real ~2 deg/s, sheds 5% at 88 deg and 25% at 98 deg; the real
+# cups first catch beans at 86-90 deg and are about half full, a quarter of the tall cup, by the 93-99 deg peak).
+# At 0.2 the same cup sheds at 82 / 92 deg and a poured pile stands at 13 deg (atan 0.2), at 0.3 at 18 deg; real
+# beans stand at ~25-30 deg. Bean size hardly matters (4.5 mm: within 1 deg). The 13 mm pitcher pour opening jams
+# beans above ~5 mm, so the pitcher task no longer pours (4 mm spheres did; check_pitcher_fluid.py --red-beans).
 RED_BEAN_PHYSICS = {
     "granular": True,
     "particle_mass": 1e-4,
@@ -83,7 +87,7 @@ RED_BEAN_PHYSICS = {
         "isosurface": False,  # render the particles as beans, not a liquid surface
     },
     "particle_material": {
-        "friction": 0.2,
+        "friction": 0.3,
         "particle_friction_scale": 1.0,
         "damping": 0.0,
         "adhesion": 0.0,

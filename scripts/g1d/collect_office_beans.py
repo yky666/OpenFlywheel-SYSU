@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.g1d import scripted_demo as demo  # noqa: E402
 from scripts.objects import measuring_cup_shape as cup_shape  # noqa: E402
+from scripts.objects.round_cup_shape import in_cavity as in_round_cavity  # noqa: E402
 
 CAMERAS = ("cam_head", "cam_left_wrist", "cam_right_wrist")
 TASK = "Pour all red beans from the tall measuring cup into the short measuring cup."
@@ -33,17 +34,6 @@ def in_cavity(points, position, quaternion, height):
     """
     local = Rotation.from_quat(np.asarray(quaternion)[[1, 2, 3, 0]]).inv().apply(points - position)
     return cup_shape.in_cavity(local - cup_shape.origin_shift(height), height)
-
-
-def in_round_cavity(points, position, quaternion, cup):
-    """Bean centres inside a round cup (origin at its bbox centre): above the inner bottom, below the rim, within the
-    inner wall. `cup` = dict(height, radius (inner, at the rim), bottom (thickness)[, radius_bottom (inner, at the
-    bottom) for a tapered cup])."""
-    local = Rotation.from_quat(np.asarray(quaternion)[[1, 2, 3, 0]]).inv().apply(points - position)
-    z = local[:, 2] + cup["height"] / 2
-    low = cup.get("radius_bottom", cup["radius"])
-    radius = low + (cup["radius"] - low) * z / cup["height"]
-    return (z > cup["bottom"]) & (z < cup["height"]) & (np.linalg.norm(local[:, :2], axis=1) < radius)
 
 
 def counts(points, poses, target=None):

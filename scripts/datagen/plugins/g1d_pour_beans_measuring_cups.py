@@ -20,7 +20,7 @@ ROUND_WALL, ROUND_BOTTOM = 0.002, 0.004  # m; a round target cup's wall and bott
 
 
 def target_cup(lm):
-    """None for the short measuring cup; else the round cavity (collect_office_beans.in_round_cavity) of the target
+    """None for the short measuring cup; else the round cavity (scripts/objects/round_cup_shape.py) of the target
     cup: the layout entry's "cavity" when given (tapered cups), otherwise a straight cup of its layout size."""
     cfg = lm.get_scene_object(0, lm.get_instance_name(0, "target_cup")).instance_config
     if cfg["category"] == "measuring_cup":

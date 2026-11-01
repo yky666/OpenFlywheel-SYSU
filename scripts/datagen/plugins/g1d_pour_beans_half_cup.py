@@ -3,7 +3,7 @@ beans from the tall measuring cup into the grey or blue cup, both cups put back 
 
 Acceptance half_cup_v1, the locked platform definition (real2sim/tasks/g1d_pour_beans_half_cup/registration.json),
 held for HOLD frames in a row:
-- the target cup's cavity holds FILL of its capacity in beans (capacity: its cavity volume at PACKING, 5.6 mm beans);
+- the target cup's cavity holds FILL of its capacity in beans (capacity: round_cup_shape.capacity);
 - at most SPILL of the beans that left the tall cup are outside both cups;
 - both cups stand within UPRIGHT_DEG of upright, back on the desk: within REST_M of their start height.
 """
@@ -13,6 +13,7 @@ import numpy as np
 from scripts.datagen.plugins import g1d_pour_beans_measuring_cups as base
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.collect_office_beans import counts
+from scripts.objects.round_cup_shape import capacity, fill_ok
 
 TASK = "g1d_pour_beans_half_cup"
 ACCEPTANCE = "half_cup_v1"
@@ -23,26 +24,15 @@ FILL = (0.30, 0.75)  # of the target's capacity: about half a cup
 SPILL = 0.05  # of what left the tall cup
 UPRIGHT_DEG = 15
 REST_M = 0.01
-BEAN_D, PACKING = 0.0056, 0.6  # the PBD beans (m) and how densely they settle in a cup
-
-
-def capacity(cavity):
-    """Beans a round cavity (collect_office_beans.in_round_cavity) holds when full."""
-    h = cavity["height"] - cavity["bottom"]
-    r1, r0 = cavity["radius"], cavity.get("radius_bottom", cavity["radius"])
-    volume = np.pi * h / 3 * (r1**2 + r1 * r0 + r0**2)
-    return volume * PACKING / (np.pi / 6 * BEAN_D**3)
 
 
 def tilt_deg(pose):
     return float(np.degrees(np.arccos(np.clip(demo.from_wxyz(pose[3:]).as_matrix()[2, 2], -1, 1))))
 
 
-def accepted(result, cap, poses, start_z):
-    poured = result["total"] - result["source"]
+def accepted(result, cup, poses, start_z):
     return bool(
-        FILL[0] * cap <= result["target"] <= FILL[1] * cap
-        and result["outside"] <= SPILL * max(poured, 1)
+        fill_ok(result["target"], result["source"], result["total"] - result["overlap"], cup, FILL, SPILL)
         and all(tilt_deg(p) <= UPRIGHT_DEG for p in poses)
         and np.all(np.abs(np.asarray(poses)[:, 2] - start_z) <= REST_M)
     )
@@ -68,7 +58,7 @@ class Episode(base.Episode):
         self.history["particles"].append(points.astype(np.float32))
         self.history["cup_poses"].append(poses.astype(np.float32))
         self.history["counts"].append([self.final_counts[k] for k in COUNT_KEYS])
-        return accepted(self.final_counts, self.capacity, poses, self.start_z)
+        return accepted(self.final_counts, self.target, poses, self.start_z)
 
     def summary(self):
         cap = getattr(self, "capacity", None)
@@ -94,6 +84,6 @@ def audit(privileged, quality):
     fills = []
     for points, frame in zip(particles[-HOLD:], poses[-HOLD:]):
         result = counts(points.astype(float), base.pose_map(frame), target)
-        assert accepted(result, cap, frame, start_z), result
+        assert accepted(result, target, frame, start_z), result
         fills.append(result["target"] / cap)
     return dict(beans=total, capacity_beans=round(cap), fill=round(float(np.mean(fills)), 3))

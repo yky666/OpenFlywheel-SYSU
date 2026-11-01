@@ -10,10 +10,9 @@ TARGET_NAMES = {
     ("plastic_cup", 9): {"zh": "灰色的粗口杯", "en": "the grey cup"},
     ("plastic_cup", 8): {"zh": "蓝色杯子", "en": "the blue cup"},
 }
-# The tall cup holds ~850 beans, about half of a target cup (prepare_pour_half_layouts.py); the locked definition's
-# 30-75% of the target's capacity (the datagen plugin counts that exactly, by the cup's cavity) is ~60% of them or more
-POURED_MIN = 0.6  # at least this share leaves the tall cup ...
-IN_CUP = 0.95  # ... and of that, this share is in the target: at most 5% spilled
+# the locked platform definition: the target cup 30-75% full (of its capacity, round_cup_shape), at most 5% of what
+# left the tall cup spilled; the datagen plugin's half_cup_v1 counts the same beans
+FILL, SPILL = (0.30, 0.75), 0.05
 
 
 class G1dPourBeansHalfCupCommon(G1dPourBeansCupToCupCommon):
@@ -28,32 +27,22 @@ class G1dPourBeansHalfCupCommon(G1dPourBeansCupToCupCommon):
         self.step_lim = 1200  # the real episodes take 12-32 s to pick, pour and put back both cups
 
     def pour_check(self):
-        return self.reward_manager.is_A_fluid_in_B(
-            "beans",
-            "target_cup",
-            percentage_threshold=IN_CUP,
-            label_C="source_cup",
-            B_buffer=0.0,
-            C_buffer=0.0,
-            B_z_threshold=0.001,
-            C_residual_threshold=1 - POURED_MIN,
-            ignore_scattered=True,
-            scatter_connect_radius=0.012,
-            scatter_min_component_size=7,
-            max_ignore_ratio=0.02,
+        return self.reward_manager.is_fluid_fill_in_range(
+            "beans", "target_cup", fill=FILL, label_C="source_cup", spill_max=SPILL
         )
 
     def run_reward(self):
-        # both cups back on the desk, upright, both hands open
-        self.reward_manager.trigger_check(
+        # all at once: about half a cup poured, both cups back on the desk upright, both hands open. Not trigger_check:
+        # in its "level" mode the conditions are not looked at, so a fill reached mid-pour, cups still held up, passed
+        self.reward_manager.check(
             [
+                self.pour_check(),
                 self.reward_manager.is_all_gripper_open(),
                 self.reward_manager.is_axis_up(label="source_cup", axis=[0, 0, 1], threshold=15),
                 self.reward_manager.is_axis_up(label="target_cup", axis=[0, 0, 1], threshold=15),
                 self.reward_manager.is_not_lift(label="source_cup", z_threshold=0.01),
                 self.reward_manager.is_not_lift(label="target_cup", z_threshold=0.01),
-            ],
-            [self.pour_check()],
+            ]
         )
 
     def gen_instruction(self, env_idx):
