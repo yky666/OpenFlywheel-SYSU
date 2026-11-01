@@ -1035,6 +1035,10 @@ class RewardManager:
         }
         return ("is_pattern_built", args)
 
+    def is_fluid_fill_in_range(self, label_A, label_B, fill=(0.3, 0.75), label_C=None, spill_max=0.05):
+        args = {"label_A": label_A, "label_B": label_B, "fill": list(fill), "label_C": label_C, "spill_max": spill_max}
+        return ("is_fluid_fill_in_range", args)
+
     def is_A_xy_distance_close_to_pos(self, label, pos, dis_threshold=0.03):
         args = {"label": label, "pos": pos, "dis_threshold": dis_threshold}
         return ("is_A_xy_distance_close_to_pos", args)

@@ -37,7 +37,7 @@
 | `Articulation/plastic_bottle/00000–00005` 上面 6 个瓶子的能拧盖版本 | 同上 | `make_plastic_bottle.py`（同一次运行写出） | 同 Clutter 版；关节 `cap_twist`（转 0–720°，拧两圈松开）+ `cap_lift`（mimic 跟随，每圈升 2.7 mm 螺距，估计） | 同上；瓶盖 2 g、中间连杆 0.1 g（估计） | 同上，摩擦写进 USD 物理材质（`ArticulationObject` 不读 metadata） | 同上 | 已装（2026-10-23），无任务使用；盖子拧到头也不会脱离瓶身 |
 
 - **摩擦“默认”**：运行时 `env/scene_manager/objects/rigid.py` 只读 `physics.static_friction` / `dynamic_friction`，不写就是 0.6 / 1.5。生成脚本写进 `metadata.json` 的 `friction`（0.25 / 0.5）不生效，USD 里也没有绑定物理材质。要让实测摩擦生效，生成脚本要改写这两个键。
-- **任务里的红豆**是 5.6 mm PBD 球形颗粒（与实测单粒等体积）（`scripts/g1d/build_asset.py` 的 `RED_BEAN_PHYSICS`，单粒 0.1 g（同实测）、摩擦 0.2），不是上面的网格；摩擦 0.2 是 4 mm 时为了能从 13 mm 壶嘴倒出来调的，没有实测依据；5.6 mm 颗粒会堵住壶嘴，壶倒杯任务需另行处理。
+- **任务里的红豆**是 5.6 mm PBD 球形颗粒（与实测单粒等体积）（`scripts/g1d/build_asset.py` 的 `RED_BEAN_PHYSICS`，单粒 0.1 g（同实测）），不是上面的网格。摩擦 11-01 起是 0.3（原 0.2，是 4 mm 时为了能从 13 mm 壶嘴倒出来调的），按真机 G1D-PourBeansEps380 的倒豆标定（`scripts/g1d/bean_tilt_probe.py`）：高杯装到真机的 131 mm（约 3100 颗，生成方式 `spawn: {region: box, packing: hex}`），按真机的约 2°/s 倾转，88° 出 5%、98° 出 25%；真机目标杯 86–90° 开始接到豆子、93–99° 峰值时约半杯（高杯的四分之一）。0.2 时同样的杯子 82° / 92° 就出，倒在桌上的豆堆只有 13°（约 atan 0.2），0.3 时 18°，真实红豆约 25–30°，仍偏低。粒径影响很小（4.5 mm 起流只差 1°）。5.6 mm 颗粒会堵住壶嘴，壶倒杯任务需另行处理。
 - **质量上限**：`rigid.py` 把刚体质量截到 ≤ 0.5 kg；布局条目的 `physics.mass_cap` 可以放开（只有客区椅子用）。
 
 ## 积木库（Blocks）

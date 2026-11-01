@@ -41,6 +41,7 @@ from scripts.objects import (
     block_patterns,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
+    round_cup_shape,  # noqa: E402
 )
 
 POLICY = "scripted_demo"
@@ -108,15 +109,19 @@ C2C_TILT, C2C_DRY = np.deg2rad(150), np.deg2rad(60)  # most tilt; nothing leaves
 C2C_DRY_RATE, C2C_TILT_RATE = np.deg2rad(2.0), np.deg2rad(1.0)  # per action; faster and the arm lags, the cup slips
 C2C_SETTLE, C2C_SETTLE_ERR = 40, 0.01  # most actions held in mid-air until both grasp points are this close
 C2C_POUR, C2C_FLOW = 0.85, 0.004  # of the beans out of the source cup; tilt further while less leaves per action
-# g1d_pour_beans_half_cup: the tall cup holds about half a target cup of beans (a fuller PBD heap jams), which lies
-# low in it and slides out at once at ~100 deg; pour most of them, then put both cups back where they stood and let go
-HALF_POUR = 0.9
+# g1d_pour_beans_half_cup: the tall cup is full as the real one (~3100 beans) and sheds beans from ~88 deg; stop
+# rolling once HALF_FILL of the target cup's capacity has left it (more follows while it rolls back), then put both
+# cups back where they stood and let go
+HALF_FILL = 0.4
+# the first, empty roll at the real ~35 deg/s (eps380 FK: 0 to 70 deg in ~2 s); at C2C_DRY_RATE (60 deg/s) a hand
+# still catching up with the meet point jerks the full cup and throws beans over the rim
+HALF_DRY_RATE = np.deg2rad(1.0)  # per action
 # where the real hands meet (eps380_episodes.py FK at the frame the right wrist rolls most): the target cup 40.7 cm
-# ahead of the robot base and 3.3 cm left of it. The real cup is lifted 6 cm, its tall cup rolling only ~31 deg, being
-# full; rolled to ~100 deg over a cup that low, the tall cup's body knocked the target hand (0-80% in the cup), so lift
-# it 12 cm as the other cup-to-cup pours and hold it 3.5 cm under the rim: the hand then stays under the tall cup's
-# sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm also keeps the tall cup in
-# reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk on reaching it threw out 10-22%
+# ahead of the robot base and 3.3 cm left of it. The real cup is lifted 6 cm; the real tall cup rolls to 87-99 deg
+# (median 96, eps380 FK) as here. Rolled to ~100 deg over a cup that low, the tall cup's body knocked the target hand
+# (0-80% in the cup), so lift it 12 cm as the other cup-to-cup pours and hold it 3.5 cm under the rim: the hand then
+# stays under the tall cup's sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm
+# also keeps the tall cup in reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk threw out 10-22%
 HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.035}
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
@@ -387,13 +392,13 @@ def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET,
         yield steer(0.0)
 
 
-def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, rim_down=None):
+def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, rim_down=None, dry_rate=C2C_DRY_RATE):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
     gone over; back upright. With `place`, both cups then go back down where they stood and the hands open and back
     off. `meet` (x to the target's side, y ahead; m) puts the target cup's mid-air axis relative to the robot base
     instead of at the world C2C_MEET point; `lift` (m) replaces the target kind's C2C_LIFT; `rim_down` overrides
-    C2C_RIM_DOWN entries."""
+    C2C_RIM_DOWN entries; `dry_rate` (rad per action) is the first roll's rate, up to C2C_DRY."""
     pour_share = C2C_POUR if pour_share is None else pour_share
     rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
     lm = env.scene_manager.layout_manager
@@ -554,7 +559,7 @@ def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, 
     returning = int(np.ceil(C2C_TILT / RETURN_RATE)) + STEP_MARGIN
     theta, prev = 0.0, 0.0
     while theta < C2C_DRY:
-        theta = min(theta + C2C_DRY_RATE, C2C_DRY)
+        theta = min(theta + dry_rate, C2C_DRY)
         yield steer(theta)
     while (now := 1 - inside("source_cup").mean()) < pour_share and step < env.step_lim - returning:
         if now - prev < C2C_FLOW:  # tilt further only while the stream is weak
@@ -587,8 +592,17 @@ def cup_to_cup_actions(env, pour_share=None, place=False, meet=None, lift=None, 
 
 def half_cup_actions(env):
     """g1d_pour_beans_half_cup: the cup-to-cup pour of about half a cup, both cups put back on the desk."""
+    lm = env.scene_manager.layout_manager
+    beans = len(lm.get_scene_object(0, lm.get_instance_name(0, "beans")).get_particle_positions()[0])
+    cavity = lm.get_scene_object(0, lm.get_instance_name(0, "target_cup")).instance_config["cavity"]
     return cup_to_cup_actions(
-        env, pour_share=HALF_POUR, place=True, meet=HALF_MEET, lift=HALF_LIFT, rim_down=HALF_RIM_DOWN
+        env,
+        pour_share=HALF_FILL * round_cup_shape.capacity(cavity) / beans,
+        place=True,
+        meet=HALF_MEET,
+        lift=HALF_LIFT,
+        rim_down=HALF_RIM_DOWN,
+        dry_rate=HALF_DRY_RATE,
     )
 
 

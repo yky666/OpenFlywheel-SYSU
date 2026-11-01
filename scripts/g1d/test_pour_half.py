@@ -15,6 +15,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.datagen.plugins import g1d_pour_beans_half_cup as plugin  # noqa: E402
+from scripts.objects import round_cup_shape  # noqa: E402
 
 TASK_DIR = ROOT / "real2sim/tasks/g1d_pour_beans_half_cup"
 GREY = dict(height=0.089, radius=0.031, bottom=0.004)
@@ -40,9 +41,9 @@ def test_half_cup_acceptance():
     cap, upright, start_z = plugin.capacity(GREY), np.array([0.0, 0, 0.9, 1, 0, 0, 0]), np.array([0.9, 0.9])
     poses = [upright, upright]
 
-    def ok(target, outside=0, poses=poses, total=1740):
-        source = total - target - outside
-        return plugin.accepted(dict(total=total, source=source, target=target, outside=outside), cap, poses, start_z)
+    def ok(target, outside=0, poses=poses, total=3100):
+        counts = dict(total=total, source=total - target - outside, target=target, outside=outside, overlap=0)
+        return plugin.accepted(counts, GREY, poses, start_z)
 
     assert ok(round(0.5 * cap))
     assert not ok(round(0.2 * cap)) and not ok(round(0.8 * cap))  # too little, overfilled
@@ -50,6 +51,16 @@ def test_half_cup_acceptance():
     tilted = np.r_[0, 0, 0.9, np.cos(np.deg2rad(10)), np.sin(np.deg2rad(10)), 0, 0]  # 20 deg about x
     assert not ok(round(0.5 * cap), poses=[upright, tilted])
     assert not ok(round(0.5 * cap), poses=[upright, np.r_[0, 0, 0.95, 1, 0, 0, 0]])  # still held up, not put back
+
+
+def test_fill_check():
+    """The task check (func_parser.is_fluid_fill_in_range) and the plugin count the same beans with the same rule."""
+    at, upright = np.array([0.0, 0.0, 0.9]), np.array([1.0, 0, 0, 0])
+    inside = np.array([[0.0, 0.0, 0.9], [0.02, 0.0, 0.88], [0.0, 0.0, 0.9 + GREY["height"] / 2 + 0.001]])
+    assert round_cup_shape.in_cavity(inside, at, upright, GREY).tolist() == [True, True, False]  # above the rim: out
+    half = round(0.5 * round_cup_shape.capacity(GREY))
+    assert round_cup_shape.fill_ok(half, 3100 - half - 40, 3100, GREY, (0.3, 0.75), 0.05)  # 40 of ~880 spilled
+    assert not round_cup_shape.fill_ok(half, 3100 - half - 100, 3100, GREY, (0.3, 0.75), 0.05)  # 100 of ~940
 
 
 def test_layouts():
@@ -67,6 +78,8 @@ def test_layouts():
         assert first["Instruction"] == rows[0]["instruction"] and first["Robot"]["init_joint_pos"] == rows[0]["start"]
         assert first["Rigid"]["measuring_cup"][0]["default_pos"][:2] == rows[0]["source"][:2]
         assert first["Room"]["table_height"] == 0.83
+        beans = first["Fluid"]["wuliangye"][0]["physics"]
+        assert beans["spawn"] == {"region": "box", "packing": "hex"} and beans["particle_material"]["friction"] == 0.3
         train = sorted((folder / "600").glob("g1d_pour_beans_half_cup_*.json"))
         assert len(train) == 40 and json.loads((folder / "600" / "split.json").read_text())["split"] == "train"
         for path in train:

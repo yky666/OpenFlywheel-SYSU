@@ -17,14 +17,18 @@ import argparse
 from copy import deepcopy
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.g1d.build_asset import RED_BEAN_PHYSICS  # noqa: E402
+
 TASK = "g1d_pour_beans_half_cup"
 DIR = ROOT / "real2sim" / "tasks" / TASK
 TOP = 0.83  # desk height of the layouts (m)
-# target cups: platform object -> layout physics and cavity (collect_office_beans.in_round_cavity)
+# target cups: platform object -> layout physics and cavity (scripts/objects/round_cup_shape.py)
 CUPS = {
     "Rigid/plastic_cup/00009": dict(  # grey straight tumbler, from the real head frames
         idx=9, size=[0.066, 0.066, 0.089], mass=0.06, cavity=dict(height=0.089, radius=0.031, bottom=0.004)
@@ -37,14 +41,11 @@ CUPS = {
     ),
 }
 JITTER = 0.03  # m, each cup, train layouts
-# The tall cup's beans: the template's ellipsoid (width 0.92) cut to this height scale, ~850 beans settling ~3 cm deep:
-# about half of either target cup, poured out whole. The real cup is ~85% full, but a PBD heap that tall sticks to the
-# cup until ~90 deg and then slides out at once (2026-11-01 probes), so a half pour cannot be stopped at half.
-BEANS_SZ, BEANS_HALF, BEANS_BOTTOM = (
-    1.09,
-    0.035,
-    0.006,
-)  # height scale; ellipsoid half height at scale 1; m off the desk
+# The tall cup's beans, filled as the real ones (131 mm in a 170 mm cup, ep0 head frame): ~3100 of them, the
+# fluid mesh's bounding box (width 0.92) packed hexagonally to this height scale, settling to 130 mm
+# (bean_tilt_probe.py); a cubic fill of the mesh itself holds half that. Physics: build_asset.RED_BEAN_PHYSICS.
+BEANS_SZ, BEANS_HALF, BEANS_BOTTOM = 2.15, 0.035, 0.006  # height scale; mesh half height at scale 1; m off the desk
+BEANS_SPAWN = {"region": "box", "packing": "hex"}
 MIN_APART = 0.18  # m between the cups, as the real episodes
 
 
@@ -63,6 +64,7 @@ def layout(template, source, target, cup, start, instruction=None):
     width = beans["visual"]["scale"][0]
     beans["visual"] = dict(beans["visual"], scale=[width, width, BEANS_SZ])
     beans["scale"] = [1 / width, 1 / width, 1 / BEANS_SZ]
+    beans["physics"] = dict(beans["physics"], **deepcopy(RED_BEAN_PHYSICS), spawn=dict(BEANS_SPAWN))
     lay["Robot"] = {"init_joint_pos": start}
     if instruction:
         lay["Instruction"] = instruction

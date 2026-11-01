@@ -7,6 +7,7 @@ import torch
 import transforms3d as t3d
 
 from env.reward_manager.pattern_match import pattern_built
+from scripts.objects import measuring_cup_shape, round_cup_shape
 from utils.transformer import *
 
 if TYPE_CHECKING:
@@ -1951,6 +1952,41 @@ class Func_Parser:
             args["yaw_threshold"],
         )
         return 1.0 if built else 0.0
+
+    def is_fluid_fill_in_range(self, args):
+        """Fluid `label_A` fills round cup `label_B` (its layout entry's "cavity", round_cup_shape) to a share of the
+        cup's capacity within `fill`, with at most `spill_max` of what left measuring cup `label_C` outside both."""
+        env_idx, lm = args["env_idx"], self.layout_manager
+
+        def pose(label):
+            pos, quat = lm.get_instance_pose(
+                inst_name=lm.get_instance_name(label=label, env_idx=env_idx), env_idx=env_idx
+            )
+            return np.asarray(pos, dtype=float).reshape(-1)[:3], np.asarray(quat, dtype=float).reshape(-1)[:4]
+
+        fluid = lm.get_scene_object(
+            inst_name=lm.get_instance_name(label=args["label_A"], env_idx=env_idx), env_idx=env_idx
+        )
+        points = np.asarray(fluid.get_particle_positions()[0], dtype=float)
+        if not len(points):
+            return 0.0
+        points = points @ t3d.quaternions.quat2mat(fluid.init_ori).T + np.asarray(fluid.init_pos, dtype=float)
+        name_B = lm.get_instance_name(label=args["label_B"], env_idx=env_idx)
+        cup = lm.get_scene_object(inst_name=name_B, env_idx=env_idx).instance_config.get("cavity")
+        if not cup:
+            return 0.0
+        in_B = round_cup_shape.in_cavity(points, *pose(args["label_B"]), cup)
+        in_C = np.zeros(len(points), dtype=bool)
+        if args.get("label_C"):
+            name_C = lm.get_instance_name(label=args["label_C"], env_idx=env_idx)
+            height = float(np.ptp(np.asarray(lm.get_instance_bbox_vertices(inst_name=name_C, env_idx=env_idx))[:, 2]))
+            pos, quat = pose(args["label_C"])
+            local = (points - pos) @ t3d.quaternions.quat2mat(quat)
+            in_C = measuring_cup_shape.in_cavity(local - measuring_cup_shape.origin_shift(height), height) & ~in_B
+        ok = round_cup_shape.fill_ok(
+            int(in_B.sum()), int(in_C.sum()), len(points), cup, args["fill"], args["spill_max"]
+        )
+        return 1.0 if ok else 0.0
 
     def is_A_functional_point_close_to_B_functional_point(self, args):
         env_idx = args["env_idx"]
