@@ -32,6 +32,7 @@ from scipy.spatial.transform import Rotation
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import OBJECT_LIBRARIES, object_dir  # noqa: E402
+from scripts.g1d.build_asset import RED_BEAN_PHYSICS  # noqa: E402
 from scripts.g1d.prepare_office_beans_layouts import sample_layouts, yaw_wxyz  # noqa: E402
 
 TASK = "g1d_pour_beans_cup_or_mug"
@@ -172,6 +173,7 @@ def main():
         fluid = layout["Fluid"]["wuliangye"][0]
         rel_z = BEAN_GAP + BEAN_HALF * scale - tall_h / 2
         fluid.update(zlim=[rel_z, rel_z], visual=dict(fluid["visual"], scale=[scale] * 3), scale=[1 / scale] * 3)
+        fluid["physics"] = dict(fluid["physics"], **deepcopy(RED_BEAN_PHYSICS))  # not the template's
         fluid["default_pos"] = [sx, sy, source["default_pos"][2] + rel_z]
         distractors = sample_distractors(rng, library, [(sx, sy), (tx, ty)], table_z, source_entry)
         for category, entry in distractors:

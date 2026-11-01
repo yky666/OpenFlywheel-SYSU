@@ -12,6 +12,11 @@ import json
 import math
 from pathlib import Path
 import random
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from scripts.g1d.build_asset import RED_BEAN_PHYSICS  # noqa: E402
 
 # m; |x| of the tall (pouring) and short cup, both cups' y; robot-side table edge at y = -0.60. Probed with random hand
 # and yaws (64 pours, office): inside these 16/23 passed the strict check; past them cups drop out of the grip (cups
@@ -63,6 +68,8 @@ def main():
             cup["default_pos"][:2] = (sx, sy) if src else (tx, ty)
             cup["default_ori"] = yaw_wxyz(ys if src else yt)
         layout["Fluid"]["wuliangye"][0]["default_pos"][:2] = (sx, sy)
+        beans = layout["Fluid"]["wuliangye"][0]
+        beans["physics"] = dict(beans["physics"], **deepcopy(RED_BEAN_PHYSICS))  # not the template's
         (args.output / f"g1d_pour_beans_measuring_cups_{i}.json").write_text(json.dumps(layout, indent=2) + "\n")
     (args.output / "sampling.json").write_text(
         json.dumps(

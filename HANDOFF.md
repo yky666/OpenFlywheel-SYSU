@@ -1,10 +1,11 @@
 # Project Handoff
 
 更新时间：2026-11-01
-本会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第一节。
-上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第二节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
-上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第三节）。
-上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第四节，已合并、已部署）。
+本会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第二节。
+上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第三节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第四节）。
+上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第五节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第二节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
@@ -53,6 +54,14 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重评测（2026-11-01 下午，`chongzheng/beans-other-tasks`）
+
+- **用户要求**：按现在这版更新其他任务；从 dsw-1 拉两版 EWAM（`/mnt/workspace/wanghao/ewam_ws/weights/pretrain/{5000+g1,5000+g1+humanvideo}/15w/mp_rank_00_model_states.pt`）在倒半杯 L0 上测。用户选了：测倒半杯（不是深圳倒豆）；旧布局不覆盖，按新豆子生成新 seed，基准出新版本。
+- **其他任务**：`prepare_bean_pour_layouts.py`（深圳杯或马克杯）、`prepare_office_beans_layouts.py`（办公室量杯）生成的布局显式取 `RED_BEAN_PHYSICS`（原来照抄模板的 0.2）；新增 `scripts/g1d/rebean_layouts.py`：把一个 seed 文件夹原样复制成新 seed、只换豆子物理。`g1d_pour_beans_cup_to_cup`（含 `cup_or_mug`、`measuring_cups`）和 `g1d_pour_water_into_cup` 的 `trigger_check` 是 `rising_edge`（源杯每次回正时检查），条件是生效的，**不用改**（上一节说它们和倒半杯一样不看条件，说错了）。
+- **基准 v2**（平台 DB，都已启用）：`pour_half@v2` = `g1d_lab_beans_eps380` seed 951（满杯新豆子的 34 个 L0 布局）；`pour_beans@v2` = `g1d_shenzhen_lab_beans_collect` seed 901（seed 900 经 `rebean_layouts.py`，只换豆子，布局在 5090-2 运行目录 `sz-cupmug-eval-20261022/Assets`）。脚本专家基线 `scripted-pour-half-v2-20261101`：22/34（64.7%），已发布。
+- **共享库**（用户同意）：5090-2 `/data/robodojo-assets/Assets` 新增 `Object/Real2Sim/Rigid/plastic_cup/0000{8,9}`、`Object/Real2Sim/Rigid/measuring_cup/00001`、`Eval_Layout/RoboDojo/g1d_lab/951`（44 个文件，全是新增，属主 1008、644；sha256 清单 `5090-2:/data/robodojo-runs/pour-half-20261101/install-20261101/sha256.txt`）。
+- **EWAM**：两个权重（各 17 GB）已 rsync 到 `5090-4:/data/ewam-eval/dl/{5000g1_15w,5000g1hv_15w}`；Eps380 的 T5 缓存（按 sha1(指令)，含两句倒半杯中文指令）在 `dl/t5_eps380`；评测脚本 `5090-4:/data/robodojo-runs/pour-half-20261101/run_ewam_{server,sim}.sh`，指令表 `output/ewam_prompts_951.json`。**卡住**：这两个预训练权重的动作 / 状态是 30 维、动作块 16 步（`pos_embedding` 22），而 `serve_ewam_g1d.py` 和 XPolicyLab `policy/EWAM` 都是 16 维（G1-D 微调配置动作块 64 步），加载报尺寸不符；权重里没有训练配置，dsw-1 `ewam_ws` 和 `Motus/configs` 里也没找到 30 维的配置，要用户给出 G1-D 在 30 维里的槽位、单位 / 归一化、控制频率和指令格式。5090-4 GPU 6、7 上 10-26 的两个旧 EWAM 服务端（2kRobot15w / 3kHuman6w step20000，空闲 6 天）已停。
 
 ### 搭积木任务入库 + 按卡片分拣积木（2026-11-01，`chongzheng/task-blocks-ingest-sort`）
 
