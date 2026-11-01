@@ -743,14 +743,22 @@ def block_pattern_layout(assets, room, room_pos, params, rng, index):
 PATTERN_TASKS = {"g1d": {"g1d_build_block_pattern": block_pattern_layout}}
 
 
-def build_pattern_layouts(assets, config, room, room_pos, dst):
+def write_pattern_layouts(assets, config, task, folder, seed, count):
+    """`count` layouts of PATTERN_TASKS[config][task] into `folder`, layout i drawn from its own RNG keyed by task,
+    seed and i (so no two seeds share a layout)."""
+    _, room, room_pos, _ = SCENES[config]
     params = json.loads((assets / "Room" / room / "usd" / "build_params.json").read_text())
-    for task, make in PATTERN_TASKS.get(config, {}).items():
+    make = PATTERN_TASKS[config][task]
+    folder.mkdir(parents=True, exist_ok=True)
+    for i in range(count):
+        layout = make(assets, room, room_pos, params, random.Random(f"{task}/{seed}/{i}"), i)
+        (folder / f"{task}_{i}.json").write_text(json.dumps(layout, indent=4))
+
+
+def build_pattern_layouts(assets, config, room, room_pos, dst):
+    for task in PATTERN_TASKS.get(config, {}):
         for seed in PATTERN_SEEDS:
-            (dst / str(seed)).mkdir(parents=True, exist_ok=True)
-            for i in range(PATTERN_LAYOUTS):
-                layout = make(assets, room, room_pos, params, random.Random(f"{task}/{seed}/{i}"), i)
-                (dst / str(seed) / f"{task}_{i}.json").write_text(json.dumps(layout, indent=4))
+            write_pattern_layouts(assets, config, task, dst / str(seed), seed, PATTERN_LAYOUTS)
         print(f"wrote {len(PATTERN_SEEDS) * PATTERN_LAYOUTS} {task} layouts to {dst}")
 
 
