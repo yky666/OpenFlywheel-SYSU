@@ -129,7 +129,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 ## 常见坑
 
-- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`。看见多张卡时，不管 `--device` 怎么设，每一路都在 0 号卡上渲染；5090-4 上 6 路同时跑时 0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出（10-30）。只看见一张卡时，渲染和物理都在这张卡上，出图正常。
+- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`。看见多张卡时，不管 `--device` 怎么设，每一路都在 0 号卡上渲染；5090-4 上 6 路同时跑时 0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出（10-30）。只看见一张卡时，渲染和物理都在这张卡上，出图正常。反过来，别人看见全部卡的 Isaac 进程会在每张卡上各留约 250 MiB 的上下文，十来个进程就能让一张空卡显示 2.5 GB；判断一张卡有没有人在用，要看单个进程占用超过 300 MiB 的那部分（`nvidia-smi --query-compute-apps`），不能只看总显存。
 - 每个 worker 的 `ROBODOJO_RUN_ID` 要唯一（`run_batch.py` 已经处理了）。否则同一秒启动的评测会写进同一个 `eval_result` 时间戳目录，互相删掉对方的临时视频。
 - 一个采集进程最多跑任务的 `eval_nums` 个布局（默认 50），剩下的由 `run_batch.py` 自动续跑。
 - 官方转换器会把输入目录里的所有 `.hdf5` 都转换进去，并且会先删掉同名的输出目录。所以只能通过 `export.py` 调用它：它只暂存选中的回合，输出目录已存在时直接拒绝。
