@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-model-registry`（worktree `../RoboDojo-model-registry`，基于 `origin/main@3d150d8`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第一节）。
+本会话分支：`chongzheng/bench-pour-beans-eps380`（worktree `../RoboDojo-beans-bench`，基于 `origin/main@9c4bf42`）：上海站位的量杯倒豆登记成测试基准 `pour_mcups_eps380@v1`（实验室 + 办公室），eps380-38500 和 EWAM 520v3 两次评测作为模型版本登记、发布结果；办公室 env 配置 `g1d_beans_eps380` 进 `main`（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-model-registry`（worktree `../RoboDojo-model-registry`，基于 `origin/main@3d150d8`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第一节）。
 同日另一会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第三节）。
@@ -66,6 +67,18 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
+
+- **用户要求**：这个倒豆的评测（WanVlmMask eps380-38500 的上海场景和站位对齐，10-26；同设置的 EWAM 520v3，11-02）没有记录在仿真平台的测试基准里。用户选的做法：按这次设置登记新基准（实验室 + 办公室两个条目，seed 14 × 10），直接发布两次已跑完的结果。
+- **仓库**：从 `chongzheng/eval-motus-lab-beans`（`348c79f`，只在本机，没推、没进 `main`）取办公室配置 `env_cfg/g1d_beans_eps380.yml`、机器人 `env_cfg/robot/g1d_eps380.yml` 和 `_robot_info.json` 一条（实验室那份 `g1d_lab_beans_eps380` 早已在 `main`）。同一提交里 `make_water_cup.py` 的 `GLASS = {}` 没有任何地方赋值，没带过来。
+- **平台**（经网关 API，`chongzheng` 临时会话，用完 `end_session`）：
+  - 基准 `pour_mcups_eps380@v1`「量杯倒豆 · 上海站位」，已启用：`g1d_pour_beans_measuring_cups` × `g1d_lab_beans_eps380` / `g1d_beans_eps380`，seed 14，各 10 个布局（0–9，灰杯）。孪生：站位、摆放、起始姿态 true，物体 false（灰杯没卷尺实测，红豆是 10-23 的旧参数）。
+  - 模型 `wanvlmmask-pourbeans-eps380` v1、`ewam-2krobot15w-pourbeans520v3` v1，权重都是 OSS 路径。11-02 在 dsw-1 核过 sha256：eps380 取 `best_action_l2_38500/pytorch_model/mp_rank_00_model_states.pt`（`6570e7f0…`，和 ModelScope 下载的文件、`pretrained_models/` 那份一致；同目录 `pytorch_model_0.bin` 和 `best_action_l2/` 不是这份），EWAM 取 `checkpoint_step_20000/pytorch_model/mp_rank_00_model_states.pt`（`17087c9a…`）。
+  - 评测 `wanvlmmask-pourbeans-eps380-v1-20261026`、`ewam-2krobot15w-pourbeans520v3-v1-20261102`，状态「已完成」，`result.json` 用 `r2s publish` 发布（源在 `5090-2:/data/robodojo-runs/pour-mcups-bench-20261102/`）。任务判据都是 0：eps380 实验室 0/9（进杯 1035 颗，布局 5 达半杯）、办公室 0/8；EWAM 实验室 0/7、办公室 0/8，没有一颗进杯。
+- **资产没装共享库**：布局、灰杯 `plastic_cup/00001`（md5 `723c92e6…`）和评测时的房间只在 `5090-6:/data/robodojo-runs/motus-lab-beans-20261023/Assets`。核对过：量杯和共享库一致，但灰杯共享库没有，`real_scene1` 和 `real_scene3/usd/background.usda` 都比共享库旧。照装会改到共享库现有的房间，所以按 `pour_beans@v1` 的先例写进条目说明。要在 `5090-2` 上复现，需要先把这套布局和灰杯换到当前房间下重验，结果可能变化。
+- **验证**：`check.sh`（uv 临时环境、ruff 0.11.7）195 passed，75 个失败全是 `test_aurora_integration` 一个测试的子项：新 worktree 没拉 LFS，STL 是指针文件，与本改动无关。任务清单检查、`git diff --check`、两个 YAML 解析另跑通过。平台 API 读回：基准 active、两个条目；两个评测 `benchmark_jobs` 2 条，`auto.result.runs` 按 task + env_cfg 对上。没开浏览器看页面，没 `r2s deploy`（平台不检查 env 配置在不在）。
+- **没做**：回合视频没同步到 `5090-2:/root/RoboDojo/eval_result/`，平台的回合列表里看不到这两次（结果目录写在 `result_dir`）。`rtx5090-180` 的 tmux `ewam-8121` 服务端还在占用 GPU 0（约 20 GB）。
 
 ### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
 
