@@ -164,6 +164,9 @@ main { flex: 1; min-width: 0; padding: 36px 40px 72px; }
 .card-h { display: flex; align-items: center; gap: 10px; padding: 18px 20px 0; }
 .card-h h2 { margin: 0; font-size: 16px; font-weight: 650; }
 .card-b { padding: 14px 20px 20px; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--surface-2); }
+.card-h h2 .count { margin-left: 6px; color: var(--faint); font: 500 13px var(--mono); }
 .section-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 40px 0 16px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .section-title > .ic { display: none; }
 .section-title .muted { font-weight: 400; letter-spacing: 0; }
@@ -1018,8 +1021,8 @@ const OBJ_STAGES = [
     const done = v.filter((x) => x === 'pass' || x === 'na').length;
     return done === PHYS.length ? ok('5 项通过') : todo(`${done}/${PHYS.length} 项完成`);
   }],
-  ['library', '入共享库', (d) => (d.auto.in_library ? ok('资产库中已有') : todo(d.auto.built
-    ? '经同意装进服务器共享资产库，再刷新平台的资产库镜像' : '建好之后'))],
+  ['library', '入资产库', (d) => (d.auto.in_library ? ok('资产库中已有') : todo(d.auto.built || d.auto.unpublished
+    ? '用读写 key 提交（asset_client.py submit），在「资产入库」审核通过、5090-2 镜像同步后显示' : '建好之后'))],
 ];
 
 const DIMS = {custom: 'G1-D 自建', generalization: '泛化', memory: '记忆', precision: '精细', 'long-horizon': '长程', open: '开放'};
@@ -1212,7 +1215,7 @@ function segSlide(before) {
 window.addEventListener('resize', () => segSlide());
 // guests read everything and change nothing: the server refuses their writes, and here the controls that would try
 // are hidden (actions, uploads, bulk ticks) or locked (record fields stay readable and copyable)
-const GUEST_HIDE = /^(setQA|reviewRecord|bulk\w+|save\w+|remove\w+|delete\w+|gen\w+|unregisterTask|toggleTag|sync|setReal|resetPassword|openNew\w+|confirmObjectModeling|lockTask|forkBench|addBuiltScenes|discardDraft)\(/;
+const GUEST_HIDE = /^(setQA|reviewRecord|reviewSubmission|bulk\w+|save\w+|remove\w+|delete\w+|gen\w+|unregisterTask|toggleTag|sync|setReal|resetPassword|openNew\w+|confirmObjectModeling|lockTask|forkBench|addBuiltScenes|discardDraft)\(/;
 function guestLock(root) {
   if (!ME?.guest || !root || (UI.tab === 'datasets' && ME.ds_admin)) return;  // a guest here may still run the datasets
   root.querySelectorAll('button[onclick]').forEach((b) => { if (GUEST_HIDE.test(b.getAttribute('onclick'))) b.hidden = true; });
@@ -1248,7 +1251,7 @@ function gallery(key, paths = [], limit = 24) {
 
 // ---------- navigation ----------
 // the simulation platform's three parts, each with its pages; a part opens on the page last open in it
-const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes']],
+const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes', 'assetstore']],
   ['data', '数据', ['tasks', 'collections', 'simdatasets', 'qa']], ['eval', '评测', ['models', 'evals', 'benchmarks']]];
 // the data platform's pages, shown in the pages row; only the dataset catalogue is built so far (DATA_TODO)
 const DATA_PAGES = [['data-dash', '看板'], ['datasets', '数据集'], ['data-qa', '质检'], ['data-query', '查询']];
@@ -1269,6 +1272,7 @@ function renderNav() {
     objects: ['物体资产', 'box', live(S.object).filter(isBase).length, review(toReview()), '件物体待审核'],
     robots: ['本体管理', 'bot', live(S.embodiment).length, 0],
     prototypes: ['研究资产', 'layers', live(S.prototype).length, 0],
+    assetstore: ['资产入库', 'database', AS?.status ? `v${AS.status.release}` : '', review(AS?.status?.pending || 0), '个提交待审核'],
     tasks: ['任务定义', 'list', live(S.task).filter((t) => t.auto.dimension === 'custom').length, 0],
     collections: ['数据采集', 'database', live(S.collection).filter((d) => !['done', 'failed', 'cancelled'].includes(roundStatus(d))).length, 0],
     simdatasets: ['数据集', 'layers', live(S.simdataset).length, 0],
@@ -1370,6 +1374,114 @@ function drawerPrototype(d) {
       ${links.length ? sec(`${ic('external')}来源`, `<ul style="margin:0;padding-left:18px;line-height:1.9">${links.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a></li>`).join('')}</ul>`) : ''}
       ${a.evidence?.length ? sec(`${ic('file')}检查记录`, `<div class="toolbar">${a.evidence.map((p) => `<a class="btn" target="_blank" rel="noopener noreferrer" href="${file(p)}">${ic('file')}${esc(base(p))}</a>`).join('')}</div>`) : ''}
       <p class="hint">研究资产保留已有模型与验证记录；当前不作为完整本体或任务登记的新候选。</p>`};
+}
+
+// ---------- asset library: the long-term copy on dsw-1's NAS (asset_store.py, ASSET_STORE.md) ----------
+// submitted with a write API key (asset_client.py submit), reviewed here by simulation-platform admins; 5090-2 mirrors
+// each release (asset_client.py sync) and shows only what a release holds
+let AS = null;  // {status, subs, releases} of /api/assets/*, or {error}
+const loadAssetStore = () => Promise.all(['status', 'submissions', 'releases'].map((p) => api(`/api/assets/${p}`)))
+  .then(([status, subs, releases]) => { AS = {status, subs, releases}; })
+  .catch((err) => { AS = {error: err.message, subs: [], releases: []}; });
+const SUB_STATE = {pending: ['todo', '待审核'], approved: ['ok', '已入库'], rejected: ['bad', '已驳回']};
+const fmtBytes = (n) => (n < 1e6 ? `${Math.ceil((n || 0) / 1e3)} KB` : fmtGB(n / 1e9));
+const libText = (a) => (a.in_library ? '资产库已有' : a.unpublished ? '服务器上有，未提交资产库' : a.built ? '已建好，未提交资产库' : '还没建模');
+function subRow(s) {
+  const [cls, label] = SUB_STATE[s.state] || ['na', s.state], open = UI.asOpen === s.id, c = s.counts;
+  const toggle = `UI.asOpen = UI.asOpen === '${esc(s.id)}' ? '' : '${esc(s.id)}'; render()`;
+  const head = `<tr class="clickable" onclick="if (!event.target.closest('button')) { ${toggle} }">
+    <td class="nowrap"><button class="btn btn-sm btn-ghost mono" type="button" aria-expanded="${open}" aria-label="提交 ${esc(s.id)} 的详情" onclick="${toggle}">${ic(open ? 'chev-d' : 'chev-r', 'ic-sm')}${esc(s.id)}</button></td><td>${esc(s.name)}</td><td class="small muted nowrap">${fmtTime(s.at)}</td><td>${esc(s.note || '')}</td>
+    <td class="num nowrap">${c.added} 新增 · ${c.replaced} 替换</td><td class="num nowrap small">${fmtBytes(s.bytes)}</td>
+    <td>${s.warnings.length ? st('warn', `${s.warnings.length} 条提示`) : ''}</td><td>${st(cls, s.release ? `${label} v${s.release}` : label)}</td></tr>`;
+  if (!open) return head;
+  const list = (title, paths, n) => (n ? sec(`${title} <span class="muted small">${n} 个</span>`, `<pre class="small mono" style="max-height:240px;overflow:auto;margin:0">${esc(paths.join('\n'))}${n > paths.length ? `\n…另 ${n - paths.length} 个` : ''}</pre>`) : '');
+  const pics = s.images.length ? sec('图片', `<div class="gallery">${s.images.map((im) => `<a class="gthumb" target="_blank" rel="noopener noreferrer" href="/api/assets/blob/${im.sha}?name=${encodeURIComponent(base(im.path))}" title="${esc(im.path)}">
+    <img loading="lazy" decoding="async" src="/api/assets/blob/${im.sha}?name=${encodeURIComponent(base(im.path))}" alt="${esc(base(im.path))}"></a>`).join('')}</div>`) : '';
+  const review = s.review ? `<p class="small">${esc(s.review.name)} 于 ${fmtTime(s.review.at)} ${s.state === 'approved' ? '通过' : '驳回'}${s.review.note ? `：${esc(s.review.note)}` : ''}</p>` : '';
+  const act = s.state === 'pending' && ME?.sim_admin ? `<div class="toolbar" style="margin-top:10px">
+    <input id="as-note" placeholder="审核意见（驳回必填）" style="flex:1 1 280px;max-width:420px">
+    <button class="btn btn-primary" type="button" onclick="reviewSubmission('${esc(s.id)}', 'approve')">${ic('check')}通过，发布为 v${(AS.status?.release || 0) + 1}</button>
+    <button class="btn" type="button" onclick="reviewSubmission('${esc(s.id)}', 'reject')">${ic('x')}驳回</button></div>
+    <p class="hint">通过后 5090-2 的镜像下次同步才会拿到；替换会覆盖资产库里的同名文件（旧版本保留，可回滚）。</p>` : '';
+  return `${head}<tr><td colspan="8" style="background:var(--surface-2, transparent)">
+    <p class="small muted" style="margin:0 0 8px">提交人 ${esc(s.name)}（${esc(s.by)}，key ${esc(s.key || '—')}） · 基于 v${s.base_release} 检查</p>
+    ${s.warnings.length ? `<div class="callout">${ic('alert')}<div>${s.warnings.map(esc).join('<br>')}</div></div>` : ''}
+    ${list('新增', s.added, c.added)}${list('替换', s.replaced, c.replaced)}${pics}${review}${act}</td></tr>`;
+}
+function viewAssetStore() {
+  const head = pageHead('资产入库', '长期资产库在 dsw-1 的 NAS 上（每次入库另备份到 OSS）。新资产只能用读写 API key 提交，仿真平台管理员在这里审核通过后才算入库；5090-2 的共享资产库是它的只读镜像，平台只显示镜像里已入库的物体和布局。');
+  if (!AS) return `<div class="page">${head}<div class="card">${empty('database', '读取中…', '')}</div></div>`;
+  if (AS.error) return `<div class="page">${head}<div class="callout bad">${ic('alert')}<div>读不到资产库：${esc(AS.error)}</div></div></div>`;
+  const s = AS.status, mirror = INFO.asset_release, pending = AS.subs.filter((x) => x.state === 'pending'), done = AS.subs.filter((x) => x.state !== 'pending');
+  const behind = mirror && mirror.release !== s.release;
+  const table = (rows) => `<div class="table-wrap"><table><thead><tr><th>编号</th><th>提交人</th><th>时间</th><th>说明</th><th>改动</th><th>新数据</th><th>检查</th><th>状态</th></tr></thead><tbody>${rows.map(subRow).join('')}</tbody></table></div>`;
+  const releases = AS.releases.map((r) => `<tr><td class="num">v${r.release}</td><td class="small muted nowrap">${fmtTime(r.at)}</td><td>${esc(r.by)}</td><td>${esc(r.note || '')}</td>
+    <td class="mono small">${esc(r.submission || '命令行')}</td><td class="num nowrap small">+${r.added} ~${r.replaced} −${r.removed}</td><td class="num nowrap small">${r.files} 个 · ${fmtBytes(r.bytes)}</td></tr>`).join('');
+  return `<div class="page">${head}
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:18px">
+      <section class="card"><div class="card-h"><h2>资产库（dsw-1）</h2></div><div class="card-b">
+        <p style="margin:0 0 6px"><b class="num" style="font-size:22px">v${s.release}</b> <span class="small muted">${s.at ? `${fmtTime(s.at)} · ${esc(s.by || '')}` : '还没有版本'}</span></p>
+        <p class="small muted" style="margin:0">${s.files} 个文件、${s.links} 个软链接 · ${fmtBytes(s.bytes)} · OSS 备份 ${s.archive ? `到 v${s.archive.release}（${fmtTime(s.archive.at)}）` : '还没有'}</p></div></section>
+      <section class="card"><div class="card-h"><h2>5090-2 镜像</h2></div><div class="card-b">
+        ${mirror ? `<p style="margin:0 0 6px"><b class="num" style="font-size:22px">v${mirror.release}</b> <span class="small muted">同步于 ${fmtTime(mirror.synced_at)}</span></p>
+          <p class="small ${behind ? '' : 'muted'}" style="margin:0">${behind ? `${st('warn', '落后')} 资产库已到 v${s.release}，在 5090-2 上运行 asset_client.py sync` : '和资产库一致'}</p>`
+          : `<p class="small muted" style="margin:0">这台仿真服务器的资产库还不是镜像（没有 .r2s_release.json），平台照旧显示磁盘上的全部资产。</p>`}</div></section></div>
+    <section class="card" style="margin-bottom:18px"><div class="card-h"><h2>待审核 <span class="count">${pending.length}</span></h2></div><div class="card-b">
+      ${pending.length ? table(pending) : '<p class="small muted" style="margin:0">没有待审核的提交</p>'}</div></section>
+    <section class="card" style="margin-bottom:18px"><div class="card-h"><h2>怎么提交</h2></div><div class="card-b">
+      <p class="hint" style="margin:0 0 8px">在建好、检查过资产的机器上（运行目录的 Assets/ 或本机），用自己账号的读写 key。路径相对于含 Assets/ 的目录；一次可以交多个物体、布局，软链接原样保留。</p>
+      ${code(`export R2S_URL=${location.origin} R2S_API_KEY=<读写 key>\npython3 src/real2sim_platform/asset_client.py submit --root <含 Assets/ 的目录> \\\n    Assets/Object/Real2Sim/Rigid/<类别>/<编号> --note "<是什么、怎么检查过>"`)}</div></section>
+    ${done.length ? `<section class="card" style="margin-bottom:18px"><div class="card-h"><h2>已处理的提交</h2></div><div class="card-b">${table(done.slice(0, 50))}</div></section>` : ''}
+    <section class="card"><div class="card-h"><h2>版本记录</h2></div><div class="card-b">${releases ? `<div class="table-wrap"><table><thead><tr><th>版本</th><th>时间</th><th>发布人</th><th>说明</th><th>来自</th><th>改动</th><th>库里</th></tr></thead><tbody>${releases}</tbody></table></div>` : '<p class="small muted" style="margin:0">还没有版本</p>'}</div></section></div>`;
+}
+async function reviewSubmission(id, verdict) {
+  const note = $('#as-note')?.value.trim() || '';
+  if (verdict === 'reject' && !note) return toast('驳回要写明原因', true);
+  if (verdict === 'approve' && !confirm(`通过提交 ${id}，发布为资产库的新版本？`)) return;
+  try {
+    await api(`/api/assets/submissions/${encodeURIComponent(id)}/${verdict}`, {method: 'POST', body: JSON.stringify({note})});
+  } catch (err) { return toast(`审核失败：${err.message}`, true); }
+  await loadAssetStore();
+  toast(verdict === 'approve' ? '已入库' : '已驳回');
+  render();
+}
+
+// ---------- audit log (gateway.py): every change and every API-key request, for system admins ----------
+let AUDIT = null;  // rows newest first, or null: not loaded
+const AUDIT_ACTIONS = [[/^POST \/api\/login$/, '登录'], [/^POST \/api\/logout$/, '退出'], [/^POST \/api\/password$/, '改密码'],
+  [/^(POST|PUT|DELETE) \/api\/users$/, '管理账号'], [/^POST \/api\/keys$/, '新建 key'], [/^DELETE \/api\/keys$/, '撤销 key'],
+  [/^PUT \/api\/items$/, '修改记录'], [/^DELETE \/api\/items$/, '删除记录'], [/^POST \/api\/scan$/, '同步项目数据'],
+  [/^POST \/api\/assets\/submissions$/, '提交资产'], [/\/approve$/, '审核通过'], [/\/reject$/, '驳回'], [/^POST \/api\/(photo|video|mesh)/, '上传'],
+  [/^(GET|HEAD) /, '读取']];
+const auditAction = (r) => AUDIT_ACTIONS.find(([re]) => re.test(`${r.method} ${r.path}`))?.[1] || r.method;
+async function loadAudit(more = false) {
+  const f = UI.au ||= {user: '', via: '', q: '', failed: false};
+  const p = new URLSearchParams({limit: '200', ...(f.user && {user: f.user}), ...(f.via && {via: f.via}), ...(f.q && {q: f.q}), ...(f.failed && {failed: '1'})});
+  if (more && AUDIT?.length) p.set('before', AUDIT[AUDIT.length - 1].id);
+  try {
+    const rows = await api(`/api/audit?${p}`);
+    AUDIT = more ? [...AUDIT, ...rows] : rows;
+    UI.auMore = rows.length === 200;
+  } catch (err) { AUDIT = []; toast(`读取操作记录失败：${err.message}`, true); }
+  render();
+}
+function auditSection() {
+  if (AUDIT === null) { loadAudit(); return '<p class="small muted">读取中…</p>'; }
+  const f = UI.au, p = new URLSearchParams({format: 'csv', limit: '20000', ...(f.user && {user: f.user}), ...(f.via && {via: f.via}), ...(f.q && {q: f.q}), ...(f.failed && {failed: '1'})});
+  const rows = AUDIT.map((r) => `<tr><td class="small muted nowrap">${fmtTime(r.at)}</td><td>${esc(r.name || r.username || '—')} <span class="muted small mono">${esc(r.username || '')}</span></td>
+    <td class="small nowrap">${r.via === 'key' ? `key <span class="mono">${esc(r.key || '?')}</span>` : r.via === 'session' ? '网页' : r.via === 'login' ? '登录' : '未登录'}</td>
+    <td>${esc(auditAction(r))} <span class="mono small muted" title="${esc(`${r.method} ${r.path}${r.query ? `?${r.query}` : ''}`)}">${esc(r.path)}${r.query ? `?${esc(r.query.slice(0, 80))}` : ''}</span></td>
+    <td class="num">${r.status >= 400 ? st('bad', String(r.status)) : esc(r.status ?? '')}</td><td class="small mono muted" title="${esc(r.detail || '')}" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.detail || '')}</td>
+    <td class="small muted mono nowrap">${esc(r.ip || '')}</td></tr>`).join('');
+  return `<p class="hint" style="margin:0 0 10px">记录在网关上：网页上的每次修改（登录、退出、改密码、账号、key、录入、上传、审核）和用 API key 发的每个请求（包括只读的）；网页上的浏览不记。密码和 token 不会写进记录。保留 365 天。</p>
+    <form class="toolbar filters" style="margin-bottom:10px" onsubmit="event.preventDefault(); UI.au = {user: $('#au-user').value, via: $('#au-via').value, q: $('#au-q').value.trim(), failed: $('#au-failed').checked}; loadAudit()">
+      <select id="au-user" aria-label="账号"><option value="">全部账号</option>${USERS.map((u) => `<option value="${esc(u.username)}" ${f.user === u.username ? 'selected' : ''}>${esc(u.name)}（${esc(u.username)}）</option>`).join('')}</select>
+      <select id="au-via" aria-label="方式">${[['', '网页和 key'], ['session', '只看网页'], ['key', '只看 key'], ['login', '只看登录']].map(([v, t]) => `<option value="${v}" ${f.via === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <input id="au-q" value="${esc(f.q)}" placeholder="路径、记录编号或内容" style="flex:1 1 200px;max-width:280px">
+      <label class="small nowrap"><input id="au-failed" type="checkbox" ${f.failed ? 'checked' : ''}> 只看失败</label>
+      <button class="btn" type="submit">${ic('search')}查询</button><a class="btn" href="/api/audit?${p}" download>${ic('download')}导出 CSV</a></form>
+    ${AUDIT.length ? `<div class="table-wrap"><table><thead><tr><th>时间</th><th>账号</th><th>方式</th><th>操作</th><th>结果</th><th>内容</th><th>IP</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${UI.auMore ? `<button class="btn" type="button" style="margin-top:10px" onclick="loadAudit(true)">再加载 200 条</button>` : ''}` : '<p class="small muted">没有符合条件的记录</p>'}`;
 }
 
 // ---------- datasets: public catalog with local-copy inventory; publisher descriptions keep their original scope ----------
@@ -3634,7 +3746,7 @@ function drawerObject(d) {
     ? `<button class="hero" type="button" data-lb="${esc(key)}" data-i="0" aria-label="放大查看"><img src="${small(list[0], 1280)}" alt=""></button>`
     : `<div class="hero empty-hero">${ic('image', 'ic-lg')}${emptyText}</div>`);
   return {
-    title: objName(d), sub: `${d.id} · ${a.in_library ? '资产库已有' : a.built ? '已建好，未装共享库' : '还没建模'}${a.generator ? ` · ${a.generator}` : ''}`,
+    title: objName(d), sub: `${d.id} · ${libText(a)}${a.generator ? ` · ${a.generator}` : ''}`,
     actions: objDeleteButton(d),
     body: `${materialList()}${d.hidden ? `<div class="callout">${ic('eye-off')}<div>已隐藏：不出现在物体列表和计数里。共享资产库和代码都没动${ME?.sim_admin ? '，点右上「取消隐藏」恢复' : '，管理员可以恢复'}。</div></div>` : ''}${parent ? `<div class="callout">${ic('grid')}<div>这是 ${link('object', parent.id)}（${esc(objName(parent))}）的泛化变体，在物体页收在它的卡片里。</div></div>` : ''}
     ${libOf(d) === 'real2sim' ? reviewPanel(d) : ''}${a.built ? '' : brief}${sec('实物参考与模型', `<div class="compare">
@@ -3687,7 +3799,7 @@ function drawerObject(d) {
     ${sec(d.deformable?.family ? '通用观察（不能替代柔性验收）' : '物理检验', `<div class="table-wrap"><table class="plain"><tbody>${PHYS.filter(([k]) => !d.deformable?.family || k !== 'settle').map(([k, label, crit, cmd]) => `<tr><td style="width:110px"><label for="${fid(`checks.${k}`)}">${label}</label></td>
       <td class="small">${crit}${autoPhys(d, k) ? `<div style="margin-top:4px">${st({pass: 'ok', fail: 'bad', na: 'na'}[autoPhys(d, k)] || 'todo', `${k === 'settle' ? '脚本' : 'agent'}：${CHECK_STATES[autoPhys(d, k)] || autoPhys(d, k)}`)}
         <span class="muted">${k === 'settle' ? `倾斜 ${a.check.tilt_deg}°，速度 ${a.check.speed_m_s} m/s，` : esc(a.check.notes?.[k] ? `${a.check.notes[k]}，` : '')}${esc(a.check.checked_at || '')}${d.checks?.[k] ? '；以右侧人工结论为准' : ''}</span></div>` : ''}${cmd(d) ? `<div style="margin-top:6px">${code(cmd(d))}</div>` : ''}</td><td style="width:110px">${sel(d, `checks.${k}`, CHECK_STATES)}</td></tr>`).join('')}</tbody></table></div>`)}
-    ${sec('仿真资产', `<dl class="kv"><dt>资产目录</dt><dd class="mono small">${esc(rel(a.dir) || '—')} ${a.in_library ? st('ok', '已入库') : a.built ? st('todo', '已建好，未装共享库') : st('todo', '未找到')}</dd>
+    ${sec('仿真资产', `<dl class="kv"><dt>资产目录</dt><dd class="mono small">${esc(rel(a.dir) || '—')} ${a.in_library ? st('ok', '已入库') : a.built || a.unpublished ? st('todo', libText(a)) : st('todo', '未找到')}</dd>
       ${!a.in_library && a.check?.asset_dir ? `<dt>建好的资产</dt><dd class="mono small">${esc(a.check.asset_dir)}</dd>` : ''}
       <dt>生成脚本</dt><dd class="mono small">${esc(a.generator || '—')}</dd>
       <dt>仿真尺寸</dt><dd class="mono">${mm(a.size, 1)} mm</dd>
@@ -4043,7 +4155,7 @@ const PICK = {
     text: (o) => `${o.id} ${objName(o)} ${o.name_en || ''} ${o.auto.category} ${namesText(o)}`,
     empty: '没有匹配的物体；新物体先在「物体资产」登记',
     card: (o) => `<div class="small">${measured(o) ? `实测 ${esc(dimText(o))} mm · ${o.real_mass} g` : `仿真 ${mm(o.auto.size)} mm${num(o.auto.mass) ? ` · ${(o.auto.mass * 1000).toFixed(0)} g` : ''}`}</div>
-      <div class="small muted">${o.auto.in_library ? '资产库已有' : o.auto.built ? '已建好，未装共享库' : '还没建模'}${o.auto.renders?.length ? '' : o.auto.photos?.length ? ' · 图为实拍' : ''}</div>`,
+      <div class="small muted">${libText(o.auto)}${o.auto.renders?.length ? '' : o.auto.photos?.length ? ' · 图为实拍' : ''}</div>`,
   },
   task: {
     all: () => live(S.task).sort((x, y) => Number(y.auto.dimension === 'custom') - Number(x.auto.dimension === 'custom') || x.id.localeCompare(y.id)),
@@ -4891,7 +5003,8 @@ function viewUsers() {
         <p id="nu-err" class="field-error" role="alert"></p>
         <button class="btn btn-primary" type="submit">${ic('plus')}创建账号</button>
       </form></div></section>
-  </div></div>`;
+  </div>
+  <section class="card" style="margin-top:18px"><div class="card-h"><h2>操作记录</h2></div><div class="card-b">${auditSection()}</div></section></div>`;
 }
 
 // ---------- actions ----------
@@ -4938,7 +5051,7 @@ async function logout() {
   await fetch('/api/logout', {method: 'POST'}).catch(() => null);
   KINDS.forEach((k) => { S[k] = []; });
   USERS = [];
-  KEYS = UI.newKey = null;
+  KEYS = UI.newKey = AUDIT = AS = null;
   UI.loaded = false;
   UI.cred = UI.nu = null;
   showLogin();
@@ -5073,7 +5186,8 @@ async function load() {
   await Promise.all([loadDatasetInventory(), ...KINDS.map((k) => sim(api(`/api/items?kind=${k}`).then((x) => { S[k] = x; }))), sim(api('/api/items?kind=library').then((l) => { S.library = l; })), api('/api/members').then((m) => { MEMBERS = m; }),
     data(api('/api/items?kind=dataset').then((x) => { DS_EDITS = x; })),
     sim(api('/api/materials').then((m) => { MATS = m; })), ...['train', 'exam'].map((p) => api(`/api/rsi-options?pool=${p}`).then((o) => { RSI_OPTS[p] = o; }).catch(() => {})),
-    loadStatus()]);
+    loadStatus(), loadAssetStore()]);
+  if (ME.admin && UI.tab === 'users') AUDIT = null;  // reread on every sync
   dsMergeEdits();
   UI.loaded = true;
   UI.syncedAt = new Date().toLocaleTimeString('zh-CN', {hour12: false});
@@ -5845,7 +5959,7 @@ function onClick(ev) {
 }
 
 // ---------- render ----------
-const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, models: viewModels, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets,
+const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, models: viewModels, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, assetstore: viewAssetStore, users: viewUsers, datasets: viewDatasets,
   ...Object.fromEntries(Object.keys(DATA_TODO).map((tab) => [tab, () => viewDataTodo(tab)]))};
 function render() {
   EP_BY_TASK = group(live(S.episode), (e) => e.auto.task);

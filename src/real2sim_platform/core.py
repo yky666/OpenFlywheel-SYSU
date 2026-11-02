@@ -34,7 +34,7 @@ LOCK_AFTER, LOCK_SECONDS, FAIL_DELAY = 5, 300, 0.5  # failed logins per username
 KEY_TOKEN = re.compile(r"r2s_([0-9a-f]{12})_([\w-]{40,})")
 KEY_SCOPES = ("read", "write")
 KEY_DAYS, KEY_MAX_DAYS, KEYS_PER_USER = 90, 365, 20
-KEY_PATHS = {"/api/login", "/api/logout", "/api/password", "/api/users", "/api/keys"}  # never with a key
+KEY_PATHS = {"/api/login", "/api/logout", "/api/password", "/api/users", "/api/keys", "/api/audit"}  # never a key
 IDENTITY, IDENTITY_TIME, IDENTITY_SIG = "X-R2S-Identity", "X-R2S-Time", "X-R2S-Signature"
 CLOCK_SKEW = 300  # seconds a signed identity stays valid
 
@@ -369,6 +369,80 @@ class Store:
                 self._put(kind, doc)
 
 
+SECRET_FIELD = re.compile(r"pass|^pw$|^old$|^new$|secret|token", re.I)  # values the audit log never keeps
+AUDIT_BODY = 8 << 10  # characters of a JSON request body kept per entry
+AUDIT_COLS = ("id", "at", "username", "name", "via", "key", "ip", "method", "path", "query", "status", "ms", "bytes")
+AUDIT_COLS += ("detail",)
+
+
+def redact(value):
+    if isinstance(value, dict):
+        return {k: "***" if SECRET_FIELD.search(str(k)) else redact(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact(v) for v in value]
+    return value
+
+
+class AuditLog:
+    """Who did what on the platform: one row per request worth keeping (gateway.py decides which), in its own SQLite
+    file next to the accounts. Only grows; rows older than `keep_days` are pruned."""
+
+    def __init__(self, path, keep_days=365):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, at REAL, username TEXT, name TEXT, via TEXT, "
+            "key TEXT, ip TEXT, method TEXT, path TEXT, query TEXT, status INTEGER, ms INTEGER, bytes INTEGER, "
+            "detail TEXT)"
+        )
+        self.db.execute("CREATE INDEX IF NOT EXISTS audit_at ON audit (at)")
+        self.db.execute("CREATE INDEX IF NOT EXISTS audit_user ON audit (username, at)")
+        self.db.commit()
+        self.lock, self.keep_days = threading.Lock(), keep_days
+
+    def add(self, **row):
+        detail = row.get("detail")
+        if detail is not None and not isinstance(detail, str):
+            detail = json.dumps(redact(detail), ensure_ascii=False)[:AUDIT_BODY]
+        values = [row.get(col) for col in AUDIT_COLS[1:-1]] + [detail]
+        with self.lock, self.db:
+            self.db.execute(f"INSERT INTO audit ({', '.join(AUDIT_COLS[1:])}) VALUES ({', '.join('?' * 13)})", values)
+
+    def prune(self, now=None):
+        cut = (now or time.time()) - self.keep_days * 86400
+        with self.lock, self.db:
+            return self.db.execute("DELETE FROM audit WHERE at < ?", (cut,)).rowcount
+
+    def query(
+        self, user=None, via=None, method=None, text=None, since=None, until=None, failed=False, before=None, limit=200
+    ):
+        """Newest first. `text` matches the path, query or detail; `before` is an id, for the next page."""
+        where, args = [], []
+        for col, value in (("username", user), ("via", via), ("method", method)):
+            if value:
+                where.append(f"{col} = ?")
+                args.append(value)
+        if text:
+            where.append("(path LIKE ? OR query LIKE ? OR detail LIKE ?)")
+            args += [f"%{text}%"] * 3
+        if since:
+            where.append("at >= ?")
+            args.append(since)
+        if until:
+            where.append("at < ?")
+            args.append(until)
+        if failed:
+            where.append("status >= 400")
+        if before:
+            where.append("id < ?")
+            args.append(before)
+        sql = f"SELECT {', '.join(AUDIT_COLS)} FROM audit"
+        sql += (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY id DESC LIMIT ?"
+        with self.lock:
+            rows = self.db.execute(sql, [*args, limit]).fetchall()
+        return [dict(zip(AUDIT_COLS, row)) for row in rows]
+
+
 class Replies:
     """JSON answers for a BaseHTTPRequestHandler: gzip for the slow public link, ETag so unchanged lists come back as
     a 304."""
@@ -415,6 +489,7 @@ class Replies:
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         except ValueError:
             return None
+        self.request_json = data  # for the audit log
         return data if isinstance(data, dict) else None
 
 
@@ -466,6 +541,7 @@ class AccountRoutes(Replies):
     def login(self):
         data, now = self.body() or {}, time.time()
         username, password = str(data.get("username", "")).strip(), str(data.get("password", ""))
+        self.audit_note = {"username": username[:64]}
         if len(self.failures) > 10_000:
             self.failures.clear()  # ponytail: in-memory lockout, forgets on restart; enough for a team tool
         recent = [t for t in self.failures.get(username, []) if now - t < LOCK_SECONDS]
@@ -564,4 +640,5 @@ class AccountRoutes(Replies):
         if len(self.store.keys(me)) >= KEYS_PER_USER:
             return self.send_json({"error": f"每个账号最多 {KEYS_PER_USER} 个 key，先撤销不用的"}, 409)
         token, key = self.store.create_key(me, name, scope, days)
+        self.audit_note = {"key_id": key["id"]}
         self.send_json({"token": token, "key": key})
