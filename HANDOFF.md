@@ -78,7 +78,8 @@
   - 评测 `wanvlmmask-pourbeans-eps380-v1-20261026`、`ewam-2krobot15w-pourbeans520v3-v1-20261102`，状态「已完成」，`result.json` 用 `r2s publish` 发布（源在 `5090-2:/data/robodojo-runs/pour-mcups-bench-20261102/`）。任务判据都是 0：eps380 实验室 0/9（进杯 1035 颗，布局 5 达半杯）、办公室 0/8；EWAM 实验室 0/7、办公室 0/8，没有一颗进杯。
 - **资产没装共享库**：布局、灰杯 `plastic_cup/00001`（md5 `723c92e6…`）和评测时的房间只在 `5090-6:/data/robodojo-runs/motus-lab-beans-20261023/Assets`。核对过：量杯和共享库一致，但灰杯共享库没有，`real_scene1` 和 `real_scene3/usd/background.usda` 都比共享库旧。照装会改到共享库现有的房间，所以按 `pour_beans@v1` 的先例写进条目说明。要在 `5090-2` 上复现，需要先把这套布局和灰杯换到当前房间下重验，结果可能变化。
 - **验证**：`check.sh`（uv 临时环境、ruff 0.11.7）195 passed，75 个失败全是 `test_aurora_integration` 一个测试的子项：新 worktree 没拉 LFS，STL 是指针文件，与本改动无关。任务清单检查、`git diff --check`、两个 YAML 解析另跑通过。平台 API 读回：基准 active、两个条目；两个评测 `benchmark_jobs` 2 条，`auto.result.runs` 按 task + env_cfg 对上。没开浏览器看页面，没 `r2s deploy`（平台不检查 env 配置在不在）。
-- **没做**：回合视频没同步到 `5090-2:/root/RoboDojo/eval_result/`，平台的回合列表里看不到这两次（结果目录写在 `result_dir`）。`rtx5090-180` 的 tmux `ewam-8121` 服务端还在占用 GPU 0（约 20 GB）。
+- **回合视频**（用户要求同步）：拷到 `5090-2:/root/RoboDojo/eval_result/RoboDojo/g1d_pour_beans_measuring_cups/<评测编号>/{g1d_lab/14_lab,g1d/14_office}/<原运行名>/`，策略目录名用评测编号，平台靠它把回合挂到评测上。只放计入结果的有效回合：从主运行里去掉开局被拒的布局（`_result.json` 的 `details` 去掉、`eval_time` 重算，另记 `dropped_layouts`），eps380 办公室布局 8 用 10:27 那次重跑（主运行里那次开局被拒）。暂存目录在 `5090-6:/data/robodojo-runs/motus-lab-beans-20261023/platform_sync/`。`r2s scan` 后平台回合数 +32（9 / 8 / 7 / 8，和 `result.json` 一致），每回合 5 路视频，不缺必需相机。
+- **没做**：`rtx5090-180` 的 tmux `ewam-8121` 服务端还在占用 GPU 0（约 20 GB）。
 
 ### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
 
