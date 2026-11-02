@@ -2582,7 +2582,7 @@ function drawerModel(m) {
   const edit = canEditModel(m), lock = edit ? '' : 'disabled', v = latestVer(m), vers = [...(m.versions || [])].reverse();
   return {
     title: modelName(m), sub: `${m.id} · ${m.framework || '框架未填'} · 登记人 ${memberName(m.owner) || '—'}`,
-    actions: `${v && ME && !ME.guest ? `<button class="btn btn-primary" type="button" data-id="${esc(m.id)}" onclick="openNewEval(this, '', this.dataset.id)">${ic('plus')}用 v${v.version} 提交评测</button>` : ''}
+    actions: `${v && !v.imported_from && ME && !ME.guest ? `<button class="btn btn-primary" type="button" data-id="${esc(m.id)}" onclick="openNewEval(this, '', this.dataset.id)">${ic('plus')}用 v${v.version} 提交评测</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="removeDoc('model', this.dataset.id)">${ic('trash')}删除</button>` : ''}`,
     body: `${modelTrend(m)}${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
@@ -2913,7 +2913,7 @@ const EVAL_WIZ = [
 ];
 function drawerNewEval() {
   const fld = wzFld, group = wzGroup, pane = (n, body) => wzPane(EVAL_WIZ, n, body);
-  const registered = Object.fromEntries(live(S.model).filter((m) => (m.versions || []).length).map((m) => [m.id, `${modelName(m)}（${m.id}）`]));
+  const registered = Object.fromEntries(live(S.model).filter((m) => submittable(m).length).map((m) => [m.id, `${modelName(m)}（${m.id}）`]));
   const datasets = Object.fromEntries(live(S.simdataset).filter((x) => x.status !== 'deprecated').sort((x, y) => x.id.localeCompare(y.id))
     .map((x) => [x.id, `${x.name || benchSlug(x)} v${x.version}（${x.id}）${x.status === 'published' ? '' : ` · ${SIMDS_STATUS[x.status] || x.status}`}`]));
   const benches = Object.fromEntries(activeBench().map((b) => [b.id, `${b.name}（${b.id}）`]));
@@ -2922,7 +2922,7 @@ function drawerNewEval() {
     body: `${wzNav(EVAL_WIZ)}
     ${pane(0, `${group('模型', `<div class="wz-grid">
       ${fld('ne-model', '模型', `<select id="ne-model" onchange="neModelPicked(true)">${opts({'': Object.keys(registered).length ? '选择已登记的模型' : '还没有登记的模型', ...registered}, UI.evalModel || '')}</select>`,
-        {req: true, hint: '没有的话先到「评测 · 模型管理」登记模型和版本'})}
+        {req: true, hint: '没有的话先到「评测 · 模型管理」登记模型和版本；从评测导入的版本只对应原来那条评测，要再评测先在模型详情发新版本'})}
       ${fld('ne-mver', '版本', '<select id="ne-mver" onchange="neModelPicked(false)"></select>', {req: true})}
       <div class="fld"><label>评测编号</label><code id="ne-id" class="wz-id">选择模型后生成</code></div>
       <div id="ne-mcard" class="fld wide"></div></div>`)}
@@ -2954,11 +2954,12 @@ function openNewEval(btn, bench = '', model = '') {
   WZ.baseline = formState();  // what the wizard filled in itself, so an untouched form keeps no draft
 }
 const EXTERNAL = '_external';  // the training-data choice for data the platform has no dataset of
+const submittable = (m) => (m.versions || []).filter((v) => !v.imported_from);  // an imported version belongs to the evaluation it came from
 const neVersion = () => S.model.find((m) => m.id === $('#ne-model').value)?.versions?.find((v) => String(v.version) === $('#ne-mver').value);
 function neModelPicked(modelChanged) {  // the version list of the picked model (latest first), and what that version is
   const m = S.model.find((x) => x.id === $('#ne-model').value);
   if (modelChanged) {
-    $('#ne-mver').innerHTML = m ? [...m.versions].reverse().map((v) => `<option value="${v.version}">${esc(`v${v.version} · ${v.label || (v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
+    $('#ne-mver').innerHTML = m ? submittable(m).reverse().map((v) => `<option value="${v.version}">${esc(`v${v.version} · ${v.label || (v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
   }
   const v = neVersion();
   $('#ne-mcard').innerHTML = v ? `<dl class="kv"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(v.changes || '初版')}</dd>
