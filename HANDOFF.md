@@ -1,9 +1,10 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第二节）。
-同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第三节）。
+本会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第二节）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第三节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
@@ -59,10 +60,24 @@
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
 - **服务器**：只用 `5090-2`（8×5090）。
   - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
+  - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
 
+### 仿真评测和数据生成提速（2026-11-02，`chongzheng/sim-throughput`）
+
+- **用户要求**：系统排查 `5090-2` 上仿真评测和数据生成慢在哪里，然后按用户选的五项改：并发（`run_batch` 默认每卡 4 个、关多卡渲染、评测入口也限单卡）、不渲染 `cam_head_right` 和 `cam_third`、去掉多余的 Python 拷贝、回合间不重建 stage、实测关掉 Kit UI 扩展。
+- **排查结论**（py-spy 加计时，积木分拣 `g1d_sort_blocks_by_color` 和倒半杯）：单进程一步 176 ms（积木）/ 360 ms（倒豆），其中物理 45–53%、渲染 13–21%，GPU SM 只有约 20%，瓶颈是每个进程串行的 CPU 物理和 Python，GPU 是空的。`run_batch` 原来一个分片一个进程、默认每卡 1 个，并发数受分片数限制（积木那批只起了 3 个进程）。多卡渲染默认开着时，每个进程在所有卡上各占 1–3 GB。脚本专家自己的计算（如 `folder_return` 的 IK）是另一个会话的，没动。
+- **改动**：
+  - `run_batch.py`：队列改成（分片, `--chunk` 个布局，默认 10），默认 `--per-gpu 4`；worker 用 `CUDA_VISIBLE_DEVICES=<卡>` 加 `--device cuda:0`，日志 `worker_<seed>_<首个布局>.log`，退出码 0 但没录完的布局重新入队。测试 `test_a_shard_splits_into_chunks_of_layouts`。
+  - `src/eval_client/main.py` `add_single_gpu_kit_args`：所有入口都关多卡渲染；只看见一张卡时补 `--/renderer/activeGpu=<卡> --/physics/cudaDevice=0`（Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制）。`collect.py`、`replay.py`、`collect_office_beans.py`、`remote_policy.py` 里各自的 `multiGpu=false` 去掉了。
+  - `TiledCaptureManager` 取图缓冲区原来硬编码 `cuda:0`，改成 `/physics/cudaDevice` 那张卡。
+  - 相机白名单：`TaskEnv._keep_only_cameras` 读 `eval_cfg.observation.vision.cameras`，不在列表里的相机不创建（未设置时全部保留，列了不存在的相机直接报错）。G1-D 的 14 个 env 配置（`g1d_aurora_lite_ws` 除外，它的头部是双目）列了 `cam_head`、`cam_left_wrist`、`cam_right_wrist`。
+  - `get_obs_batch` 深拷贝 obs 时跳过图像数组（每帧都是新数组）。
+- **没做的两项**（实测后决定）：精简 Kit experience（去掉 37 个 UI 扩展、视口换 `omni.kit.viewport.rtx`）一步 163 ms 对 164 ms，只快了启动约 5 s，不值得冒画面不一致的风险；IsaacLab 自带的 `headless.rendering.kit` 渲染频率不同，相机建不起来。回合间重建 stage：两回合之间 13.1 s 里关 stage + `launch_sim` 只占 2.6 s（约一回合的 1.4%），其余是重新加载布局、预热和稳定性检查，软重置也省不掉，而 `reload_scene` 不关 stage 的路径上游从没跑过，所以不改。每步重复的 `is_episode_end()` 只读列表，逐步检查在 `reward_manager.step()`，也不改。
+- **验证**（`5090-2`，运行目录 `/data/robodojo-runs/perf-fix-20261102`，GPU 3/5，积木分拣 seed 900）：单进程 176 → 164 ms/步；单卡 4 进程 268–275 → 234–240 ms/步，4/4 成功，每进程 6.6 GB、合计 26.9 GB、SM 89%，单卡吞吐约旧单进程的 3 倍。同一布局新旧代码首帧 PSNR：腕部 45–46 dB、头部 40.7 dB（同一版本跑两次是 42.8 dB，差异在手臂边缘），`CUDA_VISIBLE_DEVICES` 方式和所有卡可见方式之间 42.7–48.5 dB。所有卡可见时每个进程在其余每张卡上留约 246 MiB 上下文，所以 `run_batch` 改用 `CUDA_VISIBLE_DEVICES`。`run_batch` 端到端（本地布局副本，没写共享库）：2 个分片 × 4 个布局、`--chunk 2`、单卡 4 个 worker，8/8 通过验收、退出码全 0、约 11 分钟，worker 只在 GPU 3 上，HDF5 只有 3 路相机。本机 `bash scripts/check.sh origin/main`（uv 临时环境）172 passed、4 skipped。倒豆任务没有重跑新代码。
+- **剩余**：上游 `scripts/eval_policy.sh` 路径（dual X5 榜单）只经过 `main.py` 的改动，没在 GPU 上跑过；`cam_third` 不再出视频，要看第三人称时临时去掉配置里那一行；`folder_return` 等脚本专家的 IK 很慢（一回合约 14 分钟，几何计算占 49%），归那个会话。
 ### 数据质检页：简洁但不缺信息（2026-11-02，`chongzheng/platform-qa-layout`）
 
 - **用户反馈**（截图）：左栏每份采集数据是三行机器字符串（编号在下划线处断行、任务编号再写一遍、「通过 0 · 拒绝 0 · 待审 100」）；列表每行重复同一个任务、配置和采集数据名，「仿真 / 自动检查 / 质检」三列被挤出视野。
