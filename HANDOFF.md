@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-model-registry`（worktree `../RoboDojo-model-registry`，基于 `origin/main@3d150d8`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第四节）。
@@ -65,6 +66,15 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
+
+- **用户要求**：评测要有模型管理：新模型评测时要登记模型，每个模型下有版本更新，每个版本填较上一版本的差异、推理代码、权重路径；`5090-2` 资源有限，权重只收 PAI OSS 路径。
+- **后端**：`models.py`（新）：记录 kind `model`，编号小写字母开头（字母、数字、`-`、`_`），模型本身只有名称、框架、说明，`owner` 是登记人。`versions` 只追加：`POST /api/model-version` 加 `version = n + 1`（差异 `changes` 除 v1 外必填、`code` 必填、`weights` 必须是 `oss://<bucket>/<路径>`，可选 `train_data`、`notes`；服务器记 `by`、`at`），PUT 不收 `versions`，版本发出后不能改（写错就再发一版）。填 DSW 的 `/mnt/data/...` 会被拒，报错里给出对应的 `oss://ai-yw2030-oss/2030-EAI/...`。改模型、发版本、删模型只限仿真平台管理员或登记人；有评测引用的模型不能删（409）。`server.py` 评测 PUT：新评测（脚本专家基线 `framework: scripted_demo` 除外）必须带 `reg.model` + `reg.model_version` 且版本存在，服务器把这个版本的 `model_name`、`framework`、`version`（`v<n>`）、`changes`、`code`、`checkpoint`（OSS 路径）抄进 `reg`，所以 `request.json` 和给 agent 的任务文本字段名不变。老评测不受影响。测试 `test_models`，`test_http`、`test_benchmarks` 改成先登记模型。
+- **页面**：「评测」第三排：模型管理 · 模型评测 · 测试基准。模型列表（最新版本及其差异、版本数、评测数、登记人）；「登记模型」和 v1 一起填；模型抽屉按版本从新到旧列差异、推理代码、权重（可复制）、训练数据、用这个版本的评测和成功率，「发新版本」（推理代码、训练数据预填上一版，权重要重填）、「用 vN 提交评测」。提交评测第一步改成选模型、版本（下拉新版本在上），下面显示这个版本的差异、代码、权重，评测编号 `<模型>-v<n>-<日期>`；训练数据默认取版本的。评测抽屉「申请内容」链到模型版本。权重是 OSS 时，给 agent 的步骤 1 改成：`5090-2` 没有 OSS 工具和凭据（11-02 `ssh 5090-2` 核实：没有 `ossutil`、`~/.ossutilconfig`），在 DSW 上从 ossfs 挂载读、经本机中转只拷进本次运行目录，核对大小或 sha256，评测结束（含失败）删掉。`scripts/datagen/SKILL.md`「评估外部训练的 checkpoint」同步写了这些。
+- **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）172 passed、5 skipped；`node --check` 页面脚本。本机临时平台（空库 + 仓库现有 23 个评测）浏览器里走了一遍：登记模型时填 `/mnt/data/...` 被拦并给出 OSS 路径，改 OSS 后登记 v1；发 v2 不写差异被拦，写了后成功；模型抽屉两版从新到旧；从抽屉「用 v2 提交评测」选测试基准 `pour_beans@v1` 提交，`request.json` 里 `model_version: 2`、`changes`、`code`、`checkpoint` 是 v2 的；评测存在时删模型 409，删评测后可删。测试记录已删除，没留文件。版本下拉起初 v1 在上（整数键对象按升序），已改。
+- **上线**：还没合并、没部署。合并后要 `r2s deploy <sha>`（后端新 kind 和接口）再 `split.sh gateway <sha>`（页面）。
+- **没做**：线上已有的评测没有迁成模型记录（它们照旧显示原来的 checkpoint、部署代码）；需要的话按模型名整理成模型和版本，要用户确认归并方式。版本不能改也不能删，路径写错只能发新版本说明。
 
 ### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`）
 
@@ -1479,6 +1489,7 @@
 
 ## 下一会话
 
+0. 模型管理（`chongzheng/platform-model-registry`）：合并后 `r2s deploy <sha>` + `split.sh gateway <sha>`；问用户线上已有评测要不要整理成模型记录。
 0. 平台拆分已上线（11-01 18:13）：改平台代码后，仿真后端照旧 `r2s deploy <sha>`，页面和账号相关改动还要 `split.sh gateway <sha>`（`index.html` 由网关提供），数据集相关 `split.sh data <sha>`；`split.sh status` 看三处。账号只在网关上管（成员管理页或 `gateway.py --add-user`，`5090-2` 的 `--add-user` 不再生效）。数据集盘点用 `ds_sync.sh`，它会就地更新 `dsw-1` 那份。要给外部长期用 key，先给网关上 HTTPS。
 0. 场景验收（`chongzheng/scenes-complete-steps`）：四个完备场景的灯光、Isaac、共享库已在平台标完成；剩下的要去现场：卷尺（桌高、长宽、桌沿到根节点）、机器人头部 / 腕部画面加关节角（`overlay.py`，写进 `overlay`），以及灯光现场记录；吧台的照片叠图要补照片或卷尺后再拟合；办公室几何改过，请管理员在平台上重新审核。
 0. 数据集管理（PR #52，已部署）：在成员管理里按人设两个板块的角色（原 2 个管理员现在是系统管理员）。
@@ -1498,6 +1509,7 @@
 
 ## 最近历史
 
+- 2026-11-02：仿真平台「评测」加「模型管理」：模型按版本登记（差异、推理代码、PAI OSS 权重），提交评测改为选模型版本（`chongzheng/platform-model-registry`，未部署）。
 - 2026-11-01：平台 API key（读 / 写、禁删、只改本账号的记录）；平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端（PR #85），18:13 上线。
 - 2026-10-31：物体建模 prompt 新增「泛化」一节（只对填了变体或运行时随机的登记，版本后缀 `-gen-v1`）。
 - 2026-10-30：物体指令名称改为大类 + 中英文各 3 级，83 件完备物体写好并装共享库（95 个文件），平台物体卡片显示大类、详情列全族名称。

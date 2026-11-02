@@ -868,10 +868,10 @@ const base = (p) => String(p).split('/').pop();
 const opts = (options, value) => Object.entries(options).map(([k, l]) => `<option value="${esc(k)}" ${k === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 const ic = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-const KINDS = ['scene', 'object', 'task', 'episode', 'embodiment', 'evaluation', 'prototype', 'benchmark', 'collection', 'simdataset'];
-const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa', embodiment: 'robots', evaluation: 'evals', prototype: 'prototypes', benchmark: 'benchmarks', collection: 'collections', simdataset: 'simdatasets'};
-const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准', collection: '采集轮次'};
-const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: [], simdataset: []};
+const KINDS = ['scene', 'object', 'task', 'episode', 'embodiment', 'evaluation', 'prototype', 'benchmark', 'collection', 'simdataset', 'model'];
+const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa', embodiment: 'robots', evaluation: 'evals', prototype: 'prototypes', benchmark: 'benchmarks', collection: 'collections', simdataset: 'simdatasets', model: 'models'};
+const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准', collection: '采集轮次', model: '模型'};
+const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: [], simdataset: [], model: []};
 const UI = {
   tab: 'overview', drawer: null, ep: null, navLast: {}, taskDim: 'custom', taskStatus: 'all', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
   osel: new Set(),  // objects ticked on the objects page, for bulk review and owner assignment
@@ -1234,7 +1234,7 @@ function gallery(key, paths = [], limit = 24) {
 // ---------- navigation ----------
 // the simulation platform's three parts, each with its pages; a part opens on the page last open in it
 const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes']],
-  ['data', '数据', ['tasks', 'collections', 'simdatasets', 'qa']], ['eval', '评测', ['evals', 'benchmarks']]];
+  ['data', '数据', ['tasks', 'collections', 'simdatasets', 'qa']], ['eval', '评测', ['models', 'evals', 'benchmarks']]];
 // the data platform's pages, shown in the pages row; only the dataset catalogue is built so far (DATA_TODO)
 const DATA_PAGES = [['data-dash', '看板'], ['datasets', '数据集'], ['data-qa', '质检'], ['data-query', '查询']];
 function renderNav() {
@@ -1258,6 +1258,7 @@ function renderNav() {
     collections: ['数据采集', 'database', live(S.collection).filter((d) => !['done', 'failed', 'cancelled'].includes(roundStatus(d))).length, 0],
     simdatasets: ['数据集', 'layers', live(S.simdataset).length, 0],
     qa: ['数据质检', 'clipboard', '', pending, '个回合待审'],
+    models: ['模型管理', 'bot', live(S.model).length, 0],
     evals: ['模型评测', 'compare', live(S.evaluation).filter((d) => !['done', 'failed', 'cancelled'].includes(d.status)).length, 0],
     benchmarks: ['测试基准', 'table', S.benchmark.filter((b) => b.status === 'active').length, 0],
   };
@@ -2404,6 +2405,128 @@ async function createRobot(btn) {
   }
 }
 
+// ---------- models: registered once, then versioned (models.py); an evaluation picks one version ----------
+// weights are a PAI OSS path only: 5090-2 has little disk, so they are fetched for one run and removed after
+const OSS_RE = /^oss:\/\/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\/\S+$/;
+const OSS_MOUNT = ['/mnt/data/', 'oss://ai-yw2030-oss/2030-EAI/'];  // the ossfs mount on the DSW hosts
+const ossError = (p) => (OSS_RE.test(p) ? '' : `权重只收 PAI OSS 路径（oss://bucket/路径）${p.startsWith(OSS_MOUNT[0]) ? `，DSW 上的这个路径对应 ${OSS_MOUNT[1]}${p.slice(OSS_MOUNT[0].length)}` : ''}`);
+const modelName = (m) => m?.name || m?.id || '';
+const latestVer = (m) => (m?.versions || []).at(-1);
+const modelEvals = (id, n) => live(S.evaluation).filter((d) => d.reg?.model === id && (n == null || d.reg?.model_version === n));
+const canEditModel = (m) => Boolean(ME && !ME.guest && (ME.sim_admin || m.owner === ME.username));
+const VER_FIELDS = [['changes', 'changes'], ['code', 'code'], ['weights', 'weights'], ['train_data', 'data'], ['notes', 'notes']];
+function verFields(p, last, first) {  // the fields of a new version; code and training data start from the last version
+  const note = (s, ph, rows, v = '') => `<textarea id="${p}-${s}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+  return `<div class="wz-grid">
+    ${first ? '' : wzFld(`${p}-changes`, '较上一版本的差异', note('changes', '训练数据、步数、结构、超参、推理设置改了什么，为什么改', 3), {wide: true, req: true})}
+    ${wzFld(`${p}-code`, '推理代码', note('code', '仓库地址 + 分支或 commit；推理入口和启动命令', 2, last?.code), {wide: true, req: true})}
+    ${wzFld(`${p}-weights`, '权重（PAI OSS 路径）', `<input id="${p}-weights" class="mono" placeholder="oss://ai-yw2030-oss/2030-EAI/…" autocomplete="off">`,
+      {wide: true, req: true, hint: `只收 oss:// 路径，不收服务器路径，也不上传文件（5090-2 磁盘有限）。DSW 上的 ${OSS_MOUNT[0]}… 就是 ${OSS_MOUNT[1]}…；指到具体的 checkpoint 目录或文件`})}
+    ${wzFld(`${p}-data`, '训练数据', `<input id="${p}-data" value="${esc(last?.train_data || '')}" placeholder="registry.json 里的数据集名称，或说明" autocomplete="off">`, {wide: true})}
+    ${wzFld(`${p}-notes`, '备注', note('notes', 'sha256、推理环境、已知问题（可选）', 2), {wide: true})}</div>`;
+}
+const verValues = (p) => Object.fromEntries(VER_FIELDS.map(([k, s]) => [k, $(`#${p}-${s}`)?.value.trim() || '']).filter(([, v]) => v));
+const verError = (v, first) => (!first && !v.changes ? '写明这个版本较上一个版本改了什么' : !v.code ? '填写推理代码' : ossError(v.weights || ''));
+function viewModels() {
+  const docs = [...live(S.model)].sort((x, y) => (y._at || 0) - (x._at || 0));
+  return `<div class="page">${pageHead('模型管理', '评测前先登记模型；每次更新发一个新版本，写明较上一版本改了什么、推理代码和权重的 PAI OSS 路径。版本发出后不改，评测按版本提交。',
+    ME && !ME.guest ? `<button class="btn btn-primary" type="button" onclick="openNewModel(this)">${ic('plus')}登记模型</button>` : '')}
+  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>模型</th><th>框架</th><th>最新版本</th><th class="num">版本</th><th class="num">评测</th><th>登记人</th><th>更新</th></tr></thead><tbody>
+  ${docs.map((m) => {
+    const v = latestVer(m), what = v ? v.changes || '初版' : '';
+    return `<tr data-open="model" data-id="${esc(m.id)}" tabindex="0" class="${UI.drawer?.id === m.id ? 'sel' : ''}">
+      <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td><td class="small">${esc(m.framework || '—')}</td>
+      <td class="small">${v ? `<b class="mono">v${v.version}</b><div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
+      <td class="num">${(m.versions || []).length}</td><td class="num">${modelEvals(m.id).length}</td><td class="small">${esc(memberName(m.owner) || '—')}</td>
+      <td class="small muted nowrap num">${fmtTime(m._at)}</td></tr>`;
+  }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，第一个版本一起填')}</div>`}</div>`;
+}
+function verCard(m, x) {
+  const evs = modelEvals(m.id, x.version);
+  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div><b class="mono">v${x.version}</b> <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span></div>
+    <dl class="kv" style="margin-top:8px"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(x.changes || (x.version === 1 ? '初版' : '—'))}</dd>
+      <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd>${code(x.weights, '复制路径')}</dd>
+      ${x.train_data ? `<dt>训练数据</dt><dd class="small">${esc(x.train_data)}</dd>` : ''}${x.notes ? `<dt>备注</dt><dd class="small" style="white-space:pre-wrap">${esc(x.notes)}</dd>` : ''}
+      <dt>评测</dt><dd class="small">${evs.length ? evs.map((d) => { const [sr] = evalOverall(d); return `${link('evaluation', d.id)} · ${esc(EVAL_STATUS[d.status] || d.status || '—')}${sr == null ? '' : ` · ${pct(sr)}`}`; }).join('<br>') : '还没有'}</dd></dl></div>`;
+}
+function drawerModel(m) {
+  const edit = canEditModel(m), lock = edit ? '' : 'disabled', v = latestVer(m), vers = [...(m.versions || [])].reverse();
+  return {
+    title: modelName(m), sub: `${m.id} · ${m.framework || '框架未填'} · 登记人 ${memberName(m.owner) || '—'}`,
+    actions: `${v && ME && !ME.guest ? `<button class="btn btn-primary" type="button" data-id="${esc(m.id)}" onclick="openNewEval(this, '', this.dataset.id)">${ic('plus')}用 v${v.version} 提交评测</button>` : ''}
+      ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
+      ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="removeDoc('model', this.dataset.id)">${ic('trash')}删除</button>` : ''}`,
+    body: `${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
+      : `<div class="small muted">还没有版本${edit ? '：点「发新版本」填第一个版本' : ''}</div>`)}
+    ${sec('说明', `<div class="form">${row('名称', 'name', inp(m, 'name', 'text', lock))}${row('框架', 'framework', inp(m, 'framework', 'text', `list="dl-frameworks" ${lock}`))}
+      ${row('说明', 'description', area(m, 'description', `rows="3" placeholder="模型结构、用途、训练流程" ${lock}`))}</div>
+      <datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+      <p class="hint">版本发出后不改；写错了就再发一个版本，在差异里说明。</p>`)}`,
+  };
+}
+function drawerNewModel() {
+  return {
+    title: '登记模型', sub: '和第一个版本一起登记；之后在模型详情里发新版本，提交评测时选模型和版本',
+    body: `<datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+    ${wzGroup('模型', `<div class="wz-grid">
+      ${wzFld('nm-name', '名称', '<input id="nm-name" placeholder="OpenWAM G1-D 倒豆" autocomplete="off" oninput="nmSuggestId()">', {req: true})}
+      ${wzFld('nm-id', '编号', '<input id="nm-id" class="mono" placeholder="openwam-g1d-beans" autocomplete="off" oninput="this.dataset.typed = 1">', {req: true, hint: '小写字母开头，字母、数字、- 或 _；评测编号由它和版本号组成，登记后不改'})}
+      ${wzFld('nm-framework', '框架', '<input id="nm-framework" list="dl-frameworks" placeholder="OpenWAM" autocomplete="off">')}
+      ${wzFld('nm-desc', '说明', '<textarea id="nm-desc" rows="2" placeholder="模型结构、用途、训练流程（可选）"></textarea>', {wide: true})}</div>`)}
+    ${wzGroup('第一个版本 v1', verFields('nm', null, true))}
+    <p id="no-err" class="field-error" role="alert" style="margin-top:14px"></p>
+    <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" onclick="createModel(this)">${ic('check')}登记</button></div>`,
+  };
+}
+function nmSuggestId() {
+  const el = $('#nm-id');
+  if (!el.dataset.typed) el.value = $('#nm-name').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+|-+$/g, '').slice(0, 48);
+}
+function openNewModel(btn) {
+  if (restoreDraft('new-model', btn)) return;
+  WZ = {steps: [], check: () => [''], idCheck: () => ['']};
+  openDrawer('new-model', 'new', btn);
+  WZ.baseline = formState();
+}
+async function createModel(btn) {
+  const v = (q) => $(q).value.trim(), id = v('#nm-id'), ver = verValues('nm');
+  const err = !v('#nm-name') ? '填写名称' : !/^[a-z][a-z0-9_-]{0,47}$/.test(id) ? '填写编号（小写字母开头，字母、数字、- 或 _）'
+    : S.model.some((m) => m.id === id) ? `已有模型 ${id}：在它的详情里发新版本` : verError(ver, true);
+  if (err) { $('#no-err').textContent = err; return; }
+  btn.disabled = true;
+  try {
+    S.model.push(await api(`/api/items?kind=model&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({name: v('#nm-name'), framework: v('#nm-framework'), description: v('#nm-desc')})}));
+  } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; return; }
+  delete DRAFTS['new-model'];
+  try {
+    S.model[S.model.findIndex((m) => m.id === id)] = await api('/api/model-version', {method: 'POST', body: JSON.stringify({id, ...ver})});
+    toast(`已登记 ${id} v1`);
+  } catch (e) { toast(`模型已登记，v1 没发出：${e.message}；在模型详情里点「发新版本」重填`, true); }
+  openDrawer('model', id);
+}
+function drawerNewVersion(id) {
+  const m = S.model.find((x) => x.id === id), last = latestVer(m), n = (m?.versions || []).length + 1;
+  if (!m) return {title: '记录不存在', body: ''};
+  return {
+    title: `${modelName(m)} · 发 v${n}`, sub: `${m.id} · 发出后不改，写错了再发一个版本`,
+    body: `${last ? `<p class="hint" style="margin:0 0 10px">推理代码和训练数据预填了 v${last.version} 的，权重路径要重新填。</p>` : ''}${verFields('nv', last, n === 1)}
+    <p id="no-err" class="field-error" role="alert" style="margin-top:14px"></p>
+    <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" data-id="${esc(id)}" onclick="addModelVersion(this)">${ic('check')}发 v${n}</button>
+      <button class="btn" type="button" data-id="${esc(id)}" onclick="openDrawer('model', this.dataset.id)">取消</button></div>`,
+  };
+}
+async function addModelVersion(btn) {
+  const id = btn.dataset.id, m = S.model.find((x) => x.id === id), ver = verValues('nv'), err = verError(ver, !(m.versions || []).length);
+  if (err) { $('#no-err').textContent = err; return; }
+  btn.disabled = true;
+  try {
+    const doc = await api('/api/model-version', {method: 'POST', body: JSON.stringify({id, ...ver})});
+    S.model[S.model.findIndex((x) => x.id === id)] = doc;
+    openDrawer('model', id);
+    toast(`已发 ${id} v${doc.versions.length}`);
+  } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; }
+}
+
 // ---------- evaluations ----------
 const EVAL_STATUS = {submitted: '待受理', deploying: '部署中', evaluating: '评测中', done: '已完成', failed: '失败', cancelled: '已取消'};
 const evalState = (s) => ({done: 'ok', failed: 'bad', cancelled: 'na'})[s] || 'todo';
@@ -2435,7 +2558,7 @@ function viewEvals() {
   const f = UI.evalStatus ?? 'all';
   const docs = live(S.evaluation).filter((d) => f === 'all' || (f === 'open' ? !['done', 'failed', 'cancelled'].includes(d.status) : d.status === f))
     .sort((x, y) => (y._at || 0) - (x._at || 0));
-  return `<div class="page">${pageHead('模型评测', '提交外部训练的模型，由评测负责人交给 coding agent 部署到 5090-2 并在仿真里评测；结果回到这里',
+  return `<div class="page">${pageHead('模型评测', '先在「模型管理」登记模型和版本，再选一个版本提交评测；评测负责人交给 coding agent 部署到 5090-2 并在仿真里评测，结果回到这里',
     `<button class="btn btn-primary" type="button" onclick="openNewEval(this)">${ic('plus')}提交评测</button>`)}
   <div class="toolbar filters">${dropdown('eval-status', '状态', Object.entries({open: '未完成', all: '全部', ...EVAL_STATUS}), f, (v) => { UI.evalStatus = v; })}<span class="muted small">${docs.length} 个</span></div>
   ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>评测</th><th>任务</th><th>状态</th><th>提交人</th><th>评测负责人</th><th class="num">成功率</th><th>更新</th></tr></thead><tbody>
@@ -2450,7 +2573,7 @@ function viewEvals() {
   }).join('')}</tbody></table></div>` : `<div class="card">${empty('compare', '没有评测', '点「提交评测」新建')}</div>`}</div>`;
 }
 function evalBrief(d) {  // the task for a coding agent that deploys and evaluates the model
-  const r = d.reg || {}, dir = `real2sim/evals/${d.id}`, fact = (k, v) => (v || v === 0 ? `- ${k}：${v}` : null);
+  const r = d.reg || {}, dir = `real2sim/evals/${d.id}`, fact = (k, v) => (v || v === 0 ? `- ${k}：${v}` : null), oss = OSS_RE.test(r.checkpoint || '');
   const jobs = r.benchmark_jobs || [];
   const tasks = jobs.length ? jobs.map((j) => `  - ${j.task}：${j.env_cfg}，布局 seed ${j.seed} 的 ${j.layouts} 个${j.notes ? `（${j.notes}）` : ''}`)
     : (r.tasks || []).map((tk) => `  - ${tk}：${evalEnvCfgs(d, tk).join('、') || '没有可用的评测布局（先报告，不要临时造布局）'}`);
@@ -2460,7 +2583,8 @@ function evalBrief(d) {  // the task for a coding agent that deploys and evaluat
     `输入：${dir}/request.json（平台申请），在平台所在机器的 ${INFO.data_root || INFO.root}/${dir}/（只读）。`,
     '',
     '模型：',
-    fact('名称 / 版本', [r.model_name, r.version].filter(Boolean).join('，')), fact('框架', r.framework), fact('checkpoint', r.checkpoint), fact('部署代码', r.code),
+    fact('名称 / 版本', [r.model_name, r.version].filter(Boolean).join('，')), r.model ? fact('模型管理', `模型 ${r.model} 的 v${r.model_version}（平台「评测 · 模型管理」里有各版本的差异）`) : null,
+    fact('较上一版本', r.changes), fact('框架', r.framework), fact(oss ? '权重（PAI OSS）' : 'checkpoint', r.checkpoint), fact(r.model ? '推理代码' : '部署代码', r.code),
     fact('训练数据', r.train_data), fact('本体', r.embodiment), fact('动作空间', ACTION_SPACES[r.action_space]), fact('图像输入', (r.cameras || []).map((c) => EVAL_CAMS[c] || c).join('、')),
     fact('指令', EVAL_LANGS[r.language]), fact('推理环境', r.env), fact('显存', r.gpu_gb && `${r.gpu_gb} GB`), fact('动作块 / 推理频率', r.chunk),
     '',
@@ -2472,7 +2596,8 @@ function evalBrief(d) {  // the task for a coding agent that deploys and evaluat
     fact('截止', r.due), fact('优先级', PRIORITIES[r.priority]), fact('备注', r.notes),
     '',
     '步骤：',
-    `1. 在 5090-2 开隔离目录 /data/robodojo-runs/eval-${d.id}-<时间>/，把 checkpoint 和部署代码拉过去，按推理环境建 conda 环境。凭据只在服务器上用，不要写进仓库、request.json、result.json 或日志。`,
+    oss ? `1. 在 5090-2 开隔离目录 /data/robodojo-runs/eval-${d.id}-<时间>/，把推理代码拉过去，按推理环境建 conda 环境。权重在 PAI OSS：5090-2 上没有 OSS 工具和凭据，从 DSW 的 ossfs 挂载读（${OSS_MOUNT[1]}<路径> 就是 DSW 上的 ${OSS_MOUNT[0]}<路径>），经本机中转只拷进这个运行目录，核对大小或 sha256。5090-2 磁盘有限：权重不放共享位置，评测结束（含失败）删掉运行目录里的权重。凭据只在服务器上用，不要写进仓库、request.json、result.json 或日志。`
+      : `1. 在 5090-2 开隔离目录 /data/robodojo-runs/eval-${d.id}-<时间>/，把 checkpoint 和部署代码拉过去，按推理环境建 conda 环境。凭据只在服务器上用，不要写进仓库、request.json、result.json 或日志。`,
     '2. 接入：优先用 XPolicyLab 的策略服务（policy 目录 + deploy.yml，WebSocket）；XPolicyLab 里没有对应策略时，在运行目录写进程内适配器，用 src/eval_client/main.py 的 --policy_module 跑（适配器不进本仓库，需要通用化时给 XPolicyLab 提 PR）。观测和动作按 CONTRACT 对齐（16 维顺序、夹爪 state 是实测开度、30 Hz、图像键名），不一致的写进交付说明。',
     `3. 先冒烟 1 回合：_result.json 的 eval_time ≥ 1、相机视频齐全、动作不越限；再按上面的范围跑全量。颗粒任务用 g1d_beans_collect（1/600 s）。只用没有 train 标记的评测布局。策略名用 ${d.id}。`,
     `4. 把运行目录的 eval_result/ 同步到 5090-2:${(INFO.eval_roots || [])[0] || `${INFO.root}/eval_result`}/，平台据此在「数据质检」里列出这些回合和视频。`,
@@ -2498,7 +2623,9 @@ function drawerEval(d) {
           <td class="num">${x.episodes ?? '—'}</td><td class="num">${pct(x.success_rate)}</td><td class="small">${x.ci95 ? `${pct(x.ci95[0])}–${pct(x.ci95[1])}` : '—'}</td><td class="num">${pct(x.expert_success_rate)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${res?.issues ? `<div class="callout" style="margin-top:10px">${ic('alert')}<div>${esc(res.issues)}</div></div>` : ''}
       <p class="hint">eval_result 里策略名为 ${esc(d.id)} 的回合：${eps.length} 个${eps.length ? `，仿真成功率 ${pct(rate(eps))} · <a href="#qa" data-t="" data-c="" data-p="${esc(d.id)}" onclick="event.preventDefault(); qaFilter(this.dataset)">去质检 ${ic('arrow-r', 'ic-sm')}</a>` : ''}</p>`)}
-    ${sec('申请内容', `<dl class="kv"><dt>checkpoint</dt><dd class="small">${esc(r.checkpoint || '—')}</dd><dt>部署代码</dt><dd class="small">${esc(r.code || '—')}</dd>
+    ${sec('申请内容', `<dl class="kv">${r.model ? `<dt>模型</dt><dd>${link('model', r.model, `${r.model_name || r.model} ${r.version || ''}`)}</dd>
+      <dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(r.changes || '初版')}</dd>` : ''}
+      <dt>${r.model ? '权重' : 'checkpoint'}</dt><dd class="small mono">${esc(r.checkpoint || '—')}</dd><dt>${r.model ? '推理代码' : '部署代码'}</dt><dd class="small">${esc(r.code || '—')}</dd>
       <dt>框架 / 版本</dt><dd class="small">${esc([r.framework, r.version].filter(Boolean).join(' · ') || '—')}</dd><dt>训练数据</dt><dd class="small">${esc(r.train_data || '—')}</dd>
       <dt>接口</dt><dd class="small">${esc([r.embodiment, ACTION_SPACES[r.action_space], (r.cameras || []).map((c) => EVAL_CAMS[c] || c).join('、'), EVAL_LANGS[r.language]].filter(Boolean).join(' · '))}</dd>
       <dt>推理环境</dt><dd class="small">${esc([r.env, r.gpu_gb && `${r.gpu_gb} GB`, r.chunk].filter(Boolean).join(' · ') || '—')}</dd>
@@ -2509,7 +2636,7 @@ function drawerEval(d) {
   };
 }
 const EVAL_WIZ = [
-  ['模型与部署', '模型放在哪、部署代码在哪、怎么跑起来。仓库是公开的：不要填写令牌、密码；私有仓库只写名称，凭据另外交给评测负责人。'],
+  ['模型与接口', '选「模型管理」里登记的模型和版本（推理代码、权重路径跟着版本走），再填接口和推理环境。仓库是公开的：不要填写令牌、密码；凭据另外交给评测负责人。'],
   ['评测范围', '要测哪些任务、场景和泛化等级，每项跑多少回合。'],
   ['分派', '截止时间和评测负责人。负责人可以先空着，由做 Real2Sim 的同学认领。'],
 ];
@@ -2518,17 +2645,17 @@ function drawerNewEval() {
   const text = (id, ph = '', attrs = '') => `<input id="${id}" placeholder="${esc(ph)}" autocomplete="off" ${attrs}>`;
   const note = (id, ph, rows = 2) => `<textarea id="${id}" rows="${rows}" placeholder="${esc(ph)}"></textarea>`;
   const bodies = Object.fromEntries(live(S.embodiment).filter((x) => x.auto.in_code).map((x) => [x.id, `${robotName(x)}（${x.id}）`]));
+  const registered = Object.fromEntries(live(S.model).filter((m) => (m.versions || []).length).map((m) => [m.id, `${modelName(m)}（${m.id}）`]));
   return {
     title: '提交评测', sub: '提交后生成给 coding agent 的部署与评测任务；评测负责人认领后交给它执行',
-    body: `<datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>${wzNav(EVAL_WIZ)}
+    body: `${wzNav(EVAL_WIZ)}
     ${pane(0, `${group('模型', `<div class="wz-grid">
-      ${fld('ne-name', '模型名称', text('ne-name', 'OpenWAM 量杯倒豆 step1000', 'oninput="suggestEvalId()"'), {req: true})}
-      ${fld('ne-version', '版本 / 说明', text('ne-version', '从真机后训练 step20000 出发，仿真数据微调 1000 步'))}
-      <div class="fld"><label>评测编号</label><code id="ne-id" class="wz-id">填写模型名称后生成</code></div>
-      ${fld('ne-framework', '框架', text('ne-framework', 'OpenWAM', 'list="dl-frameworks"'))}
-      ${fld('ne-ckpt', 'checkpoint 位置', note('ne-ckpt', '服务器路径、ModelScope / HuggingFace 仓库名或对象存储路径；文件名和 sha256 有的话一并写'), {wide: true, req: true})}
-      ${fld('ne-code', '部署代码', note('ne-code', '仓库地址 + 分支或 commit，或服务器路径；推理入口和启动命令'), {wide: true, req: true})}
-      ${fld('ne-data', '训练数据', text('ne-data', 'registry.json 里的数据集名称，或说明'), {wide: true, hint: '用来选评测的 env 配置，并避开训练用过的布局'})}</div>`)}
+      ${fld('ne-model', '模型', `<select id="ne-model" onchange="neModelPicked(true)">${opts({'': Object.keys(registered).length ? '选择已登记的模型' : '还没有登记的模型', ...registered}, UI.evalModel || '')}</select>`,
+        {req: true, hint: '没有的话先到「评测 · 模型管理」登记模型和版本'})}
+      ${fld('ne-mver', '版本', '<select id="ne-mver" onchange="neModelPicked(false)"></select>', {req: true})}
+      <div class="fld"><label>评测编号</label><code id="ne-id" class="wz-id">选择模型后生成</code></div>
+      <div id="ne-mcard" class="fld wide"></div>
+      ${fld('ne-data', '训练数据', text('ne-data', 'registry.json 里的数据集名称，或说明'), {wide: true, hint: '默认取版本登记的；用来选评测的 env 配置，并避开训练用过的布局'})}</div>`)}
     ${group('接口与环境', `<div class="wz-grid">
       ${fld('ne-body', '本体', `<select id="ne-body">${opts(bodies, 'g1d')}</select>`)}
       ${fld('ne-action', '动作空间', `<select id="ne-action">${opts(ACTION_SPACES, 'joint16')}</select>`)}
@@ -2555,30 +2682,40 @@ function drawerNewEval() {
     ${wzFoot('createEval', '提交并生成评测任务')}`,
   };
 }
-function openNewEval(btn, bench = '') {
+function openNewEval(btn, bench = '', model = '') {
   UI.evalBench = bench;
-  if (!bench && restoreDraft('new-eval', btn)) return;
+  UI.evalModel = model;
+  if (!bench && !model && restoreDraft('new-eval', btn)) return;
   NE = {tasks: [], scenes: []};
   WZ = {steps: EVAL_WIZ, check: evalWizError, idCheck: evalIdError};
   WIZ_AT = 0;
   openDrawer('new-eval', 'new', btn);
   wizGo(0);
+  neModelPicked(true);
   WZ.baseline = formState();  // what the wizard filled in itself, so an untouched form keeps no draft
 }
+const neVersion = () => S.model.find((m) => m.id === $('#ne-model').value)?.versions?.find((v) => String(v.version) === $('#ne-mver').value);
+function neModelPicked(modelChanged) {  // the version list of the picked model (latest first), and what that version is
+  const m = S.model.find((x) => x.id === $('#ne-model').value);
+  if (modelChanged) {
+    $('#ne-mver').innerHTML = m ? [...m.versions].reverse().map((v) => `<option value="${v.version}">${esc(`v${v.version} · ${(v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
+  }
+  const v = neVersion();
+  $('#ne-mcard').innerHTML = v ? `<dl class="kv"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(v.changes || '初版')}</dd>
+    <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(v.code)}</dd><dt>权重</dt><dd class="small mono">${esc(v.weights)}</dd></dl>` : '';
+  if (v?.train_data && (modelChanged || !$('#ne-data').value.trim())) $('#ne-data').value = v.train_data;
+  suggestEvalId();
+}
 function evalId() {
-  const slug = $('#ne-name').value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'eval';
-  const stem = `${slug}-${new Date().toLocaleDateString('sv').replace(/-/g, '')}`;
+  const stem = `${$('#ne-model').value || 'eval'}-v${$('#ne-mver').value || 0}-${new Date().toLocaleDateString('sv').replace(/-/g, '')}`;
   let id = stem, n = 2;
   while (S.evaluation.some((d) => d.id === id)) id = `${stem}-${n++}`;
   return id;
 }
-function suggestEvalId() { $('#ne-id').textContent = $('#ne-name').value.trim() ? evalId() : '填写模型名称后生成'; }
-function evalIdError() { return /^[a-z0-9][a-z0-9_-]*$/.test(evalId()) ? [''] : ['评测编号不合法', '#ne-name']; }
+function suggestEvalId() { $('#ne-id').textContent = neVersion() ? evalId() : '选择模型后生成'; }
+function evalIdError() { return /^[a-z0-9][a-z0-9_-]*$/.test(evalId()) ? [''] : ['评测编号不合法', '#ne-model']; }
 function evalWizError() {
-  if (WIZ_AT === 0) {
-    return !$('#ne-name').value.trim() ? ['填写模型名称', '#ne-name'] : !$('#ne-ckpt').value.trim() ? ['写清楚 checkpoint 在哪', '#ne-ckpt']
-      : !$('#ne-code').value.trim() ? ['写清楚部署代码在哪、怎么启动', '#ne-code'] : [''];
-  }
+  if (WIZ_AT === 0) return !$('#ne-model').value ? ['选择已登记的模型', '#ne-model'] : !neVersion() ? ['选择模型版本', '#ne-mver'] : [''];
   if (WIZ_AT === 1) {
     if ($('#ne-bench').value) return [''];
     if (!NE.tasks.length) return ['至少选一个任务', '#nt-chips-tk-eval + .opick input'];
@@ -2592,8 +2729,7 @@ async function createEval(btn) {
   if (wizBlocked()) return;
   const value = (sel) => $(sel).value.trim(), id = evalId(), bench = S.benchmark.find((b) => b.id === value('#ne-bench'));
   const reg = {
-    model_name: value('#ne-name'), version: value('#ne-version'), framework: value('#ne-framework'), checkpoint: value('#ne-ckpt'), code: value('#ne-code'),
-    train_data: value('#ne-data'), embodiment: value('#ne-body'), action_space: value('#ne-action'), cameras: [...$$('[data-cam]:checked')].map((c) => c.dataset.cam),
+    model: value('#ne-model'), model_version: Number(value('#ne-mver')), train_data: value('#ne-data'), embodiment: value('#ne-body'), action_space: value('#ne-action'), cameras: [...$$('[data-cam]:checked')].map((c) => c.dataset.cam),
     language: value('#ne-lang'), gpu_gb: ntNum($('#ne-gpu').value), env: value('#ne-env'), chunk: value('#ne-chunk'),
     tasks: NE.tasks, scenes: NE.scenes, levels: [...$$('[data-elevel]:checked')].map((c) => c.dataset.elevel),
     layouts: ntNum($('#ne-layouts').value), repeats: ntNum($('#ne-repeats').value), expert: $('#ne-expert').checked,
@@ -5236,7 +5372,7 @@ function closeLB() { $('#lightbox').classList.remove('on'); LB.ret?.focus?.(); }
 // registration wizards keep their form when the drawer closes or switches away (a stray click on the scrim, Esc, another
 // row, another tab): the drawer's nodes and the wizard state, restored the next time the same wizard opens
 const DRAFTS = {};
-const WIZ_OPENERS = () => ({'new-object': openNewObject, 'new-scene': openNewScene, 'new-task': openNewTask, 'new-robot': openNewRobot, 'new-eval': openNewEval, 'new-round': openNewRound, 'new-bench': openNewBench, 'new-simds': openNewSimds});
+const WIZ_OPENERS = () => ({'new-object': openNewObject, 'new-scene': openNewScene, 'new-task': openNewTask, 'new-robot': openNewRobot, 'new-eval': openNewEval, 'new-round': openNewRound, 'new-bench': openNewBench, 'new-simds': openNewSimds, 'new-model': openNewModel});
 const formState = () => JSON.stringify([...$$('#drawer .dr-b input, #drawer .dr-b textarea, #drawer .dr-b select')]
   .filter((e) => e.type !== 'file').map((e) => (e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value)));
 function wizardDirty(kind) {
@@ -5301,9 +5437,9 @@ function renderDrawer() {
   const wizard = x.kind.startsWith('new-');
   if ((wizard || dsEditing || x.kind === 'account' || x.kind === 'libraries') && dr.dataset.k === key) return;  // keep typed input
   const d = S[x.kind]?.find((y) => y.id === x.id);
-  const view = x.kind === 'new-object' ? drawerNewObject() : x.kind === 'new-scene' ? drawerNewScene() : x.kind === 'new-task' ? drawerNewTask() : x.kind === 'new-robot' ? drawerNewRobot() : x.kind === 'new-eval' ? drawerNewEval() : x.kind === 'new-round' ? drawerNewRound() : x.kind === 'new-bench' ? drawerNewBench() : x.kind === 'new-simds' ? drawerNewSimds() : x.kind === 'account' ? drawerAccount() : x.kind === 'libraries' ? drawerLibraries()
+  const view = x.kind === 'new-object' ? drawerNewObject() : x.kind === 'new-scene' ? drawerNewScene() : x.kind === 'new-task' ? drawerNewTask() : x.kind === 'new-robot' ? drawerNewRobot() : x.kind === 'new-eval' ? drawerNewEval() : x.kind === 'new-round' ? drawerNewRound() : x.kind === 'new-bench' ? drawerNewBench() : x.kind === 'new-simds' ? drawerNewSimds() : x.kind === 'new-model' ? drawerNewModel() : x.kind === 'new-version' ? drawerNewVersion(x.id) : x.kind === 'account' ? drawerAccount() : x.kind === 'libraries' ? drawerLibraries()
     : x.kind === 'dataset' ? drawerDataset(DATASETS.find((y) => y.id === x.id) || (dsEditing ? {...DS_BLANK(), id: x.id, custom: true} : undefined))
-    : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench, collection: drawerRound, simdataset: drawerSimds}[x.kind](d) : {title: '记录不存在', body: ''};
+    : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench, collection: drawerRound, simdataset: drawerSimds, model: drawerModel}[x.kind](d) : {title: '记录不存在', body: ''};
   const scroll = dr.dataset.k === key ? $('#drawer .dr-b')?.scrollTop : 0;
   dr.innerHTML = `<div class="dr-h"><div style="min-width:0;flex:1"><h2 id="drawer-title">${esc(view.title)}</h2>${view.sub ? `<p>${esc(view.sub)}</p>` : ''}</div>
     ${view.actions || ''}<button class="btn btn-icon dr-close" type="button" aria-label="关闭（Esc）" onclick="closeDrawer()">${ic('close')}</button></div>
@@ -5554,7 +5690,7 @@ function onClick(ev) {
 }
 
 // ---------- render ----------
-const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets,
+const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, models: viewModels, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets,
   ...Object.fromEntries(Object.keys(DATA_TODO).map((tab) => [tab, () => viewDataTodo(tab)]))};
 function render() {
   EP_BY_TASK = group(live(S.episode), (e) => e.auto.task);

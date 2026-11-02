@@ -16,8 +16,8 @@ metadata.json "measurements_mm", which the page checks against the measured valu
 same way to real2sim/scenes/<scene>/registration.json, next to its reference/ photos, and a registered task definition
 (goal, success check, object roles; locked once entered) to real2sim/tasks/<task>/registration.json; a registered task
 shows in the task list before it is implemented. Data is collected in rounds per task
-(real2sim/collections/<task>-r<n>/, each round with its own objects, scenes and generalization), and models are scored
-on test benchmarks (benchmarks.py). Records live in one SQLite file
+(real2sim/collections/<task>-r<n>/, each round with its own objects, scenes and generalization), models are registered
+with their versions (models.py) and scored on test benchmarks (benchmarks.py). Records live in one SQLite file
 (--db), together with the accounts: everyone signs in, and every change is stamped with the signed-in account's name.
 System admins manage accounts in the page (成员管理) and give each account a role per product: on the simulation
 platform admin, member or guest (read-only), on the datasets admin or viewer. The first system admin is created on the
@@ -66,6 +66,7 @@ import core
 from core import COOKIE, USERNAME, Store, hash_password  # noqa: F401  (ops.sh and the tests use server.Store, ...)
 import datasets
 import deformables
+import models
 import object_registration
 import rsi_profile  # an upstream task's randomization profile -> scripts/datagen/x5_layouts.py
 import sim_datasets
@@ -86,6 +87,7 @@ KINDS = (
     "benchmark",
     "collection",
     "simdataset",
+    "model",
 )
 LIBRARY_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")  # an admin-added public object library, e.g. objaverse
 BUILTIN_LIBRARIES = ("real2sim", "robodojo")  # objects default to these by origin; not docs, cannot be removed
@@ -610,6 +612,8 @@ def delete_blocker(kind, doc, user):
         return 409, "任务已在代码里实现，在仓库里删除；平台里只能撤销登记"
     if kind == "evaluation" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
         return 403, "只有仿真平台管理员或提交人可以删除评测"
+    if kind == "model" and not (user["sim_admin"] or (doc or {}).get("owner") == user["username"]):
+        return 403, "只有仿真平台管理员或登记人可以删除模型"
     if kind == "collection" and auto.get("round"):
         return 409, "这一轮是 coding agent 同步来的（round.json），在仓库里删"
     if kind == "collection" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
@@ -1292,6 +1296,9 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 return self.send_json({"error": f"只有仿真平台管理员可以新建{what}版本"}, 403)
             doc = benchmarks.fork(self.store, (self.body() or {}).get("id", ""), self.user["name"], kind)
             return self.send_json(doc) if doc else self.send_json({"error": f"没有这个{what}版本"}, 404)
+        if url.path == "/api/model-version":
+            body = self.body()
+            return self.add_model_version(body) if isinstance(body, dict) else self.send_error(400)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         owner_kind = {"/api/mesh": "scene", "/api/task-video": "task"}.get(url.path) or query.get("kind", "object")
         if self.key_refuses(owner_kind, query.get("id", "")):
@@ -1325,6 +1332,20 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                     self.store._put("object", doc)
                     write_spec(doc)
         self.send_json({"path": str(path)})
+
+    def add_model_version(self, body):
+        """Append a version to a model (models.py): its admins or whoever registered it."""
+        id_, fields = body.pop("id", ""), body
+        current = self.store.get("model", id_) if isinstance(id_, str) else None
+        if not current:
+            return self.send_json({"error": f"没有模型 {id_}"}, 404)
+        if self.key_refuses("model", id_):
+            return
+        if not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+            return self.send_json({"error": "只有仿真平台管理员或模型登记人可以发新版本"}, 403)
+        if error := models.version_error(fields, first=not current.get("versions")):
+            return self.send_json({"error": error}, 400)
+        return self.send_json(models.add_version(self.store, id_, fields, self.user["name"]))
 
     def upload_mesh(self, sid, name):
         """A scene's scan or CAD into real2sim/scenes/<id>/mesh/, streamed: these run to gigabytes."""
@@ -1496,6 +1517,19 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 **fields,
             }
             return self.send_json(self.save(kind, id_, fields))
+        if kind == "model":
+            if not models.MODEL_ID.fullmatch(id_):
+                return self.send_json({"error": "模型编号：小写字母开头，字母、数字、- 或 _，最多 48 个字符"}, 400)
+            if set(fields) - models.MODEL_FIELDS:
+                return self.send_json({"error": "这里只改名称、框架和说明；版本用「发新版本」追加，发出后不改"}, 400)
+            current = self.store.get(kind, id_)
+            if current and not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+                return self.send_json({"error": "只有仿真平台管理员或模型登记人可以修改"}, 403)
+            if error := models.model_error({**(current or {}), **fields}):
+                return self.send_json({"error": error}, 400)
+            if not current:
+                fields = {**fields, "owner": self.user["username"], "versions": []}
+            return self.send_json(self.save(kind, id_, fields))
         if kind == "scene" and fields.get("registered") and not SCENE_ID.fullmatch(id_):
             return self.send_error(400)
         if kind == "scene" and set(fields) == {"name"}:  # display name only: stored here, no repo files rewritten
@@ -1579,6 +1613,23 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 if not bench or bench.get("status") != "active":
                     return self.send_json({"error": f"测试基准 {bench_id} 不存在或未启用"}, 400)
                 fields["reg"] = {**fields["reg"], "benchmark_jobs": bench["jobs"]}
+            reg, new = fields.get("reg") or {}, fields.get("registered") and not self.store.get(kind, id_)
+            if reg.get("model") or (new and reg.get("framework") != "scripted_demo"):
+                # the request carries a copy of that model version, so it stays what was evaluated
+                model = self.store.get("model", reg.get("model") or "")
+                ver = models.version(model, reg.get("model_version"))
+                if not ver:
+                    return self.send_json({"error": "先在「模型管理」登记模型，再选它的一个版本提交评测"}, 400)
+                fields["reg"] = {
+                    **reg,
+                    "model_name": model["name"],
+                    "framework": model.get("framework", ""),
+                    "version": f"v{ver['version']}",
+                    "changes": ver.get("changes", ""),
+                    "code": ver["code"],
+                    "checkpoint": ver["weights"],
+                    "train_data": reg.get("train_data") or ver.get("train_data", ""),
+                }
             if fields.get("registered") and not any(d["id"] == id_ for d in self.store.list(kind)):
                 # a new request: stamped with who submitted it, starting as submitted
                 fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
@@ -1690,6 +1741,8 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         blocked = delete_blocker(kind, self.store.get(kind, id_), self.user)
         if blocked:
             return self.send_json({"error": blocked[1]}, blocked[0])
+        if kind == "model" and any((d.get("reg") or {}).get("model") == id_ for d in self.store.list("evaluation")):
+            return self.send_json({"error": "已有评测用了这个模型，先删那些评测"}, 409)
         if kind == "library" and any(d.get("library") == id_ for d in self.store.list("object")):
             return self.send_json({"error": "库里还有物体，先把它们移到别的库"}, 409)
 
