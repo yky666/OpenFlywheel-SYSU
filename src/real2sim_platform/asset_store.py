@@ -221,9 +221,9 @@ class Store:
             if path.endswith(".json") and size <= MAX_JSON_CHECK:
                 try:
                     json.loads(self.blob(sha).read_bytes())
-                except ValueError:
-                    errors.append(f"{path}：不是合法的 JSON")
-        touched = {m[0] for p in [*files, *links] if (m := OBJECT_DIR.match(p))}
+                except ValueError:  # sources/ are third-party packs kept verbatim (e.g. .vscode/*.json with comments)
+                    (errors if path.startswith("Assets/") else warnings).append(f"{path}：不是合法的 JSON")
+        touched = {m[0] for p in [*files, *links] if (m := OBJECT_DIR.match(p)) and p[m.end() :].startswith("/")}
         for d in sorted(touched):
             if d in merged_links:
                 continue
