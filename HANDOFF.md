@@ -70,7 +70,10 @@
 - **原子任务**：规则 `scripts/objects/block_atomic.py`（布局、颜色、站位，纯标准库），判据 `env/reward_manager/block_checks.py`（`is_block_placed_on` / `stacked_on` / `lifted` / `yaw_aligned` / `blocks_in_row` / `near`），任务 `task/RoboDojo/tasks/g1d_{place_block_on_mark,stack_block_on_block,pick_named_block,put_block_in_tray,rotate_block_parallel,line_up_blocks}.py`（公共类在 `g1d_place_block_on_mark.py`），脚本专家在 `scripted_demo.py`，采集插件共用 `scripts/datagen/plugins/_block_atomic.py`（验收 `block_atomic_v1`，比任务判据更严，连续 30 帧）。新资产圆形标记 `Rigid/block_mark/00000`（`make_block_mark.py`，70 mm 方卡印 50 mm 红点）。
 - **GPU 验证**（5090-6 `/data/robodojo-runs/blocks-expand-20261102-114417`）：标记 `check_object` 通过；照图搭积木 seed 950 的 20 个布局（10 个造型各 2 个）19/19 成功（布局 9 还在跑），v1 基准 seed 900 布局 0、1 用新代码 2/2；原子任务 seed 950 各 10 个布局：放到标记 10/10、放进托盘 10/10、叠一块 7/7、转向对齐 7/7（其余还在跑）。
 - **采集 seed**：候选 660（搭积木第 2 轮）、670 / 680 / 690 / 700 / 710 / 720（6 个原子任务，顺序同上）各 150 个（split=train），分片为候选 +1..+3。
-- **注意**：本节随采集推进更新；平台登记、registry、质检发布、「积木」数据集组成、共享库安装都还没做。
+- **转向对齐专家修复**：seed 950 布局 7、8 失败。录下的位姿显示木板放下时偏差 < 1°，是松手后手退开时指尖（只张到抓取宽度）带转了 6–17°。`place_turned` 改成完全张开再退（`TURNED_RELEASE`），并按积木在手里的实际偏转修正最终手角；修后 10/10 过采集验收（最大 3.4°），排成一排 9/9 不受影响。转向对齐这一轮用修复后的提交采，其余几轮是 `dd43de7`。
+- **服务器**：5090-6 从 12:30 起约 1.5 小时 sshd 拒绝连接（握手即断），14:00 前后自己恢复；期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集都因 `No space left on device` 退出。已停掉我在 5090-4 的进程、删掉那 10 GB 采集输出，全部改在 5090-6 重采。本机到服务器的网络这段时间很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。
+- **平台**（11-02 13:14 起）：6 个原子任务按代码登记并锁定（第一次把物体角色写进了 `objects`，成了物体提示，解锁改到 `roles` 再锁定）；`g1d_build_block_pattern` 定义解锁改成 10 个造型 / 彩色 / 干扰积木 / 可互换后重新锁定（重试脚本把「解锁、改、锁定」重复了 4 遍，锁定历史里多 3 对无改动的解锁 / 锁定）；7 个采集轮次 `<任务>-r1` 和 `g1d_build_block_pattern-r2` 状态「采集中」。示例视频还没传。
+- **注意**：本节随采集推进更新；registry、质检发布、「积木」数据集组成、共享库安装都还没做。
 
 ### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
 

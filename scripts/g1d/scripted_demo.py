@@ -36,7 +36,7 @@ from scipy.spatial.transform import Rotation, Slerp
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from env.reward_manager.pattern_match import pattern_error  # noqa: E402
+from env.reward_manager.pattern_match import pattern_error, yaw_of  # noqa: E402
 from scripts.objects import (
     block_atomic,  # noqa: E402
     block_patterns,  # noqa: E402
@@ -1100,16 +1100,29 @@ def atomic_pick(robot, label, lift=HOVER):
 
 
 def place_turned(robot, grasp, target, surface, label):
-    """Set the held block down at `target` on `surface` with the hand at PATTERN_PLACE_YAW: the block's long side ends
-    along world X (its pattern yaw 0) and the fingers close along Y, not into a gap beside it."""
+    """Set the held block down at `target` on `surface` with the hand at about PATTERN_PLACE_YAW: the block's long side
+    ends along world X (its pattern yaw 0) and the fingers close along Y, not into a gap beside it. The hand's final
+    yaw takes up how far the block sits turned in it as lifted (a grip a few degrees off, or slipped on the way up)."""
     arm, hand, offset, grip_height, open_cmd, close_cmd = grasp
     yaw = (hand * TOP_ROT.inv()).as_euler("zyx")[0]  # pick() turned TOP_ROT this much about z
-    turn = wrap(PATTERN_PLACE_YAW[arm.arm_key] - yaw)
+    period = np.radians(min(block_patterns.YAW_PERIOD[layout_entry(robot.env, label)["category"]], 180))
+    in_hand = yaw_of(robot.object(label)[1].as_matrix()) - (arm.pose()[1] * TOP_ROT.inv()).as_euler("zyx")[0]
+    final, off = PATTERN_PLACE_YAW[arm.arm_key], 0.0
+    if period:
+        off = (final + in_hand + period / 2) % period - period / 2
+        final -= off
+    turn = wrap(final - yaw)
+    print(f"[scripted_demo] {label} sits {np.degrees(off):.1f} deg off in the hand, hand to {np.degrees(final):.1f}")
     carry = max(48, int(np.ceil(abs(turn) / PATTERN_TURN_RATE)))
     held = Rotation.from_euler("z", turn) * hand
     yield from robot.place(
-        arm, held, offset, grip_height, open_cmd, close_cmd, target, surface, carry=carry, label=label
+        arm, held, offset, grip_height, TURNED_RELEASE, close_cmd, target, surface, carry=carry, label=label
     )
+
+
+# Gripper command a block set down by place_turned() is let go with: opened only to its grip width, the fingertips
+# caught a 90 mm plank as the hand backed off and turned it 6-17 deg, dragging it 1 cm toward the robot.
+TURNED_RELEASE = 1.0
 
 
 def atomic_done(robot, arm, table):
@@ -1167,6 +1180,9 @@ def rotate_parallel_actions(env):
     grasp = yield from atomic_pick(robot, "block")
     yield from place_turned(robot, grasp, start[:2], bottom, "block")
     yield from atomic_done(robot, grasp[0], bottom)
+    end, rot, _, _, _ = robot.object("block")
+    off, moved = (np.degrees(yaw_of(rot.as_matrix())) + 90) % 180 - 90, np.linalg.norm(end[:2] - start[:2])
+    print(f"[scripted_demo] block long side {off:.1f} deg off X, moved {moved * 100:.1f} cm")
 
 
 def line_up_actions(env):
