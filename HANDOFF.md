@@ -67,6 +67,12 @@
 
 ## 最近任务
 
+### 物体资产页卡在「加载中」（2026-11-02，`chongzheng/platform-objects-null-gen`）
+
+- **现象**：线上点「物体资产」页面不变，一直「加载中…」。原因：`Garment/microfiber_towel/00001`（11-02 agent 代登记）的 `gen` 是 `null`，`runtimeText(g = {})` 的默认值只管 `undefined`，读 `null.rt_color` 抛异常，整页渲染中断。
+- **修**：`runtimeText` 用 `g?.`，`null` 和缺省一样处理。数据没改。
+- **验证**：`node --check` 页面脚本；线上浏览器（管理员临时会话）修复前直接调 `VIEWS.objects()` 复现报错，修复后见下方「上线」。
+
 ### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
 
 - **用户要求**：评测要有模型管理：新模型评测时要登记模型，每个模型下有版本更新，每个版本填较上一版本的差异、推理代码、权重路径；`5090-2` 资源有限，权重只收 PAI OSS 路径。

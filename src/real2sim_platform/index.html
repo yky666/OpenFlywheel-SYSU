@@ -3360,7 +3360,7 @@ const GEN_ATTRS = {color: '颜色', material: '材质', size: '尺寸', shape: '
 const GEN_HINT = '如：尺寸和形状保持不变，只改颜色，做红、蓝、绿各一个；或只写要求，具体参数由 coding agent 设计';
 const GEN_NOTE = '颜色和整体尺寸优先用运行时随机：仿真按布局给物体换色、等比缩放，不建新资产。形状、材质等要另建变体资产：同一类别下的新编号，不是实物孪生、没有实测，在平台上收进本体的卡片。都用于训练多样性或保留评测（物体属性维度）。';
 const materialList = () => `<datalist id="dl-materials">${MATERIALS.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>`;
-const runtimeText = (g = {}) => [g.rt_color && '颜色', num(g.rt_scale) && Number(g.rt_scale) > 0 && `尺寸 ±${g.rt_scale}%`].filter(Boolean).join(' · ');
+const runtimeText = (g) => [g?.rt_color && '颜色', num(g?.rt_scale) && Number(g.rt_scale) > 0 && `尺寸 ±${g.rt_scale}%`].filter(Boolean).join(' · ');
 function genBrief(d) {  // brief lines for the generalization asked in step 3 of the registration
   const g = d.gen || {}, vary = Object.keys(GEN_ATTRS).filter((k) => g[k]), runtime = runtimeText(g);
   if (!g.count && !g.requirements && !runtime) return [];
