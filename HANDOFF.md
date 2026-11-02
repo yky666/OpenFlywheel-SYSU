@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-02
-同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（「最近任务」第一节，未部署）。
+同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第一节）。
 本会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第三节）。
 同日另一会话分支：`chongzheng/platform-model-charts`（worktree `../RoboDojo-model-registry`，基于 `origin/main@9c4bf42`）：线上已有的 19 条模型评测整理成 7 个模型、各自的版本；模型详情加各版本成功率折线图，测试基准详情加各模型对比折线图（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-model-registry`（同一 worktree，PR #106、#107 已合并、已上线 `68063e4`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第二节）。
@@ -74,7 +74,7 @@
 - **用户要求**：列表里「倒豆 `pour_beans@v1` / `@v2`」「倒半杯 v1 / v2」同名分两行，看着像两个基准，改成一个基准一行。
 - **改动**（只改 `index.html` 的 `viewBenchmarks`）：按 slug 分组，每组显示最新的已启用版本，没有就显示最新版本（草稿不顶掉已启用版本）；版本列多于一版时加「共 N 版」，其他列（状态、任务条目、上榜模型、最好成绩）都是这一版的；打开任一版本时那一行都高亮。旧版本从详情底部「版本」切换。版本记录本身、提交评测的基准下拉（仍列出所有已启用版本）没改。
 - **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）195 passed、5 skipped；`node --check` 页面脚本。本机临时平台（默认基准 + `pour_beans` 复制出 v2 启用、v3 草稿）：列表两行「积木 v1」「倒豆 v2 · 共 3 版」，详情版本 chips v3 草稿 / v2 / v1，切到 v1 后列表那行仍高亮。截图工具超时，只用页面脚本读了表格和详情。
-- **没做**：未部署；要上线需 `r2s deploy <commit>` + 网关 `split.sh gateway <commit>`（同 PR #109 的做法）。
+- **上线**：[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117) 合并 `72ca8d2`，11-02 20:4x `split.sh gateway 72ca8d2`（上一个 `4f05018`，只差本改动）；仿真后端不用动（`index.html` 只由网关提供）。核对：`r2s-gateway` active、current 指向 `72ca8d2`、未登录 `/api/me` 401、网关返回的页面含新代码。回滚 `split.sh rollback gateway`。
 
 ### 每件物体都能隐藏（2026-11-02，`chongzheng/platform-hide-any-object`）
 
