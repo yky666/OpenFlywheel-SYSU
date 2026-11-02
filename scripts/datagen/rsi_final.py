@@ -9,7 +9,8 @@ episode with the base model.
 
 Every task of rsi/start_eval_tasks.txt runs layouts 0..episodes-1 of each seed folder (--eval-num takes the first ones
 by layout id). An episode's score is 100 x the task's partial-completion score. Episodes pair on (task, seed, layout
-id); a layout scored for only one model (abandoned as a broken env) is left out of the pairs. Intervals are
+id); a layout scored for only one model (abandoned as a broken env) is left out of the pairs, and so are the layouts
+>= episodes the engine runs in place of abandoned ones (they are listed as `refill`). Intervals are
 percentile bootstraps that resample a task's episodes (the overall mean of task means resamples every task's episodes
 at once). The base model's results for a (task, seed) come from --base when it has them, else from --base-fallback
 (the start eval ran set 0 with benchmark naming <run id>_<task>).
@@ -19,6 +20,7 @@ import argparse
 import json
 from pathlib import Path
 import random
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,18 +49,25 @@ def check(assets, tasks, seeds, episodes=10, env_cfg="arx_x5"):
 
     assets = Path(assets)
     have = rsi_assets.library(assets)
-    out = {"missing_layouts": [], "missing_configs": [], "missing_assets": {}, "scaled": [], "layouts": 0}
+    out = {"missing_layouts": [], "missing_configs": [], "missing_assets": {}, "scaled": [], "random_scene": []}
+    out["layouts"] = 0
     for t in tasks:
         if not (ROOT / "task" / "RoboDojo" / "config" / f"{t}.yml").exists():
             out["missing_configs"].append(t)
         for s in seeds:
-            for i in range(episodes):
-                f = assets / "Eval_Layout" / "RoboDojo" / env_cfg / str(s) / f"{t}_{i}.json"
+            folder = assets / "Eval_Layout" / "RoboDojo" / env_cfg / str(s)
+            ids = range(episodes) if episodes > 0 else layout_ids(folder, t)
+            for i in ids:
+                f = folder / f"{t}_{i}.json"
                 if not f.exists():
                     out["missing_layouts"].append(str(f.relative_to(assets)))
                     continue
                 out["layouts"] += 1
                 layout = json.loads(f.read_text())
+                scene = [layout.get(k) or {} for k in ("Table", "Room", "Background")]
+                scene.append((layout.get("Ground") or {}).get("materials") or {})
+                if any(x.get("random") for x in scene):
+                    out["random_scene"].append(f"{s}/{t}_{i}")  # drawn from whatever the Assets tree holds
                 for a in rsi_assets.layout_assets(layout)[0] - have.keys():
                     out["missing_assets"].setdefault(a, []).append(f"{s}/{t}_{i}")
                 for section in rsi_assets.SECTIONS:
@@ -67,6 +76,13 @@ def check(assets, tasks, seeds, episodes=10, env_cfg="arx_x5"):
                             out["scaled"].append(f"{s}/{t}_{i}:{section}/{cat}")
     out["missing_paths"] = sorted({asset_path(a) for a in out["missing_assets"]})
     return out
+
+
+def layout_ids(folder, task):
+    """Every layout id of a task in a seed folder: the engine refills abandoned layouts from the ones after the first
+    episodes, so those must load too."""
+    names = (re.fullmatch(rf"{task}_(\d+)\.json", f.name) for f in folder.glob(f"{task}_*.json"))
+    return sorted(int(m[1]) for m in names if m)
 
 
 def asset_path(asset_id):
@@ -192,7 +208,7 @@ def main(argv=None):
     ap.add_argument("cmd", choices=["check", "manifest", "score"])
     ap.add_argument("--tasks-file", default=str(TASKS))
     ap.add_argument("--seeds", default="0,1,2")
-    ap.add_argument("--episodes", type=int, default=10)
+    ap.add_argument("--episodes", type=int, default=10, help="layouts 0..episodes-1 of each seed (check: 0 = all)")
     ap.add_argument("--assets", default=str(ROOT / "Assets"))
     ap.add_argument("--extra", default="", help="manifest: more task:seed jobs (re-runs of the base on set 0)")
     ap.add_argument("--eval-root", default=str(ROOT / "eval_result"))
@@ -217,7 +233,8 @@ def main(argv=None):
         bad = report["missing_layouts"] or report["missing_configs"] or report["missing_paths"]
         print(
             f"{report['layouts']} layouts; missing layouts {len(report['missing_layouts'])}, configs "
-            f"{report['missing_configs']}, asset ids {len(report['missing_assets'])}; scaled {len(report['scaled'])}"
+            f"{report['missing_configs']}, asset ids {len(report['missing_assets'])}; scaled {len(report['scaled'])}, "
+            f"random scene {len(report['random_scene'])}"
         )
         print("\n".join(report["missing_paths"]))
     else:
@@ -233,11 +250,18 @@ def main(argv=None):
                    if k not in d]  # fmt: skip
         if missing:
             sys.exit(f"missing results: {missing}")
+        refill = {}
+        for name, d in (("new", new), ("base", base)):
+            for (t, s), eps in d.items():
+                if extra := sorted(i for i in eps if i >= a.episodes):
+                    refill[f"{name}:{t}:{s}"] = extra
+                d[(t, s)] = {i: x for i, x in eps.items() if i < a.episodes}
         report = {
             "tasks": tasks, "seeds": seeds, "names": a.names.split(","),
-            "base_source": {f"{t}:{s}": source[(t, s)] for t, s in sorted(source) if s in seeds},
-            "unpaired": {f"{t}:{s}": sorted(new[(t, s)].keys() ^ base[(t, s)].keys()) for t in tasks for s in seeds
-                         if new[(t, s)].keys() ^ base[(t, s)].keys()},
+            "base_source": {f"{t}:{s}": source[(t, s)] for t, s in sorted(source) if s in seeds}, "refill": refill,
+            "unscored": {f"{n}:{t}:{s}": sorted(set(range(a.episodes)) - d[(t, s)].keys())
+                         for n, d in (("new", new), ("base", base)) for t in tasks for s in seeds
+                         if set(range(a.episodes)) - d[(t, s)].keys()},
             "new_by_seed": per_seed(new, tasks, seeds), "base_by_seed": per_seed(base, tasks, seeds),
             "paired": paired(new, base, tasks, seeds),
         }  # fmt: skip

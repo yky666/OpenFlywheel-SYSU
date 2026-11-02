@@ -43,6 +43,24 @@ def test_collect_runner_and_start_naming(tmp_path):
     }
 
 
+def test_score_drops_refill_layouts(tmp_path):
+    tasks = tmp_path / "tasks.txt"
+    tasks.write_text("make_toast\n")
+    _result(tmp_path, "make_toast", "final_m4_make_toast_arx_x5_1", {0: 1.0, 2: 1.0, 3: 1.0})  # 1 abandoned, 3 refills
+    _result(tmp_path, "make_toast", "final_m0_make_toast_arx_x5_1", {0: 0.0, 1: 0.5, 2: 0.0})
+    _result(tmp_path, "make_toast", "start_make_toast", {0: 0.0, 1: 0.0, 2: 0.0})
+    _result(tmp_path, "make_toast", "final_m4_make_toast_arx_x5_0", {0: 1.0, 1: 1.0, 2: 1.0})
+    out = tmp_path / "final.json"
+    argv = ["score", "--tasks-file", str(tasks), "--seeds", "0,1", "--episodes", "3", "--eval-root", str(tmp_path),
+            "--new", "final_m4", "--base", "final_m0", "--base-fallback", f"{tmp_path}:start",
+            "--out", str(out)]  # fmt: skip
+    assert rsi_final.main(argv) == 0
+    r = json.loads(out.read_text())
+    assert r["refill"] == {"new:make_toast:1": [3]} and r["unscored"] == {"new:make_toast:1": [1]}
+    assert r["base_source"] == {"make_toast:0": "start", "make_toast:1": "final_m0"}
+    assert r["paired"]["tasks"]["make_toast"]["n"] == 5 and r["paired"]["tasks"]["make_toast"]["diff"] == 100
+
+
 def test_manifest_and_asset_paths():
     m = rsi_final.manifest(["a", "b"], [1, 2], extra=[("a", 0), ("a", 1)])
     assert [(j["task"], j["seed"]) for j in m["jobs"]] == [("a", 1), ("b", 1), ("a", 2), ("b", 2), ("a", 0)]
