@@ -841,7 +841,7 @@ const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa'
 const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准', collection: '采集轮次'};
 const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: []};
 const UI = {
-  tab: 'overview', drawer: null, ep: null, taskDim: 'custom', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
+  tab: 'overview', drawer: null, ep: null, taskDim: 'custom', taskStatus: 'all', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
   osel: new Set(),  // objects ticked on the objects page, for bulk review and owner assignment
   bulk: {owner: '', reject: false, note: ''},
   ds: {pick: {}, ep: [0, 100], q: '', sort: 'rec', view: 'grid', closed: ['robot', 'skill', 'format', 'license', 'platform', 'local']},  // datasets page filters
@@ -3408,14 +3408,22 @@ function drawerNewScene() {
 }
 
 // ---------- tasks ----------
+// the states the task table shows: the definition column (defState) and the tag after the id
+const TASK_STATUS = {locked: '定义已锁定', editable: '定义可修改', code: '只有代码（未登记）', todo: '待实现', built: '已实现', all: '全部状态'};
+function taskStatus(d, k) {
+  const reg = d.registered || d.auto.registered;
+  return {locked: reg && d.locked, editable: reg && !d.locked, code: !reg && d.auto.module, todo: reg && !d.auto.module, built: !!d.auto.module}[k] ?? true;
+}
 function viewTasks() {
   const q = UI.taskQ.toLowerCase();
-  const docs = live(S.task).filter((t) => (UI.taskDim === 'all' || t.auto.dimension === UI.taskDim) && (!q || t.id.toLowerCase().includes(q)))
+  const docs = live(S.task).filter((t) => (UI.taskDim === 'all' || t.auto.dimension === UI.taskDim) && taskStatus(t, UI.taskStatus)
+    && (!q || t.id.toLowerCase().includes(q)))
     .sort((x, y) => x.id.localeCompare(y.id));
   return `<div class="page">${pageHead('任务定义', '任务是什么：目标、成功判据、物体角色和指令，是采集和评测的前置；平台登记的定义确认后锁定。泛化方案和采集量在「数据采集」里按轮次定，评测在「测试基准」里按版本定。',
     `<button class="btn btn-primary" type="button" onclick="openNewTask(this)">${ic('plus')}登记任务</button>`)}${assetsWarning()}
   <div class="toolbar filters">${searchBox('task-q', UI.taskQ, 'UI.taskQ', '搜索任务')}
-    ${dropdown('task-dim', '能力维度', Object.entries({...DIMS, all: '全部维度'}), UI.taskDim, (v) => { UI.taskDim = v; })}<span class="muted small">${docs.length} 个任务</span></div>
+    ${dropdown('task-dim', '能力维度', Object.entries({...DIMS, all: '全部维度'}), UI.taskDim, (v) => { UI.taskDim = v; })}
+    ${dropdown('task-status', '状态', Object.entries(TASK_STATUS), UI.taskStatus, (v) => { UI.taskStatus = v; })}<span class="muted small">${docs.length} 个任务</span></div>
   ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>任务</th><th>定义</th><th>评测布局</th><th class="num">采集轮次</th><th class="num">测试基准</th><th class="num">专家成功率</th><th style="min-width:150px">合格回合</th><th style="min-width:170px">流程</th></tr></thead><tbody>
   ${docs.map((d) => {
     const eps = EP_BY_TASK[d.id] || [], e = experts(eps), {q: q2, target} = taskCollected(d), layouts = Object.entries(d.auto.layouts || {});
@@ -3425,7 +3433,7 @@ function viewTasks() {
       <td class="num">${roundsOf(d.id).length || '—'}</td><td class="num">${benchesOf(d.id).length || '—'}</td><td class="num ${e.length && rate(e) < 0.8 ? 'txt-bad' : ''}">${e.length ? pct(rate(e)) : '—'}</td>
       <td><div class="progress-row"><div class="bar" style="flex:1"><i class="ok" style="width:${Math.min(100, (q2 / target) * 100)}%"></i></div><span class="small mono">${q2}/${target}</span></div></td>
       <td>${progress(evalStages(TASK_STAGES, d))}</td></tr>`;
-  }).join('')}</tbody></table></div>` : `<div class="card">${empty('list', '没有符合条件的任务', '换一个维度或清空搜索')}</div>`}</div>`;
+  }).join('')}</tbody></table></div>` : `<div class="card">${empty('list', '没有符合条件的任务', '换一个维度、状态或清空搜索')}</div>`}</div>`;
 }
 // an upstream task's randomization profile: real2sim/benchmark_tasks/<task>/randomization.json, read by
 // scripts/datagen/x5_layouts.py. Picker lists rm-rsi (rooms), mt-rsi-tabletop / mt-rsi-floor / mt-rsi-wall (MDL materials, picked
