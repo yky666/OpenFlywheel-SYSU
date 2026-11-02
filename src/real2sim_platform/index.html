@@ -3568,11 +3568,15 @@ function objDeleteButton(d) {
     : `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="removeObject(this.dataset.id)">${ic('trash')}删除物体</button>`);
 }
 async function hideObject(id, on) {
-  const d = S.object.find((x) => x.id === id);
-  if (on && !confirm(`隐藏「${objName(d)}」？\n只从平台的列表和计数里拿掉，共享资产库和代码都不动；在物体页「已隐藏」里可以恢复。`)) return;
-  if (!await save('object', id, {hidden: on}, true)) return;
+  // a base's card shows while any of its variants does: variants go with their base, and a variant comes back with it
+  const d = S.object.find((x) => x.id === id), parent = baseOf(d);
+  const docs = [d, ...S.object.filter((x) => x.id !== id && x.auto.variant_of === id), ...(!on && parent ? [parent] : [])]
+    .filter((x) => x === d || Boolean(x.hidden) !== on);
+  const more = docs.length > 1 ? `（连同${on ? '它的' : ''} ${docs.length - 1} 件${on ? '变体' : '本体 / 变体'}）` : '';
+  if (on && !confirm(`隐藏「${objName(d)}」${more}？\n只从平台的列表和计数里拿掉，共享资产库和代码都不动；在物体页「已隐藏」里可以恢复。`)) return;
+  for (const x of docs) if (!await save('object', x.id, {hidden: on}, true)) { render(); return; }
   if (on) closeDrawer(); else render();
-  toast(on ? `已隐藏「${objName(d)}」，在物体页「已隐藏」里恢复` : `已恢复「${objName(d)}」`);
+  toast(on ? `已隐藏「${objName(d)}」${more}，在物体页「已隐藏」里恢复` : `已恢复「${objName(d)}」${more}`);
 }
 async function confirmObjectModeling(id) {
   try {
