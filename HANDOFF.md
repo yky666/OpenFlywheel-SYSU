@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-data-platform`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-data-platform`（worktree `../RoboDojo-data-platform`，PR #93 已合并、已上线）：产品栏的「数据集」板块改名「数据平台」（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第四节）。
@@ -65,7 +65,7 @@
 
 - **用户要求**：产品栏里和「仿真平台」并列的「数据集」改成「数据平台」，后面承载数据统计、质检、查询。
 - **做法**：只改用户看得到的板块名：产品栏标签、页面标题、登录页副标题、数据平台页眉题（`BanzhiFlywheel · Data Platform`）、成员管理的角色列和角色文字（「数据平台管理员 / 查看」）、后端断连提示（`gateway.py` 的 `LABELS["data"]`、页面 `downNotice`）、`datasets.py` / `core.py` 的两句报错，以及 README、`SPLIT.md`、`DATASET_INVENTORY.md`。指数据集条目本身的文字（「新增数据集」「数据集列表」等）不变。内部标识全部不变：地址 `#datasets`、`ds_admin`、账号接口的 `datasets` 字段、`/api/datasets/*`、`kind=dataset`，所以旧链接、已有权限和 key 照常可用。还没加统计、质检、查询页；仿真平台「数据」板块里的「数据质检」也没挪。
-- **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）169 passed、5 skipped，`test_split.py` 的 502 提示断言改成「数据平台」；本机临时平台浏览器里看了产品栏、`#datasets` 页（标题「BanzhiFlywheel · 数据平台」）和成员管理（「数据平台角色」列）。上线要部署网关和数据后端（`split.sh gateway`、`split.sh data`；`datasets.py` 的报错在数据后端）。
+- **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）169 passed、5 skipped，`test_split.py` 的 502 提示断言改成「数据平台」；本机临时平台浏览器里看了产品栏、`#datasets` 页（标题「BanzhiFlywheel · 数据平台」）和成员管理（「数据平台角色」列）。已合并（[PR #93](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/93)，`c4396d2`），11-02 10:2x `split.sh gateway c4396d2`、`split.sh data c4396d2` 上线（上一个 release：网关 `a6407d7`、数据后端 `81fb5f9`）；仿真后端没动（拆分后这几处文字不经它）。上线后核对：`split.sh status` 两条隧道和两个服务都在，公网首页 200 且是新名字，阿里云本机探两个后端未签名请求都回 401。
 
 ### 仿真平台导航分三个板块（2026-11-02，`chongzheng/platform-nav-groups`）
 
