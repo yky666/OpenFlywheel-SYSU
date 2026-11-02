@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-asset-store-dsw`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**代码好了，没部署，共享库没动。**
+本会话分支：`chongzheng/platform-asset-store-dsw`（[PR #121](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/121)，已合并 `120853b`）、`chongzheng/platform-asset-store-import`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**11-02 21:1x 三处代码已上线，正在导入现有共享库。**
 同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第二节）。
 同日另一会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第四节）。
 同日另一会话分支：`chongzheng/platform-model-charts`（worktree `../RoboDojo-model-registry`，基于 `origin/main@9c4bf42`）：线上已有的 19 条模型评测整理成 7 个模型、各自的版本；模型详情加各版本成功率折线图，测试基准详情加各模型对比折线图（「最近任务」第一节）。
@@ -81,6 +81,8 @@
   - 页面：「资产」下新增「资产入库」（资产库和 `5090-2` 同步状态、待审核、怎么提交、已处理、版本记录）；「成员管理」底部「操作记录」（筛选、加载更多、导出 CSV）。
   - `split.sh install-data` 生成的 `run.sh` 带资产库参数；README、`scripts/objects/SKILL.md`、`AGENTS.md`、`CLAUDE.md` 的共享库流程改成提交、审核、`r2s sync-assets`，资产库上线前仍按旧五步。
 - **验证**：`bash scripts/check.sh`；`test_asset_store.py`（资产库提交 / 审核 / 删除 / 并发发布 / 备份；网关 + 数据后端端到端：权限、key 提交带软链接、网页审核、同步（默认不动多余文件、`--prune`、被改坏的文件换回且原件进 trash、`--verify`）、操作记录和 CSV；平台只显示已入库）。本机起网关 + 数据后端 + 仿真后端，浏览器里用 key 提交、展开详情、通过发布 v1、看操作记录（6 条：两次登录、建 key、key 提交、无效 key 401、审核通过，密码打码）、导出 CSV，再 `sync` 本机副本到 v1、`/api/info` 读到版本（这一步是改成可写同步之前做的，之后只跑了单元测试）。`ops.sh sync-assets` 只过了 `bash -n`。没上服务器。
+- **上线**（用户 11-02 21:13 同意）：PR #121 合并 `120853b`；`split.sh gateway 120853b`（上一个 `72ca8d2`，`state/audit.sqlite3` 已建）；`split.sh data 120853b`，然后停掉 `dsw-1` 旧的 `run.sh` 和它的两个子进程（`install-data` 只杀外层循环，子进程会占着端口）再 `split.sh install-data`，服务带上 `--assets-root /mnt/workspace/r2s-assets --assets-archive /mnt/data/r2s-assets`，两条隧道 up；`r2s deploy 120853b`（上一个 `9433a42`）。
+- **导入前预检**（在 `5090-2` 上用 `asset_store.py` 的规则遍历，不传数据）：102576 个文件、5347 个软链接、112 GiB，路径和链接都合规；3 个 JSON 错误都在 `sources/agibot/`（`geniesim-lfs.json`、一件碗的 `.vscode/{launch,extensions}.json`），是第三方包原样文件。改成 `sources/` 下的坏 JSON 只给警告、`Assets/` 下仍拒收；另修了 `Geometry/photo/map.json` 这类文件被当成物体目录的误报（`chongzheng/platform-asset-store-import`）。`dsw-1` 直连 `5090-2`（`root@116.63.180.90:34142`，`dsw-1` 自己的密钥）实测单连接约 40 MB/s（有时会掉到几十 KB/s）。
 - **没做 / 下一步（都要先征得用户同意，会改共享库）**：按 `ASSET_STORE.md`「部署」上线：合并后 `split.sh gateway`、`split.sh install-data` + `split.sh data`、`r2s deploy`；`dsw-1` 直连 `5090-2` 导入现有共享库（约 113 GB，经本机中转只有 1 MB/s，先确认 `dsw-1` 能直接 ssh 到 `5090-2`）；`5090-2` 建只读 key 放 `/data/r2s-platform/asset-sync.key`、`platform.env` 加 `R2S_ASSET_URL`，`r2s sync-assets --dry-run` 再正式同步（不用停平台，不挪目录）。没有定时同步，审核通过后要有人跑一次。OSS 备份目录暂定 `/mnt/data/r2s-assets`，上线时确认。
 - **风险**：`5090-2` 共享库仍可写，直接改动不会显示在平台上（`metadata.json` 哈希对不上即「未入库」），但运行时照样读到，评测可能用到被改过的资产，直到下次同步换回；大批量提交经阿里云出口很慢，只适合单个物体。
 

@@ -63,6 +63,13 @@ def test_store_submit_review_remove(tmp_path):
             store.submit(tar_of(bad), ANN, "")
     with pytest.raises(ValueError, match="JSON"):
         store.submit(tar_of({f"{CUP}/metadata.json": b"{oops"}), ANN, "")
+    pack = store.ingest(
+        tar_of({"sources/pack/.vscode/launch.json": b"// comment\n{}", "Assets/Object/L/T/c/map.json": b"{}"})
+    )
+    assert store.check(*pack) == (
+        [],
+        ["sources/pack/.vscode/launch.json：不是合法的 JSON"],
+    )  # map.json is no object dir
 
     sub = store.submit(tar_of(object_files()), ANN, "杯子")
     assert sub["state"] == "pending" and sub["counts"] == {"added": 3, "replaced": 0, "unchanged": 0}
