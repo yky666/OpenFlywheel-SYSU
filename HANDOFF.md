@@ -71,7 +71,8 @@
 
 - **现象**：线上点「物体资产」页面不变，一直「加载中…」。原因：`Garment/microfiber_towel/00001`（11-02 agent 代登记）的 `gen` 是 `null`，`runtimeText(g = {})` 的默认值只管 `undefined`，读 `null.rt_color` 抛异常，整页渲染中断。
 - **修**：`runtimeText` 用 `g?.`，`null` 和缺省一样处理。数据没改。
-- **验证**：`node --check` 页面脚本；线上浏览器（管理员临时会话）修复前直接调 `VIEWS.objects()` 复现报错，修复后见下方「上线」。
+- **验证**：`node --check` 页面脚本；线上浏览器（管理员临时会话）修复前直接调 `VIEWS.objects()` 复现报错，修复后物体页 2063 件正常显示。
+- **上线**：[PR #108](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/108)；11-02 19:4x `split.sh gateway a38e1ac`（上一个 `68063e4`，只差这一行）。仿真后端没动，仍是 `68063e4`。网关再部署时要用含这个修复的提交，否则会退回。
 
 ### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
 
