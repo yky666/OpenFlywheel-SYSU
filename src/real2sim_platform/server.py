@@ -144,6 +144,42 @@ def images(folder):
     return sorted(str(p) for p in Path(folder).glob("*") if p.suffix.lower() in IMAGE_SUFFIXES)
 
 
+RELEASE_MARKER = ".r2s_release.json"  # in a mirror's Assets/: the asset library release it holds (asset_client.py)
+_release = {}  # marker path -> (mtime_ns, doc)
+
+
+def library_release(assets):
+    """The release of the long-term asset library (ASSET_STORE.md) that the mirror at `assets` holds, or None for a
+    library that is not a mirror (a local checkout), where everything on disk counts."""
+    path = Path(assets) / RELEASE_MARKER
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    if _release.get(path, (None,))[0] != mtime:
+        _release[path] = (mtime, load_json(path) or {"release": None, "files": {}, "links": {}})
+    return _release[path][1]
+
+
+def published(path, assets, release, content=True):
+    """Whether the file at `path` is in the mirror's release (with content: and unchanged since). A file made or
+    edited on this machine, not submitted to the library, is not."""
+    if release is None:
+        return True
+    real = Path(os.path.realpath(path))
+    try:
+        rel = real.relative_to(Path(assets).resolve().parent).as_posix()
+    except ValueError:
+        return False
+    sha = release["files"].get(rel)
+    if sha is None or not content:
+        return sha is not None
+    try:
+        return hashlib.sha256(real.read_bytes()).hexdigest() == sha
+    except OSError:
+        return False
+
+
 def scan_scenes():
     configs = {}
     for config, (scene_dir, *_) in build_asset.SCENES.items():
@@ -421,9 +457,9 @@ def write_randomization(task, profile, assets, pools=None):
 
 def scan_tasks(assets):
     layout_root = assets / "Eval_Layout" / "RoboDojo"
-    layouts = Counter()
+    layouts, release = Counter(), library_release(assets)
     for f in layout_root.glob("*/**/*.json"):
-        if m := re.fullmatch(r"(.+)_\d+", f.stem):
+        if (m := re.fullmatch(r"(.+)_\d+", f.stem)) and published(f, assets, release, content=False):
             layouts[m[1], f.relative_to(layout_root).parts[0]] += 1
     found = {}
     for t in task_inventory.build_inventory()["tasks"]:
@@ -475,11 +511,15 @@ def scan_objects(assets, tasks, keep):
             entry["tasks"].append(name)
             entry["labels"] += [label for label in labels if label not in entry["labels"]]
     generators = {p: p.read_text(encoding="utf-8") for p in sorted((ROOT / "scripts" / "objects").glob("make_*.py"))}
-    found = {}
+    found, release = {}, library_release(assets)
     for oid in sorted(set(used) | {k for k in keep if OBJECT_ID.fullmatch(k)}):
         kind, category, index = oid.split("/")
         d = Path(object_dir(oid, assets))
         meta = load_json(d / "metadata.json")
+        # on a mirror, only what the asset library published shows: a copy put or edited here is ignored
+        unpublished = meta is not None and not published(d / "metadata.json", assets, release)
+        if unpublished:
+            meta = None
         physics = (meta or {}).get("physics", {})
         registration = load_json(OBJECTS_DIR / oid / "spec.json") or {}
         # check_object.py --image-dir result, synced with the renders: a built asset, maybe not installed yet
@@ -487,9 +527,10 @@ def scan_objects(assets, tasks, keep):
         flexible_check = load_json(OBJECTS_DIR / oid / "preview" / "deformable_check.json") or {}
         object_spec = load_json(OBJECTS_DIR / oid / "spec.json") or {}
         flexible_profile = object_spec.get("deformable")
-        description = load_json(d / "description.json") or {}
+        description = (load_json(d / "description.json") if not unpublished else None) or {}
         names = (description.get("caption") or {}).get("name") or [None]
-        library = d.parent.parent.parent.name if d.exists() else None  # Real2Sim, RoboDojo, or None: not built yet
+        # Real2Sim, Blocks, RoboDojo, or None: not built yet, or not in the asset library yet
+        library = d.parent.parent.parent.name if d.exists() and not unpublished else None
         pattern = re.compile(rf"Rigid/{category}\b|\"{category}\"")
         # the benchmark's own objects have no generator here, however loosely a script names their category
         generator = next((p for p, text in generators.items() if pattern.search(text)), None)
@@ -506,6 +547,7 @@ def scan_objects(assets, tasks, keep):
             **used.get(oid, {"tasks": [], "labels": []}),
             "generator": generator.relative_to(ROOT).as_posix() if generator else None,
             "in_library": meta is not None,
+            "unpublished": unpublished,  # on disk here, but not (or not this version) in the asset library
             "name": names[0],
             # instruction names: category + three brief to detailed per language (scripts/objects/object_names.py)
             "names": description.get("names") or {},
@@ -533,7 +575,7 @@ def scan_objects(assets, tasks, keep):
             # a generalization variant of another object (metadata.json "variant_of"), shown on that object's card
             "variant_of": (meta or {}).get("variant_of") or check.get("variant_of"),
             "photos": images(OBJECTS_DIR / oid / "reference"),
-            "renders": images(OBJECTS_DIR / oid / "preview") + images(d),
+            "renders": images(OBJECTS_DIR / oid / "preview") + ([] if unpublished else images(d)),
         }
     return found
 
@@ -1253,7 +1295,9 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         elif url.path == "/api/sim/status":
             self.send_json(gpu_status())
         elif url.path == "/api/info":
-            self.send_json(self.info)
+            release = library_release(self.scan_args[0])
+            mirror = {k: release.get(k) for k in ("release", "at", "synced_at")} if release else None
+            self.send_json({**self.info, "asset_release": mirror})
         elif url.path == "/api/materials":
             self.send_json(material_library())
         elif url.path == "/api/clutter":

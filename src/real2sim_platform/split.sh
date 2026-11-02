@@ -19,6 +19,8 @@ DATA_HOST=${DATA_HOST:-dsw-1}
 GW_HOME=/opt/r2s-gateway
 DATA_HOME=/root/r2s-data                   # code, secret, loops: the container layer, rebuilt with the instance
 DATA_STATE=/mnt/workspace/r2s-data/state   # edits database, inventory, log: on the NAS, kept across rebuilds
+ASSETS_ROOT=/mnt/workspace/r2s-assets      # the long-term asset library (ASSET_STORE.md): on the NAS
+ASSETS_ARCHIVE=/mnt/data/r2s-assets        # its copy on OSS, brought up to date after each approval
 GW_PORT=10081 SIM_PORT=18765 DATA_PORT=18766  # public entry; the two tunnels' ends on the gateway host (127.0.0.1)
 
 die() { echo "split.sh: $*" >&2; exit 1; }
@@ -66,7 +68,7 @@ install_data() {
   ssh "$DATA_HOST" bash -s -- "$(ssh -G "$GATEWAY_HOST" | awk '/^hostname /{print $2}')" <<EOF
 set -euo pipefail
 gw=\$1
-mkdir -p $DATA_HOME/releases $DATA_STATE && chmod 700 $DATA_HOME
+mkdir -p $DATA_HOME/releases $DATA_STATE $ASSETS_ROOT && chmod 700 $DATA_HOME
 [ -f ~/.ssh/r2s_data_tunnel ] || ssh-keygen -q -t ed25519 -N '' -C r2s-data-tunnel@dsw-1 -f ~/.ssh/r2s_data_tunnel
 cat > $DATA_HOME/run.sh <<'RUN'
 #!/usr/bin/env bash
@@ -75,7 +77,8 @@ cd "\$(dirname "\$0")"
 service() {
   while true; do
     python3 -u current/data_service.py --port 8766 --secret gateway.secret --db $DATA_STATE/datasets.sqlite3 \
-      --inventory $DATA_STATE/dataset_inventory.json --stats /mnt/data/datasets/_stats >> $DATA_STATE/data_service.log 2>&1
+      --inventory $DATA_STATE/dataset_inventory.json --stats /mnt/data/datasets/_stats \
+      --assets-root $ASSETS_ROOT --assets-archive $ASSETS_ARCHIVE >> $DATA_STATE/data_service.log 2>&1
     sleep 3
   done
 }

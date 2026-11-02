@@ -6,7 +6,7 @@ BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场�
 ```
 浏览器 ──HTTP──> Aliyun:10081  gateway.py   页面、登录、账号、API key；按路径转发，每个请求带签名身份
                      ├─ 127.0.0.1:18765 ──隧道──> 5090-2  server.py --gateway-secret   仿真平台（含 /file、/api/sim/status）
-                     └─ 127.0.0.1:18766 ──隧道──> dsw-1   data_service.py               数据集（/api/datasets/*、kind=dataset）
+                     └─ 127.0.0.1:18766 ──隧道──> dsw-1   data_service.py               数据集（/api/datasets/*、kind=dataset）、长期资产库（/api/assets/*，ASSET_STORE.md）
 ```
 
 - **隔离**：两个后端只监听本机 `127.0.0.1`，隧道在阿里云一端也只绑 `127.0.0.1`，公网只看得到网关。后端只认网关用各自密钥签的身份（`core.sign_identity`，HMAC-SHA256，含方法、路径和时间戳，5 分钟内有效），浏览器的 cookie 和 API key 不出阿里云；拿到一个后端的密钥也冒充不了另一个。一个后端挂了只影响它的板块：页面顶部提示，另一个板块照常（`GET /api/backends` 查两个后端）。
@@ -30,6 +30,14 @@ BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场�
 - 库里只存 key 的 SHA-256，明文只在创建时显示一次。每个账号最多 20 个；系统管理员能看到并撤销所有人的 key。
 - 网页登录的人不受「只改本账号的记录」限制，规则和以前一样。`_creator` 从这次起写入新建的记录，旧记录没有，只能靠 `owner` / `submitter` / `assignee` 或板块管理员。
 - **公网入口还是明文 HTTP**，key 和密码一样会被链路上的人看到。要给外部脚本长期用，先给网关加 HTTPS（域名 + 证书，或前面放 Caddy / nginx）。
+
+## 操作记录
+
+网关把每次网页上的修改（登录、退出、登录失败、改密码、账号、key、改记录、上传、审核）和每个带 API key 的请求（包括只读的查看，以及 key 无效被拒的）记在 `state/audit.sqlite3`，和账号库分开；网页上的浏览不记。
+
+- 每条：时间、账号（登录失败时是尝试的用户名）、方式（网页 / 登录 / key 及 key 编号）、IP、方法、路径和参数、结果状态码、耗时、请求大小，以及请求内容（JSON 最多 8 KB，密码、token、secret 一类字段打成 `***`；其他内容只记类型）。
+- 系统管理员在「成员管理」底部的「操作记录」查询（账号、方式、关键字、时间、只看失败）和导出 CSV；`GET /api/audit`（`format=csv`），API key 不能查。
+- 保留 365 天（`--audit-keep-days`），每天清一次。
 
 ## 部署
 

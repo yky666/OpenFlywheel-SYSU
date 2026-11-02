@@ -1,10 +1,16 @@
 """Public entry of BanzhiFlywheel, on the public server (Aliyun): the page, sign-in, accounts and API keys, and a
 reverse proxy to the two backends, each on 127.0.0.1 through its own reverse tunnel (SPLIT.md):
     sim   server.py --gateway-secret, on 5090-2: scenes, objects, tasks, episodes, evaluations, files, GPUs
-    data  data_service.py, on dsw-1: the datasets product (datasets.py), read where the OSS mount is
+    data  data_service.py, on dsw-1: the datasets product (datasets.py), read where the OSS mount is, and the
+          long-term asset library (asset_store.py, /api/assets/*) on its NAS
 Each proxied request carries the asking account signed with that backend's own secret (core.sign_identity); the
 browser's cookie and API key never leave this machine. A backend that is down takes only its product down: the page
 and the other product keep working, and GET /api/backends tells the page which one is up.
+
+Every request that changes something (any method but GET / HEAD: sign-in, sign-out, password, accounts, keys, record
+edits, uploads, asset submissions and reviews) and every request made with an API key, reads included, goes to the
+audit log (core.AuditLog, --audit-db); system admins read it in the page (成员管理 · 操作记录) or as CSV from
+GET /api/audit. Passwords and tokens are never written to it.
 
 Stdlib only, Python >= 3.10, and only this directory is deployed.
 
@@ -17,10 +23,12 @@ Usage:
 """
 
 import argparse
+import csv
 import getpass
 import gzip
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 from pathlib import Path
 import re
@@ -34,20 +42,37 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import core
 
-LOCAL = {"/", "/api/backends"}  # besides core.AccountRoutes' endpoints
+LOCAL = {"/", "/api/backends", "/api/audit"}  # besides core.AccountRoutes' endpoints
 LABELS = {"sim": "仿真平台", "data": "数据平台"}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding"}
 HOP |= {"upgrade", "host", "cookie", "authorization", "server", "date"}
 BACKEND_TIMEOUT = 120  # seconds without a byte from a backend; uploads and videos stream, so this is per read
 MEMBERS_SECONDS = 300  # the account names are pushed to the simulation backend this often, and on every change
 SYSTEM = {"username": "gateway", "name": "网关", "system": True}
+AUDIT_JSON_MAX = 64 << 10  # proxied JSON bodies up to this size are kept (redacted, cut) in the audit log
 _page = {}  # etag -> gzip bytes of index.html
 
 
 def backend_of(path, query):
-    if path.startswith("/api/datasets/") or (path == "/api/items" and parse_qs(query).get("kind") == ["dataset"]):
+    if path.startswith(("/api/datasets/", "/api/assets/")):
+        return "data"
+    if path == "/api/items" and parse_qs(query).get("kind") == ["dataset"]:
         return "data"
     return "sim"
+
+
+def moment(text, end=False):
+    """An epoch from "YYYY-MM-DD" (local time; with end, the day after) or a number, else None."""
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    try:
+        return time.mktime(time.strptime(text, "%Y-%m-%d")) + (86400 if end else 0)
+    except ValueError:
+        return None
 
 
 def call(backend, method, target, user, body=None, timeout=5):
@@ -66,10 +91,92 @@ def call(backend, method, target, user, body=None, timeout=5):
 
 
 class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
-    store, failures, backends = None, {}, {}  # backends: name -> (host, port, secret)
+    store, failures, backends, audit = None, {}, {}, None  # backends: name -> (host, port, secret)
     members_changed = threading.Event()
     protocol_version = "HTTP/1.1"
     timeout = 60
+
+    def handle_one_request(self):
+        self.command = self.user = self.audit_note = self.request_json = self.status_sent = None
+        self.started = time.time()
+        try:
+            super().handle_one_request()
+        finally:
+            if self.command and self.audit:
+                self.record()
+
+    def send_response(self, code, message=None):
+        self.status_sent = code
+        super().send_response(code, message)
+
+    def record(self):
+        """One audit row for this request, if it changed something or came with an API key."""
+        headers = getattr(self, "headers", None) or {}
+        url, user = urlparse(self.path), self.user or {}
+        bearer = headers.get("Authorization", "").startswith("Bearer ")
+        if self.command in ("GET", "HEAD") and not bearer:
+            return
+        note = dict(self.audit_note or {})
+        detail = {**note}
+        if self.request_json is not None:
+            detail["body"] = self.request_json
+        elif (kind := headers.get("Content-Type")) and int(headers.get("Content-Length") or 0):
+            detail["type"] = kind
+        key = user.get("key")
+        if bearer and not user:  # a key that is unknown, expired or revoked
+            m = core.KEY_TOKEN.fullmatch(headers.get("Authorization", "")[7:].strip())
+            key = m[1] if m else "?"
+        via = user.get("via") or ("key" if bearer else "login" if url.path == "/api/login" else None)
+        try:
+            self.audit.add(
+                at=self.started,
+                username=user.get("username") or note.get("username"),
+                name=user.get("name"),
+                via=via,
+                key=key,
+                ip=self.client_address[0],
+                method=self.command,
+                path=url.path[:500],
+                query=unquote(url.query)[:1000],
+                status=self.status_sent,
+                ms=round((time.time() - self.started) * 1000),
+                bytes=int(headers.get("Content-Length") or 0),
+                detail=detail or None,
+            )
+        except Exception as exc:  # the request is answered already; a full disk must not stop the platform
+            print(f"audit write failed: {exc}", file=sys.stderr, flush=True)
+
+    def send_audit(self, query):
+        if not self.user.get("admin"):
+            return self.send_json({"error": "操作记录只有系统管理员能看"}, 403)
+        q = {k: v[0] for k, v in parse_qs(query).items()}
+        rows = self.audit.query(
+            user=q.get("user"),
+            via=q.get("via"),
+            method=q.get("method"),
+            text=q.get("q"),
+            since=moment(q.get("since")),
+            until=moment(q.get("until"), end=True),
+            failed=q.get("failed") == "1",
+            before=int(q["before"]) if q.get("before", "").isdigit() else None,
+            limit=min(int(q["limit"]), 20000) if q.get("limit", "").isdigit() else 200,
+        )
+        if q.get("format") != "csv":
+            return self.send_json(rows)
+        out = io.StringIO()
+        writer = csv.writer(out)
+        writer.writerow(core.AUDIT_COLS)
+        for row in rows:
+            row["at"] = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row["at"]))
+            writer.writerow([row[c] for c in core.AUDIT_COLS])
+        body = ("\ufeff" + out.getvalue()).encode()  # the BOM lets Excel read it as UTF-8
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="audit-{time.strftime("%Y%m%d-%H%M%S")}.csv"')
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
 
     def parse_request(self):
         if not super().parse_request():
@@ -101,6 +208,8 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
             return self.send_page()
         if (self.command, url.path) == ("GET", "/api/backends"):
             return self.send_json(self.health())
+        if (self.command, url.path) == ("GET", "/api/audit") and self.audit:
+            return self.send_audit(url.query)
         if url.path in LOCAL:
             return self.send_error(405)
         self.proxy(backend_of(url.path, url.query))
@@ -166,6 +275,7 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
             conn.close()
             return self.send_json({"error": f"{LABELS[name]}后端暂时连不上"}, 502, close=bool(length))
         left = length
+        keep = [] if length <= AUDIT_JSON_MAX else None  # scripts often send JSON without saying so
         while left:
             try:
                 chunk = self.rfile.read(min(left, 1 << 20))
@@ -175,12 +285,19 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
                 conn.close()
                 self.close_connection = True
                 return
+            if keep is not None:
+                keep.append(chunk)
             try:
                 conn.send(chunk)
             except OSError:  # a backend that refuses early stops reading; its answer below still says why
                 self.close_connection = True  # the rest of the upload is still unread on this connection
                 break
             left -= len(chunk)
+        if keep:
+            try:
+                self.request_json = json.loads(b"".join(keep))
+            except ValueError:
+                pass
         try:
             resp = conn.getresponse()
         except (OSError, http.client.HTTPException):
@@ -224,6 +341,16 @@ def push_members(store, backends):
         Gateway.members_changed.clear()
 
 
+def prune_audit(audit):
+    while True:
+        try:
+            if removed := audit.prune():
+                print(f"audit: pruned {removed} row(s) older than {audit.keep_days} days", flush=True)
+        except Exception as exc:
+            print(f"audit prune failed: {exc}", file=sys.stderr, flush=True)
+        time.sleep(86400)
+
+
 def import_accounts(store, old_db):
     """Accounts and live sessions of a platform database (server.py --db): users keep their passwords and stay signed
     in, as the public address stays the same."""
@@ -250,6 +377,8 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to serve the public")
     parser.add_argument("--port", type=int, default=10081)
     parser.add_argument("--db", type=Path, required=True, help="accounts, sessions and API keys")
+    parser.add_argument("--audit-db", type=Path, help="the audit log (default: audit.sqlite3 next to --db)")
+    parser.add_argument("--audit-keep-days", type=int, default=365, help="audit rows older than this are pruned")
     for name in LABELS:
         parser.add_argument(f"--{name}", type=address, metavar="HOST:PORT", help=f"the {name} backend")
         parser.add_argument(
@@ -288,7 +417,9 @@ def main():
         if where:
             Gateway.backends[name] = (*where, secret.read_bytes().strip())
     Gateway.store = store
+    Gateway.audit = core.AuditLog(args.audit_db or args.db.with_name("audit.sqlite3"), args.audit_keep_days)
     threading.Thread(target=push_members, args=(store, Gateway.backends), daemon=True).start()
+    threading.Thread(target=prune_audit, args=(Gateway.audit,), daemon=True).start()
     print(f"gateway on http://{args.host}:{args.port} -> {sorted(Gateway.backends)}", flush=True)
     ThreadingHTTPServer((args.host, args.port), Gateway).serve_forever()
 
