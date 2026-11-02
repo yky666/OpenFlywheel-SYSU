@@ -3200,7 +3200,13 @@ const BUILTIN_LIBS = [
   {id: 'robodojo', name: 'RoboDojo 资产库', icon: 'layers', description: '共享资产库 Assets/Object/RoboDojo 的官方物体（自建孪生在 Assets/Object/Real2Sim）'},
 ];
 const libraries = () => [...BUILTIN_LIBS, ...S.library.map((l) => ({icon: 'box', ...l, custom: true}))];
-const autoLib = (d) => (ownObj(d) ? 'real2sim' : 'robodojo');
+// asset folders with a library of their own: their objects default to it (Assets/Object/Blocks -> 积木库)
+const DIR_LIBS = {Blocks: 'blocks'};
+const autoLib = (d) => {
+  const own = DIR_LIBS[d.auto.library];
+  if (own && libraries().some((l) => l.id === own)) return own;
+  return ownObj(d) ? 'real2sim' : 'robodojo';
+};
 const libOf = (d) => (d.library && libraries().some((l) => l.id === d.library) ? d.library : autoLib(d));
 const libName = (id) => libraries().find((l) => l.id === id)?.name || id;
 // review of a Real2Sim object, decided on the server (review_state): no model yet or sent back -> built -> approved
