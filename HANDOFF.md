@@ -76,7 +76,7 @@
 - **平台**：6 个原子任务按代码登记并锁定（第一次把物体角色写进了 `objects`，成了物体提示，解锁改到 `roles` 再锁定），各传了四视角示例视频；`g1d_build_block_pattern` 定义解锁改成 10 个造型 / 彩色 / 干扰积木 / 可互换后重新锁定（重试脚本把「解锁、改、锁定」重复了 4 遍，锁定历史里多 3 对无改动的解锁 / 锁定），加了城墙造型的示例视频；采集轮次 `<任务>-r1` 6 个「已完成」，`g1d_build_block_pattern-r2`「采集中」。
 - **共享库**（5090-2）：新增 `block_mark/00000` 和 `block_pattern_card/00003–00009`（32 个文件，`--ignore-existing`，属主 1008，清单 `/data/robodojo-assets/backups/blocks-atomic-install-*.added.txt`），`r2s scan` 过。采集布局（seed 660–723、950）没装库，只在 5090-6 运行目录。
 - **服务器事故**：5090-6 12:30 起约 1.5 小时 sshd 握手即断，之后自己恢复。期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集退出；已停掉我在 5090-4 的进程、删掉那 10 GB 输出（剩 14 GB），全部改在 5090-6 重采。那段时间本机到服务器很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。编辑器在 14:54 把 4 个文件的旧缓冲写回过工作区（早期草稿：未格式化、`from block_patterns import`），已 `git checkout` 恢复。
-- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）193 passed、5 skipped（含新的 `test_block_atomic.py`、`test_block_patterns.py` 的互换测试）；GPU 上的见上。采集用的是合并 `main` 的 `sim-throughput`（每卡 4 进程、只渲染 3 路相机）之前的代码：数据里有 5 路相机，导出只取 3 路，同之前。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）193 passed、5 skipped（含新的 `test_block_atomic.py`、`test_block_patterns.py` 的互换测试）；GPU 上的见上。采集用的是合并 `main` 的 `sim-throughput`（每卡 4 进程、只渲染 3 路相机）之前的代码：HDF5 里本来就只录 `cam_head` 和两个腕部相机，和新代码的数据格式一样。
 - **剩余**：照图搭积木第 2 轮采完后导出、审计、回放、登记、发布、轮次改「已完成」；合并、`r2s deploy` 后把 7 份采集数据加进「积木」数据集 `blocks@v1` 的组成；数据都没上传；原子任务还没有测试基准。
 
 ### 仿真评测和数据生成提速（2026-11-02，`chongzheng/sim-throughput`）
