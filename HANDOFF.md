@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-eval-external-data`（同一 worktree，基于 `origin/main`）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
 同日另一会话分支：`chongzheng/platform-asset-store-dsw`（[PR #121](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/121)，已合并 `120853b`）、`chongzheng/platform-asset-store-import`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**11-02 21:1x 三处代码已上线，正在导入现有共享库。**
 同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第二节）。
@@ -89,7 +89,17 @@
   - `scripts/datagen/SKILL.md` 评测申请一条补了这两点。
   - 提交向导和模型详情的「用 vN 提交评测」不再列从评测导入的版本（`imported_from`）：服务器本来就 409「只对应那一条」，线上 `openwam-sz-beans`、`pi05-sz-beans`、`ewam-*-sz-beans` 的版本都是导入的，要再评测先发新版本（`chongzheng/platform-eval-hide-imported`）。
   - 线上核对 Prompt 时发现泛化每行写的是档位的默认范围（如 `pour_beans@v2` 写成有底座、桌高抖动，`pour_mcups` 的 L3 写成 6–10 个干扰物），和基准实际不符；Prompt 和基准详情改成只写档位名（「L2 训练范围全开」），具体范围以说明为准，默认范围只留在新建表单的提示里。第 3 步「颗粒任务用 g1d_beans_collect」和条目的 env 配置冲突，改成按条目的 env 配置跑、不要换（`chongzheng/platform-eval-gen-text`）。
-- **验证**：`bash scripts/check.sh origin/main` 198 passed、5 skipped（`test_http` 加了平台外数据的空串 / 和数据集同时给 400、正常写进 `request.json`）；页面脚本 `node --check`；本机临时平台浏览器里：版本登记真机数据时自动选「平台外的数据」并预填，提交后 Prompt 训练数据写「平台外的数据：…」；版本登记 `g1d_shenzhen_pour_beans_cup_or_mug_500` 时选了 1 份的数据集而不是 4 份的 `beans@v1`，来回换版本会重新选。
+- **上线**：PR #125（`c8dcac6`）、#126（`6b3a6f4`）、#127（`69ee772`）依次合并、CI 通过，各自 `r2s deploy` + `split.sh gateway`，现在两端都是 `69ee772`（上一个 `6b3a6f4`）。回滚 `ssh 5090-2 r2s rollback`、`split.sh rollback gateway`。在 zsh 里 `git push 5090-2:/root/RoboDojo $S:refs/heads/incoming-main` 会被 `:r` 修饰符吃掉，sha 要写字面值或 `${S}`。
+- **线上端到端验证**（管理员临时会话，结束后已关闭）：
+  - 提交了两条评测：`wanvlmmask-pourbeans-eps380` v1 + 平台外数据 + `pour_mcups_eps380@v1`；一个临时模型（权重同一 OSS 目录）+ `sz_cup_or_mug_beans@v1` + `pour_beans@v2`。`request.json` 带权重、平台外数据 / 数据集快照（500 回合、location）、基准条目和泛化；不带训练数据 400。线上页面生成的两份 Prompt 逐段核对过（第 0 步、OSS 换算、训练数据、条目、泛化、步骤）。
+  - 在本机按 Prompt 第 0 步实跑：`ssh 5090-2` 看到 8 张卡（0、2、3 空着），`/data` 只剩 52G（98%）；`ssh dsw-share1 ls` 看到 WanVlmMask 权重 17 GB；从 dsw-share1 经本机 `tar | ssh` 中转一个小文件到 5090-2 的临时目录，sha256 两端一致，临时目录已删。
+  - 测试评测、临时模型和它们在 `5090-2:/data/r2s-platform/state/real2sim/evals/` 的目录都已删；线上列表里没有残留。
+- **验证（代码）**：`bash scripts/check.sh origin/main` 198 passed、5 skipped（`test_http` 加了平台外数据的空串 / 和数据集同时给 400、正常写进 `request.json`）；页面脚本 `node --check`；本机临时平台浏览器里：版本登记真机数据时自动选「平台外的数据」并预填，提交后 Prompt 训练数据写「平台外的数据：…」；版本登记 `g1d_shenzhen_pour_beans_cup_or_mug_500` 时选了 1 份的数据集而不是 4 份的 `beans@v1`，来回换版本会重新选。
+
+- **没做 / 风险**：
+  - `5090-2:/data` 98%，放一个 17 GB 的权重就快满了；Prompt 第 0 步会让 agent 看 `df`，但真要跑大模型前得先清理。
+  - 线上 Shenzhen 倒豆的模型版本（`openwam-sz-beans`、`pi05-sz-beans`、`ewam-*-sz-beans`）全是从评测导入的，要再评测得先发新版本（向导里现在看不到它们）。
+  - `pour_mcups_eps380@v1` 的布局只在 `5090-6`，办公室条目的 env 配置还在 PR #112；`pour_beans@v1/v2` 的布局在 `5090-2` 运行目录、不在共享库（装共享库要用户批准）。
 
 ### 模型评测：选数据集和测试基准，泛化随基准，测试 Prompt 自己运行（2026-11-02 晚，`chongzheng/platform-eval-benchmark-prompt`）
 
