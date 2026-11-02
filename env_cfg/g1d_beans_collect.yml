@@ -14,6 +14,7 @@ observation:
     world_ee_state: true
     ee_state: measured  # gripper state from the finger joints, not the last command (scripts/datagen/CONTRACT.md)
   vision:
+    cameras: [cam_head, cam_left_wrist, cam_right_wrist]  # rendered cameras; the rest are skipped
     approximate_depth: false
     depth: false
     intrinsic_matrix: false

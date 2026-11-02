@@ -1,9 +1,11 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第一节，进行中）。
-上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第二节）。
+本会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第四节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第五节）。
 上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
@@ -59,21 +61,50 @@
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
 - **服务器**：只用 `5090-2`（8×5090）。
   - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
+  - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
 
-### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`，进行中）
+### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`）
 
 - **用户要求**：「积木」数据集（`blocks@v1`，草稿）加原子操作任务，并扩充照图搭积木。用户选：6 个原子任务全做（放到标记、叠一块、按指令拿起、放进托盘、转向对齐、排成一排）；照图搭积木加造型（3 → 10）、彩色积木、干扰积木、更大的造型（6–8 块）；每个新任务和扩充后的搭积木各采 100 条合格回合，都进「积木」数据集。
-- **照图搭积木**：`block_patterns.py` 加 7 个造型（塔、L 形、小车、台阶、金字塔、大房子、墙；索引 3–9，前 3 个不变，v1 基准和第 1 轮布局照旧），每块带漆色（`paints`）；判据允许同形状同颜色的积木互换位置（`pattern_match.pattern_error(groups=...)`，`block_patterns.groups`）；步数上限 `block_patterns.step_lim`（≤ 5 块仍 2700，每多一块 +600）；布局多放最多 2 块干扰积木（`distractor_<j>`，形状颜色和造型里的都不同）；图案卡按漆色画（卡片 3–9 新增）。采集插件验收 `pattern_built_v2`（同 v1 加互换）。
-- **原子任务**：规则 `scripts/objects/block_atomic.py`（布局、颜色、站位，纯标准库），判据 `env/reward_manager/block_checks.py`（`is_block_placed_on` / `stacked_on` / `lifted` / `yaw_aligned` / `blocks_in_row` / `near`），任务 `task/RoboDojo/tasks/g1d_{place_block_on_mark,stack_block_on_block,pick_named_block,put_block_in_tray,rotate_block_parallel,line_up_blocks}.py`（公共类在 `g1d_place_block_on_mark.py`），脚本专家在 `scripted_demo.py`，采集插件共用 `scripts/datagen/plugins/_block_atomic.py`（验收 `block_atomic_v1`，比任务判据更严，连续 30 帧）。新资产圆形标记 `Rigid/block_mark/00000`（`make_block_mark.py`，70 mm 方卡印 50 mm 红点）。
-- **GPU 验证**（5090-6 `/data/robodojo-runs/blocks-expand-20261102-114417`）：标记 `check_object` 通过；照图搭积木 seed 950 的 20 个布局（10 个造型各 2 个）19/19 成功（布局 9 还在跑），v1 基准 seed 900 布局 0、1 用新代码 2/2；原子任务 seed 950 各 10 个布局：放到标记 10/10、放进托盘 10/10、叠一块 7/7、转向对齐 7/7（其余还在跑）。
-- **采集 seed**：候选 660（搭积木第 2 轮）、670 / 680 / 690 / 700 / 710 / 720（6 个原子任务，顺序同上）各 150 个（split=train），分片为候选 +1..+3。
-- **转向对齐专家修复**：seed 950 布局 7、8 失败。录下的位姿显示木板放下时偏差 < 1°，是松手后手退开时指尖（只张到抓取宽度）带转了 6–17°。`place_turned` 改成完全张开再退（`TURNED_RELEASE`），并按积木在手里的实际偏转修正最终手角；修后 10/10 过采集验收（最大 3.4°），排成一排 9/9 不受影响。转向对齐这一轮用修复后的提交采，其余几轮是 `dd43de7`。
-- **服务器**：5090-6 从 12:30 起约 1.5 小时 sshd 拒绝连接（握手即断），14:00 前后自己恢复；期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集都因 `No space left on device` 退出。已停掉我在 5090-4 的进程、删掉那 10 GB 采集输出，全部改在 5090-6 重采。本机到服务器的网络这段时间很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。
-- **平台**（11-02 13:14 起）：6 个原子任务按代码登记并锁定（第一次把物体角色写进了 `objects`，成了物体提示，解锁改到 `roles` 再锁定）；`g1d_build_block_pattern` 定义解锁改成 10 个造型 / 彩色 / 干扰积木 / 可互换后重新锁定（重试脚本把「解锁、改、锁定」重复了 4 遍，锁定历史里多 3 对无改动的解锁 / 锁定）；7 个采集轮次 `<任务>-r1` 和 `g1d_build_block_pattern-r2` 状态「采集中」。示例视频还没传。
-- **注意**：本节随采集推进更新；registry、质检发布、「积木」数据集组成、共享库安装都还没做。
+- **照图搭积木**：`block_patterns.py` 加 7 个造型（彩色塔、L 形、小汽车、台阶、金字塔、大房子、城墙；索引 3–9，前 3 个不变，v1 基准和第 1 轮布局照旧），每块带漆色（`paints`）；判据允许同形状同颜色的积木互换位置（`pattern_match.pattern_error(groups=...)`，`block_patterns.groups`）；步数上限 `block_patterns.step_lim`（≤ 5 块仍 2700，每多一块 +600）；布局多放最多 2 块干扰积木（`distractor_<j>`，形状颜色和造型里的都不同）；图案卡按漆色画（卡片 3–9 新增）。采集插件验收 `pattern_built_v2`（同 v1 加互换）。
+- **原子任务**：规则 `scripts/objects/block_atomic.py`（布局、颜色、站位，纯标准库），判据 `env/reward_manager/block_checks.py`（`is_block_placed_on` / `stacked_on` / `lifted` / `yaw_aligned` / `blocks_in_row` / `near`），任务 `task/RoboDojo/tasks/g1d_{place_block_on_mark,stack_block_on_block,pick_named_block,put_block_in_tray,rotate_block_parallel,line_up_blocks}.py`（公共类在 `g1d_place_block_on_mark.py`），脚本专家在 `scripted_demo.py`，采集插件共用 `scripts/datagen/plugins/_block_atomic.py`（验收 `block_atomic_v1`，比任务判据更严，连续 30 帧）。指令每回合按积木颜色和形状生成（都用第 5 个模板，同分拣）。新资产圆形标记 `Rigid/block_mark/00000`（`make_block_mark.py`，70 mm 方卡印 50 mm 红点）。
+- **专家验证**（seed 950）：6 个原子任务各 10/10；照图搭积木 20 个布局（10 个造型各 2 个）20/20；v1 基准 seed 900 布局 0–2 用新代码 3/3。转向对齐起初 8/10：录下的位姿显示木板放下时偏差 < 1°，是松手后手退开时指尖（只张到抓取宽度）把它带转了 6–17°；`place_turned` 改成完全张开再退（`TURNED_RELEASE`），并按积木在手里的实际偏转修正最终手角，修后 10/10 过采集验收（最大 3.4°），排成一排不受影响。
+- **采集**（5090-6 `/data/robodojo-runs/blocks-expand-20261102-114417`，代码 `dd43de7`；转向对齐在它的副本 `…-rot`，代码 `8e3fd59`）：候选 seed 660（搭积木第 2 轮）、670 / 680 / 690 / 700 / 710 / 720（6 个原子任务，顺序同上）各 150 个（split=train），分片为候选 +1..+3，每轮一张卡 3 个分片。6 个原子任务都是 103 条以上合格（拿起 104 次 103 合格、转向对齐 105 次 103 合格，其余全部合格），导出 `g1d_office_<任务>_100`（帧数见 `registry.json`），`audit.py` 100/100，开环回放各 3 回合全部重新合格（手臂 ≤ 3.4e-5 rad），已登记 `registry.json`（`incomplete`：没上传）、已发布进数据质检（平台回合 907 → 1507）。照图搭积木第 2 轮见下。
+- **平台**：6 个原子任务按代码登记并锁定（第一次把物体角色写进了 `objects`，成了物体提示，解锁改到 `roles` 再锁定），各传了四视角示例视频；`g1d_build_block_pattern` 定义解锁改成 10 个造型 / 彩色 / 干扰积木 / 可互换后重新锁定（重试脚本把「解锁、改、锁定」重复了 4 遍，锁定历史里多 3 对无改动的解锁 / 锁定），加了城墙造型的示例视频；采集轮次 `<任务>-r1` 6 个「已完成」，`g1d_build_block_pattern-r2`「采集中」。
+- **共享库**（5090-2）：新增 `block_mark/00000` 和 `block_pattern_card/00003–00009`（32 个文件，`--ignore-existing`，属主 1008，清单 `/data/robodojo-assets/backups/blocks-atomic-install-*.added.txt`），`r2s scan` 过。采集布局（seed 660–723、950）没装库，只在 5090-6 运行目录。
+- **服务器事故**：5090-6 12:30 起约 1.5 小时 sshd 握手即断，之后自己恢复。期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集退出；已停掉我在 5090-4 的进程、删掉那 10 GB 输出（剩 14 GB），全部改在 5090-6 重采。那段时间本机到服务器很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。编辑器在 14:54 把 4 个文件的旧缓冲写回过工作区（早期草稿：未格式化、`from block_patterns import`），已 `git checkout` 恢复。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）193 passed、5 skipped（含新的 `test_block_atomic.py`、`test_block_patterns.py` 的互换测试）；GPU 上的见上。采集用的是合并 `main` 的 `sim-throughput`（每卡 4 进程、只渲染 3 路相机）之前的代码：数据里有 5 路相机，导出只取 3 路，同之前。
+- **剩余**：照图搭积木第 2 轮采完后导出、审计、回放、登记、发布、轮次改「已完成」；合并、`r2s deploy` 后把 7 份采集数据加进「积木」数据集 `blocks@v1` 的组成；数据都没上传；原子任务还没有测试基准。
+
+### 仿真评测和数据生成提速（2026-11-02，`chongzheng/sim-throughput`）
+
+- **用户要求**：系统排查 `5090-2` 上仿真评测和数据生成慢在哪里，然后按用户选的五项改：并发（`run_batch` 默认每卡 4 个、关多卡渲染、评测入口也限单卡）、不渲染 `cam_head_right` 和 `cam_third`、去掉多余的 Python 拷贝、回合间不重建 stage、实测关掉 Kit UI 扩展。
+- **排查结论**（py-spy 加计时，积木分拣 `g1d_sort_blocks_by_color` 和倒半杯）：单进程一步 176 ms（积木）/ 360 ms（倒豆），其中物理 45–53%、渲染 13–21%，GPU SM 只有约 20%，瓶颈是每个进程串行的 CPU 物理和 Python，GPU 是空的。`run_batch` 原来一个分片一个进程、默认每卡 1 个，并发数受分片数限制（积木那批只起了 3 个进程）。多卡渲染默认开着时，每个进程在所有卡上各占 1–3 GB。脚本专家自己的计算（如 `folder_return` 的 IK）是另一个会话的，没动。
+- **改动**：
+  - `run_batch.py`：队列改成（分片, `--chunk` 个布局，默认 10），默认 `--per-gpu 4`；worker 用 `CUDA_VISIBLE_DEVICES=<卡>` 加 `--device cuda:0`，日志 `worker_<seed>_<首个布局>.log`，退出码 0 但没录完的布局重新入队。测试 `test_a_shard_splits_into_chunks_of_layouts`。
+  - `src/eval_client/main.py` `add_single_gpu_kit_args`：所有入口都关多卡渲染；只看见一张卡时补 `--/renderer/activeGpu=<卡> --/physics/cudaDevice=0`（Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制）。`collect.py`、`replay.py`、`collect_office_beans.py`、`remote_policy.py` 里各自的 `multiGpu=false` 去掉了。
+  - `TiledCaptureManager` 取图缓冲区原来硬编码 `cuda:0`，改成 `/physics/cudaDevice` 那张卡。
+  - 相机白名单：`TaskEnv._keep_only_cameras` 读 `eval_cfg.observation.vision.cameras`，不在列表里的相机不创建（未设置时全部保留，列了不存在的相机直接报错）。G1-D 的 14 个 env 配置（`g1d_aurora_lite_ws` 除外，它的头部是双目）列了 `cam_head`、`cam_left_wrist`、`cam_right_wrist`。
+  - `get_obs_batch` 深拷贝 obs 时跳过图像数组（每帧都是新数组）。
+- **没做的两项**（实测后决定）：精简 Kit experience（去掉 37 个 UI 扩展、视口换 `omni.kit.viewport.rtx`）一步 163 ms 对 164 ms，只快了启动约 5 s，不值得冒画面不一致的风险；IsaacLab 自带的 `headless.rendering.kit` 渲染频率不同，相机建不起来。回合间重建 stage：两回合之间 13.1 s 里关 stage + `launch_sim` 只占 2.6 s（约一回合的 1.4%），其余是重新加载布局、预热和稳定性检查，软重置也省不掉，而 `reload_scene` 不关 stage 的路径上游从没跑过，所以不改。每步重复的 `is_episode_end()` 只读列表，逐步检查在 `reward_manager.step()`，也不改。
+- **验证**（`5090-2`，运行目录 `/data/robodojo-runs/perf-fix-20261102`，GPU 3/5，积木分拣 seed 900）：单进程 176 → 164 ms/步；单卡 4 进程 268–275 → 234–240 ms/步，4/4 成功，每进程 6.6 GB、合计 26.9 GB、SM 89%，单卡吞吐约旧单进程的 3 倍。同一布局新旧代码首帧 PSNR：腕部 45–46 dB、头部 40.7 dB（同一版本跑两次是 42.8 dB，差异在手臂边缘），`CUDA_VISIBLE_DEVICES` 方式和所有卡可见方式之间 42.7–48.5 dB。所有卡可见时每个进程在其余每张卡上留约 246 MiB 上下文，所以 `run_batch` 改用 `CUDA_VISIBLE_DEVICES`。`run_batch` 端到端（本地布局副本，没写共享库）：2 个分片 × 4 个布局、`--chunk 2`、单卡 4 个 worker，8/8 通过验收、退出码全 0、约 11 分钟，worker 只在 GPU 3 上，HDF5 只有 3 路相机。本机 `bash scripts/check.sh origin/main`（uv 临时环境）172 passed、4 skipped。倒豆任务没有重跑新代码。
+- **剩余**：上游 `scripts/eval_policy.sh` 路径（dual X5 榜单）只经过 `main.py` 的改动，没在 GPU 上跑过；`cam_third` 不再出视频，要看第三人称时临时去掉配置里那一行；`folder_return` 等脚本专家的 IK 很慢（一回合约 14 分钟，几何计算占 49%），归那个会话。
+### 数据质检页：简洁但不缺信息（2026-11-02，`chongzheng/platform-qa-layout`）
+
+- **用户反馈**（截图）：左栏每份采集数据是三行机器字符串（编号在下划线处断行、任务编号再写一遍、「通过 0 · 拒绝 0 · 待审 100」）；列表每行重复同一个任务、配置和采集数据名，「仿真 / 自动检查 / 质检」三列被挤出视野。
+- **做法**（只改 `index.html`）：
+  - 左栏：每份采集数据第一行是任务中文名 + 轮次（`qaPartLabel`：`taskName` + `qaRound`，如「按形状分拣积木 · r1」），第二行是原始编号（等宽小字、单行省略、悬停看全名），第三行是进度条（通过绿、拒绝红、其余灰）加只列非零项的计数（「全部待审」「通过 60 · 拒绝 4 · 待审 36」）。「整个数据集 · 3 份」、全部回合、不属于采集数据同样带进度条。
+  - 列表：当前列表里所有回合都一样的任务、采集数据、配置、策略、seed 在列表上方写一行（`.qa-scope`）；列只剩「回合 · 仿真 · 自动检查 · 质检」，回合格写「布局 N #i」，第二行只写各回合之间不同的字段（全部回合里是任务、轮次、配置、策略、seed；一份采集数据里没有第二行）。采集数据的策略名就是它自己，不再显示。任务 / 配置 / 策略筛选只有一个取值时隐藏。
+  - 审核面板标题改为「布局 N · #i 任务中文名」，下一行任务编号（有中文名时）、采集数据、配置、seed。
+- **验证**：`bash scripts/check.sh origin/main` 170 passed、5 skipped；`node --check` 页面脚本。本机临时平台（造的 3 份采集数据各 100 回合 + 7 个评测回合）浏览器 1440 / 1680 宽：一份采集数据、整个数据集、全部回合、不属于采集数据四种范围下核对了每行第二行和上方共同信息没有重复也没有丢字段，1680 宽时四列都在视野内，有通过 / 拒绝时进度条比例和文字对。本地库里任务没有登记名，中文名是在页面内存里补的；线上任务已登记，会直接显示。
+- **上线**：[PR #99](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/99) 合并 `3ba5430`，11-02 14:5x `split.sh gateway 3ba5430`（网关和仿真后端当时都是 `136f51b`，只改了页面）。
+- **数据集抽屉的组成表**（用户随后截图：一行撑满抽屉，其余行和右侧列看不到）：原因是 8 列挤在约 690 px 的抽屉里，「位置」列的长路径设了 `word-break: break-all`，被挤成一字一行。`simdsPartRows` 改为 5 列（勾选、采集数据、回合、帧、上传、质检）：采集数据一列写任务中文名 · 轮次（链到任务）、registry 名、位置，后两行单行省略、悬停看全文，这一列占满剩余宽度（`.simds-parts td.part`）；质检列用和质检页左栏同一个进度条（`qaProgress`，从 `qaSide` 里提出来），有回合时点它到数据质检。验证：本机临时平台（仓库 `registry.json` 的 9 份采集数据 + 造的 300 回合）1440 宽抽屉里 9 行各约 71 px、表格不横向滚动；质检页左栏不变；`bash scripts/check.sh origin/main` 170 passed、5 skipped。只改页面，`split.sh gateway`。
+- **审核面板显示指令**（用户：单个样例只有视频，没有 prompt）：`qc_publish.py` 早就把每回合的 `instruction` 写进 `_result.json` 的 `details`（线上已发布的 9 份采集数据 1300 回合都有），只是 `server.scan_episodes` 没读。现在读进回合的 `auto.instruction`，审核面板标题下一条「指令」（`.qa-instr`），没有时写明原因。评测回合原来不记指令：`src/eval_client/eval_env.py` 写 `details` 时加 `instruction`（`obs_manager.instruction[env_idx]`，即这一回合 `reset` 时抽给策略的那句；没有指令时是空字符串），之后的评测才有，旧评测结果（线上 7 个回合）仍显示「没有记录」。顺手修质检列表在「全部回合」里第二行过长时又把「自动检查 / 质检」挤出去：回合列占满剩余宽度、单行省略（`td.qa-ep`）。
+  - 验证：`test_episodes_and_store` 加了指令断言，`bash scripts/check.sh origin/main` 171 passed、5 skipped；本机临时平台浏览器 1680 宽：采集数据回合显示指令原句，旧评测回合显示「没有记录（结果写于平台记录指令之前）」，列表四列都在视野内。`eval_env.py` 的改动没在 GPU 上跑评测（只多写一个字段；`obs_manager` 在构造时无条件创建，`reset` 时一定给每个环境设一句字符串）。
+  - 上线：[PR #102](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/102) 合并 `4a5d715`，11-02 15:14 `r2s deploy 4a5d715`（上一个 `136f51b`；其间 `src/real2sim_platform/` 只有本会话的改动）+ `split.sh gateway 4a5d715`。核对：线上状态库 1300 个采集回合都有 `auto.instruction`，8 个评测回合没有。
 
 ### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
 

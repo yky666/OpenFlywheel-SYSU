@@ -858,6 +858,7 @@ def scan_episodes(roots):
                     "dataset": result.get("dataset"),
                     "round": result.get("round"),
                     "layout_id": detail.get("layout_id"),
+                    "instruction": detail.get("instruction"),  # what the policy was told; older results lack it
                     "success": bool(detail.get("success")),
                     "score": detail.get("score"),
                     "eval_time": result.get("eval_time"),

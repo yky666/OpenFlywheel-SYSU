@@ -55,7 +55,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
        > output/datagen/<批次>.log 2>&1 &
    ```
 
-   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>.log`。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
+   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死。卡上已有别人的进程时相应减少。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
 6. **导出和审计**：
 
    ```bash
@@ -135,7 +135,8 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 ## 常见坑
 
-- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`。看见多张卡时，不管 `--device` 怎么设，每一路都在 0 号卡上渲染；5090-4 上 6 路同时跑时 0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出（10-30）。只看见一张卡时，渲染和物理都在这张卡上，出图正常。
+- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`（`run_batch.py` 已经这样起 worker）。`src/eval_client/main.py` 总是关掉多卡渲染，只看见一张卡时再补上 `--/renderer/activeGpu=N --/physics/cudaDevice=0`：Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制，不指定时渲染默认在 0 号卡上（10-30 在 5090-4 上 6 路同时跑，0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出）。所有卡都可见、用 `--device cuda:N` 也能在 N 号卡上渲染，但每个进程会在其余每张卡上各留约 250 MB 的 CUDA 上下文，8 卡各跑 4 路时每张卡要多背约 7 GB（11-02 实测）。
+- G1-D 的 env 配置（`g1d_aurora_lite_ws` 除外）用 `observation.vision.cameras` 只渲染数据集和策略用的 3 路相机，第三人称 `cam_third` 和双目右眼 `cam_head_right` 不创建，单进程每步快约 7%。要看第三人称视频时，在运行目录里临时去掉这一行。
 - 每个 worker 的 `ROBODOJO_RUN_ID` 要唯一（`run_batch.py` 已经处理了）。否则同一秒启动的评测会写进同一个 `eval_result` 时间戳目录，互相删掉对方的临时视频。
 - 一个采集进程最多跑任务的 `eval_nums` 个布局（默认 50），剩下的由 `run_batch.py` 自动续跑。
 - 官方转换器会把输入目录里的所有 `.hdf5` 都转换进去，并且会先删掉同名的输出目录。所以只能通过 `export.py` 调用它：它只暂存选中的回合，输出目录已存在时直接拒绝。
