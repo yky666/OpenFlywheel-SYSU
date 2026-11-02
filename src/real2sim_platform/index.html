@@ -711,11 +711,17 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 /* what every episode in the list shares, said once above it */
 .qa-scope { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .qa-scope b { color: var(--text); font-weight: 600; }
+/* the instruction the policy got, above the episode's videos */
+.qa-instr { display: flex; align-items: baseline; gap: 10px; margin: 0 16px 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.qa-instr > span { flex: none; color: var(--faint); font-size: 12px; font-weight: 600; }
+.qa-instr p { margin: 0; color: var(--text); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.qa-instr p.muted { color: var(--muted); font-size: 13px; }
 .simds-parts td.part { width: 100%; max-width: 0; }
 .simds-parts td.part > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .simds-parts .qa-ds-prog { min-width: 150px; }
 .simds-parts .qa-link { color: inherit; }
-.qa-ep-sub { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qa-list td.qa-ep { width: 100%; max-width: 0; }
+.qa-ep-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qa { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(440px, 6fr); align-items: start; gap: 16px; }
 .qa-list { max-height: calc(100vh - var(--top) - 210px); }
 .qa-panel { position: sticky; top: calc(var(--top) + 20px); }
@@ -4508,7 +4514,7 @@ function viewQA() {
       <th>回合</th><th>仿真</th><th>自动检查</th><th>质检</th></tr></thead><tbody>
     ${list.map((e) => { const sub = epSub(e); return `<tr data-open="episode" data-id="${esc(e.id)}" tabindex="0" class="${e.id === UI.ep ? 'sel' : ''}">
       <td><input type="checkbox" data-sel="${esc(e.id)}" ${UI.sel.has(e.id) ? 'checked' : ''} aria-label="选择回合 #${e.auto.index}"></td>
-      <td><div class="t-main small">布局 ${e.auto.layout_id ?? '—'} <span class="t-sub mono">#${e.auto.index}</span></div>${sub ? `<div class="t-sub qa-ep-sub" title="${esc(sub)}">${esc(sub)}</div>` : ''}</td>
+      <td class="qa-ep"><div class="t-main small">布局 ${e.auto.layout_id ?? '—'} <span class="t-sub mono">#${e.auto.index}</span></div>${sub ? `<div class="t-sub qa-ep-sub" title="${esc(sub)}">${esc(sub)}</div>` : ''}</td>
       <td>${e.auto.success ? st('ok', '成功') : st('bad', '失败')}</td><td>${autoChip(e)}</td>
       <td>${qaChip(e)}${(e.tags || []).length ? `<div class="t-sub">${esc(e.tags.join('、'))}</div>` : ''}</td></tr>`; }).join('')
       || `<tr><td colspan="5">${empty('clipboard', '当前筛选下没有回合', '换个筛选条件，或把评测结果目录加到 --eval-root 后同步')}</td></tr>`}</tbody></table></div>
@@ -4522,6 +4528,7 @@ function qaPanel(e) {
     <div class="card-h" style="padding-bottom:10px"><div style="min-width:0"><h2 style="font-size:15px">布局 ${a.layout_id ?? '—'} · #${a.index}
       <span class="small muted" style="font-weight:500">${esc(a.task ? taskName(a.task) : '（非标准目录）')}</span></h2>
       <div class="small muted">${a.task && taskName(a.task) !== a.task ? `<span class="mono">${esc(a.task)}</span> · ` : ''}${a.dataset ? `采集数据 <span class="mono">${esc(a.dataset)}</span>` : esc(a.policy || '—')} · ${esc(a.config || '—')} · seed ${a.seed ?? '—'}</div></div><span class="sp"></span>${a.success ? st('ok', '仿真成功') : st('bad', '仿真失败')}</div>
+    <div class="qa-instr"><span>指令</span>${a.instruction ? `<p>${esc(a.instruction)}</p>` : `<p class="muted">没有记录${a.instruction === '' ? '（这个任务没有指令）' : '（结果写于平台记录指令之前）'}</p>`}</div>
     <div style="padding:0 16px">${cams(e).length ? `<div class="videos" id="qa-videos" data-ep="${esc(e.id)}">${cams(e).map((c) => `<figure><video src="${file(a.videos[c])}" controls muted playsinline preload="metadata" aria-label="${esc(c)} 视频"></video>
       <figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>` : empty('video', '没有视频', '这个回合目录里没有 episode_*_cam_*.mp4')}
       <div class="toolbar" style="margin-top:8px"><button class="btn" type="button" onclick="videos('play')">${ic('play')}同步播放</button>

@@ -88,6 +88,9 @@
 - **验证**：`bash scripts/check.sh origin/main` 170 passed、5 skipped；`node --check` 页面脚本。本机临时平台（造的 3 份采集数据各 100 回合 + 7 个评测回合）浏览器 1440 / 1680 宽：一份采集数据、整个数据集、全部回合、不属于采集数据四种范围下核对了每行第二行和上方共同信息没有重复也没有丢字段，1680 宽时四列都在视野内，有通过 / 拒绝时进度条比例和文字对。本地库里任务没有登记名，中文名是在页面内存里补的；线上任务已登记，会直接显示。
 - **上线**：[PR #99](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/99) 合并 `3ba5430`，11-02 14:5x `split.sh gateway 3ba5430`（网关和仿真后端当时都是 `136f51b`，只改了页面）。
 - **数据集抽屉的组成表**（用户随后截图：一行撑满抽屉，其余行和右侧列看不到）：原因是 8 列挤在约 690 px 的抽屉里，「位置」列的长路径设了 `word-break: break-all`，被挤成一字一行。`simdsPartRows` 改为 5 列（勾选、采集数据、回合、帧、上传、质检）：采集数据一列写任务中文名 · 轮次（链到任务）、registry 名、位置，后两行单行省略、悬停看全文，这一列占满剩余宽度（`.simds-parts td.part`）；质检列用和质检页左栏同一个进度条（`qaProgress`，从 `qaSide` 里提出来），有回合时点它到数据质检。验证：本机临时平台（仓库 `registry.json` 的 9 份采集数据 + 造的 300 回合）1440 宽抽屉里 9 行各约 71 px、表格不横向滚动；质检页左栏不变；`bash scripts/check.sh origin/main` 170 passed、5 skipped。只改页面，`split.sh gateway`。
+- **审核面板显示指令**（用户：单个样例只有视频，没有 prompt）：`qc_publish.py` 早就把每回合的 `instruction` 写进 `_result.json` 的 `details`（线上已发布的 9 份采集数据 1400 回合都有），只是 `server.scan_episodes` 没读。现在读进回合的 `auto.instruction`，审核面板标题下一条「指令」（`.qa-instr`），没有时写明原因。评测回合原来不记指令：`src/eval_client/eval_env.py` 写 `details` 时加 `instruction`（`obs_manager.instruction[env_idx]`，即这一回合 `reset` 时抽给策略的那句；没有指令时是空字符串），之后的评测才有，旧评测结果（线上 7 个回合）仍显示「没有记录」。顺手修质检列表在「全部回合」里第二行过长时又把「自动检查 / 质检」挤出去：回合列占满剩余宽度、单行省略（`td.qa-ep`）。
+  - 验证：`test_episodes_and_store` 加了指令断言，`bash scripts/check.sh origin/main` 171 passed、5 skipped；本机临时平台浏览器 1680 宽：采集数据回合显示指令原句，旧评测回合显示「没有记录（结果写于平台记录指令之前）」，列表四列都在视野内。`eval_env.py` 的改动没在 GPU 上跑评测（只多写一个字段；`obs_manager` 在构造时无条件创建，`reset` 时一定给每个环境设一句字符串）。
+  - 上线：仿真后端 `r2s deploy`（`server.py` 读字段）+ `split.sh gateway`（页面）。
 
 ### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
 

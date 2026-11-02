@@ -196,17 +196,18 @@ def test_episodes_and_store():
         3,
     )
     assert ep["missing_cameras"] == ["right_wrist"] and ep["video_tags"] == ["fail"]
-    assert ep["dataset"] is None
+    assert ep["dataset"] is None and ep["instruction"] is None
     published = tmp / "eval_result/RoboDojo/g1d_stack_blocks/g1d_stack_100/g1d/611_train/datagen"
     published.mkdir(parents=True)
     result = {
         "eval_time": 1,
         "dataset": "g1d_stack_100",
         "round": "g1d_stack_blocks-r1",
-        "details": {"4": {"success": True}},
+        "details": {"4": {"success": True, "instruction": "Stack the red block on the blue one."}},
     }
     (published / "_result.json").write_text(json.dumps(result))
     ep = server.scan_episodes([tmp / "eval_result"])[f"{published}#4"]
+    assert ep["instruction"] == "Stack the red block on the blue one."
     assert (ep["dataset"], ep["round"], ep["policy"], ep["seed"]) == (
         "g1d_stack_100",
         "g1d_stack_blocks-r1",
