@@ -984,6 +984,8 @@
 
 ## 最近历史
 
+- 2026-11-02：新增 Dynamic/shoelace/00000（鞋带，family rope），库与平台已同步（平台 spec.json 未录入，需在页面登记，草稿 /data/robodojo-runs/shoelace-asset-20261102/real2sim/objects/Dynamic/shoelace/00000/spec.json）。87 节 3 mm 胶囊刚体链 + D6 关节（平移、扭转锁定，抗弯驱动 EI/L 指向直线），链节坐标系平行移动，EI 5e-7 N·m²、3 g/m、线阻尼 2、摩擦 0.5/0.4，均为估计值未标定。需物理步长 ≤1 ms（10 N 以上 0.5 ms，128 迭代）；默认 4 ms 下受力会拉开；拉动用运动学手+限力弹簧。打包文件冒烟：静置、提一端 100 mm（关节间隙 0.023 mm）、复位重放零偏差。未接入 SceneManager。新增清单 /data/robodojo-assets/backups/added-dynamic-shoelace-paper-ball-20261102-145718.txt
+- 2026-11-02：新增 Dynamic/paper_ball/00000（A4 纸离线揉成的纸团，family volume，PhysX FEM），库与平台已同步（平台 spec.json 未录入，草稿在 /data/robodojo-runs/paper_ball_fem-20261029/real2sim/objects/Dynamic/paper_ball/00000/spec.json）。种子 0；种子 1、2 在 10 mm 挤压下单元翻转，未发布。材料未标定、线弹性会回弹。
 - 2026-10-29：物体指令名称：`description.json` 新增 `names`（中英文各至少 5 个，从简到详），给 54 件完备物体和 13 个关节瓶子写好（`scripts/objects/object_names.json`），指令模板的 `<标签>` 按语言取名称并跳过两个物体共有的名称；建模 prompt 升到 `real-object-v3`。
 - 2026-10-28：物体建模 prompt 升到 `real-object-v2`：实物标签必须从照片做贴图，交付同视角照片对照图；v1 确认需重新确认。
 
