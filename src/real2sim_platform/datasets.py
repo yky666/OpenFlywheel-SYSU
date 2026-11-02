@@ -128,7 +128,7 @@ class DatasetRoutes:
         if method not in ("PUT", "DELETE") or not id_:
             return self.send_error(400)
         if not self.user["ds_admin"]:
-            return self.send_json({"error": "只有数据集管理员可以修改数据集"}, 403)
+            return self.send_json({"error": "只有数据平台管理员可以修改数据集"}, 403)
         if not DATASET_ID.fullmatch(id_):
             return self.send_error(400)
         if method == "DELETE":

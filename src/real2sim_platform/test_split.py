@@ -266,7 +266,7 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         data.shutdown()
         data.server_close()
         status, body = ann("GET", "/api/datasets/status")
-        assert status == 502 and "数据集" in body["error"]
+        assert status == 502 and "数据平台" in body["error"]
         assert ann("GET", "/api/info")[0] == 200  # the simulation product keeps working
         assert not ann("GET", "/api/backends")[1]["data"]["ok"]
     finally:

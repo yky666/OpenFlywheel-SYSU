@@ -58,7 +58,7 @@ h1, h2, h3 { letter-spacing: -.02em; }
 /* layout */
 .app { display: flex; flex-direction: column; min-height: 100vh; --top: calc(var(--gbar) + var(--sub) + var(--pages)); }
 .app.has-pages { --pages: 44px; }
-/* product bar (BanzhiFlywheel · 仿真平台 / 数据集) over the simulation platform's own navigation */
+/* product bar (BanzhiFlywheel · 仿真平台 / 数据平台) over the simulation platform's own navigation */
 .gbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: stretch; gap: 32px; height: var(--gbar); padding: 0 max(40px, calc((100% - 1440px) / 2)); background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { display: flex; flex: none; align-items: center; color: var(--text); }
 .brand:hover { text-decoration: none; }
@@ -786,7 +786,7 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 </svg>
 <div id="login" class="login" hidden>
   <form class="card login-card" onsubmit="event.preventDefault(); doLogin()" novalidate>
-    <div class="brand login-brand"><span class="wordmark">Banzhi<em>Flywheel</em></span><small>仿真平台 · 数据集</small></div>
+    <div class="brand login-brand"><span class="wordmark">Banzhi<em>Flywheel</em></span><small>仿真平台 · 数据平台</small></div>
     <div><h1>登录</h1><p class="muted small">用管理员分配的账号登录，你的录入和质检结论都会以这个账号署名。</p></div>
     <label class="field">用户名<input id="lg-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
     <label class="field">密码<span class="pw"><input id="lg-pass" name="password" type="password" autocomplete="current-password" required aria-describedby="lg-err">
@@ -1214,11 +1214,11 @@ function gallery(key, paths = [], limit = 24) {
 const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes']],
   ['data', '数据', ['tasks', 'collections', 'qa']], ['eval', '评测', ['evals', 'benchmarks']]];
 function renderNav() {
-  // datasets and accounts sit above the simulation platform: they leave its sub-navigation out
+  // the data platform and accounts sit above the simulation platform: they leave its sub-navigation out
   const ds = UI.tab === 'datasets', top = ds || UI.tab === 'users';
   $('.app').classList.toggle('no-sub', top);
-  document.title = `BanzhiFlywheel · ${ds ? '数据集' : top ? '成员管理' : '仿真平台'}`;
-  $('#products').innerHTML = [['overview', '仿真平台', !top], ['datasets', '数据集', ds]].map(([tab, label, on]) =>
+  document.title = `BanzhiFlywheel · ${ds ? '数据平台' : top ? '成员管理' : '仿真平台'}`;
+  $('#products').innerHTML = [['overview', '仿真平台', !top], ['datasets', '数据平台', ds]].map(([tab, label, on]) =>
     `<a class="product" href="#${tab}" ${on ? 'aria-current="page"' : ''}>${label}</a>`).join('');
   const pending = live(S.episode).filter((e) => !e.qa || e.qa === 'pending').length;
   const review = (n) => (ME?.sim_admin ? n : 0);
@@ -1692,7 +1692,7 @@ function viewDatasets() {
   const views = [['grid', '卡片视图', 'grid'], ['list', '列表视图', 'list']].map(([k, label, icon]) =>
     `<button type="button" class="btn btn-icon btn-ghost" aria-pressed="${f.view === k}" aria-label="${label}" title="${label}" onclick="UI.ds.view = '${k}'; render()">${ic(icon)}</button>`).join('');
   return `<div class="page">
-    <section class="ds-hero"><div><div class="ds-eyebrow">BanzhiFlywheel · Datasets</div><h1>具身数据清单<span class="ds-demo" title="页面内容为人工整理的示例，没有接入实际业务">${ic('alert', 'ic-sm')}仅作示意，未支撑实际业务</span></h1>
+    <section class="ds-hero"><div><div class="ds-eyebrow">BanzhiFlywheel · Data Platform</div><h1>具身数据清单<span class="ds-demo" title="页面内容为人工整理的示例，没有接入实际业务">${ic('alert', 'ic-sm')}仅作示意，未支撑实际业务</span></h1>
       <p>${DS_INVENTORY ? `完整纳入 ${DS_INVENTORY.recordCount} 条具名盘点记录，按系列归为 ${DATASETS.length} 组，覆盖公开数据、自采数据、视频和资产。` : '公开目录缓存。'}统计更新于 ${DS_INVENTORY_DATE}；每组保留全部版本，汇总只计选定的已知部分。${(() => { const n = DATASETS.filter((d) => dsDecl(d, 'episodes') || dsDecl(d, 'hours')).length; return n ? `另有 ${n} 组本地未知的数字用发布方声明补位，标「官方」，不计入合计。` : ''; })()}</p></div>
       <div class="ds-kpis"><div><span>数据集系列</span><b>${DATASETS.length}</b></div><div><span>归组已知 Episode</span><b title="${sum('episodes').toLocaleString()} 条；按版本选择汇总，合集之间仍可能重叠，视频片段另列">${kpiUnit(fmtCount(sum('episodes')))}</b></div>
         <div><span>归组已知时长</span><b title="${sum('hours').toLocaleString(undefined, {maximumFractionDigits: 3})} h；含部分实测，未完成跨合集内容去重">${kpiUnit(fmtHours(sum('hours')))}</b></div><div><span>有本地副本 / 元数据</span><b>${DATASETS.filter((d) => d.f.local[0] !== 'none').length}<small>/ ${DATASETS.length}</small></b></div></div></section>
@@ -1710,7 +1710,7 @@ function viewDatasets() {
         ${active.length ? `<div class="ds-active">${active.map(([label, undo]) => `<button type="button" class="tag ds-x" onclick="${undo}" aria-label="移除筛选 ${esc(label)}">${esc(label)}${ic('close', 'ic-sm')}</button>`).join('')}</div>` : ''}
         ${!shown.length ? `<div class="card">${empty('database', '没有匹配的数据集', '放宽筛选条件，或点「重置」')}</div>`
           : f.view === 'list' ? dsTable(shown) : `<div class="grid ds-grid">${shown.map(dsCard).join('')}</div>`}
-        <p class="hint" style="margin-top:20px">仅作示意，未支撑实际业务：分类标签为初稿，数据集管理员可在详情里修改。本地统计更新于 ${DS_INVENTORY_DATE}，体量按逻辑字节计算（1 GB = 10^9 B），保留全部目录副本，可能重叠。已知时长可能只覆盖子集，空白表示尚未可靠核实；不同合集可能重叠，合计不代表独立演示数；未物理删除的质检排除项仍计入。</p></section></div></div>`;
+        <p class="hint" style="margin-top:20px">仅作示意，未支撑实际业务：分类标签为初稿，数据平台管理员可在详情里修改。本地统计更新于 ${DS_INVENTORY_DATE}，体量按逻辑字节计算（1 GB = 10^9 B），保留全部目录副本，可能重叠。已知时长可能只覆盖子集，空白表示尚未可靠核实；不同合集可能重叠，合计不代表独立演示数；未物理删除的质检排除项仍计入。</p></section></div></div>`;
 }
 function dsDeclaredSec(x) {
   const q = x.qualifier || '', host = x.url.replace(/^https:\/\/(www\.)?/, '').split('/')[0];
@@ -1730,7 +1730,7 @@ function drawerDataset(d) {
     ? `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="removeDataset(this.dataset.id)">${ic(d.custom ? 'trash' : 'rotate')}${d.custom ? '删除' : '恢复盘点值'}</button>` : ''}`;
   return {title: d.name, sub: d.org,
     actions: `${admin}${d.url ? `<a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${ic('external')}在 ${host} 打开</a>` : ''}`,
-    body: `${d.edit ? `<p class="hint" style="margin:0 0 10px">${d.custom ? '数据集管理员新增' : '数据集管理员改过'} · ${esc(d.edit._by || '')} · ${fmtTime(d.edit._at)}</p>` : ''}<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px">${d.f.source.map(dsSrcBadge).join('')}${dsLabels(d, 'skill').map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+    body: `${d.edit ? `<p class="hint" style="margin:0 0 10px">${d.custom ? '数据平台管理员新增' : '数据平台管理员改过'} · ${esc(d.edit._by || '')} · ${fmtTime(d.edit._at)}</p>` : ''}<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px">${d.f.source.map(dsSrcBadge).join('')}${dsLabels(d, 'skill').map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
       <p style="margin:0 0 14px;line-height:1.7">${esc(d.desc)}</p>
       ${stats([[dsStatLabel(d, 'episodes'), dsEpText(d)], [dsStatLabel(d, 'hours'), dsHoursText(d)], ['本地体量', dsSizeText(d)]])}
       ${d.declared ? dsDeclaredSec(d.declared) : ''}
@@ -1755,7 +1755,7 @@ function drawerDatasetEdit(d) {
   const number = (k, label, v, base, unit) => fld(`dse-${k}`, label, input(k, k in e ? v ?? '' : '', 'type="number" min="0" step="any" class="num"'), {hint: numHint(base, unit)});
   const facets = DS_FACETS.map(([k, title, , options]) => `<div class="fld wide"><label>${title}</label><div class="toggles">${options.map(([v, label]) =>
     `<label class="toggle"><input type="checkbox" data-dsf="${k}" value="${v}" ${(d.f[k] || []).includes(v) ? 'checked' : ''}><span>${ic('check')}${esc(label)}</span></label>`).join('')}</div></div>`).join('');
-  return {title: d.custom && !d.edit ? '新增数据集' : `编辑 · ${d.name}`, sub: d.custom ? '数据集管理员新增的条目，不在本地盘点里' : '修改存在平台上，盘点文件不变；「恢复盘点值」撤销全部修改',
+  return {title: d.custom && !d.edit ? '新增数据集' : `编辑 · ${d.name}`, sub: d.custom ? '数据平台管理员新增的条目，不在本地盘点里' : '修改存在平台上，盘点文件不变；「恢复盘点值」撤销全部修改',
     actions: `<button class="btn btn-primary" type="button" data-id="${esc(d.id)}" onclick="saveDataset(this.dataset.id)">${ic('check')}保存</button>
       <button class="btn" type="button" onclick="${DATASETS.some((x) => x.id === d.id) ? 'UI.dsEdit = null; render()' : 'closeDrawer()'}">取消</button>`,
     body: `<p id="dse-err" class="field-error" role="alert"></p>
@@ -4382,7 +4382,7 @@ const SIM_ROLE_HINT = {member: '录入、质检和提交评测', admin: '另外�
 const DS_ROLE_HINT = {viewer: '只能查看数据集', admin: '编辑、新增和删除数据集条目'};
 const simRole = (u) => (u.sim_admin ? 'admin' : u.guest ? 'guest' : 'member');
 const dsRole = (u) => (u.ds_admin ? 'admin' : 'viewer');
-const roleText = (u) => (u.admin ? '系统管理员' : `仿真平台${SIM_ROLES[simRole(u)].replace('（只读）', '')} · 数据集${DS_ROLES[dsRole(u)]}`);
+const roleText = (u) => (u.admin ? '系统管理员' : `仿真平台${SIM_ROLES[simRole(u)].replace('（只读）', '')} · 数据平台${DS_ROLES[dsRole(u)]}`);
 function viewUsers() {
   if (!ME?.admin) return `<div class="page">${pageHead('成员管理', '')}<div class="card">${empty('users', '需要系统管理员权限', '账号由系统管理员创建和管理')}</div></div>`;
   const nu = UI.nu ||= newUserForm();
@@ -4396,7 +4396,7 @@ function viewUsers() {
         onchange="editUser(this.closest('tr').dataset.user, {name: this.value})"></td>
       <td><label class="nowrap"><input type="checkbox" ${u.admin ? 'checked' : ''} aria-label="${who} 是系统管理员" ${self ? 'disabled title="不能取消自己的系统管理员权限"' : ''}
         onchange="editUser(this.closest('tr').dataset.user, this.checked ? {admin: true} : {admin: false, sim: 'admin', datasets: 'admin'})"> 系统管理员</label></td>
-      ${[['sim', '仿真平台', SIM_ROLES, simRole(u)], ['datasets', '数据集', DS_ROLES, dsRole(u)]].map(([k, label, roles, v]) =>
+      ${[['sim', '仿真平台', SIM_ROLES, simRole(u)], ['datasets', '数据平台', DS_ROLES, dsRole(u)]].map(([k, label, roles, v]) =>
         `<td><select aria-label="${who} 的${label}角色" ${u.admin ? 'disabled title="系统管理员在各板块都是管理员"' : ''}
           onchange="editUser(this.closest('tr').dataset.user, {${k}: this.value})">${opts(roles, v)}</select></td>`).join('')}
       <td class="nowrap"><button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
@@ -4407,9 +4407,9 @@ function viewUsers() {
   const seg = (k, roles, label) => `<div class="field">${label}<div class="segctl" role="group" aria-label="新账号的${label}角色">${Object.entries(roles).map(([v, text]) =>
     `<button type="button" aria-pressed="${nu[k] === v}" onclick="UI.nu.${k} = '${v}'; render()">${text}</button>`).join('')}</div>
     <small>${(k === 'sim' ? SIM_ROLE_HINT : DS_ROLE_HINT)[nu[k]]}</small></div>`;
-  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号，仿真平台和数据集通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
+  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
   ${cred}<div class="grid users">
-    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>系统</th><th>仿真平台</th><th>数据集</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
     <section class="card"><div class="card-h"><h2>新建账号</h2></div><div class="card-b">
       <form class="stack" onsubmit="event.preventDefault(); createUser()">
         <label class="field">用户名<input id="nu-user" value="${esc(nu.username)}" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -4418,7 +4418,7 @@ function viewUsers() {
         <label class="field">初始密码<span class="pw-row"><input id="nu-pw" class="mono" value="${esc(nu.password)}" autocomplete="off" spellcheck="false" oninput="UI.nu.password = this.value">
           <button class="btn btn-icon" type="button" aria-label="换一个随机密码" title="换一个随机密码" onclick="UI.nu.password = $('#nu-pw').value = randomPassword()">${ic('refresh')}</button></span></label>
         <label class="nowrap"><input type="checkbox" ${nu.admin ? 'checked' : ''} onchange="UI.nu.admin = this.checked; render()"> 系统管理员<small class="muted">（管理账号，两个板块都是管理员）</small></label>
-        ${nu.admin ? '' : seg('sim', SIM_ROLES, '仿真平台') + seg('datasets', DS_ROLES, '数据集')}
+        ${nu.admin ? '' : seg('sim', SIM_ROLES, '仿真平台') + seg('datasets', DS_ROLES, '数据平台')}
         <p id="nu-err" class="field-error" role="alert"></p>
         <button class="btn btn-primary" type="submit">${ic('plus')}创建账号</button>
       </form></div></section>
@@ -4632,7 +4632,7 @@ function simStatusBody() {
 }
 function dsStatusBody() {
   const s = DS_STATUS;
-  if (!s) return `<p class="small muted">${DOWN.data ? '数据集后端连不上，读不到盘点和扫描进度' : '还没有读到盘点状态'}</p>`;
+  if (!s) return `<p class="small muted">${DOWN.data ? '数据平台后端连不上，读不到盘点和扫描进度' : '还没有读到盘点状态'}</p>`;
   const inv = s.inventory ? `盘点文件 ${esc(s.inventory.date || '?')} · ${s.inventory.records ?? '?'} 条记录 / ${s.inventory.groups} 组` : '没有盘点文件';
   if (!s.scan) return `<p class="small muted" style="margin:0">${inv} · 这台服务器上没有 OSS 扫描</p>`;
   const rows = s.scan.datasets, open = rows.filter((r) => !r.complete);
@@ -4645,7 +4645,7 @@ function dsStatusBody() {
 function downNotice() {
   const product = UI.tab === 'datasets' ? 'data' : UI.tab === 'users' ? '' : 'sim';
   if (!product || !DOWN[product]) return '';
-  const [label, other] = product === 'sim' ? ['仿真平台后端（5090-2）', '数据集'] : ['数据集后端（dsw-1）', '仿真平台'];
+  const [label, other] = product === 'sim' ? ['仿真平台后端（5090-2）', '数据平台'] : ['数据平台后端（dsw-1）', '仿真平台'];
   return `<div class="callout" style="margin:16px 24px 0" title="${esc(DOWN[product])}">${ic('alert')}<div style="flex:1">${label}暂时连不上，这里的内容可能是空的或旧的；「${other}」不受影响。</div>
     <button class="btn btn-sm" type="button" onclick="load()">${ic('refresh', 'ic-sm')}重试</button></div>`;
 }
