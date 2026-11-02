@@ -1,9 +1,11 @@
 """Test benchmarks: what a model is evaluated on, kept in the platform database (kind "benchmark"), not in the repo.
 
-A benchmark is a set of jobs (task x env config x layout seed); a model is scored on the whole set. Versions are
-separate records `<slug>@v<n>`: a version in use (active or deprecated) keeps its jobs, a change is a new version, so
-scores on one version stay comparable. Scores come from each evaluation's result.json (one run per job), as the
-success rate weighted by episodes (layouts) and as the macro mean over jobs; the page computes both.
+A benchmark is a set of jobs (task x env config x layout seed); a model is scored on the whole set. Its
+generalization (a level 0-3 per axis, with a note on what varies) is fixed when it is created: an evaluation picks a
+benchmark, not a generalization. Versions are separate records `<slug>@v<n>`: a version in use (active or deprecated)
+keeps its jobs and generalization, a change is a new version, so scores on one version stay comparable. Scores come
+from each evaluation's result.json (one run per job), as the success rate weighted by episodes (layouts) and as the
+macro mean over jobs; the page computes both.
 """
 
 import re
@@ -17,6 +19,7 @@ TWIN_CHECKS = (
     "start_pose",
     "objects",
 )  # L0 twin: robot stand, object placement, start pose, objects
+GEN_AXES = ("spatial", "scene", "object", "camera", "language")  # the page's AXES, each at L0-L3
 
 DEFAULTS = [
     {
@@ -37,6 +40,15 @@ DEFAULTS = [
                 "布局在 5090-2 运行目录 sz-cupmug-eval-20261022 的 Assets，共享库里没有",
             }
         ],
+        "generalization": {
+            "spatial": 1,
+            "scene": 0,
+            "object": 0,
+            "camera": 0,
+            "language": 0,
+            "notes": "杯位按训练的范围随机摆放（seed 900，训练用 500–521），桌上 2–5 个干扰物和训练一样；"
+            "灯光、物体、相机、指令和训练一致。",
+        },
         "twin": {k: False for k in TWIN_CHECKS},
         "twin_notes": "还不是 L0 孪生：深圳站位没实测（g1d_shenzhen_lab 根节点 y=-0.73 是估计），"
         "seed 900 是随机摆位加干扰物，起始姿态是仿真默认。要做到和真机一致：现场卷尺量桌沿到根节点、横向偏移，"
@@ -53,6 +65,14 @@ DEFAULTS = [
             {"task": "g1d_stack_blocks", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 55},
             {"task": "g1d_general_pickup", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 34},
         ],
+        "generalization": {
+            "spatial": 1,
+            "scene": 0,
+            "object": 0,
+            "camera": 0,
+            "language": 0,
+            "notes": "物体位置按上游任务的随机范围换算；场景、物体、相机、指令不变。",
+        },
         "twin": {k: False for k in TWIN_CHECKS},
         "twin_notes": "布局是 build_asset.py 从上游任务换算的，不是真机摆放；"
         "积木还是 RoboDojo 官方积木，不是积木库的实木积木。",
@@ -91,6 +111,19 @@ def error(doc, tasks):
         or not all(isinstance(v, bool) for v in twin.values())
     ):
         return "孪生检查只有 stand、placement、start_pose、objects，取值 true / false"
+    if "generalization" in doc:
+        return generalization_error(doc["generalization"])
+    return ""
+
+
+def generalization_error(gen):
+    """Why a benchmark's generalization is malformed, or "": every axis at an integer level 0-3, and a note."""
+    if not isinstance(gen, dict) or set(gen) != {*GEN_AXES, "notes"}:
+        return f"泛化要写全 {'、'.join(GEN_AXES)} 五个维度的档位和说明 notes"
+    if not all(isinstance(gen[k], int) and not isinstance(gen[k], bool) and 0 <= gen[k] <= 3 for k in GEN_AXES):
+        return "泛化每个维度的档位是 0–3 的整数（L0 不变 … L3 分布外）"
+    if not isinstance(gen["notes"], str) or not gen["notes"].strip():
+        return "泛化说明必填：这个基准的布局在哪些方面和训练不同、怎么生成的"
     return ""
 
 

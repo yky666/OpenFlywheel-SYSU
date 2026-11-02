@@ -1534,9 +1534,15 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                     return self.send_json({"error": "新基准的编号是 <标识>@v1：小写字母开头，字母、数字、下划线"}, 400)
                 if any(benchmarks.BENCH_ID.fullmatch(d["id"])[1] == m[1] for d in self.store.list(kind)):
                     return self.send_json({"error": f"已有基准 {m[1]}，要改就新建版本"}, 409)
+                if "generalization" not in fields:
+                    return self.send_json({"error": "新基准要写泛化：五个维度的档位和泛化说明"}, 400)
                 current = {"id": id_, "version": 1, "status": "draft", "twin": {}}
             if "jobs" in fields and fields["jobs"] != current.get("jobs") and current.get("status") != "draft":
                 return self.send_json({"error": "已启用或弃用的版本不能改任务条目（保证成绩可比），请新建版本"}, 409)
+            gen = current.get("generalization")
+            if "generalization" in fields and gen and fields["generalization"] != gen and current["status"] != "draft":
+                # a version from before benchmarks carried one may get it once
+                return self.send_json({"error": "已启用或弃用的版本不能改泛化，请新建版本"}, 409)
             fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
             if error := benchmarks.error({**current, **fields}, {d["id"] for d in self.store.list("task")}):
                 return self.send_json({"error": error}, 400)
@@ -1663,13 +1669,34 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             if not EVAL_ID.fullmatch(id_):
                 return self.send_error(400)
             fields = {k: v for k, v in fields.items() if k != "submitter"}  # set by the server only
-            bench_id = (fields.get("reg") or {}).get("benchmark")
-            if bench_id:  # the request carries the jobs of that version, so it stays what was asked for
+            reg, new = fields.get("reg") or {}, fields.get("registered") and not self.store.get(kind, id_)
+            if new and not reg.get("benchmark"):
+                return self.send_json({"error": "评测只能选一个测试基准，不能单独选任务"}, 400)
+            if bench_id := reg.get("benchmark"):  # the request carries that version's jobs and generalization
                 bench = self.store.get("benchmark", bench_id)
                 if not bench or bench.get("status") != "active":
                     return self.send_json({"error": f"测试基准 {bench_id} 不存在或未启用"}, 400)
-                fields["reg"] = {**fields["reg"], "benchmark_jobs": bench["jobs"]}
-            reg, new = fields.get("reg") or {}, fields.get("registered") and not self.store.get(kind, id_)
+                reg = {**reg, "benchmark_jobs": bench["jobs"]}
+                if bench.get("generalization"):
+                    reg["benchmark_generalization"] = bench["generalization"]
+            if new and reg.get("framework") != "scripted_demo" and not reg.get("train_dataset"):
+                return self.send_json({"error": "训练数据从「数据集」里选一个"}, 400)
+            before = (self.store.get(kind, id_) or {}).get("reg") or {}
+            if (ds_id := reg.get("train_dataset")) and ds_id == before.get("train_dataset"):
+                reg = {**reg, **{k: before[k] for k in ("train_dataset_parts", "train_data") if k in before}}
+            elif ds_id:  # and the parts of that dataset as they are now, so the request stays what was trained on
+                ds = self.store.get("simdataset", ds_id)
+                if not ds:
+                    return self.send_json({"error": f"没有数据集 {ds_id}"}, 400)
+                known = {p["name"]: p for p in self.info.get("datagen_parts", [])}
+                keep = ("name", "task", "env_cfg", "episodes", "location")
+                reg["train_dataset_parts"] = [
+                    {k: v for k, v in known.get(n, {"name": n}).items() if k in keep and v is not None}
+                    for n in ds.get("parts") or []
+                ]
+                reg["train_data"] = f"{ds.get('name') or ds_id}（{ds_id}）"
+            if reg:
+                fields["reg"] = reg
             if reg.get("model") or (new and reg.get("framework") != "scripted_demo"):
                 # the request carries a copy of that model version, so it stays what was evaluated
                 model = self.store.get("model", reg.get("model") or "")
