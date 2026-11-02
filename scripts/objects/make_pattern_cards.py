@@ -4,7 +4,8 @@
 One card per pattern of block_patterns.PATTERNS (index = pattern index): the build seen from the front, every block in
 the unpainted wood of make_wood_blocks.py or in its paint (block_patterns.paints, make_wood_blocks.PALETTE) with a dark
 outline, standing on a ground line, on off-white card. The card is what tells the policy which shape (and colours) to
-build. Not twins: they live in the Blocks object library with the blocks.
+build. Not twins: they live in the Blocks object library with the blocks; 00000 is the card, 00001+ its variants
+(metadata "variant_of"), one picture each.
 
 Usage:
     python scripts/objects/make_pattern_cards.py [RIGID_DIR]    # default Assets/Object/Blocks/Rigid
@@ -169,6 +170,8 @@ def main(rigid_dir):
         meta = pc.metadata(uid, dict(pts=box_pts, faces=[], contact_r=float(CARD[1] / 2)), MASS, np.zeros(3))
         meta["geometry"]["faces"] = 6
         meta["pattern"] = {"index": idx, "name": pattern["name"], "zh": pattern["zh"]}
+        if idx:
+            meta["variant_of"] = "Rigid/block_pattern_card/00000"  # one card, a picture per variant
         (d / "metadata.json").write_text(json.dumps(meta, indent=4, ensure_ascii=False))
         (d / "description.json").write_text(json.dumps(description(uid, pattern), indent=4))
         print(f"{d}: {pattern['name']} ({pattern['zh']}), {len(pattern['pieces'])} pieces, {np.ptp(box_pts, 0)} m")

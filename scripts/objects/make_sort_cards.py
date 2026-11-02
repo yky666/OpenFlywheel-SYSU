@@ -6,7 +6,7 @@ One card per block_sorting.CARDS entry (index = card index): a colour card is a 
 make_wood_blocks.PALETTE paints the blocks with), a shape card the block's grey 3D icon (its make_wood_blocks mesh seen
 from the front-right and above, back faces culled, far faces drawn first, shaded by its normals). On the pattern cards'
 off-white board (make_pattern_cards.card_meshes / write_usdz) cut to block_sorting.CARD_SIZE. Not twins: in the
-Blocks object library.
+Blocks object library; 00000 is the card, 00001+ its variants (metadata "variant_of").
 
 Usage:
     python scripts/objects/make_sort_cards.py [RIGID_DIR]    # default Assets/Object/Blocks/Rigid
@@ -126,6 +126,8 @@ def main(rigid_dir):
         meta = pc.metadata(uid, dict(pts=box_pts, faces=[], contact_r=float(CARD[0] / 2)), mpc.MASS, np.zeros(3))
         meta["geometry"]["faces"] = 6
         meta["sort"] = {"index": idx, "by": by, "key": key, "zh": bs.label_zh(by, key)}
+        if idx:
+            meta["variant_of"] = "Rigid/block_sort_card/00000"  # one card, a colour or shape per variant
         (d / "metadata.json").write_text(json.dumps(meta, indent=4, ensure_ascii=False))
         (d / "description.json").write_text(json.dumps(description(uid, by, key), indent=4))
         print(f"{d}: {by} {key}")
