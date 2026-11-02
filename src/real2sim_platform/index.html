@@ -679,6 +679,21 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .form .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .form .ctl > input:not([type=checkbox]), .form .ctl > select { flex: 1 1 200px; max-width: 360px; }
 .hint { color: var(--muted); font-size: 12px; }
+.chart { margin: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font: 11px var(--font); }
+.chart text.sub { fill: var(--faint); font-size: 10px; }
+.chart line { stroke-width: 1; }
+.chart .grid { stroke: var(--border); }
+.chart .ci { stroke-width: 6; stroke-linecap: round; opacity: .18; }
+.chart polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.chart circle { stroke: var(--surface); stroke-width: 2; cursor: pointer; transition: r .12s; }
+.chart circle:hover { r: 7; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 12px; color: var(--text-2); }
+.chart-legend i { display: inline-block; width: 16px; margin-right: 6px; border-top: 2.5px solid; vertical-align: middle; }
+.chart-legend i.dash { border-top-style: dashed; }
+#chart-tip { position: fixed; z-index: 1000; max-width: 320px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--glass);
+  backdrop-filter: blur(10px); box-shadow: var(--shadow-2); color: var(--text); font-size: 12px; line-height: 1.5; white-space: pre-line; pointer-events: none; }
 .sub-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 18px 0 8px; font-size: 13px; font-weight: 650; }
 .sub-h .hint { font-weight: 400; }
 @media (max-width: 560px) { .form { grid-template-columns: 1fr; } .stage-list li { grid-template-columns: 84px 1fr; } .stage-list .sl-detail { grid-column: 1 / -1; } }
@@ -2414,10 +2429,11 @@ const modelName = (m) => m?.name || m?.id || '';
 const latestVer = (m) => (m?.versions || []).at(-1);
 const modelEvals = (id, n) => live(S.evaluation).filter((d) => d.reg?.model === id && (n == null || d.reg?.model_version === n));
 const canEditModel = (m) => Boolean(ME && !ME.guest && (ME.sim_admin || m.owner === ME.username));
-const VER_FIELDS = [['changes', 'changes'], ['code', 'code'], ['weights', 'weights'], ['train_data', 'data'], ['notes', 'notes']];
+const VER_FIELDS = [['label', 'label'], ['changes', 'changes'], ['code', 'code'], ['weights', 'weights'], ['train_data', 'data'], ['notes', 'notes']];
 function verFields(p, last, first) {  // the fields of a new version; code and training data start from the last version
   const note = (s, ph, rows, v = '') => `<textarea id="${p}-${s}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
   return `<div class="wz-grid">
+    ${wzFld(`${p}-label`, '短名', `<input id="${p}-label" maxlength="40" placeholder="step3000 · 夹爪 0.96" autocomplete="off">`, {wide: true, hint: '成功率图的横轴和版本下拉里显示（可选）'})}
     ${first ? '' : wzFld(`${p}-changes`, '较上一版本的差异', note('changes', '训练数据、步数、结构、超参、推理设置改了什么，为什么改', 3), {wide: true, req: true})}
     ${wzFld(`${p}-code`, '推理代码', note('code', '仓库地址 + 分支或 commit；推理入口和启动命令', 2, last?.code), {wide: true, req: true})}
     ${wzFld(`${p}-weights`, '权重（PAI OSS 路径）', `<input id="${p}-weights" class="mono" placeholder="oss://ai-yw2030-oss/2030-EAI/…" autocomplete="off">`,
@@ -2436,14 +2452,15 @@ function viewModels() {
     const v = latestVer(m), what = v ? v.changes || '初版' : '';
     return `<tr data-open="model" data-id="${esc(m.id)}" tabindex="0" class="${UI.drawer?.id === m.id ? 'sel' : ''}">
       <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td><td class="small">${esc(m.framework || '—')}</td>
-      <td class="small">${v ? `<b class="mono">v${v.version}</b><div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
+      <td class="small">${v ? `<b class="mono">v${v.version}</b>${v.label ? ` ${esc(v.label)}` : ''}<div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
       <td class="num">${(m.versions || []).length}</td><td class="num">${modelEvals(m.id).length}</td><td class="small">${esc(memberName(m.owner) || '—')}</td>
       <td class="small muted nowrap num">${fmtTime(m._at)}</td></tr>`;
   }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，第一个版本一起填')}</div>`}</div>`;
 }
 function verCard(m, x) {
   const evs = modelEvals(m.id, x.version);
-  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div><b class="mono">v${x.version}</b> <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span></div>
+  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div><b class="mono">v${x.version}</b>${x.label ? ` <b>${esc(x.label)}</b>` : ''} <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span>
+      ${x.imported_from ? `<span class="tag" title="模型登记之前的评测，权重按那次评测实际用的路径，不是 OSS">从评测导入</span>` : ''}</div>
     <dl class="kv" style="margin-top:8px"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(x.changes || (x.version === 1 ? '初版' : '—'))}</dd>
       <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd>${code(x.weights, '复制路径')}</dd>
       ${x.train_data ? `<dt>训练数据</dt><dd class="small">${esc(x.train_data)}</dd>` : ''}${x.notes ? `<dt>备注</dt><dd class="small" style="white-space:pre-wrap">${esc(x.notes)}</dd>` : ''}
@@ -2456,7 +2473,7 @@ function drawerModel(m) {
     actions: `${v && ME && !ME.guest ? `<button class="btn btn-primary" type="button" data-id="${esc(m.id)}" onclick="openNewEval(this, '', this.dataset.id)">${ic('plus')}用 v${v.version} 提交评测</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="removeDoc('model', this.dataset.id)">${ic('trash')}删除</button>` : ''}`,
-    body: `${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
+    body: `${modelTrend(m)}${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
       : `<div class="small muted">还没有版本${edit ? '：点「发新版本」填第一个版本' : ''}</div>`)}
     ${sec('说明', `<div class="form">${row('名称', 'name', inp(m, 'name', 'text', lock))}${row('框架', 'framework', inp(m, 'framework', 'text', `list="dl-frameworks" ${lock}`))}
       ${row('说明', 'description', area(m, 'description', `rows="3" placeholder="模型结构、用途、训练流程" ${lock}`))}</div>
@@ -2525,6 +2542,127 @@ async function addModelVersion(btn) {
     openDrawer('model', id);
     toast(`已发 ${id} v${doc.versions.length}`);
   } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; }
+}
+
+// ---------- line charts of success rate, drawn from what is loaded; a point opens its evaluation ----------
+const CHART_COLORS = ['#2563EB', '#D97706', '#16A34A', '#DC2626', '#7C3AED', '#0891B2', '#DB2777', '#65A30D'];
+function evalTime(d) {  // when it was evaluated (result.json), in seconds
+  const ms = Date.parse((d.auto?.result?.evaluated_at || '').replace(' ', 'T'));
+  return Number.isFinite(ms) ? ms / 1000 : d.auto?.result_at || d._at || 0;
+}
+const evalScored = (d) => d.status !== 'cancelled' && (d.auto?.result?.runs || []).some((r) => num(r.success_rate));
+const ciText = (ci) => (Array.isArray(ci) && ci.length === 2 ? `，95% 区间 ${pct(ci[0])}–${pct(ci[1])}` : '');
+const modelVer = (id, n) => S.model.find((m) => m.id === id)?.versions?.find((v) => v.version === n);
+const verTag = (d) => {
+  const v = modelVer(d.reg?.model, d.reg?.model_version);
+  return v ? `v${v.version}${v.label ? ` · ${v.label}` : ''}` : d.reg?.version || '';
+};
+function timeTicks(x0, x1) {  // seconds: five even ticks within a few days, else local midnights at most ~6 of them
+  if (x1 - x0 < 4 * 86400) return [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => x0 + u * (x1 - x0));
+  const day = new Date(x0 * 1000), step = Math.ceil((x1 - x0) / 86400 / 6), out = [];
+  day.setHours(24, 0, 0, 0);
+  for (let t = day / 1000; t < x1; t += step * 86400) out.push(t);
+  return out;
+}
+// series: [{name, color, wide, points: [{x, y, lo, hi, id, tip}]}]; x is an index into cats ([label, sub]) when given,
+// else seconds. refs: dashed horizontal lines [{name, y, color}]
+function lineChart({series, cats = null, refs = [], label}) {
+  const pts = series.flatMap((s) => s.points);
+  if (!pts.length) return '';
+  const W = 640, H = cats ? 274 : 248, L = 42, R = 14, T = 12, B = cats ? 58 : 30, pw = W - L - R, ph = H - T - B;
+  let x0 = -0.5, x1 = (cats?.length || 0) - 0.5;
+  if (!cats) {
+    x0 = Math.min(...pts.map((p) => p.x)); x1 = Math.max(...pts.map((p) => p.x));
+    const pad = Math.max((x1 - x0) * 0.06, 6 * 3600);
+    x0 -= pad; x1 += pad;
+  }
+  const f = (v) => v.toFixed(1), X = (x) => f(L + ((x - x0) / (x1 - x0)) * pw), Y = (y) => f(T + (1 - Math.min(1, Math.max(0, y))) * ph);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const when = (t, hours) => { const d = new Date(t * 1000); return `${p2(d.getMonth() + 1)}-${p2(d.getDate())}${hours ? ` ${p2(d.getHours())}:${p2(d.getMinutes())}` : ''}`; };
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((y) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(y)}" y2="${Y(y)}"/><text x="${L - 8}" y="${+Y(y) + 4}" text-anchor="end">${y * 100}%</text>`).join('');
+  const step = cats ? Math.ceil(cats.length / 8) : 0;
+  const cut = (s) => (s.length > 11 ? `${s.slice(0, 10)}…` : s);
+  const ticks = cats ? cats.map(([c, sub], i) => (i % step ? '' : `<text x="${X(i)}" y="${H - B + 18}" text-anchor="middle">${esc(c)}</text>
+      ${(sub || '').split(' · ').slice(0, 2).map((s, k) => `<text class="sub" x="${X(i)}" y="${H - B + 32 + k * 13}" text-anchor="middle">${esc(cut(s))}</text>`).join('')}`)).join('')
+    : timeTicks(x0, x1).map((t) => `<text x="${X(t)}" y="${H - B + 18}" text-anchor="middle">${when(t, x1 - x0 < 4 * 86400)}</text>`).join('');
+  const lines = refs.map((r) => `<line x1="${L}" x2="${W - R}" y1="${Y(r.y)}" y2="${Y(r.y)}" stroke-dasharray="5 4" style="stroke:${r.color}"/>
+    <text x="${W - R - 4}" y="${+Y(r.y) - 5}" text-anchor="end" style="fill:${r.color}">${esc(r.name)} ${pct(r.y)}</text>`).join('');
+  const drawn = series.map((s) => {
+    const ps = [...s.points].sort((a, b) => a.x - b.x);
+    const ci = ps.filter((p) => num(p.lo) && num(p.hi)).map((p) => `<line class="ci" x1="${X(p.x)}" x2="${X(p.x)}" y1="${Y(p.lo)}" y2="${Y(p.hi)}" style="stroke:${s.color}"/>`).join('');
+    return `${ci}<polyline points="${ps.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')}" style="stroke:${s.color};stroke-width:${s.wide ? 2.6 : 1.8}"/>
+      ${ps.map((p) => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${s.wide ? 5 : 4.2}" style="fill:${s.color}" data-go="evaluation" data-id="${esc(p.id)}" data-tip="${esc(p.tip)}"><title>${esc(p.tip)}</title></circle>`).join('')}`;
+  }).join('');
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${ticks}${lines}${drawn}</svg>
+    <figcaption class="chart-legend">${series.map((s) => `<span><i style="border-color:${s.color}"></i>${esc(s.name)}</span>`).join('')}
+      ${refs.map((r) => `<span><i class="dash" style="border-color:${r.color}"></i>${esc(r.name)} ${pct(r.y)}</span>`).join('')}</figcaption></figure>`;
+}
+const chartToggle = (key, options, label) => `<div class="segctl" role="group" aria-label="${label}">${options.map(([k, text], i) =>
+  `<button type="button" aria-pressed="${(UI[key] || options[0][0]) === k}" onclick="UI.${key} = '${k}'; renderDrawer()">${text}</button>`).join('')}</div>`;
+function chartTip(ev) {
+  const el = ev.target.closest?.('.chart [data-tip]');
+  let tip = $('#chart-tip');
+  if (!el) { if (tip) tip.hidden = true; return; }
+  if (!tip) { tip = document.createElement('div'); tip.id = 'chart-tip'; document.body.append(tip); }
+  el.querySelector('title')?.remove();  // the tooltip below replaces the browser's own
+  tip.textContent = el.dataset.tip;
+  tip.hidden = false;
+  const box = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = `${Math.min(window.innerWidth - w - 8, Math.max(8, box.left + box.width / 2 - w / 2))}px`;
+  tip.style.top = `${box.top - h - 10 < 8 ? box.bottom + 10 : box.top - h - 10}px`;
+}
+document.addEventListener('pointerover', chartTip);
+const runKey = (r) => `${r.task}|${r.env_cfg || ''}`;
+const runLabel = (k, oneTask) => { const [t, c] = k.split('|').map((s) => s.replace(/^g1d_/, '')); return oneTask ? c || t : `${t}${c ? ` · ${c}` : ''}`; };
+function modelTrend(m) {  // success rate across this model's versions: one line per task × env config of its runs
+  const evs = modelEvals(m.id).filter(evalScored), byTime = UI.modelX === 'time';
+  if (!evs.length) return '';
+  const vers = [...new Set(evs.map((d) => d.reg.model_version))].sort((a, b) => a - b);
+  const shown = byTime ? evs : vers.map((n) => evs.filter((d) => d.reg.model_version === n).sort((a, b) => evalTime(b) - evalTime(a))[0]);
+  const keys = [...new Set(shown.flatMap((d) => d.auto.result.runs.filter((r) => num(r.success_rate)).map(runKey)))];
+  const oneTask = new Set(keys.map((k) => k.split('|')[0])).size === 1, x = (d) => (byTime ? evalTime(d) : vers.indexOf(d.reg.model_version));
+  const tip = (d, name, y, more) => `${verTag(d)} · ${name}\n成功率 ${pct(y)}${more}\n${d.id} · ${fmtTime(evalTime(d))}`;
+  const series = keys.map((k, i) => {
+    const name = runLabel(k, oneTask);
+    return {name, color: CHART_COLORS[i % CHART_COLORS.length], points: shown.flatMap((d) => {
+      const r = d.auto.result.runs.find((y) => runKey(y) === k && num(y.success_rate));
+      return r ? [{x: x(d), y: r.success_rate, lo: r.ci95?.[0], hi: r.ci95?.[1], id: d.id, tip: tip(d, name, r.success_rate, `（${r.episodes ?? '?'} 回合${ciText(r.ci95)}）`)}] : [];
+    })};
+  });
+  if (keys.length > 1) {
+    series.unshift({name: '全部回合加权', color: 'var(--text)', wide: true, points: shown.map((d) => {
+      const [y, how] = evalOverall(d);
+      return {x: x(d), y, id: d.id, tip: tip(d, '全部回合加权', y, `（${how}）`)};
+    })});
+  }
+  const refs = keys.flatMap((k, i) => {
+    const r = shown.map((d) => d.auto.result.runs.find((y) => runKey(y) === k)).findLast((y) => num(y?.expert_success_rate));
+    return r ? [{name: `脚本专家${keys.length > 1 ? ` · ${runLabel(k, oneTask)}` : ''}`, y: r.expert_success_rate, color: CHART_COLORS[i % CHART_COLORS.length]}] : [];
+  });
+  const cats = byTime ? null : vers.map((n) => [`v${n}`, modelVer(m.id, n)?.label || '']);
+  return sec('成功率', `<div class="toolbar" style="margin-bottom:6px">${chartToggle('modelX', [['version', '按版本'], ['time', '按评测时间']], '横轴')}</div>
+    ${lineChart({series, cats, refs, label: `${modelName(m)} 各版本成功率`})}
+    <p class="hint">${byTime ? '每次评测一个点，同一版本评过几次就有几个点' : '每个版本取最近一次评测'}；竖条是 95% 区间，虚线是脚本专家在同样布局上的成绩。点圆点打开那条评测。</p>`);
+}
+function benchTrend(b, board) {  // models compared on this benchmark: one line per model through its versions
+  const metric = UI.benchY === 'macro' ? 'macro' : 'weighted', byVer = UI.benchX === 'version';
+  const scored = board.filter(({d}) => d.status !== 'cancelled'), base = scored.filter(({d}) => d.reg?.framework === 'scripted_demo');
+  const groups = Object.values(group(scored.filter((x) => !base.includes(x)), ({d}) => d.reg?.model || `~${d.id}`))
+    .sort((p, q) => Math.max(...q.map(({s}) => s[metric])) - Math.max(...p.map(({s}) => s[metric])));
+  if (!groups.length) return '';
+  const most = Math.max(...groups.map((g) => Math.max(...g.map(({d}) => d.reg?.model_version || 1))));
+  const series = groups.map((g, i) => {
+    const m = S.model.find((x) => x.id === g[0].d.reg?.model), name = m ? modelName(m) : evalName(g[0].d);
+    const ps = byVer ? Object.values(group(g, ({d}) => d.reg?.model_version || 1)).map((v) => v.sort((p, q) => evalTime(q.d) - evalTime(p.d))[0]) : g;
+    return {name, color: CHART_COLORS[i % CHART_COLORS.length], points: ps.map(({d, s}) => ({x: byVer ? (d.reg?.model_version || 1) - 1 : evalTime(d), y: s[metric], id: d.id,
+      tip: `${name} ${verTag(d)}\n加权 ${pct(s.weighted)} · macro ${pct(s.macro)}（${s.episodes} 回合）\n${d.id} · ${fmtTime(evalTime(d))}`}))};
+  });
+  const last = base.sort((p, q) => evalTime(q.d) - evalTime(p.d))[0];
+  const refs = last ? [{name: '脚本专家', y: last.s[metric], color: 'var(--muted)'}] : [];
+  return sec('模型对比', `<div class="toolbar" style="margin-bottom:6px">${chartToggle('benchY', [['weighted', '加权成功率'], ['macro', 'macro']], '指标')}
+      ${chartToggle('benchX', [['time', '按评测时间'], ['version', '按版本序号']], '横轴')}</div>
+    ${lineChart({series, refs, cats: byVer ? Array.from({length: most}, (_, i) => [`v${i + 1}`, '']) : null, label: `${b.id} 各模型成绩`})}
+    <p class="hint">每条线是一个模型，沿它的版本连起来${byVer ? '（每个版本取最近一次评测）' : ''}；虚线是脚本专家基线。没登记模型的评测各自一个点。点圆点打开那条评测。</p>`);
 }
 
 // ---------- evaluations ----------
@@ -2698,7 +2836,7 @@ const neVersion = () => S.model.find((m) => m.id === $('#ne-model').value)?.vers
 function neModelPicked(modelChanged) {  // the version list of the picked model (latest first), and what that version is
   const m = S.model.find((x) => x.id === $('#ne-model').value);
   if (modelChanged) {
-    $('#ne-mver').innerHTML = m ? [...m.versions].reverse().map((v) => `<option value="${v.version}">${esc(`v${v.version} · ${(v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
+    $('#ne-mver').innerHTML = m ? [...m.versions].reverse().map((v) => `<option value="${v.version}">${esc(`v${v.version} · ${v.label || (v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
   }
   const v = neVersion();
   $('#ne-mcard').innerHTML = v ? `<dl class="kv"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(v.changes || '初版')}</dd>
@@ -2761,8 +2899,10 @@ const benchLevel = (b) => (b.level === 'L0' && !twinOk(b) ? 'L0（孪生待对�
 const benchSlug = (b) => b.id.split('@')[0];
 const activeBench = () => S.benchmark.filter((b) => b.status === 'active').sort((x, y) => x.id.localeCompare(y.id));
 function benchScore(b, d) {  // a model's score on benchmark b from its result.json: one run per job, else null
-  const runs = d.auto?.result?.runs || [];
-  const rows = (b.jobs || []).map((j) => runs.find((r) => r.task === j.task && r.env_cfg === j.env_cfg && (r.seed == null || r.seed === j.seed)));
+  // older result.json files name the seed layout_seed; a run without env_cfg ran the default one of what was asked
+  const runs = d.auto?.result?.runs || [], tagged = d.reg?.benchmark === b.id;
+  const rows = (b.jobs || []).map((j) => runs.find((r) => r.task === j.task && (r.env_cfg === j.env_cfg || (tagged && !r.env_cfg))
+    && ((r.seed ?? r.layout_seed) == null || (r.seed ?? r.layout_seed) === j.seed)));
   if (!rows.length || rows.some((r) => !r || !num(r.success_rate))) return null;
   const n = rows.map((r) => r.episodes ?? r.layouts ?? 0), total = sum(n);
   return {rows, episodes: total, weighted: total ? sum(rows.map((r, i) => r.success_rate * n[i])) / total : null, macro: sum(rows.map((r) => r.success_rate)) / rows.length};
@@ -2883,7 +3023,7 @@ function drawerBench(b) {
     actions: `${b.status === 'active' ? `<button class="btn btn-primary" type="button" data-id="${esc(b.id)}" onclick="openNewEval(this, this.dataset.id)">${ic('plus')}用它提交评测</button>` : ''}
       ${b.status === 'active' && ME && !ME.guest ? `<button class="btn" type="button" data-id="${esc(b.id)}" onclick="benchBaseline(this.dataset.id)" title="用各任务的脚本专家跑这个基准，作为模型成绩的参照">${ic('play')}跑脚本专家基线</button>` : ''}
       ${admin ? `<button class="btn" type="button" data-id="${esc(b.id)}" onclick="forkBench(this.dataset.id)">${ic('copy')}新建版本</button>` : ''}`,
-    body: `${sec('榜单', board.length ? `<div class="table-wrap"><table class="plain"><thead><tr><th>模型（评测）</th><th class="num">加权成功率</th><th class="num">macro</th>
+    body: `${benchTrend(b, board)}${sec('榜单', board.length ? `<div class="table-wrap"><table class="plain"><thead><tr><th>模型（评测）</th><th class="num">加权成功率</th><th class="num">macro</th>
       ${jobs.map((j) => `<th class="num mono small">${esc(j.task.replace(/^g1d_/, ''))}</th>`).join('')}<th class="num">回合</th></tr></thead><tbody>
       ${board.map(({d, s, tagged}) => `<tr><td>${link('evaluation', d.id, evalName(d))}${tagged ? '' : '<div class="t-sub">按任务和 env 配置匹配（提交时没选基准）</div>'}</td>
         <td class="num"><b>${pct(s.weighted)}</b></td><td class="num">${pct(s.macro)}</td>${s.rows.map((r) => `<td class="num">${pct(r.success_rate)}</td>`).join('')}<td class="num">${s.episodes}</td></tr>`).join('')}
@@ -5441,6 +5581,7 @@ function renderDrawer() {
     : x.kind === 'dataset' ? drawerDataset(DATASETS.find((y) => y.id === x.id) || (dsEditing ? {...DS_BLANK(), id: x.id, custom: true} : undefined))
     : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench, collection: drawerRound, simdataset: drawerSimds, model: drawerModel}[x.kind](d) : {title: '记录不存在', body: ''};
   const scroll = dr.dataset.k === key ? $('#drawer .dr-b')?.scrollTop : 0;
+  if ($('#chart-tip')) $('#chart-tip').hidden = true;  // its point is about to be replaced
   dr.innerHTML = `<div class="dr-h"><div style="min-width:0;flex:1"><h2 id="drawer-title">${esc(view.title)}</h2>${view.sub ? `<p>${esc(view.sub)}</p>` : ''}</div>
     ${view.actions || ''}<button class="btn btn-icon dr-close" type="button" aria-label="关闭（Esc）" onclick="closeDrawer()">${ic('close')}</button></div>
     <div class="dr-b"${d && !wizard ? ` data-kind="${x.kind}" data-id="${esc(d.id)}"` : ''}>${view.body}

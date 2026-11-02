@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-model-registry`（worktree `../RoboDojo-model-registry`，基于 `origin/main@3d150d8`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-model-charts`（worktree `../RoboDojo-model-registry`，基于 `origin/main@9c4bf42`）：线上已有的 19 条模型评测整理成 7 个模型、各自的版本；模型详情加各版本成功率折线图，测试基准详情加各模型对比折线图（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-model-registry`（同一 worktree，PR #106、#107 已合并、已上线 `68063e4`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第三节）。
@@ -67,6 +68,15 @@
 
 ## 最近任务
 
+### 已有评测归到模型、成功率折线图（2026-11-02 晚，`chongzheng/platform-model-charts`）
+
+- **用户要求**：线上已有的评测能整理的整理成模型和版本；能看同一个模型不同版本的成功率折线图（比如按时间），同一个测试基准不同模型的对比折线图。
+- **后端**：版本加可选短名 `label`（≤ 40 字，图表横轴和版本下拉用）。管理员可从已有评测导入版本：`POST /api/model-version` 带 `imported_from: <评测编号>`，权重必须等于那条评测的 `checkpoint`（不查 OSS，老评测是服务器路径），一条评测只能导入一次（409）；之后评测 PUT `reg: {model, model_version}` 指向这个版本时，服务器只在原 `reg` 上加这两项、不抄版本内容，`request.json` 其他字段不变；别的评测不能指向这个导入版本（409）。管理员可以改模型登记人 `owner`（必须是已有账号），新建时也可直接指定。新发的版本仍然只收 OSS。测试在 `test_models`。
+- **页面**：纯 SVG 折线图（无外部库），点圆点打开那条评测，悬停显示版本、成功率、回合数、95% 区间、评测编号和时间。模型抽屉顶部「成功率」：横轴「按版本 / 按评测时间」，每个任务 × env 配置一条线，多于一条时加粗的「全部回合加权」，竖条是 95% 区间，虚线是脚本专家成绩（`expert_success_rate`）；按版本时每个版本取最近一次评测，已取消的评测不画。测试基准抽屉顶部「模型对比」：指标「加权 / macro」，横轴「按评测时间 / 按版本序号」，每个模型一条线，脚本专家基线是虚线，没登记模型的评测各自一个点。版本卡片显示短名和「从评测导入」标记。修了 `benchScore` 两处匹配：老 `result.json` 的 seed 字段叫 `layout_seed`，之前当成没有，深圳的 13 条评测也算进了 `pour_beans@v2`（seed 901）；脚本专家跑的积木任务 `env_cfg` 为空，之前连提交时选了的基准也匹配不上，榜单空着。
+- **归并**（导入脚本在本机 `.agent/import_models_20261102.py`，不入库；走 API，可重复跑）：`openwam-office-mcups` v1–v4（step1000、step1000 平滑、step2500 平滑、step3000 平滑），`openwam-sz-beans` v1–v6（step1000、2000、3000、3000 夹爪 0.96、2000 夹爪 0.96、2000 滞回夹爪），`ewam-2krobot15w-sz-beans`、`ewam-3khuman6w-sz-beans` 各 v1 step5000、v2 step20000，`pi05-sz-beans` v1 step9999、v2 step9999 夹爪 0.96（那次评测已取消）、v3 step19999，`ewam-5000g1-15w`、`ewam-5000g1hv-15w` 各 v1。版本按训练 / 改动的先后排，差异是我按原评测的「版本」说明写的。登记人都是 chongzheng（原提交人）。4 条脚本专家基线不挂模型，作为图里的参照线。
+- **验证**：`bash scripts/check.sh origin/main` 195 passed、5 skipped。本机临时平台（仓库现有 23 个评测拷到临时目录 + 线上评测、基准记录）跑导入脚本两遍（第二遍无改动），核对 19 份 `request.json` 只多了 `model`、`model_version`；浏览器看了模型列表、`openwam-sz-beans` 两种横轴和悬停、`pour_beans@v1` 两种横轴、`pour_half@v2`（两个预训练底座 + 脚本专家虚线）。
+- **上线**：待合并后 `r2s deploy` + `split.sh gateway`，再在线上跑导入脚本。
+
 ### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
 
 - **用户要求**：评测要有模型管理：新模型评测时要登记模型，每个模型下有版本更新，每个版本填较上一版本的差异、推理代码、权重路径；`5090-2` 资源有限，权重只收 PAI OSS 路径。
@@ -74,7 +84,7 @@
 - **页面**：「评测」第三排：模型管理 · 模型评测 · 测试基准。模型列表（最新版本及其差异、版本数、评测数、登记人）；「登记模型」和 v1 一起填；模型抽屉按版本从新到旧列差异、推理代码、权重（可复制）、训练数据、用这个版本的评测和成功率，「发新版本」（推理代码、训练数据预填上一版，权重要重填）、「用 vN 提交评测」。提交评测第一步改成选模型、版本（下拉新版本在上），下面显示这个版本的差异、代码、权重，评测编号 `<模型>-v<n>-<日期>`；训练数据默认取版本的。评测抽屉「申请内容」链到模型版本。权重是 OSS 时，给 agent 的步骤 1 改成：`5090-2` 没有 OSS 工具和凭据（11-02 `ssh 5090-2` 核实：没有 `ossutil`、`~/.ossutilconfig`），在 DSW 上从 ossfs 挂载读、经本机中转只拷进本次运行目录，核对大小或 sha256，评测结束（含失败）删掉。`scripts/datagen/SKILL.md`「评估外部训练的 checkpoint」同步写了这些。
 - **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）172 passed、5 skipped；`node --check` 页面脚本。本机临时平台（空库 + 仓库现有 23 个评测）浏览器里走了一遍：登记模型时填 `/mnt/data/...` 被拦并给出 OSS 路径，改 OSS 后登记 v1；发 v2 不写差异被拦，写了后成功；模型抽屉两版从新到旧；从抽屉「用 v2 提交评测」选测试基准 `pour_beans@v1` 提交，`request.json` 里 `model_version: 2`、`changes`、`code`、`checkpoint` 是 v2 的；评测存在时删模型 409，删评测后可删。测试记录已删除，没留文件。版本下拉起初 v1 在上（整数键对象按升序），已改。
 - **上线**：[PR #106](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/106) 合并 `68063e4`，11-02 17:3x `r2s deploy 68063e4`（上一个 `3d150d8`）+ `split.sh gateway 68063e4`。核对：`split.sh status` 两条隧道和服务都在，公网首页 200 且有「模型管理」，管理员临时会话经网关 `GET /api/items?kind=model` 返回 `[]`，未登录 401。
-- **没做**：线上已有的评测没有迁成模型记录（它们照旧显示原来的 checkpoint、部署代码）；需要的话按模型名整理成模型和版本，要用户确认归并方式。版本不能改也不能删，路径写错只能发新版本说明。
+- **限制**：版本不能改也不能删，路径写错只能发新版本说明。已有评测的归并见上一节。
 
 ### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`）
 
