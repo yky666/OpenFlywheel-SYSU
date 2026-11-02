@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第二节）。
+本会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
@@ -61,6 +62,16 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 数据质检页：简洁但不缺信息（2026-11-02，`chongzheng/platform-qa-layout`）
+
+- **用户反馈**（截图）：左栏每份采集数据是三行机器字符串（编号在下划线处断行、任务编号再写一遍、「通过 0 · 拒绝 0 · 待审 100」）；列表每行重复同一个任务、配置和采集数据名，「仿真 / 自动检查 / 质检」三列被挤出视野。
+- **做法**（只改 `index.html`）：
+  - 左栏：每份采集数据第一行是任务中文名 + 轮次（`qaPartLabel`：`taskName` + `qaRound`，如「按形状分拣积木 · r1」），第二行是原始编号（等宽小字、单行省略、悬停看全名），第三行是进度条（通过绿、拒绝红、其余灰）加只列非零项的计数（「全部待审」「通过 60 · 拒绝 4 · 待审 36」）。「整个数据集 · 3 份」、全部回合、不属于采集数据同样带进度条。
+  - 列表：当前列表里所有回合都一样的任务、采集数据、配置、策略、seed 在列表上方写一行（`.qa-scope`）；列只剩「回合 · 仿真 · 自动检查 · 质检」，回合格写「布局 N #i」，第二行只写各回合之间不同的字段（全部回合里是任务、轮次、配置、策略、seed；一份采集数据里没有第二行）。采集数据的策略名就是它自己，不再显示。任务 / 配置 / 策略筛选只有一个取值时隐藏。
+  - 审核面板标题改为「布局 N · #i 任务中文名」，下一行任务编号（有中文名时）、采集数据、配置、seed。
+- **验证**：`bash scripts/check.sh origin/main` 170 passed、5 skipped；`node --check` 页面脚本。本机临时平台（造的 3 份采集数据各 100 回合 + 7 个评测回合）浏览器 1440 / 1680 宽：一份采集数据、整个数据集、全部回合、不属于采集数据四种范围下核对了每行第二行和上方共同信息没有重复也没有丢字段，1680 宽时四列都在视野内，有通过 / 拒绝时进度条比例和文字对。本地库里任务没有登记名，中文名是在页面内存里补的；线上任务已登记，会直接显示。
+- **上线**：线上网关和仿真后端都是 `136f51b`（PR #98），本次只改页面，`split.sh gateway <合并提交>`。
 
 ### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
 
