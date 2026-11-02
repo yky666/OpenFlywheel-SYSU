@@ -3313,7 +3313,7 @@ function bulkDeletable() {
 async function bulkDelete() {
   const docs = bulkDeletable(), skipped = UI.osel.size - docs.length;
   if (!docs.length || !confirm(`删除 ${docs.length} 件物体？登记信息和 real2sim/objects/ 下它们的照片、渲染图会一起删除，不能恢复。`
-    + (skipped ? `\n另外 ${skipped} 件不能删除（已建模、任务在用或有没选中的变体），会跳过；已建模的可以在详情里「隐藏」。` : ''))) return;
+    + (skipped ? `\n另外 ${skipped} 件不能删除（已建模、任务在用或有没选中的变体），会跳过；可以在详情里「隐藏」。` : ''))) return;
   let ok = 0;
   for (const d of docs) {
     try {
@@ -3550,21 +3550,22 @@ function flexibleBrief(d) {
 }
 function modelingBrief(d) { return d.modeling?.prompt || ''; }
 function objDeleteBlocker(d, going = new Set()) {  // going: also being deleted now, so not in the way
-  const a = d.auto, variants = variantsOf(d.id).map((v) => v.id).filter((v) => !going.has(v));
+  const a = d.auto, variants = S.object.filter((x) => x.auto.variant_of === d.id && x.id !== d.id && !going.has(x.id)).map((v) => v.id);
   if ((a.tasks || []).length) return `任务 ${a.tasks.join('、')} 在用这个物体`;
   if (variants.length) return `它有泛化变体 ${variants.join('、')}，先删变体`;
   if (a.generator || a.in_library) return MODELED;
   return '';
 }
-const MODELED = 'modeled';  // built into the asset library: not deleted from here, but an admin can hide it
+const MODELED = 'modeled';  // built into the asset library: not deleted from here, only hidden
 function objDeleteButton(d) {
   if (!ME?.sim_admin) return '';
   if (d.hidden) return `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="hideObject(this.dataset.id, false)">${ic('eye')}取消隐藏</button>`;
   const why = objDeleteBlocker(d);
-  if (why === MODELED) return `<button class="btn" type="button" data-id="${esc(d.id)}" title="只从平台列表拿掉，资产库和代码不动，可随时恢复" onclick="hideObject(this.dataset.id, true)">${ic('eye-off')}隐藏</button>`;
+  const hide = `<button class="btn" type="button" data-id="${esc(d.id)}" title="只从平台列表拿掉，资产库和代码不动，可随时恢复" onclick="hideObject(this.dataset.id, true)">${ic('eye-off')}隐藏</button>`;
+  if (why === MODELED) return hide;
   // a blocked delete still answers a click with its reason: a tooltip alone is easy to miss
-  return why ? `<button class="btn" type="button" aria-disabled="true" title="${esc(why)}" data-why="不能删除：${esc(why)}" onclick="toast(this.dataset.why, true)">${ic('trash')}删除物体</button>`
-    : `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="removeObject(this.dataset.id)">${ic('trash')}删除物体</button>`;
+  return hide + (why ? `<button class="btn" type="button" aria-disabled="true" title="${esc(why)}" data-why="不能删除：${esc(why)}" onclick="toast(this.dataset.why, true)">${ic('trash')}删除物体</button>`
+    : `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="removeObject(this.dataset.id)">${ic('trash')}删除物体</button>`);
 }
 async function hideObject(id, on) {
   const d = S.object.find((x) => x.id === id);
