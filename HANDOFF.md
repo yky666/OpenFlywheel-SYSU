@@ -44,7 +44,7 @@
 - `scripts/datagen/rsi_final.py`（+ `test_rsi_final.py`）：`check`（布局、任务配置、资产 id 是否齐、非 1 缩放、场景 `random`；`--episodes 0` 查全部布局）、`manifest`、`score`（按 (任务, seed, 布局 0–9) 配对，引擎补的布局 ≥ 10 不计，任务内重采样回合的 bootstrap，总分 = 任务均值的均值）。M_4、M_0 的 sha256 四台一致（M_4 = `rsi_train.json`）。
 - 运行（`referee/final/final_run.sh`、`final_retry_m0.sh`）：M_4 `final_m4` 11:04–14:40（14 路），M_0 `final_m0` 14:40–16:54（10 路）。M_0 有 4 个作业崩在引擎补的布局 ≥ 10 上（只补了布局 0–9 的资产），补齐全部官方布局用到的资产（再加 165 项）后同 run id 补考 16:59–18:05。所有作业退出码 0、`eval_time` = 10；runner 公式判 3 个作业不过，都是 PhysX 放弃后用布局 ≥ 10 补满。
 - **结果**（`5090-3:.../referee/final/final_report.md`、`final.json`，本机副本 `output/rsi_final_20261102/`，git 忽略）：总分 M_4 22.3、M_0 21.5，配对 +0.8 [-2.1, +3.6]（榜单 24.8）；显著提升只有 `stack_bowls_random` +34.2，显著下降只有 `pour_liquid_into_cup` -26.7（M_4 三个 seed 都是 10 分）。
-- **注意**：同时有另一方在操作同一目录：15:12 `final_helper.sh`（同 run id 跑 M_0 的 6 个 seed 2 作业），16:14 `referee/run_official`（Assets 软链到官方库，并在官方库里建了 `arx_x5_env1` 软链）和 `final_random_off.sh`（两个模型的 8 个 `_random` 任务在官方资产上重考；`final_m4_off` 因软链 FileExistsError 没起来，`final_m0_off` 在跑）。本报告没用它们的结果，也没动它们的进程；要不要用 `_off` 结果由用户定。
+- **注意**：同时有另一方在操作同一目录：15:12 `final_helper.sh`（同 run id 跑 M_0 的 6 个 seed 2 作业），16:14 `referee/run_official`（Assets 软链到官方库，并在官方库里建了 `arx_x5_env1` 软链）和 `final_random_off.sh`（两个模型的 8 个 `_random` 任务在官方资产上重考；`final_m4_off` 第一次因软链 FileExistsError 没起来，19:29 由 `final_m4_off.sh` 重起，等 `final_m0_off` 让出 GPU）。按上面"终评资产口径"的决定，报告里 8 个 `_random` 任务的分数（裁判库材质）作废，等 `_off` 两轮跑完后用 `rsi_final.py score --run-id final_m4_off` / `final_m0_off` 重算这 8 行和总分；基础版 12 个任务的分数有效。
 
 ### RSI 第 4 轮（最后一轮）：审计、发布、M_4 训练链（2026-11-02，发布 subagent，分支 `chongzheng/rsi-release`）
 
