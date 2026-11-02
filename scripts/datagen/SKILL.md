@@ -77,6 +77,12 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
    - 偏差大，或者计数差很多，说明仿真不可复现，先查原因再发布。
    - 在别的配置下重放失败，说明不能用那个配置评估这份数据训练出的策略。
 8. **发布和登记**：用 `upload.py check`、`upload`、`verify` 三步（在上传环境里，先 `modelscope login`；令牌不要出现在命令行或聊天里）。在 `registry.json` 加一条记录（状态、格式、验收、代码、布局、位置、发布地址、验证结果），更新 `HANDOFF.md`，一起提交。
+9. **放进平台「数据质检」**：在有原始回合的机器上把导出的数据集转成平台扫描的回合目录（三路相机 H.264，每 100 回合约 150 MB），再同步到 `5090-2:/root/RoboDojo/eval_result/` 并扫描；页面左侧按数据集分组（`_result.json` 的 `dataset`、`round`），同一任务的多轮（如 RSI 各轮）各是一个数据集：
+
+   ```bash
+   python scripts/datagen/qc_publish.py --dataset output/datagen/<批次>/lerobot/<名称> --out qc_eval_result --round <任务>-r<n>
+   rsync -a --ignore-existing qc_eval_result/ 5090-2:/root/RoboDojo/eval_result/ && ssh 5090-2 r2s scan
+   ```
 
 ## 给新任务接采集
 

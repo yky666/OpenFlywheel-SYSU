@@ -684,10 +684,18 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .code .copy:hover { border-color: var(--border-strong); color: var(--text); }
 
 /* QA */
-.qa { display: grid; grid-template-columns: minmax(420px, 5fr) minmax(480px, 6fr); align-items: start; gap: 16px; }
+.qa-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr); align-items: start; gap: 20px; }
+.qa-side { position: sticky; top: calc(var(--top) + 20px); max-height: calc(100vh - var(--top) - 40px); margin: -4px 0 0 -8px; padding: 0 8px 24px; overflow-y: auto; scrollbar-width: none; }
+.qa-side::-webkit-scrollbar { display: none; }
+.qa-side > .flist { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.fopt.qa-ds { flex-wrap: wrap; row-gap: 2px; padding: 7px 10px; }
+.qa-ds-name { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 13px; }
+.qa-ds-sub { flex-basis: 100%; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.45; }
+.qa { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(440px, 6fr); align-items: start; gap: 16px; }
 .qa-list { max-height: calc(100vh - var(--top) - 210px); }
 .qa-panel { position: sticky; top: calc(var(--top) + 20px); }
-@media (max-width: 1200px) { .qa { grid-template-columns: 1fr; } .qa-panel { position: static; } .qa-list { max-height: 460px; } }
+@media (max-width: 1440px) { .qa { grid-template-columns: 1fr; } .qa-panel { position: static; } .qa-list { max-height: 460px; } }
+@media (max-width: 960px) { .qa-layout { grid-template-columns: 1fr; } .qa-side { position: static; max-height: none; margin: 0; padding: 0; overflow: visible; } }
 .bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface-2); color: var(--text); font-size: 13px; }
 .bulkbar .btn { min-height: 30px; }
 .videos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -841,7 +849,7 @@ const UI = {
   qaRate: 1,  // playback speed of the QA videos, kept when another episode is picked
   vpick: {},  // object drawer id -> the variant whose render is previewed in it
   obj: {q: '', photo: false, status: '', owner: '', phys: '', hidden: false, view: localStorage.objView || 'cards', closed: new Set((() => { try { return JSON.parse(localStorage.objLibClosed || '[]'); } catch { return []; } })())},
-  qa: {task: '', config: '', policy: '', result: '', status: 'pending'},
+  qa: {dataset: '', task: '', config: '', policy: '', result: '', status: 'pending'},
 };
 let INFO = {};
 let ME = null;
@@ -4230,15 +4238,45 @@ async function createRound(btn) {
 }
 
 // ---------- QA ----------
+const QA_NO_DS = '-';  // UI.qa.dataset for the episodes outside any dataset (evaluations, demos)
+const qaInDataset = (e, ds) => !ds || (ds === QA_NO_DS ? !e.auto.dataset : e.auto.dataset === ds);
 function qaList() {
   const f = UI.qa;
-  return live(S.episode).filter((e) => (!f.task || e.auto.task === f.task) && (!f.config || e.auto.config === f.config)
+  return live(S.episode).filter((e) => qaInDataset(e, f.dataset) && (!f.task || e.auto.task === f.task) && (!f.config || e.auto.config === f.config)
     && (!f.policy || e.auto.policy === f.policy) && (!f.result || String(e.auto.success) === f.result)
     && (!f.status || (e.qa || 'pending') === f.status))
     .sort((x, y) => y.auto.mtime - x.auto.mtime || x.auto.run.localeCompare(y.auto.run) || x.auto.index - y.auto.index);
 }
+function qaPickDataset(ds) {
+  UI.qa = {...UI.qa, dataset: ds, task: '', config: '', policy: ''};
+  UI.sel.clear();
+  UI.ep = qaList()[0]?.id || null;
+  render();
+}
+function qaSide(eps) {
+  const f = UI.qa, by = group(eps.filter((e) => e.auto.dataset), (e) => e.auto.dataset), others = eps.filter((e) => !e.auto.dataset);
+  const progress = (xs) => {
+    const g = group(xs, (e) => e.qa || 'pending');
+    return `通过 ${(g.pass || []).length} · 拒绝 ${(g.reject || []).length} · 待审 ${(g.pending || []).length}`;
+  };
+  const opt = (ds, title, sub, xs) => `<button type="button" class="fopt qa-ds" aria-pressed="${f.dataset === ds}" aria-label="${esc(ds || '全部回合')}，${xs.length} 个回合" onclick="qaPickDataset('${esc(ds)}')">
+    <span class="qa-ds-name">${title}</span><span class="num">${xs.length}</span>${sub ? `<span class="qa-ds-sub">${sub}</span>` : ''}</button>`;
+  const datasets = Object.entries(by).sort(([a, x], [b, y]) => x[0].auto.task.localeCompare(y[0].auto.task) || a.localeCompare(b));
+  return `<aside class="qa-side" aria-label="按数据集选择回合">
+    <div class="flist">${opt('', '全部回合', '', eps)}</div>
+    <details class="fgroup" open><summary>数据集<span class="fcount">${datasets.length}</span>${ic('chev-r', 'chev')}</summary><div class="flist">
+      ${datasets.map(([ds, xs]) => {
+        const tasks = [...new Set(xs.map((e) => e.auto.task))], round = xs[0].auto.round || '';
+        const short = tasks.length === 1 && round.startsWith(`${tasks[0]}-`) ? round.slice(tasks[0].length + 1) : round;
+        return opt(ds, `<span class="mono">${esc(ds).replace(/_/g, '_<wbr>')}</span>`,
+          `${esc(tasks.join('、'))}${short ? ` · 轮次 ${esc(short)}` : ''}<br>${progress(xs)}`, xs);
+      }).join('')
+        || `<p class="hint" style="margin:4px 10px">还没有发布到质检的数据集（scripts/datagen/qc_publish.py）</p>`}</div></details>
+    ${others.length ? `<details class="fgroup" open><summary>其他回合${ic('chev-r', 'chev')}</summary><div class="flist">
+      ${opt(QA_NO_DS, '不属于数据集', `评测、演示等 · ${progress(others)}`, others)}</div></details>` : ''}</aside>`;
+}
 function viewQA() {
-  const eps = live(S.episode), f = UI.qa, list = qaList();
+  const all = live(S.episode), f = UI.qa, list = qaList(), eps = all.filter((e) => qaInDataset(e, f.dataset));
   const values = (key) => Object.fromEntries([...new Set(eps.map((e) => e.auto[key]).filter(Boolean))].sort().map((v) => [v, v]));
   const pickSel = (key, all, options) => dropdown(`qa-${key}`, all, Object.entries({'': all, ...options}), f[key] ?? '', (v) => { UI.qa[key] = v; UI.sel.clear(); });
   const ids = new Set(list.map((e) => e.id));
@@ -4252,8 +4290,10 @@ function viewQA() {
   const bulk = UI.sel.size ? `<div class="bulkbar"><b>已选 ${UI.sel.size} 个</b><span class="sp"></span>
     <button class="btn" type="button" onclick="bulkQA('pass')">${ic('check')}批量通过</button><button class="btn" type="button" onclick="bulkQA('reject')">${ic('x')}批量拒绝</button>
     <button class="btn" type="button" onclick="bulkQA('pending')">设为待审</button><button class="btn" type="button" onclick="UI.sel.clear(); render()">取消</button></div>` : '';
-  return `<div class="page">${pageHead('数据质检', `${list.length} 个回合 · 快捷键 J / K 切换，P 通过并跳到下一条，R 拒绝（先选问题标签），U 待审`,
+  const scope = f.dataset === QA_NO_DS ? '不属于数据集的回合 · ' : f.dataset ? `${f.dataset} · ` : '';
+  return `<div class="page">${pageHead('数据质检', `${scope}${list.length} 个回合 · 快捷键 J / K 切换，P 通过并跳到下一条，R 拒绝（先选问题标签），U 待审`,
     `<button class="btn" type="button" onclick="exportPassed()">${ic('download')}导出质检通过清单</button>`)}
+  <div class="qa-layout">${qaSide(all)}<div>
   <div class="toolbar filters">${pickSel('task', '全部任务', values('task'))}${pickSel('config', '全部配置', values('config'))}${pickSel('policy', '全部策略', values('policy'))}
     ${pickSel('result', '全部结果', {true: '仿真成功', false: '仿真失败'})}${pickSel('status', '全部状态', QA_STATES)}</div>
   <div class="qa">
@@ -4268,14 +4308,14 @@ function viewQA() {
       <td>${qaChip(e)}${(e.tags || []).length ? `<div class="t-sub">${esc(e.tags.join('、'))}</div>` : ''}</td></tr>`).join('')
       || `<tr><td colspan="6">${empty('clipboard', '当前筛选下没有回合', '换个筛选条件，或把评测结果目录加到 --eval-root 后同步')}</td></tr>`}</tbody></table></div>
     <div class="qa-panel">${qaPanel(S.episode.find((e) => e.id === UI.ep))}</div>
-  </div></div>`;
+  </div></div></div></div>`;
 }
 function qaPanel(e) {
   if (!e) return `<div class="card">${empty('video', '选择左侧回合开始审核', 'J / K 上下切换 · P 通过并跳到下一条 · R 拒绝 · U 待审')}</div>`;
   const a = e.auto;
   return `<div class="card"><div>
     <div class="card-h" style="padding-bottom:10px"><div style="min-width:0"><h2 class="mono" style="font-size:14px">${esc(a.task || '（非标准目录）')}</h2>
-      <div class="small muted">${esc(a.config)} · ${esc(a.policy)} · seed ${a.seed ?? '—'} · 布局 ${a.layout_id ?? '—'} · #${a.index}</div></div><span class="sp"></span>${a.success ? st('ok', '仿真成功') : st('bad', '仿真失败')}</div>
+      <div class="small muted">${a.dataset ? `数据集 <span class="mono">${esc(a.dataset)}</span> · ${esc(a.config)}` : `${esc(a.config)} · ${esc(a.policy)}`} · seed ${a.seed ?? '—'} · 布局 ${a.layout_id ?? '—'} · #${a.index}</div></div><span class="sp"></span>${a.success ? st('ok', '仿真成功') : st('bad', '仿真失败')}</div>
     <div style="padding:0 16px">${cams(e).length ? `<div class="videos" id="qa-videos" data-ep="${esc(e.id)}">${cams(e).map((c) => `<figure><video src="${file(a.videos[c])}" controls muted playsinline preload="metadata" aria-label="${esc(c)} 视频"></video>
       <figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>` : empty('video', '没有视频', '这个回合目录里没有 episode_*_cam_*.mp4')}
       <div class="toolbar" style="margin-top:8px"><button class="btn" type="button" onclick="videos('play')">${ic('play')}同步播放</button>
@@ -4907,7 +4947,7 @@ function videos(action, value) {
   if (action === 'rate') UI.qaRate = Number(value);
 }
 function qaFilter(ds) {
-  UI.qa = {task: ds.t, config: ds.c, policy: ds.p, result: '', status: ''};
+  UI.qa = {dataset: '', task: ds.t, config: ds.c, policy: ds.p, result: '', status: ''};
   UI.tab = 'qa';
   UI.drawer = null;
   history.replaceState(null, '', '#qa');
@@ -4919,7 +4959,7 @@ function go(kind, id) {
   history.replaceState(null, '', `#${UI.tab}`);
   if (kind === 'episode') {
     UI.drawer = null;
-    UI.qa = {task: '', config: '', policy: '', result: '', status: ''};
+    UI.qa = {dataset: '', task: '', config: '', policy: '', result: '', status: ''};
     UI.ep = id;
     render();
   } else openDrawer(kind, id);
@@ -4927,12 +4967,12 @@ function go(kind, id) {
 function setObjView(view) { UI.obj.view = localStorage.objView = view; render(); }
 function exportPassed() {
   const f = UI.qa;
-  const rows = live(S.episode).filter((e) => e.qa === 'pass' && (!f.task || e.auto.task === f.task)
+  const rows = live(S.episode).filter((e) => e.qa === 'pass' && qaInDataset(e, f.dataset) && (!f.task || e.auto.task === f.task)
     && (!f.config || e.auto.config === f.config) && (!f.policy || e.auto.policy === f.policy))
-    .map((e) => ({id: e.id, task: e.auto.task, config: e.auto.config, policy: e.auto.policy, seed: e.auto.seed, layout_id: e.auto.layout_id,
+    .map((e) => ({id: e.id, dataset: e.auto.dataset || '', task: e.auto.task, config: e.auto.config, policy: e.auto.policy, seed: e.auto.seed, layout_id: e.auto.layout_id,
       success: e.auto.success, score: e.auto.score, run: e.auto.run, videos: e.auto.videos, tags: e.tags || [], note: e.note || '',
       real: e.real || '', reviewer: e._by || '', reviewed_at: e._at}));
-  if (!rows.length) return toast('当前任务 / 配置 / 策略筛选下没有质检通过的回合', true);
+  if (!rows.length) return toast('当前数据集 / 任务 / 配置 / 策略筛选下没有质检通过的回合', true);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}));
   a.download = `qa_pass_${new Date().toISOString().slice(0, 10)}.json`;
