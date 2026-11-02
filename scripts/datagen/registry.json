@@ -2,6 +2,60 @@
   "about": "Every generated dataset: what it is, how it was made, where it lives. One entry per release or abandoned batch; status released | superseded | incomplete. Update it in the same commit as the HANDOFF entry. location.host is an SSH alias from the maintainers' ~/.ssh/config.",
   "datasets": [
     {
+      "name": "rsi_openwam_x5_r6_round04",
+      "status": "released",
+      "created": "2026-11-02",
+      "task": "RSI rsi-openwam-x5-r6 round 4 accepted: arrange_largest_number 361, pour_liquid_into_cup 318, stack_blocks 349, stack_bowls 452",
+      "scene": "RoboDojo dual-X5 table scenes with the round's generalization batches (rsi_episodes.json: combo)",
+      "env_cfg": "arx_x5_collect, arx_x5_rsi_arrange_largest_number_cam5_collect, arx_x5_rsi_pour_liquid_into_cup_cam5_collect, arx_x5_rsi_stack_blocks_cam5_collect, arx_x5_rsi_stack_bowls_cam5_collect",
+      "episodes": 1480,
+      "frames": 560908,
+      "fps": 25,
+      "format": "LeRobot v3.0 from scripts/datagen/rsi_release.py (XPolicyLab converter, AV1); state/action 14 (X5 arm 6 + gripper per side); images cam_high / cam_left_wrist / cam_right_wrist",
+      "acceptance": "number_home_v2, poured_upright_v3, stacked_home_v2, stacked_upright_home_v2; referee audit round 4 passed (1480 episodes), exploration share 0.600, no whole-layout reuse, no episode longer than 0.8 x step_lim",
+      "code": "rsi_release.py 9ba06a3 (upload with 4e66310); converter XPolicyLab fork chongzheng/openwam-robodojo-lerobot d0d316c; collection 8901474",
+      "layouts": "per episode in rsi_episodes.json (batch seeds 1700, 1701, 1702, 1703, 1704, 1705, 1706, 1707, 1708, 1709, 1710, 1711, 1712, 1713, 1714, 1715, 1716, 1717, 1718, 1719, 1720, 1721, 1722, 1723, 1724, 1725, 1726, 1727, 1728, 1729, 1730, 1731, 1732, 1733, 1734, 1735), split=train",
+      "location": {
+        "host": "5090-4",
+        "run": "/data/robodojo-runs/rsi-openwam-x5-r6",
+        "path": "lerobot/rsi_openwam_x5_r6_round04",
+        "copies": [
+          "OSS /mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/round04 (274 files, sha256 checked)"
+        ]
+      },
+      "published": "ModelScope dataset ChongZheng/rsi_openwam_x5_r6_round04 (private, anonymous API 404), 275 files checked (plus .gitattributes) against local size and sha256",
+      "size_bytes": 44963101499,
+      "validation": "bit-identical to the HDF5 for every frame; video frames of 3 cameras == rows == HDF5 length for every episode; frames 0, n/4, n/2, 3n/4, n-1 of 3 cameras decoded and compared with the HDF5, largest mean pixel difference 3.48; HDF5 sha256 per episode; OpenWAM reader check (rsi_lerobot_check.py, all 1480 episodes): no problems, EEF20 within 2.1e-6, rendered views PSNR 43.9 dB",
+      "hdf5": "deleted 2026-11-02 after ModelScope and OSS verification: 5090-4 data/rounds/r4 2225 files 251.0 GB, collection copies on 5090-3 (348, 39.0 GB) and 5090-6 (930, 104.5 GB); quality json kept"
+    },
+    {
+      "name": "rsi_openwam_x5_r6_round04_rejected",
+      "status": "released",
+      "created": "2026-11-02",
+      "task": "RSI rsi-openwam-x5-r6 round 4 rejected: arrange_largest_number 276, pour_liquid_into_cup 276, stack_blocks 90, stack_bowls 103",
+      "scene": "RoboDojo dual-X5 table scenes with the round's generalization batches (rsi_episodes.json: combo)",
+      "env_cfg": "arx_x5_collect, arx_x5_rsi_arrange_largest_number_cam5_collect, arx_x5_rsi_pour_liquid_into_cup_cam5_collect, arx_x5_rsi_stack_blocks_cam5_collect, arx_x5_rsi_stack_bowls_cam5_collect",
+      "episodes": 745,
+      "frames": 267583,
+      "fps": 25,
+      "format": "LeRobot v3.0 from scripts/datagen/rsi_release.py (XPolicyLab converter, AV1); state/action 14 (X5 arm 6 + gripper per side); images cam_high / cam_left_wrist / cam_right_wrist",
+      "acceptance": "number_home_v2, poured_upright_v2, poured_upright_v3, stacked_home_v2, stacked_upright_home_v2; failed acceptance or too long for the eval step limit (0 episodes); 130 rejected attempts without a recording and 0 unreadable HDF5 not included",
+      "code": "rsi_release.py 9ba06a3 (upload with 4e66310); converter XPolicyLab fork chongzheng/openwam-robodojo-lerobot d0d316c; collection 8901474",
+      "layouts": "per episode in rsi_episodes.json (batch seeds 1700, 1701, 1702, 1703, 1704, 1705, 1706, 1707, 1708, 1709, 1710, 1711, 1712, 1713, 1714, 1715, 1716, 1717, 1718, 1719, 1720, 1721, 1722, 1723, 1724, 1725, 1726, 1727, 1728, 1729, 1730, 1731, 1732, 1733, 1734, 1735), split=train",
+      "location": {
+        "host": "5090-4",
+        "run": "/data/robodojo-runs/rsi-openwam-x5-r6",
+        "path": "lerobot/rsi_openwam_x5_r6_round04_rejected",
+        "copies": [
+          "OSS /mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/round04_rejected (150 files, sha256 checked)"
+        ]
+      },
+      "published": "ModelScope dataset ChongZheng/rsi_openwam_x5_r6_round04_rejected (private, anonymous API 404), 151 files checked (plus .gitattributes) against local size and sha256",
+      "size_bytes": 21954814834,
+      "validation": "bit-identical to the HDF5 for every frame; video frames of 3 cameras == rows == HDF5 length for every episode; frames 0, n/4, n/2, 3n/4, n-1 of 3 cameras decoded and compared with the HDF5, largest mean pixel difference 3.375; HDF5 sha256 per episode",
+      "hdf5": "deleted 2026-11-02 after ModelScope and OSS verification: 5090-4 data/rounds/r4 2225 files 251.0 GB, collection copies on 5090-3 (348, 39.0 GB) and 5090-6 (930, 104.5 GB); quality json kept"
+    },
+    {
       "name": "rsi_openwam_x5_r6_round03",
       "status": "released",
       "created": "2026-11-01",

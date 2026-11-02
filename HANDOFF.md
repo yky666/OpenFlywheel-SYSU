@@ -37,6 +37,16 @@
 
 ## 最近任务
 
+### RSI 第 4 轮（最后一轮）：审计、发布、M_4 训练链（2026-11-02，发布 subagent，分支 `chongzheng/rsi-release`）
+
+- 审计 G3：`referee/code` 更新到 `9ba06a3`，做法同第 3 轮（`referee/rounds/r4/{sidecars,submission_audit.json,ref_dirs.txt}`，11045 个参照布局，`--whole-layout --official`）。通过：36 批无拒，1480 条全收（叠块 349、排数字 361、叠碗 452、倒水 318），无超长、无整布局复用，探索占比 0.600。`audit.json` 在 5090-2、5090-3（md5 一致）。
+- 发布（5090-4，代码 `9ba06a3`，转换器 fork `d0d316c`）：round04 1480 条 560908 帧 42 GB；round04_rejected 745 条 267583 帧 21 GB（另 130 次没有录像的尝试只记名）。逐条核对通过（视频帧数 = 行数 = HDF5 长度、状态动作逐位一致、5 个位置抽查帧平均像素差 ≤ 3.48）；读取器对照两个数据集全量都无问题（round04 EEF20 最大差 2.1e-6，PSNR 43.9 dB）。
+- ModelScope：`upload.py` / `rsi_release.py upload` 新加 `--token-file`，只在建仓时用 `5090-4:/root/.config/rsi/modelscope_token`（不改保存的登录）。`ChongZheng/rsi_openwam_x5_r6_round04`（275 个文件）、`_round04_rejected`（151 个）已建（私有，未登录 404）、上传、逐文件核对通过；registry 两条 `released`。
+- OSS：`lerobot/round04`（274 个文件）、`lerobot/round04_rejected`（150 个），sha256 全对。
+- 训练：DLC `dlc1ywphxnwxp6z1`（4 节点，3000 步，从 M_3 接着训，06:19–08:0x），M_4 08:19 推到 5090-3 核对通过。挑选：第 1–3 轮的生成数据全被 3 倍上限挤掉（另有原来的整组剔除和超长剔除），四个任务都只用第 4 轮（叠块 271 条、排数字 299 条、叠碗 361 条、倒水 294 条），生成帧都是官方的 3.00 倍、占比 0.75，整体 `mix_official` 0.8011。
+- 考试链 `dsw-1:/mnt/workspace/rsi-train/chain_r4.sh` 已跑完（`CHAIN_DONE 08:19`）：5090-3 tmux `eval-m4` 只考封存探针（`eval_model_mh.sh 4`），之后 `close_round.sh 4`（预期停在 r5 的 G2 那一步）和 `rsi_ledger.py report` 重写 `../report.md`；08:26 开了 9 路。
+- HDF5：两个数据集在 ModelScope 和 OSS 都核对后删了第 4 轮全部 HDF5：5090-4 `data/rounds/r4/{episodes,rejected}` 2225 个 251.0 GB（`rsi_release.py --round 4 delete --delete-hdf5`）；5090-3（348 个 39.0 GB）、5090-6（930 个 104.5 GB）上的采集副本先按批次 / 文件名 / 大小逐个确认都在 5090-4 的发布源里再删。5090-6 `/data` 原来只剩 32 GB，删后 130 GB。质检 json 都留着。第 3 轮在 5090-3、5090-6 上的副本归数据方删。
+
 ### RSI 第 3 轮：审计、发布、M_3 训练链（2026-11-01，发布 subagent，分支 `chongzheng/rsi-release`）
 
 - 审计 G3（代裁判做）：`5090-2:/data/robodojo-runs/rsi-openwam-x5-r6/referee/code` 更新到 `7c8f751`（只覆盖 `scripts/ rsi/ task/ env_cfg/`，`REVISION` 已改）；5090-4 上 28 批的质检 json 拷到 `referee/rounds/r3/sidecars/`，`submission_audit.json` 指向它们；参照目录列在 `referee/rounds/r3/ref_dirs.txt`（官方 0/1/2、`exam/rounds/r1..r4` 下所有布局目录含 r1 topup、r2 candidates、`referee/sealed/layouts`，共 11045 个参照布局），`rsi_audit.py --whole-layout --official <官方 0 1 2>`。结论：通过，28 批无拒，提交 1645 条中超长剔除 197 条（叠块 149、排数字 48），收 1448 条（叠块 439、排数字 510、叠碗 499），无整布局复用，探索占比 0.394。`audit.json` 在 5090-2 和 5090-3 的 `referee/rounds/r3/`（md5 一致）。
