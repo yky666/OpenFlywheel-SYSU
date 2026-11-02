@@ -299,7 +299,14 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
             for env_idx in env_idx_list:
                 if not self.end_flag[env_idx] or last_frame:
                     self._stream_vision(env_idx, data[env_idx])
-                env_data = deepcopy(data[env_idx])
+                # Frames are fresh arrays every call; only the rest of the obs may alias manager state.
+                frames = {
+                    id(v): v
+                    for cam in data[env_idx]["vision"].values()
+                    for v in cam.values()
+                    if isinstance(v, np.ndarray)
+                }
+                env_data = deepcopy(data[env_idx], frames)
                 env_data["env_idx"] = env_idx
                 data_list.append(env_data)
             return data_list

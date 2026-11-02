@@ -120,7 +120,7 @@ def main():
         str(first["layout_seed"]),
     ]
     sys.argv += ["--layout_ids", ids, "--allow_train_layouts", *remaining]
-    scripted_demo.main(extra_kit_args="--/renderer/multiGpu/enabled=false", policy_module="scripts.datagen.replay")
+    scripted_demo.main(policy_module="scripts.datagen.replay")
 
 
 if __name__ == "__main__":

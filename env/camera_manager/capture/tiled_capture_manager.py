@@ -127,7 +127,18 @@ class TiledCaptureManager:
                 # Pre-allocate warp array on CUDA to reuse memory
                 import warp as wp
 
-                self._output_buffers[cam_id][annotator_name] = wp.zeros(shape, dtype=spec["dtype"], device="cuda:0")
+                self._output_buffers[cam_id][annotator_name] = wp.zeros(
+                    shape, dtype=spec["dtype"], device=self._render_cuda_device()
+                )
+
+    @staticmethod
+    def _render_cuda_device() -> str:
+        # The annotator writes into this buffer, so it must sit on the render GPU; a buffer on another GPU costs a
+        # cross-device copy per frame and a CUDA context there.
+        import carb
+
+        gpu = carb.settings.get_settings().get("/physics/cudaDevice")
+        return f"cuda:{gpu}" if isinstance(gpu, int) and gpu >= 0 else "cuda:0"
 
     def step(self, env_ids: List[int] = None, cam_ids: List[int] = None) -> List[List[List[any]]]:
         """

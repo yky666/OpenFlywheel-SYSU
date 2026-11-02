@@ -1,16 +1,18 @@
 """Collect a batch of accepted expert episodes on several GPUs.
 
 Shards a seed folder of candidate layouts into new seed folders marked as training layouts (split.json; the eval
-client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on each shard, one process per
-GPU (--per-gpu N for N per GPU), and stops once --target episodes are accepted. A shard whose process exits before
-every layout is recorded is queued again (a process records at most the task's eval_nums layouts, 50 by default).
+client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on chunks of --chunk layouts
+(10) with --per-gpu processes per GPU (4; the GPU is idle most of a step, and 8 runs a 32 GB card out of memory), and
+stops once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued
+again.
 
 Usage (Isaac env python, repo root):
     python scripts/datagen/run_batch.py --task g1d_pour_beans_measuring_cups --env-cfg g1d_beans_collect \
         --candidates 9 --shards 100-107 --gpus 0-7 --target 100 --output output/datagen/office-beans-v3
     python scripts/datagen/run_batch.py --output output/datagen/office-beans-v3 --resume
 Writes <output>/collection_config.json (code revision, source and asset hashes, layouts), raw/seed<N>/ episodes,
-worker_<N>.log and status.json. Then export with scripts/datagen/export.py and audit with scripts/datagen/audit.py.
+worker_<seed>_<first layout>.log and status.json. Then export with scripts/datagen/export.py and audit with
+scripts/datagen/audit.py.
 """
 
 import argparse
@@ -94,8 +96,12 @@ def make_shards(args):
 
 
 def assign(slots, active, queue):
-    """[(slot, seed)] for free (gpu, k) slots in order, popping seeds off the queue until it runs out."""
+    """[(slot, job)] for free (gpu, k) slots in order, popping jobs off the queue until it runs out."""
     return [(slot, queue.pop(0)) for slot in slots if slot not in active and queue]
+
+
+def chunks(args, seed, ids):
+    return [(seed, ids[i : i + args.chunk]) for i in range(0, len(ids), args.chunk)]
 
 
 def accepted_count(raw):
@@ -117,7 +123,10 @@ def main():
     parser.add_argument("--shards", help="new seed folders for the shards, e.g. 100-107")
     parser.add_argument("--per-shard", type=int, default=50)
     parser.add_argument("--gpus", default="0", help="e.g. 0-7")
-    parser.add_argument("--per-gpu", type=int, default=1, help="worker processes per GPU")
+    parser.add_argument(
+        "--per-gpu", type=int, default=4, help="worker processes per GPU (8 runs a 32 GB 5090 out of memory)"
+    )
+    parser.add_argument("--chunk", type=int, default=10, help="layouts per worker process")
     parser.add_argument("--target", type=int, help="accepted episodes to collect")
     parser.add_argument("--python", default=sys.executable, help="Isaac env interpreter for the workers")
     parser.add_argument("--revision", help="code commit to record when this run dir is not a git checkout")
@@ -152,7 +161,7 @@ def main():
     raw, stop = args.output / "raw", args.output / "STOP"
     if stop.exists() and accepted_count(raw) < args.target:
         stop.unlink()
-    queue = [s for s in span(args.shards) if remaining(args, s)]
+    queue = [job for s in span(args.shards) for job in chunks(args, s, remaining(args, s))]
     slots = [(gpu, k) for k in range(args.per_gpu) for gpu in span(args.gpus)]  # fill every GPU once, then again
     active, exits, status = {}, {}, {}
     env = dict(os.environ, PYTHONPATH=".:XPolicyLab", OMNI_KIT_ACCEPT_EULA="YES", **THREADS)
@@ -162,31 +171,35 @@ def main():
         if accepted >= args.target:
             stop.touch()
             queue.clear()
-        for slot, seed in assign(slots, active, queue):
-            gpu = slot[0]
-            log = (args.output / f"worker_{seed}.log").open("a")
+        for slot, (seed, ids) in assign(slots, active, queue):
+            gpu, name = slot[0], f"{seed}_{ids[0]}"
+            log = (args.output / f"worker_{name}.log").open("a")
             cmd = [args.python, "-u", "scripts/datagen/collect.py", "--task", args.task, "--env-cfg", args.env_cfg]
             cmd += ["--seed", str(seed), "--output", str(raw / f"seed{seed}"), "--stop-file", str(stop)]
-            cmd += ["--device", f"cuda:{gpu}", "--device_id", str(gpu)]
-            run_env = dict(env, ROBODOJO_RUN_ID=f"{args.output.name}-seed{seed}-{int(time.time())}")
+            cmd += ["--layout-ids", ",".join(map(str, ids)), "--device", "cuda:0", "--device_id", "0"]
+            # With every GPU visible each worker also keeps a CUDA context on all the others (~250 MB each), which
+            # with 4 workers per GPU on 8 GPUs pushes a card past 32 GB.
+            run_env = dict(env, CUDA_VISIBLE_DEVICES=str(gpu))
+            run_env["ROBODOJO_RUN_ID"] = f"{args.output.name}-seed{name}-{int(time.time())}"
             proc = subprocess.Popen(
                 cmd, cwd=ROOT, env=run_env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
             )
-            active[slot] = (seed, proc, log)
-            print(f"[run_batch] seed {seed} on GPU {gpu}, pid {proc.pid}", flush=True)
-        for slot, (seed, proc, log) in list(active.items()):
+            active[slot] = (seed, ids, proc, log)
+            print(f"[run_batch] seed {seed} layouts {ids[0]}-{ids[-1]} on GPU {gpu}, pid {proc.pid}", flush=True)
+        for slot, (seed, ids, proc, log) in list(active.items()):
             if proc.poll() is not None:
                 log.close()
-                exits.setdefault(str(seed), []).append(proc.returncode)
+                exits.setdefault(f"{seed}_{ids[0]}", []).append(proc.returncode)
                 del active[slot]
-                if proc.returncode == 0 and not stop.exists() and remaining(args, seed):
-                    queue.append(seed)  # stopped at eval_nums layouts: run the rest
+                left = [i for i in remaining(args, seed) if i in ids]
+                if proc.returncode == 0 and not stop.exists() and left:
+                    queue.append((seed, left))  # stopped at eval_nums layouts: run the rest
         status = dict(
             accepted=accepted,
             attempted=len(list(raw.glob("seed*/episode_*.json"))),
             target=args.target,
-            active={str(s): p.pid for s, p, _ in active.values()},
-            queued=queue,
+            active={f"{s}_{ids[0]}": p.pid for s, ids, p, _ in active.values()},
+            queued=[f"{s}_{ids[0]}" for s, ids in queue],
             exit_codes=exits,
             state="collecting" if accepted < args.target else "finishing",
             updated_unix=time.time(),

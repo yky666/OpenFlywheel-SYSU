@@ -165,6 +165,11 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(got, [((2, 0), 100), ((0, 1), 101), ((2, 1), 102), ((0, 2), 103)])
         self.assertEqual((queue, run_batch.assign(slots, {}, queue)), ([], []))
 
+    def test_a_shard_splits_into_chunks_of_layouts(self):
+        args = SimpleNamespace(chunk=4)
+        got = run_batch.chunks(args, 100, [0, 1, 2, 5, 6, 7, 8, 9, 10])
+        self.assertEqual(got, [(100, [0, 1, 2, 5]), (100, [6, 7, 8, 9]), (100, [10])])
+
 
 class ContractTests(unittest.TestCase):
     def obs(self, ee_state):
