@@ -1679,8 +1679,13 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 reg = {**reg, "benchmark_jobs": bench["jobs"]}
                 if bench.get("generalization"):
                     reg["benchmark_generalization"] = bench["generalization"]
-            if new and reg.get("framework") != "scripted_demo" and not reg.get("train_dataset"):
-                return self.send_json({"error": "训练数据从「数据集」里选一个"}, 400)
+            external = reg.get("train_external")  # data the platform has no dataset of: where it is, what format
+            if external is not None and (not isinstance(external, str) or not external.strip()):
+                return self.send_json({"error": "平台外的数据要写明在哪、什么格式"}, 400)
+            if external and reg.get("train_dataset"):
+                return self.send_json({"error": "训练数据选数据集或写平台外的数据，二选一"}, 400)
+            if new and reg.get("framework") != "scripted_demo" and not (reg.get("train_dataset") or external):
+                return self.send_json({"error": "训练数据从「数据集」里选一个，或写明平台外的数据"}, 400)
             before = (self.store.get(kind, id_) or {}).get("reg") or {}
             if (ds_id := reg.get("train_dataset")) and ds_id == before.get("train_dataset"):
                 reg = {**reg, **{k: before[k] for k in ("train_dataset_parts", "train_data") if k in before}}

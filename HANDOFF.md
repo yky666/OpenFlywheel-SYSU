@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
+本会话分支：`chongzheng/platform-eval-external-data`（同一 worktree，基于 `origin/main`）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
 同日另一会话分支：`chongzheng/platform-asset-store-dsw`（[PR #121](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/121)，已合并 `120853b`）、`chongzheng/platform-asset-store-import`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**11-02 21:1x 三处代码已上线，正在导入现有共享库。**
 同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第二节）。
 同日另一会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第四节）。
@@ -71,6 +72,23 @@
 
 ## 最近任务
 
+### 线上基准补写泛化、平台外的训练数据（2026-11-02 晚，`chongzheng/platform-eval-external-data`）
+
+- **用户要求**：接着上一节补全，并验证通过，需要时改测试基准等相关部分。
+- **线上基准补写泛化**（管理员临时会话 `PUT`，按仓库和服务器上的生成脚本定档；L2 = 和训练同一个生成器、不同 seed，范围和训练一样）：
+  - `block_pattern@v1` 空间 L2、场景 L1（0–2 块干扰积木），其余 L0；`block_sort@v1` 空间 L2、物体 L2（颜色 / 形状从训练的 5 类里抽）；`blocks@v1` 空间 L2（按上游任务范围，平台上没有对应训练数据）。
+  - `pour_beans@v1`、`@v2` 空间 L2、场景 L1（2–5 个杂物），和训练 `g1d_shenzhen_pour_beans_cup_or_mug_500` 同一个生成器；v2 的说明写明豆子换成 11-01 标定的物理，和训练数据不同。
+  - `pour_half@v1`、`@v2` 全 L0（孪生，训练是附近抖动的 L1）；v2 说明写明满杯、新豆子，训练是半杯旧豆子。
+  - `pour_mcups_eps380@v1` 空间 L0、场景 L3（办公室条目只换房间）；说明写明办公室条目的 env 配置 `g1d_beans_eps380` 还在 PR #112、两个条目的布局只在 `5090-6` 的运行目录。
+  - 线上再改已启用基准的泛化返回 409（核对过）。
+- **基准**：`pour_half@v1` 改成弃用（布局只在 5090-4，已被 v2 取代）。`pour_beans@v1/v2` 的布局不在共享库，在 `5090-2:/data/robodojo-runs/sz-cupmug-eval-20261022/` 里，条目备注原本就写了，没动共享库。
+- **数据集**：线上模型版本登记的训练数据大多是单份采集数据，而线上只有 4 份的 `beans@v1` 和 10 份的 `blocks@v1`（都是草稿），补了两个草稿：`sz_cup_or_mug_beans@v1`（`g1d_shenzhen_pour_beans_cup_or_mug_500`）、`office_random_hand_beans@v1`（`g1d_office_pour_beans_random_hand_yaw_100`）。
+- **代码**：
+  - 提交评测的数据集下拉加「平台外的数据（真机、OSS 上的数据等）」，选了要写明在哪、什么格式，存为 `reg.train_external`；服务器要求新评测（脚本专家除外）有 `train_dataset` 或非空的 `train_external`，两个都给 400。Prompt、评测抽屉、列表按平台外数据显示。给真机数据（`wanvlmmask-pourbeans-eps380`）或 OSS 数据（`ewam-2krobot15w-pourbeans520v3`）训练的模型用。
+  - 自动选数据集：版本登记的 `train_data` 里有数据集编号就选它，否则选含这份采集数据、份数最少的数据集，都没有就选「平台外的数据」并把登记的文字预填进去；换版本时重新选（原来只在换模型时选）。
+  - `scripts/datagen/SKILL.md` 评测申请一条补了这两点。
+- **验证**：`bash scripts/check.sh origin/main` 198 passed、5 skipped（`test_http` 加了平台外数据的空串 / 和数据集同时给 400、正常写进 `request.json`）；页面脚本 `node --check`；本机临时平台浏览器里：版本登记真机数据时自动选「平台外的数据」并预填，提交后 Prompt 训练数据写「平台外的数据：…」；版本登记 `g1d_shenzhen_pour_beans_cup_or_mug_500` 时选了 1 份的数据集而不是 4 份的 `beans@v1`，来回换版本会重新选。
+
 ### 模型评测：选数据集和测试基准，泛化随基准，测试 Prompt 自己运行（2026-11-02 晚，`chongzheng/platform-eval-benchmark-prompt`）
 
 - **用户要求**：「评测 · 模型评测」不够方便。训练数据从数据集里选；接口和环境不用再填（数据集定了）；不能按单一任务评测，只能选测试基准；基准自带泛化说明，创建基准时就定，评测时不另选；取消分派，生成测试 Prompt 让提交人自己运行，并要确保他的电脑能连上 `5090-2` 和 `dsw-share1`（传模型数据、操作仿真）。
@@ -85,7 +103,7 @@
 - **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）198 passed、5 skipped；`test_http`、`test_benchmarks`、`test_models` 加了：没有基准 / 没有数据集 / 数据集不存在 400，`request.json` 带泛化和数据集快照，改数据集组成后快照不变，基准泛化的各种非法值、草稿可改、启用后 409、老版本补写一次。本机临时平台（新库 + 仓库现有 23 个评测）浏览器里走了：提交向导两步（数据集按版本自动选上，基准卡片显示条目和泛化，没选基准时报错），提交后抽屉里的 Prompt 内容（上面第 0 步、OSS 路径换算、4 份采集数据、泛化 5 行）；老基准补写泛化后只读、再改 409；新建基准选 G2 五个维度都变 L2、没写说明时报错、写了后保存为草稿。测试中写进 worktree 的 `real2sim/evals/openwam-sz-v1-20261102/` 已删。
 - **上线**（用户 11-02 21:53 同意）：PR #123 合并 `319da6e`（CI 通过）；`r2s deploy 319da6e`（上一个 `120853b`），`split.sh gateway 319da6e`（上一个 `120853b`）。核对：`r2s-platform`、隧道 active，后端 current 指向 `319da6e`；公网首页 200 且含新代码，未登录 `/api/me` 401。回滚 `ssh 5090-2 r2s rollback`、`split.sh rollback gateway`。
 - **没做 / 下一步**：
-  - 线上已有的基准（`pour_beans`、`blocks`、`pour_half`、`block_pattern`、`block_sort` 等）都没有泛化，要由仿真平台管理员在基准详情里各补写一次；没补写时 Prompt 写「这个基准版本没写泛化说明，按布局原样跑」。
+  - 线上基准的泛化已补写（见上一节）。
   - 提交人的电脑要有 `5090-2` 和 `dsw-share1` 的 SSH 配置（Prompt 里只写名字，地址、端口、密钥向管理员要）；`dsw-share1` 不在 `AGENTS.md` 的服务器清单里。
 
 ### 长期资产库（dsw-1）、提交审核、5090-2 同步、操作记录（2026-11-02 晚，`chongzheng/platform-asset-store-dsw`）

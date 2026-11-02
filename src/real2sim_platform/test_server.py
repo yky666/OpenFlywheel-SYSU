@@ -535,12 +535,18 @@ def test_http():
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # and a training dataset
         reg["train_dataset"] = "nope@v1"
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400
+        for bad in ({"train_external": " "}, {"train_external": "oss://b/real", "train_dataset": "blocks@v1"}):
+            assert request("PUT", ev, json.dumps({"registered": True, "reg": {**reg, **bad}}))[0] == 400
         reg["train_dataset"] = "blocks@v1"
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # not registered yet
         request("PUT", "/api/items?kind=model&id=openwam", json.dumps({"name": "OpenWAM step1000"}))
         version = {"id": "openwam", "code": "repo@abc", "weights": "oss://b-1/ckpt/step1000"}
         assert request("POST", "/api/model-version", json.dumps(version))[0] == 200
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg, "submitter": "forged"}))[0] == 200
+        external = {k: v for k, v in reg.items() if k != "train_dataset"} | {"train_external": "真机 380 条"}
+        assert request("PUT", ev.replace("1000", "real"), json.dumps({"registered": True, "reg": external}))[0] == 200
+        written = json.loads((tmp / "evals/openwam-real-20261021/request.json").read_text(encoding="utf-8"))
+        assert written["train_external"] == external["train_external"] and "train_dataset_parts" not in written
         written = json.loads((tmp / "evals/openwam-1000-20261021/request.json").read_text(encoding="utf-8"))
         assert written.pop(
             "updated_at"
