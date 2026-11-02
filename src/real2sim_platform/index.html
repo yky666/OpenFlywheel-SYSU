@@ -58,6 +58,7 @@ h1, h2, h3 { letter-spacing: -.02em; }
 /* layout */
 .app { display: flex; flex-direction: column; min-height: 100vh; --top: calc(var(--gbar) + var(--sub) + var(--pages)); }
 .app.has-pages { --pages: 44px; }
+.app.no-sub { --sub: 0px; }
 /* product bar (BanzhiFlywheel · 仿真平台 / 数据平台) over the simulation platform's own navigation */
 .gbar { position: sticky; top: 0; z-index: 6; display: flex; align-items: stretch; gap: 32px; height: var(--gbar); padding: 0 max(40px, calc((100% - 1440px) / 2)); background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { display: flex; flex: none; align-items: center; color: var(--text); }
@@ -104,7 +105,7 @@ nav::-webkit-scrollbar { display: none; }
 /* the open part's pages, under the parts */
 .pages { position: sticky; top: calc(var(--gbar) + var(--sub)); z-index: 4; display: none; flex: none; align-items: stretch; margin: 0; gap: 4px; height: var(--pages); padding: 0 max(40px, calc((100% - 1440px) / 2)); overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .pages::-webkit-scrollbar { display: none; }
-.app.has-pages:not(.no-sub) .pages { display: flex; }
+.app.has-pages .pages { display: flex; }
 .pages .nav-item { min-height: 0; margin-bottom: -1px; padding: 0 10px; border-bottom: 2px solid transparent; border-radius: 0; font-size: 13px; }
 .pages .nav-item[aria-current="page"] { border-bottom-color: var(--text); background: none; }
 .nav-item .badge { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 11px/18px var(--mono); text-align: center; }
@@ -387,7 +388,7 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .ds-meta { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 /* datasets: facet sidebar + results */
 .ds-layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); align-items: start; gap: 32px; }
-.ds-side { position: sticky; top: calc(var(--gbar) + 16px); max-height: calc(100vh - var(--gbar) - 32px); margin: -4px 0 0 -8px; padding: 0 8px 24px; overflow-y: auto; }
+.ds-side { position: sticky; top: calc(var(--top) + 16px); max-height: calc(100vh - var(--top) - 32px); margin: -4px 0 0 -8px; padding: 0 8px 24px; overflow-y: auto; }
 .fgroup { padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
 .fgroup + .fgroup { margin-top: 8px; }
 .fgroup > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; font-weight: 650; list-style: none; cursor: pointer; }
@@ -1213,12 +1214,15 @@ function gallery(key, paths = [], limit = 24) {
 // the simulation platform's three parts, each with its pages; a part opens on the page last open in it
 const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes']],
   ['data', '数据', ['tasks', 'collections', 'qa']], ['eval', '评测', ['evals', 'benchmarks']]];
+// the data platform's pages, shown in the pages row; only the dataset catalogue is built so far (DATA_TODO)
+const DATA_PAGES = [['data-dash', '看板'], ['datasets', '数据集'], ['data-qa', '质检'], ['data-query', '查询']];
 function renderNav() {
   // the data platform and accounts sit above the simulation platform: they leave its sub-navigation out
-  const ds = UI.tab === 'datasets', top = ds || UI.tab === 'users';
+  const ds = DATA_PAGES.some(([tab]) => tab === UI.tab), top = ds || UI.tab === 'users';
+  if (ds) UI.navLast.dataPlatform = UI.tab;
   $('.app').classList.toggle('no-sub', top);
   document.title = `BanzhiFlywheel · ${ds ? '数据平台' : top ? '成员管理' : '仿真平台'}`;
-  $('#products').innerHTML = [['overview', '仿真平台', !top], ['datasets', '数据平台', ds]].map(([tab, label, on]) =>
+  $('#products').innerHTML = [['overview', '仿真平台', !top], [UI.navLast.dataPlatform || 'datasets', '数据平台', ds]].map(([tab, label, on]) =>
     `<a class="product" href="#${tab}" ${on ? 'aria-current="page"' : ''}>${label}</a>`).join('');
   const pending = live(S.episode).filter((e) => !e.qa || e.qa === 'pending').length;
   const review = (n) => (ME?.sim_admin ? n : 0);
@@ -1247,10 +1251,11 @@ function renderNav() {
     return `<a class="nav-item nav-group" href="#${UI.navLast[key] || tabs[0]}" ${on ? `aria-current="${tabs.length > 1 ? 'true' : 'page'}"` : ''}><span>${label}</span>${badge(waiting, '项待处理')}</a>`;
   }).join('');
   const pages = group && group[2].length > 1;
-  $('.app').classList.toggle('has-pages', Boolean(pages && !top));
+  $('.app').classList.toggle('has-pages', Boolean(pages && !top) || ds);
   $('#nav').innerHTML = parts;
-  $('#pages').innerHTML = pages ? group[2].map(sub).join('') : '';
-  $('#pages').setAttribute('aria-label', pages ? `${group[1]}的页面` : '板块页面');
+  $('#pages').innerHTML = ds ? DATA_PAGES.map(([tab, label]) => `<a class="nav-item" href="#${tab}" ${UI.tab === tab ? 'aria-current="page"' : ''}><span>${label}</span>${
+    DATA_TODO[tab] ? '<span class="count">待实现</span>' : ''}</a>`).join('') : pages ? group[2].map(sub).join('') : '';
+  $('#pages').setAttribute('aria-label', ds ? '数据平台的页面' : pages ? `${group[1]}的页面` : '板块页面');
   $('#sync-btn').innerHTML = UI.syncing ? `${ic('refresh', 'spin')}同步中…` : `${ic('refresh')}同步项目数据`;
   $('#sync-btn').disabled = UI.syncing;
   $('#sync-btn').hidden = Boolean(ME?.guest);
@@ -1680,6 +1685,16 @@ function dsTable(rows) {
       <td class="small ds-wide">${esc([...dsLabels(d, 'form'), ...dsLabels(d, 'robot')].join(' · ') || '—')}</td>
       <td class="small nowrap ds-wide">${esc(dsLabels(d, 'license').join(' / '))}</td><td class="small nowrap">${esc(dsLabels(d, 'local').join(''))}</td></tr>`).join('')}</tbody></table></div>
     <p class="hint">Episode、时长列里灰色斜体「官方」是发布方声明的数字，本地未核实，不计入合计；没有前缀的是本地统计。</p>`;
+}
+// data platform pages not built yet: [title, icon, what the page is for]
+const DATA_TODO = {
+  'data-dash': ['看板', 'grid', '数据平台的统计总览：各数据集的 Episode、时长、体量，按来源、本体、场景、技能的分布，以及采集和质检进度。'],
+  'data-qa': ['质检', 'clipboard', '按数据集抽检回合、记录问题、统计通过率。仿真采集的回合目前在仿真平台「数据」板块的「数据质检」里审。'],
+  'data-query': ['查询', 'search', '按任务、本体、场景、技能、指令等条件检索回合，查看样例，导出清单。'],
+};
+function viewDataTodo(tab) {
+  const [title, icon, text] = DATA_TODO[tab];
+  return `<div class="page">${pageHead(title, text)}<div class="card">${empty(icon, '待实现', '这一页还在规划，现在可以先在「数据集」页查看各数据集')}</div></div>`;
 }
 function viewDatasets() {
   const f = UI.ds, by = {rec: () => 0, episodes: (x, y) => (y.episodes || 0) - (x.episodes || 0), size: (x, y) => y.tb - x.tb, name: (x, y) => x.name.localeCompare(y.name)}[f.sort];
@@ -4643,7 +4658,7 @@ function dsStatusBody() {
       <td class="num">${fmtCount(r.episodes || 0)}</td><td class="num">${fmtHours(r.hours || 0)}</td><td class="num">${(r.errors || 0) + (r.failed_units || 0)}</td><td class="small muted nowrap">${fmtTime(r.updated)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 function downNotice() {
-  const product = UI.tab === 'datasets' ? 'data' : UI.tab === 'users' ? '' : 'sim';
+  const product = DATA_PAGES.some(([tab]) => tab === UI.tab) ? 'data' : UI.tab === 'users' ? '' : 'sim';
   if (!product || !DOWN[product]) return '';
   const [label, other] = product === 'sim' ? ['仿真平台后端（5090-2）', '数据平台'] : ['数据平台后端（dsw-1）', '仿真平台'];
   return `<div class="callout" style="margin:16px 24px 0" title="${esc(DOWN[product])}">${ic('alert')}<div style="flex:1">${label}暂时连不上，这里的内容可能是空的或旧的；「${other}」不受影响。</div>
@@ -5375,7 +5390,8 @@ function onClick(ev) {
 }
 
 // ---------- render ----------
-const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets};
+const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets,
+  ...Object.fromEntries(Object.keys(DATA_TODO).map((tab) => [tab, () => viewDataTodo(tab)]))};
 function render() {
   EP_BY_TASK = group(live(S.episode), (e) => e.auto.task);
   renderNav();
