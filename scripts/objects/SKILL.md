@@ -16,7 +16,7 @@ description: 按 Real2Sim 数采平台的物体登记（real2sim/objects/<id>/sp
 | 生成结果 | `Assets/Object/Real2Sim/<id>/`（Real2Sim 物体库；官方物体在 `Object/RoboDojo/`，不是孪生的积木在 `Object/Blocks/`，编号各库共用不重复）（`object.usdz`、`metadata.json`、`description.json`） | 不入库 | 只由脚本写，不手改；不要往 `Assets/` 放要入库的文件 |
 | 渲染预览和检查结果 | `real2sim/objects/<id>/preview/sim.png`、`check.json` | 不入库 | `check_object.py --image-dir` 生成，用 `r2s publish` 发布到平台：平台据此显示渲染图，并在资产装进共享库之前就推进「建模」「尺寸核对」「物理检验」 |
 | 验证 | `5090-2` 的隔离目录 `/data/robodojo-runs/<名称>-<时间>/` | 不入库 | 生成到隔离目录的覆盖目录里再检查 |
-| 共享资产库 | `5090-2:/data/robodojo-assets/Assets`（`dsw-1` 长期资产库的只读镜像） | 不入库 | 只有用户同意后，按 README「改服务器共享资产库」提交、审核 |
+| 共享资产库 | `5090-2:/data/robodojo-assets/Assets`（从 `dsw-1` 长期资产库同步） | 不入库 | 只有用户同意后，按 README「改服务器共享资产库」提交、审核 |
 | 登记表 | `real2sim/ASSETS.md`、README「快速开始」第 4 步、`HANDOFF.md` | 入库 | 更新 |
 
 不在这一步改：任务配置和布局（`task/RoboDojo/`、`scripts/g1d/build_asset.py` 的 `G1D_TASKS`），除非用户要求；子模块 `XPolicyLab/`、`third_party/`。
@@ -200,7 +200,7 @@ CUDA_VISIBLE_DEVICES=<卡> PYTHONPATH=. python scripts/objects/check_object.py o
 
 ### 10. 共享资产库（必须先得到用户同意）
 
-- 按 README「改服务器共享资产库」：隔离目录验证 → 用读写 API key `asset_client.py submit` 提交**验证过的产物**（目标 id 的目录，`--note` 写清是什么、怎么检查的）→ 仿真平台管理员在「资产 · 资产入库」审核通过 → 在 `HANDOFF.md` 记下提交编号和版本。镜像上线前（看 `HANDOFF.md`）仍是旧的五步：征得同意、备份、拷贝并 `diff -r` 确认。
+- 按 README「改服务器共享资产库」：隔离目录验证 → 用读写 API key `asset_client.py submit` 提交**验证过的产物**（目标 id 的目录，`--note` 写清是什么、怎么检查的）→ 仿真平台管理员在「资产 · 资产入库」审核通过 → `ssh 5090-2 r2s sync-assets` → 在 `HANDOFF.md` 记下提交编号和版本。资产库上线前（看 `HANDOFF.md`）仍是旧的五步：征得同意、备份、拷贝并 `diff -r` 确认。
 - 只拷目标 id 的目录。一个脚本会生成整族物体，同族的其他编号不要顺手覆盖。
 - 新 id 不会覆盖已有目录；重建已有物体时先备份原目录。
 - 装好之后：`ASSETS.md`「共享库」一栏改成「已装」；平台直接只读共享库，在 `5090-2` 上跑 `r2s scan`（或在页面点「同步项目数据」）就能看到。平台会按 `measurements_mm` 自动核对尺寸，物体页的「尺寸 / 质量核对」应当变成通过。

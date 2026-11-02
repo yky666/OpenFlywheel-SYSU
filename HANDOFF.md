@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-asset-store-dsw`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库改成它的只读镜像，平台只显示镜像里已入库的资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**代码好了，没部署，共享库没动。**
+本会话分支：`chongzheng/platform-asset-store-dsw`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**代码好了，没部署，共享库没动。**
 同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第二节）。
 同日另一会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第四节）。
 同日另一会话分支：`chongzheng/platform-model-charts`（worktree `../RoboDojo-model-registry`，基于 `origin/main@9c4bf42`）：线上已有的 19 条模型评测整理成 7 个模型、各自的版本；模型详情加各版本成功率折线图，测试基准详情加各模型对比折线图（「最近任务」第一节）。
@@ -64,25 +64,25 @@
   - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
 - **服务器**：只用 `5090-2`（8×5090）。
-  - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。计划改成 `dsw-1` 长期资产库的只读镜像（`ASSET_STORE.md`），**还没上线**，现在仍是可写目录。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
+  - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。计划从 `dsw-1` 长期资产库同步（`ASSET_STORE.md`，`r2s sync-assets`），**还没上线**。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
   - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
 
-### 长期资产库（dsw-1）、提交审核、5090-2 只读镜像、操作记录（2026-11-02 晚，`chongzheng/platform-asset-store-dsw`）
+### 长期资产库（dsw-1）、提交审核、5090-2 同步、操作记录（2026-11-02 晚，`chongzheng/platform-asset-store-dsw`）
 
-- **用户要求**：`5090-2` 是开发仿真机器、经常变动，容易弄坏物体资产；长期存储放 DSW 的 NAS / OSS，新物体必须提交到那边的资产库才在网页上显示，提交要用 API key。另外记录每一次网页操作和 key 操作。用户选定：NAS 放正本、每次入库备份 OSS；范围是整个 `Assets/`（加 `sources/`，绝对软链接指向它）；提交后待审核，仿真平台管理员在网页通过才入库；`5090-2` 改成只读镜像；记录全部网页修改和每个 key 请求（含只读），系统管理员可查、可导出 CSV。
+- **用户要求**：`5090-2` 是开发仿真机器、经常变动，容易弄坏物体资产；长期存储放 DSW 的 NAS / OSS，新物体必须提交到那边的资产库才在网页上显示，提交要用 API key。另外记录每一次网页操作和 key 操作。用户选定：NAS 放正本、每次入库备份 OSS；范围是整个 `Assets/`（加 `sources/`，绝对软链接指向它）；提交后待审核，仿真平台管理员在网页通过才入库；`5090-2` 起初选只读镜像，看完方案后改成不做只读挂载、保持可写，用一个同步命令；记录全部网页修改和每个 key 请求（含只读），系统管理员可查、可导出 CSV。
 - **做了什么**（设计见 `src/real2sim_platform/ASSET_STORE.md`，操作记录见 `SPLIT.md`「操作记录」）：
   - `asset_store.py`：按 SHA-256 存文件、每个版本一份完整清单、版本日志；提交（tar 流、路径清洗、软链接原样、错误 / 警告检查）、审核（通过时重查）、命令行导入 / 删除 / 备份到 OSS。由 `data_service.py`（`--assets-root`、`--assets-archive`）提供 `/api/assets/*`，网关转发到 `dsw-1`。命令行和服务同时发布时，版本文件用 `os.link` 排他落盘，后到的报错。
-  - `asset_client.py`：`submit`（读写 key）、`sync`（增量、校验哈希、多余文件挪 `.r2s_trash/`、成功后写 `Assets/.r2s_release.json`）、`status`。
-  - `server.py`：有镜像文件时只显示其中的物体（`metadata.json` 哈希要对上）和布局，其余标「未入库」；`/api/info` 带镜像版本。没有镜像文件时行为不变。
+  - `asset_client.py`：`submit`（读写 key）、`sync`（按大小和修改时间增量、`--verify` 全部重算、下载校验哈希；被替换的本地文件挪 `.r2s_trash/`，资产库没有的文件默认不动、`--prune` 才挪；成功后写 `Assets/.r2s_release.json`）、`status`。`5090-2` 上包成 `r2s sync-assets`（`ops.sh`，读 `platform.env` 的 `R2S_ASSET_URL` 和 `/data/r2s-platform/asset-sync.key`，同步完重新扫描）。
+  - `server.py`：有 `.r2s_release.json` 时只显示其中的物体（`metadata.json` 哈希要对上）和布局，其余标「未入库」；`/api/info` 带同步到的版本。没有这个文件时行为不变。
   - 网关：`state/audit.sqlite3` 记录（密码类字段打码，365 天），`GET /api/audit` 只给系统管理员、key 不能查。
-  - 页面：「资产」下新增「资产入库」（资产库和镜像状态、待审核、怎么提交、已处理、版本记录）；「成员管理」底部「操作记录」（筛选、加载更多、导出 CSV）。
-  - `split.sh install-data` 生成的 `run.sh` 带资产库参数；README、`scripts/objects/SKILL.md`、`AGENTS.md`、`CLAUDE.md` 的共享库流程改成提交审核，镜像上线前仍按旧五步。
-- **验证**：`bash scripts/check.sh`；`test_asset_store.py`（资产库提交 / 审核 / 删除 / 并发发布 / 备份；网关 + 数据后端端到端：权限、key 提交带软链接、网页审核、镜像同步和 `--verify`、操作记录和 CSV；平台只显示已入库）。本机起网关 + 数据后端 + 仿真后端，浏览器里用 key 提交、展开详情、通过发布 v1、看操作记录（6 条：两次登录、建 key、key 提交、无效 key 401、审核通过，密码打码）、导出 CSV，再 `sync` 本机镜像到 v1、`/api/info` 读到镜像版本。没上服务器。
-- **没做 / 下一步（都要先征得用户同意，会改共享库）**：按 `ASSET_STORE.md`「部署」五步上线：合并后 `split.sh gateway`、`split.sh install-data` + `split.sh data`、`r2s deploy`；`dsw-1` 直连 `5090-2` 导入现有共享库（约 113 GB，经本机中转只有 1 MB/s，先确认 `dsw-1` 能直接 ssh 到 `5090-2`）；`5090-2` 原地挪到 `store/` + 只读 bind mount（要停平台和评测；`/data` 只剩约 58 GB，不能拷）；建只读 key 和每 5 分钟同步的定时器（还没写进 `ops.sh`）。OSS 备份目录暂定 `/mnt/data/r2s-assets`，上线时确认。
-- **风险**：`5090-2` 是容器的话 bind mount 可能没权限，退路是软链接 + 去掉写权限（隔离弱一些）；大批量提交经阿里云出口很慢，只适合单个物体。
+  - 页面：「资产」下新增「资产入库」（资产库和 `5090-2` 同步状态、待审核、怎么提交、已处理、版本记录）；「成员管理」底部「操作记录」（筛选、加载更多、导出 CSV）。
+  - `split.sh install-data` 生成的 `run.sh` 带资产库参数；README、`scripts/objects/SKILL.md`、`AGENTS.md`、`CLAUDE.md` 的共享库流程改成提交、审核、`r2s sync-assets`，资产库上线前仍按旧五步。
+- **验证**：`bash scripts/check.sh`；`test_asset_store.py`（资产库提交 / 审核 / 删除 / 并发发布 / 备份；网关 + 数据后端端到端：权限、key 提交带软链接、网页审核、同步（默认不动多余文件、`--prune`、被改坏的文件换回且原件进 trash、`--verify`）、操作记录和 CSV；平台只显示已入库）。本机起网关 + 数据后端 + 仿真后端，浏览器里用 key 提交、展开详情、通过发布 v1、看操作记录（6 条：两次登录、建 key、key 提交、无效 key 401、审核通过，密码打码）、导出 CSV，再 `sync` 本机副本到 v1、`/api/info` 读到版本（这一步是改成可写同步之前做的，之后只跑了单元测试）。`ops.sh sync-assets` 只过了 `bash -n`。没上服务器。
+- **没做 / 下一步（都要先征得用户同意，会改共享库）**：按 `ASSET_STORE.md`「部署」上线：合并后 `split.sh gateway`、`split.sh install-data` + `split.sh data`、`r2s deploy`；`dsw-1` 直连 `5090-2` 导入现有共享库（约 113 GB，经本机中转只有 1 MB/s，先确认 `dsw-1` 能直接 ssh 到 `5090-2`）；`5090-2` 建只读 key 放 `/data/r2s-platform/asset-sync.key`、`platform.env` 加 `R2S_ASSET_URL`，`r2s sync-assets --dry-run` 再正式同步（不用停平台，不挪目录）。没有定时同步，审核通过后要有人跑一次。OSS 备份目录暂定 `/mnt/data/r2s-assets`，上线时确认。
+- **风险**：`5090-2` 共享库仍可写，直接改动不会显示在平台上（`metadata.json` 哈希对不上即「未入库」），但运行时照样读到，评测可能用到被改过的资产，直到下次同步换回；大批量提交经阿里云出口很慢，只适合单个物体。
 
 ### 测试基准列表每个基准一行（2026-11-02 晚，`chongzheng/platform-bench-group`）
 

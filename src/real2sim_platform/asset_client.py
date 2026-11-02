@@ -2,10 +2,11 @@
 
     submit   pack paths of a local library copy into a tar and upload it as a submission (a write API key);
              it shows on the platform once a simulation-platform admin approves it
-    sync     make a mirror (5090-2's shared library) equal to the newest release: missing or changed files are
-             downloaded and checked against their sha256, links set, and files the release does not have are moved
-             to <root>/.r2s_trash/<time>/, never deleted; writes <root>/Assets/.r2s_release.json, which the simulation
-             backend reads to show only published objects
+    sync     bring a copy (5090-2's shared library) to the newest release: missing or changed files are downloaded
+             and checked against their sha256, links set; what they replace, and with --prune the files the release
+             does not have, are moved to <root>/.r2s_trash/<time>/, never deleted. Writes
+             <root>/Assets/.r2s_release.json, which the simulation backend reads to show only published objects.
+             Changed files are found by size and modification time; --verify rehashes every file
     status   the library's newest release, and the mirror's
 
 The gateway address and the key come from R2S_URL and R2S_API_KEY (or --url, --key-file). Stdlib only.
@@ -13,8 +14,8 @@ The gateway address and the key come from R2S_URL and R2S_API_KEY (or --url, --k
 Usage:
     python3 asset_client.py submit --root /path/to/run/assets_root Assets/Object/Real2Sim/Rigid/cup/00003 \
         --note "plastic cup, measured 2026-11-02"
-    python3 asset_client.py sync --root /data/robodojo-assets/store [--verify] [--dry-run]
-    python3 asset_client.py status --root /data/robodojo-assets/store
+    python3 asset_client.py sync --root /data/robodojo-assets [--verify] [--dry-run] [--prune]  # r2s sync-assets
+    python3 asset_client.py status --root /data/robodojo-assets
 """
 
 import argparse
@@ -141,7 +142,7 @@ def walk(root):
             dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
 
 
-def sync(api, root, verify=False, dry_run=False):
+def sync(api, root, verify=False, dry_run=False, prune=False):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     lock = open(root / ".r2s_sync.lock", "w")
@@ -150,10 +151,6 @@ def sync(api, root, verify=False, dry_run=False):
     except BlockingIOError:
         sys.exit("another sync is running on this mirror")
     status = api.request("GET", "/api/assets/status")
-    have = load_json(root / MARKER) or {}
-    if have.get("release") == status["release"] and not verify:
-        print(f"mirror at release {status['release']}, up to date")
-        return 0
     manifest = api.request("GET", f"/api/assets/release?n={status['release']}")
     files, links = manifest["files"], manifest["links"]
     cache = load_json(root / HASHES) or {}
@@ -183,17 +180,21 @@ def sync(api, root, verify=False, dry_run=False):
         if not (os.path.islink(full) and os.readlink(full) == target):
             relink.append(path)
     wanted = files.keys() | links.keys()
-    extra = [p for p in walk(root) if p not in wanted]
+    extra = [p for p in walk(root) if p not in wanted] if prune or dry_run else []
     print(
         f"release {status['release']}: {len(files)} files, {len(links)} links; hashed {checked}; "
-        f"{len(fetch)} to download, {len(relink)} links to set, {len(extra)} not in the release"
+        f"{len(fetch)} to download, {len(relink)} links to set"
+        + (f", {len(extra)} not in the release" if prune or dry_run else "")
     )
     if dry_run:
-        for label, paths in (("download", fetch), ("link", relink), ("move to trash", extra)):
+        for label, paths in (("download", fetch), ("link", relink), ("not in the release", extra)):
             for p in paths[:50]:
                 print(f"  {label}: {p}")
         return 0
-    trash = root / ".r2s_trash" / time.strftime("%Y%m%d-%H%M%S")
+    if not prune:
+        extra = []
+    now = time.time_ns()
+    trash = root / ".r2s_trash" / f"{time.strftime('%Y%m%d-%H%M%S', time.localtime(now // 10**9))}-{now % 10**9:09d}"
 
     def set_aside(path):
         full = root / path
@@ -216,8 +217,7 @@ def sync(api, root, verify=False, dry_run=False):
             print(f"  failed: {path}: {exc}", file=sys.stderr)
             failed += 1
             continue
-        if os.path.lexists(full) and (os.path.islink(full) or not os.path.isfile(full)):
-            set_aside(path)
+        set_aside(path)  # someone's change to a published file is kept in the trash, not overwritten
         os.chmod(part, 0o644)
         os.replace(part, full)
         st = os.stat(full)
@@ -241,8 +241,8 @@ def sync(api, root, verify=False, dry_run=False):
         "links": links,
     }
     write_json(root / MARKER, marker)
-    if extra:
-        print(f"moved {len(extra)} path(s) not in the release to {trash}")
+    if trash.exists():
+        print(f"set aside what was replaced or not in the release in {trash}")
     print(f"mirror at release {status['release']}")
     return 0
 
@@ -269,6 +269,7 @@ def main():
     parser.add_argument("--note", default="", help="submit: what this is and how it was checked")
     parser.add_argument("--verify", action="store_true", help="sync: rehash every file, not only changed ones")
     parser.add_argument("--dry-run", action="store_true", help="sync: only report what would change")
+    parser.add_argument("--prune", action="store_true", help="sync: also set aside files the release does not have")
     parser.add_argument("--url", default=os.environ.get("R2S_URL"), help="the gateway, default $R2S_URL")
     parser.add_argument("--key-file", type=Path, help="file with the API key, default $R2S_API_KEY")
     args = parser.parse_args()
@@ -281,7 +282,7 @@ def main():
             parser.error("submit needs paths and --note")
         submit(api, args.root, args.paths, args.note.strip())
     elif args.command == "sync":
-        sys.exit(sync(api, args.root, args.verify, args.dry_run))
+        sys.exit(sync(api, args.root, args.verify, args.dry_run, args.prune))
     else:
         status = api.request("GET", "/api/assets/status")
         have = load_json(args.root / MARKER) or {}

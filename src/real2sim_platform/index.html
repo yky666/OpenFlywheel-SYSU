@@ -1022,7 +1022,7 @@ const OBJ_STAGES = [
     return done === PHYS.length ? ok('5 项通过') : todo(`${done}/${PHYS.length} 项完成`);
   }],
   ['library', '入资产库', (d) => (d.auto.in_library ? ok('资产库中已有') : todo(d.auto.built || d.auto.unpublished
-    ? '用读写 key 提交（asset_client.py submit），在「资产入库」审核通过、5090-2 镜像同步后显示' : '建好之后'))],
+    ? '用读写 key 提交（asset_client.py submit），在「资产入库」审核通过、5090-2 同步后显示' : '建好之后'))],
 ];
 
 const DIMS = {custom: 'G1-D 自建', generalization: '泛化', memory: '记忆', precision: '精细', 'long-horizon': '长程', open: '开放'};
@@ -1402,14 +1402,14 @@ function subRow(s) {
     <input id="as-note" placeholder="审核意见（驳回必填）" style="flex:1 1 280px;max-width:420px">
     <button class="btn btn-primary" type="button" onclick="reviewSubmission('${esc(s.id)}', 'approve')">${ic('check')}通过，发布为 v${(AS.status?.release || 0) + 1}</button>
     <button class="btn" type="button" onclick="reviewSubmission('${esc(s.id)}', 'reject')">${ic('x')}驳回</button></div>
-    <p class="hint">通过后 5090-2 的镜像下次同步才会拿到；替换会覆盖资产库里的同名文件（旧版本保留，可回滚）。</p>` : '';
+    <p class="hint">通过后 5090-2 下次同步（r2s sync-assets）才会拿到；替换会覆盖资产库里的同名文件（旧版本保留，可回滚）。</p>` : '';
   return `${head}<tr><td colspan="8" style="background:var(--surface-2, transparent)">
     <p class="small muted" style="margin:0 0 8px">提交人 ${esc(s.name)}（${esc(s.by)}，key ${esc(s.key || '—')}） · 基于 v${s.base_release} 检查</p>
     ${s.warnings.length ? `<div class="callout">${ic('alert')}<div>${s.warnings.map(esc).join('<br>')}</div></div>` : ''}
     ${list('新增', s.added, c.added)}${list('替换', s.replaced, c.replaced)}${pics}${review}${act}</td></tr>`;
 }
 function viewAssetStore() {
-  const head = pageHead('资产入库', '长期资产库在 dsw-1 的 NAS 上（每次入库另备份到 OSS）。新资产只能用读写 API key 提交，仿真平台管理员在这里审核通过后才算入库；5090-2 的共享资产库是它的只读镜像，平台只显示镜像里已入库的物体和布局。');
+  const head = pageHead('资产入库', '长期资产库在 dsw-1 的 NAS 上（每次入库另备份到 OSS）。新资产只能用读写 API key 提交，仿真平台管理员在这里审核通过后才算入库；5090-2 的共享资产库从这里同步（r2s sync-assets），平台只显示同步过来的已入库物体和布局。');
   if (!AS) return `<div class="page">${head}<div class="card">${empty('database', '读取中…', '')}</div></div>`;
   if (AS.error) return `<div class="page">${head}<div class="callout bad">${ic('alert')}<div>读不到资产库：${esc(AS.error)}</div></div></div>`;
   const s = AS.status, mirror = INFO.asset_release, pending = AS.subs.filter((x) => x.state === 'pending'), done = AS.subs.filter((x) => x.state !== 'pending');
@@ -1422,10 +1422,10 @@ function viewAssetStore() {
       <section class="card"><div class="card-h"><h2>资产库（dsw-1）</h2></div><div class="card-b">
         <p style="margin:0 0 6px"><b class="num" style="font-size:22px">v${s.release}</b> <span class="small muted">${s.at ? `${fmtTime(s.at)} · ${esc(s.by || '')}` : '还没有版本'}</span></p>
         <p class="small muted" style="margin:0">${s.files} 个文件、${s.links} 个软链接 · ${fmtBytes(s.bytes)} · OSS 备份 ${s.archive ? `到 v${s.archive.release}（${fmtTime(s.archive.at)}）` : '还没有'}</p></div></section>
-      <section class="card"><div class="card-h"><h2>5090-2 镜像</h2></div><div class="card-b">
+      <section class="card"><div class="card-h"><h2>5090-2 共享库</h2></div><div class="card-b">
         ${mirror ? `<p style="margin:0 0 6px"><b class="num" style="font-size:22px">v${mirror.release}</b> <span class="small muted">同步于 ${fmtTime(mirror.synced_at)}</span></p>
-          <p class="small ${behind ? '' : 'muted'}" style="margin:0">${behind ? `${st('warn', '落后')} 资产库已到 v${s.release}，在 5090-2 上运行 asset_client.py sync` : '和资产库一致'}</p>`
-          : `<p class="small muted" style="margin:0">这台仿真服务器的资产库还不是镜像（没有 .r2s_release.json），平台照旧显示磁盘上的全部资产。</p>`}</div></section></div>
+          <p class="small ${behind ? '' : 'muted'}" style="margin:0">${behind ? `${st('warn', '落后')} 资产库已到 v${s.release}，在 5090-2 上运行 r2s sync-assets` : '和资产库一致'}</p>`
+          : `<p class="small muted" style="margin:0">这台仿真服务器的资产库还没从资产库同步过（没有 .r2s_release.json），平台照旧显示磁盘上的全部资产。</p>`}</div></section></div>
     <section class="card" style="margin-bottom:18px"><div class="card-h"><h2>待审核 <span class="count">${pending.length}</span></h2></div><div class="card-b">
       ${pending.length ? table(pending) : '<p class="small muted" style="margin:0">没有待审核的提交</p>'}</div></section>
     <section class="card" style="margin-bottom:18px"><div class="card-h"><h2>怎么提交</h2></div><div class="card-b">

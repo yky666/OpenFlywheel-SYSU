@@ -25,6 +25,10 @@
 #                                 real2sim/ or output/; replaced files go to state/backups/; then rescan
 #   ops.sh export WORKTREE [PATH] registrations and reference photos under PATH (default real2sim) into WORKTREE
 #   ops.sh scan                   rescan, as 同步项目数据 in the page
+#   ops.sh sync-assets [--verify|--dry-run|--prune]
+#                                 bring the shared library to the long-term library's newest release (ASSET_STORE.md),
+#                                 then rescan; needs R2S_ASSET_URL (the gateway) in platform.env and a read key in
+#                                 $R2S_DATA/asset-sync.key
 #   ops.sh status
 set -euo pipefail
 
@@ -213,6 +217,17 @@ publish() {
   scan
 }
 
+sync_assets() {
+  local url assets
+  url=$(sed -n 's/^R2S_ASSET_URL=//p' "$R2S_DATA/platform.env")
+  assets=$(sed -n 's/^R2S_ASSETS=//p' "$R2S_DATA/platform.env")
+  [ -n "$url" ] || die "set R2S_ASSET_URL=http://<gateway>:<port> in $R2S_DATA/platform.env"
+  [ -s "$R2S_DATA/asset-sync.key" ] || die "put a read API key in $R2S_DATA/asset-sync.key (600)"
+  python3 "$R2S_HOME/current/src/real2sim_platform/asset_client.py" sync --root "$(dirname "$assets")" --url "$url" \
+    --key-file "$R2S_DATA/asset-sync.key" "$@"
+  case " $* " in *" --dry-run "*) ;; *) scan ;; esac
+}
+
 export_registrations() {
   local wt=${1:?usage: ops.sh export WORKTREE [PATH]} sub=${2:-real2sim}
   case $sub in real2sim|real2sim/?*) ;; *) die "PATH must be under real2sim/" ;; esac
@@ -239,6 +254,7 @@ case $cmd in
   publish) publish "$@" ;;
   export) export_registrations "$@" ;;
   scan) scan ;;
+  sync-assets) sync_assets "$@" ;;
   status) status ;;
   *) sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p;}' "$0"; exit 2 ;;
 esac

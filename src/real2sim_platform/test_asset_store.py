@@ -172,15 +172,24 @@ def test_submit_review_sync_and_audit(tmp_path):
         api = asset_client.Api(f"http://127.0.0.1:{port}", read_token)
         assert asset_client.sync(api, mirror) == 0
         assert (mirror / CUP / "object.usdz").read_bytes() == b"usd"
+        assert (mirror / "Assets" / "Eval_Layout" / "local.json").exists()  # not in the library: left alone ...
+        assert asset_client.sync(api, mirror, prune=True) == 0
         assert not (mirror / "Assets" / "Eval_Layout" / "local.json").exists()
-        assert list((mirror / ".r2s_trash").rglob("local.json"))  # set aside, not deleted
+        assert list((mirror / ".r2s_trash").rglob("local.json"))  # ... or with --prune set aside, not deleted
         marker = json.loads((mirror / asset_client.MARKER).read_text())
         assert marker["release"] == 1 and f"{CUP}/metadata.json" in marker["files"]
-        (mirror / CUP / "object.usdz").write_bytes(b"broken by a run")
-        assert asset_client.sync(api, mirror) == 0  # same release: nothing to do ...
-        assert (mirror / CUP / "object.usdz").read_bytes() == b"broken by a run"
-        assert asset_client.sync(api, mirror, verify=True) == 0  # ... until checked
-        assert (mirror / CUP / "object.usdz").read_bytes() == b"usd"
+        usd = mirror / CUP / "object.usdz"
+        usd.write_bytes(b"broken by a run")
+        assert asset_client.sync(api, mirror) == 0  # same release, but the file changed size
+        assert usd.read_bytes() == b"usd"
+        assert [p.read_bytes() for p in (mirror / ".r2s_trash").rglob("object.usdz")] == [b"broken by a run"]
+        st = usd.stat()
+        usd.write_bytes(b"USD")
+        os.utime(usd, ns=(st.st_atime_ns, st.st_mtime_ns))
+        assert asset_client.sync(api, mirror) == 0  # same size and time: only a rehash sees it
+        assert usd.read_bytes() == b"USD"
+        assert asset_client.sync(api, mirror, verify=True) == 0
+        assert usd.read_bytes() == b"usd"
 
         # a second submission through the client
         local = tmp_path / "run"
