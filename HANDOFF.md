@@ -68,6 +68,13 @@
 
 ## 最近任务
 
+### 物体资产页卡在「加载中」（2026-11-02，`chongzheng/platform-objects-null-gen`）
+
+- **现象**：线上点「物体资产」页面不变，一直「加载中…」。原因：`Garment/microfiber_towel/00001`（11-02 agent 代登记）的 `gen` 是 `null`，`runtimeText(g = {})` 的默认值只管 `undefined`，读 `null.rt_color` 抛异常，整页渲染中断。
+- **修**：`runtimeText` 用 `g?.`，`null` 和缺省一样处理。数据没改。
+- **验证**：`node --check` 页面脚本；线上浏览器（管理员临时会话）修复前直接调 `VIEWS.objects()` 复现报错，修复后物体页 2063 件正常显示。
+- **上线**：[PR #108](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/108)；11-02 19:4x `split.sh gateway a38e1ac`（上一个 `68063e4`，只差这一行）。19:34 PR #109 会话用 `85e8865`（不含修复）重新部署网关，问题复现；于是把修复合进 `main` 再从 `main` 部署网关（见下一行）。仿真后端不用动（`index.html` 只由网关提供）。
+
 ### 已有评测归到模型、成功率折线图（2026-11-02 晚，`chongzheng/platform-model-charts`）
 
 - **用户要求**：线上已有的评测能整理的整理成模型和版本；能看同一个模型不同版本的成功率折线图（比如按时间），同一个测试基准不同模型的对比折线图。
