@@ -99,6 +99,10 @@ nav::-webkit-scrollbar { display: none; }
 .nav-item:hover { color: var(--text); text-decoration: none; }
 .nav-item[aria-current="page"] { background: var(--surface-2); color: var(--text); font-weight: 600; }
 .nav-item .count { color: var(--faint); font: 500 12px var(--mono); }
+.nav-group { font-weight: 600; }
+.nav-group[aria-current="true"] { color: var(--text); }
+.nav-sep { flex: none; width: 1px; height: 20px; margin: 0 10px; background: var(--border-strong); }
+.nav-sub { display: flex; flex: none; gap: 2px; }
 .nav-item .badge { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 600 11px/18px var(--mono); text-align: center; }
 .side-foot { display: flex; flex: none; align-items: center; gap: 12px; }
 .side-foot .btn-primary { min-height: 36px; padding: 0 16px; }
@@ -841,7 +845,7 @@ const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa'
 const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准', collection: '采集轮次'};
 const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: []};
 const UI = {
-  tab: 'overview', drawer: null, ep: null, taskDim: 'custom', taskStatus: 'all', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
+  tab: 'overview', drawer: null, ep: null, navLast: {}, taskDim: 'custom', taskStatus: 'all', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
   osel: new Set(),  // objects ticked on the objects page, for bulk review and owner assignment
   bulk: {owner: '', reject: false, note: ''},
   ds: {pick: {}, ep: [0, 100], q: '', sort: 'rec', view: 'grid', closed: ['robot', 'skill', 'format', 'license', 'platform', 'local']},  // datasets page filters
@@ -1200,6 +1204,9 @@ function gallery(key, paths = [], limit = 24) {
 }
 
 // ---------- navigation ----------
+// the simulation platform's three parts, each with its pages; a part opens on the page last open in it
+const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes']],
+  ['data', '数据', ['tasks', 'collections', 'qa']], ['eval', '评测', ['evals', 'benchmarks']]];
 function renderNav() {
   // datasets and accounts sit above the simulation platform: they leave its sub-navigation out
   const ds = UI.tab === 'datasets', top = ds || UI.tab === 'users';
@@ -1208,23 +1215,33 @@ function renderNav() {
   $('#products').innerHTML = [['overview', '仿真平台', !top], ['datasets', '数据集', ds]].map(([tab, label, on]) =>
     `<a class="product" href="#${tab}" ${on ? 'aria-current="page"' : ''}>${label}</a>`).join('');
   const pending = live(S.episode).filter((e) => !e.qa || e.qa === 'pending').length;
-  const items = [
-    ['overview', '总览', 'grid', ''],
-    ['scenes', '场景重建', 'scan', S.scene.length],
-    ['objects', '物体资产', 'box', live(S.object).filter(isBase).length],
-    ['robots', '本体管理', 'bot', live(S.embodiment).length],
-    ['prototypes', '研究资产', 'layers', live(S.prototype).length],
-    ['tasks', '任务定义', 'list', live(S.task).filter((t) => t.auto.dimension === 'custom').length],
-    ['collections', '数据采集', 'database', live(S.collection).filter((d) => !['done', 'failed', 'cancelled'].includes(roundStatus(d))).length],
-    ['qa', '数据质检', 'clipboard', pending],
-    ['evals', '模型评测', 'compare', live(S.evaluation).filter((d) => !['done', 'failed', 'cancelled'].includes(d.status)).length],
-    ['benchmarks', '测试基准', 'table', S.benchmark.filter((b) => b.status === 'active').length],
-  ];
-  $('#nav').innerHTML = items.map(([tab, label, icon, n]) => `<a class="nav-item" href="#${tab}" ${UI.tab === tab ? 'aria-current="page"' : ''}>${ic(icon, 'ic-lg')}<span>${label}</span>${
-    tab === 'qa' ? (n ? `<span class="badge" title="待审回合">${n}</span>` : '')
-    : tab === 'scenes' && ME?.sim_admin && scenesToReview() ? `<span class="badge" title="${n} 个场景，${scenesToReview()} 个待审核">${scenesToReview()}</span>`
-    : tab === 'objects' && ME?.sim_admin && toReview() ? `<span class="badge" title="${n} 件物体，${toReview()} 件待审核">${toReview()}</span>`
-    : (n !== '' ? `<span class="count">${n}</span>` : '')}</a>`).join('');
+  const review = (n) => (ME?.sim_admin ? n : 0);
+  // [tab, label, icon, count, badge (things waiting for someone), badge title]
+  const items = {
+    overview: ['总览', 'grid', '', 0],
+    scenes: ['场景重建', 'scan', S.scene.length, review(scenesToReview()), '个场景待审核'],
+    objects: ['物体资产', 'box', live(S.object).filter(isBase).length, review(toReview()), '件物体待审核'],
+    robots: ['本体管理', 'bot', live(S.embodiment).length, 0],
+    prototypes: ['研究资产', 'layers', live(S.prototype).length, 0],
+    tasks: ['任务定义', 'list', live(S.task).filter((t) => t.auto.dimension === 'custom').length, 0],
+    collections: ['数据采集', 'database', live(S.collection).filter((d) => !['done', 'failed', 'cancelled'].includes(roundStatus(d))).length, 0],
+    qa: ['数据质检', 'clipboard', '', pending, '个回合待审'],
+    evals: ['模型评测', 'compare', live(S.evaluation).filter((d) => !['done', 'failed', 'cancelled'].includes(d.status)).length, 0],
+    benchmarks: ['测试基准', 'table', S.benchmark.filter((b) => b.status === 'active').length, 0],
+  };
+  const group = NAV_GROUPS.find(([, , tabs]) => tabs.includes(UI.tab));
+  if (group) UI.navLast[group[0]] = UI.tab;
+  const badge = (n, title) => (n ? `<span class="badge" title="${n} ${title}">${n}</span>` : '');
+  const sub = (tab) => {
+    const [label, icon, n, b, title] = items[tab];
+    return `<a class="nav-item" href="#${tab}" ${UI.tab === tab ? 'aria-current="page"' : ''}>${ic(icon, 'ic-lg')}<span>${label}</span>${b ? badge(b, title) : n !== '' ? `<span class="count">${n}</span>` : ''}</a>`;
+  };
+  const parts = NAV_GROUPS.map(([key, label, tabs]) => {
+    const on = group?.[0] === key, waiting = on ? 0 : tabs.reduce((sum, t) => sum + items[t][3], 0);
+    return `<a class="nav-item nav-group" href="#${UI.navLast[key] || tabs[0]}" ${on ? `aria-current="${tabs.length > 1 ? 'true' : 'page'}"` : ''}><span>${label}</span>${badge(waiting, '项待处理')}</a>`;
+  }).join('');
+  const subs = group && group[2].length > 1 ? `<span class="nav-sep" aria-hidden="true"></span><div class="nav-sub" role="group" aria-label="${group[1]}">${group[2].map(sub).join('')}</div>` : '';
+  $('#nav').innerHTML = parts + subs;
   $('#sync-btn').innerHTML = UI.syncing ? `${ic('refresh', 'spin')}同步中…` : `${ic('refresh')}同步项目数据`;
   $('#sync-btn').disabled = UI.syncing;
   $('#sync-btn').hidden = Boolean(ME?.guest);
