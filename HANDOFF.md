@@ -1,7 +1,7 @@
 # Project Handoff
 
-更新时间：2026-11-01
-本会话分支：`chongzheng/rsi-datafilter`（worktree `../RoboDojo-rsi-datafilter`，从 `origin/chongzheng/rsi-openwam-start@f915bf8` 开出，已合回该分支）。下行保留主线历史。
+更新时间：2026-11-02
+本会话分支：`chongzheng/rsi-openwam-start`（worktree `../RoboDojo-rsi-openwam-start`，裁判运维：RSI 终评）。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
 当前目标：
 - **榜单冲分（2026-10-22 起，20 天）**：用本平台做多轮 Coding Agent 仿真数据 → 评测 → 对抗式（找失败、补难例和恢复数据）迭代，提高 OpenWAM、pi0.5 在上游 RoboDojo 榜单（54 个 dual X5 任务）上的成功率。用户确认：榜单允许用自生成数据训练；训练在 dsw-4（一轮 ≤ 1 天）。见「最近任务」第一节。
@@ -36,6 +36,13 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### RSI 终评：M_4 对 M_0 在官方 seed 0、1、2 上（2026-11-02，裁判运维 subagent，`chongzheng/rsi-openwam-start`）
+
+- 用户 11-02 定：第 4 轮后早停（M_4 封存探针 22.6 对 M_0 20.0，配对 +2.6 [-2.4, +7.7]）。终评：M_4 在 `rsi/start_eval_tasks.txt` 20 个任务 × 官方 seed 0/1/2 × 布局 0–9（600 回合）；M_0 补考 seed 1/2，seed 0 沿用起始评测（R0.5），按回合配对。
+- 起始评测和裁判考试机的差异（逐目录 diff）：`env_cfg/`（arx_x5、sim_config、camera_config）、任务配置和代码（`step_lim`）、`robodojo.sh`、XPolicyLab（裁判目录软链到 leaderboard-baseline 那份）都一样；`env/` 的改动只碰 G1-D（机身维度、Dex1 相机、夹爪 sign，X5 的 sign 是 1）和 `scale` ≠ 1 的物体（这 600 个布局全是 1）。不同的是：(1) 布料起始评测用 10 个并行环境，所以 M_0 seed 0 的 `fold_clothes`、`fold_clothes_random` 用 1 个环境重考；(2) **裁判 `referee/run/Assets` 缺官方 T0 资产**（考场池拷贝，没有 12 个彩色房间、316 种材质、192 个干扰物、57 个任务物体），8 个 `_random` 任务 3 个 seed 共 240 个布局要用到；起始评测用的是完整资产，没受影响。`referee/final/sync_assets.sh` 从 `leaderboard-baseline-20261022/Assets`（布局 md5 与共享库一致）只增不改地补到 5090-3 和三台镜像（577 项约 22 GB，两棵树没有内容不同的文件），并同步 seed 1/2 布局。之后考考场题前要知道裁判目录已含 T0 资产。
+- `scripts/datagen/rsi_final.py`（+ `test_rsi_final.py`）：`check`（布局、任务配置、资产 id 是否齐、非 1 缩放）、`manifest`、`score`（按 (任务, seed, 布局) 配对，任务内重采样回合的 bootstrap，总分 = 任务均值的均值）。四台机 `check` 都是 600 个布局无缺失；M_4、M_0 的 sha256 四台一致（M_4 = `rsi_train.json`）。
+- 运行：5090-3 tmux `final-eval`（`referee/final/final_run.sh`，先 M_4 后 M_0，各自挑路），11:04 起 14 路（5090-3、5090-6、5090-4 各 4 路，5090-5 让出 soft 档后 2 路）。结果、G2、报告在 `5090-3:.../referee/final/`。
 
 ### RSI 第 4 轮（最后一轮）：审计、发布、M_4 训练链（2026-11-02，发布 subagent，分支 `chongzheng/rsi-release`）
 
