@@ -35,7 +35,7 @@ sys.path.insert(0, str(HERE))
 import core
 
 LOCAL = {"/", "/api/backends"}  # besides core.AccountRoutes' endpoints
-LABELS = {"sim": "仿真平台", "data": "数据集"}
+LABELS = {"sim": "仿真平台", "data": "数据平台"}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding"}
 HOP |= {"upgrade", "host", "cookie", "authorization", "server", "date"}
 BACKEND_TIMEOUT = 120  # seconds without a byte from a backend; uploads and videos stream, so this is per read

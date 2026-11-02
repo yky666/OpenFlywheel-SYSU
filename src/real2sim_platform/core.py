@@ -519,7 +519,7 @@ class AccountRoutes(Replies):
             sim_admin, guest = sim == "admin", sim == "guest"
         if (datasets := data.get("datasets")) is not None:
             if datasets not in ("admin", "viewer"):
-                return fail("数据集角色只能是管理员或查看")
+                return fail("数据平台角色只能是管理员或查看")
             ds_admin = datasets == "admin"
         if (password and len(password) < 8) or (method == "POST" and not password):
             return fail("密码至少 8 位")
