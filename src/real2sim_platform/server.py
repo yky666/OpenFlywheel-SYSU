@@ -1334,8 +1334,9 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         self.send_json({"path": str(path)})
 
     def add_model_version(self, body):
-        """Append a version to a model (models.py): its admins or whoever registered it."""
-        id_, fields = body.pop("id", ""), body
+        """Append a version to a model (models.py): its admins or whoever registered it. With `imported_from`, the
+        version of an evaluation from before model registration (admins only)."""
+        id_, source, fields = body.pop("id", ""), body.pop("imported_from", None), body
         current = self.store.get("model", id_) if isinstance(id_, str) else None
         if not current:
             return self.send_json({"error": f"没有模型 {id_}"}, 404)
@@ -1343,9 +1344,18 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             return
         if not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
             return self.send_json({"error": "只有仿真平台管理员或模型登记人可以发新版本"}, 403)
-        if error := models.version_error(fields, first=not current.get("versions")):
+        evaluation = None
+        if source is not None:
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以从已有评测导入版本"}, 403)
+            evaluation = self.store.get("evaluation", source) if isinstance(source, str) else None
+            if not evaluation:
+                return self.send_json({"error": f"没有评测 {source}"}, 404)
+            if done := models.imported(self.store, source):
+                return self.send_json({"error": f"评测 {source} 已导入为 {done[0]} 的 v{done[1]}"}, 409)
+        if error := models.version_error(fields, first=not current.get("versions"), imported=evaluation):
             return self.send_json({"error": error}, 400)
-        return self.send_json(models.add_version(self.store, id_, fields, self.user["name"]))
+        return self.send_json(models.add_version(self.store, id_, fields, self.user["name"], source))
 
     def upload_mesh(self, sid, name):
         """A scene's scan or CAD into real2sim/scenes/<id>/mesh/, streamed: these run to gigabytes."""
@@ -1520,15 +1530,17 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         if kind == "model":
             if not models.MODEL_ID.fullmatch(id_):
                 return self.send_json({"error": "模型编号：小写字母开头，字母、数字、- 或 _，最多 48 个字符"}, 400)
-            if set(fields) - models.MODEL_FIELDS:
+            if set(fields) - models.MODEL_FIELDS - {"owner"}:
                 return self.send_json({"error": "这里只改名称、框架和说明；版本用「发新版本」追加，发出后不改"}, 400)
+            if "owner" in fields and not (self.user["sim_admin"] and fields["owner"] in self.store.names()):
+                return self.send_json({"error": "登记人只能由仿真平台管理员改成已有账号"}, 403)
             current = self.store.get(kind, id_)
             if current and not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
                 return self.send_json({"error": "只有仿真平台管理员或模型登记人可以修改"}, 403)
             if error := models.model_error({**(current or {}), **fields}):
                 return self.send_json({"error": error}, 400)
             if not current:
-                fields = {**fields, "owner": self.user["username"], "versions": []}
+                fields = {"owner": self.user["username"], **fields, "versions": []}
             return self.send_json(self.save(kind, id_, fields))
         if kind == "scene" and fields.get("registered") and not SCENE_ID.fullmatch(id_):
             return self.send_error(400)
@@ -1620,16 +1632,22 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 ver = models.version(model, reg.get("model_version"))
                 if not ver:
                     return self.send_json({"error": "先在「模型管理」登记模型，再选它的一个版本提交评测"}, 400)
-                fields["reg"] = {
-                    **reg,
-                    "model_name": model["name"],
-                    "framework": model.get("framework", ""),
-                    "version": f"v{ver['version']}",
-                    "changes": ver.get("changes", ""),
-                    "code": ver["code"],
-                    "checkpoint": ver["weights"],
-                    "train_data": reg.get("train_data") or ver.get("train_data", ""),
-                }
+                if ver.get("imported_from") not in (None, id_):
+                    return self.send_json({"error": f"这个版本从评测 {ver['imported_from']} 导入，只对应那一条"}, 409)
+                if ver.get("imported_from") == id_:  # filed under the version imported from it: request unchanged
+                    old = (self.store.get(kind, id_) or {}).get("reg") or {}
+                    fields["reg"] = {**old, "model": model["id"], "model_version": ver["version"]}
+                else:
+                    fields["reg"] = {
+                        **reg,
+                        "model_name": model["name"],
+                        "framework": model.get("framework", ""),
+                        "version": f"v{ver['version']}",
+                        "changes": ver.get("changes", ""),
+                        "code": ver["code"],
+                        "checkpoint": ver["weights"],
+                        "train_data": reg.get("train_data") or ver.get("train_data", ""),
+                    }
             if fields.get("registered") and not any(d["id"] == id_ for d in self.store.list(kind)):
                 # a new request: stamped with who submitted it, starting as submitted
                 fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
