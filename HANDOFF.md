@@ -1,18 +1,19 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第二节）。
-同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第三节）。
-上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
-上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
-上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
-上一会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第六节）。
-同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第六节）。
-同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第七节）。
-同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第八节。
-上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第九节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
-上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第十节）。
+本会话分支：`chongzheng/objects-microfiber-towel`（worktree `../RoboDojo-towel`）：蓝色超细纤维家政毛巾 30×30、30×70 cm 两件布料资产，平台登记 + 建模 + 布料检查脚本 `check_cloth.py`；同会话先做了 Newton（GenieSim 统一求解器）对比 PhysX 的柔体抓取实测（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第二节）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第三节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第四节）。
+上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第四节）。
+上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第五节）。
+上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第六节）。
+上一会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第七节）。
+同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第七节）。
+同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第八节）。
+同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第九节。
+上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第十节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第十一节）。
 上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第九节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第六节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
@@ -62,6 +63,20 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 蓝色超细纤维家政毛巾两件 + 布料检查脚本；Newton 对比 PhysX 实测（2026-11-02，`chongzheng/objects-microfiber-towel`）
+
+- **用户要求**：按 3 张商品图建 30×30 cm、30×70 cm 的普通家政毛巾，并填到平台。
+- **平台登记**（`5090-2` 上用网关签名调 `PUT /api/items`、`POST /api/photo`，和页面发的请求一样，署名「种政（agent 代登记）」、`via: agent`；脚本在运行目录 `registration/register_towels.py`）：`Garment/microfiber_towel/00000`（30×30）、`/00001`（30×70），孪生、库 real2sim、柔性种类 cloth、后端 physx。尺寸依据「估计」（商品标称，未卷尺实测），质量依据「估计」（300 g/m² × 面积 = 27 / 63 g，未称重，写在 `notes` 和 `estimated_mass_g`；`write_spec` 不把后者写进 `spec.json`），面密度和厚度在 `deformable.measurements` 里标 estimated。两件共用这 3 张商品图。**登记确认（生成建模 prompt）留给用户在平台上点。**
+- **资产**（`scripts/objects/make_microfiber_towel.py` → `Garment/microfiber_towel/0000{0,1}`）：矩形中面网格、约 1 cm 一个节点、对角线交替（961 / 2201 节点），`/root/visual/model` 一个网格（仿真和渲染共用），贴图取商品图 3 的毛圈颗粒（高通、随机旋转拼贴，避免照片褶皱和镜像花纹）+ 5 mm 锁边带，打进 usdz；粒子布料参数沿用 LeHome 抹布候选值（只换粒子质量）；`measurements_mm` 从网格量（长 300/700、宽 300），和登记一致。角上布标没建：粒子布料只能动自己的网格。
+- **检查**（新脚本 `scripts/objects/check_cloth.py`，走 `GarmentObject` + isaacsim `World`）：drop（5 cm 落桌、复位、再落）和 pinch（60×60 mm 摩擦夹片 μ 1.0 捏住一边中点，不钉节点，提起 15 cm 悬垂）。两件全部通过：不穿桌、夹片穿透 ≤ 0.11 mm、滑移 < 0.01 mm、复位误差 0.17 mm、pinch 两个新进程逐位一致；悬垂最大边拉伸 17% / 22%。没做折叠、揉皱、擦拭、自穿插审计、机器人抓取。
+  - 坑：之前那批抹布用的 7 项套件（`cloth-failure-fix-20261101/repo/scripts/prototypes/probe_cloth_suite.py`，不在 `main`）今天在 IsaacLab `SimulationContext` 下建不出布料张量视图（`_physics_view` 为 None，LeHome 原资产也一样），原因没查出来（IsaacLab 源码、PhysX 扩展、`enableDeformableBeta` 都没变），所以换成 `World` 写了 `check_cloth.py`。粒子布料只能在**物理 0 号卡**、不设 `CUDA_VISIBLE_DEVICES` 跑：`CUDA_VISIBLE_DEVICES=N` 时 Kit 建不出 GPU 设备并卡在 zenity 对话框，`--device cuda:N`（N≠0）时布料视图非法内存访问。`World` 里的运动学刚体要 `world.scene.add` 才有物理视图，否则 `set_world_pose` 只改 USD，布料直接穿过去。
+- **平台**：`preview/` 用 `r2s publish` 发布（封面 `00_model.png`、`drop_reset` / `grasp_hang` 诊断视频和图、三份报告、`functional_tests.json`、`check.json`、`deformable_check.json`），`r2s scan` 后两件都是已建模、质量和尺寸核对通过，柔性验收 4 项通过（几何质量、接触、复位、退出）、3 项待验收（形变、自穿插、材料，材料未标定所以整体待验收）。**没装共享库**（要用户同意）：装库后平台才读得到资产的后端和指令名称。
+- 运行目录 `5090-2:/data/robodojo-runs/microfiber-towel-20261102-150045/`（`ovl/` 资产，`checks/` 报告与节点，`videos/`，`render_cloth.py`、`finalize_preview.py`）。
+- **同会话的研究结论（没改仓库）**：GenieSim 只在 PR #48 导入了刚体资产、PR #53 复用了布料注入函数（Newton 独立进程、单向代理）。在 5090-2 实测同一夹爪抓 FEM 软块：Newton `SolverVBD` 统一模式开 CUDA graph 比 PhysX FEM 快 2–4 倍、接触更干净，但对接触参数和分辨率很敏感、同配置结果不可复现（刚度 1e4 时 16 次只成功 7 次）；PhysX 默认参数全部成功且逐位可复现，代价是 0.2–1 mm 穿透和细网格单元翻转。结论：继续用 PhysX。记录和视频在 Notion「Real2Sim2Real」下的「2026-11-02｜GenieSim 统一求解器（Newton）vs PhysX：柔体抓取实测」，数据在 `5090-2:/data/robodojo-runs/newton-vs-physx-20261102/`。布料（Newton VBD 对比 PhysX 粒子布料）另由子 agent 在测，结果待补进同一 Notion 页。
+- **纸杯 FEM 分支**（`z/platform-deformable-objects`，未合并）：用户选「保留 main 的 `DeformableObject`，移植分支独有内容」并同意在 5090-2 跑 GPU 验证；还没动手，worktree `../RoboDojo-wt-merge-deformable`（分支 `z/merge-platform-deformable-objects`，停在 `origin/main`）。要移植：纸杯三个脚本和登记、Kabsch 位姿 `_get_object_transform`、`Dynamic` 段 FEM 物体的位姿记录（`func_parser.init_state`、`layout_manager.get_instance_pose`），并核实 main 写 kinematic target 在 G1-D 里会不会冻住软体。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）170 passed、5 skipped；`object_names.py check` 215 个物体通过。GPU（`5090-2` 物理 0 号卡）：生成、`render_model.py`、6 次 `check_cloth.py` 全部 passed。提交前 ruff 只重排了两个新脚本的格式（加一处 `isinstance` 写法），GPU 结果是排版前的同一逻辑跑的。
+- **下一步**：用户确认后装共享库（只拷 `ovl/Garment/microfiber_towel/0000{0,1}`）并 `r2s scan`；平台上点「确认登记」；要做擦桌任务时补折叠 / 擦拭 / 机器人夹持验证，材料需要实物称重和悬垂测试才算标定。
 
 ### 数据质检页：简洁但不缺信息（2026-11-02，`chongzheng/platform-qa-layout`）
 

@@ -127,6 +127,15 @@
 
 生成 `scripts/objects/make_wipe_bag.py`，检查 `check_wipe_bag.py`，渲染 `render_wipe_bag.py`。原点为完整显示包围盒中心，米制 Z 上。完整来源、实跑证据、全部名称、SHA 与限制见 `prototypes/wipe_bag_measured/REPORT.md`。
 
+## 蓝色超细纤维家政毛巾 · 2026-11-02
+
+| ID | 来源/尺寸/质量 | 外观/物理/验证 | 共享库 |
+| --- | --- | --- | --- |
+| `Garment/microfiber_towel/00000` | 平台登记（3 张商品图，不是这件实物的实拍）；尺寸估计：商品标称 300×300 mm，未用卷尺量；质量估计 27 g（300 g/m² × 面积，未称重） | 商品图 3 的毛圈纹理（只取高频颗粒，随机拼贴）+ 5 mm 锁边带；角上布标未建模；PhysX 粒子布料（`GarmentObject`），961 节点；材料沿用 LeHome 抹布候选参数，未标定；摩擦默认 0.5 | 未装，候选 |
+| `Garment/microfiber_towel/00001` | 同上；商品标称 700×300 mm；质量估计 63 g | 同上，2201 节点 | 未装，候选 |
+
+生成 `scripts/objects/make_microfiber_towel.py`，检查 `check_cloth.py`（落桌 + 复位、摩擦夹片捏住一边提起 15 cm）。两件都通过：不穿桌、夹片穿透 ≤ 0.11 mm、提起滑移 < 0.01 mm、复位误差 0.17 mm、独立进程重放逐位一致；悬垂时最大边拉伸 17% / 22%（拉伸刚度为候选值）。没做：折叠、揉皱、擦拭、自穿插审计、机器人抓取。平台柔性验收 7 项里 4 项通过、3 项待验收（形变、自穿插、材料）。
+
 ## GenieSim 公开物体库（2026-10-29）
 
 公开源模型，不是实测孪生。来源 `agibot_world/GenieSimAssets`（ModelScope），revision `f65609e1c2bb153947ca9eee2ae1dc7392cdf3b7`，许可 CC BY-NC-SA 4.0；物体前缀 `Rigid/geniesim_`，导入脚本 `scripts/objects/geniesim.py`，复现命令见 README。
