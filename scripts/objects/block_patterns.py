@@ -2,6 +2,8 @@
 
 A pattern is a front-facing build like a picture-book toy (house, gate, bridge): pieces standing in their resting pose
 (make_wood_blocks.py frame, only turned about Z), centred on one plane, listed bottom-up in the order they are placed.
+A pattern may give each piece a paint ("paints": make_wood_blocks.PALETTE index, 0 = natural wood, the default); pieces
+of the same shape and paint are interchangeable (groups()).
 The layout builder (scripts/g1d/build_asset.py), the pattern cards (make_pattern_cards.py), the task's success check
 and the scripted expert (scripts/g1d/scripted_demo.py) all read it from here.
 
@@ -89,8 +91,116 @@ PATTERNS = [
             ("wood_block_small_prism", 0.0, 0.04504),
         ],
     ),
+    # from here on painted (blue 1, red 2, green 4, yellow 5) and larger; the first three keep their indices (cards
+    # 00000-00002, the layouts of benchmark block_pattern@v1)
+    dict(
+        name="tower",
+        zh="彩色塔",
+        anchor=0,
+        pieces=[("wood_block_cube", 0.0, 0.0), ("wood_block_cube", 0.0, 0.030), ("wood_block_cube", 0.0, 0.060)],
+        paints=[2, 5, 1],
+    ),
+    dict(
+        name="ell",
+        zh="L 形",
+        anchor=1,
+        pieces=[
+            ("wood_block_cube", -0.040, 0.0),
+            ("wood_block_cube", 0.0, 0.0),
+            ("wood_block_cube", 0.040, 0.0),
+            ("wood_block_cube", -0.040, 0.030),
+        ],
+        paints=[1, 4, 4, 1],
+    ),
+    dict(
+        name="car",
+        zh="小汽车",
+        anchor=2,
+        pieces=[
+            ("wood_block_cube", -0.030, 0.0),
+            ("wood_block_cube", 0.030, 0.0),
+            ("wood_block_plank", 0.0, 0.030),
+            ("wood_block_cuboid", -0.020, 0.045),
+            ("wood_block_tile", 0.035, 0.045),
+        ],
+        paints=[1, 1, 2, 5, 4],
+    ),
+    dict(
+        name="steps",
+        zh="台阶",
+        anchor=0,
+        pieces=[
+            ("wood_block_cube", -0.040, 0.0),
+            ("wood_block_cube", 0.0, 0.0),
+            ("wood_block_cube", 0.040, 0.0),
+            ("wood_block_cube", 0.0, 0.030),
+            ("wood_block_cube", 0.040, 0.030),
+            ("wood_block_cube", 0.040, 0.060),
+        ],
+        paints=[2, 5, 4, 5, 4, 4],
+    ),
+    dict(
+        name="pyramid",
+        zh="金字塔",
+        anchor=0,
+        pieces=[  # each upper cube spans the 10 mm gap between two below, 10 mm on each
+            ("wood_block_cube", -0.040, 0.0),
+            ("wood_block_cube", 0.0, 0.0),
+            ("wood_block_cube", 0.040, 0.0),
+            ("wood_block_cube", -0.020, 0.030),
+            ("wood_block_cube", 0.020, 0.030),
+            ("wood_block_cube", 0.0, 0.060),
+        ],
+        paints=[2, 2, 2, 5, 5, 1],
+    ),
+    dict(
+        name="big_house",
+        zh="大房子",
+        anchor=2,
+        pieces=[
+            ("wood_block_cube", -0.035, 0.0),
+            ("wood_block_cube", 0.035, 0.0),
+            ("wood_block_plank", 0.0, 0.030),
+            ("wood_block_cube", -0.025, 0.045),
+            ("wood_block_cube", 0.025, 0.045),
+            ("wood_block_short_plank", 0.0, 0.075),
+            ("wood_block_prism", 0.0, 0.090),
+        ],
+    ),
+    dict(
+        name="wall",
+        zh="城墙",
+        anchor=7,
+        pieces=[
+            ("wood_block_cube", -0.060, 0.0),
+            ("wood_block_cube", -0.020, 0.0),
+            ("wood_block_cube", 0.020, 0.0),
+            ("wood_block_cube", 0.060, 0.0),
+            ("wood_block_cube", -0.040, 0.030),
+            ("wood_block_cube", 0.0, 0.030),
+            ("wood_block_cube", 0.040, 0.030),
+            ("wood_block_short_plank", 0.0, 0.060),
+        ],
+        paints=[2, 1, 2, 1, 5, 5, 5, 0],
+    ),
 ]
 MAX_PIECES = max(len(p["pieces"]) for p in PATTERNS)
+
+
+def paints(pattern):
+    """Per piece: its paint (make_wood_blocks.PALETTE index, the asset index of its wood_block_* category)."""
+    return pattern.get("paints") or [0] * len(pattern["pieces"])
+
+
+def groups(pattern):
+    """Per piece: an id shared by the pieces that look alike (same shape and paint), so may swap places."""
+    keys = [(cat, paint) for (cat, _, _), paint in zip(pattern["pieces"], paints(pattern))]
+    return [keys.index(k) for k in keys]
+
+
+def step_lim(pattern):
+    """Actions the task allows: 90 s up to five pieces (as benchmark block_pattern@v1), 20 s more per extra piece."""
+    return 2700 + 600 * max(0, len(pattern["pieces"]) - 5)
 
 
 def labels(pattern):

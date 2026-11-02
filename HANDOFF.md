@@ -1,19 +1,24 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/objects-microfiber-towel`（worktree `../RoboDojo-towel`）：蓝色超细纤维家政毛巾 30×30（25 g 实测）和 30×70 cm 尺寸变体，平台登记 + 建模 + 布料检查脚本 `check_cloth.py`（落桌、悬垂、对折），已装共享库；同会话先做了 Newton（GenieSim 统一求解器）对比 PhysX 的柔体抓取实测（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第二节）。
-上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第三节）。
-同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第四节）。
-上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第四节）。
-上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第五节）。
-上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第六节）。
-上一会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第七节）。
-同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第七节）。
-同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第八节）。
-同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第九节。
-上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第十节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
-上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第十一节）。
+同日另一会话分支：`chongzheng/objects-microfiber-towel`（worktree `../RoboDojo-towel`）：蓝色超细纤维家政毛巾 30×30（25 g 实测）和 30×70 cm 尺寸变体，平台登记 + 建模 + 布料检查脚本 `check_cloth.py`（落桌、悬垂、对折），已装共享库；同会话先做了 Newton（GenieSim 统一求解器）对比 PhysX 的柔体抓取实测（「最近任务」「蓝色超细纤维家政毛巾」一节）。
+同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第一节）。
+本会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第三节）。
+同日另一会话分支：`chongzheng/platform-model-charts`（worktree `../RoboDojo-model-registry`，基于 `origin/main@9c4bf42`）：线上已有的 19 条模型评测整理成 7 个模型、各自的版本；模型详情加各版本成功率折线图，测试基准详情加各模型对比折线图（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-model-registry`（同一 worktree，PR #106、#107 已合并、已上线 `68063e4`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第四节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第五节）。
+上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
+上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
+上一会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第六节）。
+同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第六节）。
+同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第七节）。
+同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第八节。
+上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第九节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第十节）。
 上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第九节，已合并、已部署）。
 上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第六节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
@@ -60,10 +65,79 @@
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
 - **服务器**：只用 `5090-2`（8×5090）。
   - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
+  - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
 
+### 测试基准列表每个基准一行（2026-11-02 晚，`chongzheng/platform-bench-group`）
+
+- **用户要求**：列表里「倒豆 `pour_beans@v1` / `@v2`」「倒半杯 v1 / v2」同名分两行，看着像两个基准，改成一个基准一行。
+- **改动**（只改 `index.html` 的 `viewBenchmarks`）：按 slug 分组，每组显示最新的已启用版本，没有就显示最新版本（草稿不顶掉已启用版本）；版本列多于一版时加「共 N 版」，其他列（状态、任务条目、上榜模型、最好成绩）都是这一版的；打开任一版本时那一行都高亮。旧版本从详情底部「版本」切换。版本记录本身、提交评测的基准下拉（仍列出所有已启用版本）没改。
+- **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）195 passed、5 skipped；`node --check` 页面脚本。本机临时平台（默认基准 + `pour_beans` 复制出 v2 启用、v3 草稿）：列表两行「积木 v1」「倒豆 v2 · 共 3 版」，详情版本 chips v3 草稿 / v2 / v1，切到 v1 后列表那行仍高亮。截图工具超时，只用页面脚本读了表格和详情。
+- **上线**：[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117) 合并 `72ca8d2`，11-02 20:4x `split.sh gateway 72ca8d2`（上一个 `4f05018`，只差本改动）；仿真后端不用动（`index.html` 只由网关提供）。核对：`r2s-gateway` active、current 指向 `72ca8d2`、未登录 `/api/me` 401、网关返回的页面含新代码。回滚 `split.sh rollback gateway`。
+
+### 每件物体都能隐藏（2026-11-02，`chongzheng/platform-hide-any-object`）
+
+- **用户要求**：所有物体都加隐藏按钮。之前只有已建模（有生成脚本或已装库）的物体在详情里有「隐藏」，其余只有「删除物体」。
+- **改动**（只改 `index.html`；服务端本来就允许仿真平台管理员隐藏任何物体）：详情右上对所有未隐藏的物体都给「隐藏」，能删或被任务占用的物体旁边仍是「删除物体」。`objDeleteBlocker` 数变体时也算隐藏的变体，和服务端 `object_delete_blocker` 一致（否则隐藏了变体后本体显示可删、点了 409）。
+- **验证**：`node --check` 页面脚本；本机临时平台（空库扫描出 160 件物体）浏览器里：已建模物体只有「隐藏」，被任务占用的五粮液有「隐藏」「删除物体」；点隐藏后列表 160 → 159、服务端 `hidden: true`、筛选栏出现「已隐藏 1」，取消隐藏后恢复。本地数据里没有可直接删除的物体，那一支没在页面上点。上线：[PR #116](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/116) 合并 `7d6c74c`，`split.sh gateway 7d6c74c`。
+- **变体跟着本体隐藏**（`chongzheng/platform-hide-with-variants`）：用户发现隐藏了的物体还在显示。线上 3 件（`Garment/long_zip_bag/00000`、`Rigid/bottle_cap/00000`、`00001`）只隐藏了本体，变体没隐藏；物体页把变体归到本体卡片（`cardDocs`），有可见变体时本体卡片照样出现。改成 `hideObject` 隐藏本体时连同变体一起隐藏，恢复变体时本体一起恢复（恢复本体时变体也恢复），确认框和提示写明连带几件。验证：本机临时平台造两个假变体（`preview/check.json` 写 `variant_of`，测完删了）：隐藏本体 162 → 159、卡片消失；单独恢复一个变体时本体跟着恢复、另一个变体仍隐藏；恢复本体全部回来。上线：[PR #118](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/118) 合并 `4f05018`，`split.sh gateway 4f05018`（上一个 `7d6c74c`）。随后用管理员临时会话在线上对已隐藏、但还有可见变体的 20 件本体重跑一次隐藏，98 件变体跟着隐藏（记录署名「管理员」），之后没有这种本体，隐藏总数 130。
+
+### 物体资产页卡在「加载中」（2026-11-02，`chongzheng/platform-objects-null-gen`）
+
+- **现象**：线上点「物体资产」页面不变，一直「加载中…」。原因：`Garment/microfiber_towel/00001`（11-02 agent 代登记）的 `gen` 是 `null`，`runtimeText(g = {})` 的默认值只管 `undefined`，读 `null.rt_color` 抛异常，整页渲染中断。
+- **修**：`runtimeText` 用 `g?.`，`null` 和缺省一样处理。数据没改。
+- **验证**：`node --check` 页面脚本；线上浏览器（管理员临时会话）修复前直接调 `VIEWS.objects()` 复现报错，修复后物体页 2063 件正常显示。
+- **上线**：[PR #108](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/108)；11-02 19:4x `split.sh gateway a38e1ac`（上一个 `68063e4`，只差这一行）。19:34 PR #109 会话用 `85e8865`（不含修复）重新部署网关，问题复现；于是把修复合进 `main` 再从 `main` 部署网关（见下一行）。仿真后端不用动（`index.html` 只由网关提供）。
+
+### 已有评测归到模型、成功率折线图（2026-11-02 晚，`chongzheng/platform-model-charts`）
+
+- **用户要求**：线上已有的评测能整理的整理成模型和版本；能看同一个模型不同版本的成功率折线图（比如按时间），同一个测试基准不同模型的对比折线图。
+- **后端**：版本加可选短名 `label`（≤ 40 字，图表横轴和版本下拉用）。管理员可从已有评测导入版本：`POST /api/model-version` 带 `imported_from: <评测编号>`，权重必须等于那条评测的 `checkpoint`（不查 OSS，老评测是服务器路径），一条评测只能导入一次（409）；之后评测 PUT `reg: {model, model_version}` 指向这个版本时，服务器只在原 `reg` 上加这两项、不抄版本内容，`request.json` 其他字段不变；别的评测不能指向这个导入版本（409）。管理员可以改模型登记人 `owner`（必须是已有账号），新建时也可直接指定。新发的版本仍然只收 OSS。测试在 `test_models`。
+- **页面**：纯 SVG 折线图（无外部库），点圆点打开那条评测，悬停显示版本、成功率、回合数、95% 区间、评测编号和时间。模型抽屉顶部「成功率」：横轴「按版本 / 按评测时间」，每个任务 × env 配置一条线，多于一条时加粗的「全部回合加权」，竖条是 95% 区间，虚线是脚本专家成绩（`expert_success_rate`）；按版本时每个版本取最近一次评测，已取消的评测不画。测试基准抽屉顶部「模型对比」：指标「加权 / macro」，横轴「按评测时间 / 按版本序号」，每个模型一条线，脚本专家基线是虚线，没登记模型的评测各自一个点。版本卡片显示短名和「从评测导入」标记。修了 `benchScore` 两处匹配：老 `result.json` 的 seed 字段叫 `layout_seed`，之前当成没有，深圳的 13 条评测也算进了 `pour_beans@v2`（seed 901）；脚本专家跑的积木任务 `env_cfg` 为空，之前连提交时选了的基准也匹配不上，榜单空着。
+- **归并**（导入脚本在本机 `.agent/import_models_20261102.py`，不入库；走 API，可重复跑）：`openwam-office-mcups` v1–v4（step1000、step1000 平滑、step2500 平滑、step3000 平滑），`openwam-sz-beans` v1–v6（step1000、2000、3000、3000 夹爪 0.96、2000 夹爪 0.96、2000 滞回夹爪），`ewam-2krobot15w-sz-beans`、`ewam-3khuman6w-sz-beans` 各 v1 step5000、v2 step20000，`pi05-sz-beans` v1 step9999、v2 step9999 夹爪 0.96（那次评测已取消）、v3 step19999，`ewam-5000g1-15w`、`ewam-5000g1hv-15w` 各 v1。版本按训练 / 改动的先后排，差异是我按原评测的「版本」说明写的。登记人都是 chongzheng（原提交人）。4 条脚本专家基线不挂模型，作为图里的参照线。
+- **验证**：`bash scripts/check.sh origin/main` 195 passed、5 skipped。本机临时平台（仓库现有 23 个评测拷到临时目录 + 线上评测、基准记录）跑导入脚本两遍（第二遍无改动），核对 19 份 `request.json` 只多了 `model`、`model_version`；浏览器看了模型列表、`openwam-sz-beans` 两种横轴和悬停、`pour_beans@v1` 两种横轴、`pour_half@v2`（两个预训练底座 + 脚本专家虚线）。
+- **上线**：[PR #109](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/109) 合并 `85e8865`，11-02 晚 `r2s deploy 85e8865`（上一个 `68063e4`）+ `split.sh gateway 85e8865`；随后用管理员临时会话经网关跑导入脚本（用完关掉会话）。核对：7 个模型登记人都是 chongzheng，版本数 4 / 6 / 2 / 2 / 3 / 1 / 1，23 条评测里 19 条挂上模型，`openwam-sz-beans-step2000-hyst` 的 `checkpoint`、`version` 说明保持原样；未登录 401。
+- **下一步可做**：新评测按模型版本提交后，图里会自动接上；要在图上区分「换权重」和「只改推理设置」，可以给版本加一个类别字段（现在靠短名）。
+
+### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
+
+- **用户要求**：评测要有模型管理：新模型评测时要登记模型，每个模型下有版本更新，每个版本填较上一版本的差异、推理代码、权重路径；`5090-2` 资源有限，权重只收 PAI OSS 路径。
+- **后端**：`models.py`（新）：记录 kind `model`，编号小写字母开头（字母、数字、`-`、`_`），模型本身只有名称、框架、说明，`owner` 是登记人。`versions` 只追加：`POST /api/model-version` 加 `version = n + 1`（差异 `changes` 除 v1 外必填、`code` 必填、`weights` 必须是 `oss://<bucket>/<路径>`，可选 `train_data`、`notes`；服务器记 `by`、`at`），PUT 不收 `versions`，版本发出后不能改（写错就再发一版）。填 DSW 的 `/mnt/data/...` 会被拒，报错里给出对应的 `oss://ai-yw2030-oss/2030-EAI/...`。改模型、发版本、删模型只限仿真平台管理员或登记人；有评测引用的模型不能删（409）。`server.py` 评测 PUT：新评测（脚本专家基线 `framework: scripted_demo` 除外）必须带 `reg.model` + `reg.model_version` 且版本存在，服务器把这个版本的 `model_name`、`framework`、`version`（`v<n>`）、`changes`、`code`、`checkpoint`（OSS 路径）抄进 `reg`，所以 `request.json` 和给 agent 的任务文本字段名不变。老评测不受影响。测试 `test_models`，`test_http`、`test_benchmarks` 改成先登记模型。
+- **页面**：「评测」第三排：模型管理 · 模型评测 · 测试基准。模型列表（最新版本及其差异、版本数、评测数、登记人）；「登记模型」和 v1 一起填；模型抽屉按版本从新到旧列差异、推理代码、权重（可复制）、训练数据、用这个版本的评测和成功率，「发新版本」（推理代码、训练数据预填上一版，权重要重填）、「用 vN 提交评测」。提交评测第一步改成选模型、版本（下拉新版本在上），下面显示这个版本的差异、代码、权重，评测编号 `<模型>-v<n>-<日期>`；训练数据默认取版本的。评测抽屉「申请内容」链到模型版本。权重是 OSS 时，给 agent 的步骤 1 改成：`5090-2` 没有 OSS 工具和凭据（11-02 `ssh 5090-2` 核实：没有 `ossutil`、`~/.ossutilconfig`），在 DSW 上从 ossfs 挂载读、经本机中转只拷进本次运行目录，核对大小或 sha256，评测结束（含失败）删掉。`scripts/datagen/SKILL.md`「评估外部训练的 checkpoint」同步写了这些。
+- **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）172 passed、5 skipped；`node --check` 页面脚本。本机临时平台（空库 + 仓库现有 23 个评测）浏览器里走了一遍：登记模型时填 `/mnt/data/...` 被拦并给出 OSS 路径，改 OSS 后登记 v1；发 v2 不写差异被拦，写了后成功；模型抽屉两版从新到旧；从抽屉「用 v2 提交评测」选测试基准 `pour_beans@v1` 提交，`request.json` 里 `model_version: 2`、`changes`、`code`、`checkpoint` 是 v2 的；评测存在时删模型 409，删评测后可删。测试记录已删除，没留文件。版本下拉起初 v1 在上（整数键对象按升序），已改。
+- **上线**：[PR #106](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/106) 合并 `68063e4`，11-02 17:3x `r2s deploy 68063e4`（上一个 `3d150d8`）+ `split.sh gateway 68063e4`。核对：`split.sh status` 两条隧道和服务都在，公网首页 200 且有「模型管理」，管理员临时会话经网关 `GET /api/items?kind=model` 返回 `[]`，未登录 401。
+- **限制**：版本不能改也不能删，路径写错只能发新版本说明。已有评测的归并见上一节。
+
+### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`）
+
+- **用户要求**：「积木」数据集（`blocks@v1`，草稿）加原子操作任务，并扩充照图搭积木。用户选：6 个原子任务全做（放到标记、叠一块、按指令拿起、放进托盘、转向对齐、排成一排）；照图搭积木加造型（3 → 10）、彩色积木、干扰积木、更大的造型（6–8 块）；每个新任务和扩充后的搭积木各采 100 条合格回合，都进「积木」数据集。
+- **照图搭积木**：`block_patterns.py` 加 7 个造型（彩色塔、L 形、小汽车、台阶、金字塔、大房子、城墙；索引 3–9，前 3 个不变，v1 基准和第 1 轮布局照旧），每块带漆色（`paints`）；判据允许同形状同颜色的积木互换位置（`pattern_match.pattern_error(groups=...)`，`block_patterns.groups`）；步数上限 `block_patterns.step_lim`（≤ 5 块仍 2700，每多一块 +600）；布局多放最多 2 块干扰积木（`distractor_<j>`，形状颜色和造型里的都不同）；图案卡按漆色画（卡片 3–9 新增）。采集插件验收 `pattern_built_v2`（同 v1 加互换）。
+- **原子任务**：规则 `scripts/objects/block_atomic.py`（布局、颜色、站位，纯标准库），判据 `env/reward_manager/block_checks.py`（`is_block_placed_on` / `stacked_on` / `lifted` / `yaw_aligned` / `blocks_in_row` / `near`），任务 `task/RoboDojo/tasks/g1d_{place_block_on_mark,stack_block_on_block,pick_named_block,put_block_in_tray,rotate_block_parallel,line_up_blocks}.py`（公共类在 `g1d_place_block_on_mark.py`），脚本专家在 `scripted_demo.py`，采集插件共用 `scripts/datagen/plugins/_block_atomic.py`（验收 `block_atomic_v1`，比任务判据更严，连续 30 帧）。指令每回合按积木颜色和形状生成（都用第 5 个模板，同分拣）。新资产圆形标记 `Rigid/block_mark/00000`（`make_block_mark.py`，70 mm 方卡印 50 mm 红点）。
+- **专家验证**（seed 950）：6 个原子任务各 10/10；照图搭积木 20 个布局（10 个造型各 2 个）20/20；v1 基准 seed 900 布局 0–2 用新代码 3/3。转向对齐起初 8/10：录下的位姿显示木板放下时偏差 < 1°，是松手后手退开时指尖（只张到抓取宽度）把它带转了 6–17°；`place_turned` 改成完全张开再退（`TURNED_RELEASE`），并按积木在手里的实际偏转修正最终手角，修后 10/10 过采集验收（最大 3.4°），排成一排不受影响。
+- **采集**（5090-6 `/data/robodojo-runs/blocks-expand-20261102-114417`，代码 `dd43de7`；转向对齐在它的副本 `…-rot`，代码 `8e3fd59`）：候选 seed 660（搭积木第 2 轮）、670 / 680 / 690 / 700 / 710 / 720（6 个原子任务，顺序同上）各 150 个（split=train），分片为候选 +1..+3，每轮一张卡 3 个分片。6 个原子任务都是 103 条以上合格（拿起 104 次 103 合格、转向对齐 105 次 103 合格，其余全部合格），导出 `g1d_office_<任务>_100`（帧数见 `registry.json`），`audit.py` 100/100，开环回放各 3 回合全部重新合格（手臂 ≤ 3.4e-5 rad）。照图搭积木第 2 轮 107 次 103 合格（2 个牌坊碰倒一块，2 个小汽车一块朝向差 10°+），导出 `g1d_office_build_block_pattern_r2_100`（147423 帧，10 个造型各 8–12 条，干扰积木 0 / 1 / 2 块 32 / 43 / 25 条），审计、回放同样通过。7 份都登记了 `registry.json`（`incomplete`：没上传）、发布进数据质检（平台回合 907 → 1607）。
+- **平台**：6 个原子任务按代码登记并锁定（第一次把物体角色写进了 `objects`，成了物体提示，解锁改到 `roles` 再锁定），各传了四视角示例视频；`g1d_build_block_pattern` 定义解锁改成 10 个造型 / 彩色 / 干扰积木 / 可互换后重新锁定（重试脚本把「解锁、改、锁定」重复了 4 遍，锁定历史里多 3 对无改动的解锁 / 锁定），加了城墙造型的示例视频；7 个采集轮次（`<任务>-r1`、`g1d_build_block_pattern-r2`）都「已完成」。11-02 16:5x `r2s deploy 3d150d8`（上一个 `4a5d715`，其间平台代码没改，网关不用动）后，「积木」数据集 `blocks@v1`（草稿）的组成加了 6 个原子任务（共 9 份）；第 2 轮的条目在 `chongzheng/task-blocks-pattern-r2`，合并部署后加入。
+- **共享库**（5090-2）：新增 `block_mark/00000` 和 `block_pattern_card/00003–00009`（32 个文件，`--ignore-existing`，属主 1008，清单 `/data/robodojo-assets/backups/blocks-atomic-install-*.added.txt`），`r2s scan` 过。采集布局（seed 660–723、950）没装库，只在 5090-6 运行目录。
+- **服务器事故**：5090-6 12:30 起约 1.5 小时 sshd 握手即断，之后自己恢复。期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集退出；已停掉我在 5090-4 的进程、删掉那 10 GB 输出（剩 14 GB），全部改在 5090-6 重采。那段时间本机到服务器很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。编辑器在 14:54 把 4 个文件的旧缓冲写回过工作区（早期草稿：未格式化、`from block_patterns import`），已 `git checkout` 恢复。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）193 passed、5 skipped（含新的 `test_block_atomic.py`、`test_block_patterns.py` 的互换测试）；GPU 上的见上。采集用的是合并 `main` 的 `sim-throughput`（每卡 4 进程、只渲染 3 路相机）之前的代码：HDF5 里本来就只录 `cam_head` 和两个腕部相机，和新代码的数据格式一样。
+- **数据搬家**（11-02 20:0x，用户同意）：5090-6 的 `/data` 到了 99%（这次的运行目录占 76 GB），7 份导出和原始 HDF5 用内网直传搬到 5090-2 的同名路径（`rsync --checksum` 核对 0 差异）后删了 5090-6 上的 `output/`，5090-6 回到 98 GB 可用，5090-2 剩 59 GB（98%，也偏紧）；`registry.json` 位置改成 5090-2。服务器之间其实同在一个内网（22 端口互通、约 600 MB/s），之前「不能直连」的说法不对：缺的只是授权，5090-2 又关了代理转发。现在 5090-2 有专用传输密钥 `/root/.ssh/cluster_xfer`，已加进 5090-4、5090-6 的 root `authorized_keys`（限 `from="192.168.0.0/24"`，原文件有备份），只能从 5090-2 拉 / 推；内网地址和用法在本机 `.agent/ops.local.md`。
+- **卡片改成变体**（11-02 20:1x，用户要求）：图案卡、分拣卡原来每张都是一个本体，而且图案卡 3–9、分拣卡全部、标记、托盘在平台上没有归到「积木库」（记录没有 `library`，页面按来源退回 Real2Sim / RoboDojo）。现在 `make_pattern_cards.py`、`make_sort_cards.py` 给 00001 起的卡写 `variant_of` 指向同类别的 00000；共享库里 18 张卡的 `metadata.json` 已加上（备份 `/data/robodojo-assets/backups/blocks-cards-variants-20261102-201137/`），`r2s scan` 后平台上卡片只剩两个本体；19 个物体经接口设 `library=blocks`，积木库目录下的 110 件现在都在「积木库」。标记、托盘各只有一件，仍是本体。之后（用户要求）`index.html` 的 `autoLib` 加 `DIR_LIBS`：文件在 `Assets/Object/Blocks`（`auto.library` 为 `Blocks`）的物体，没设 `library` 时默认归「积木库」（平台上有这个库时），新装进积木库的资产不用再手动设；手动设了的照旧优先。验证：`node --check` 页面脚本；截取 `libOf` / `autoLib` 用 node 跑了积木本体、积木变体、孪生、官方物体、没有积木库时 5 种情况。只改页面，`split.sh gateway` 上线。
+- **剩余**：7 份数据都没上传（ModelScope / OSS）；原子任务和新的 7 个造型还没有测试基准（`block_pattern@v1` 只有前 3 个造型）。下一会话入口：`scripts/datagen/registry.json` 末尾 7 条；数据在 5090-2 `/data/robodojo-runs/blocks-expand-20261102-114417`（和 `…-rot`）的 `output/datagen/`，代码和资产副本还在 5090-6 的同名目录。
+
+### 仿真评测和数据生成提速（2026-11-02，`chongzheng/sim-throughput`）
+
+- **用户要求**：系统排查 `5090-2` 上仿真评测和数据生成慢在哪里，然后按用户选的五项改：并发（`run_batch` 默认每卡 4 个、关多卡渲染、评测入口也限单卡）、不渲染 `cam_head_right` 和 `cam_third`、去掉多余的 Python 拷贝、回合间不重建 stage、实测关掉 Kit UI 扩展。
+- **排查结论**（py-spy 加计时，积木分拣 `g1d_sort_blocks_by_color` 和倒半杯）：单进程一步 176 ms（积木）/ 360 ms（倒豆），其中物理 45–53%、渲染 13–21%，GPU SM 只有约 20%，瓶颈是每个进程串行的 CPU 物理和 Python，GPU 是空的。`run_batch` 原来一个分片一个进程、默认每卡 1 个，并发数受分片数限制（积木那批只起了 3 个进程）。多卡渲染默认开着时，每个进程在所有卡上各占 1–3 GB。脚本专家自己的计算（如 `folder_return` 的 IK）是另一个会话的，没动。
+- **改动**：
+  - `run_batch.py`：队列改成（分片, `--chunk` 个布局，默认 10），默认 `--per-gpu 4`；worker 用 `CUDA_VISIBLE_DEVICES=<卡>` 加 `--device cuda:0`，日志 `worker_<seed>_<首个布局>.log`，退出码 0 但没录完的布局重新入队。测试 `test_a_shard_splits_into_chunks_of_layouts`。
+  - `src/eval_client/main.py` `add_single_gpu_kit_args`：所有入口都关多卡渲染；只看见一张卡时补 `--/renderer/activeGpu=<卡> --/physics/cudaDevice=0`（Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制）。`collect.py`、`replay.py`、`collect_office_beans.py`、`remote_policy.py` 里各自的 `multiGpu=false` 去掉了。
+  - `TiledCaptureManager` 取图缓冲区原来硬编码 `cuda:0`，改成 `/physics/cudaDevice` 那张卡。
+  - 相机白名单：`TaskEnv._keep_only_cameras` 读 `eval_cfg.observation.vision.cameras`，不在列表里的相机不创建（未设置时全部保留，列了不存在的相机直接报错）。G1-D 的 14 个 env 配置（`g1d_aurora_lite_ws` 除外，它的头部是双目）列了 `cam_head`、`cam_left_wrist`、`cam_right_wrist`。
+  - `get_obs_batch` 深拷贝 obs 时跳过图像数组（每帧都是新数组）。
+- **没做的两项**（实测后决定）：精简 Kit experience（去掉 37 个 UI 扩展、视口换 `omni.kit.viewport.rtx`）一步 163 ms 对 164 ms，只快了启动约 5 s，不值得冒画面不一致的风险；IsaacLab 自带的 `headless.rendering.kit` 渲染频率不同，相机建不起来。回合间重建 stage：两回合之间 13.1 s 里关 stage + `launch_sim` 只占 2.6 s（约一回合的 1.4%），其余是重新加载布局、预热和稳定性检查，软重置也省不掉，而 `reload_scene` 不关 stage 的路径上游从没跑过，所以不改。每步重复的 `is_episode_end()` 只读列表，逐步检查在 `reward_manager.step()`，也不改。
+- **验证**（`5090-2`，运行目录 `/data/robodojo-runs/perf-fix-20261102`，GPU 3/5，积木分拣 seed 900）：单进程 176 → 164 ms/步；单卡 4 进程 268–275 → 234–240 ms/步，4/4 成功，每进程 6.6 GB、合计 26.9 GB、SM 89%，单卡吞吐约旧单进程的 3 倍。同一布局新旧代码首帧 PSNR：腕部 45–46 dB、头部 40.7 dB（同一版本跑两次是 42.8 dB，差异在手臂边缘），`CUDA_VISIBLE_DEVICES` 方式和所有卡可见方式之间 42.7–48.5 dB。所有卡可见时每个进程在其余每张卡上留约 246 MiB 上下文，所以 `run_batch` 改用 `CUDA_VISIBLE_DEVICES`。`run_batch` 端到端（本地布局副本，没写共享库）：2 个分片 × 4 个布局、`--chunk 2`、单卡 4 个 worker，8/8 通过验收、退出码全 0、约 11 分钟，worker 只在 GPU 3 上，HDF5 只有 3 路相机。本机 `bash scripts/check.sh origin/main`（uv 临时环境）172 passed、4 skipped。倒豆任务没有重跑新代码。
+- **剩余**：上游 `scripts/eval_policy.sh` 路径（dual X5 榜单）只经过 `main.py` 的改动，没在 GPU 上跑过；`cam_third` 不再出视频，要看第三人称时临时去掉配置里那一行；`folder_return` 等脚本专家的 IK 很慢（一回合约 14 分钟，几何计算占 49%），归那个会话。
 ### 蓝色超细纤维家政毛巾两件 + 布料检查脚本；Newton 对比 PhysX 实测（2026-11-02，`chongzheng/objects-microfiber-towel`）
 
 - **用户要求**：按 3 张商品图建 30×30 cm、30×70 cm 的普通家政毛巾，填到平台；随后补充本体称重 25 g、「几乎没有弹性」，要求加对折检查。
@@ -78,7 +152,7 @@
 - **同会话的研究结论（没改仓库）**：GenieSim 只在 PR #48 导入了刚体资产、PR #53 复用了布料注入函数（Newton 独立进程、单向代理）。在 5090-2 实测同一夹爪抓 FEM 软块：Newton `SolverVBD` 统一模式开 CUDA graph 比 PhysX FEM 快 2–4 倍、接触更干净，但对接触参数和分辨率很敏感、同配置结果不可复现（刚度 1e4 时 16 次只成功 7 次）；PhysX 默认参数全部成功且逐位可复现，代价是 0.2–1 mm 穿透和细网格单元翻转。结论：继续用 PhysX。记录和视频在 Notion「Real2Sim2Real」下的「2026-11-02｜GenieSim 统一求解器（Newton）vs PhysX：柔体抓取实测」，数据在 `5090-2:/data/robodojo-runs/newton-vs-physx-20261102/`。布料对比（同页「布料对比」，数据 `5090-2:/data/robodojo-runs/cloth-newton-vs-physx-20261102/RESULTS.md`）：Newton 应变小一个数量级、运行间差微米级，但速度优势只有 0–2 倍，且对夹爪有数百牛的非物理反力，用软块的手指增益夹不住；PhysX 实际是单向耦合（布推不动夹爪），用真实质量时局部拉伸大，`garment.py` 默认的每粒子 1e-2 kg（整块布约 10 kg）才稳。毛巾用真实质量，接机器人任务时要注意夹爪感受不到布的力。
 - **纸杯 FEM 分支**（`z/platform-deformable-objects`，未合并）：用户选「保留 main 的 `DeformableObject`，移植分支独有内容」并同意在 5090-2 跑 GPU 验证；还没动手，worktree `../RoboDojo-wt-merge-deformable`（分支 `z/merge-platform-deformable-objects`，停在 `origin/main`）。要移植：纸杯三个脚本和登记、Kabsch 位姿 `_get_object_transform`、`Dynamic` 段 FEM 物体的位姿记录（`func_parser.init_state`、`layout_manager.get_instance_pose`），并核实 main 写 kinematic target 在 G1-D 里会不会冻住软体。
 - **验证**：本机 `bash scripts/check.sh <与 main 的分叉点>`（uv 临时环境、ruff 0.11.7）170 passed、5 skipped。GPU（`5090-2` 物理 0 号卡）：`run_checks3.sh` 用与提交逐字节相同的 `check_cloth.py`（md5 核对）跑两件各 5 次（drop、pinch、pinch 重放、fold、fold 重放）全部 passed，之前 5 次对折复核（长条 3、本体 2）也全部通过；`finalize_preview3.py` 里用平台的 `deformables.acceptance` 核对过验收结果。
-- **下一步**：平台上点「确认登记」；接折叠 / 擦桌任务时要解决真实夹爪的释放（抽出或抬起夹片会带走布），并补揉皱、擦拭、机器人夹持验证；材料要实物悬垂 / 拉伸测试才算标定。分支落后 `main` 45 个提交，`HANDOFF.md`、`object_names.json` 两边都改过，合并时注意。
+- **下一步**：平台上点「确认登记」；接折叠 / 擦桌任务时要解决真实夹爪的释放（抽出或抬起夹片会带走布），并补揉皱、擦拭、机器人夹持验证；材料要实物悬垂 / 拉伸测试才算标定。分支已合入 `origin/main@0f02b84`（`HANDOFF.md` 冲突手工合并，两边内容都保留），PR 可直接合并。
 
 ### 数据质检页：简洁但不缺信息（2026-11-02，`chongzheng/platform-qa-layout`）
 
@@ -88,7 +162,11 @@
   - 列表：当前列表里所有回合都一样的任务、采集数据、配置、策略、seed 在列表上方写一行（`.qa-scope`）；列只剩「回合 · 仿真 · 自动检查 · 质检」，回合格写「布局 N #i」，第二行只写各回合之间不同的字段（全部回合里是任务、轮次、配置、策略、seed；一份采集数据里没有第二行）。采集数据的策略名就是它自己，不再显示。任务 / 配置 / 策略筛选只有一个取值时隐藏。
   - 审核面板标题改为「布局 N · #i 任务中文名」，下一行任务编号（有中文名时）、采集数据、配置、seed。
 - **验证**：`bash scripts/check.sh origin/main` 170 passed、5 skipped；`node --check` 页面脚本。本机临时平台（造的 3 份采集数据各 100 回合 + 7 个评测回合）浏览器 1440 / 1680 宽：一份采集数据、整个数据集、全部回合、不属于采集数据四种范围下核对了每行第二行和上方共同信息没有重复也没有丢字段，1680 宽时四列都在视野内，有通过 / 拒绝时进度条比例和文字对。本地库里任务没有登记名，中文名是在页面内存里补的；线上任务已登记，会直接显示。
-- **上线**：线上网关和仿真后端都是 `136f51b`（PR #98），本次只改页面，`split.sh gateway <合并提交>`。
+- **上线**：[PR #99](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/99) 合并 `3ba5430`，11-02 14:5x `split.sh gateway 3ba5430`（网关和仿真后端当时都是 `136f51b`，只改了页面）。
+- **数据集抽屉的组成表**（用户随后截图：一行撑满抽屉，其余行和右侧列看不到）：原因是 8 列挤在约 690 px 的抽屉里，「位置」列的长路径设了 `word-break: break-all`，被挤成一字一行。`simdsPartRows` 改为 5 列（勾选、采集数据、回合、帧、上传、质检）：采集数据一列写任务中文名 · 轮次（链到任务）、registry 名、位置，后两行单行省略、悬停看全文，这一列占满剩余宽度（`.simds-parts td.part`）；质检列用和质检页左栏同一个进度条（`qaProgress`，从 `qaSide` 里提出来），有回合时点它到数据质检。验证：本机临时平台（仓库 `registry.json` 的 9 份采集数据 + 造的 300 回合）1440 宽抽屉里 9 行各约 71 px、表格不横向滚动；质检页左栏不变；`bash scripts/check.sh origin/main` 170 passed、5 skipped。只改页面，`split.sh gateway`。
+- **审核面板显示指令**（用户：单个样例只有视频，没有 prompt）：`qc_publish.py` 早就把每回合的 `instruction` 写进 `_result.json` 的 `details`（线上已发布的 9 份采集数据 1300 回合都有），只是 `server.scan_episodes` 没读。现在读进回合的 `auto.instruction`，审核面板标题下一条「指令」（`.qa-instr`），没有时写明原因。评测回合原来不记指令：`src/eval_client/eval_env.py` 写 `details` 时加 `instruction`（`obs_manager.instruction[env_idx]`，即这一回合 `reset` 时抽给策略的那句；没有指令时是空字符串），之后的评测才有，旧评测结果（线上 7 个回合）仍显示「没有记录」。顺手修质检列表在「全部回合」里第二行过长时又把「自动检查 / 质检」挤出去：回合列占满剩余宽度、单行省略（`td.qa-ep`）。
+  - 验证：`test_episodes_and_store` 加了指令断言，`bash scripts/check.sh origin/main` 171 passed、5 skipped；本机临时平台浏览器 1680 宽：采集数据回合显示指令原句，旧评测回合显示「没有记录（结果写于平台记录指令之前）」，列表四列都在视野内。`eval_env.py` 的改动没在 GPU 上跑评测（只多写一个字段；`obs_manager` 在构造时无条件创建，`reset` 时一定给每个环境设一句字符串）。
+  - 上线：[PR #102](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/102) 合并 `4a5d715`，11-02 15:14 `r2s deploy 4a5d715`（上一个 `136f51b`；其间 `src/real2sim_platform/` 只有本会话的改动）+ `split.sh gateway 4a5d715`。核对：线上状态库 1300 个采集回合都有 `auto.instruction`，8 个评测回合没有。
 
 ### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
 
@@ -139,7 +217,7 @@
   - `git archive` 给子模块建空目录，`ln -s` 会把链接建进空目录里（`XPolicyLab/XPolicyLab`），结果 Kit 报「No device could be created」、eval client 找不到 `client_server`。建运行目录时先 `rmdir XPolicyLab third_party` 再链接。
   - `collect.py` 不要设 `CUDA_VISIBLE_DEVICES`，照 `run_batch.py` 传 `--device cuda:<卡> --device_id <卡>`。
   - `run_batch.py` 的 `status.json` 里 `accepted` 不是实时的，进度数 `raw/seed*/episode_*.json`。换卡续跑：放 `STOP` 让工作进程跑完手上的回合，再 `--resume --gpus ...`（并行数上限是分片数）。
-  - 5090-6 没有共享库，也没有 `robodojo-lerobot`：运行目录的 `Assets/` 从 5090-4 运行目录只拷办公室要用的部分（Background、Sensor、Traj、Material 的 `Base`/`Fluid`/`Garment`/`Templates`/`material_0122`/`material_0564`、`Room/real_scene1`、`Robots/g1d`、积木库），经本机中转 1.5 GB 用了 31 分钟（服务器之间不能直连：5090-6 上的 sshd 关了代理转发）；导出用运行目录里的 `lerobot-venv`（RoboDojo 环境的 python `--system-site-packages`，按 5090-4 `robodojo-lerobot` 的 `pip freeze` 精确版本装，去掉 torch / nvidia，lerobot 0.4.4）。
+  - 5090-6 没有共享库，也没有 `robodojo-lerobot`：运行目录的 `Assets/` 从 5090-4 运行目录只拷办公室要用的部分（Background、Sensor、Traj、Material 的 `Base`/`Fluid`/`Garment`/`Templates`/`material_0122`/`material_0564`、`Room/real_scene1`、`Robots/g1d`、积木库），经本机中转 1.5 GB 用了 31 分钟（当时以为服务器之间不能直连；11-02 晚核实内网是通的，现在 5090-2 可用专用密钥直传，见「最近任务」第三节）；导出用运行目录里的 `lerobot-venv`（RoboDojo 环境的 python `--system-site-packages`，按 5090-4 `robodojo-lerobot` 的 `pip freeze` 精确版本装，去掉 torch / nvidia，lerobot 0.4.4）。
   - 18:13 平台切到网关后，后端只认网关签名：agent 调接口照 `ops.sh scan` 用 `platform.env` 的 `R2S_GATEWAY_SECRET` 给每个请求签名（`via: agent`）。本机和服务器的 `/tmp/r2s_api.py` 被几个会话共用、互相覆盖过，脚本要用自己的文件名。
 - **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7，合并 `474cd8c` 之后）169 passed、5 skipped；GPU 上：探针 2 回合、采集 206 回合、导出读回、审计、回放 6 回合、基线 60 回合（`_result.json` eval_time 各 15、退出码 0）。没在浏览器里看线上平台，用平台 Store 读到任务锁定、轮次和评测「已完成」并带结果。
 - **剩余**：两个数据集没上传；指令固定一句英文的框架行为没改（要用户决定）；分拣专家过中线放置时跟踪误差偶尔大，这一轮没出失败。
@@ -1463,6 +1541,7 @@
 
 ## 下一会话
 
+0. 模型管理（已上线）：问用户线上已有评测要不要整理成模型记录。
 0. 平台拆分已上线（11-01 18:13）：改平台代码后，仿真后端照旧 `r2s deploy <sha>`，页面和账号相关改动还要 `split.sh gateway <sha>`（`index.html` 由网关提供），数据集相关 `split.sh data <sha>`；`split.sh status` 看三处。账号只在网关上管（成员管理页或 `gateway.py --add-user`，`5090-2` 的 `--add-user` 不再生效）。数据集盘点用 `ds_sync.sh`，它会就地更新 `dsw-1` 那份。要给外部长期用 key，先给网关上 HTTPS。
 0. 场景验收（`chongzheng/scenes-complete-steps`）：四个完备场景的灯光、Isaac、共享库已在平台标完成；剩下的要去现场：卷尺（桌高、长宽、桌沿到根节点）、机器人头部 / 腕部画面加关节角（`overlay.py`，写进 `overlay`），以及灯光现场记录；吧台的照片叠图要补照片或卷尺后再拟合；办公室几何改过，请管理员在平台上重新审核。
 0. 数据集管理（PR #52，已部署）：在成员管理里按人设两个板块的角色（原 2 个管理员现在是系统管理员）。
@@ -1482,6 +1561,7 @@
 
 ## 最近历史
 
+- 2026-11-02：仿真平台「评测」加「模型管理」：模型按版本登记（差异、推理代码、PAI OSS 权重），提交评测改为选模型版本（PR #106，`68063e4`，已部署）。
 - 2026-11-01：平台 API key（读 / 写、禁删、只改本账号的记录）；平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端（PR #85），18:13 上线。
 - 2026-10-31：物体建模 prompt 新增「泛化」一节（只对填了变体或运行时随机的登记，版本后缀 `-gen-v1`）。
 - 2026-10-30：物体指令名称改为大类 + 中英文各 3 级，83 件完备物体写好并装共享库（95 个文件），平台物体卡片显示大类、详情列全族名称。

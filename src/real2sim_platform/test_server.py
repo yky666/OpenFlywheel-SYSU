@@ -196,17 +196,18 @@ def test_episodes_and_store():
         3,
     )
     assert ep["missing_cameras"] == ["right_wrist"] and ep["video_tags"] == ["fail"]
-    assert ep["dataset"] is None
+    assert ep["dataset"] is None and ep["instruction"] is None
     published = tmp / "eval_result/RoboDojo/g1d_stack_blocks/g1d_stack_100/g1d/611_train/datagen"
     published.mkdir(parents=True)
     result = {
         "eval_time": 1,
         "dataset": "g1d_stack_100",
         "round": "g1d_stack_blocks-r1",
-        "details": {"4": {"success": True}},
+        "details": {"4": {"success": True, "instruction": "Stack the red block on the blue one."}},
     }
     (published / "_result.json").write_text(json.dumps(result))
     ep = server.scan_episodes([tmp / "eval_result"])[f"{published}#4"]
+    assert ep["instruction"] == "Stack the red block on the blue one."
     assert (ep["dataset"], ep["round"], ep["policy"], ep["seed"]) == (
         "g1d_stack_100",
         "g1d_stack_blocks-r1",
@@ -518,12 +519,11 @@ def test_http():
         server.EVALS_DIR = tmp / "evals"
         ev = "/api/items?kind=evaluation&id=openwam-1000-20261021"
         assert request("PUT", "/api/items?kind=evaluation&id=Bad/../x", json.dumps({"registered": True}))[0] == 400
-        reg = {
-            "model_name": "OpenWAM step1000",
-            "checkpoint": "5090-2:/data/ckpt",
-            "tasks": ["g1d_stack_blocks"],
-            "env": "",
-        }
+        reg = {"model": "openwam", "model_version": 1, "tasks": ["g1d_stack_blocks"], "env": ""}
+        assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # not registered yet
+        request("PUT", "/api/items?kind=model&id=openwam", json.dumps({"name": "OpenWAM step1000"}))
+        version = {"id": "openwam", "code": "repo@abc", "weights": "oss://b-1/ckpt/step1000"}
+        assert request("POST", "/api/model-version", json.dumps(version))[0] == 200
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg, "submitter": "forged"}))[0] == 200
         written = json.loads((tmp / "evals/openwam-1000-20261021/request.json").read_text(encoding="utf-8"))
         assert written.pop(
@@ -531,8 +531,12 @@ def test_http():
         ) and written == {  # submitter is the signed-in account, new requests start submitted
             "evaluation": "openwam-1000-20261021",
             "status": "submitted",
+            "model": "openwam",
+            "model_version": 1,
             "model_name": "OpenWAM step1000",
-            "checkpoint": "5090-2:/data/ckpt",
+            "version": "v1",
+            "code": "repo@abc",
+            "checkpoint": "oss://b-1/ckpt/step1000",
             "tasks": ["g1d_stack_blocks"],
             "submitter": {"username": "alice", "name": "张三"},
             "updated_by": "张三",
@@ -916,13 +920,87 @@ def test_benchmarks(tmp_path, monkeypatch):
         assert call("boss", "PUT", v2, {"jobs": jobs, "version": 9})[1]["version"] == 2  # the version is fixed
         ev = "/api/items?kind=evaluation&id=m-20261031"
         assert call("bob", "PUT", ev, {"registered": True, "reg": {"benchmark": "blocks@v2"}})[0] == 400  # a draft
-        status, doc = call(
-            "bob", "PUT", ev, {"registered": True, "reg": {"model_name": "m", "benchmark": "pour_beans@v1"}}
-        )
+        call("bob", "PUT", "/api/items?kind=model&id=m", {"name": "m"})
+        call("bob", "POST", "/api/model-version", {"id": "m", "code": "repo@abc", "weights": "oss://b-1/m/ckpt"})
+        reg = {"model": "m", "model_version": 1, "benchmark": "pour_beans@v1"}
+        status, doc = call("bob", "PUT", ev, {"registered": True, "reg": reg})
         assert status == 200 and doc["reg"]["benchmark_jobs"][0]["seed"] == 900
         request = json.loads((tmp_path / "evals/m-20261031/request.json").read_text(encoding="utf-8"))
         assert request["benchmark"] == "pour_beans@v1" and request["benchmark_jobs"][0]["layouts"] == 50
         assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
+    finally:
+        httpd.shutdown()
+
+
+def test_models(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "EVALS_DIR", tmp_path / "evals")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    store.add_user("carl", "password1", "旁人")
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    model, add = "/api/items?kind=model&id=openwam", "/api/model-version"
+    v1 = {"code": "github.com/x/owam@abc serve_g1d.py", "weights": "oss://ai-yw2030-oss/2030-EAI/ckpt/step1000"}
+    try:
+        assert call("bob", "PUT", "/api/items?kind=model&id=Bad", {"name": "x"})[0] == 400
+        assert call("bob", "PUT", model, {"name": " "})[0] == 400
+        assert call("bob", "PUT", model, {"name": "x", "versions": [v1]})[0] == 400  # versions only via add
+        status, doc = call("bob", "PUT", model, {"name": "OpenWAM", "framework": "OpenWAM"})
+        assert status == 200 and doc["owner"] == "bob" and doc["versions"] == []
+        assert call("carl", "PUT", model, {"name": "y"})[0] == 403  # admins or whoever registered it
+        assert call("carl", "POST", add, {"id": "openwam", **v1})[0] == 403
+        assert call("bob", "POST", add, {"id": "nope", **v1})[0] == 404
+        status, doc = call("bob", "POST", add, {"id": "openwam", **v1, "weights": "/mnt/data/ckpt/step1000"})
+        assert status == 400 and "oss://ai-yw2030-oss/2030-EAI/ckpt/step1000" in doc["error"]  # OSS paths only
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "code": ""})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "extra": "x"})[0] == 400
+        status, doc = call("bob", "POST", add, {"id": "openwam", **v1})  # v1 needs no changes
+        assert status == 200 and doc["versions"][0]["version"] == 1 and doc["versions"][0]["by"] == "成员"
+        assert call("bob", "POST", add, {"id": "openwam", **v1})[0] == 400  # v2 says what changed
+        status, doc = call("boss", "POST", add, {"id": "openwam", **v1, "changes": "多训 1000 步"})
+        assert status == 200 and [v["version"] for v in doc["versions"]] == [1, 2]
+        ev = "/api/items?kind=evaluation&id=openwam-v2-20261102"
+        assert call("bob", "PUT", ev, {"registered": True, "reg": {"model_name": "free text"}})[0] == 400
+        assert call("bob", "PUT", ev, {"registered": True, "reg": {"model": "openwam", "model_version": 3}})[0] == 400
+        status, doc = call("bob", "PUT", ev, {"registered": True, "reg": {"model": "openwam", "model_version": 2}})
+        assert status == 200 and doc["reg"]["checkpoint"] == v1["weights"] and doc["reg"]["changes"] == "多训 1000 步"
+        request = json.loads((tmp_path / "evals/openwam-v2-20261102/request.json").read_text(encoding="utf-8"))
+        assert request["version"] == "v2" and request["model_name"] == "OpenWAM" and request["code"] == v1["code"]
+        baseline = {"registered": True, "reg": {"model_name": "脚本专家", "framework": "scripted_demo"}}
+        assert call("bob", "PUT", "/api/items?kind=evaluation&id=scripted-x", baseline)[0] == 200  # no model
+        old = {"registered": True, "reg": {"model_name": "OpenWAM", "checkpoint": "5090-2:/data/s3000", "version": "x"}}
+        store.update("evaluation", "old-run", old, by="x")  # from before model registration
+        imp = {"id": "openwam", **v1, "weights": "5090-2:/data/s3000", "changes": "多训", "imported_from": "old-run"}
+        assert call("bob", "POST", add, imp)[0] == 403  # admins only
+        assert call("boss", "POST", add, {**imp, "weights": "5090-2:/data/other"})[0] == 400  # what it ran
+        assert call("boss", "POST", add, {**imp, "label": "x" * 41})[0] == 400
+        status, doc = call("boss", "POST", add, {**imp, "label": "step3000"})
+        assert status == 200 and doc["versions"][2]["imported_from"] == "old-run" and doc["versions"][2]["label"]
+        assert call("boss", "POST", add, imp)[0] == 409  # one version per evaluation
+        link = {"registered": True, "reg": {"model": "openwam", "model_version": 3}}
+        assert call("bob", "PUT", ev, link)[0] == 409  # that version belongs to old-run only
+        status, doc = call("boss", "PUT", "/api/items?kind=evaluation&id=old-run", link)
+        assert status == 200 and doc["reg"] == {**old["reg"], "model": "openwam", "model_version": 3}
+        assert call("bob", "PUT", model, {"owner": "carl"})[0] == 403  # admins hand a model over
+        assert call("boss", "PUT", model, {"owner": "nobody"})[0] == 403
+        assert call("boss", "PUT", model, {"owner": "carl"})[1]["owner"] == "carl"
+        assert call("boss", "PUT", "/api/items?kind=model&id=m2", {"name": "M", "owner": "bob"})[1]["owner"] == "bob"
+        assert call("boss", "PUT", "/api/items?kind=evaluation&id=old-run", {"reg": old["reg"]})[0] == 200
+        assert call("boss", "PUT", model, {"owner": "bob"})[0] == 200
+        assert call("carl", "DELETE", model)[0] == 403
+        assert call("bob", "DELETE", model)[0] == 409  # an evaluation uses it
+        assert call("bob", "DELETE", ev)[0] == 200 and call("bob", "DELETE", model)[0] == 200
     finally:
         httpd.shutdown()
 

@@ -88,7 +88,11 @@
       "assets": "measuring_cup/00001 (measured), plastic_cup/00008 blue (measured) and 00009 grey (dimensions from the video, not tape-measured), 5.6 mm PBD beans: ~850, half a target cup, where the real cup is ~85% full; copied into the run dir's Assets on 5090-4, not in the shared library",
       "code": "0f8bb2e (PR #78)",
       "layouts": "240 candidates in g1d_lab/600 from scripts/g1d/prepare_pour_half_layouts.py train (the 34 reference-stand real episodes, each cup +-3 cm, target drawn grey/blue, start joints of the real first frame), sharded into seeds 611-622, split=train; the L0 eval layouts are g1d_lab/950",
-      "location": {"host": "5090-4", "run": "/data/robodojo-runs/pour-half-20261101", "path": "output/datagen/r1/lerobot/g1d_lab_pour_half_cup_red_beans_eps380_100"},
+      "location": {
+        "host": "5090-4",
+        "run": "/data/robodojo-runs/pour-half-20261101",
+        "path": "output/datagen/r1/lerobot/g1d_lab_pour_half_cup_red_beans_eps380_100"
+      },
       "published": "no",
       "validation": "export read-back 100 / 55016; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of 6 episodes (seed 611 layouts 0/2/3, seed 617 layouts 4/11/18): arm state within 3.4e-3 rad, gripper within 6e-3, 5 reaccepted, beans in the target differ by 9-533 (seed 611 layout 2 replayed to 15% fill)",
       "notes": "Collection round g1d_pour_beans_half_cup-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Known twin gaps: half the real bean load, so the expert tilts to ~100 deg with the target cup lifted 12 cm (real ~31 deg, 6 cm). Collected on 5090-4 because 5090-2 had no free GPU."
@@ -131,7 +135,11 @@
       "assets": "measuring cups measured 2026-10-19, plastic_mug generated on 5090-2, 5.6 mm PBD beans, 2-5 distractors from 19 Clutter categories (read-only copy of the shared library)",
       "code": "1d39c9d (branch commit before the rebase onto main)",
       "layouts": "1100 candidates in g1d_shenzhen_lab/10 from scripts/g1d/prepare_bean_pour_layouts.py (random hand, both yaws, mug handle toward the holding fingers +-40 deg, bean targets 350-630), sharded into seeds 500-521, split=train",
-      "location": {"host": "5090-2", "run": "/data/robodojo-runs/shenzhen-beans-20261021", "path": "output/datagen/shenzhen-beans-v2/lerobot/g1d_shenzhen_pour_beans_cup_or_mug_500"},
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/shenzhen-beans-20261021",
+        "path": "output/datagen/shenzhen-beans-v2/lerobot/g1d_shenzhen_pour_beans_cup_or_mug_500"
+      },
       "published": "ModelScope dataset ChongZheng/g1d_shenzhen_pour_beans_cup_or_mug_500 (private), 50 data files checked against local size and sha256",
       "validation": "export read-back 500 / 199697; audit.py recomputed acceptance for 500/500, distinct layouts; open-loop replay of 8 episodes: arm state within 2e-3 rad, 6 reaccepted, 2 diverged in the granular beans"
     },
@@ -150,7 +158,11 @@
       "assets": "as the measured-cup dataset: measuring cups measured 2026-10-19, 5.6 mm PBD beans of 0.1 g",
       "code": "a1b6db5 (random pouring hand, cup yaw via scripted_demo.flat_turn, cavity-based pour loop)",
       "layouts": "400 layouts, hand balanced 200 / 200, 6-D Latin hypercube: tall cup |x| 0.05-0.22 m, short cup |x| 0.05-0.18 m, y -0.46..-0.28 m, both yaws 0-90 deg; in that run's Assets, not marked split=train",
-      "location": {"host": "5090-2", "run": "/data/robodojo-runs/office-beans-random-20261019", "path": "output/office_beans/collection_v3/lerobot"},
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/office-beans-random-20261019",
+        "path": "output/office_beans/collection_v3/lerobot"
+      },
       "published": "ModelScope dataset ChongZheng/g1d_office_pour_beans_random_hand_yaw_100 (private), 17 data files checked against local sha256",
       "validation": "exporter read-back 100 / 39827; recount of all 67200 beans over each episode's last 30 frames, none left or spilled; 20-bin coverage of the four position coordinates and 18 yaw bins; max final-second cup tilt 29.88 deg; LeRobot reader decoded 600 first/last frames",
       "notes": "Rendered with the office lights before the 2026-10-30 photo match (sun 3000, bluish fills and dome); the office twin is darker and warmer since (head camera median L* 47.5 -> 31.4), so evaluating a policy trained on it in g1d / g1d_beans_collect also shifts the images. Also collected on the 0.68 m office table at lift 0; since 2026-10-30 the table is 0.715 m (fitted to the photos), 1.186 x 0.590 m, with the lift column 0.035 m higher, so the arms reach the tabletop as before but the cameras see it 3.5 cm closer."
@@ -170,7 +182,11 @@
       "assets": "measuring cups measured 2026-10-19 (140 / 170 mm, 40 / 60 g); red beans as 5.6 mm PBD spheres of 0.1 g",
       "code": "git archive 269898c with scripts/g1d/scripted_demo.py from a83d4f4 (C2C_RIM_DOWN measuring cup 0.045)",
       "layouts": "candidates g1d/9 (400, 4-D Latin hypercube, random seed 20261019) sharded into g1d/100-107 of the run's own Assets copy; not marked split=train (made before split.json); the office eval layouts g1d/0-2 come from build_asset.py and were not used",
-      "location": {"host": "5090-2", "run": "/data/robodojo-runs/office-beans-measured-20261019", "path": "output/office_beans/collection_v2/lerobot"},
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/office-beans-measured-20261019",
+        "path": "output/office_beans/collection_v2/lerobot"
+      },
       "published": "ModelScope dataset ChongZheng/g1d_office_pour_all_red_beans_measuring_cups_100 (private), 16 data files checked against local sha256",
       "validation": "exporter read-back 100 / 40279 frames; independent recount of every bean over each episode's last 30 frames; LeRobot 0.4.4 loader decoded first and last frame of every episode (final_validation.json, sha256.json in the dataset)",
       "notes": "Rendered with the office lights before the 2026-10-30 photo match and on the 0.68 m table before the 2026-10-30 table fit, as g1d_office_pour_beans_random_hand_yaw_100."
@@ -188,9 +204,181 @@
       "assets": "measuring cups from photos before measurement (135 / 158 mm), 4 mm red beans",
       "code": "4271c05 and d45c1d8",
       "layouts": "g1d/9 candidates, seeds 100-107 in that run's Assets",
-      "location": {"host": "5090-2", "run": "/data/robodojo-runs/office-beans-100-20261019", "path": "output/office_beans"},
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/office-beans-100-20261019",
+        "path": "output/office_beans"
+      },
       "published": "no",
       "notes": "Replaced by g1d_office_pour_all_red_beans_measuring_cups_100. Its final-audit process waits for an export that will not finish and has to be stopped by hand."
+    },
+    {
+      "name": "g1d_office_place_block_on_mark_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_place_block_on_mark",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 28720,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one instruction per episode from the task's fifth template (DescManager seeds each env alike), naming the blocks by colour and shape, e.g. \"Place the blue wooden cube block three centimetres wide on the red dot.\"",
+      "acceptance": "block_atomic_v1 (the block resting upright on the table, centre within 15 mm of the mark's, tilt < 6 deg; both grippers open >= 0.8; for the last 30 frames), stricter than the task check (20 mm, 10 deg); 103 of 103 attempts; episodes 280-313 frames",
+      "assets": "Blocks library: block_mark/00000 (new, make_block_mark.py: 70 mm card, 50 mm red disc), wood_block_{cube,short_cylinder,half_cylinder,small_prism,tile,cuboid} paints 00001/00002/00004/00005/00007; built in the run dir on 5090-6, not yet in the shared library on 5090-2",
+      "code": "dd43de7 (scripted_demo.DEMOS[g1d_place_block_on_mark] through Limiter; plugin scripts/datagen/plugins/_block_atomic.py, block_atomic_v1)",
+      "layouts": "150 candidates in g1d/670 from scripts/g1d/prepare_block_pattern_layouts.py --task g1d_place_block_on_mark --train, sharded into seeds 671-673, split=train; expert tests on g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_place_block_on_mark_r1/lerobot/g1d_office_place_block_on_mark_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 28720; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 671 layouts 0/1/2: all reaccepted and task success, arm state within 5.5e-6 rad, gripper within 3.0e-5",
+      "notes": "Collection round g1d_place_block_on_mark-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+    },
+    {
+      "name": "g1d_office_stack_block_on_block_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_stack_block_on_block",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 28685,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one instruction per episode from the task's fifth template (DescManager seeds each env alike), naming the blocks by colour and shape, e.g. \"Put the blue wooden cube block three centimetres wide on top of the green wooden cube block three centimetres wide.\"",
+      "acceptance": "block_atomic_v1 (the top block's centre within 10 mm of the base's horizontally, its bottom within 6 mm of the base's top, tilt < 6 deg; the base within 2 cm of the start; both grippers open >= 0.8; for the last 30 frames), stricter than the task check (15 mm / 8 mm / 10 deg, base 3 cm); 103 of 103 attempts; episodes 280-297 frames",
+      "assets": "Blocks library: bases wood_block_{cube,short_cylinder,cuboid}, tops wood_block_{cube,short_cylinder,tile,half_cylinder,small_prism}, others any of six shapes, paints 00001/00002/00004/00005/00007; built in the run dir on 5090-6, not yet in the shared library on 5090-2",
+      "code": "dd43de7 (scripted_demo.DEMOS[g1d_stack_block_on_block] through Limiter; plugin scripts/datagen/plugins/_block_atomic.py, block_atomic_v1)",
+      "layouts": "150 candidates in g1d/680 from scripts/g1d/prepare_block_pattern_layouts.py --task g1d_stack_block_on_block --train, sharded into seeds 681-683, split=train; expert tests on g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_stack_block_on_block_r1/lerobot/g1d_office_stack_block_on_block_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 28685; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 681 layouts 0/1/2: all reaccepted and task success, arm state within 2.1e-5 rad, gripper within 1.2e-5",
+      "notes": "Collection round g1d_stack_block_on_block-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+    },
+    {
+      "name": "g1d_office_pick_named_block_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_pick_named_block",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 16209,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one instruction per episode from the task's fifth template (DescManager seeds each env alike), naming the blocks by colour and shape, e.g. \"Lift the green wooden cube block three centimetres wide.\"",
+      "acceptance": "block_atomic_v1 (the named block's bottom more than 6 cm above the table; every other block within 2 cm of the start; for the last 30 frames; the hand keeps holding it), stricter than the task check (5 cm, 3 cm); 103 of 104 attempts (seed 692 layout 12 failed); episodes 155-179 frames",
+      "assets": "Blocks library: wood_block_{cube,short_cylinder,half_cylinder,small_prism,tile,cuboid} paints 00001/00002/00004/00005/00007, 3-4 per table; built in the run dir on 5090-6, not yet in the shared library on 5090-2",
+      "code": "dd43de7 (scripted_demo.DEMOS[g1d_pick_named_block] through Limiter; plugin scripts/datagen/plugins/_block_atomic.py, block_atomic_v1)",
+      "layouts": "150 candidates in g1d/690 from scripts/g1d/prepare_block_pattern_layouts.py --task g1d_pick_named_block --train, sharded into seeds 691-693, split=train; expert tests on g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_pick_named_block_r1/lerobot/g1d_office_pick_named_block_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 16209; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 691 layouts 0/1/2: all reaccepted and task success, arm state within 2.3e-5 rad, gripper within 4.4e-6",
+      "notes": "Collection round g1d_pick_named_block-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:55-14:25; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+    },
+    {
+      "name": "g1d_office_put_block_in_tray_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_put_block_in_tray",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 28701,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one instruction per episode from the task's fifth template (DescManager seeds each env alike), naming the blocks by colour and shape, e.g. \"Place the green wooden short cylinder block three centimetres high into the wooden tray.\"",
+      "acceptance": "block_atomic_v1 (the named block's centre inside the tray's cavity, the footprint less the 5 mm walls, and below the rim; the others outside its footprint; the tray within 2 cm of the start; both grippers open >= 0.8; for the last 30 frames), stricter than the task check (outer footprint, tray 2 cm); 103 of 103 attempts; episodes 280-303 frames",
+      "assets": "Blocks library: block_tray/00000 (estimated), wood_block_{cube,short_cylinder,tile,half_cylinder,small_prism} paints 00001/00002/00004/00005/00007; built in the run dir on 5090-6, not yet in the shared library on 5090-2",
+      "code": "dd43de7 (scripted_demo.DEMOS[g1d_put_block_in_tray] through Limiter; plugin scripts/datagen/plugins/_block_atomic.py, block_atomic_v1)",
+      "layouts": "150 candidates in g1d/700 from scripts/g1d/prepare_block_pattern_layouts.py --task g1d_put_block_in_tray --train, sharded into seeds 701-703, split=train; expert tests on g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_put_block_in_tray_r1/lerobot/g1d_office_put_block_in_tray_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 28701; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 701 layouts 0/1/2: all reaccepted and task success, arm state within 1.1e-5 rad, gripper within 3.6e-4",
+      "notes": "Collection round g1d_put_block_in_tray-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+    },
+    {
+      "name": "g1d_office_rotate_block_parallel_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_rotate_block_parallel",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 28583,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one instruction per episode from the task's fifth template (DescManager seeds each env alike), naming the blocks by colour and shape, e.g. \"Straighten the pink wooden long plank block nine centimetres long so it lines up with the table edge.\"",
+      "acceptance": "block_atomic_v1 (the block's long side within 6 deg of the table edge (X), resting upright on the table, tilt < 6 deg, within 5 cm of where it lay; both grippers open >= 0.8; for the last 30 frames), stricter than the task check (10 deg, 6 cm); 103 of 105 attempts (seed 711 layout 8, seed 712 layout 18 failed); episodes 250-345 frames",
+      "assets": "Blocks library: wood_block_{plank,short_plank,cuboid} paints 00001/00002/00004/00005/00007, the long side 25-95 deg off parallel at the start; built in the run dir on 5090-6, not yet in the shared library on 5090-2",
+      "code": "8e3fd59 (scripted_demo.DEMOS[g1d_rotate_block_parallel] through Limiter; plugin scripts/datagen/plugins/_block_atomic.py, block_atomic_v1)",
+      "layouts": "150 candidates in g1d/710 from scripts/g1d/prepare_block_pattern_layouts.py --task g1d_rotate_block_parallel --train, sharded into seeds 711-713, split=train; expert tests on g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417-rot",
+        "path": "output/datagen/g1d_rotate_block_parallel_r1/lerobot/g1d_office_rotate_block_parallel_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 28583; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 711 layouts 0/1/2: all reaccepted and task success, arm state within 5.3e-6 rad, gripper within 7.2e-6",
+      "notes": "Collection round g1d_rotate_block_parallel-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (14:44-15:30; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Collected with 8e3fd59 (place_turned lets go with the gripper fully open: at the grip width the fingertips turned a 90 mm plank 6-17 deg as the hand backed off); the run dir is a copy of the main one with that code, Assets linked to it. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+    },
+    {
+      "name": "g1d_office_line_up_blocks_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_line_up_blocks",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 85518,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one instruction per episode from the task's fifth template (DescManager seeds each env alike), naming the blocks by colour and shape, e.g. \"Put the three blocks in a row, left to right, in the order blue, yellow, green.\"",
+      "acceptance": "block_atomic_v1 (block_0..2 left to right in the named colour order, neighbouring centres 35-65 mm apart along X, each within 10 mm of their mean y, tilt < 6 deg; both grippers open >= 0.8; for the last 30 frames), stricter than the task check (35-70 mm, 15 mm, 10 deg); 103 of 103 attempts; episodes 781-941 frames",
+      "assets": "Blocks library: wood_block_{cube,short_cylinder,tile,half_cylinder} paints 00001/00002/00004/00005/00007, three paints per table; built in the run dir on 5090-6, not yet in the shared library on 5090-2",
+      "code": "dd43de7 (scripted_demo.DEMOS[g1d_line_up_blocks] through Limiter; plugin scripts/datagen/plugins/_block_atomic.py, block_atomic_v1)",
+      "layouts": "150 candidates in g1d/720 from scripts/g1d/prepare_block_pattern_layouts.py --task g1d_line_up_blocks --train, sharded into seeds 721-723, split=train; expert tests on g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_line_up_blocks_r1/lerobot/g1d_office_line_up_blocks_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 85518; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 721 layouts 0/1/2: all reaccepted and task success, arm state within 3.4e-5 rad, gripper within 1.6e-3",
+      "notes": "Collection round g1d_line_up_blocks-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:58-15:56; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+    },
+    {
+      "name": "g1d_office_build_block_pattern_r2_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_build_block_pattern",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 147423,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one fixed instruction in every episode, \"Use the blocks to build the shape on the card.\" (DescManager seeds each env alike, so np.random.choice picks the same of the task's 6 templates)",
+      "acceptance": "pattern_built_v2 (as v1: each block at its pattern place relative to the anchor block within 10 mm horizontally, 6 mm in height, tilt 6 deg, yaw 10 deg; both grippers open >= 0.8; for the last 30 frames; blocks of the same shape and paint may swap places), stricter than the task check (15 mm, 10 mm, 10 deg, 15 deg); 103 of 107 attempts (2 gates with a piece knocked over, 2 cars with a piece 10.2 / 10.7 deg off in yaw); exported: house 12, bridge 11, tower 11, ell 11, gate 10, steps 10, pyramid 9, big_house 9, wall 9, car 8; 0 / 1 / 2 distractor blocks in 32 / 43 / 25; final error 0.3-4.9 mm, yaw 0.1-9.2 deg; episodes 802-2361 frames",
+      "assets": "Blocks library: wood_block_* (11 shapes) paints 00000/00001/00002/00004/00005/00007, block_pattern_card/00000-00009 (00003-00009 new, painted); the new cards in the shared library on 5090-2 since 11-02, built in the run dir's Assets on 5090-6",
+      "code": "dd43de7 (scripted_demo.block_pattern_actions through Limiter; plugin scripts/datagen/plugins/g1d_build_block_pattern.py)",
+      "layouts": "150 candidates in g1d/660 from scripts/g1d/prepare_block_pattern_layouts.py --train (layout i shows pattern i mod 10), sharded into seeds 661-663, split=train; eval layouts are g1d/0-2 (build_asset.py), the benchmark block_pattern@v1 g1d/900 (patterns 0-2 only) and the expert tests g1d/950",
+      "location": {
+        "host": "5090-2",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_build_block_pattern_r2/lerobot/g1d_office_build_block_pattern_r2_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 147423; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 661 layouts 0/1/2: all reaccepted and task success, arm state within 3.2e-5 rad, gripper within 7.6e-4",
+      "notes": "Collection round g1d_build_block_pattern-r2 on the platform: round 2 of the block pattern task, ten patterns (round 1 has the first three). Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:59-17:29; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
     }
   ]
 }

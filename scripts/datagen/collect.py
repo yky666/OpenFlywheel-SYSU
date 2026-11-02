@@ -231,7 +231,7 @@ def main():
 
     sys.argv = [sys.argv[0], "--env_cfg_type", args.env_cfg, "--task_name", args.task, "--seed", str(args.seed)]
     sys.argv += ["--layout_ids", ",".join(map(str, todo)), "--allow_train_layouts", *remaining]
-    scripted_demo.main(extra_kit_args="--/renderer/multiGpu/enabled=false", policy_module="scripts.datagen.collect")
+    scripted_demo.main(policy_module="scripts.datagen.collect")
 
 
 if __name__ == "__main__":

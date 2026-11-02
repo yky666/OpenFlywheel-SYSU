@@ -228,7 +228,7 @@ def main():
         "g1d_pour_beans_measuring_cups",
         *remaining,
     ]
-    demo.main(extra_kit_args="--/renderer/multiGpu/enabled=false")
+    demo.main()
 
 
 if __name__ == "__main__":

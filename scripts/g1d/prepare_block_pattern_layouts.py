@@ -1,6 +1,7 @@
 """More layouts of a block task than build_asset.py's eval seeds 0-2, from the same generator
-(build_asset.PATTERN_TASKS: g1d_build_block_pattern (照图搭积木) layout i shows pattern i mod 3, the sorting tasks
-draw their cards and blocks; each layout from an RNG keyed by task, seed and i, so seeds never share a layout). Into
+(build_asset.PATTERN_TASKS: g1d_build_block_pattern (照图搭积木) layout i shows pattern i mod len(PATTERNS), 3 until
+round 2 added patterns; the sorting and atomic tasks draw their cards and blocks; each layout from an RNG keyed by
+task, seed and i, so seeds never share a layout). Into
 <assets>/Eval_Layout/RoboDojo/g1d/<seed>/<task>_<i>.json.
 
     python scripts/g1d/prepare_block_pattern_layouts.py --assets <run>/Assets --seed 900 --count 30          # benchmark

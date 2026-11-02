@@ -55,7 +55,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
        > output/datagen/<批次>.log 2>&1 &
    ```
 
-   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>.log`。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
+   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死。卡上已有别人的进程时相应减少。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
 6. **导出和审计**：
 
    ```bash
@@ -125,7 +125,8 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 ## 用本仓库评估外部训练的 checkpoint
 
 - 模型评测按「测试基准」打分：基准（平台数据库，`<slug>@v<n>`）是一组任务 × env 配置 × 布局 seed，提交评测时选了基准，`request.json` 的 `benchmark_jobs` 就是要跑的条目，`result.json` 的 `runs` 每个条目一条（task、env_cfg 和条目一致，带 seed），平台按回合数加权和按条目平均两种算法出成绩。
-- 评测申请走数采平台「模型评测」：提交人填 checkpoint、部署代码、接口（本体、动作空间、图像、指令）、任务、场景、泛化等级和回合数，写到 `real2sim/evals/<编号>/request.json`；评测抽屉里有给 coding agent 的部署与评测任务。策略名用评测编号；跑完把运行目录的 `eval_result/` 同步到平台只读扫描的回合目录（页面「数据来源」里列出，当前是 `5090-2:/root/RoboDojo/eval_result/`），并写 `real2sim/evals/<编号>/result.json`，用 `r2s publish` 发布到平台（`summary`、`runs`：每个任务 × env 配置 × 等级的回合数、成功率、95% 区间、专家对照，`issues`），平台据此显示结果。凭据不要写进这两个文件。
+- 模型先在数采平台「评测 · 模型管理」登记（平台数据库，kind `model`，`models.py`）：每个模型有只追加的版本列表，每个版本写较上一版本的差异（v1 除外）、推理代码、权重和可选的训练数据。权重只收 PAI OSS 路径（`oss://<bucket>/<路径>`；DSW 上的 `/mnt/data/<路径>` 就是 `oss://ai-yw2030-oss/2030-EAI/<路径>`）：`5090-2` 磁盘有限，也没有 OSS 工具和凭据，评测时在 DSW 上从挂载读、经本机中转只拷进这次评测的运行目录，评测完删掉。版本可写一个短名 `label`（如 `step3000 · 夹爪 0.96`），模型详情的成功率折线图和版本下拉用它。模型登记之前的评测，仿真平台管理员用 `POST /api/model-version` 带 `imported_from: <评测编号>` 导入成版本（权重必须等于那条评测的 `checkpoint`，可以是服务器路径），再把评测的 `reg` 改成 `{"model", "model_version"}` 挂上；挂上时申请的其他内容不变。
+- 评测申请走数采平台「模型评测」：提交人选已登记的模型和版本（服务器把这个版本的 `model_name`、`version`、`changes`、`code`、`checkpoint`（即 OSS 权重路径）抄进申请，之后改模型不影响这条评测；脚本专家基线 `framework: scripted_demo` 不用登记模型），再填接口（本体、动作空间、图像、指令）、任务、场景、泛化等级和回合数，写到 `real2sim/evals/<编号>/request.json`；评测抽屉里有给 coding agent 的部署与评测任务。策略名用评测编号；跑完把运行目录的 `eval_result/` 同步到平台只读扫描的回合目录（页面「数据来源」里列出，当前是 `5090-2:/root/RoboDojo/eval_result/`），并写 `real2sim/evals/<编号>/result.json`，用 `r2s publish` 发布到平台（`summary`、`runs`：每个任务 × env 配置 × 等级的回合数、成功率、95% 区间、专家对照，`issues`），平台据此显示结果。凭据不要写进这两个文件。
 - 策略适配代码属于 XPolicyLab（子模块，不在本仓库里改）。LeRobot 格式的策略（ACT、SmolVLA、Pi0 等）读的是官方转换器的键名，只有按本契约导出的数据集能直接用。
 - G1-D 目前只注册在本仓库的 `env_cfg/robot/_robot_info.json` 里。XPolicyLab 的 `utils/robot/_robot_info.json` 还没有 `g1d*`，走 XPolicyLab 的 `train.sh` 会拿不到动作维度，需要给 XPolicyLab 提 PR。
 - 命令：`bash scripts/robodojo.sh eval --policy-dir XPolicyLab/policy/<策略> --task <任务> --ckpt <名称> --policy-env <环境> --env-cfg <数据集的配置> --action-type joint --eval-num <N>`。
@@ -135,7 +136,8 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 ## 常见坑
 
-- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`。看见多张卡时，不管 `--device` 怎么设，每一路都在 0 号卡上渲染；5090-4 上 6 路同时跑时 0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出（10-30）。只看见一张卡时，渲染和物理都在这张卡上，出图正常。
+- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`（`run_batch.py` 已经这样起 worker）。`src/eval_client/main.py` 总是关掉多卡渲染，只看见一张卡时再补上 `--/renderer/activeGpu=N --/physics/cudaDevice=0`：Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制，不指定时渲染默认在 0 号卡上（10-30 在 5090-4 上 6 路同时跑，0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出）。所有卡都可见、用 `--device cuda:N` 也能在 N 号卡上渲染，但每个进程会在其余每张卡上各留约 250 MB 的 CUDA 上下文，8 卡各跑 4 路时每张卡要多背约 7 GB（11-02 实测）。
+- G1-D 的 env 配置（`g1d_aurora_lite_ws` 除外）用 `observation.vision.cameras` 只渲染数据集和策略用的 3 路相机，第三人称 `cam_third` 和双目右眼 `cam_head_right` 不创建，单进程每步快约 7%。要看第三人称视频时，在运行目录里临时去掉这一行。
 - 每个 worker 的 `ROBODOJO_RUN_ID` 要唯一（`run_batch.py` 已经处理了）。否则同一秒启动的评测会写进同一个 `eval_result` 时间戳目录，互相删掉对方的临时视频。
 - 一个采集进程最多跑任务的 `eval_nums` 个布局（默认 50），剩下的由 `run_batch.py` 自动续跑。
 - 官方转换器会把输入目录里的所有 `.hdf5` 都转换进去，并且会先删掉同名的输出目录。所以只能通过 `export.py` 调用它：它只暂存选中的回合，输出目录已存在时直接拒绝。

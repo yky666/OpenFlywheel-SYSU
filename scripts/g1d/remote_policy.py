@@ -258,7 +258,7 @@ def main():
     sys.argv += ["--additional_info", Path(args.output).name, "--headless", "--enable_cameras"]
     sys.argv += [
         "--kit_args",
-        "--enable isaacsim.replicator.behavior --enable isaacsim.sensors.camera --/renderer/multiGpu/enabled=false",
+        "--enable isaacsim.replicator.behavior --enable isaacsim.sensors.camera",
     ]
     runpy.run_path(sys.argv[0], run_name="__main__")
 

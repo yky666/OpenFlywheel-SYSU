@@ -1,10 +1,12 @@
 """scripts/datagen plugin for g1d_build_block_pattern (照图搭积木): the scripted expert builds the pattern on the card
 from the scattered wood blocks (scripted_demo.block_pattern_actions, through its Limiter).
 
-Acceptance pattern_built_v1, the locked platform definition (real2sim/tasks/g1d_build_block_pattern/registration.json)
+Acceptance pattern_built_v2, the locked platform definition (real2sim/tasks/g1d_build_block_pattern/registration.json)
 with tighter tolerances than the task's check, held for HOLD frames in a row: every block within XY_TOL / Z_TOL of its
-place in the pattern (the pattern frame taken from its anchor block, anywhere on the table, turned any way), upright
-within TILT_DEG and turned within YAW_DEG of the pattern (mod its symmetry), and both grippers open at least OPEN.
+place in the pattern (the pattern frame taken from its anchor block, anywhere on the table, turned any way; blocks of
+the same shape and paint may swap places), upright within TILT_DEG and turned within YAW_DEG of the pattern (mod its
+symmetry), and both grippers open at least OPEN. (v1, round 1: no swapping, the first three patterns only.) An episode
+runs for its pattern's block_patterns.step_lim, as the task does.
 """
 
 import numpy as np
@@ -14,8 +16,8 @@ from scripts.g1d import scripted_demo as demo
 from scripts.objects import block_patterns
 
 TASK = "g1d_build_block_pattern"
-ACCEPTANCE = "pattern_built_v1"
-STEP_LIM = 2700  # actions: the task's 90 s
+ACCEPTANCE = "pattern_built_v2"
+STEP_LIM = max(block_patterns.step_lim(p) for p in block_patterns.PATTERNS)  # each episode: its own
 TAIL = 60  # actions the last command is held after the script ends
 HOLD = 30  # frames (1 s) the acceptance must hold
 XY_TOL, Z_TOL, TILT_DEG, YAW_DEG = 0.010, 0.006, 6.0, 10.0  # the task's check: 15 mm, 10 mm, 10 deg, 15 deg
@@ -44,6 +46,7 @@ def errors(poses, pattern):
         block_patterns.targets(pattern),
         [block_patterns.YAW_PERIOD[cat] for cat, _, _ in pattern["pieces"]],
         pattern["anchor"],
+        block_patterns.groups(pattern),
     )
 
 
@@ -56,6 +59,7 @@ class Episode:
     def __init__(self, env):
         self.env, self.lm = env, env.scene_manager.layout_manager
         self.pattern = env.pattern[0]
+        env.step_lim = block_patterns.step_lim(self.pattern)
         self.labels = block_patterns.labels(self.pattern)
         self.reject = None
         self.last = None
