@@ -1,9 +1,10 @@
-"""Blue microfiber cleaning towels (Garment/microfiber_towel/0000{0,1}) as PhysX particle-cloth assets.
+"""Blue microfiber cleaning towel (Garment/microfiber_towel/00000, 30x30 cm) and its size variant (/00001, 30x70 cm)
+as PhysX particle-cloth assets.
 
-Source: platform registrations Garment/microfiber_towel/00000 (30x30 cm) and /00001 (30x70 cm), 2026-11-02 15:00:46,
-by 种政 (agent). The photos are three product images, not shots of this towel; sizes are the nominal product sizes
-(not measured with a tape) and the mass is 300 g/m2 x area (not weighed). Material parameters are the engineering
-candidates of the LeHome wiping cloth (Garment/lehome_wiping_cloth/00000), not fitted to this fabric.
+Source: platform registration Garment/microfiber_towel/00000 by 种政 (agent), updated 2026-11-02 16:3x: three product
+images (not shots of this towel), the nominal 30x30 cm product size (not measured with a tape), 25 g weighed by the
+user, "almost no stretch" (user). The 30x70 cm variant keeps the base's areal density, colour and hem. Stretch and
+contact parameters are tuned candidates (check_cloth.py runs), not fitted to measured fabric data.
 
 Usage:
     python scripts/objects/make_microfiber_towel.py [TYPE_DIR]    # default Assets/Object/Real2Sim/Garment
@@ -28,26 +29,29 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = ROOT / "real2sim/objects/Garment/microfiber_towel"
-AREAL_DENSITY = 0.300  # kg/m2, estimated: common microfiber cleaning towel weight, not weighed
+BASE = 0
 THICKNESS = 0.002  # m, estimated from the photos; the cloth is simulated as a midsurface
 SPACING = 0.01  # m, target node spacing (the LeHome cloth's)
 HEM = 0.005  # m, hemmed edge band width, estimated from the photos
 PX_PER_M = 2000  # texture resolution, 2 px/mm
-# index: (length, width) in m, the registration's nominal "长", "宽"
+# index: (length, width) in m; the base's are the registration's nominal "长", "宽", the variant's its product size
 TOWELS = {0: (0.30, 0.30), 1: (0.70, 0.30)}
 # product photo 3 (flat towel on white): a flat terry patch with even light, (left, top, right, bottom) px
 TEXTURE_SOURCE = ("IMG_5005.jpg", (380, 430, 620, 570))
 SOURCE_PX_PER_M = 1300  # the towel's ~0.70 m spans ~900 px in that photo
-RUNTIME = {  # LeHome wiping cloth candidates (cloth admission 2026-10-31 / failure review 2026-11-01)
+RUNTIME = {  # started from the LeHome wiping cloth's candidates; tuned with check_cloth.py on 2026-11-02:
+    # stretch 1e8 (the towel barely stretches; 1e4-1e8 and 64 vs 128 iterations change little, the physics rate does:
+    # thread strain while hanging ~5 % at the pinch at 300 Hz, < 1 % at 480 Hz), particle friction 1.0 (microfiber
+    # grips; at 0.5 friction pads lose the corners while folding)
     "garment_config": {
         "self_collision": True,
         "self_collision_filter": True,
-        "stretch_stiffness": 10000,
+        "stretch_stiffness": 1e8,
         "bend_stiffness": 0.00005,
         "shear_stiffness": 1000,
         "spring_damping": 0.2,
     },
-    "particle_material": {"friction": 0.5, "adhesion": 0.0, "particle_adhesion_scale": 0.0},
+    "particle_material": {"friction": 1.0, "adhesion": 0.0, "particle_adhesion_scale": 0.0},
     "particle_system": {
         "solver_position_iteration_count": 64,
         "contact_offset": 0.001,
@@ -170,19 +174,20 @@ def write_usd(dest, points, faces, uv, texture):
 
 
 def build(index, type_dir):
-    spec = json.loads((SPECS / f"{index:05d}/spec.json").read_text(encoding="utf-8"))
+    spec = json.loads((SPECS / f"{BASE:05d}/spec.json").read_text(encoding="utf-8"))
+    assert registered_size(spec) == TOWELS[BASE], (spec["dimensions_mm"], TOWELS[BASE])
+    areal = spec["mass_g"] / 1000 / (TOWELS[BASE][0] * TOWELS[BASE][1])  # weighed base mass over its nominal area
     length, width = TOWELS[index]
-    assert registered_size(spec) == (length, width), (spec["dimensions_mm"], TOWELS[index])
     points, faces, uv = grid(length, width)
     assert (signed_areas(points, faces) > 0).all(), "faces must wind counter-clockwise seen from +Z"
     area = float(signed_areas(points, faces).sum())
     assert abs(area - length * width) < 1e-9
-    mass = AREAL_DENSITY * length * width
+    mass = areal * length * width
     dest = type_dir / "microfiber_towel" / f"{index:05d}"
     dest.mkdir(parents=True, exist_ok=False)
     (dest / "textures").mkdir()
     texture = f"microfiber_towel_{index:05d}.png"
-    image, patch_px = towel_texture(SPECS / f"{index:05d}/reference", length, width, seed=index)
+    image, patch_px = towel_texture(SPECS / f"{BASE:05d}/reference", length, width, seed=index)
     image.save(dest / "textures" / texture)
     write_usd(dest, points, faces, uv, texture)
     np.savez_compressed(dest / "mesh.npz", points=points, faces=faces)
@@ -197,12 +202,14 @@ def build(index, type_dir):
     }
     mesh_sha = hashlib.sha256(points.astype("<f4").tobytes() + faces.astype("<i4").tobytes()).hexdigest()
     uid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"robodojo/garment/microfiber_towel/{index}"))
-    reference = SPECS / f"{index:05d}/reference" / TEXTURE_SOURCE[0]
+    reference = SPECS / f"{BASE:05d}/reference" / TEXTURE_SOURCE[0]
+    variant = {"variant_of": f"Garment/microfiber_towel/{BASE:05d}"} if index != BASE else {}
     dump(
         dest / "metadata.json",
         {
             "uuid": uid,
             "asset_id": f"Garment/microfiber_towel/{index:05d}",
+            **variant,
             "physics": {"mass": round(mass, 6), "size": extents},
             # measured on the generated mesh, per the registration's names: 长 = X extent, 宽 = Y extent
             "measurements_mm": {"长": round(extents[0] * 1000, 1), "宽": round(extents[1] * 1000, 1)},
@@ -233,10 +240,14 @@ def build(index, type_dir):
             "generator": "scripts/objects/make_microfiber_towel.py",
             "registration_updated_at": spec["updated_at"],
             "dimensions_source": "nominal product size given by the user, not measured",
-            "mass_source": f"estimated {AREAL_DENSITY * 1000:.0f} g/m2 x {length:.2f} m x {width:.2f} m, not weighed",
-            "candidate_areal_density_kg_m2": AREAL_DENSITY,
+            "mass_source": (
+                "weighed by the user (registration mass_g)"
+                if index == BASE
+                else f"base areal density {areal * 1000:.1f} g/m2 x {length:.2f} m x {width:.2f} m (size variant)"
+            ),
+            "areal_density_kg_m2": round(areal, 6),
             "candidate_thickness_m": THICKNESS,
-            "material_source": "LeHome wiping cloth particle-cloth candidates, not fitted to this fabric",
+            "material_source": "tuned candidates for an almost inextensible towel (check_cloth.py), not fitted",
             "texture": {
                 "file": f"textures/{texture}",
                 "source": reference.name,
@@ -303,7 +314,7 @@ def main():
     if args.texture_only:
         args.texture_only.mkdir(parents=True, exist_ok=True)
         for index, (length, width) in TOWELS.items():
-            image, _ = towel_texture(SPECS / f"{index:05d}/reference", length, width, seed=index)
+            image, _ = towel_texture(SPECS / f"{BASE:05d}/reference", length, width, seed=index)
             image.save(args.texture_only / f"microfiber_towel_{index:05d}.png")
         return
     try:
