@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第二节）。
+本会话分支：`chongzheng/task-blocks-atomic`（[PR #105](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/105)，已合并、已部署 `3d150d8`）、`chongzheng/task-blocks-pattern-r2`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第三节）。
 同日另一会话分支：`chongzheng/platform-model-charts`（worktree `../RoboDojo-model-registry`，基于 `origin/main@9c4bf42`）：线上已有的 19 条模型评测整理成 7 个模型、各自的版本；模型详情加各版本成功率折线图，测试基准详情加各模型对比折线图（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-model-registry`（同一 worktree，PR #106、#107 已合并、已上线 `68063e4`）：仿真平台「评测」板块加「模型管理」：评测前先登记模型，每个版本写较上一版本的差异、推理代码、权重（只收 PAI OSS 路径），提交评测改成选模型和版本（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
@@ -105,7 +105,8 @@
 - **共享库**（5090-2）：新增 `block_mark/00000` 和 `block_pattern_card/00003–00009`（32 个文件，`--ignore-existing`，属主 1008，清单 `/data/robodojo-assets/backups/blocks-atomic-install-*.added.txt`），`r2s scan` 过。采集布局（seed 660–723、950）没装库，只在 5090-6 运行目录。
 - **服务器事故**：5090-6 12:30 起约 1.5 小时 sshd 握手即断，之后自己恢复。期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集退出；已停掉我在 5090-4 的进程、删掉那 10 GB 输出（剩 14 GB），全部改在 5090-6 重采。那段时间本机到服务器很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。编辑器在 14:54 把 4 个文件的旧缓冲写回过工作区（早期草稿：未格式化、`from block_patterns import`），已 `git checkout` 恢复。
 - **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）193 passed、5 skipped（含新的 `test_block_atomic.py`、`test_block_patterns.py` 的互换测试）；GPU 上的见上。采集用的是合并 `main` 的 `sim-throughput`（每卡 4 进程、只渲染 3 路相机）之前的代码：HDF5 里本来就只录 `cam_head` 和两个腕部相机，和新代码的数据格式一样。
-- **剩余**：7 份数据都没上传（ModelScope / OSS）；原子任务和新的 7 个造型还没有测试基准（`block_pattern@v1` 只有前 3 个造型）。下一会话入口：`scripts/datagen/registry.json` 末尾 7 条、5090-6 运行目录 `/data/robodojo-runs/blocks-expand-20261102-114417`（和 `…-rot`）。
+- **数据搬家**（11-02 20:0x，用户同意）：5090-6 的 `/data` 到了 99%（这次的运行目录占 76 GB），7 份导出和原始 HDF5 用内网直传搬到 5090-2 的同名路径（`rsync --checksum` 核对 0 差异）后删了 5090-6 上的 `output/`，5090-6 回到 98 GB 可用，5090-2 剩 59 GB（98%，也偏紧）；`registry.json` 位置改成 5090-2。服务器之间其实同在一个内网（22 端口互通、约 600 MB/s），之前「不能直连」的说法不对：缺的只是授权，5090-2 又关了代理转发。现在 5090-2 有专用传输密钥 `/root/.ssh/cluster_xfer`，已加进 5090-4、5090-6 的 root `authorized_keys`（限 `from="192.168.0.0/24"`，原文件有备份），只能从 5090-2 拉 / 推；内网地址和用法在本机 `.agent/ops.local.md`。
+- **剩余**：7 份数据都没上传（ModelScope / OSS）；原子任务和新的 7 个造型还没有测试基准（`block_pattern@v1` 只有前 3 个造型）。下一会话入口：`scripts/datagen/registry.json` 末尾 7 条；数据在 5090-2 `/data/robodojo-runs/blocks-expand-20261102-114417`（和 `…-rot`）的 `output/datagen/`，代码和资产副本还在 5090-6 的同名目录。
 
 ### 仿真评测和数据生成提速（2026-11-02，`chongzheng/sim-throughput`）
 
@@ -183,7 +184,7 @@
   - `git archive` 给子模块建空目录，`ln -s` 会把链接建进空目录里（`XPolicyLab/XPolicyLab`），结果 Kit 报「No device could be created」、eval client 找不到 `client_server`。建运行目录时先 `rmdir XPolicyLab third_party` 再链接。
   - `collect.py` 不要设 `CUDA_VISIBLE_DEVICES`，照 `run_batch.py` 传 `--device cuda:<卡> --device_id <卡>`。
   - `run_batch.py` 的 `status.json` 里 `accepted` 不是实时的，进度数 `raw/seed*/episode_*.json`。换卡续跑：放 `STOP` 让工作进程跑完手上的回合，再 `--resume --gpus ...`（并行数上限是分片数）。
-  - 5090-6 没有共享库，也没有 `robodojo-lerobot`：运行目录的 `Assets/` 从 5090-4 运行目录只拷办公室要用的部分（Background、Sensor、Traj、Material 的 `Base`/`Fluid`/`Garment`/`Templates`/`material_0122`/`material_0564`、`Room/real_scene1`、`Robots/g1d`、积木库），经本机中转 1.5 GB 用了 31 分钟（服务器之间不能直连：5090-6 上的 sshd 关了代理转发）；导出用运行目录里的 `lerobot-venv`（RoboDojo 环境的 python `--system-site-packages`，按 5090-4 `robodojo-lerobot` 的 `pip freeze` 精确版本装，去掉 torch / nvidia，lerobot 0.4.4）。
+  - 5090-6 没有共享库，也没有 `robodojo-lerobot`：运行目录的 `Assets/` 从 5090-4 运行目录只拷办公室要用的部分（Background、Sensor、Traj、Material 的 `Base`/`Fluid`/`Garment`/`Templates`/`material_0122`/`material_0564`、`Room/real_scene1`、`Robots/g1d`、积木库），经本机中转 1.5 GB 用了 31 分钟（当时以为服务器之间不能直连；11-02 晚核实内网是通的，现在 5090-2 可用专用密钥直传，见「最近任务」第三节）；导出用运行目录里的 `lerobot-venv`（RoboDojo 环境的 python `--system-site-packages`，按 5090-4 `robodojo-lerobot` 的 `pip freeze` 精确版本装，去掉 torch / nvidia，lerobot 0.4.4）。
   - 18:13 平台切到网关后，后端只认网关签名：agent 调接口照 `ops.sh scan` 用 `platform.env` 的 `R2S_GATEWAY_SECRET` 给每个请求签名（`via: agent`）。本机和服务器的 `/tmp/r2s_api.py` 被几个会话共用、互相覆盖过，脚本要用自己的文件名。
 - **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7，合并 `474cd8c` 之后）169 passed、5 skipped；GPU 上：探针 2 回合、采集 206 回合、导出读回、审计、回放 6 回合、基线 60 回合（`_result.json` eval_time 各 15、退出码 0）。没在浏览器里看线上平台，用平台 Store 读到任务锁定、轮次和评测「已完成」并带结果。
 - **剩余**：两个数据集没上传；指令固定一句英文的框架行为没改（要用户决定）；分拣专家过中线放置时跟踪误差偶尔大，这一轮没出失败。
