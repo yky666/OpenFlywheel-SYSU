@@ -852,6 +852,9 @@ def scan_episodes(roots):
                     "config": config,
                     "seed": int(seed[1]) if seed else None,
                     "run_id": run_id,
+                    # an exported dataset's episodes (scripts/datagen/qc_publish.py): its name and collection round
+                    "dataset": result.get("dataset"),
+                    "round": result.get("round"),
                     "layout_id": detail.get("layout_id"),
                     "success": bool(detail.get("success")),
                     "score": detail.get("score"),
