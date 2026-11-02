@@ -68,7 +68,8 @@
 - **验证**：`bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）169 passed、5 skipped，`test_split.py` 的 502 提示断言改成「数据平台」；本机临时平台浏览器里看了产品栏、`#datasets` 页（标题「BanzhiFlywheel · 数据平台」）和成员管理（「数据平台角色」列）。已合并（[PR #93](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/93)，`c4396d2`），11-02 10:2x `split.sh gateway c4396d2`、`split.sh data c4396d2` 上线（上一个 release：网关 `a6407d7`、数据后端 `81fb5f9`）；仿真后端没动（拆分后这几处文字不经它）。上线后核对：`split.sh status` 两条隧道和两个服务都在，公网首页 200 且是新名字，阿里云本机探两个后端未签名请求都回 401。
 - **占位页**（用户随后要求：看板、质检、查询先占位）：`index.html` 的 `DATA_PAGES`：数据平台在产品栏下有一排页面导航（复用仿真平台第三排 `#pages` 的样式，`.app.no-sub` 时 `--sub` 为 0，所以它吸顶在产品栏下，数据集页左栏改按 `--top` 吸顶），顺序「看板 `#data-dash` · 数据集 `#datasets` · 质检 `#data-qa` · 查询 `#data-query`」；`DATA_TODO` 里的三页标「待实现」，页面只有标题、一句规划用途和「待实现」空状态。产品栏「数据平台」回到上次打开的数据平台页（`UI.navLast.dataPlatform`），默认数据集。没有新接口。
   - 验证：`node --check` 页面脚本、`bash scripts/check.sh origin/main` 169 passed、5 skipped；本机临时平台浏览器：四页切换、三页「待实现」；逐页量了 `#pages` / `.side` 的显示和 `--top`（数据平台四页 100 px、数据质检 156 px 三排照旧、成员管理 56 px 无页面排、总览 112 px）。
-  - 工作区里发现一处来历不明的未提交改动（3 处「数据平台管理员」改回「数据集管理员」），没提交，`git stash` 存着（`stash@{0}`），等用户决定。
+  - 上线：[PR #96](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/96) 合并（`a5771a4`），11-02 10:4x `split.sh gateway a5771a4`（自 `c4396d2` 起只改了 `index.html`，数据后端仍是 `c4396d2`）；`split.sh status` 正常，公网首页 200 且是新页面。
+  - 工作区里出现过一处来历不明的未提交改动（3 处「数据平台管理员」改回「数据集管理员」），用户确认不是他改的，已丢弃；`main` 和线上都是「数据平台管理员」。
 
 ### 仿真平台导航分三个板块（2026-11-02，`chongzheng/platform-nav-groups`）
 
