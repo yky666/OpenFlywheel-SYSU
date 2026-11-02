@@ -927,6 +927,60 @@ def test_benchmarks(tmp_path, monkeypatch):
         httpd.shutdown()
 
 
+def test_sim_datasets(tmp_path, monkeypatch):
+    registry = tmp_path / "registry.json"
+    names = [p for d in server.sim_datasets.DEFAULTS for p in d["parts"]] + ["g1d_extra_100"]
+    location = {"host": "5090-6", "run": "/data/run", "path": "out"}
+    registry.write_text(
+        json.dumps({"datasets": [{"name": n, "task": "t", "episodes": 100, "location": location} for n in names]})
+    )
+    parts = server.sim_datasets.parts(registry)
+    assert len(parts) == len(names) and parts[0]["location"] == "5090-6:/data/run/out"
+    monkeypatch.setattr(server.Handler, "info", {"datagen_parts": parts}, raising=False)
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    assert server.sim_datasets.seed_defaults(store) == 2 and server.sim_datasets.seed_defaults(store) == 0
+    for doc in store.list("simdataset"):
+        assert server.sim_datasets.error(doc, set(names)) == ""
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    v1, v2 = "/api/items?kind=simdataset&id=blocks@v1", "/api/items?kind=simdataset&id=blocks@v2"
+    try:
+        assert call("bob", "PUT", v1, {"name": "x"})[0] == 403  # sim admins only
+        assert call("boss", "PUT", v1, {"parts": ["g1d_extra_100"]})[1]["parts"] == ["g1d_extra_100"]  # a draft
+        assert call("boss", "PUT", v1, {"status": "published"})[1]["status"] == "published"
+        assert call("boss", "PUT", v1, {"parts": names[:1]})[0] == 409  # a published version keeps its parts
+        new = "/api/items?kind=simdataset&id=mix@v1"
+        assert call("boss", "PUT", new, {"name": "x", "parts": ["nope"]})[0] == 400  # not in registry.json
+        assert call("boss", "PUT", new, {"name": "x", "parts": names[:1] * 2})[0] == 400
+        assert call("boss", "PUT", "/api/items?kind=simdataset&id=mix@v2", {"name": "x", "parts": names[:1]})[0] == 400
+        status, doc = call("boss", "PUT", new, {"name": "混合", "parts": names[:2]})
+        assert status == 200 and doc["version"] == 1 and doc["status"] == "draft"
+        assert call("bob", "POST", "/api/simdataset-fork", {"id": "blocks@v1"})[0] == 403
+        status, doc = call("boss", "POST", "/api/simdataset-fork", {"id": "blocks@v1"})
+        assert (
+            status == 200
+            and doc["id"] == "blocks@v2"
+            and doc["status"] == "draft"
+            and doc["forked_from"] == "blocks@v1"
+        )
+        assert call("boss", "PUT", v2, {"parts": names[:3], "version": 9})[1]["version"] == 2  # the version is fixed
+        assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
+    finally:
+        httpd.shutdown()
+
+
 def test_task_lock_and_rounds(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "TASKS_DIR", tmp_path / "tasks")
     monkeypatch.setattr(server, "COLLECTIONS_DIR", tmp_path / "collections")

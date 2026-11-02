@@ -700,6 +700,7 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .qa-side > .flist { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .fopt.qa-ds { flex-wrap: wrap; row-gap: 2px; padding: 7px 10px; }
 .qa-ds-name { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 13px; }
+.qa-ds-st { color: var(--faint); font-size: 12px; font-weight: 500; }
 .qa-ds-sub { flex-basis: 100%; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.45; }
 .qa { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(440px, 6fr); align-items: start; gap: 16px; }
 .qa-list { max-height: calc(100vh - var(--top) - 210px); }
@@ -847,10 +848,10 @@ const base = (p) => String(p).split('/').pop();
 const opts = (options, value) => Object.entries(options).map(([k, l]) => `<option value="${esc(k)}" ${k === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 const ic = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-const KINDS = ['scene', 'object', 'task', 'episode', 'embodiment', 'evaluation', 'prototype', 'benchmark', 'collection'];
-const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa', embodiment: 'robots', evaluation: 'evals', prototype: 'prototypes', benchmark: 'benchmarks', collection: 'collections'};
+const KINDS = ['scene', 'object', 'task', 'episode', 'embodiment', 'evaluation', 'prototype', 'benchmark', 'collection', 'simdataset'];
+const TAB_OF = {scene: 'scenes', object: 'objects', task: 'tasks', episode: 'qa', embodiment: 'robots', evaluation: 'evals', prototype: 'prototypes', benchmark: 'benchmarks', collection: 'collections', simdataset: 'simdatasets'};
 const KIND_LABEL = {scene: '场景', object: '物体', task: '任务', episode: '回合', embodiment: '本体', evaluation: '评测', prototype: '研究资产', benchmark: '测试基准', collection: '采集轮次'};
-const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: []};
+const S = {scene: [], object: [], task: [], episode: [], embodiment: [], evaluation: [], prototype: [], library: [], benchmark: [], collection: [], simdataset: []};
 const UI = {
   tab: 'overview', drawer: null, ep: null, navLast: {}, taskDim: 'custom', taskStatus: 'all', taskQ: '', sel: new Set(), loaded: false, syncing: false, syncedAt: '',
   osel: new Set(),  // objects ticked on the objects page, for bulk review and owner assignment
@@ -860,7 +861,7 @@ const UI = {
   qaRate: 1,  // playback speed of the QA videos, kept when another episode is picked
   vpick: {},  // object drawer id -> the variant whose render is previewed in it
   obj: {q: '', photo: false, status: '', owner: '', phys: '', hidden: false, view: localStorage.objView || 'cards', closed: new Set((() => { try { return JSON.parse(localStorage.objLibClosed || '[]'); } catch { return []; } })())},
-  qa: {dataset: '', task: '', config: '', policy: '', result: '', status: 'pending'},
+  qa: {set: '', dataset: '', task: '', config: '', policy: '', result: '', status: 'pending'},
 };
 let INFO = {};
 let ME = null;
@@ -1213,7 +1214,7 @@ function gallery(key, paths = [], limit = 24) {
 // ---------- navigation ----------
 // the simulation platform's three parts, each with its pages; a part opens on the page last open in it
 const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes']],
-  ['data', '数据', ['tasks', 'collections', 'qa']], ['eval', '评测', ['evals', 'benchmarks']]];
+  ['data', '数据', ['tasks', 'collections', 'simdatasets', 'qa']], ['eval', '评测', ['evals', 'benchmarks']]];
 // the data platform's pages, shown in the pages row; only the dataset catalogue is built so far (DATA_TODO)
 const DATA_PAGES = [['data-dash', '看板'], ['datasets', '数据集'], ['data-qa', '质检'], ['data-query', '查询']];
 function renderNav() {
@@ -1235,6 +1236,7 @@ function renderNav() {
     prototypes: ['研究资产', 'layers', live(S.prototype).length, 0],
     tasks: ['任务定义', 'list', live(S.task).filter((t) => t.auto.dimension === 'custom').length, 0],
     collections: ['数据采集', 'database', live(S.collection).filter((d) => !['done', 'failed', 'cancelled'].includes(roundStatus(d))).length, 0],
+    simdatasets: ['数据集', 'layers', live(S.simdataset).length, 0],
     qa: ['数据质检', 'clipboard', '', pending, '个回合待审'],
     evals: ['模型评测', 'compare', live(S.evaluation).filter((d) => !['done', 'failed', 'cancelled'].includes(d.status)).length, 0],
     benchmarks: ['测试基准', 'table', S.benchmark.filter((b) => b.status === 'active').length, 0],
@@ -2744,6 +2746,112 @@ function drawerBench(b) {
     ${sec('版本', `<div class="chips">${versions.map((x) => `<a class="tag" href="#benchmarks" data-go="benchmark" data-id="${esc(x.id)}">v${x.version} · ${esc(BENCH_STATUS[x.status] || x.status)}</a>`).join('')}</div>
       ${b.forked_from ? `<p class="hint">从 ${esc(b.forked_from)} 复制</p>` : ''}`)}`,
   };
+}
+
+// ---------- datasets (simdataset): what is released for training, made of several tasks' collected data ----------
+const SIMDS_STATUS = {draft: '草稿', published: '已发布', deprecated: '弃用'};
+const simdsState = (s) => ({published: 'ok', deprecated: 'na'})[s] || 'todo';
+const PART_STATUS = {released: '已上传', incomplete: '未上传', superseded: '已被替代'};
+const simParts = () => INFO.datagen_parts || [];
+const simPart = (name) => simParts().find((p) => p.name === name);
+const partEps = (name) => live(S.episode).filter((e) => e.auto.dataset === name);
+function qaCounts(eps) {
+  const g = group(eps, (e) => e.qa || 'pending');
+  return {n: eps.length, pass: (g.pass || []).length, reject: (g.reject || []).length, pending: (g.pending || []).length};
+}
+function simdsTotals(d) {
+  const parts = (d.parts || []).map((n) => simPart(n) || {name: n});
+  return {parts, tasks: [...new Set(parts.map((p) => p.task).filter(Boolean))], episodes: sum(parts.map((p) => p.episodes || 0)),
+    frames: sum(parts.map((p) => p.frames || 0)), qa: qaCounts((d.parts || []).flatMap(partEps))};
+}
+const qaText = (q) => (q.n ? `${q.pass} / ${q.n} 通过${q.pending ? ` · ${q.pending} 待审` : ''}` : '未进质检');
+function viewSimDatasets() {
+  const docs = [...live(S.simdataset)].sort((x, y) => benchSlug(x).localeCompare(benchSlug(y)) || (y.version || 0) - (x.version || 0));
+  return `<div class="page">${pageHead('数据集', '训练用的发布单位：由多个任务的采集数据组成（每份采集数据是一个任务一轮导出的 LeRobot，登记在 scripts/datagen/registry.json）。已发布的版本不改组成，改动新建版本；质检进度取自「数据质检」。',
+    ME?.sim_admin ? `<button class="btn btn-primary" type="button" onclick="openNewSimds(this)">${ic('plus')}新建数据集</button>` : '')}
+  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>数据集</th><th>版本</th><th>状态</th><th>任务</th><th class="num">采集数据</th><th class="num">回合</th><th class="num">帧</th><th>质检</th></tr></thead><tbody>
+  ${docs.map((d) => {
+    const t = simdsTotals(d);
+    return `<tr data-open="simdataset" data-id="${esc(d.id)}" tabindex="0" class="${UI.drawer?.id === d.id ? 'sel' : ''}">
+      <td><div class="t-main">${esc(d.name || benchSlug(d))}</div><div class="t-sub mono">${esc(d.id)}</div></td><td class="mono">v${d.version}</td>
+      <td>${st(simdsState(d.status), SIMDS_STATUS[d.status] || d.status)}</td><td class="small mono">${t.tasks.map(esc).join('<br>') || '—'}</td>
+      <td class="num">${t.parts.length}</td><td class="num">${t.episodes.toLocaleString()}</td><td class="num">${t.frames ? t.frames.toLocaleString() : '—'}</td>
+      <td class="small">${qaText(t.qa)}</td></tr>`;
+  }).join('')}</tbody></table></div>` : `<div class="card">${empty('layers', '没有数据集', '平台启动时写入默认数据集；也可以新建')}</div>`}</div>`;
+}
+function simdsPartRows(names, picked, editable) {  // the collected data table; with `editable`, checkboxes to pick parts
+  return `<div class="table-wrap"><table class="plain"><thead><tr>${editable ? '<th></th>' : ''}<th>采集数据</th><th>任务</th><th class="num">回合</th><th class="num">帧</th><th>上传</th><th>质检</th><th>位置</th></tr></thead><tbody>
+    ${names.map((n) => {
+      const p = simPart(n) || {name: n}, q = qaCounts(partEps(n));
+      return `<tr>${editable ? `<td><input type="checkbox" data-part="${esc(n)}" ${picked.includes(n) ? 'checked' : ''} aria-label="包含 ${esc(n)}"></td>` : ''}
+        <td class="mono small">${esc(n)}${simPart(n) ? '' : ' <span class="st bad">registry.json 里没有</span>'}</td><td class="mono small">${p.task ? link('task', p.task) : '—'}</td>
+        <td class="num">${p.episodes ?? '—'}</td><td class="num">${p.frames ? p.frames.toLocaleString() : '—'}</td><td class="small">${esc(PART_STATUS[p.status] || p.status || '—')}</td>
+        <td class="small">${q.n ? `<a href="#qa" onclick="qaPickDataset('', '${esc(n)}'); return false">${qaText(q)}</a>` : qaText(q)}</td><td class="small mono" style="word-break:break-all">${esc(p.location || '')}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function drawerSimds(d) {
+  const admin = ME?.sim_admin, lock = admin ? '' : 'disabled', t = simdsTotals(d), editable = admin && d.status === 'draft';
+  const versions = S.simdataset.filter((x) => benchSlug(x) === benchSlug(d)).sort((x, y) => (y.version || 0) - (x.version || 0));
+  const all = simParts().map((p) => p.name), names = editable ? [...new Set([...(d.parts || []), ...all])] : d.parts || [];
+  return {
+    title: `${d.name || benchSlug(d)} v${d.version}`, sub: `${d.id} · ${SIMDS_STATUS[d.status] || d.status} · ${t.tasks.length} 个任务 · ${t.episodes.toLocaleString()} 回合`,
+    actions: `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="UI.tab = 'qa'; history.replaceState(null, '', '#qa'); UI.drawer = null; qaPickDataset(this.dataset.id, '')">${ic('clipboard')}在数据质检里看</button>
+      ${admin ? `<button class="btn" type="button" data-id="${esc(d.id)}" onclick="forkSimds(this.dataset.id)">${ic('copy')}新建版本</button>` : ''}`,
+    body: `${sec('组成', `${simdsPartRows(names, d.parts || [], editable)}
+      ${editable ? `<div style="margin-top:8px"><button class="btn btn-primary" type="button" data-id="${esc(d.id)}" onclick="saveSimdsParts(this.dataset.id)">${ic('check')}保存组成</button></div>`
+        : `<p class="hint">${d.status === 'draft' ? '只有仿真平台管理员可以改' : '已发布或弃用的版本不改组成，要改请新建版本'}。</p>`}
+      <p class="hint">合计 ${t.parts.length} 份采集数据、${t.tasks.length} 个任务、${t.episodes.toLocaleString()} 回合${t.frames ? `、${t.frames.toLocaleString()} 帧` : ''}；质检 ${qaText(t.qa)}。</p>`)}
+    ${sec('说明', `<div class="form">${row('名称', 'name', inp(d, 'name', 'text', lock))}${row('状态', 'status', sel(d, 'status', SIMDS_STATUS, lock))}
+      ${row('描述', 'description', area(d, 'description', `rows="3" ${lock}`))}</div>`)}
+    ${sec('版本', `<div class="chips">${versions.map((x) => `<a class="tag" href="#simdatasets" data-go="simdataset" data-id="${esc(x.id)}">v${x.version} · ${esc(SIMDS_STATUS[x.status] || x.status)}</a>`).join('')}</div>
+      ${d.forked_from ? `<p class="hint">从 ${esc(d.forked_from)} 复制</p>` : ''}`)}`,
+  };
+}
+async function saveSimdsParts(id) {
+  const parts = [...$$('[data-part]:checked')].map((c) => c.dataset.part);
+  if (!parts.length) return toast('至少包含一份采集数据', true);
+  if (await save('simdataset', id, {parts})) toast('组成已保存');
+}
+async function forkSimds(id) {
+  try {
+    const doc = await api('/api/simdataset-fork', {method: 'POST', body: JSON.stringify({id})});
+    S.simdataset.push(doc);
+    openDrawer('simdataset', doc.id);
+    toast(`已新建 ${doc.id}（草稿）：改好组成后把状态改成「已发布」`);
+  } catch (err) { toast(`新建版本失败：${err.message}`, true); }
+}
+function drawerNewSimds() {
+  return {
+    title: '新建数据集', sub: '保存为草稿 v1：核对组成和质检后把状态改成「已发布」',
+    body: `<section class="wz-group"><h4>数据集</h4><div class="wz-grid">
+      ${wzFld('nd-name', '名称', '<input id="nd-name" placeholder="积木" autocomplete="off">', {req: true})}
+      ${wzFld('nd-slug', '标识', '<input id="nd-slug" class="mono" placeholder="blocks" autocomplete="off">', {req: true, hint: '编号 <标识>@v1；小写字母开头，字母、数字、下划线'})}
+      ${wzFld('nd-desc', '描述', '<textarea id="nd-desc" rows="2" placeholder="包含什么、给谁训练（可选）"></textarea>', {wide: true})}</div></section>
+    <section class="wz-group"><h4>采集数据</h4>${simdsPartRows(simParts().map((p) => p.name), [], true)}</section>
+    <p id="no-err" class="field-error" role="alert" style="margin-top:14px"></p>
+    <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" onclick="createSimds(this)">${ic('check')}保存为草稿</button></div>`,
+  };
+}
+function openNewSimds(btn) {
+  if (restoreDraft('new-simds', btn)) return;
+  WZ = {steps: [], check: () => [''], idCheck: () => ['']};
+  openDrawer('new-simds', 'new', btn);
+  WZ.baseline = formState();
+}
+async function createSimds(btn) {
+  const v = (q) => $(q).value.trim(), slug = v('#nd-slug'), parts = [...$$('[data-part]:checked')].map((c) => c.dataset.part);
+  const err = !v('#nd-name') ? '填写名称' : !/^[a-z][a-z0-9_]{0,47}$/.test(slug) ? '填写标识（小写字母开头）'
+    : S.simdataset.some((d) => benchSlug(d) === slug) ? `已有数据集 ${slug}：要改它就在它的详情里新建版本` : !parts.length ? '至少选一份采集数据' : '';
+  if (err) { $('#no-err').textContent = err; return; }
+  btn.disabled = true;
+  try {
+    const doc = await api(`/api/items?kind=simdataset&id=${encodeURIComponent(`${slug}@v1`)}`, {method: 'PUT',
+      body: JSON.stringify({name: v('#nd-name'), status: 'draft', description: v('#nd-desc'), parts})});
+    S.simdataset.push(doc);
+    delete DRAFTS['new-simds'];
+    openDrawer('simdataset', doc.id);
+    toast(`已保存 ${doc.id}（草稿）`);
+  } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; }
 }
 
 // ---------- objects ----------
@@ -4287,17 +4395,19 @@ async function createRound(btn) {
 }
 
 // ---------- QA ----------
-const QA_NO_DS = '-';  // UI.qa.dataset for the episodes outside any dataset (evaluations, demos)
+const QA_NO_DS = '-';  // UI.qa.dataset for the episodes outside any collected data (evaluations, demos)
+// UI.qa.set: a dataset (S.simdataset id); UI.qa.dataset: one of the collected data (the episodes' auto.dataset)
 const qaInDataset = (e, ds) => !ds || (ds === QA_NO_DS ? !e.auto.dataset : e.auto.dataset === ds);
+const qaInScope = (e, f) => (!f.set || (S.simdataset.find((d) => d.id === f.set)?.parts || []).includes(e.auto.dataset)) && qaInDataset(e, f.dataset);
 function qaList() {
   const f = UI.qa;
-  return live(S.episode).filter((e) => qaInDataset(e, f.dataset) && (!f.task || e.auto.task === f.task) && (!f.config || e.auto.config === f.config)
+  return live(S.episode).filter((e) => qaInScope(e, f) && (!f.task || e.auto.task === f.task) && (!f.config || e.auto.config === f.config)
     && (!f.policy || e.auto.policy === f.policy) && (!f.result || String(e.auto.success) === f.result)
     && (!f.status || (e.qa || 'pending') === f.status))
     .sort((x, y) => y.auto.mtime - x.auto.mtime || x.auto.run.localeCompare(y.auto.run) || x.auto.index - y.auto.index);
 }
-function qaPickDataset(ds) {
-  UI.qa = {...UI.qa, dataset: ds, task: '', config: '', policy: ''};
+function qaPickDataset(set, ds) {
+  UI.qa = {...UI.qa, set, dataset: ds, task: '', config: '', policy: ''};
   UI.sel.clear();
   UI.ep = qaList()[0]?.id || null;
   render();
@@ -4306,26 +4416,33 @@ function qaSide(eps) {
   const f = UI.qa, by = group(eps.filter((e) => e.auto.dataset), (e) => e.auto.dataset), others = eps.filter((e) => !e.auto.dataset);
   const progress = (xs) => {
     const g = group(xs, (e) => e.qa || 'pending');
-    return `通过 ${(g.pass || []).length} · 拒绝 ${(g.reject || []).length} · 待审 ${(g.pending || []).length}`;
+    return xs.length ? `通过 ${(g.pass || []).length} · 拒绝 ${(g.reject || []).length} · 待审 ${(g.pending || []).length}` : '还没进质检（qc_publish.py）';
   };
-  const opt = (ds, title, sub, xs) => `<button type="button" class="fopt qa-ds" aria-pressed="${f.dataset === ds}" aria-label="${esc(ds || '全部回合')}，${xs.length} 个回合" onclick="qaPickDataset('${esc(ds)}')">
+  const opt = (set, ds, title, sub, xs, label) => `<button type="button" class="fopt qa-ds" aria-pressed="${f.set === set && f.dataset === ds}" aria-label="${esc(label)}，${xs.length} 个回合" onclick="qaPickDataset('${esc(set)}', '${esc(ds)}')">
     <span class="qa-ds-name">${title}</span><span class="num">${xs.length}</span>${sub ? `<span class="qa-ds-sub">${sub}</span>` : ''}</button>`;
-  const datasets = Object.entries(by).sort(([a, x], [b, y]) => x[0].auto.task.localeCompare(y[0].auto.task) || a.localeCompare(b));
+  const partOpt = (set, name) => {
+    const xs = by[name] || [], info = simPart(name), round = xs[0]?.auto.round || '';
+    const short = info?.task && round.startsWith(`${info.task}-`) ? round.slice(info.task.length + 1) : round;
+    return opt(set, name, `<span class="mono">${esc(name).replace(/_/g, '_<wbr>')}</span>`,
+      `${esc(info?.task || xs[0]?.auto.task || '')}${short ? ` · 轮次 ${esc(short)}` : ''}<br>${progress(xs)}`, xs, name);
+  };
+  const sets = [...live(S.simdataset)].sort((x, y) => benchSlug(x).localeCompare(benchSlug(y)) || (y.version || 0) - (x.version || 0));
+  const inSet = new Set(sets.flatMap((d) => d.parts || []));
+  const loose = Object.keys(by).filter((n) => !inSet.has(n)).sort();
+  const setGroup = (d) => {
+    const xs = eps.filter((e) => (d.parts || []).includes(e.auto.dataset)), open = f.set === d.id || !f.set;
+    return `<details class="fgroup" ${open ? 'open' : ''}><summary>${esc(d.name || benchSlug(d))} v${d.version}<span class="qa-ds-st">${esc(SIMDS_STATUS[d.status] || d.status)}</span>${ic('chev-r', 'chev')}</summary><div class="flist">
+      ${opt(d.id, '', '整个数据集', `${(d.parts || []).length} 份采集数据 · ${progress(xs)}`, xs, `${d.name} v${d.version}`)}${(d.parts || []).map((n) => partOpt(d.id, n)).join('')}</div></details>`;
+  };
   return `<aside class="qa-side" aria-label="按数据集选择回合">
-    <div class="flist">${opt('', '全部回合', '', eps)}</div>
-    <details class="fgroup" open><summary>数据集<span class="fcount">${datasets.length}</span>${ic('chev-r', 'chev')}</summary><div class="flist">
-      ${datasets.map(([ds, xs]) => {
-        const tasks = [...new Set(xs.map((e) => e.auto.task))], round = xs[0].auto.round || '';
-        const short = tasks.length === 1 && round.startsWith(`${tasks[0]}-`) ? round.slice(tasks[0].length + 1) : round;
-        return opt(ds, `<span class="mono">${esc(ds).replace(/_/g, '_<wbr>')}</span>`,
-          `${esc(tasks.join('、'))}${short ? ` · 轮次 ${esc(short)}` : ''}<br>${progress(xs)}`, xs);
-      }).join('')
-        || `<p class="hint" style="margin:4px 10px">还没有发布到质检的数据集（scripts/datagen/qc_publish.py）</p>`}</div></details>
+    <div class="flist">${opt('', '', '全部回合', '', eps, '全部回合')}</div>
+    ${sets.map(setGroup).join('')}
+    ${loose.length ? `<details class="fgroup" open><summary>未归入数据集的采集数据${ic('chev-r', 'chev')}</summary><div class="flist">${loose.map((n) => partOpt('', n)).join('')}</div></details>` : ''}
     ${others.length ? `<details class="fgroup" open><summary>其他回合${ic('chev-r', 'chev')}</summary><div class="flist">
-      ${opt(QA_NO_DS, '不属于数据集', `评测、演示等 · ${progress(others)}`, others)}</div></details>` : ''}</aside>`;
+      ${opt('', QA_NO_DS, '不属于采集数据', `评测、演示等 · ${progress(others)}`, others, '不属于采集数据')}</div></details>` : ''}</aside>`;
 }
 function viewQA() {
-  const all = live(S.episode), f = UI.qa, list = qaList(), eps = all.filter((e) => qaInDataset(e, f.dataset));
+  const all = live(S.episode), f = UI.qa, list = qaList(), eps = all.filter((e) => qaInScope(e, f));
   const values = (key) => Object.fromEntries([...new Set(eps.map((e) => e.auto[key]).filter(Boolean))].sort().map((v) => [v, v]));
   const pickSel = (key, all, options) => dropdown(`qa-${key}`, all, Object.entries({'': all, ...options}), f[key] ?? '', (v) => { UI.qa[key] = v; UI.sel.clear(); });
   const ids = new Set(list.map((e) => e.id));
@@ -4339,7 +4456,8 @@ function viewQA() {
   const bulk = UI.sel.size ? `<div class="bulkbar"><b>已选 ${UI.sel.size} 个</b><span class="sp"></span>
     <button class="btn" type="button" onclick="bulkQA('pass')">${ic('check')}批量通过</button><button class="btn" type="button" onclick="bulkQA('reject')">${ic('x')}批量拒绝</button>
     <button class="btn" type="button" onclick="bulkQA('pending')">设为待审</button><button class="btn" type="button" onclick="UI.sel.clear(); render()">取消</button></div>` : '';
-  const scope = f.dataset === QA_NO_DS ? '不属于数据集的回合 · ' : f.dataset ? `${f.dataset} · ` : '';
+  const set = S.simdataset.find((d) => d.id === f.set);
+  const scope = f.dataset === QA_NO_DS ? '不属于采集数据的回合 · ' : f.dataset ? `${f.dataset} · ` : set ? `${set.name} v${set.version} · ` : '';
   return `<div class="page">${pageHead('数据质检', `${scope}${list.length} 个回合 · 快捷键 J / K 切换，P 通过并跳到下一条，R 拒绝（先选问题标签），U 待审`,
     `<button class="btn" type="button" onclick="exportPassed()">${ic('download')}导出质检通过清单</button>`)}
   <div class="qa-layout">${qaSide(all)}<div>
@@ -4364,7 +4482,7 @@ function qaPanel(e) {
   const a = e.auto;
   return `<div class="card"><div>
     <div class="card-h" style="padding-bottom:10px"><div style="min-width:0"><h2 class="mono" style="font-size:14px">${esc(a.task || '（非标准目录）')}</h2>
-      <div class="small muted">${a.dataset ? `数据集 <span class="mono">${esc(a.dataset)}</span> · ${esc(a.config)}` : `${esc(a.config)} · ${esc(a.policy)}`} · seed ${a.seed ?? '—'} · 布局 ${a.layout_id ?? '—'} · #${a.index}</div></div><span class="sp"></span>${a.success ? st('ok', '仿真成功') : st('bad', '仿真失败')}</div>
+      <div class="small muted">${a.dataset ? `采集数据 <span class="mono">${esc(a.dataset)}</span> · ${esc(a.config)}` : `${esc(a.config)} · ${esc(a.policy)}`} · seed ${a.seed ?? '—'} · 布局 ${a.layout_id ?? '—'} · #${a.index}</div></div><span class="sp"></span>${a.success ? st('ok', '仿真成功') : st('bad', '仿真失败')}</div>
     <div style="padding:0 16px">${cams(e).length ? `<div class="videos" id="qa-videos" data-ep="${esc(e.id)}">${cams(e).map((c) => `<figure><video src="${file(a.videos[c])}" controls muted playsinline preload="metadata" aria-label="${esc(c)} 视频"></video>
       <figcaption>${esc(c)}</figcaption></figure>`).join('')}</div>` : empty('video', '没有视频', '这个回合目录里没有 episode_*_cam_*.mp4')}
       <div class="toolbar" style="margin-top:8px"><button class="btn" type="button" onclick="videos('play')">${ic('play')}同步播放</button>
@@ -4996,7 +5114,7 @@ function videos(action, value) {
   if (action === 'rate') UI.qaRate = Number(value);
 }
 function qaFilter(ds) {
-  UI.qa = {dataset: '', task: ds.t, config: ds.c, policy: ds.p, result: '', status: ''};
+  UI.qa = {set: '', dataset: '', task: ds.t, config: ds.c, policy: ds.p, result: '', status: ''};
   UI.tab = 'qa';
   UI.drawer = null;
   history.replaceState(null, '', '#qa');
@@ -5008,7 +5126,7 @@ function go(kind, id) {
   history.replaceState(null, '', `#${UI.tab}`);
   if (kind === 'episode') {
     UI.drawer = null;
-    UI.qa = {dataset: '', task: '', config: '', policy: '', result: '', status: ''};
+    UI.qa = {set: '', dataset: '', task: '', config: '', policy: '', result: '', status: ''};
     UI.ep = id;
     render();
   } else openDrawer(kind, id);
@@ -5016,12 +5134,12 @@ function go(kind, id) {
 function setObjView(view) { UI.obj.view = localStorage.objView = view; render(); }
 function exportPassed() {
   const f = UI.qa;
-  const rows = live(S.episode).filter((e) => e.qa === 'pass' && qaInDataset(e, f.dataset) && (!f.task || e.auto.task === f.task)
+  const rows = live(S.episode).filter((e) => e.qa === 'pass' && qaInScope(e, f) && (!f.task || e.auto.task === f.task)
     && (!f.config || e.auto.config === f.config) && (!f.policy || e.auto.policy === f.policy))
     .map((e) => ({id: e.id, dataset: e.auto.dataset || '', task: e.auto.task, config: e.auto.config, policy: e.auto.policy, seed: e.auto.seed, layout_id: e.auto.layout_id,
       success: e.auto.success, score: e.auto.score, run: e.auto.run, videos: e.auto.videos, tags: e.tags || [], note: e.note || '',
       real: e.real || '', reviewer: e._by || '', reviewed_at: e._at}));
-  if (!rows.length) return toast('当前数据集 / 任务 / 配置 / 策略筛选下没有质检通过的回合', true);
+  if (!rows.length) return toast('当前数据集 / 采集数据 / 任务 / 配置 / 策略筛选下没有质检通过的回合', true);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}));
   a.download = `qa_pass_${new Date().toISOString().slice(0, 10)}.json`;
@@ -5072,7 +5190,7 @@ function closeLB() { $('#lightbox').classList.remove('on'); LB.ret?.focus?.(); }
 // registration wizards keep their form when the drawer closes or switches away (a stray click on the scrim, Esc, another
 // row, another tab): the drawer's nodes and the wizard state, restored the next time the same wizard opens
 const DRAFTS = {};
-const WIZ_OPENERS = () => ({'new-object': openNewObject, 'new-scene': openNewScene, 'new-task': openNewTask, 'new-robot': openNewRobot, 'new-eval': openNewEval, 'new-round': openNewRound, 'new-bench': openNewBench});
+const WIZ_OPENERS = () => ({'new-object': openNewObject, 'new-scene': openNewScene, 'new-task': openNewTask, 'new-robot': openNewRobot, 'new-eval': openNewEval, 'new-round': openNewRound, 'new-bench': openNewBench, 'new-simds': openNewSimds});
 const formState = () => JSON.stringify([...$$('#drawer .dr-b input, #drawer .dr-b textarea, #drawer .dr-b select')]
   .filter((e) => e.type !== 'file').map((e) => (e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value)));
 function wizardDirty(kind) {
@@ -5137,9 +5255,9 @@ function renderDrawer() {
   const wizard = x.kind.startsWith('new-');
   if ((wizard || dsEditing || x.kind === 'account' || x.kind === 'libraries') && dr.dataset.k === key) return;  // keep typed input
   const d = S[x.kind]?.find((y) => y.id === x.id);
-  const view = x.kind === 'new-object' ? drawerNewObject() : x.kind === 'new-scene' ? drawerNewScene() : x.kind === 'new-task' ? drawerNewTask() : x.kind === 'new-robot' ? drawerNewRobot() : x.kind === 'new-eval' ? drawerNewEval() : x.kind === 'new-round' ? drawerNewRound() : x.kind === 'new-bench' ? drawerNewBench() : x.kind === 'account' ? drawerAccount() : x.kind === 'libraries' ? drawerLibraries()
+  const view = x.kind === 'new-object' ? drawerNewObject() : x.kind === 'new-scene' ? drawerNewScene() : x.kind === 'new-task' ? drawerNewTask() : x.kind === 'new-robot' ? drawerNewRobot() : x.kind === 'new-eval' ? drawerNewEval() : x.kind === 'new-round' ? drawerNewRound() : x.kind === 'new-bench' ? drawerNewBench() : x.kind === 'new-simds' ? drawerNewSimds() : x.kind === 'account' ? drawerAccount() : x.kind === 'libraries' ? drawerLibraries()
     : x.kind === 'dataset' ? drawerDataset(DATASETS.find((y) => y.id === x.id) || (dsEditing ? {...DS_BLANK(), id: x.id, custom: true} : undefined))
-    : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench, collection: drawerRound}[x.kind](d) : {title: '记录不存在', body: ''};
+    : d ? {scene: drawerScene, object: drawerObject, task: drawerTask, embodiment: drawerRobot, evaluation: drawerEval, prototype: drawerPrototype, benchmark: drawerBench, collection: drawerRound, simdataset: drawerSimds}[x.kind](d) : {title: '记录不存在', body: ''};
   const scroll = dr.dataset.k === key ? $('#drawer .dr-b')?.scrollTop : 0;
   dr.innerHTML = `<div class="dr-h"><div style="min-width:0;flex:1"><h2 id="drawer-title">${esc(view.title)}</h2>${view.sub ? `<p>${esc(view.sub)}</p>` : ''}</div>
     ${view.actions || ''}<button class="btn btn-icon dr-close" type="button" aria-label="关闭（Esc）" onclick="closeDrawer()">${ic('close')}</button></div>
@@ -5390,7 +5508,7 @@ function onClick(ev) {
 }
 
 // ---------- render ----------
-const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets,
+const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, users: viewUsers, datasets: viewDatasets,
   ...Object.fromEntries(Object.keys(DATA_TODO).map((tab) => [tab, () => viewDataTodo(tab)]))};
 function render() {
   EP_BY_TASK = group(live(S.episode), (e) => e.auto.task);
