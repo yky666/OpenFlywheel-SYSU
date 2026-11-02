@@ -1,18 +1,19 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第一节）。
-上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第二节）。
-上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第三节）。
-上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第四节）。
-上一会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第五节）。
-同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第五节）。
-同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第六节）。
-同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第七节。
-上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第八节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
-上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第九节）。
-上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第八节，已合并、已部署）。
-上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第五节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
+本会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第二节）。
+上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
+上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
+上一会话分支：`chongzheng/task-blocks-sort-collect`（worktree `../RoboDojo-blocks-sort`）：两个分拣任务登记锁定、各采 100 条、测试基准 `block_sort@v1` 和脚本专家基线（「最近任务」第六节）。
+同日另一会话分支：`chongzheng/platform-split-apikeys`（[PR #85](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/85)，已合并 `81fb5f9`），收尾文档 `chongzheng/platform-split-live`（worktree `../RoboDojo-platform-split`）：平台 API key（每个账号自建，读 / 写、禁删、只改本账号的记录），平台拆成阿里云网关 + `5090-2` 仿真后端 + `dsw-1` 数据集后端，**11-01 18:13 已上线**（用户确认整体切换；「最近任务」第六节）。
+同日另一会话分支：`chongzheng/beans-other-tasks`（worktree `../RoboDojo-benchmarks`）：其他倒豆任务换新豆子、基准 v2、EWAM 预训练权重在倒半杯 L0 上的评测（「最近任务」第七节）。
+同日另一会话分支：`chongzheng/task-blocks-ingest-sort`（worktree `../RoboDojo-blocks-ingest`）：搭积木任务入库（平台定义锁定、第 1 轮采集 100 条、测试基准 `block_pattern@v1` 和脚本专家基线），新任务按卡片分拣积木（颜色、形状两个变体），见「最近任务」第八节。
+上一会话分支：`chongzheng/beans-real-flow`（worktree `../RoboDojo-benchmarks`）：按真机 G1D-PourBeansEps380 标定仿真红豆（「最近任务」第九节）；同日上午 [PR #81](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/81) 登记任务只要示例视频、去掉 `g1d_` 前缀（已合并、已部署 `cb0c448`）。
+上一会话分支：`chongzheng/pour-half-flow`（[PR #78](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/78)、[#80](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/80)，已合并、已部署 `98309d8`）：真机倒半杯的任务定义 → 采集轮次 → 小批量采集 → L0 孪生评测（「最近任务」第十节）。
+上一会话分支：`chongzheng/platform-task-video`：登记任务只要示例视频和名称，定义由 coding agent 看视频起草、用户确认后锁定（「最近任务」第九节，已合并、已部署）。
+上一会话分支：`chongzheng/task-block-patterns`（worktree `../RoboDojo-block-patterns`，变基到 `origin/main@5947f0c`）：新任务 `g1d_build_block_pattern`，照着桌上的图案卡用原木积木搭小房子 / 牌坊 / 拱桥，带脚本专家，图案卡和布局已装共享库（「最近任务」第六节）。（[PR #74](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/74)、#75、#76，已合并、已部署）
 更早（同日，worktree `../RoboDojo-benchmarks`，都已合并、部署）：[PR #71](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/71) 测试基准、[PR #72](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/72) 任务定义与采集轮次、[PR #73](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/73) 登记向导重排（「最近任务」前几节）。
 上一会话分支：`chongzheng/assets-g1d-archives`（worktree `../RoboDojo-g1d-archives`，基于 `origin/main@84369b8`）：仓库里的压缩包全部移到 GitHub Release，登记在 `real2sim/ARCHIVES.md`；同事的标定工具包 V2 和标定版 URDF 解压入库；`check.sh` 拒绝新增压缩包和大的非 LFS 文件（「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-block-colors`（worktree `../RoboDojo-block-colors`，基于 `origin/main@84369b8`）：积木形状和颜色解耦：11 种形状各一个类别，`00000` 原木色（木纹贴图），`00001–00007` 是 7 种漆色变体，共 88 件，已装积木库（「最近任务」第二节）。
@@ -60,6 +61,14 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
+
+- **用户要求**：仿真平台「数据」下应有「数据集」子页，一个数据集包含多个任务采集的数据。用户选：在页面上建（像测试基准，有版本，草稿 → 发布后锁定组成）；原来叫「数据集」的那层（一个任务一轮导出的 100 条，质检左侧按它分组）改叫「采集数据」，质检改成先数据集、再采集数据；先建「积木 v1」和「倒豆 v1」。
+- **后端**：`sim_datasets.py`（新）：记录 kind `simdataset`（`dataset` 已被数据平台占用，网关会把 `kind=dataset` 转去 dsw-1），编号 `<标识>@v<n>`，状态草稿 / 已发布 / 弃用，`parts` 是 `scripts/datagen/registry.json` 里的名字（`parts()` 读它，`/api/info` 的 `datagen_parts` 给页面）；`DEFAULTS` 两个草稿 `blocks@v1`（搭积木 + 两个分拣）、`beans@v1`（深圳倒豆 500、倒半杯 100、办公室量杯两份），平台启动时没有就写入（`seed_defaults`）。`server.py`：PUT 规则同测试基准（只限仿真平台管理员；新的只能是 @v1；发布或弃用后不能改 `parts`，409；`parts` 必须在 registry 里、不重复），`POST /api/simdataset-fork` 新建版本（`benchmarks.fork` 加了 `kind` 参数），删除只限管理员。测试 `test_sim_datasets`。
+- **页面**：「数据」板块：任务定义 · 数据采集 · **数据集** · 数据质检。数据集列表（版本、状态、任务、采集数据份数、回合、帧、质检进度），抽屉里组成表（每份采集数据的任务、回合、帧、上传状态、质检进度可点到质检、位置；草稿可勾选组成）、说明、版本，「在数据质检里看」「新建版本」；「新建数据集」表单。质检左侧：全部回合 / 每个数据集（整个数据集 + 各份采集数据）/ 未归入数据集的采集数据 / 其他回合（`UI.qa.set` + `UI.qa.dataset`）。
+- **验证**：本机临时平台（400 回合）：两个默认数据集写入，列表合计对（积木 3 份 300 回合 343,851 帧），抽屉组成表和候选、质检选「积木 v1」只剩它的 300 回合；`bash scripts/check.sh origin/main` 170 passed、5 skipped（含 `test_sim_datasets`）。浏览器截图那会儿一直超时，用页面 DOM 核对的。
+- **上线**：要 `r2s deploy`（后端新 kind、默认数据集）再 `split.sh gateway`（页面）。
 
 ### 「数据集」板块改名「数据平台」，加看板 / 质检 / 查询占位页（2026-11-02，`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`）
 

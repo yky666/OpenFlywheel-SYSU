@@ -105,15 +105,16 @@ def seed_defaults(store):
     return added
 
 
-def fork(store, source, by):
-    """A new draft version of `source` with the same content; the next free version number of its slug."""
-    doc = store.get("benchmark", source)
+def fork(store, source, by, kind="benchmark"):
+    """A new draft version of `source` with the same content; the next free version number of its slug. Also for the
+    datasets (kind "simdataset", sim_datasets.py), versioned the same way."""
+    doc = store.get(kind, source)
     m = BENCH_ID.fullmatch(source)
     if not doc or not m:
         return None
-    versions = [int(x[2]) for d in store.list("benchmark") if (x := BENCH_ID.fullmatch(d["id"])) and x[1] == m[1]]
+    versions = [int(x[2]) for d in store.list(kind) if (x := BENCH_ID.fullmatch(d["id"])) and x[1] == m[1]]
     version = max(versions) + 1
     fields = {k: v for k, v in doc.items() if k not in ("id", "auto", "_by", "_at")}
     return store.update(
-        "benchmark", f"{m[1]}@v{version}", {**fields, "version": version, "status": "draft", "forked_from": source}, by
+        kind, f"{m[1]}@v{version}", {**fields, "version": version, "status": "draft", "forked_from": source}, by
     )

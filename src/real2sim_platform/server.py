@@ -68,6 +68,7 @@ import datasets
 import deformables
 import object_registration
 import rsi_profile  # an upstream task's randomization profile -> scripts/datagen/x5_layouts.py
+import sim_datasets
 import task_inventory
 
 from env.global_configs import OBJECT_LIBRARIES, object_dir
@@ -84,6 +85,7 @@ KINDS = (
     "dataset",
     "benchmark",
     "collection",
+    "simdataset",
 )
 LIBRARY_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")  # an admin-added public object library, e.g. objaverse
 BUILTIN_LIBRARIES = ("real2sim", "robodojo")  # objects default to these by origin; not docs, cannot be removed
@@ -614,7 +616,7 @@ def delete_blocker(kind, doc, user):
         return 403, "只有仿真平台管理员或提交人可以删除采集轮次"
     if kind == "task" and (doc or {}).get("locked") and not user["sim_admin"]:
         return 403, "任务定义已锁定，只有仿真平台管理员可以删除登记"
-    if kind in ("episode", "prototype", "library", "benchmark") and not user["sim_admin"]:
+    if kind in ("episode", "prototype", "library", "benchmark", "simdataset") and not user["sim_admin"]:
         return 403, "只有仿真平台管理员可以删除这类记录"
     return None
 
@@ -1283,11 +1285,12 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             return
         if url.path == "/api/scan":
             return self.send_json(scan(self.store, *self.scan_args))
-        if url.path == "/api/benchmark-fork":
+        if url.path in ("/api/benchmark-fork", "/api/simdataset-fork"):
+            kind, what = ("benchmark", "基准") if url.path == "/api/benchmark-fork" else ("simdataset", "数据集")
             if not self.user["sim_admin"]:
-                return self.send_json({"error": "只有仿真平台管理员可以新建基准版本"}, 403)
-            doc = benchmarks.fork(self.store, (self.body() or {}).get("id", ""), self.user["name"])
-            return self.send_json(doc) if doc else self.send_json({"error": "没有这个基准版本"}, 404)
+                return self.send_json({"error": f"只有仿真平台管理员可以新建{what}版本"}, 403)
+            doc = benchmarks.fork(self.store, (self.body() or {}).get("id", ""), self.user["name"], kind)
+            return self.send_json(doc) if doc else self.send_json({"error": f"没有这个{what}版本"}, 404)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
         owner_kind = {"/api/mesh": "scene", "/api/task-video": "task"}.get(url.path) or query.get("kind", "object")
         if self.key_refuses(owner_kind, query.get("id", "")):
@@ -1460,6 +1463,32 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 return self.send_json({"error": "已启用或弃用的版本不能改任务条目（保证成绩可比），请新建版本"}, 409)
             fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
             if error := benchmarks.error({**current, **fields}, {d["id"] for d in self.store.list("task")}):
+                return self.send_json({"error": error}, 400)
+            fields = {
+                **{k: v for k, v in current.items() if k not in ("id", "auto", "_by", "_at", "_creator")},
+                **fields,
+            }
+            return self.send_json(self.save(kind, id_, fields))
+        if kind == "simdataset":
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以修改数据集"}, 403)
+            current = self.store.get(kind, id_)
+            if not current:  # a new dataset: its first version, as a draft
+                m = sim_datasets.DATASET_ID.fullmatch(id_)
+                if not m or m[2] != "1":
+                    return self.send_json(
+                        {"error": "新数据集的编号是 <标识>@v1：小写字母开头，字母、数字、下划线"}, 400
+                    )
+                if any(
+                    (x := sim_datasets.DATASET_ID.fullmatch(d["id"])) and x[1] == m[1] for d in self.store.list(kind)
+                ):
+                    return self.send_json({"error": f"已有数据集 {m[1]}，要改就新建版本"}, 409)
+                current = {"id": id_, "version": 1, "status": "draft"}
+            if "parts" in fields and fields["parts"] != current.get("parts") and current.get("status") != "draft":
+                return self.send_json({"error": "已发布或弃用的版本不能改组成，请新建版本"}, 409)
+            fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
+            names = {p["name"] for p in self.info.get("datagen_parts", [])}
+            if error := sim_datasets.error({**current, **fields}, names):
                 return self.send_json({"error": error}, 400)
             fields = {
                 **{k: v for k, v in current.items() if k not in ("id", "auto", "_by", "_at", "_creator")},
@@ -1789,6 +1818,8 @@ def main():
         return manage_users(parser, store, args)
     if added := benchmarks.seed_defaults(store):
         print(f"wrote {added} default benchmark(s)", flush=True)
+    if added := sim_datasets.seed_defaults(store):
+        print(f"wrote {added} default dataset(s)", flush=True)
     if args.gateway_secret:
         Handler.gateway_secret = Path(args.gateway_secret).read_bytes().strip()
         print("behind a gateway: accepting only signed requests", flush=True)
@@ -1807,6 +1838,8 @@ def main():
         "assets_ok": (assets / "Object").is_dir(),
         "eval_roots": [str(p) for p in eval_roots],
         "env_cfgs": sorted(p.stem for p in (ROOT / "env_cfg").glob("g1d*.yml")),  # for the env config pickers
+        # what datasets are made of: the exported collected data in registry.json
+        "datagen_parts": sim_datasets.parts(ROOT / "scripts" / "datagen" / "registry.json"),
     }
     print(f"scanned {scan(store, assets, eval_roots)}", flush=True)
     print(f"Real2Sim platform on http://{args.host}:{args.port}", flush=True)
