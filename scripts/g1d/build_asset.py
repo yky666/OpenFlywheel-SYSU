@@ -37,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
+from scripts.objects import block_atomic  # noqa: E402  (stdlib only at import)
 
 UNITREE_RAW = "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/"
 V4_URDF = "g1_d_full_dex1_v4.urdf"
@@ -656,6 +657,11 @@ FLAT_Y = (-0.45, -0.37)
 BUILD_CLEAR, SCATTER_GAP = 0.09, 0.015  # m: footprints this far out from the midline, this far apart
 GRASP_YAW = 20.0  # deg: a block's grip yaw (its local Y, mod its symmetry) this close to block_patterns.grip_yaw
 SIDE_X = 0.005  # m: a piece whose target is further off the midline is bound to that side
+# blocks that are no piece of the pattern, scattered with its pieces: up to DISTRACTORS of these shapes and paints (a
+# distractor never looks like a piece, which would make it the piece the check expects)
+DISTRACTORS = 2
+DISTRACTOR_SHAPES = tuple(f"wood_block_{s}" for s in ("cube", "short_cylinder", "half_cylinder", "small_prism", "tile"))
+DISTRACTOR_PAINTS = (0, 1, 2, 4, 5, 7)  # natural, blue, red, green, yellow, pink
 
 
 def table_entry(assets, top, cat, idx, label, xy, yaw):
@@ -676,7 +682,8 @@ def table_entry(assets, top, cat, idx, label, xy, yaw):
 
 
 def block_pattern_layout(assets, room, room_pos, params, rng, index):
-    """Pattern `index` (mod the patterns): its card and its blocks scattered as PATTERN_TASKS says."""
+    """Pattern `index` (mod the patterns): its card, its blocks in their paints and 0 to DISTRACTORS other blocks
+    (labelled distractor_<j>) scattered as PATTERN_TASKS says."""
     from scripts.objects import block_patterns  # numpy: not at import, the platform (stdlib only) imports this
 
     top = params["table"]["top_z"]
@@ -694,13 +701,22 @@ def block_pattern_layout(assets, room, room_pos, params, rng, index):
         w, d, h = block_patterns.SIZES[cat]
         return h >= 0.02, abs(x) <= SIDE_X, -math.hypot(w, d)
 
-    def scatter():
-        """{piece index: xy} or None. A piece off the midline lies on its target's side, so the hand that picks it
-        does not reach across (a cube carried over to x 0.07 landed 1-2 cm off and the bridge's top fell); a centred
-        piece goes to the side with less taken so far. A side-bound piece with no room on its side: None."""
+    keys = set(zip((c for c, _, _ in pattern["pieces"]), block_patterns.paints(pattern)))
+    others = [(c, p) for c in DISTRACTOR_SHAPES for p in DISTRACTOR_PAINTS if (c, p) not in keys]
+    extra = [rng.choice(others) for _ in range(rng.randint(0, DISTRACTORS))]
+    n = len(pattern["pieces"])
+
+    def scatter(k):
+        """{block index: xy} or None, the pieces then `k` distractors (index n + j, at x 0: either side). A piece off
+        the midline lies on its target's side, so the hand that picks it does not reach across (a cube carried over to
+        x 0.07 landed 1-2 cm off and the bridge's top fell); a centred piece goes to the side with less taken so far.
+        A side-bound piece with no room on its side: None."""
         placed, taken, out = [], {-1: 0.0, 1: 0.0}, {}
         first = rng.choice((-1, 1))
-        for i, (cat, x, _) in sorted(enumerate(pattern["pieces"]), key=placing_order):
+        blocks = sorted(enumerate(pattern["pieces"]), key=placing_order) + [
+            (n + j, (cat, 0.0, 0.0)) for j, (cat, _) in enumerate(extra[:k])
+        ]
+        for i, (cat, x, _) in blocks:
             w, d, h = block_patterns.SIZES[cat]
             radius = math.hypot(w, d) / 2
             ys = FLAT_Y if h < 0.02 else SCATTER_Y
@@ -725,12 +741,14 @@ def block_pattern_layout(assets, room, room_pos, params, rng, index):
             out[i] = xy
         return out
 
-    spots = next(filter(None, (scatter() for _ in range(50))), None)
+    spots = next((s for k in range(len(extra), -1, -1) for _ in range(50) if (s := scatter(k))), None)
     if spots is None:
         raise RuntimeError(f"no room for the blocks of {pattern['name']}")
+    paints = block_patterns.paints(pattern)
     pieces = {}  # labels keep the pattern's piece order
     for i, xy in spots.items():
-        cat = pattern["pieces"][i][0]
+        cat, paint = (pattern["pieces"][i][0], paints[i]) if i < n else extra[i - n]
+        label = f"block_{i}" if i < n else f"distractor_{i - n}"
         # turned so the top grasp across the block's depth (local Y, at its yaw + 90, or every 90 deg for a square
         # block) is one the hand on its side reaches well; round blocks are gripped so at any yaw
         period = block_patterns.YAW_PERIOD[cat]
@@ -743,7 +761,7 @@ def block_pattern_layout(assets, room, room_pos, params, rng, index):
             )
         else:
             yaw = rng.uniform(0.0, 360.0)
-        pieces[i] = (cat, entry(cat, 0, f"block_{i}", xy, yaw))
+        pieces[i] = (cat, entry(cat, paint, label, xy, yaw))
     for i in sorted(pieces):
         rigid.setdefault(pieces[i][0], []).append(pieces[i][1])
     return {"Rigid": rigid, "Room": room_entry(room, room_pos, top)}
@@ -810,12 +828,27 @@ def block_sort_layout(by):
     return make
 
 
+def block_atomic_layout(task):
+    """Layout generator of an atomic block task (scripts/objects/block_atomic.py LAYOUTS)."""
+
+    def make(assets, room, room_pos, params, rng, index):
+        top = params["table"]["top_z"]
+
+        def entry(cat, idx, label, xy, yaw):
+            return table_entry(assets, top, cat, idx, label, xy, yaw)
+
+        return {"Rigid": block_atomic.LAYOUTS[task](rng, entry), "Room": room_entry(room, room_pos, top)}
+
+    return make
+
+
 # the layout generators above, per env config; build_pattern_layouts writes PATTERN_LAYOUTS of each per seed
 PATTERN_TASKS = {
     "g1d": {
         "g1d_build_block_pattern": block_pattern_layout,
         "g1d_sort_blocks_by_color": block_sort_layout("color"),
         "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
+        **{task: block_atomic_layout(task) for task in block_atomic.TASKS},
     }
 }
 

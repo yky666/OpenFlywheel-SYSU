@@ -7,7 +7,8 @@ class BuildBlockPatternG1dCommon:
     """G1-D builds the block pattern printed on the card lying on the table (scripts/objects/block_patterns.py) from the
     wood blocks scattered around it. The card's category index is the pattern; the blocks are labelled block_<i> in
     the pattern's piece order. Success: the blocks stand in the pattern anywhere on the table, turned any way, and both
-    hands have let go. Layouts come from scripts/g1d/build_asset.py (PATTERN_TASKS)."""
+    hands have let go; blocks of the same shape and paint may swap places. Other blocks (distractor_<j>) may lie
+    among them. Layouts come from scripts/g1d/build_asset.py (PATTERN_TASKS)."""
 
     CARD = "card"
     # grippers at least this open: holding a 30 mm block leaves them ~0.3 open
@@ -16,7 +17,7 @@ class BuildBlockPatternG1dCommon:
     def __init__(self, config, app, **kwargs):
         super().__init__(config, app, **kwargs)
         self.reward_manager = RewardManager(self.num_envs)
-        self.step_lim = 2700  # 90 s: five blocks at ~11 s each, waiting for the arm at every key, plus slack
+        self.step_lim = 2700  # 90 s for up to five blocks; reset() sets block_patterns.step_lim of the card's pattern
         self.pattern = [None] * self.num_envs
 
     def _post_setup_scene(self, sim):
@@ -27,6 +28,7 @@ class BuildBlockPatternG1dCommon:
         super().reset(seed=seed, options=options)
         self.reward_manager.reset()
         self.pattern = [self.pattern_of(env_idx) for env_idx in range(self.num_envs)]
+        self.step_lim = max(block_patterns.step_lim(p) for p in self.pattern)
 
     def pattern_of(self, env_idx):
         """The pattern printed on this env's card."""
@@ -41,6 +43,7 @@ class BuildBlockPatternG1dCommon:
             block_patterns.targets(pattern).tolist(),
             [block_patterns.YAW_PERIOD[cat] for cat, _, _ in pattern["pieces"]],
             anchor=pattern["anchor"],
+            groups=block_patterns.groups(pattern),
         )
 
     def run_reward(self):

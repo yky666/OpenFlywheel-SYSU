@@ -1,10 +1,11 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第二节）。
-上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第三节）。
-同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第四节）。
+本会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/sim-throughput`（worktree `../RoboDojo-sim-throughput`）：`5090-2` 上仿真评测和数据生成的瓶颈排查与提速：每卡 4 个 worker、按布局小块派发、每个进程只用一张卡、只渲染 3 路相机（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/platform-qa-layout`（worktree `../RoboDojo-data-platform`）：数据质检页的左栏和回合列表改得简洁：人话名称、进度条、只显示会变的信息（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第四节）。
+同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第五节）。
 上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-qc-datasets`（worktree `../RoboDojo-qc`）：「数据质检」按数据集分层，新采的四个数据集进质检（「最近任务」第五节）。
@@ -64,6 +65,19 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`）
+
+- **用户要求**：「积木」数据集（`blocks@v1`，草稿）加原子操作任务，并扩充照图搭积木。用户选：6 个原子任务全做（放到标记、叠一块、按指令拿起、放进托盘、转向对齐、排成一排）；照图搭积木加造型（3 → 10）、彩色积木、干扰积木、更大的造型（6–8 块）；每个新任务和扩充后的搭积木各采 100 条合格回合，都进「积木」数据集。
+- **照图搭积木**：`block_patterns.py` 加 7 个造型（彩色塔、L 形、小汽车、台阶、金字塔、大房子、城墙；索引 3–9，前 3 个不变，v1 基准和第 1 轮布局照旧），每块带漆色（`paints`）；判据允许同形状同颜色的积木互换位置（`pattern_match.pattern_error(groups=...)`，`block_patterns.groups`）；步数上限 `block_patterns.step_lim`（≤ 5 块仍 2700，每多一块 +600）；布局多放最多 2 块干扰积木（`distractor_<j>`，形状颜色和造型里的都不同）；图案卡按漆色画（卡片 3–9 新增）。采集插件验收 `pattern_built_v2`（同 v1 加互换）。
+- **原子任务**：规则 `scripts/objects/block_atomic.py`（布局、颜色、站位，纯标准库），判据 `env/reward_manager/block_checks.py`（`is_block_placed_on` / `stacked_on` / `lifted` / `yaw_aligned` / `blocks_in_row` / `near`），任务 `task/RoboDojo/tasks/g1d_{place_block_on_mark,stack_block_on_block,pick_named_block,put_block_in_tray,rotate_block_parallel,line_up_blocks}.py`（公共类在 `g1d_place_block_on_mark.py`），脚本专家在 `scripted_demo.py`，采集插件共用 `scripts/datagen/plugins/_block_atomic.py`（验收 `block_atomic_v1`，比任务判据更严，连续 30 帧）。指令每回合按积木颜色和形状生成（都用第 5 个模板，同分拣）。新资产圆形标记 `Rigid/block_mark/00000`（`make_block_mark.py`，70 mm 方卡印 50 mm 红点）。
+- **专家验证**（seed 950）：6 个原子任务各 10/10；照图搭积木 20 个布局（10 个造型各 2 个）20/20；v1 基准 seed 900 布局 0–2 用新代码 3/3。转向对齐起初 8/10：录下的位姿显示木板放下时偏差 < 1°，是松手后手退开时指尖（只张到抓取宽度）把它带转了 6–17°；`place_turned` 改成完全张开再退（`TURNED_RELEASE`），并按积木在手里的实际偏转修正最终手角，修后 10/10 过采集验收（最大 3.4°），排成一排不受影响。
+- **采集**（5090-6 `/data/robodojo-runs/blocks-expand-20261102-114417`，代码 `dd43de7`；转向对齐在它的副本 `…-rot`，代码 `8e3fd59`）：候选 seed 660（搭积木第 2 轮）、670 / 680 / 690 / 700 / 710 / 720（6 个原子任务，顺序同上）各 150 个（split=train），分片为候选 +1..+3，每轮一张卡 3 个分片。6 个原子任务都是 103 条以上合格（拿起 104 次 103 合格、转向对齐 105 次 103 合格，其余全部合格），导出 `g1d_office_<任务>_100`（帧数见 `registry.json`），`audit.py` 100/100，开环回放各 3 回合全部重新合格（手臂 ≤ 3.4e-5 rad），已登记 `registry.json`（`incomplete`：没上传）、已发布进数据质检（平台回合 907 → 1507）。照图搭积木第 2 轮见下。
+- **平台**：6 个原子任务按代码登记并锁定（第一次把物体角色写进了 `objects`，成了物体提示，解锁改到 `roles` 再锁定），各传了四视角示例视频；`g1d_build_block_pattern` 定义解锁改成 10 个造型 / 彩色 / 干扰积木 / 可互换后重新锁定（重试脚本把「解锁、改、锁定」重复了 4 遍，锁定历史里多 3 对无改动的解锁 / 锁定），加了城墙造型的示例视频；采集轮次 `<任务>-r1` 6 个「已完成」，`g1d_build_block_pattern-r2`「采集中」。
+- **共享库**（5090-2）：新增 `block_mark/00000` 和 `block_pattern_card/00003–00009`（32 个文件，`--ignore-existing`，属主 1008，清单 `/data/robodojo-assets/backups/blocks-atomic-install-*.added.txt`），`r2s scan` 过。采集布局（seed 660–723、950）没装库，只在 5090-6 运行目录。
+- **服务器事故**：5090-6 12:30 起约 1.5 小时 sshd 握手即断，之后自己恢复。期间在 5090-4 起了运行目录 `/data/robodojo-runs/blocks-atomic-20261102-123508`，采到约 280 条时 5090-4 的 `/data`（2 TB，主要是其他人的目录）写满，三轮采集退出；已停掉我在 5090-4 的进程、删掉那 10 GB 输出（剩 14 GB），全部改在 5090-6 重采。那段时间本机到服务器很慢（`git archive` 388 MB 传不动，改用 `ce0b87a..dd43de7` 的补丁在 5090-4 本地打）。编辑器在 14:54 把 4 个文件的旧缓冲写回过工作区（早期草稿：未格式化、`from block_patterns import`），已 `git checkout` 恢复。
+- **验证**：本机 `bash scripts/check.sh origin/main`（uv 临时环境、ruff 0.11.7）193 passed、5 skipped（含新的 `test_block_atomic.py`、`test_block_patterns.py` 的互换测试）；GPU 上的见上。采集用的是合并 `main` 的 `sim-throughput`（每卡 4 进程、只渲染 3 路相机）之前的代码：HDF5 里本来就只录 `cam_head` 和两个腕部相机，和新代码的数据格式一样。
+- **剩余**：照图搭积木第 2 轮采完后导出、审计、回放、登记、发布、轮次改「已完成」；合并、`r2s deploy` 后把 7 份采集数据加进「积木」数据集 `blocks@v1` 的组成；数据都没上传；原子任务还没有测试基准。
 
 ### 仿真评测和数据生成提速（2026-11-02，`chongzheng/sim-throughput`）
 

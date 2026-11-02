@@ -88,6 +88,12 @@ DIMENSION_TASKS: dict[str, tuple[str, ...]] = {
         "g1d_build_block_pattern",
         "g1d_sort_blocks_by_color",
         "g1d_sort_blocks_by_shape",
+        "g1d_place_block_on_mark",
+        "g1d_stack_block_on_block",
+        "g1d_pick_named_block",
+        "g1d_put_block_in_tray",
+        "g1d_rotate_block_parallel",
+        "g1d_line_up_blocks",
     ),
 }
 

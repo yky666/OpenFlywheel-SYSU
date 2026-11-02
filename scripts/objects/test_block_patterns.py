@@ -10,6 +10,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from env.reward_manager import pattern_match  # noqa: E402
 from env.reward_manager.pattern_match import pattern_built, pattern_error  # noqa: E402
 
 
@@ -67,6 +68,29 @@ def test_a_wrong_build_fails():
     pos, rots = built(house)
     pos[[0, 2]] = pos[[2, 0]]  # cube where the plank goes and back: the pieces are not interchangeable
     assert not check(house, pos, rots)
+
+
+def test_lookalike_pieces_may_swap_places():
+    def check_groups(pattern, pos, rots):
+        periods = [bp.YAW_PERIOD[c] for c, _, _ in pattern["pieces"]]
+        args = (bp.targets(pattern), periods, pattern["anchor"], 0.015, 0.01, 10, 15)
+        return pattern_built(pos, rots, *args, groups=bp.groups(pattern))
+
+    ell = next(p for p in bp.PATTERNS if p["name"] == "ell")
+    pos, rots = built(ell)
+    pos[[1, 2]] = pos[[2, 1]]  # the two green cubes swapped: the same build (the L is not symmetric)
+    assert check_groups(ell, pos, rots) and not check(ell, pos, rots)
+    house = bp.PATTERNS[0]
+    pos, rots = built(house)
+    pos[[0, 2]] = pos[[2, 0]]
+    assert not check_groups(house, pos, rots)  # a cube where the plank goes
+    wall = next(p for p in bp.PATTERNS if p["name"] == "wall")
+    assert bp.groups(wall)[:4] == [0, 1, 0, 1] and len(list(pattern_match.assignments(bp.groups(wall)))) == 24
+    pos, rots = built(wall)
+    pos[[0, 2]] = pos[[2, 0]]  # two red cubes
+    assert check_groups(wall, pos, rots)
+    pos[[0, 1]] = pos[[1, 0]]  # a red and a blue cube
+    assert not check_groups(wall, pos, rots)
 
 
 def test_sizes_match_the_built_blocks(monkeypatch):

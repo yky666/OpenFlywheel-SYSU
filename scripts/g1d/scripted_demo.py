@@ -36,8 +36,9 @@ from scipy.spatial.transform import Rotation, Slerp
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from env.reward_manager.pattern_match import pattern_error  # noqa: E402
+from env.reward_manager.pattern_match import pattern_error, yaw_of  # noqa: E402
 from scripts.objects import (
+    block_atomic,  # noqa: E402
     block_patterns,  # noqa: E402
     block_sorting,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
@@ -1028,6 +1029,7 @@ def block_pattern_actions(env):
         block_patterns.targets(pattern),
         [block_patterns.YAW_PERIOD[cat] for cat, _, _ in pattern["pieces"]],
         pattern["anchor"],
+        block_patterns.groups(pattern),
     )
     built = env.reward_manager.call_func_parser(env.built_check(0), 0)
     print(
@@ -1088,12 +1090,132 @@ def block_sort_actions(env):
     print(f"[scripted_demo] sorted checks {checks}")
 
 
+def atomic_pick(robot, label, lift=HOVER):
+    """Top grasp of block `label` across its local Y by the hand on its side, at that hand's best grip yaw."""
+    cat = layout_entry(robot.env, label)["category"]
+    centre = robot.object(label)[0]
+    period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
+    prefer = np.radians(block_patterns.grip_yaw(centre[0], centre[1]))
+    return (yield from robot.pick(label, lift=lift, across=1, prefer=dict.fromkeys(robot.home, prefer), period=period))
+
+
+def place_turned(robot, grasp, target, surface, label):
+    """Set the held block down at `target` on `surface` with the hand at about PATTERN_PLACE_YAW: the block's long side
+    ends along world X (its pattern yaw 0) and the fingers close along Y, not into a gap beside it. The hand's final
+    yaw takes up how far the block sits turned in it as lifted (a grip a few degrees off, or slipped on the way up)."""
+    arm, hand, offset, grip_height, open_cmd, close_cmd = grasp
+    yaw = (hand * TOP_ROT.inv()).as_euler("zyx")[0]  # pick() turned TOP_ROT this much about z
+    period = np.radians(min(block_patterns.YAW_PERIOD[layout_entry(robot.env, label)["category"]], 180))
+    in_hand = yaw_of(robot.object(label)[1].as_matrix()) - (arm.pose()[1] * TOP_ROT.inv()).as_euler("zyx")[0]
+    final, off = PATTERN_PLACE_YAW[arm.arm_key], 0.0
+    if period:
+        off = (final + in_hand + period / 2) % period - period / 2
+        final -= off
+    turn = wrap(final - yaw)
+    print(f"[scripted_demo] {label} sits {np.degrees(off):.1f} deg off in the hand, hand to {np.degrees(final):.1f}")
+    carry = max(48, int(np.ceil(abs(turn) / PATTERN_TURN_RATE)))
+    held = Rotation.from_euler("z", turn) * hand
+    yield from robot.place(
+        arm, held, offset, grip_height, TURNED_RELEASE, close_cmd, target, surface, carry=carry, label=label
+    )
+
+
+# Gripper command a block set down by place_turned() is let go with: opened only to its grip width, the fingertips
+# caught a 90 mm plank as the hand backed off and turned it 6-17 deg, dragging it 1 cm toward the robot.
+TURNED_RELEASE = 1.0
+
+
+def atomic_done(robot, arm, table):
+    """The hand moves aside (PATTERN_ASIDE, above the table top `table`) and both arms settle."""
+    x, y, up = PATTERN_ASIDE
+    robot.send_aside(arm, np.array([np.sign(robot.home[arm.arm_key][0][0]) * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+
+
+def place_on_mark_actions(env):
+    """g1d_place_block_on_mark: the block onto the mark's centre."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    table = robot.object("block")[3]
+    grasp = yield from atomic_pick(robot, "block")
+    mark = robot.object("mark")
+    yield from robot.place(*grasp, mark[0][:2], mark[4], label="block")
+    yield from atomic_done(robot, grasp[0], table)
+
+
+def stack_on_block_actions(env):
+    """g1d_stack_block_on_block: the top block onto the base block's top (both on the same side)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    base = robot.object("base_block")
+    grasp = yield from atomic_pick(robot, "top_block")
+    yield from robot.place(*grasp, base[0][:2], base[4], label="top_block")
+    yield from atomic_done(robot, grasp[0], base[3])
+
+
+def pick_named_actions(env):
+    """g1d_pick_named_block: the named block up PICK_LIFT and held there."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    arm, hand, _, _, _, close_cmd = yield from atomic_pick(robot, "target_block", lift=PICK_LIFT)
+    yield from robot.move(arm, [(arm.grasp_point(), hand, close_cmd, PICK_HOLD)])
+
+
+def put_in_tray_actions(env):
+    """g1d_put_block_in_tray: the named block dropped into the tray from just above its walls (block_sort_actions)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    table = robot.object("target_block")[3]
+    grasp = yield from atomic_pick(robot, "target_block")
+    tray = robot.object("tray")
+    yield from robot.place(*grasp, tray[0][:2], tray[4], label="target_block", hover=SORT_HOVER)
+    yield from atomic_done(robot, grasp[0], table)
+
+
+def rotate_parallel_actions(env):
+    """g1d_rotate_block_parallel: the block set down where it lay, long side along X (place_turned)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    start, _, _, bottom, _ = robot.object("block")
+    grasp = yield from atomic_pick(robot, "block")
+    yield from place_turned(robot, grasp, start[:2], bottom, "block")
+    yield from atomic_done(robot, grasp[0], bottom)
+    end, rot, _, _, _ = robot.object("block")
+    off, moved = (np.degrees(yaw_of(rot.as_matrix())) + 90) % 180 - 90, np.linalg.norm(end[:2] - start[:2])
+    print(f"[scripted_demo] block long side {off:.1f} deg off X, moved {moved * 100:.1f} cm")
+
+
+def line_up_actions(env):
+    """g1d_line_up_blocks: block_<i> to block_atomic.row_slots()[i], the left hand's blocks first (place_turned: the
+    fingers pass in front of and behind a block, not into the 15 mm gap to its neighbour)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    labels = ["block_0", "block_1", "block_2"]
+    table = min(robot.object(label)[3] for label in labels)
+    order = sorted(robot.arms, key=lambda a: robot.home[a.arm_key][0][0])
+    plan = sorted(enumerate(labels), key=lambda p: order.index(robot.arm_for(robot.object(p[1])[0][0])))
+    slots = block_atomic.row_slots()
+    for n, (i, label) in enumerate(plan):
+        grasp = yield from atomic_pick(robot, label)
+        yield from place_turned(robot, grasp, np.asarray(slots[i]), table, label)
+        following = plan[n + 1][1] if n + 1 < len(plan) else None
+        if following is None or robot.arm_for(robot.object(following)[0][0]) is not grasp[0]:
+            x, y, up = PATTERN_ASIDE
+            side = np.sign(robot.home[grasp[0].arm_key][0][0])
+            robot.send_aside(grasp[0], np.array([side * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+
+
+PICK_LIFT, PICK_HOLD = 0.10, 60  # m above the grasp, actions held there
+
+
 # experts whose commands go through Limiter (the others predate it; their datasets were made without it)
 LIMITED = {
     "g1d_pour_water_deliver_to_lounge",
     "g1d_build_block_pattern",
     "g1d_sort_blocks_by_color",
     "g1d_sort_blocks_by_shape",
+    *block_atomic.TASKS,
 }
 
 DEMOS = {
@@ -1108,6 +1230,12 @@ DEMOS = {
     "g1d_build_block_pattern": block_pattern_actions,
     "g1d_sort_blocks_by_color": block_sort_actions,
     "g1d_sort_blocks_by_shape": block_sort_actions,
+    "g1d_place_block_on_mark": place_on_mark_actions,
+    "g1d_stack_block_on_block": stack_on_block_actions,
+    "g1d_pick_named_block": pick_named_actions,
+    "g1d_put_block_in_tray": put_in_tray_actions,
+    "g1d_rotate_block_parallel": rotate_parallel_actions,
+    "g1d_line_up_blocks": line_up_actions,
 }
 
 

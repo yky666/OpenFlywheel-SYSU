@@ -889,6 +889,11 @@
         "en": ["half-cylinder block", "pink half-cylinder block", "pink wooden half-cylinder block three centimetres across"],
         "zh": ["半圆柱积木", "粉色半圆柱积木", "直径3厘米的粉色木质半圆柱积木"]
     },
+    "Rigid/block_mark/00000": {
+        "category": {"en": "mark", "zh": "标记"},
+        "en": ["round mark", "red round mark", "square card printed with a red disc"],
+        "zh": ["圆形标记", "红色圆形标记", "印着红色圆点的方形卡片"]
+    },
     "Rigid/block_pattern_card/00000": {
         "category": {"en": "card", "zh": "卡片"},
         "en": ["pattern card", "house pattern card", "card with a drawing of a block house"],
@@ -903,6 +908,41 @@
         "category": {"en": "card", "zh": "卡片"},
         "en": ["pattern card", "bridge pattern card", "card with a drawing of a block bridge"],
         "zh": ["图案卡", "拱桥图案卡", "画着积木拱桥的卡片"]
+    },
+    "Rigid/block_pattern_card/00003": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "colourful tower pattern card", "card with a drawing of a block colourful tower"],
+        "zh": ["图案卡", "彩色塔图案卡", "画着彩色积木塔的卡片"]
+    },
+    "Rigid/block_pattern_card/00004": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "L-shape pattern card", "card with a drawing of a block L-shape"],
+        "zh": ["图案卡", "L 形图案卡", "画着积木 L 形的卡片"]
+    },
+    "Rigid/block_pattern_card/00005": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "car pattern card", "card with a drawing of a block car"],
+        "zh": ["图案卡", "小汽车图案卡", "画着积木小汽车的卡片"]
+    },
+    "Rigid/block_pattern_card/00006": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "steps pattern card", "card with a drawing of a block steps"],
+        "zh": ["图案卡", "台阶图案卡", "画着积木台阶的卡片"]
+    },
+    "Rigid/block_pattern_card/00007": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "pyramid pattern card", "card with a drawing of a block pyramid"],
+        "zh": ["图案卡", "金字塔图案卡", "画着积木金字塔的卡片"]
+    },
+    "Rigid/block_pattern_card/00008": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "big house pattern card", "card with a drawing of a block big house"],
+        "zh": ["图案卡", "大房子图案卡", "画着积木大房子的卡片"]
+    },
+    "Rigid/block_pattern_card/00009": {
+        "category": {"en": "card", "zh": "卡片"},
+        "en": ["pattern card", "wall pattern card", "card with a drawing of a block wall"],
+        "zh": ["图案卡", "城墙图案卡", "画着积木城墙的卡片"]
     },
     "Rigid/block_tray/00000": {
         "category": {"en": "tray", "zh": "托盘"},
