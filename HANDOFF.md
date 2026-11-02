@@ -88,6 +88,7 @@
   - 自动选数据集：版本登记的 `train_data` 里有数据集编号就选它，否则选含这份采集数据、份数最少的数据集，都没有就选「平台外的数据」并把登记的文字预填进去；换版本时重新选（原来只在换模型时选）。
   - `scripts/datagen/SKILL.md` 评测申请一条补了这两点。
   - 提交向导和模型详情的「用 vN 提交评测」不再列从评测导入的版本（`imported_from`）：服务器本来就 409「只对应那一条」，线上 `openwam-sz-beans`、`pi05-sz-beans`、`ewam-*-sz-beans` 的版本都是导入的，要再评测先发新版本（`chongzheng/platform-eval-hide-imported`）。
+  - 线上核对 Prompt 时发现泛化每行写的是档位的默认范围（如 `pour_beans@v2` 写成有底座、桌高抖动，`pour_mcups` 的 L3 写成 6–10 个干扰物），和基准实际不符；Prompt 和基准详情改成只写档位名（「L2 训练范围全开」），具体范围以说明为准，默认范围只留在新建表单的提示里。第 3 步「颗粒任务用 g1d_beans_collect」和条目的 env 配置冲突，改成按条目的 env 配置跑、不要换（`chongzheng/platform-eval-gen-text`）。
 - **验证**：`bash scripts/check.sh origin/main` 198 passed、5 skipped（`test_http` 加了平台外数据的空串 / 和数据集同时给 400、正常写进 `request.json`）；页面脚本 `node --check`；本机临时平台浏览器里：版本登记真机数据时自动选「平台外的数据」并预填，提交后 Prompt 训练数据写「平台外的数据：…」；版本登记 `g1d_shenzhen_pour_beans_cup_or_mug_500` 时选了 1 份的数据集而不是 4 份的 `beans@v1`，来回换版本会重新选。
 
 ### 模型评测：选数据集和测试基准，泛化随基准，测试 Prompt 自己运行（2026-11-02 晚，`chongzheng/platform-eval-benchmark-prompt`）
