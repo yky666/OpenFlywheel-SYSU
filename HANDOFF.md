@@ -75,7 +75,8 @@
 - **页面**：纯 SVG 折线图（无外部库），点圆点打开那条评测，悬停显示版本、成功率、回合数、95% 区间、评测编号和时间。模型抽屉顶部「成功率」：横轴「按版本 / 按评测时间」，每个任务 × env 配置一条线，多于一条时加粗的「全部回合加权」，竖条是 95% 区间，虚线是脚本专家成绩（`expert_success_rate`）；按版本时每个版本取最近一次评测，已取消的评测不画。测试基准抽屉顶部「模型对比」：指标「加权 / macro」，横轴「按评测时间 / 按版本序号」，每个模型一条线，脚本专家基线是虚线，没登记模型的评测各自一个点。版本卡片显示短名和「从评测导入」标记。修了 `benchScore` 两处匹配：老 `result.json` 的 seed 字段叫 `layout_seed`，之前当成没有，深圳的 13 条评测也算进了 `pour_beans@v2`（seed 901）；脚本专家跑的积木任务 `env_cfg` 为空，之前连提交时选了的基准也匹配不上，榜单空着。
 - **归并**（导入脚本在本机 `.agent/import_models_20261102.py`，不入库；走 API，可重复跑）：`openwam-office-mcups` v1–v4（step1000、step1000 平滑、step2500 平滑、step3000 平滑），`openwam-sz-beans` v1–v6（step1000、2000、3000、3000 夹爪 0.96、2000 夹爪 0.96、2000 滞回夹爪），`ewam-2krobot15w-sz-beans`、`ewam-3khuman6w-sz-beans` 各 v1 step5000、v2 step20000，`pi05-sz-beans` v1 step9999、v2 step9999 夹爪 0.96（那次评测已取消）、v3 step19999，`ewam-5000g1-15w`、`ewam-5000g1hv-15w` 各 v1。版本按训练 / 改动的先后排，差异是我按原评测的「版本」说明写的。登记人都是 chongzheng（原提交人）。4 条脚本专家基线不挂模型，作为图里的参照线。
 - **验证**：`bash scripts/check.sh origin/main` 195 passed、5 skipped。本机临时平台（仓库现有 23 个评测拷到临时目录 + 线上评测、基准记录）跑导入脚本两遍（第二遍无改动），核对 19 份 `request.json` 只多了 `model`、`model_version`；浏览器看了模型列表、`openwam-sz-beans` 两种横轴和悬停、`pour_beans@v1` 两种横轴、`pour_half@v2`（两个预训练底座 + 脚本专家虚线）。
-- **上线**：待合并后 `r2s deploy` + `split.sh gateway`，再在线上跑导入脚本。
+- **上线**：[PR #109](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/109) 合并 `85e8865`，11-02 晚 `r2s deploy 85e8865`（上一个 `68063e4`）+ `split.sh gateway 85e8865`；随后用管理员临时会话经网关跑导入脚本（用完关掉会话）。核对：7 个模型登记人都是 chongzheng，版本数 4 / 6 / 2 / 2 / 3 / 1 / 1，23 条评测里 19 条挂上模型，`openwam-sz-beans-step2000-hyst` 的 `checkpoint`、`version` 说明保持原样；未登录 401。
+- **下一步可做**：新评测按模型版本提交后，图里会自动接上；要在图上区分「换权重」和「只改推理设置」，可以给版本加一个类别字段（现在靠短名）。
 
 ### 评测板块加「模型管理」（2026-11-02，`chongzheng/platform-model-registry`）
 
