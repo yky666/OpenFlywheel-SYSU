@@ -1243,7 +1243,7 @@ function renderNav() {
     return `<a class="nav-item" href="#${tab}" ${UI.tab === tab ? 'aria-current="page"' : ''}>${ic(icon, 'ic-lg')}<span>${label}</span>${b ? badge(b, title) : n !== '' ? `<span class="count">${n}</span>` : ''}</a>`;
   };
   const parts = NAV_GROUPS.map(([key, label, tabs]) => {
-    const on = group?.[0] === key, waiting = on ? 0 : tabs.reduce((sum, t) => sum + items[t][3], 0);
+    const on = group?.[0] === key, waiting = tabs.reduce((sum, t) => sum + items[t][3], 0);  // shown open or not: no shift on click
     return `<a class="nav-item nav-group" href="#${UI.navLast[key] || tabs[0]}" ${on ? `aria-current="${tabs.length > 1 ? 'true' : 'page'}"` : ''}><span>${label}</span>${badge(waiting, '项待处理')}</a>`;
   }).join('');
   const pages = group && group[2].length > 1;
