@@ -355,6 +355,30 @@
       "published": "no",
       "validation": "export read-back 100 / 85518; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 721 layouts 0/1/2: all reaccepted and task success, arm state within 3.4e-5 rad, gripper within 1.6e-3",
       "notes": "Collection round g1d_line_up_blocks-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:58-15:56; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4)."
+    },
+    {
+      "name": "g1d_office_build_block_pattern_r2_100",
+      "status": "incomplete",
+      "created": "2026-11-02",
+      "task": "g1d_build_block_pattern",
+      "scene": "real_scene1_office (env g1d)",
+      "env_cfg": "g1d (physics 1/300 s, actions 30 Hz)",
+      "episodes": 100,
+      "frames": 147423,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); one fixed instruction in every episode, \"Use the blocks to build the shape on the card.\" (DescManager seeds each env alike, so np.random.choice picks the same of the task's 6 templates)",
+      "acceptance": "pattern_built_v2 (as v1: each block at its pattern place relative to the anchor block within 10 mm horizontally, 6 mm in height, tilt 6 deg, yaw 10 deg; both grippers open >= 0.8; for the last 30 frames; blocks of the same shape and paint may swap places), stricter than the task check (15 mm, 10 mm, 10 deg, 15 deg); 103 of 107 attempts (2 gates with a piece knocked over, 2 cars with a piece 10.2 / 10.7 deg off in yaw); exported: house 12, bridge 11, tower 11, ell 11, gate 10, steps 10, pyramid 9, big_house 9, wall 9, car 8; 0 / 1 / 2 distractor blocks in 32 / 43 / 25; final error 0.3-4.9 mm, yaw 0.1-9.2 deg; episodes 802-2361 frames",
+      "assets": "Blocks library: wood_block_* (11 shapes) paints 00000/00001/00002/00004/00005/00007, block_pattern_card/00000-00009 (00003-00009 new, painted); the new cards in the shared library on 5090-2 since 11-02, built in the run dir's Assets on 5090-6",
+      "code": "dd43de7 (scripted_demo.block_pattern_actions through Limiter; plugin scripts/datagen/plugins/g1d_build_block_pattern.py)",
+      "layouts": "150 candidates in g1d/660 from scripts/g1d/prepare_block_pattern_layouts.py --train (layout i shows pattern i mod 10), sharded into seeds 661-663, split=train; eval layouts are g1d/0-2 (build_asset.py), the benchmark block_pattern@v1 g1d/900 (patterns 0-2 only) and the expert tests g1d/950",
+      "location": {
+        "host": "5090-6",
+        "run": "/data/robodojo-runs/blocks-expand-20261102-114417",
+        "path": "output/datagen/g1d_build_block_pattern_r2/lerobot/g1d_office_build_block_pattern_r2_100"
+      },
+      "published": "no",
+      "validation": "export read-back 100 / 147423; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 661 layouts 0/1/2: all reaccepted and task success, arm state within 3.2e-5 rad, gripper within 7.6e-4",
+      "notes": "Collection round g1d_build_block_pattern-r2 on the platform: round 2 of the block pattern task, ten patterns (round 1 has the first three). Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:59-17:29; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4)."
     }
   ]
 }
