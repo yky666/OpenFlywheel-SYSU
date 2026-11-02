@@ -979,6 +979,25 @@ def test_models(tmp_path, monkeypatch):
         assert request["version"] == "v2" and request["model_name"] == "OpenWAM" and request["code"] == v1["code"]
         baseline = {"registered": True, "reg": {"model_name": "脚本专家", "framework": "scripted_demo"}}
         assert call("bob", "PUT", "/api/items?kind=evaluation&id=scripted-x", baseline)[0] == 200  # no model
+        old = {"registered": True, "reg": {"model_name": "OpenWAM", "checkpoint": "5090-2:/data/s3000", "version": "x"}}
+        store.update("evaluation", "old-run", old, by="x")  # from before model registration
+        imp = {"id": "openwam", **v1, "weights": "5090-2:/data/s3000", "changes": "多训", "imported_from": "old-run"}
+        assert call("bob", "POST", add, imp)[0] == 403  # admins only
+        assert call("boss", "POST", add, {**imp, "weights": "5090-2:/data/other"})[0] == 400  # what it ran
+        assert call("boss", "POST", add, {**imp, "label": "x" * 41})[0] == 400
+        status, doc = call("boss", "POST", add, {**imp, "label": "step3000"})
+        assert status == 200 and doc["versions"][2]["imported_from"] == "old-run" and doc["versions"][2]["label"]
+        assert call("boss", "POST", add, imp)[0] == 409  # one version per evaluation
+        link = {"registered": True, "reg": {"model": "openwam", "model_version": 3}}
+        assert call("bob", "PUT", ev, link)[0] == 409  # that version belongs to old-run only
+        status, doc = call("boss", "PUT", "/api/items?kind=evaluation&id=old-run", link)
+        assert status == 200 and doc["reg"] == {**old["reg"], "model": "openwam", "model_version": 3}
+        assert call("bob", "PUT", model, {"owner": "carl"})[0] == 403  # admins hand a model over
+        assert call("boss", "PUT", model, {"owner": "nobody"})[0] == 403
+        assert call("boss", "PUT", model, {"owner": "carl"})[1]["owner"] == "carl"
+        assert call("boss", "PUT", "/api/items?kind=model&id=m2", {"name": "M", "owner": "bob"})[1]["owner"] == "bob"
+        assert call("boss", "PUT", "/api/items?kind=evaluation&id=old-run", {"reg": old["reg"]})[0] == 200
+        assert call("boss", "PUT", model, {"owner": "bob"})[0] == 200
         assert call("carl", "DELETE", model)[0] == 403
         assert call("bob", "DELETE", model)[0] == 409  # an evaluation uses it
         assert call("bob", "DELETE", ev)[0] == 200 and call("bob", "DELETE", model)[0] == 200
