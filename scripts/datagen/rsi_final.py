@@ -215,6 +215,10 @@ def main(argv=None):
     ap.add_argument("--new", help="score: run id of the final model")
     ap.add_argument("--base", help="score: run id of the base model")
     ap.add_argument("--base-fallback", help="score: <eval root>:<start eval run id> for base seeds not in --base")
+    ap.add_argument(
+        "--random-from",
+        help="score: <eval root>:<new run id>:<base run id> to take the _random tasks from (official Assets runs)",
+    )
     ap.add_argument("--names", default="M_4,M_0")
     ap.add_argument("--leaderboard", default=str(LEADERBOARD))
     ap.add_argument("--out")
@@ -246,6 +250,14 @@ def main(argv=None):
             for k, v in collect_start(root, rid, tasks).items():
                 if k not in base:
                     base[k], source[k] = v, rid
+        if a.random_from:
+            root, rid_new, rid_base = a.random_from.split(":")
+            rand = [t for t in tasks if t.endswith("_random")]
+            for d, rid in ((new, rid_new), (base, rid_base)):
+                for k in [k for k in d if k[0] in rand]:
+                    del d[k]
+                d.update(collect(root, rid, rand, seeds))
+            source.update({k: rid_base for k in base if k[0] in rand})
         missing = [f"{n}:{k}" for n, d in (("new", new), ("base", base)) for k in [(t, s) for t in tasks for s in seeds]
                    if k not in d]  # fmt: skip
         if missing:

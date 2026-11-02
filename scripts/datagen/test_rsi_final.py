@@ -61,6 +61,25 @@ def test_score_drops_refill_layouts(tmp_path):
     assert r["paired"]["tasks"]["make_toast"]["n"] == 5 and r["paired"]["tasks"]["make_toast"]["diff"] == 100
 
 
+def test_score_takes_random_tasks_from_the_official_runs(tmp_path):
+    tasks = tmp_path / "tasks.txt"
+    tasks.write_text("push_T\npush_T_random\n")
+    ref, off = tmp_path / "ref", tmp_path / "off"
+    for t in ("push_T", "push_T_random"):
+        _result(ref, t, f"final_m4_{t}_arx_x5_0", {0: 1.0})
+        _result(ref, t, f"final_m0_{t}_arx_x5_0", {0: 0.0})
+    _result(off, "push_T_random", "final_m4_off_push_T_random_arx_x5_0", {0: 0.0})
+    _result(off, "push_T_random", "final_m0_off_push_T_random_arx_x5_0", {0: 0.5})
+    out = tmp_path / "final.json"
+    argv = ["score", "--tasks-file", str(tasks), "--seeds", "0", "--episodes", "1", "--eval-root", str(ref),
+            "--new", "final_m4", "--base", "final_m0", "--random-from", f"{off}:final_m4_off:final_m0_off",
+            "--out", str(out)]  # fmt: skip
+    assert rsi_final.main(argv) == 0
+    r = json.loads(out.read_text())
+    assert r["paired"]["tasks"]["push_T"]["diff"] == 100 and r["paired"]["tasks"]["push_T_random"]["diff"] == -50
+    assert r["base_source"] == {"push_T:0": "final_m0", "push_T_random:0": "final_m0_off"}
+
+
 def test_manifest_and_asset_paths():
     m = rsi_final.manifest(["a", "b"], [1, 2], extra=[("a", 0), ("a", 1)])
     assert [(j["task"], j["seed"]) for j in m["jobs"]] == [("a", 1), ("b", 1), ("a", 2), ("b", 2), ("a", 0)]
