@@ -6,6 +6,7 @@ from shapely.geometry import Point, Polygon
 import torch
 import transforms3d as t3d
 
+from env.reward_manager import block_checks
 from env.reward_manager.pattern_match import pattern_built
 from scripts.objects import measuring_cup_shape, round_cup_shape
 from utils.transformer import *
@@ -1932,7 +1933,8 @@ class Func_Parser:
 
     def is_pattern_built(self, args):
         """The objects `label_list` stand in the pattern `target` (per object: centre x, y, z and yaw in deg, in a
-        pattern frame fixed by object `anchor`), within the tolerances; see pattern_match."""
+        pattern frame fixed by object `anchor`), within the tolerances, objects of the same `groups` id taking each
+        other's places; see pattern_match."""
         env_idx = args["env_idx"]
         positions, rotations = [], []
         for label in args["label_list"]:
@@ -1950,8 +1952,50 @@ class Func_Parser:
             args["z_threshold"],
             args["tilt_threshold"],
             args["yaw_threshold"],
+            args.get("groups"),
         )
         return 1.0 if built else 0.0
+
+    def _block_pose(self, env_idx, label):
+        inst = self.layout_manager.get_instance_name(label=label, env_idx=env_idx)
+        pos, quat = self.layout_manager.get_instance_pose(inst_name=inst, env_idx=env_idx)
+        return np.asarray(pos, dtype=float), quat_to_mat(quat)
+
+    def is_block_placed_on(self, args):
+        """Block `label` (extents `size`) resting upright on the table (`table_z`) within `radius` of `mark`'s centre."""
+        pos, rot = self._block_pose(args["env_idx"], args["label"])
+        mark, _ = self._block_pose(args["env_idx"], args["mark"])
+        return float(block_checks.placed_on(pos, rot, args["size"], mark, args["table_z"], args["radius"]))
+
+    def is_block_stacked_on(self, args):
+        """Block `top` resting upright on block `base` (extents `top_size`, `base_size`); see block_checks."""
+        top, top_rot = self._block_pose(args["env_idx"], args["top"])
+        base, _ = self._block_pose(args["env_idx"], args["base"])
+        ok = block_checks.stacked_on(
+            top, top_rot, args["top_size"], base, args["base_size"], args["xy_tol"], args["z_tol"]
+        )
+        return float(ok)
+
+    def is_block_lifted(self, args):
+        """Block `label`'s bottom more than `height` above the table (`table_z`)."""
+        pos, _ = self._block_pose(args["env_idx"], args["label"])
+        return float(block_checks.lifted(pos, args["size"], args["table_z"], args["height"]))
+
+    def is_block_yaw_aligned(self, args):
+        """Block `label`'s long side within `tol` deg of world yaw `axis_deg` (mod `period`)."""
+        _, rot = self._block_pose(args["env_idx"], args["label"])
+        return float(block_checks.yaw_aligned(rot, args["axis_deg"], args["period"], args["tol"]))
+
+    def is_blocks_in_row(self, args):
+        """Blocks `labels` in a row along world X in that order; see block_checks.in_row."""
+        poses = [self._block_pose(args["env_idx"], label) for label in args["labels"]]
+        ok = block_checks.in_row([p for p, _ in poses], [r for _, r in poses], args["gap_range"], args["y_tol"])
+        return float(ok)
+
+    def is_block_near(self, args):
+        """Object `label`'s centre within `tol` of `xy` horizontally (e.g. where it started: not pushed away)."""
+        pos, _ = self._block_pose(args["env_idx"], args["label"])
+        return float(np.linalg.norm(pos[:2] - np.asarray(args["xy"], dtype=float)) < args["tol"])
 
     def is_fluid_fill_in_range(self, args):
         """Fluid `label_A` fills round cup `label_B` (its layout entry's "cavity", round_cup_shape) to a share of the

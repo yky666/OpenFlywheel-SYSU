@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-02
-本会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第一节）。
+本会话分支：`chongzheng/task-blocks-atomic`（worktree `../RoboDojo-atomic`）：积木加 6 个原子任务、照图搭积木扩到 10 个造型（彩色、干扰积木），各采 100 条进「积木」数据集（「最近任务」第一节，进行中）。
+上一会话分支：`chongzheng/platform-sim-datasets`：仿真平台「数据」下加「数据集」页（多个任务的采集数据组成，有版本），质检改成数据集 → 采集数据两级（「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-data-platform`、`chongzheng/platform-data-pages`（worktree `../RoboDojo-data-platform`）：产品栏的「数据集」板块改名「数据平台」（PR #93，已上线），数据平台加「看板 · 数据集 · 质检 · 查询」页面导航，三页先占位（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-nav-groups`：仿真平台导航分成资产、数据、评测三个板块（「最近任务」第三节）。
 上一会话分支：`chongzheng/platform-task-status-filter`：任务定义页加「状态」筛选（「最近任务」第四节）。
@@ -61,6 +62,15 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 积木数据集扩充：6 个原子任务 + 照图搭积木第 2 轮（2026-11-02，`chongzheng/task-blocks-atomic`，进行中）
+
+- **用户要求**：「积木」数据集（`blocks@v1`，草稿）加原子操作任务，并扩充照图搭积木。用户选：6 个原子任务全做（放到标记、叠一块、按指令拿起、放进托盘、转向对齐、排成一排）；照图搭积木加造型（3 → 10）、彩色积木、干扰积木、更大的造型（6–8 块）；每个新任务和扩充后的搭积木各采 100 条合格回合，都进「积木」数据集。
+- **照图搭积木**：`block_patterns.py` 加 7 个造型（塔、L 形、小车、台阶、金字塔、大房子、墙；索引 3–9，前 3 个不变，v1 基准和第 1 轮布局照旧），每块带漆色（`paints`）；判据允许同形状同颜色的积木互换位置（`pattern_match.pattern_error(groups=...)`，`block_patterns.groups`）；步数上限 `block_patterns.step_lim`（≤ 5 块仍 2700，每多一块 +600）；布局多放最多 2 块干扰积木（`distractor_<j>`，形状颜色和造型里的都不同）；图案卡按漆色画（卡片 3–9 新增）。采集插件验收 `pattern_built_v2`（同 v1 加互换）。
+- **原子任务**：规则 `scripts/objects/block_atomic.py`（布局、颜色、站位，纯标准库），判据 `env/reward_manager/block_checks.py`（`is_block_placed_on` / `stacked_on` / `lifted` / `yaw_aligned` / `blocks_in_row` / `near`），任务 `task/RoboDojo/tasks/g1d_{place_block_on_mark,stack_block_on_block,pick_named_block,put_block_in_tray,rotate_block_parallel,line_up_blocks}.py`（公共类在 `g1d_place_block_on_mark.py`），脚本专家在 `scripted_demo.py`，采集插件共用 `scripts/datagen/plugins/_block_atomic.py`（验收 `block_atomic_v1`，比任务判据更严，连续 30 帧）。新资产圆形标记 `Rigid/block_mark/00000`（`make_block_mark.py`，70 mm 方卡印 50 mm 红点）。
+- **GPU 验证**（5090-6 `/data/robodojo-runs/blocks-expand-20261102-114417`）：标记 `check_object` 通过；照图搭积木 seed 950 的 20 个布局（10 个造型各 2 个）19/19 成功（布局 9 还在跑），v1 基准 seed 900 布局 0、1 用新代码 2/2；原子任务 seed 950 各 10 个布局：放到标记 10/10、放进托盘 10/10、叠一块 7/7、转向对齐 7/7（其余还在跑）。
+- **采集 seed**：候选 660（搭积木第 2 轮）、670 / 680 / 690 / 700 / 710 / 720（6 个原子任务，顺序同上）各 150 个（split=train），分片为候选 +1..+3。
+- **注意**：本节随采集推进更新；平台登记、registry、质检发布、「积木」数据集组成、共享库安装都还没做。
 
 ### 仿真平台「数据集」页：多个任务的采集数据组成，有版本（2026-11-02，`chongzheng/platform-sim-datasets`）
 

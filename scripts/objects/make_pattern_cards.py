@@ -2,8 +2,9 @@
 """Pattern cards for g1d_build_block_pattern: an A6 card lying on the table with the target build printed on it.
 
 One card per pattern of block_patterns.PATTERNS (index = pattern index): the build seen from the front, every block in
-the unpainted wood of make_wood_blocks.py with a dark outline, standing on a ground line, on off-white card. The card
-is what tells the policy which shape to build. Not twins: they live in the Blocks object library with the blocks.
+the unpainted wood of make_wood_blocks.py or in its paint (block_patterns.paints, make_wood_blocks.PALETTE) with a dark
+outline, standing on a ground line, on off-white card. The card is what tells the policy which shape (and colours) to
+build. Not twins: they live in the Blocks object library with the blocks.
 
 Usage:
     python scripts/objects/make_pattern_cards.py [RIGID_DIR]    # default Assets/Object/Blocks/Rigid
@@ -68,12 +69,17 @@ def draw(pattern, wood):
     base = px([(lo[0] - 0.01, lo[1] - ground_gap), (hi[0] + 0.01, lo[1] - ground_gap)])
     d.line(base, fill=GROUND, width=6)
     rng = np.random.default_rng(len(pattern["pieces"]))
-    for poly in polys:
+    for poly, paint in zip(polys, bp.paints(pattern)):
         mask = Image.new("L", img.size, 0)
         ImageDraw.Draw(mask).polygon(px(poly), fill=255)
-        shade = np.clip(wood * PRINT_WOOD * rng.uniform(0.92, 1.05), 0, 255).astype(np.uint8)  # neighbours read apart
-        tile = Image.fromarray(shade).resize(img.size)
-        img.paste(tile, (0, 0), mask)
+        tone = rng.uniform(0.92, 1.05)  # neighbours read apart
+        if paint:
+            hex_rgb = wb.PALETTE[paint][1]
+            rgb = np.array([int(hex_rgb[i : i + 2], 16) for i in (1, 3, 5)], dtype=float)
+            img.paste(tuple(int(v) for v in np.clip(rgb * tone, 0, 255)), (0, 0), mask)
+        else:
+            shade = np.clip(wood * PRINT_WOOD * tone, 0, 255).astype(np.uint8)
+            img.paste(Image.fromarray(shade).resize(img.size), (0, 0), mask)
         d.line(px(np.r_[poly, poly[:1]]), fill=INK, width=5, joint="curve")
     return img
 
@@ -129,9 +135,10 @@ def write_usdz(out, picture, card=CARD, texture=PRINT_TEX):
 
 
 def description(uid, pattern):
-    name = pattern["name"]
+    name = pattern["name"].replace("_", " ")
+    colours = "coloured" if any(bp.paints(pattern)) else "wood-coloured"
     caption = {
-        "color": ["off-white", "white card with wood-coloured drawing", "light"],
+        "color": ["off-white", f"white card with {colours} drawing", "light"],
         "material": ["paper", "paperboard", "printed card"],
         "size": ["A6 card", "about 15 cm by 10 cm", "2 mm thick"],
         "name": ["pattern card", f"card showing a block {name}", "building instruction card"],
