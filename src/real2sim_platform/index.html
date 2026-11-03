@@ -3153,7 +3153,14 @@ const benchState = (s) => ({active: 'ok', deprecated: 'na'})[s] || 'todo';
 const TWIN = [['stand', '机器人站位（高度、离桌距离、横向偏移、朝向）与真机实测一致'], ['placement', '物体摆放取自真机回合'],
   ['start_pose', '起始关节取自真机回合首帧'], ['objects', '物体是实测孪生（尺寸、质量、外观）']];
 const twinOk = (b) => TWIN.every(([k]) => b.twin?.[k]);
-const benchLevel = (b) => (b.level === 'L0' && !twinOk(b) ? 'L0（孪生待对齐）' : b.level || '—');
+function benchLevel(b) {  // from the per-axis grades: Gn when every axis is at Ln, D when only one axis moves
+  const g = b.generalization;
+  if (!g) return '泛化未写';
+  const lv = AXES.map(([k]) => g[k] || 0), up = lv.filter(Boolean);
+  if (!up.length) return twinOk(b) ? 'G0 孪生' : 'G0（孪生待对齐）';
+  if (lv.every((x) => x === lv[0])) return `G${lv[0]} ${GRADES[lv[0]][1]}`;
+  return up.length === 1 ? `D 只变${AXES[lv.findIndex(Boolean)][1]}` : '混合';
+}
 const benchSlug = (b) => b.id.split('@')[0];
 const activeBench = () => S.benchmark.filter((b) => b.status === 'active').sort((x, y) => x.id.localeCompare(y.id));
 const benchJobsBrief = (jobs, max = 5) => {
@@ -3239,7 +3246,7 @@ function drawerNewBench() {
     body: `<section class="wz-group"><h4>基准</h4><div class="wz-grid">
       ${fld('nb-name', '名称', '<input id="nb-name" placeholder="倒半杯 · L0 孪生" autocomplete="off">', {req: true})}
       ${fld('nb-slug', '标识', '<input id="nb-slug" class="mono" placeholder="pour_half" autocomplete="off" oninput="nbSlugCheck()">', {req: true, hint: '编号 <标识>@v1；小写字母开头，字母、数字、下划线'})}
-      ${fld('nb-level', '级别', `<select id="nb-level" onchange="genLevel('nb-gen', this.value)">${opts({L0: 'L0 孪生', G1: 'G1 轻度', G2: 'G2 训练范围全开', G3: 'G3 分布外', D: '单维度诊断'}, 'L0')}</select>`)}
+      ${fld('nb-level', '按等级预填泛化', `<select id="nb-level" onchange="genLevel('nb-gen', this.value)">${opts({L0: 'G0 孪生', G1: 'G1 轻度', G2: 'G2 训练范围全开', G3: 'G3 分布外', D: '单维度诊断（手动改一个维度）'}, 'L0')}</select>`)}
       ${fld('nb-scene', '场景', `<select id="nb-scene">${opts(scenes, '')}</select>`)}
       ${fld('nb-desc', '描述', '<textarea id="nb-desc" rows="2" placeholder="测什么、和哪次真机或评测对应（可选）"></textarea>', {wide: true})}</div></section>
     <section class="wz-group"><h4>泛化</h4><p class="hint" style="margin:0 0 10px">这个基准的布局在每个维度上和训练差多少，创建时定下，启用后不改（要改就新建版本）。选级别会把五个维度填成同一档，可以再逐个改。</p>${genForm('nb-gen', {})}</section>
@@ -3277,7 +3284,7 @@ async function createBench(btn) {
   btn.disabled = true;
   try {
     const doc = await api(`/api/items?kind=benchmark&id=${encodeURIComponent(`${slug}@v1`)}`, {method: 'PUT',
-      body: JSON.stringify({name: v('#nb-name'), status: 'draft', level: v('#nb-level'), scene: v('#nb-scene'), description: v('#nb-desc'), jobs, generalization, twin: {},
+      body: JSON.stringify({name: v('#nb-name'), status: 'draft', scene: v('#nb-scene'), description: v('#nb-desc'), jobs, generalization, twin: {},
         repeats: ntNum($('#nb-repeats').value) || 3, expert: $('#nb-expert').checked})});
     S.benchmark.push(doc);
     delete DRAFTS['new-bench'];
@@ -3340,7 +3347,7 @@ function drawerBench(b) {
     ${sec(`孪生对齐 ${twinOk(b) ? st('ok', '已对齐') : st('todo', '待对齐')}`, `<div class="form">${TWIN.map(([k, label]) => `<span></span><div class="ctl"><label class="check">${inp(b, `twin.${k}`, 'checkbox', lock)}${esc(label)}</label></div>`).join('')}
       ${row('说明', 'twin_notes', area(b, 'twin_notes', `rows="4" ${lock}`))}</div>`)}
     ${sec('说明', `<div class="form">${row('名称', 'name', inp(b, 'name', 'text', lock))}${row('状态', 'status', sel(b, 'status', BENCH_STATUS, lock))}
-      ${row('级别', 'level', inp(b, 'level', 'text', `placeholder="L0" ${lock}`))}${row('场景', 'scene', inp(b, 'scene', 'text', lock), b.scene ? link('scene', b.scene, sceneName(S.scene.find((x) => x.id === b.scene) || {id: b.scene})) : '')}
+      ${row('级别', 'level', `<span class="small">${esc(benchLevel(b))}</span>`, '按泛化各维度的档位算出')}${row('场景', 'scene', inp(b, 'scene', 'text', lock), b.scene ? link('scene', b.scene, sceneName(S.scene.find((x) => x.id === b.scene) || {id: b.scene})) : '')}
       ${row('每个布局重复', 'repeats', inp(b, 'repeats', 'number', `${lock} min="1" step="1"`), '提交评测时跟基准走')}
       <span></span><div class="ctl"><label class="check">${inp(b, 'expert', 'checkbox', lock)}有脚本专家的任务，同一批布局再跑专家作对照</label></div>
       ${row('描述', 'description', area(b, 'description', `rows="3" ${lock}`))}</div>`)}
