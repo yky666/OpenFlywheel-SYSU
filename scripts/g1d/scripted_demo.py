@@ -41,6 +41,7 @@ from scripts.objects import (
     block_atomic,  # noqa: E402
     block_patterns,  # noqa: E402
     block_sorting,  # noqa: E402
+    cup_profile,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
     round_cup_shape,  # noqa: E402
@@ -125,6 +126,14 @@ HALF_DRY_RATE = np.deg2rad(1.0)  # per action
 # stays under the tall cup's sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm
 # also keeps the tall cup in reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk threw out 10-22%
 HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.035}
+# g1d_pour_beans_plus: cups of any shape, by their profile (scripts/objects/cup_profile.py) instead of their kind.
+# Pads PLUS_RIM_DOWN (share of the height + m, clipped) below the rim; fingers PLUS_PITCH deg down (the tall cups
+# need the measuring cups' shallower pitch to roll far enough); the target's rim held PLUS_MOUTH above the desk
+# (the twin plastic cup, 9.5 cm: C2C_LIFT). Pads 2 cm under the rim, as C2C_RIM_DOWN, put the rolled source hand on
+# the target hand at ~95 deg (2026-11-03). At most tilt, the pour stops after PLUS_STALL actions without a bean
+# leaving (some always stick in the corners); it rolls back while more than PLUS_SURGE of the beans leave per action
+PLUS_RIM_DOWN, PLUS_PITCH, PLUS_TALL = (0.4, 0.0, 0.02, 0.06), (CUP_PITCH, 20), 0.14
+PLUS_MOUTH, PLUS_LIFT, PLUS_STALL, PLUS_SURGE = 0.215, (0.05, 0.12), 60, 0.015
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
@@ -241,6 +250,25 @@ def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0
     grip = np.r_[axis[:2], pos[2] + lo[2] + up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
     return grip, hand, rim, radius, pad_open(2 * (foot + (radius - foot) * up / (hi[2] - lo[2])))
+
+
+def plus_grip(height):
+    """g1d_pour_beans_plus: (pads above the cup's underside, fingers' pitch in deg) for a cup `height` tall."""
+    share, extra, low, high = PLUS_RIM_DOWN
+    return height - float(np.clip(share * height + extra, low, high)), PLUS_PITCH[height > PLUS_TALL]
+
+
+def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
+    """cup_grasp of a cup by its profile (scripts/objects/cup_profile.py, at `scale`): pads `grip_up` above its
+    underside on the body axis, opened to the body (handle left out) there. Same returns."""
+    pos, quat = lm.get_instance_pose(0, label=label)
+    pos, rot = as_np(pos), from_wxyz(as_np(quat))
+    axis = pos + rot.apply(np.r_[np.asarray(profile["axis"]) * scale, 0.0])
+    bottom, top = profile["bottom"] * scale, profile["top"] * scale
+    grip = np.r_[axis[:2], pos[2] + bottom + grip_up]
+    hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
+    width = 2 * cup_profile.body_radius(profile, bottom + grip_up, scale)
+    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), pad_open(width)
 
 
 def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET, hold_cup=True, rate=1.0):
@@ -404,6 +432,7 @@ def cup_to_cup_actions(
     dry_rate=C2C_DRY_RATE,
     carry_speed=CUP_SPEED,
     arrive_above=0.0,
+    profiles=None,
 ):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
@@ -412,7 +441,9 @@ def cup_to_cup_actions(
     instead of at the world C2C_MEET point; `lift` (m) replaces the target kind's C2C_LIFT; `rim_down` overrides
     C2C_RIM_DOWN entries; `dry_rate` (rad per action) is the first roll's rate, up to C2C_DRY; `carry_speed` (m per
     action) the cups' carry speed; `arrive_above` (m): the source cup comes in this far above its pour start and then
-    goes straight down to it."""
+    goes straight down to it. `profiles` ({label: (cup profile, scale)}, scripts/objects/cup_profile.py) takes each
+    cup's grip, pitch, lift and cavity from its profile instead of its kind (cups of any shape); the cup frame is then
+    the cup's root, its centre at axes[label]."""
     pour_share = C2C_POUR if pour_share is None else pour_share
     rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
     lm = env.scene_manager.layout_manager
@@ -422,8 +453,14 @@ def cup_to_cup_actions(
     arms = [Arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
     src_arm = min(arms, key=lambda a: abs(a.grasp_point()[0] - src0[0]))
     tgt_arm = next(a for a in arms if a is not src_arm)
-    heights, kinds, turns, axes = {}, {}, {}, {}
-    for label, out in (("source_cup", side), ("target_cup", -side)):
+    heights, kinds, turns, axes, pitches = {}, {}, {}, {}, {}
+    for label, out in (("source_cup", side), ("target_cup", -side)) if profiles else ():
+        cavity, scale = profiles[label]
+        heights[label] = (cavity["top"] - cavity["bottom"]) * scale
+        heights[label + "_grip"], pitches[label] = plus_grip(heights[label])
+        kinds[label], turns[label] = None, 0.0
+        axes[label] = np.r_[np.asarray(cavity["axis"]) * scale, (cavity["bottom"] + cavity["top"]) / 2 * scale]
+    for label, out in (("source_cup", side), ("target_cup", -side)) if not profiles else ():
         name = lm.get_instance_name(0, label)
         bbox = lm.get_instance_bbox_vertices(name, 0)
         heights[label] = bbox[:, 2].max() - bbox[:, 2].min()
@@ -434,15 +471,22 @@ def cup_to_cup_actions(
         circle = (lm.get_instance_metadata(0, label=label) or {}).get("active", {}).get("place", {}).get("up", {})
         center = circle.get("contact_circle", {}).get("center", (0.0, 0.0))  # cup axis in the cup (bbox centre) frame
         axes[label] = np.r_[center[0], center[1], 0.0]
-    lift = C2C_LIFT[kinds["target_cup"]] if lift is None else lift
-    s_grip, s_hand, s_rim, s_r, s_open = cup_grasp(
-        lm, side, "source_cup", heights["source_cup_grip"], C2C_PITCH[kinds["source_cup"]], turns["source_cup"]
-    )
-    t_grip, t_hand, t_rim, t_r, t_open = cup_grasp(
-        lm, -side, "target_cup", heights["target_cup_grip"], C2C_PITCH[kinds["target_cup"]], turns["target_cup"]
-    )
+    if profiles:
+        lift = float(np.clip(PLUS_MOUTH - heights["target_cup"], *PLUS_LIFT)) if lift is None else lift
+        grasps = [
+            profile_grasp(lm, out, label, *profiles[label], heights[label + "_grip"], pitches[label])
+            for label, out in (("source_cup", side), ("target_cup", -side))
+        ]
+    else:
+        lift = C2C_LIFT[kinds["target_cup"]] if lift is None else lift
+        grasps = [
+            cup_grasp(lm, out, label, heights[label + "_grip"], C2C_PITCH[kinds[label]], turns[label])
+            for label, out in (("source_cup", side), ("target_cup", -side))
+        ]
+    (s_grip, s_hand, s_rim, s_r, s_open), (t_grip, t_hand, t_rim, t_r, t_open) = grasps
     height, t_height = heights["source_cup"], heights["target_cup"]
     up = heights["source_cup_grip"]  # pads above the cup bottom
+    centre = axes["source_cup"] if profiles else np.zeros(3)  # of the source cup in its frame
 
     # the cup rolls about the fingers (the wrist roll); about world y the 35-deg-down hand runs the arm into its joint
     # limits within 15 deg, and fingers forward leave too little roll to empty the cup
@@ -456,9 +500,9 @@ def cup_to_cup_actions(
         t_air = np.array([root[0] - side * meet[0], root[1] + meet[1], t_grip[2] + lift])
     # source cup frame (origin at the bbox centre): its rim point that tips lowest, its bbox corners; the grasp point
     # and hand rotation in it, as planned until measured in mid-air (the cup sits lower or turned in the soft grip)
-    lip_c = np.r_[s_r * pour_dir[:2], height / 2]
-    corners_c = np.array(list(itertools.product((-s_r, s_r), (-s_r, s_r), (-height / 2, height / 2))))
-    cup_rot, grasp_c, hand_rot = Rotation.identity(), np.array([0.0, 0.0, up - height / 2]), s_hand
+    lip_c = centre + np.r_[s_r * pour_dir[:2], height / 2]
+    corners_c = centre + np.array(list(itertools.product((-s_r, s_r), (-s_r, s_r), (-height / 2, height / 2))))
+    cup_rot, grasp_c, hand_rot = Rotation.identity(), centre + np.array([0.0, 0.0, up - height / 2]), s_hand
 
     def pour(theta, mouth, rim):
         """Source grasp point and hand rotation rolling the cup about its lip over the target mouth; the lip target."""
@@ -506,6 +550,8 @@ def cup_to_cup_actions(
         cavity (measuring-cup corners reach past the rim cylinder: beans left there read as poured), else the rim
         cylinder."""
         pos, rot = cup(label)
+        if profiles:
+            return cup_profile.in_cavity(beans(), pos, np.roll(rot.as_quat(), 1), *profiles[label])
         local = rot.inv().apply(beans() - pos)
         r, h = (s_r, height) if label == "source_cup" else (t_r, t_height)
         if kinds[label] == "measuring_cup":
@@ -570,17 +616,24 @@ def cup_to_cup_actions(
     grasp_c = cup_rot.inv().apply(src_arm.grasp_point() - pos)
     hand_rot = src_arm.pose()[1]
     toward = cup_rot.inv().apply(np.r_[pour_dir[:2], 0.0])[:2]  # the cup may have turned about its axis
-    lip_c = np.r_[s_r * toward / np.linalg.norm(toward), height / 2]
-    print(f"[scripted_demo] source grasp point in the cup {grasp_c.round(3)}, planned z {up - height / 2:.3f}")
+    lip_c = centre + np.r_[s_r * toward / np.linalg.norm(toward), height / 2]
+    print(
+        f"[scripted_demo] source grasp point in the cup {grasp_c.round(3)}, planned z {centre[2] + up - height / 2:.3f}"
+    )
     returning = int(np.ceil(C2C_TILT / RETURN_RATE)) + STEP_MARGIN
-    theta, prev = 0.0, 0.0
+    theta, prev, best, stall = 0.0, 0.0, 0.0, 0
     while theta < C2C_DRY:
         theta = min(theta + dry_rate, C2C_DRY)
         yield steer(theta)
     while (now := 1 - inside("source_cup").mean()) < pour_share and step < env.step_lim - returning:
         if now - prev < C2C_FLOW:  # tilt further only while the stream is weak
             theta = min(theta + C2C_TILT_RATE, C2C_TILT)
+        elif profiles and now - prev > PLUS_SURGE:  # and back while it surges: a slug splashes off the target mouth
+            theta = max(theta - C2C_TILT_RATE, C2C_DRY)
         prev = now
+        best, stall = (now, 0) if now > best or theta < C2C_TILT else (best, stall + 1)
+        if profiles and stall > PLUS_STALL:
+            break
         yield steer(theta)
     while theta > 0:
         theta = max(theta - RETURN_RATE, 0.0)
@@ -604,6 +657,18 @@ def cup_to_cup_actions(
         paths.append(list(waypoints(now, arm.pose()[1], keys)))
     for s, t in itertools.zip_longest(*paths):
         yield act(s or paths[0][-1], t or paths[1][-1])
+
+
+def plus_actions(env):
+    """g1d_pour_beans_plus: the cup-to-cup pour of all the beans between cups of any shape, by their layout "cavity"
+    profiles; both cups put back on the desk."""
+    lm = env.scene_manager.layout_manager
+    profiles = {}
+    for label in ("source_cup", "target_cup"):
+        cup = lm.get_scene_object(0, lm.get_instance_name(0, label))
+        scale = float(np.asarray(getattr(cup, "scale", (1.0, 1.0, 1.0)), float).reshape(-1)[0])
+        profiles[label] = (cup.instance_config["cavity"], scale)
+    return cup_to_cup_actions(env, pour_share=1.0, place=True, profiles=profiles)
 
 
 def half_cup_actions(env):
@@ -1215,6 +1280,7 @@ LIMITED = {
     "g1d_build_block_pattern",
     "g1d_sort_blocks_by_color",
     "g1d_sort_blocks_by_shape",
+    "g1d_pour_beans_plus",
     *block_atomic.TASKS,
 }
 
@@ -1223,6 +1289,7 @@ DEMOS = {
     "g1d_pour_beans_cup_to_cup": cup_to_cup_actions,
     "g1d_pour_beans_measuring_cups": cup_to_cup_actions,
     "g1d_pour_beans_half_cup": half_cup_actions,
+    "g1d_pour_beans_plus": plus_actions,
     "g1d_general_pickup": pickup_actions,
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,

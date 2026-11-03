@@ -26,6 +26,11 @@ from env.scene_manager.objects.table import Table
 from env.seeding import seed_everywhere
 from utils.path import *
 
+LAYOUT_METADATA = (
+    *("Light", "Room", "Ground", "Background", "Table"),
+    *("Robot", "Instruction", "Camera", "Imaging", "Generalization"),
+)
+
 
 class SceneManager:
     def __init__(
@@ -616,8 +621,9 @@ class SceneManager:
         exclude_types = exclude_types or []
         # Create new objects for this environment
         for physics_type in objects_cfg:
-            # Robot (its start joints) and Instruction are layout metadata, not objects
-            if physics_type in ["Light", "Room", "Ground", "Background", "Table", "Robot", "Instruction"]:
+            # Robot (its start joints), Instruction, Camera (extrinsic offsets), Imaging (image perturbation) and
+            # Generalization (what a generator drew) are layout metadata, not objects
+            if physics_type in LAYOUT_METADATA:
                 continue
             for cat_name in objects_cfg[physics_type]:
                 if self.is_global_config_key(cat_name):

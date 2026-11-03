@@ -4,6 +4,7 @@ from typing import List
 import numpy as np
 
 from env.description_manager.desc_manager import DescManager
+from env.observation_manager import imaging
 
 
 class ObsManager:
@@ -58,6 +59,8 @@ class ObsManager:
         self.collect_intrinsic_matrix = vision_cfg.get("intrinsic_matrix", False)
         self.collect_extrinsic_matrix = vision_cfg.get("extrinsic_matrix", False)
         self.collect_shape = vision_cfg.get("shape", True)
+        self.frames = [0] * self.num_envs
+        self.imaging = [None] * self.num_envs
 
     def initialize(self, env):
         self.env = env
@@ -83,6 +86,7 @@ class ObsManager:
     def reset(self):
         self.desc_manager.reset()
         self.instruction = self.desc_manager.get_one_description()
+        self.frames = [0] * self.num_envs  # frames captured this episode, per env: the imaging noise draw
 
     def render_for_capture(self):
         """Render until the camera buffers hold the current physics state.
@@ -113,6 +117,8 @@ class ObsManager:
             }
             obs[env_idx]["instruction"] = self.instruction[env_idx]
         if self.camera_manager is not None and self.capture_manager is not None:
+            layout_entries = getattr(self.env, "layout_entries", None)
+            self.imaging = layout_entries("Imaging") if layout_entries else [None] * self.num_envs
             try:
                 data = self.capture_manager.step(env_ids=env_idx_list)
                 for ith in range(self.camera_manager.num_cams):
@@ -126,9 +132,12 @@ class ObsManager:
                             obs[env_idx]["vision"][camera_name][collect_name] = env_list[idx]["data"]
 
                             if annotator_name == "rgb":
-                                obs[env_idx]["vision"][camera_name][collect_name] = obs[env_idx]["vision"][camera_name][
-                                    collect_name
-                                ][:, :, :3]
+                                obs[env_idx]["vision"][camera_name][collect_name] = imaging.perturb(
+                                    obs[env_idx]["vision"][camera_name][collect_name][:, :, :3],
+                                    self.imaging[env_idx],
+                                    camera_name,
+                                    self.frames[env_idx],
+                                )
                                 if self.collect_shape:
                                     obs[env_idx]["vision"][camera_name]["shape"] = obs[env_idx]["vision"][camera_name][
                                         collect_name
@@ -142,6 +151,8 @@ class ObsManager:
                 print("[get_obs] Camera observation capture failed.")
                 raise e
 
+            for env_idx in env_idx_list:
+                self.frames[env_idx] += 1
             for env_idx in env_idx_list:
                 for cam_data in obs[env_idx]["vision"].values():
                     if "distance_to_image_plane" in cam_data:
