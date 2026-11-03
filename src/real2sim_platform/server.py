@@ -1430,6 +1430,41 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             return self.send_json({"error": error}, 400)
         return self.send_json(models.add_version(self.store, id_, fields, self.user["name"], source))
 
+    def patch_model_version(self, body):
+        """Change one model version's metadata (models.py); admins or whoever registered the model."""
+        if not isinstance(body, dict):
+            return self.send_error(400)
+        id_, seq, fields = body.get("id"), body.get("version"), {k: body[k] for k in body if k not in ("id", "version")}
+        if not isinstance(id_, str) or not isinstance(seq, int):
+            return self.send_error(400)
+        current = self.store.get("model", id_)
+        if not current:
+            return self.send_json({"error": f"没有模型 {id_}"}, 404)
+        if self.key_refuses("model", id_):
+            return
+        if not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+            return self.send_json({"error": "只有仿真平台管理员或模型登记人可以改版本"}, 403)
+        prior = models.version(current, seq)
+        if not prior:
+            return self.send_json({"error": f"没有版本 {seq}"}, 404)
+        if set(fields) - models.VERSION_FIELDS:
+            return self.send_json({"error": f"版本只能改 {'、'.join(sorted(models.VERSION_FIELDS))}"}, 400)
+        merged = {k: (prior.get(k) or "") if isinstance(prior.get(k), str) else "" for k in models.VERSION_FIELDS}
+        for k, v in fields.items():
+            if isinstance(v, str):
+                merged[k] = v.strip()
+        if "train_dataset" in fields and merged.get("train_dataset"):
+            merged["train_external"] = ""
+        elif "train_external" in fields and merged.get("train_external"):
+            merged["train_dataset"] = ""
+        datasets = {d["id"] for d in self.store.list("simdataset") if d.get("status") != "deprecated"}
+        if error := models.version_error(
+            merged, current.get("versions") or [], seq=seq, prior=prior, datasets=datasets
+        ):
+            return self.send_json({"error": error}, 400)
+        doc = models.update_version(self.store, id_, seq, fields, self.user["name"])
+        return self.send_json(doc) if doc else self.send_json({"error": f"没有版本 {seq}"}, 404)
+
     def upload_mesh(self, sid, name):
         """A scene's scan or CAD into real2sim/scenes/<id>/mesh/, streamed: these run to gigabytes."""
         size, suffix = int(self.headers.get("Content-Length", 0)), Path(name).suffix.lower()
@@ -1538,6 +1573,15 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         write_task_registration(doc, self.store.names())
         return self.send_json(doc)
 
+    def do_PATCH(self):
+        if self.routed():
+            return
+        url = urlparse(self.path)
+        if url.path == "/api/model-version":
+            body = self.body()
+            return self.patch_model_version(body) if isinstance(body, dict) else self.send_error(400)
+        return self.send_error(404)
+
     def do_PUT(self):
         if self.gateway_secret and urlparse(self.path).path == "/api/_members":  # verified in parse_request
             members = self.body()
@@ -1610,7 +1654,10 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             if not models.MODEL_ID.fullmatch(id_):
                 return self.send_json({"error": "模型 ID：小写字母开头，字母、数字、- 或 _，最多 48 个字符"}, 400)
             if set(fields) - models.MODEL_FIELDS - {"owner"}:
-                return self.send_json({"error": "这里只改显示名称和模型介绍；版本用「发新版本」追加，发出后不改"}, 400)
+                return self.send_json(
+                    {"error": "这里只改显示名称和模型介绍；版本在详情里点「编辑」改，或用「发新版本」追加"},
+                    400,
+                )
             if "owner" in fields and not (self.user["sim_admin"] and fields["owner"] in self.store.names()):
                 return self.send_json({"error": "登记人只能由仿真平台管理员改成已有账号"}, 403)
             current = self.store.get(kind, id_)

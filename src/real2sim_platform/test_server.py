@@ -546,6 +546,10 @@ def test_http():
         version = {"id": "openwam", "name": "1.0", "code": "repo@abc", "weights": "/mnt/data/ckpt/step1000"}
         version["train_dataset"] = "blocks@v1"
         assert request("POST", "/api/model-version", json.dumps(version))[0] == 200
+        patch = {"id": "openwam", "version": 1, "label": "step2000", "code": "repo@def"}
+        assert request("PATCH", "/api/model-version", json.dumps(patch))[0] == 200
+        assert store.get("model", "openwam")["versions"][0]["label"] == "step2000"
+        assert store.get("model", "openwam")["versions"][0]["code"] == "repo@def"
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg, "submitter": "forged"}))[0] == 200
         external = {k: v for k, v in reg.items() if k != "train_dataset"} | {"train_external": "真机 380 条"}
         assert request("PUT", ev.replace("1000", "real"), json.dumps({"registered": True, "reg": external}))[0] == 200
@@ -561,7 +565,7 @@ def test_http():
             "model_version": 1,
             "model_name": "OpenWAM step1000",
             "version": "1.0",
-            "code": "repo@abc",
+            "code": "repo@def",
             "checkpoint": "/mnt/data/ckpt/step1000",
             "benchmark": "blocks@v1",
             "benchmark_jobs": jobs,

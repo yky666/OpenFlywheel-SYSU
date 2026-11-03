@@ -1,17 +1,12 @@
 """Models submitted for evaluation, kept in the platform database (kind "model"), not in the repo.
 
-A model is registered once (display name, description; older records also have `framework`) and then gains versions.
-`versions` is append-only: each has a sequence number `version` (what evaluations refer to) and a version name the
-submitter picks (`name`, e.g. 1.1.0.post; older versions have none and show as v<n>), says what changed from the
-previous version, where its inference code is, where its weights are and what it was trained on (a platform dataset, or
-data the platform has none of). Weights are a path on the DSW hosts (/mnt/data is the PAI OSS mount, /mnt/workspace the
-NAS; older versions have oss:// paths): 5090-2 has little disk and no OSS credentials, so the coding agent relays them
-from dsw-share1 into one evaluation's run directory and removes them afterwards. A new evaluation names a model and one
-of its versions, and its request carries a copy of that version, so request.json stays what was evaluated.
+Register once (display name, description; older records also have `framework`), then add versions. Each version has an
+append-only sequence number `version` (what evaluations refer to) and a submitter-chosen `name` (shown as v{name};
+legacy rows without `name` show as v<n>). Metadata (diff, code, weights, training data) can be edited in place; new
+versions are still appended. Weights are DSW paths (/mnt/data, /mnt/workspace; legacy oss:// allowed if unchanged).
+5090-2 relays them from dsw-share1 for one run. Evaluations copy the chosen version into request.json.
 
-Evaluations from before model registration are filed under models by importing a version from each (admins only,
-`imported_from` = the evaluation): its weights are whatever that evaluation ran, a server path rather than OSS, and the
-evaluation keeps its own request as it was.
+Admins may import a pre-registration evaluation as a version (`imported_from`): weights stay that run's checkpoint.
 """
 
 import re
@@ -44,10 +39,22 @@ def model_error(doc):
     return ""
 
 
-def version_error(fields, versions, imported=None, datasets=()):
-    """Why a new version is malformed, or ""; `versions`: the model's versions so far (the first has no previous
-    version to differ from); `imported`: the evaluation it is imported from, whose checkpoint it must carry as its
-    weights; `datasets`: the platform dataset ids it may name as its training data."""
+def _weights_error(weights, prior=""):
+    """Why weights are invalid for a new path, or "" (unchanged legacy paths are kept)."""
+    weights = (weights or "").strip()
+    prior = (prior or "").strip()
+    if not weights:
+        return "填写权重路径"
+    if DSW_PATH.fullmatch(weights) or (prior and weights == prior):
+        return ""
+    mount, oss = OSS_MOUNT
+    hint = f"，{weights} 在 DSW 上是 {mount}{weights[len(oss) :]}" if weights.startswith(oss) else ""
+    return f"权重填 DSW 上的路径（/mnt/data/… 或 /mnt/workspace/…）{hint}"
+
+
+def version_error(fields, versions, imported=None, datasets=(), seq=None, prior=None):
+    """Why version fields are malformed, or "". New version: `seq` and `prior` are None. Update: `seq` is the sequence
+    number and `prior` is that version before the edit."""
     if not isinstance(fields, dict) or set(fields) - VERSION_FIELDS:
         return f"版本只能有 {'、'.join(sorted(VERSION_FIELDS))}"
     if not all(isinstance(v, str) for v in fields.values()):
@@ -55,11 +62,13 @@ def version_error(fields, versions, imported=None, datasets=()):
     name = fields.get("name", "").strip()
     if name and not VERSION_NAME.fullmatch(name):
         return "版本号用字母、数字和 . _ + -，最多 32 个字符，例如 1.1.0、1.1.0.post"
-    if name in {v.get("name") for v in versions}:
+    taken = {v.get("name") for v in versions if seq is None or v.get("version") != seq}
+    if name in taken:
         return f"已有版本 {name}"
     if len(fields.get("label", "").strip()) > 40:
         return "版本标题最多 40 个字"
-    if versions and not fields.get("changes", "").strip():
+    first = not versions if seq is None else seq == 1
+    if not first and not fields.get("changes", "").strip():
         return "写明这个版本较上一个版本改了什么"
     if not fields.get("code", "").strip():
         return "推理代码必填：代码仓地址 + 分支或 commit，或 DSW 上的路径；推理入口和启动命令"
@@ -68,12 +77,16 @@ def version_error(fields, versions, imported=None, datasets=()):
         if weights != ((imported.get("reg") or {}).get("checkpoint") or "").strip():
             return "导入的版本，权重要和那条评测记录的 checkpoint 一致"
         return ""
+    if prior and prior.get("imported_from"):
+        if name != (prior.get("name") or "").strip():
+            return "从评测导入的版本不能改版本号"
+        if weights != (prior.get("weights") or "").strip():
+            return "从评测导入的版本不能改权重"
+        return ""
     if not name:
         return "填写版本号，例如 1.1.0"
-    if not DSW_PATH.fullmatch(weights):
-        mount, oss = OSS_MOUNT
-        hint = f"，{weights} 在 DSW 上是 {mount}{weights[len(oss) :]}" if weights.startswith(oss) else ""
-        return f"权重填 DSW 上的路径（/mnt/data/… 或 /mnt/workspace/…）{hint}"
+    if err := _weights_error(weights, (prior or {}).get("weights", "")):
+        return err
     dataset, external = fields.get("train_dataset", "").strip(), fields.get("train_external", "").strip()
     if bool(dataset) == bool(external):
         return "训练数据从「数据集」里选一个，或写明平台外的数据"
@@ -93,6 +106,41 @@ def add_version(store, id_, fields, by, imported_from=None):
         if imported_from:
             entry["imported_from"] = imported_from
         doc["versions"] = [*versions, {"version": len(versions) + 1, **entry, "by": by, "at": time.time()}]
+        doc["_by"], doc["_at"] = by, time.time()
+        store._put("model", doc)
+    return doc
+
+
+def update_version(store, id_, seq, fields, by):
+    """Change one version's metadata; sequence number and import linkage stay. Returns the model, or None."""
+    if not isinstance(seq, int) or seq < 1:
+        return None
+    with store.lock, store.db:
+        doc = store._get("model", id_)
+        if not doc:
+            return None
+        versions = doc.get("versions") or []
+        i = next((j for j, v in enumerate(versions) if v.get("version") == seq), None)
+        if i is None:
+            return None
+        prior = versions[i]
+        merged = {k: (prior.get(k) or "") if isinstance(prior.get(k), str) else "" for k in VERSION_FIELDS}
+        for k, v in fields.items():
+            if k in VERSION_FIELDS and isinstance(v, str):
+                merged[k] = v.strip()
+        if merged.get("train_dataset"):
+            merged["train_external"] = ""
+        elif merged.get("train_external"):
+            merged["train_dataset"] = ""
+        entry = {k: merged[k] for k in VERSION_FIELDS if merged[k]}
+        if merged.get("train_dataset"):
+            entry["train_dataset"] = merged["train_dataset"]
+        elif merged.get("train_external"):
+            entry["train_external"] = merged["train_external"]
+        keep = {k: prior[k] for k in ("version", "by", "at", "imported_from") if k in prior}
+        extra = {k: prior[k] for k in prior if k not in VERSION_FIELDS and k not in keep}
+        versions[i] = {**extra, **entry, **keep}
+        doc["versions"] = versions
         doc["_by"], doc["_at"] = by, time.time()
         store._put("model", doc)
     return doc
