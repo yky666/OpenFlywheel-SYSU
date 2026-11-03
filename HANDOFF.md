@@ -109,7 +109,7 @@
 ### 测试基准列表截断任务条目（2026-11-03 下午，`chongzheng/platform-bench-jobs-brief`）
 
 - **用户要求**：测试基准列表里任务条目太多时行太高，最多显示 5 条，超过则显示 `… 共 N`。
-- **改动**：`index.html` 增加 `benchJobsBrief()`，`viewBenchmarks()` 表格「任务条目」列改用该函数（详情抽屉仍显示完整表）。
+- **改动**：`index.html` 增加 `benchJobsBrief()`，`viewBenchmarks()` 表格「任务条目」列改用该函数（详情抽屉仍显示完整表）。11-03 下午：改为与任务页一致的 `chips` + `tag` 胶囊展示，最多 5 个任务名，超出用 `共 N 条` 汇总标签（`title` 悬停看全部）。
 - **验证**：未跑自动化（纯前端展示）。
 - **上线**：[PR #151](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/151) 合并 `304bd5a`，**11-03 15:0x** `split.sh gateway 304bd5a`（仅网关，后端无改动）。
 
