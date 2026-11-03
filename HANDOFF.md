@@ -84,7 +84,7 @@
 - **用户要求**：提交评测不要再单独展示/选择数据集；模型与测试基准不必分两步骤。
 - **改动**：`EVAL_WIZ` 收成一步，去掉顶栏步骤导航和「训练数据」区块（数据集下拉、组成详情、平台外文本框）；提交时 `train_dataset` / `train_external` 直接从所选模型版本读取，版本里没填训练数据则提示去模型详情补。模型卡片不再显示「登记的训练数据」，仍保留差异、推理代码、权重摘要。
 - **验证**：页面脚本 `node --check`。
-- **上线**：（合并后填）
+- **上线**：[PR #147](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/147) 合并 `11cf51c`，**11-03 14:4x** `r2s deploy 11cf51c`、`split.sh gateway 11cf51c` 已上线。
 
 ### 发版抽屉：版本号、DSW 权重路径、训练数据选数据集（2026-11-03，`chongzheng/platform-model-version-form` / `-version-edit`）
 
