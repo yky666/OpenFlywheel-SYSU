@@ -92,8 +92,7 @@ tunnel() {
 }
 backup() {  # hourly snapshots of 5090-2's platform state, once backup.env says how to reach it (state_backup.sh)
   while [ -f backup.env ]; do
-    bash current/state_backup.sh "\$PWD/backup.env" >> $DATA_STATE/state-backup.log 2>&1
-    sleep 3600
+    if bash current/state_backup.sh "\$PWD/backup.env" >> $DATA_STATE/state-backup.log 2>&1; then sleep 3600; else sleep 300; fi
   done
 }
 service & tunnel & backup & wait
@@ -101,7 +100,7 @@ RUN
 sed -i "s/root@GATEWAY/root@\$gw/" $DATA_HOME/run.sh
 chmod +x $DATA_HOME/run.sh
 for pid in \$(pgrep -f "[r]2s-data/run.sh"); do  # its whole process group: the service, tunnel and backup too
-  g=\$(ps -o pgid= "\$pid" | tr -d ' ')
+  g=\$(ps -o pgid= "\$pid" | tr -d ' ') || continue  # gone with an earlier group
   [ "\$g" = "\$(ps -o pgid= \$\$ | tr -d ' ')" ] && kill "\$pid" || kill -- -"\$g" 2>/dev/null || true
 done
 sleep 1

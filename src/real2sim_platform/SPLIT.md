@@ -60,7 +60,7 @@ BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场�
 
 ## 仿真后端状态备份
 
-`5090-2` 的平台数据库和状态目录（`state/platform.sqlite3`、`real2sim/`、`eval_result/`）由 `dsw-1` 每小时拉一份快照（`state_backup.sh`，`run.sh` 的备份循环）到 NAS `/mnt/workspace/r2s-backups/5090-2/<时间>/`：数据库用 SQLite 在线备份后 gzip，文件用 `rsync --link-dest`，没变的文件硬链接到上一份，所以每份只占改动的量；保留最近 168 份（7 天）。在 5090-2 上用 `nice` + `ionice` 读。只有 `dsw-1:/root/r2s-data/backup.env`（不入库：`R2S_BACKUP_HOST=root@<地址>`、`R2S_BACKUP_PORT=<端口>`，用 `dsw-1` 自己连 5090-2 的密钥）存在时才跑；日志 `state/state-backup.log`。
+`5090-2` 的平台数据库和状态目录（`state/platform.sqlite3`、`real2sim/`、`eval_result/`）由 `dsw-1` 每小时拉一份快照（`state_backup.sh`，`run.sh` 的备份循环）到 NAS `/mnt/workspace/r2s-backups/5090-2/<时间>/`：数据库用 SQLite 在线备份后 gzip，文件用 `rsync --link-dest`，没变的文件硬链接到上一份，所以每份只占改动的量；保留最近 168 份（7 天）。同时只跑一份（`flock`）；失败（链路有时掉到几十 KB/s 或断开）的那份留在 `.partial/`，5 分钟后接着传。第一份是全量，约 3.4 GB。在 5090-2 上用 `nice` + `ionice` 读。只有 `dsw-1:/root/r2s-data/backup.env`（不入库：`R2S_BACKUP_HOST=root@<地址>`、`R2S_BACKUP_PORT=<端口>`，用 `dsw-1` 自己连 5090-2 的密钥）存在时才跑；日志 `state/state-backup.log`。
 
 恢复（`5090-2`，先 `systemctl stop r2s-platform`）：`gunzip -c <快照>/platform.sqlite3.gz > /data/r2s-platform/state/platform.sqlite3`，`rsync -a <快照>/files/ /data/r2s-platform/state/`（快照经 `dsw-1` 直连拷回），再启动。
 
