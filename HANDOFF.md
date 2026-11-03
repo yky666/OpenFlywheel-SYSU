@@ -1,6 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
+本会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，基于 `origin/main@bdfb1ab`）：共享库全部 2860 件物体（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` 已在运行目录备好，**还没提交资产库**（等读写 key 和审核；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
@@ -68,7 +69,7 @@
   - 农夫山泉塑料瓶 `Clutter/plastic_bottle/00000` 和 5 个泛化变体：按平台登记建，带盖、贴图标签；另有能拧盖的 `Articulation/plastic_bottle/0000{0..5}`。都已装共享库（2026-10-23，见「最近任务」）。
   - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 种形状 × 8 色 = 88 件（2026-10-31；每类 `00000` 原木色，`00001–00007` 漆色变体），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；另有图案卡 `block_pattern_card`、分拣卡 `block_sort_card`（10 张）、窄木托盘 `block_tray`。都已装共享库，`g1d_build_block_pattern` 和两个分拣任务在用。
   - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
-  - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。平台 83 件完备物体（含变体）都有，共享库里已装的 95 件（含关节瓶子）已写入；平台物体卡片显示大类，详情列出全族名称（10-30，「最近任务」第一节）。
+  - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。11-03 起表里有 2871 条，覆盖共享库 `Object/{Blocks,Real2Sim,RoboDojo}` 下全部 2860 件物体（另 11 件只在平台登记、没装库），`object_names.py missing <根目录>...` 检查覆盖；共享库写入待资产库审核（「最近任务」第一节）。平台物体卡片显示大类，详情列出全族名称。
 - **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
   - 拾取、叠块：三个场景 seed 0 都成功。
   - 杯对杯倒豆、量杯对倒：部分 seed 成功。
@@ -86,6 +87,15 @@
 
 ## 最近任务
 
+### 全部物体的指令名称（2026-11-03 下午，`chongzheng/objects-names-all`）
+
+- **范围**：共享库 `5090-2:/data/robodojo-assets/Assets/Object/` 去掉软链接别名后 2860 件：NVIDIA SimReady 1001、AgiBot GenieSim 684、RoboDojo 官方 750（其中 316 件原来没有 `description.json`：麻将、数字、照片、Minecraft 方块等）、Real2Sim 和积木库 425（其中约 210 件以前就有名称，保留不动）。新增 2650 条，格式照旧（大类 + 中英各 3 级，简 → 中 → 详；如 瓶子 / 水瓶 / 农夫山泉水瓶 / 红白标签的农夫山泉透明矿泉水瓶）。大类收敛到约 70 个通用词（杯子、瓶子、水果、零食、工具……）。
+- **做法**：每件取一张图：平台渲染图、SimReady 自带缩略图；官方 695 件没图，在 `5090-2:/data/robodojo-runs/names-all-20261103/`（GPU 3/5/7）用 `render_model.py` 渲染了 `out/<id>/preview/00_model.png`（没发布到平台）。按族分 27 批交给子代理看图起名，统一规范和校验脚本（`object_names.problems` + 每批 id 齐全）；合并后全表 `check` 0 问题。改正一处：`Fluid/wuliangye/0000{0..3}` 是粒子液体（倒水任务里的水），00000 原先被平台封面上的五粮液瓶误导，改成大类 液体 / liquid、名称「粒子水」系列，不写颜色（颜色由任务给）；00001–00003 是同一网格，第 3 级只在措辞上不同。
+- **代码**：`object_names.py apply` 对没有 `description.json` 的物体目录新建一个只含 `names` 的文件，内容没变的不重写；新命令 `missing ROOT...` 列出表里没有的物体目录（全覆盖退出 0）。`render_model.py` 没有 `object.usdz` 时读 `object.usd` / `object.usdc`（19 件官方物体只有 `.usd`）。`SKILL.md` 同步。
+- **运行时影响**：只有用 `<标签>` 占位符的任务会变；上游 54 个榜单任务的指令都是固定句子，不受影响，只有 `general_pickup`（"Pick up the <target> by 10 cm."）以后从名称里取词，不再用整句描述。新建的 `description.json` 只含 `names`，`load_desc_info` 读出的 `description` 为空，和以前没文件时一样。
+- **验证**：本机 `bash scripts/check.sh`（uv 临时环境，Python 3.11、ruff 0.11.7）201 passed、5 skipped；`test_object_names.py` 加了新建文件、不重写、`missing` 的用例。`5090-2`：`object_names.py check` 2871 条通过，`missing` 对三个根目录退出 0；`build_overlay.py` 从共享库拷出原文件（逐个和 `.r2s_release.json` 哈希比对，0 处被本地改过）写入名称，得到 `overlay/Assets/...` 下 2653 个要改的文件（清单 `overlay/changed.txt`，跳过 194 个软链接别名目录，免得父路径冲突）；在 `RoboDojo` 环境里用 `load_desc_info` 逐个回读 2653/2653 与表一致，除 `names` 外字段不变，新建 316 个。抽查了二十来件名称和图片对得上。没跑 Isaac 任务。
+- **待办（入口）**：用有写权限的账号 key 提交资产库，审核通过后同步：
+  `ssh 5090-2 'cd /data/robodojo-runs/names-all-20261103 && R2S_URL=http://<网关>:10081 R2S_API_KEY=r2s_... python3 /opt/r2s-platform/current/src/real2sim_platform/asset_client.py submit --root overlay $(cat overlay/changed.txt) --note "全部物体指令名称（大类+中英3级），只改 description.json"'`，管理员在「资产 · 资产入库」通过，`r2s sync-assets`（或等 10 分钟定时器）。平台详情的「指令名称」一节对官方资产也会出现。重新生成 GenieSim（`geniesim.py` 写旧的单级英文 `names`）或其他物体后要再 `apply`。
 ### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
 
 - **用户要求**：这个倒豆的评测（WanVlmMask eps380-38500 的上海场景和站位对齐，10-26；同设置的 EWAM 520v3，11-02）没有记录在仿真平台的测试基准里。用户选的做法：按这次设置登记新基准（实验室 + 办公室两个条目，seed 14 × 10），直接发布两次已跑完的结果。

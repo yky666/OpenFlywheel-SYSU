@@ -13,7 +13,7 @@ import argparse
 from isaaclab.app import AppLauncher
 
 parser = argparse.ArgumentParser(description="Render objects alone at their rest shape, without simulating them.")
-parser.add_argument("dirs", nargs="+", help="object dirs containing object.usdz")
+parser.add_argument("dirs", nargs="+", help="object dirs containing object.usdz (or object.usd / object.usdc)")
 parser.add_argument("--image-dir", required=True, help="writes <dir>/<type>/<category>/<index>/preview/00_model.png")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
@@ -62,9 +62,13 @@ def main():
     bounds = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
     shots = []
     for k, d in enumerate(map(Path, args.dirs)):
+        usd = next((d / f"object.{ext}" for ext in ("usdz", "usd", "usdc") if (d / f"object.{ext}").is_file()), None)
+        if usd is None:
+            print(f"{d}: no object.usd(z|c), skipped")
+            continue
         place = UsdGeom.Xform.Define(stage, f"/World/place_{k}")
         model = stage.DefinePrim(f"/World/place_{k}/model")
-        model.GetReferences().AddReference(str(d / "object.usdz"))
+        model.GetReferences().AddReference(str(usd))
         box = bounds.ComputeWorldBound(model).ComputeAlignedRange()
         lo, hi = np.array(box.GetMin()), np.array(box.GetMax())
         size = hi - lo
