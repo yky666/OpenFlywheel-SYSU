@@ -51,6 +51,17 @@ def test_apply_writes_names_and_keeps_the_rest(tmp_path):
     assert object_names.apply(tmp_path, table) == ["Rigid/cup/00000"]
     data = json.loads((d / "description.json").read_text(encoding="utf-8"))
     assert data == {"uuid": "u", "caption": {}, "description": ["a cup"], "names": names}
+    assert object_names.apply(tmp_path, table) == []  # unchanged files are left alone
+
+
+def test_apply_creates_description_and_missing_lists_gaps(tmp_path):
+    for oid in ("Rigid/cup/00000", "Rigid/cup/00001", "Geometry/photo/00000"):
+        (tmp_path / oid).mkdir(parents=True)
+    (tmp_path / "Geometry/photo/map.json").write_text("{}")
+    names = entry(["plastic cup"], ["塑料杯"])
+    assert object_names.missing(tmp_path, {"Rigid/cup/00000": names}) == ["Geometry/photo/00000", "Rigid/cup/00001"]
+    assert object_names.apply(tmp_path, {"Rigid/cup/00001": names}) == ["Rigid/cup/00001"]
+    assert json.loads((tmp_path / "Rigid/cup/00001/description.json").read_text(encoding="utf-8")) == {"names": names}
 
 
 def test_templates_take_names_in_their_language(monkeypatch):

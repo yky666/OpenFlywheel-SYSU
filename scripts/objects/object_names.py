@@ -8,11 +8,14 @@ with a rolled rim"). An instruction template fills `<label>` with the category o
 {"category": {"en": ..., "zh": ...}, "en": [3], "zh": [3]}, or to another id with the same names (the twist-cap
 Articulation bottle of a Clutter bottle, the deformable twin of a rigid cup).
 
-Generators rewrite description.json without "names": run `apply` after every generation.
+Every object in the asset library has names, the official RoboDojo, NVIDIA SimReady and AgiBot GenieSim ones included;
+`missing` lists the object dirs the table does not cover. Generators rewrite description.json without "names": run
+`apply` after every generation.
 
 Usage:
     python scripts/objects/object_names.py check
-    python scripts/objects/object_names.py apply OBJECT_ROOT   # e.g. ovl or Assets/Object/Real2Sim
+    python scripts/objects/object_names.py apply OBJECT_ROOT...    # e.g. Assets/Object/Real2Sim Assets/Object/RoboDojo
+    python scripts/objects/object_names.py missing OBJECT_ROOT...  # exit 1 when an object has no names
 """
 
 import argparse
@@ -75,32 +78,46 @@ def problems(table):
 
 
 def apply(root, table):
-    """Write `names` into root/<id>/description.json of every object in the table found under root."""
+    """Write `names` into root/<id>/description.json of every object in the table found under root (an object
+    without a description.json gets one holding only its names)."""
     done = []
     for oid, names in table.items():
         path = Path(root) / oid / "description.json"
-        if path.is_file():
-            data = json.loads(path.read_text(encoding="utf-8"))
+        if path.parent.is_dir():
+            data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+            if data.get("names") == names:
+                continue
             data["names"] = names
             path.write_text(json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
             done.append(oid)
     return done
 
 
+def missing(root, table):
+    """Object dirs root/<type>/<category>/<index>/ the table has no names for."""
+    dirs = (p for p in Path(root).glob("*/*/*") if p.is_dir() and p.name.isdigit())
+    return sorted(oid for oid in (p.relative_to(root).as_posix() for p in dirs) if oid not in table)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("check", "apply"))
-    parser.add_argument("root", nargs="?", help="object root holding <type>/<category>/<index>/ (apply)")
+    parser.add_argument("command", choices=("check", "apply", "missing"))
+    parser.add_argument("roots", nargs="*", help="object roots holding <type>/<category>/<index>/ (apply, missing)")
     args = parser.parse_args()
     table = load()
     found = problems(table)
     if found:
         raise SystemExit("\n".join(found))
+    if args.command != "check" and not args.roots:
+        parser.error(f"{args.command} needs OBJECT_ROOT")
     if args.command == "apply":
-        if not args.root:
-            parser.error("apply needs OBJECT_ROOT")
-        done = apply(args.root, table)
-        print(f"names written for {len(done)}/{len(table)} objects under {args.root}")
+        for root in args.roots:
+            done = apply(root, table)
+            print(f"names written for {len(done)} objects under {root}")
+    elif args.command == "missing":
+        gaps = [f"{root}/{oid}" for root in args.roots for oid in missing(root, table)]
+        print("\n".join(gaps) if gaps else f"every object under {' '.join(args.roots)} has names")
+        raise SystemExit(1 if gaps else 0)
     else:
         print(f"{len(table)} objects ok")
 

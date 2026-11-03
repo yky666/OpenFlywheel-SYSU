@@ -358,6 +358,9 @@ def test_http():
         names = {"category": {"en": "cup", "zh": "杯子"}, "en": ["a", "b", "c"], "zh": ["甲", "乙", "丙"]}
         (built / "description.json").write_text(json.dumps({"caption": {"name": ["cup"]}, "names": names}))
         assert server.scan_objects(tmp, {}, ["Rigid/cup/00003"])["Rigid/cup/00003"]["names"] == names
+        table = json.loads((server.ROOT / "scripts/objects/object_names.json").read_text(encoding="utf-8"))
+        registered = "Rigid/plastic_mug/00000"  # registered only: no asset folder, names from the table
+        assert server.scan_objects(tmp, {}, [registered])[registered]["names"] == table[registered]
         twin_dir = tmp / "Object/Real2Sim/Rigid/cup/00005"  # a twin built here: the Real2Sim library, found first
         twin_dir.mkdir(parents=True)
         (twin_dir / "metadata.json").write_text(json.dumps({"physics": {"mass": 0.02}}))
