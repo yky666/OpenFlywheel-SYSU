@@ -1284,7 +1284,7 @@ function spickOpen(id) {
   const box = SPICK[id], input = $(`#${id}-in`), list = $(`#${id}-list`), hidden = $(`#${id}`);
   if (!box || !input || !list) return;
   const q = input.value.trim().toLowerCase();
-  const rows = box.opts.filter(([v, label]) => (v && (!q || spickHay(v, label).includes(q))) || (!v && !q));
+  const rows = box.opts.filter(([v, label]) => v && (!q || spickHay(v, label).includes(q)));
   list.innerHTML = rows.length ? rows.map(([v, label], i) => `<div class="opick-item${String(hidden.value) === String(v) ? ' on' : i === 0 ? ' on' : ''}" role="option" data-v="${esc(v)}"
       onmousedown="event.preventDefault(); spickChoose('${id}', this.dataset.v)" onmouseenter="spickHover(this)">
       <span class="opick-t"><b>${esc(label)}</b>${v && label !== v ? `<small class="mono">${esc(v)}</small>` : ''}</span></div>`).join('')
@@ -3060,20 +3060,22 @@ function drawerNewEval() {
   const fld = wzFld, group = wzGroup;
   const registered = Object.fromEntries(live(S.model).filter((m) => submittable(m).length).map((m) => [m.id, `${modelName(m)}（${m.id}）`]));
   const benches = Object.fromEntries(activeBench().map((b) => [b.id, `${b.name}（${b.id}）`]));
-  const modelOpts = [['', Object.keys(registered).length ? '选择已登记的模型' : '还没有登记的模型'], ...Object.entries(registered)];
-  const benchOpts = [['', Object.keys(benches).length ? '选择已启用的测试基准' : '还没有启用的测试基准'], ...Object.entries(benches)];
+  const modelOpts = Object.entries(registered);
+  const benchOpts = Object.entries(benches);
+  const modelPh = Object.keys(registered).length ? '搜索模型名称或 id' : '还没有登记的模型';
+  const benchPh = Object.keys(benches).length ? '搜索基准名称或 id' : '还没有启用的测试基准';
   const m0 = UI.evalModel ? S.model.find((x) => x.id === UI.evalModel) : null;
   const verOpts = m0 ? submittable(m0).reverse().map((v) => [String(v.version), `${verName(v)} · ${v.label || (v.changes || '初版').slice(0, 40)}`]) : [];
   return {
     title: '提交评测', sub: '提交后生成测试 Prompt，由你自己交给 coding agent 运行',
     body: `<div class="wiz-pane" data-step="0">
     ${group('模型', `<div class="wz-grid">
-      ${fld('ne-model', '模型', spickHtml('ne-model', '搜索模型名称或 id', UI.evalModel || '', modelOpts),
+      ${fld('ne-model', '模型', spickHtml('ne-model', modelPh, UI.evalModel || '', modelOpts),
         {req: true, hint: '可输入关键词检索，不区分大小写；没有的话先到「评测 · 模型管理」登记模型和版本'})}
       ${fld('ne-mver', '版本', spickHtml('ne-mver', '搜索版本号或标题', '', verOpts), {req: true, hint: '可输入关键词检索，不区分大小写'})}
       <div class="fld"><label>评测编号</label><code id="ne-id" class="wz-id">选择模型后生成</code></div>
       <div id="ne-mcard" class="fld wide"></div></div>`)}
-    ${group('测试基准', `${fld('ne-bench', '基准', spickHtml('ne-bench', '搜索基准名称或 id', UI.evalBench || '', benchOpts),
+    ${group('测试基准', `${fld('ne-bench', '基准', spickHtml('ne-bench', benchPh, UI.evalBench || '', benchOpts),
         {req: true, hint: '可输入关键词检索，不区分大小写；泛化随基准走，要别的泛化就新建基准版本'})}
       <div id="ne-bcard" style="margin-top:10px"></div>`)}
     ${group('备注', `<div class="fld wide"><textarea id="ne-notes" rows="2" placeholder="关注点、已知问题、希望对比的模型等"></textarea></div>`)}</div>
