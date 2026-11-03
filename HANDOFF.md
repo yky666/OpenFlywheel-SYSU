@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，变基到 `origin/main@06c7142`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
+本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 gitlink 升级）；「最近任务」第一节）。
+上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
@@ -86,6 +87,13 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 资产入库页只给仿真平台管理员（2026-11-03 傍晚，`chongzheng/platform-assetstore-admin-only`）
+
+- **起因**：用户发现「资产入库」v3 所有登录账号都看得到；原先只有审核按钮和待审核红点限 `sim_admin`，页面、提交列表和入库记录对任何登录账号或 key 都开放。
+- **改动**（`BanzhiFlywheelWeb` 分支 `chongzheng/assetstore-admin-only`，`40ff0e1`）：页面导航和视图只对 `ME.sim_admin` 显示，非管理员不加载 `/api/assets/*`；`asset_store.asset_read`：`submissions` 对非管理员只返回 `by` 是本人的，`submissions/<id>` 看别人的 404，`releases` 只给管理员（403）；`status` / `release` / `blob` 不变，因为 `5090-2` 的 `r2s sync-assets` 用只读 key 读它们。`asset_client.py status` 多列出自己最近 10 次提交和审核结果。`ASSET_STORE.md` 写明可见范围。本仓 `test_asset_store.py` 加了对应断言。gitlink 从 `ff794dd` 升到 `4b97377`，顺带带上已合并的 BanzhiFlywheelWeb #1（任务列表只显示 G1-D 自定义任务）。
+- **验证**：本仓 `bash scripts/check.sh`（uv 临时环境，Python 3.11、ruff 0.11.7）201 passed、5 skipped，其中 `test_asset_store.py` 4 passed；`BanzhiFlywheelWeb` 的 `ruff check` / `ruff format --check` 通过；`index.html` 内联脚本 `node --check` 通过。没在浏览器里看页面。
+- **部署**：`bash BanzhiFlywheelWeb/split.sh gateway <web sha>`（页面）和 `split.sh data <web sha>`（后端接口）。上线后用非管理员账号确认导航里没有「资产入库」、`asset_client.py status` 能看到自己的提交，并确认 `5090-2` 定时同步仍正常（`r2s sync-assets`）。
 
 ### 全部物体的指令名称（2026-11-03 下午，`chongzheng/objects-names-all`）
 
