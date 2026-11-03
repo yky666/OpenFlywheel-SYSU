@@ -17,13 +17,13 @@ The team's data-collection platform runs on `5090-2`, apart from everyone's chec
 | What | Where | Who writes it |
 | :-- | :-- | :-- |
 | Platform code | `/opt/r2s-platform/current` → `releases/<sha>/` (a `git archive`, `chattr +i`) | only `r2s deploy` |
-| Platform state: database, registrations (`spec.json`, `registration.json`, `appearance.json`, `randomization.json`, `request.json`, `modeling_prompt.md`), photos, published renders and results | `/data/r2s-platform/state/` (`real2sim/`, `output/`, `platform.sqlite3`, `backups/`) | the platform, and `r2s publish` |
-| Shared asset library, eval results | `/data/robodojo-assets/Assets`, `/root/RoboDojo/eval_result` | read live by the platform, never written |
+| Platform state: database, registrations (`spec.json`, `registration.json`, `appearance.json`, `randomization.json`, `request.json`, `modeling_prompt.md`), photos, published renders and results, the episodes the platform lists | `/data/r2s-platform/state/` (`real2sim/`, `output/`, `eval_result/`, `platform.sqlite3`, `backups/`); hourly snapshots on `dsw-1` (`SPLIT.md`) | the platform, and `r2s publish` |
+| Shared asset library | `/data/robodojo-assets/Assets` (a mirror of the long-term library; only published files show) | `r2s sync-assets` |
 
 Every `r2s` command runs **on `5090-2`, as root** (`r2s` is `/usr/local/bin/r2s` → `src/real2sim_platform/ops.sh` of the running release; usage: `r2s help`). Paths given to it are paths on `5090-2`.
 
 - **Read a registration** (input for modeling a scene, object, task or evaluation): read-only from the state dir, e.g. `rsync -az --exclude preview/ 5090-2:/data/r2s-platform/state/real2sim/objects/<id>/ real2sim/objects/<id>/` on your machine, or `r2s export <worktree on 5090-2> real2sim/objects/<id>` on the server. Commit registrations and photos from your branch; never copy them back into the state dir.
-- **Show your output on the platform** (`preview/`, `check.json`, `instructions.json`, `result.json`, `output/dataset_inventory.json`, ...): `r2s publish <SRC on 5090-2> <DEST under real2sim/ or output/>`. Replaced files go to `state/backups/publish-<time>/`, registration files are never overwritten, and the platform rescans. Work produced on your machine goes to your run dir first:
+- **Show your output on the platform** (`preview/`, `check.json`, `instructions.json`, `result.json`, `output/dataset_inventory.json`, eval and QC episodes, ...): `r2s publish <SRC on 5090-2> <DEST under real2sim/ or output/, or eval_result>`; episodes: `r2s publish <run dir>/eval_result eval_result` (`/root/RoboDojo/eval_result` is a workspace, the platform no longer reads it). Replaced files go to `state/backups/publish-<time>/`, registration files are never overwritten, and the platform rescans. Work produced on your machine goes to your run dir first:
 
   ```bash
   rsync -az real2sim/objects/<id>/preview/ 5090-2:/data/robodojo-runs/<run>/real2sim/objects/<id>/preview/

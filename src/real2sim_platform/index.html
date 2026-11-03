@@ -255,6 +255,8 @@ tr.clickable:hover td { background: var(--surface-2); }
 .btn-bad:hover { background: #991B1B; }
 .btn-ghost { border-color: transparent; background: transparent; }
 .btn-ghost:hover { border-color: transparent; }
+.btn-link { min-height: auto; padding: 0; border: 0; background: transparent; color: var(--primary); font-weight: 500; }
+.btn-link:hover { text-decoration: underline; background: transparent; border-color: transparent; }
 .btn-icon { width: 36px; padding: 0; }
 .btn-block { width: 100%; }
 .btn-lg { min-height: 44px; }
@@ -825,15 +827,27 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
   </defs>
 </svg>
 <div id="login" class="login" hidden>
-  <form class="card login-card" onsubmit="event.preventDefault(); doLogin()" novalidate>
+  <form id="auth-login" class="card login-card" onsubmit="event.preventDefault(); doLogin()" novalidate>
     <div class="brand login-brand"><span class="wordmark">Banzhi<em>Flywheel</em></span><small>仿真平台 · 数据平台</small></div>
-    <div><h1>登录</h1><p class="muted small">用管理员分配的账号登录，你的录入和质检结论都会以这个账号署名。</p></div>
+    <div><h1>登录</h1><p class="muted small">登录后录入和质检结论都会以你的显示名署名。</p></div>
     <label class="field">用户名<input id="lg-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
     <label class="field">密码<span class="pw"><input id="lg-pass" name="password" type="password" autocomplete="current-password" required aria-describedby="lg-err">
       <button class="btn btn-icon" type="button" aria-label="显示密码" aria-pressed="false" onclick="togglePw(this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></span></label>
     <p id="lg-err" class="field-error" role="alert"></p>
     <button id="lg-btn" class="btn btn-primary btn-lg btn-block" type="submit">登录</button>
-    <p class="hint">没有账号？请平台管理员在「成员管理」里为你创建。</p>
+    <p class="hint">还没有账号？<button class="btn btn-link" type="button" onclick="showRegister()">注册</button>（提交后需系统管理员审核）</p>
+  </form>
+  <form id="auth-register" class="card login-card" hidden onsubmit="event.preventDefault(); doRegister()" novalidate>
+    <div class="brand login-brand"><span class="wordmark">Banzhi<em>Flywheel</em></span><small>仿真平台 · 数据平台</small></div>
+    <div><h1>注册</h1><p class="muted small">填写中文全名、姓名的小写全拼作为登录用户名，并设置密码。提交后需系统管理员审核通过才能登录。</p></div>
+    <label class="field">中文全名<input id="rg-name" maxlength="32" autocomplete="name" placeholder="如 张三" required></label>
+    <label class="field">用户名（全拼）<input id="rg-user" maxlength="32" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="如 zhangsan" required></label>
+    <label class="field">密码<span class="pw"><input id="rg-pass" type="password" autocomplete="new-password" required aria-describedby="rg-err">
+      <button class="btn btn-icon" type="button" aria-label="显示密码" aria-pressed="false" onclick="togglePw(this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></span></label>
+    <label class="field">再输一次密码<span class="pw"><input id="rg-pass2" type="password" autocomplete="new-password" required></span></label>
+    <p id="rg-err" class="field-error" role="alert"></p>
+    <button id="rg-btn" class="btn btn-primary btn-lg btn-block" type="submit">提交注册</button>
+    <p class="hint">已有账号？<button class="btn btn-link" type="button" onclick="showAuthLogin()">返回登录</button></p>
   </form>
 </div>
 <div class="app" hidden>
@@ -2533,76 +2547,98 @@ async function createRobot(btn) {
 }
 
 // ---------- models: registered once, then versioned (models.py); an evaluation picks one version ----------
-// weights are a PAI OSS path only: 5090-2 has little disk, so they are fetched for one run and removed after
-const OSS_RE = /^oss:\/\/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\/\S+$/;
+// weights are a path on the DSW hosts: 5090-2 has little disk and no OSS credentials, so they are relayed for one run
+const DSW_RE = /^\/mnt\/(data|workspace)\/\S+$/;
+const OSS_RE = /^oss:\/\/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\/\S+$/;  // the weights of older versions
 const OSS_MOUNT = ['/mnt/data/', 'oss://ai-yw2030-oss/2030-EAI/'];  // the ossfs mount on the DSW hosts
-const ossError = (p) => (OSS_RE.test(p) ? '' : `权重只收 PAI OSS 路径（oss://bucket/路径）${p.startsWith(OSS_MOUNT[0]) ? `，DSW 上的这个路径对应 ${OSS_MOUNT[1]}${p.slice(OSS_MOUNT[0].length)}` : ''}`);
+const weightsError = (p) => (DSW_RE.test(p) ? '' : `权重填 DSW 上的路径（/mnt/data/… 或 /mnt/workspace/…）${p.startsWith(OSS_MOUNT[1]) ? `，这个 OSS 路径在 DSW 上是 ${OSS_MOUNT[0]}${p.slice(OSS_MOUNT[1].length)}` : ''}`);
+const VER_NAME_RE = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,31}$/;
 const modelName = (m) => m?.name || m?.id || '';
 const latestVer = (m) => (m?.versions || []).at(-1);
+const verName = (v) => (v ? v.name || `v${v.version}` : '');  // older versions have no name of their own
+const verTitle = (v) => `${verName(v)}${v?.label ? ` · ${v.label}` : ''}`;
 const modelEvals = (id, n) => live(S.evaluation).filter((d) => d.reg?.model === id && (n == null || d.reg?.model_version === n));
 const canEditModel = (m) => Boolean(ME && !ME.guest && (ME.sim_admin || m.owner === ME.username));
-const VER_FIELDS = [['label', 'label'], ['changes', 'changes'], ['code', 'code'], ['weights', 'weights'], ['train_data', 'data'], ['notes', 'notes']];
+const simdsChoices = () => Object.fromEntries(live(S.simdataset).filter((x) => x.status !== 'deprecated').sort((x, y) => x.id.localeCompare(y.id))
+  .map((x) => [x.id, `${x.name || benchSlug(x)} v${x.version}（${x.id}）${x.status === 'published' ? '' : ` · ${SIMDS_STATUS[x.status] || x.status}`}`]));
+const EXT_PH = '在哪（/mnt/data/…、/mnt/workspace/…、ModelScope 仓库）、多少条、什么格式（LeRobot v3 等）、本体和动作维度；例：真机 G1D-PourBeansEps380，380 条，/mnt/data/…/G1D-PourBeansEps380，LeRobot v3，joint16';
 function verFields(p, last, first) {  // the fields of a new version; code and training data start from the last version
   const note = (s, ph, rows, v = '') => `<textarea id="${p}-${s}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+  const data = last?.train_external ? EXTERNAL : last?.train_dataset || '', ds = simdsChoices();
   return `<div class="wz-grid">
-    ${wzFld(`${p}-label`, '短名', `<input id="${p}-label" maxlength="40" placeholder="step3000 · 夹爪 0.96" autocomplete="off">`, {wide: true, hint: '成功率图的横轴和版本下拉里显示（可选）'})}
+    ${wzFld(`${p}-name`, '版本号', `<input id="${p}-name" class="mono" maxlength="32" placeholder="1.1.0" autocomplete="off">`, {req: true, hint: '自己定，例如 1.1、1.1.0、1.1.0.post；同一个模型里不能重复'})}
+    ${wzFld(`${p}-label`, '版本标题', `<input id="${p}-label" maxlength="40" placeholder="step3000 · 夹爪 0.96" autocomplete="off">`, {hint: '成功率图和版本下拉里跟在版本号后面（可选）'})}
     ${first ? '' : wzFld(`${p}-changes`, '较上一版本的差异', note('changes', '训练数据、步数、结构、超参、推理设置改了什么，为什么改', 3), {wide: true, req: true})}
-    ${wzFld(`${p}-code`, '推理代码', note('code', '仓库地址 + 分支或 commit；推理入口和启动命令', 2, last?.code), {wide: true, req: true})}
-    ${wzFld(`${p}-weights`, '权重（PAI OSS 路径）', `<input id="${p}-weights" class="mono" placeholder="oss://ai-yw2030-oss/2030-EAI/…" autocomplete="off">`,
-      {wide: true, req: true, hint: `只收 oss:// 路径，不收服务器路径，也不上传文件（5090-2 磁盘有限）。DSW 上的 ${OSS_MOUNT[0]}… 就是 ${OSS_MOUNT[1]}…；指到具体的 checkpoint 目录或文件`})}
-    ${wzFld(`${p}-data`, '训练数据', `<input id="${p}-data" value="${esc(last?.train_data || '')}" placeholder="registry.json 里的数据集名称，或说明" autocomplete="off">`, {wide: true})}
+    ${wzFld(`${p}-code`, '推理代码', `<input id="${p}-code" class="mono" value="${esc((last?.code || '').replace(/\s*\n\s*/g, ' '))}" placeholder="github.com/…@commit 或 /mnt/workspace/…" autocomplete="off">`,
+      {wide: true, req: true, hint: '代码仓地址 + 分支或 commit，或 DSW 上的路径（/mnt/data/…、/mnt/workspace/…）；推理入口、启动命令和环境写在仓库的 README 或备注里'})}
+    ${wzFld(`${p}-weights`, '权重（DSW 路径）', `<input id="${p}-weights" class="mono" placeholder="/mnt/data/… 或 /mnt/workspace/…" autocomplete="off">`,
+      {wide: true, req: true, hint: `dsw-share1 上能读到的路径：/mnt/data 是 PAI OSS（${OSS_MOUNT[1]} 的挂载），/mnt/workspace 是 NAS。指到具体的 checkpoint 目录或文件；不上传文件，评测时从 dsw-share1 经提交人的电脑中转到 5090-2`})}
+    ${wzFld(`${p}-data`, '训练数据', `<select id="${p}-data" onchange="$('#${p}-ext').hidden = this.value !== EXTERNAL">${opts({'': Object.keys(ds).length ? '选择训练用的数据集' : '还没有数据集', ...ds, [EXTERNAL]: '平台外的数据（真机、OSS / NAS 上的数据等）'}, data)}</select>`,
+      {wide: true, req: true, hint: '提交评测时按它选好训练数据：评测时观测和动作和这些数据对齐，并避开训练用过的布局。平台上的仿真数据不在列表里的，先到「数据 · 数据集」建'})}
+    <div id="${p}-ext" style="grid-column:1 / -1" ${data === EXTERNAL ? '' : 'hidden'}>${wzFld(`${p}-ext-text`, '平台外的数据', note('ext-text', EXT_PH, 3, last?.train_external), {req: true, hint: '写清楚到 coding agent 能找到它的元数据（meta/info.json）'})}</div>
     ${wzFld(`${p}-notes`, '备注', note('notes', 'sha256、推理环境、已知问题（可选）', 2), {wide: true})}</div>`;
 }
-const verValues = (p) => Object.fromEntries(VER_FIELDS.map(([k, s]) => [k, $(`#${p}-${s}`)?.value.trim() || '']).filter(([, v]) => v));
-const verError = (v, first) => (!first && !v.changes ? '写明这个版本较上一个版本改了什么' : !v.code ? '填写推理代码' : ossError(v.weights || ''));
+function verValues(p) {
+  const val = (s) => $(`#${p}-${s}`)?.value.trim() || '', data = val('data');
+  const out = {name: val('name'), label: val('label'), changes: val('changes'), code: val('code'), weights: val('weights'), notes: val('notes'),
+    ...(data === EXTERNAL ? {train_external: val('ext-text')} : {train_dataset: data})};
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v));
+}
+function verError(v, m) {
+  const vs = m?.versions || [];
+  return !v.name ? '填写版本号，例如 1.1.0' : !VER_NAME_RE.test(v.name) ? '版本号用字母、数字和 . _ + -，最多 32 个字符'
+    : vs.some((x) => x.name === v.name) ? `已有版本 ${v.name}` : vs.length && !v.changes ? '写明这个版本较上一个版本改了什么'
+    : !v.code ? '填写推理代码' : weightsError(v.weights || '') || (v.train_dataset || v.train_external ? '' : '训练数据从数据集里选一个，或写明平台外的数据');
+}
+const verData = (x) => (x.train_external ? `<span class="tag">平台外</span> <span style="white-space:pre-wrap">${esc(x.train_external)}</span>`
+  : x.train_dataset ? link('simdataset', x.train_dataset, simdsLabel(x.train_dataset)) : esc(x.train_data || ''));
 function viewModels() {
   const docs = [...live(S.model)].sort((x, y) => (y._at || 0) - (x._at || 0));
-  return `<div class="page">${pageHead('模型管理', '评测前先登记模型；每次更新发一个新版本，写明较上一版本改了什么、推理代码和权重的 PAI OSS 路径。版本发出后不改，评测按版本提交。',
+  return `<div class="page">${pageHead('模型管理', '评测前先登记模型；每次更新发一个新版本，版本号自己定，写明较上一版本改了什么、推理代码、权重在 DSW 上的路径和训练数据。版本发出后不改，评测按版本提交。',
     ME && !ME.guest ? `<button class="btn btn-primary" type="button" onclick="openNewModel(this)">${ic('plus')}登记模型</button>` : '')}
-  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>模型</th><th>框架</th><th>最新版本</th><th class="num">版本</th><th class="num">评测</th><th>登记人</th><th>更新</th></tr></thead><tbody>
+  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>模型</th><th>最新版本</th><th class="num">版本</th><th class="num">评测</th><th>登记人</th><th>更新</th></tr></thead><tbody>
   ${docs.map((m) => {
     const v = latestVer(m), what = v ? v.changes || '初版' : '';
     return `<tr data-open="model" data-id="${esc(m.id)}" tabindex="0" class="${UI.drawer?.id === m.id ? 'sel' : ''}">
-      <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td><td class="small">${esc(m.framework || '—')}</td>
-      <td class="small">${v ? `<b class="mono">v${v.version}</b>${v.label ? ` ${esc(v.label)}` : ''}<div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
+      <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td>
+      <td class="small">${v ? `<b class="mono">${esc(verName(v))}</b>${v.label ? ` ${esc(v.label)}` : ''}<div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
       <td class="num">${(m.versions || []).length}</td><td class="num">${modelEvals(m.id).length}</td><td class="small">${esc(memberName(m.owner) || '—')}</td>
       <td class="small muted nowrap num">${fmtTime(m._at)}</td></tr>`;
-  }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，第一个版本一起填')}</div>`}</div>`;
+  }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，再在模型详情里发版本')}</div>`}</div>`;
 }
 function verCard(m, x) {
   const evs = modelEvals(m.id, x.version);
-  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div><b class="mono">v${x.version}</b>${x.label ? ` <b>${esc(x.label)}</b>` : ''} <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span>
-      ${x.imported_from ? `<span class="tag" title="模型登记之前的评测，权重按那次评测实际用的路径，不是 OSS">从评测导入</span>` : ''}</div>
+  const submit = !x.imported_from && ME && !ME.guest
+    ? `<button class="btn btn-primary" type="button" style="margin-left:auto" data-id="${esc(m.id)}" data-ver="${x.version}" onclick="openNewEval(this, '', this.dataset.id, this.dataset.ver)">${ic('plus')}提交评测</button>` : '';
+  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b class="mono">${esc(verName(x))}</b>${x.label ? ` <b>${esc(x.label)}</b>` : ''} <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span>
+      ${x.imported_from ? `<span class="tag" title="模型登记之前的评测，权重按那次评测实际用的路径，不是 OSS">从评测导入</span>` : ''}${submit}</div>
     <dl class="kv" style="margin-top:8px"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(x.changes || (x.version === 1 ? '初版' : '—'))}</dd>
-      <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd>${code(x.weights, '复制路径')}</dd>
-      ${x.train_data ? `<dt>训练数据</dt><dd class="small">${esc(x.train_data)}</dd>` : ''}${x.notes ? `<dt>备注</dt><dd class="small" style="white-space:pre-wrap">${esc(x.notes)}</dd>` : ''}
+      <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd class="small" style="white-space:pre-wrap">${esc(x.weights)}</dd>
+      ${verData(x) ? `<dt>训练数据</dt><dd class="small">${verData(x)}</dd>` : ''}${x.notes ? `<dt>备注</dt><dd class="small" style="white-space:pre-wrap">${esc(x.notes)}</dd>` : ''}
       <dt>评测</dt><dd class="small">${evs.length ? evs.map((d) => { const [sr] = evalOverall(d); return `${link('evaluation', d.id)} · ${esc(EVAL_STATUS[d.status] || d.status || '—')}${sr == null ? '' : ` · ${pct(sr)}`}`; }).join('<br>') : '还没有'}</dd></dl></div>`;
 }
 function drawerModel(m) {
-  const edit = canEditModel(m), lock = edit ? '' : 'disabled', v = latestVer(m), vers = [...(m.versions || [])].reverse();
+  const edit = canEditModel(m), editing = edit && UI.modelEdit === m.id, vers = [...(m.versions || [])].reverse();
   return {
-    title: modelName(m), sub: `${m.id} · ${m.framework || '框架未填'} · 登记人 ${memberName(m.owner) || '—'}`,
-    actions: `${v && !v.imported_from && ME && !ME.guest ? `<button class="btn btn-primary" type="button" data-id="${esc(m.id)}" onclick="openNewEval(this, '', this.dataset.id)">${ic('plus')}用 v${v.version} 提交评测</button>` : ''}
-      ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
+    title: modelName(m), sub: `${m.id} · 登记人 ${memberName(m.owner) || '—'}`,
+    actions: `${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
+      ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="UI.modelEdit = ${editing ? 'null' : 'this.dataset.id'}; render()">${ic(editing ? 'check' : 'edit')}${editing ? '完成' : '编辑'}</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="removeDoc('model', this.dataset.id)">${ic('trash')}删除</button>` : ''}`,
-    body: `${modelTrend(m)}${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
+    body: `${sec('模型', editing ? `<div class="form">${row('显示名称', 'name', inp(m, 'name'))}
+      ${row('模型介绍', 'description', area(m, 'description', 'rows="3" placeholder="模型结构、用途、训练流程"'))}</div><p class="hint">改动即保存，改完点右上角「完成」。</p>`
+      : `<dl class="kv"><dt>显示名称</dt><dd>${esc(modelName(m))}</dd><dt>模型介绍</dt><dd class="small" style="white-space:pre-wrap">${esc(m.description || '—')}</dd></dl>`)}
+    ${modelTrend(m)}${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
       : `<div class="small muted">还没有版本${edit ? '：点「发新版本」填第一个版本' : ''}</div>`)}
-    ${sec('说明', `<div class="form">${row('名称', 'name', inp(m, 'name', 'text', lock))}${row('框架', 'framework', inp(m, 'framework', 'text', `list="dl-frameworks" ${lock}`))}
-      ${row('说明', 'description', area(m, 'description', `rows="3" placeholder="模型结构、用途、训练流程" ${lock}`))}</div>
-      <datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-      <p class="hint">版本发出后不改；写错了就再发一个版本，在差异里说明。</p>`)}`,
+    <p class="hint">版本发出后不改；写错了就再发一个版本，在差异里说明。</p>`,
   };
 }
 function drawerNewModel() {
   return {
-    title: '登记模型', sub: '和第一个版本一起登记；之后在模型详情里发新版本，提交评测时选模型和版本',
-    body: `<datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-    ${wzGroup('模型', `<div class="wz-grid">
-      ${wzFld('nm-name', '名称', '<input id="nm-name" placeholder="OpenWAM G1-D 倒豆" autocomplete="off" oninput="nmSuggestId()">', {req: true})}
-      ${wzFld('nm-id', '编号', '<input id="nm-id" class="mono" placeholder="openwam-g1d-beans" autocomplete="off" oninput="this.dataset.typed = 1">', {req: true, hint: '小写字母开头，字母、数字、- 或 _；评测编号由它和版本号组成，登记后不改'})}
-      ${wzFld('nm-framework', '框架', '<input id="nm-framework" list="dl-frameworks" placeholder="OpenWAM" autocomplete="off">')}
-      ${wzFld('nm-desc', '说明', '<textarea id="nm-desc" rows="2" placeholder="模型结构、用途、训练流程（可选）"></textarea>', {wide: true})}</div>`)}
-    ${wzGroup('第一个版本 v1', verFields('nm', null, true))}
+    title: '登记模型', sub: '登记后在模型详情里点「发新版本」填推理代码和权重，提交评测时选模型和版本',
+    body: `${wzGroup('模型', `<div class="wz-grid">
+      ${wzFld('nm-name', '显示名称', '<input id="nm-name" placeholder="OpenWAM G1-D 倒豆" autocomplete="off" oninput="nmSuggestId()">', {req: true})}
+      ${wzFld('nm-id', '模型 ID', '<input id="nm-id" class="mono" placeholder="openwam-g1d-beans" autocomplete="off" oninput="this.dataset.typed = 1">', {req: true, hint: '小写字母开头，字母、数字、- 或 _；评测编号由它和版本号组成，登记后不改'})}
+      ${wzFld('nm-desc', '模型介绍', '<textarea id="nm-desc" rows="3" placeholder="模型结构、用途、训练流程（可选）"></textarea>', {wide: true})}</div>`)}
     <p id="no-err" class="field-error" role="alert" style="margin-top:14px"></p>
     <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" onclick="createModel(this)">${ic('check')}登记</button></div>`,
   };
@@ -2618,41 +2654,38 @@ function openNewModel(btn) {
   WZ.baseline = formState();
 }
 async function createModel(btn) {
-  const v = (q) => $(q).value.trim(), id = v('#nm-id'), ver = verValues('nm');
-  const err = !v('#nm-name') ? '填写名称' : !/^[a-z][a-z0-9_-]{0,47}$/.test(id) ? '填写编号（小写字母开头，字母、数字、- 或 _）'
-    : S.model.some((m) => m.id === id) ? `已有模型 ${id}：在它的详情里发新版本` : verError(ver, true);
+  const v = (q) => $(q).value.trim(), id = v('#nm-id');
+  const err = !v('#nm-name') ? '填写显示名称' : !/^[a-z][a-z0-9_-]{0,47}$/.test(id) ? '填写模型 ID（小写字母开头，字母、数字、- 或 _）'
+    : S.model.some((m) => m.id === id) ? `已有模型 ${id}：在它的详情里发新版本` : '';
   if (err) { $('#no-err').textContent = err; return; }
   btn.disabled = true;
   try {
-    S.model.push(await api(`/api/items?kind=model&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({name: v('#nm-name'), framework: v('#nm-framework'), description: v('#nm-desc')})}));
+    S.model.push(await api(`/api/items?kind=model&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({name: v('#nm-name'), description: v('#nm-desc')})}));
   } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; return; }
   delete DRAFTS['new-model'];
-  try {
-    S.model[S.model.findIndex((m) => m.id === id)] = await api('/api/model-version', {method: 'POST', body: JSON.stringify({id, ...ver})});
-    toast(`已登记 ${id} v1`);
-  } catch (e) { toast(`模型已登记，v1 没发出：${e.message}；在模型详情里点「发新版本」重填`, true); }
+  toast(`已登记 ${id}；点「发新版本」填第一个版本`);
   openDrawer('model', id);
 }
 function drawerNewVersion(id) {
-  const m = S.model.find((x) => x.id === id), last = latestVer(m), n = (m?.versions || []).length + 1;
+  const m = S.model.find((x) => x.id === id), last = latestVer(m);
   if (!m) return {title: '记录不存在', body: ''};
   return {
-    title: `${modelName(m)} · 发 v${n}`, sub: `${m.id} · 发出后不改，写错了再发一个版本`,
-    body: `${last ? `<p class="hint" style="margin:0 0 10px">推理代码和训练数据预填了 v${last.version} 的，权重路径要重新填。</p>` : ''}${verFields('nv', last, n === 1)}
+    title: `${modelName(m)} · ${last ? '发新版本' : '发第一个版本'}`, sub: `${m.id} · 发出后不改，写错了再发一个版本`,
+    body: `${last ? `<p class="hint" style="margin:0 0 10px">推理代码和训练数据预填了 ${esc(verName(last))} 的，版本号和权重路径要重新填。</p>` : ''}${verFields('nv', last, !last)}
     <p id="no-err" class="field-error" role="alert" style="margin-top:14px"></p>
-    <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" data-id="${esc(id)}" onclick="addModelVersion(this)">${ic('check')}发 v${n}</button>
+    <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" data-id="${esc(id)}" onclick="addModelVersion(this)">${ic('check')}发布</button>
       <button class="btn" type="button" data-id="${esc(id)}" onclick="openDrawer('model', this.dataset.id)">取消</button></div>`,
   };
 }
 async function addModelVersion(btn) {
-  const id = btn.dataset.id, m = S.model.find((x) => x.id === id), ver = verValues('nv'), err = verError(ver, !(m.versions || []).length);
+  const id = btn.dataset.id, m = S.model.find((x) => x.id === id), ver = verValues('nv'), err = verError(ver, m);
   if (err) { $('#no-err').textContent = err; return; }
   btn.disabled = true;
   try {
     const doc = await api('/api/model-version', {method: 'POST', body: JSON.stringify({id, ...ver})});
     S.model[S.model.findIndex((x) => x.id === id)] = doc;
     openDrawer('model', id);
-    toast(`已发 ${id} v${doc.versions.length}`);
+    toast(`已发 ${id} ${verName(doc.versions.at(-1))}`);
   } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; }
 }
 
@@ -2667,7 +2700,7 @@ const ciText = (ci) => (Array.isArray(ci) && ci.length === 2 ? `，95% 区间 ${
 const modelVer = (id, n) => S.model.find((m) => m.id === id)?.versions?.find((v) => v.version === n);
 const verTag = (d) => {
   const v = modelVer(d.reg?.model, d.reg?.model_version);
-  return v ? `v${v.version}${v.label ? ` · ${v.label}` : ''}` : d.reg?.version || '';
+  return v ? verTitle(v) : d.reg?.version || '';
 };
 function timeTicks(x0, x1) {  // seconds: five even ticks within a few days, else local midnights at most ~6 of them
   if (x1 - x0 < 4 * 86400) return [0.1, 0.3, 0.5, 0.7, 0.9].map((u) => x0 + u * (x1 - x0));
@@ -2751,7 +2784,7 @@ function modelTrend(m) {  // success rate across this model's versions: one line
     const r = shown.map((d) => d.auto.result.runs.find((y) => runKey(y) === k)).findLast((y) => num(y?.expert_success_rate));
     return r ? [{name: `脚本专家${keys.length > 1 ? ` · ${runLabel(k, oneTask)}` : ''}`, y: r.expert_success_rate, color: CHART_COLORS[i % CHART_COLORS.length]}] : [];
   });
-  const cats = byTime ? null : vers.map((n) => [`v${n}`, modelVer(m.id, n)?.label || '']);
+  const cats = byTime ? null : vers.map((n) => [verName(modelVer(m.id, n)) || `v${n}`, modelVer(m.id, n)?.label || '']);
   return sec('成功率', `<div class="toolbar" style="margin-bottom:6px">${chartToggle('modelX', [['version', '按版本'], ['time', '按评测时间']], '横轴')}</div>
     ${lineChart({series, cats, refs, label: `${modelName(m)} 各版本成功率`})}
     <p class="hint">${byTime ? '每次评测一个点，同一版本评过几次就有几个点' : '每个版本取最近一次评测'}；竖条是 95% 区间，虚线是脚本专家在同样布局上的成绩。点圆点打开那条评测。</p>`);
@@ -2789,7 +2822,6 @@ const EVAL_CAMS = {head: '头部', left_wrist: '左腕', right_wrist: '右腕', 
 const EVAL_LEVELS = [...GRADES, ['D', '单维度诊断']];
 const evalLevels = (r) => (r.levels || []).map((k) => `${k} ${(EVAL_LEVELS.find(([x]) => x === k) || [])[1] || ''}`.trim()).join('、');
 const EVAL_LANGS = {en: '英文指令', zh: '中文指令', none: '不用指令'};
-const FRAMEWORKS = ['OpenWAM', 'ACT', 'Diffusion Policy', 'π0 / π0.5', 'SmolVLA', 'LeRobot 其他策略', 'XPolicyLab 已有策略'];
 const PRIORITIES = {normal: '普通', high: '加急'};
 const evalName = (d) => d.reg?.model_name || d.id;
 const evalEps = (d) => live(S.episode).filter((e) => e.auto.policy === d.id);
@@ -2831,8 +2863,9 @@ function viewEvals() {
 }
 function evalBrief(d) {  // the test prompt: the submitter gives it to their own coding agent, which deploys and evaluates
   const r = d.reg || {}, dir = `real2sim/evals/${d.id}`, fact = (k, v) => (v || v === 0 ? `- ${k}：${v}` : null), oss = OSS_RE.test(r.checkpoint || '');
+  const dsw = DSW_RE.test(r.checkpoint || '');
   const jobs = r.benchmark_jobs || [], gen = r.benchmark_generalization, parts = r.train_dataset_parts || [];
-  const mount = oss && r.checkpoint.startsWith(OSS_MOUNT[1]) ? `${OSS_MOUNT[0]}${r.checkpoint.slice(OSS_MOUNT[1].length)}` : '';
+  const mount = dsw ? r.checkpoint : oss && r.checkpoint.startsWith(OSS_MOUNT[1]) ? `${OSS_MOUNT[0]}${r.checkpoint.slice(OSS_MOUNT[1].length)}` : '';
   const run = `/data/robodojo-runs/eval-${d.id}-<时间>`;
   const tasks = jobs.length ? jobs.map((j) => `  - ${j.task}：${j.env_cfg}，布局 seed ${j.seed} 的 ${j.layouts} 个${j.notes ? `（${j.notes}）` : ''}`)
     : (r.tasks || []).map((tk) => `  - ${tk}：${evalEnvCfgs(d, tk).join('、') || '没有可用的评测布局（先报告，不要临时造布局）'}`);
@@ -2841,14 +2874,14 @@ function evalBrief(d) {  // the test prompt: the submitter gives it to their own
     '',
     '第 0 步：先确认这台电脑能连上两台服务器。任何一台连不上就停下，告诉我哪一步失败；不要换机器、不要跳过：',
     "- ssh 5090-2 'nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv,noheader; df -h /data | tail -1'：仿真和评测都在 5090-2 上跑，看哪几张卡空着、/data 够不够放这次的运行目录。",
-    `- ssh dsw-share1 'ls -la ${mount || OSS_MOUNT[0]}'：${oss ? `权重在 PAI OSS，5090-2 上没有 OSS 工具和凭据，只能从 dsw-share1 的 ossfs 挂载读（${OSS_MOUNT[0]}… 就是 ${OSS_MOUNT[1]}…）。` : '模型数据从 dsw-share1 中转时要用；权重不在 OSS 的话，按下面「权重」写的位置取。'}`,
+    `- ssh dsw-share1 'ls -la ${mount || OSS_MOUNT[0]}'：${dsw || oss ? `权重在 dsw-share1 上（${OSS_MOUNT[0]} 是 PAI OSS 的 ossfs 挂载，就是 ${OSS_MOUNT[1]}…；/mnt/workspace 是 NAS），5090-2 上没有 OSS 工具和凭据，也挂不到这两处，只能从 dsw-share1 读。` : '模型数据从 dsw-share1 中转时要用；权重不在 DSW 上的话，按下面「权重」写的位置取。'}`,
     '- 两个名字都要在本机 ~/.ssh/config 里有 Host 条目（地址、端口和密钥向仿真平台管理员要，不要写进仓库）。两台服务器之间不直连，模型数据经这台电脑中转，例如 ssh dsw-share1 \'tar -C <目录> -cf - <名字>\' | ssh 5090-2 \'tar -C <运行目录>/ckpt -xf -\'，传完核对大小或 sha256。',
     '',
     `输入：5090-2 上的 ${INFO.data_root || INFO.root}/${dir}/request.json（平台申请，只读）。`,
     '',
     '模型：',
-    fact('名称 / 版本', [r.model_name, r.version].filter(Boolean).join('，')), r.model ? fact('模型管理', `模型 ${r.model} 的 v${r.model_version}（平台「评测 · 模型管理」里有各版本的差异）`) : null,
-    fact('较上一版本', r.changes), fact('框架', r.framework), fact(oss ? '权重（PAI OSS）' : '权重', r.checkpoint), mount ? fact('dsw-share1 上的路径', mount) : null,
+    fact('名称 / 版本', [r.model_name, r.version].filter(Boolean).join('，')), r.model ? fact('模型管理', `模型 ${r.model} 的 ${r.version || `v${r.model_version}`}（平台「评测 · 模型管理」里有各版本的差异）`) : null,
+    fact('较上一版本', r.changes), fact('框架', r.framework), fact(oss ? '权重（PAI OSS）' : dsw ? '权重（dsw-share1 上的路径）' : '权重', r.checkpoint), oss && mount ? fact('dsw-share1 上的路径', mount) : null,
     fact(r.model ? '推理代码（含推理环境和启动命令）' : '部署代码', r.code),
     r.action_space ? fact('接口（旧申请填的）', [r.embodiment, ACTION_SPACES[r.action_space], (r.cameras || []).map((c) => EVAL_CAMS[c] || c).join('、'), EVAL_LANGS[r.language]].filter(Boolean).join(' · ')) : null,
     fact('推理环境（旧申请填的）', [r.env, r.gpu_gb && `${r.gpu_gb} GB`, r.chunk].filter(Boolean).join(' · ')),
@@ -2867,10 +2900,10 @@ function evalBrief(d) {  // the test prompt: the submitter gives it to their own
     fact('截止', r.due), fact('优先级', r.priority && PRIORITIES[r.priority]), fact('备注', r.notes),
     '',
     '步骤：',
-    `1. 在 5090-2 开隔离目录 ${run}/，把推理代码拉过去，按推理代码里写的环境建 conda 环境。${oss ? `权重按第 0 步从 dsw-share1 的 ${mount || OSS_MOUNT[0]} 经这台电脑中转，只拷进这个运行目录，核对大小或 sha256；5090-2 磁盘有限，权重不放共享位置，评测结束（含失败）删掉运行目录里的权重。` : '把权重拷进这个运行目录，核对大小或 sha256。'}凭据只在服务器上用，不要写进仓库、request.json、result.json 或日志。`,
+    `1. 在 5090-2 开隔离目录 ${run}/，把推理代码拉过去，按推理代码里写的环境建 conda 环境。${dsw || oss ? `权重按第 0 步从 dsw-share1 的 ${mount || OSS_MOUNT[0]} 经这台电脑中转，只拷进这个运行目录，核对大小或 sha256；5090-2 磁盘有限，权重不放共享位置，评测结束（含失败）删掉运行目录里的权重。` : '把权重拷进这个运行目录，核对大小或 sha256。'}凭据只在服务器上用，不要写进仓库、request.json、result.json 或日志。`,
     '2. 接入：优先用 XPolicyLab 的策略服务（policy 目录 + deploy.yml，WebSocket）；XPolicyLab 里没有对应策略时，在运行目录写进程内适配器，用 src/eval_client/main.py 的 --policy_module 跑（适配器不进本仓库，需要通用化时给 XPolicyLab 提 PR）。',
     `3. 先冒烟 1 回合：_result.json 的 eval_time ≥ 1、相机视频齐全、动作不越限；再按上面的范围跑全量。每张卡最多 4 个仿真进程，只用空着的卡。env 配置按条目写的用，不要换（颗粒任务的配置是 1/600 s 物理）。只用没有 train 标记的评测布局。策略名用 ${d.id}。`,
-    `4. 把运行目录的 eval_result/ 同步到 5090-2:${(INFO.eval_roots || [])[0] || `${INFO.root}/eval_result`}/，平台据此在「数据质检」里列出这些回合和视频。`,
+    `4. 在 5090-2 上 r2s publish <运行目录>/eval_result eval_result，发布到平台的回合目录（${(INFO.eval_roots || [])[0] || `${INFO.root}/eval_result`}），平台据此在「数据质检」里列出这些回合和视频；不要直接往这个目录里拷。`,
     `5. 写 ${dir}/result.json，平台读它显示结果：{"evaluated_at": "...", "summary": "一两句结论", "runs": [{"task", "env_cfg", "seed", "layouts", "repeats", "episodes", "success_rate", "ci95": [lo, hi], "expert_success_rate", "eval_time", "result_dir"}], "issues": "部署和对齐中的问题"}。在 5090-2 上用 r2s publish <运行目录>/${dir}/result.json ${dir}/result.json 发布到平台，并提交入库。`,
     `6. 进度：开始部署、开始评测和结束时，在平台这条评测的「进度」里把状态改成「部署中」「评测中」「已完成」或「失败」，失败写明原因；也可以用提交人自己的读写 API key（请求头 Authorization: Bearer r2s_…）PUT /api/items?kind=evaluation&id=${d.id}，body {"status": "evaluating"}。`,
   ].filter((line) => line !== null).join('\n');
@@ -2914,8 +2947,7 @@ const EVAL_WIZ = [
 function drawerNewEval() {
   const fld = wzFld, group = wzGroup, pane = (n, body) => wzPane(EVAL_WIZ, n, body);
   const registered = Object.fromEntries(live(S.model).filter((m) => submittable(m).length).map((m) => [m.id, `${modelName(m)}（${m.id}）`]));
-  const datasets = Object.fromEntries(live(S.simdataset).filter((x) => x.status !== 'deprecated').sort((x, y) => x.id.localeCompare(y.id))
-    .map((x) => [x.id, `${x.name || benchSlug(x)} v${x.version}（${x.id}）${x.status === 'published' ? '' : ` · ${SIMDS_STATUS[x.status] || x.status}`}`]));
+  const datasets = simdsChoices();
   const benches = Object.fromEntries(activeBench().map((b) => [b.id, `${b.name}（${b.id}）`]));
   return {
     title: '提交评测', sub: '提交后生成测试 Prompt，由你自己交给 coding agent 运行',
@@ -2929,7 +2961,7 @@ function drawerNewEval() {
     ${group('训练数据', `${fld('ne-data', '数据集', `<select id="ne-data" onchange="neDataCard()">${opts({'': Object.keys(datasets).length ? '选择这个版本训练用的数据集' : '还没有数据集', ...datasets, [EXTERNAL]: '平台外的数据（真机、OSS 上的数据等）'}, '')}</select>`,
         {req: true, hint: '接口按它定：评测时观测和动作和这些数据对齐，并避开训练用过的布局。平台上的仿真数据不在列表里的，先到「数据 · 数据集」建'})}
       <div id="ne-dcard" style="margin-top:10px"></div>
-      <div id="ne-ext" hidden>${fld('ne-ext-text', '平台外的数据', '<textarea id="ne-ext-text" rows="3" placeholder="在哪（OSS / 服务器路径、ModelScope 仓库）、多少条、什么格式（LeRobot v3 等）、本体和动作维度；例：真机 G1D-PourBeansEps380，380 条，oss://…/G1D-PourBeansEps380，LeRobot v3，joint16"></textarea>',
+      <div id="ne-ext" hidden>${fld('ne-ext-text', '平台外的数据', '<textarea id="ne-ext-text" rows="3" placeholder="${esc(EXT_PH)}"></textarea>',
         {req: true, wide: true, hint: '接口按这份数据对齐，写清楚到 coding agent 能找到它的元数据（meta/info.json）'})}</div>`)}`)}
     ${pane(1, `${group('测试基准', `${fld('ne-bench', '基准', `<select id="ne-bench" onchange="neBenchCard()">${opts({'': Object.keys(benches).length ? '选择已启用的测试基准' : '还没有启用的测试基准', ...benches}, UI.evalBench || '')}</select>`,
         {req: true, hint: '泛化随基准走，不另选；要别的泛化就新建一个基准（或基准的新版本）'})}
@@ -2941,7 +2973,7 @@ function drawerNewEval() {
     ${wzFoot('createEval', '提交并生成测试 Prompt')}`,
   };
 }
-function openNewEval(btn, bench = '', model = '') {
+function openNewEval(btn, bench = '', model = '', ver = '') {
   UI.evalBench = bench;
   UI.evalModel = model;
   if (!bench && !model && restoreDraft('new-eval', btn)) return;
@@ -2950,6 +2982,7 @@ function openNewEval(btn, bench = '', model = '') {
   openDrawer('new-eval', 'new', btn);
   wizGo(0);
   neModelPicked(true);
+  if (ver) { $('#ne-mver').value = ver; neModelPicked(false); }
   neBenchCard();
   WZ.baseline = formState();  // what the wizard filled in itself, so an untouched form keeps no draft
 }
@@ -2959,13 +2992,15 @@ const neVersion = () => S.model.find((m) => m.id === $('#ne-model').value)?.vers
 function neModelPicked(modelChanged) {  // the version list of the picked model (latest first), and what that version is
   const m = S.model.find((x) => x.id === $('#ne-model').value);
   if (modelChanged) {
-    $('#ne-mver').innerHTML = m ? submittable(m).reverse().map((v) => `<option value="${v.version}">${esc(`v${v.version} · ${v.label || (v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
+    $('#ne-mver').innerHTML = m ? submittable(m).reverse().map((v) => `<option value="${v.version}">${esc(`${verName(v)} · ${v.label || (v.changes || '初版').slice(0, 40)}`)}</option>`).join('') : '';
   }
   const v = neVersion();
   $('#ne-mcard').innerHTML = v ? `<dl class="kv"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(v.changes || '初版')}</dd>
     <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(v.code)}</dd><dt>权重</dt><dd class="small mono">${esc(v.weights)}</dd>
-    ${v.train_data ? `<dt>登记的训练数据</dt><dd class="small">${esc(v.train_data)}</dd>` : ''}</dl>` : '';
-  if (v?.train_data) {  // the dataset the version names, or the smallest holding the data it names
+    ${verData(v) ? `<dt>登记的训练数据</dt><dd class="small">${verData(v)}</dd>` : ''}</dl>` : '';
+  if (v?.train_external) { $('#ne-data').value = EXTERNAL; $('#ne-ext-text').value = v.train_external; }
+  else if (v?.train_dataset) $('#ne-data').value = [...$('#ne-data').options].some((o) => o.value === v.train_dataset) ? v.train_dataset : '';
+  else if (v?.train_data) {  // the dataset the version names, or the smallest holding the data it names
     const ids = [...$('#ne-data').options].map((o) => o.value).filter((id) => id && id !== EXTERNAL);
     const own = ids.find((id) => v.train_data.includes(id));
     const holds = ids.map((id) => S.simdataset.find((x) => x.id === id)).filter((d) => (d.parts || []).some((n) => v.train_data.includes(n)))
@@ -2993,7 +3028,8 @@ function neBenchCard() {
     <h4 style="margin:12px 0 6px">泛化 <span class="muted small">· ${esc(benchLevel(b))}</span></h4>${b.generalization ? genView(b.generalization) : '<p class="hint">这个基准版本创建时还没有泛化说明；按条目里的布局原样跑。</p>'}`;
 }
 function evalId() {
-  const stem = `${$('#ne-model').value || 'eval'}-v${$('#ne-mver').value || 0}-${new Date().toLocaleDateString('sv').replace(/-/g, '')}`;
+  const tag = (verName(neVersion()) || 'v0').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  const stem = `${$('#ne-model').value || 'eval'}-${/^\d/.test(tag) ? `v${tag}` : tag}-${new Date().toLocaleDateString('sv').replace(/-/g, '')}`;
   let id = stem, n = 2;
   while (S.evaluation.some((d) => d.id === id)) id = `${stem}-${n++}`;
   return id;
@@ -5033,15 +5069,18 @@ function viewUsers() {
     <button class="btn btn-icon btn-ghost" type="button" aria-label="关闭" onclick="UI.cred = null; render()">${ic('close')}</button></div>` : '';
   const rows = USERS.map((u) => {
     const self = u.username === ME.username, who = esc(u.username);
+    const status = u.approved ? '<span class="st ok">已通过</span>' : '<span class="st bad">待审核</span>';
+    const approve = u.approved ? '' : `<button class="btn btn-ok" type="button" onclick="approveUser(this.closest('tr').dataset.user)">${ic('check')}通过审核</button> `;
     return `<tr data-user="${who}"><td><span class="mono t-main">${who}</span>${self ? ' <span class="tag">你</span>' : ''}</td>
       <td><input type="text" value="${esc(u.name)}" maxlength="32" aria-label="${who} 的显示名" style="width:100%;max-width:220px"
         onchange="editUser(this.closest('tr').dataset.user, {name: this.value})"></td>
+      <td>${status}</td>
       <td><label class="nowrap"><input type="checkbox" ${u.admin ? 'checked' : ''} aria-label="${who} 是系统管理员" ${self ? 'disabled title="不能取消自己的系统管理员权限"' : ''}
         onchange="editUser(this.closest('tr').dataset.user, this.checked ? {admin: true} : {admin: false, sim: 'admin', datasets: 'admin'})"> 系统管理员</label></td>
       ${[['sim', '仿真平台', SIM_ROLES, simRole(u)], ['datasets', '数据平台', DS_ROLES, dsRole(u)]].map(([k, label, roles, v]) =>
         `<td><select aria-label="${who} 的${label}角色" ${u.admin ? 'disabled title="系统管理员在各板块都是管理员"' : ''}
           onchange="editUser(this.closest('tr').dataset.user, {${k}: this.value})">${opts(roles, v)}</select></td>`).join('')}
-      <td class="nowrap"><button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
+      <td class="nowrap">${approve}<button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
         onclick="resetPassword(this.closest('tr').dataset.user)">${ic('key')}重置密码</button>
         <button class="btn btn-icon" type="button" aria-label="删除 ${who}" title="删除账号" ${self ? 'disabled' : ''}
         onclick="deleteUser(this.closest('tr').dataset.user)">${ic('trash')}</button></td></tr>`;
@@ -5049,9 +5088,10 @@ function viewUsers() {
   const seg = (k, roles, label) => `<div class="field">${label}<div class="segctl" role="group" aria-label="新账号的${label}角色">${Object.entries(roles).map(([v, text]) =>
     `<button type="button" aria-pressed="${nu[k] === v}" onclick="UI.nu.${k} = '${v}'; render()">${text}</button>`).join('')}</div>
     <small>${(k === 'sim' ? SIM_ROLE_HINT : DS_ROLE_HINT)[nu[k]]}</small></div>`;
-  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
+  const pending = USERS.filter((u) => !u.approved).length;
+  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号${pending ? ` · ${pending} 个待审核` : ''}，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
   ${cred}<div class="grid users">
-    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>状态</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
     <section class="card"><div class="card-h"><h2>新建账号</h2></div><div class="card-b">
       <form class="stack" onsubmit="event.preventDefault(); createUser()">
         <label class="field">用户名<input id="nu-user" value="${esc(nu.username)}" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -5087,9 +5127,39 @@ function showLogin(message = '') {
   $('#main').innerHTML = '';
   document.querySelector('.app').hidden = true;
   $('#login').hidden = false;
+  showAuthLogin(message);
+}
+function showAuthLogin(message = '') {
+  $('#auth-login').hidden = false;
+  $('#auth-register').hidden = true;
   $('#lg-err').textContent = message;
   $('#lg-user').setAttribute('aria-invalid', String(Boolean(message)));
   ($('#lg-user').value ? $('#lg-pass') : $('#lg-user')).focus();
+}
+function showRegister() {
+  $('#auth-login').hidden = true;
+  $('#auth-register').hidden = false;
+  $('#rg-err').textContent = '';
+  $('#rg-name').focus();
+}
+async function doRegister() {
+  const btn = $('#rg-btn'), name = $('#rg-name').value.trim(), username = $('#rg-user').value.trim().toLowerCase();
+  const password = $('#rg-pass').value, again = $('#rg-pass2').value, err = $('#rg-err');
+  err.textContent = !name ? '请输入中文全名' : !username ? '请输入用户名全拼' : password.length < 8 ? '密码至少 8 位' : password !== again ? '两次输入的密码不一致' : '';
+  if (err.textContent) return;
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+  try {
+    const r = await fetch('/api/register', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, username, password})});
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `${r.status} ${r.statusText}`);
+    showAuthLogin(body.message || '注册已提交，请等待管理员审核后再登录');
+    $('#rg-pass').value = $('#rg-pass2').value = '';
+  } catch (e) {
+    err.textContent = e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = '提交注册';
 }
 async function doLogin() {
   const btn = $('#lg-btn'), username = $('#lg-user').value.trim(), password = $('#lg-pass').value;
@@ -5239,6 +5309,14 @@ async function deleteUser(username) {
     toast(`已删除 ${username}`);
     render();
   } catch (err) { toast(`删除失败：${err.message}`, true); }
+}
+async function approveUser(username) {
+  try {
+    USERS = await userApi(username, {method: 'PUT', body: JSON.stringify({approved: true})});
+    toast(`已通过 ${username} 的注册审核`);
+    renderNav();
+    render();
+  } catch (err) { toast(`审核失败：${err.message}`, true); }
 }
 async function load() {
   DOWN = {};
@@ -5742,6 +5820,7 @@ function openDrawer(kind, id, trigger) {
   const wasOpen = Boolean(UI.drawer);
   if (UI.drawer?.id !== id) delete UI.vpick[id];  // a freshly opened object shows its own render
   if (UI.dsEdit !== id) UI.dsEdit = null;  // another record opens in view mode
+  if (UI.modelEdit !== id) UI.modelEdit = null;
 
   UI.drawer = {kind, id};
   if (!wasOpen) UI.drawerRet = trigger || document.activeElement;
@@ -5753,6 +5832,7 @@ function closeDrawer() {
   if (stashDraft()) toast('没提交的内容已暂存，重新点登记按钮可以继续填写');
   UI.drawer = null;
   UI.dsEdit = null;
+  UI.modelEdit = null;
   UI.newKey = null;  // a new key's token is shown once
   render();
   UI.drawerRet?.focus?.();

@@ -187,6 +187,10 @@ def test_submit_review_sync_and_audit(tmp_path):
         assert marker["release"] == 1 and f"{CUP}/metadata.json" in marker["files"]
         usd = mirror / CUP / "object.usdz"
         usd.write_bytes(b"broken by a run")
+        (mirror / CUP / "preview.png").unlink()
+        assert asset_client.sync(api, mirror, if_new=True) == 0  # the timer's run: no newer release ...
+        assert usd.read_bytes() == b"broken by a run"  # ... so an edit is left alone,
+        assert (mirror / CUP / "preview.png").read_bytes() == b"png"  # but a deleted file comes back
         assert asset_client.sync(api, mirror) == 0  # same release, but the file changed size
         assert usd.read_bytes() == b"usd"
         assert [p.read_bytes() for p in (mirror / ".r2s_trash").rglob("object.usdz")] == [b"broken by a run"]
@@ -209,7 +213,7 @@ def test_submit_review_sync_and_audit(tmp_path):
         sub2 = asset_client.submit(writer_api, local, [CUP, "Assets/Object/RoboDojo/Rigid/cup/00001"], "质量实测")
         assert sub2["counts"] == {"added": 1, "replaced": 1, "unchanged": 2}
         assert bob("POST", f"/api/assets/submissions/{sub2['id']}/approve", {})[1]["release"] == 2
-        assert asset_client.sync(api, mirror) == 0
+        assert asset_client.sync(api, mirror, if_new=True) == 0
         assert os.readlink(mirror / "Assets/Object/RoboDojo/Rigid/cup/00001") == "../../../Real2Sim/Rigid/cup/00001"
         assert json.loads((mirror / CUP / "metadata.json").read_text())["physics"]["mass"] == 0.2
 
@@ -266,3 +270,50 @@ def test_scan_shows_only_published(tmp_path):
     assert not two["in_library"] and two["unpublished"] and two["mass"] is None and two["library"] is None
     (d / "00001" / "metadata.json").write_text(json.dumps({"physics": {"mass": 9}}))  # edited on this machine
     assert server.scan_objects(assets, {}, keep)["Rigid/cup/00001"]["unpublished"]
+
+
+def test_mirror_hides_the_unpublished_everywhere(tmp_path):
+    assets = tmp_path / "Assets"
+    files = {
+        "Object/RoboDojo/Clutter/cup/00000/metadata.json": b"{}",
+        "Room/lab/room.usd": b"usd",
+        "Background/sky.hdr": b"hdr",
+        "Eval_Layout/RoboDojo/g1d/stack/stack_0.json": b"{}",
+    }
+    local = {  # put or edited on this machine, never submitted
+        "Object/RoboDojo/Clutter/pen/00000/metadata.json": b"{}",
+        "Room/new/room.usd": b"usd",
+        "Background/new.hdr": b"hdr",
+    }
+    for rel, data in {**files, **local}.items():
+        (assets / rel).parent.mkdir(parents=True, exist_ok=True)
+        (assets / rel).write_bytes(data)
+    marker = {"release": 1, "files": {f"Assets/{p}": hashlib.sha256(b).hexdigest() for p, b in files.items()}}
+    (assets / server.RELEASE_MARKER).write_text(json.dumps(marker))
+
+    assert server.clutter_categories(assets) == {"cup": 1}
+    pools = {"seen": [], "t0": [], "pools": {"train": {
+        "distractors": ["clutter:cup/0", "clutter:pen/0"], "instances": [],
+        "rooms": ["lab", "new"], "materials": [], "hdrs": ["sky.hdr", "new.hdr"],
+    }}}  # fmt: skip
+    opts = server.rsi_profile.options(assets, "train", pools, server.shown(assets))
+    assert (opts["distractors"], opts["rooms"], opts["hdrs"]) == (["clutter:cup/0"], ["lab"], ["sky.hdr"])
+    assert server.rsi_profile.options(assets, "train", pools)["rooms"] == ["lab", "new"]  # no check: all on disk
+
+    keep, layout = server.shown(assets), assets / "Eval_Layout/RoboDojo/g1d/stack/stack_0.json"
+    assert keep(layout) and keep(assets / "Room/lab") and not keep(assets / "Room/new")
+    layout.write_text('{"edited": true}')
+    assert not server.shown(assets)(layout)  # a layout edited here no longer counts
+
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("alice", "password1", "张三", admin=True)
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (assets, []), [assets]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = serve(server.Handler)
+    try:
+        c = Client(httpd.server_port)
+        assert c.login("alice", "password1")
+        assert c("GET", f"/file?path={assets / 'Object/RoboDojo/Clutter/cup/00000/metadata.json'}") == (200, {})
+        assert c("GET", f"/file?path={assets / 'Object/RoboDojo/Clutter/pen/00000/metadata.json'}")[0] == 404
+    finally:
+        httpd.shutdown()

@@ -8,7 +8,8 @@ _result.json carries "dataset" (and "round", the platform's collection round) fo
 
 Run it on the host that has the raw episodes, then copy <out>/ into an eval root of the platform (AGENTS.md):
     python scripts/datagen/qc_publish.py --dataset output/datagen/r1/lerobot/<name> --out qc_eval_result --round <id>
-    rsync -a qc_eval_result/ 5090-2:/root/RoboDojo/eval_result/ && ssh 5090-2 r2s scan
+    rsync -a qc_eval_result/ 5090-2:/data/robodojo-runs/<run>/qc_eval_result/
+    ssh 5090-2 r2s publish /data/robodojo-runs/<run>/qc_eval_result eval_result
 """
 
 import argparse

@@ -46,7 +46,7 @@ BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场�
 一次性准备：
 
 1. `split.sh install-gateway`：阿里云装 `python3.11`（系统自带 3.6 跑不了），建 `/opt/r2s-gateway/{releases,state}`、两份密钥、systemd `r2s-gateway`（内存上限 300 MB；这台只有 2 核 1.8 GB，上面还有别的服务）。
-2. `split.sh install-data`：`dsw-1` 上建 `/root/r2s-data`（代码、密钥，容器层）和 `/mnt/workspace/r2s-data/state`（库、盘点、日志，NAS），生成隧道密钥并起服务和隧道两个循环（`run.sh`，`setsid nohup`；DSW 实例重建后要重跑）。按它打印的那行把公钥加到阿里云 `authorized_keys`（只许监听 `127.0.0.1:18766`）。
+2. `split.sh install-data`：`dsw-1` 上建 `/root/r2s-data`（代码、密钥，容器层）和 `/mnt/workspace/r2s-data/state`（库、盘点、日志，NAS），生成隧道密钥并起服务、隧道和备份三个循环（`run.sh`，`setsid nohup`；DSW 实例重建后要重跑；重跑会先停掉旧 `run.sh` 的整个进程组）。按它打印的那行把公钥加到阿里云 `authorized_keys`（只许监听 `127.0.0.1:18766`）。
 3. 把 `5090-2` 上现行的盘点文件拷到 `dsw-1` 的 `state/dataset_inventory.json`，再 `data_service.py --db … --import-from <5090-2 的 platform.sqlite3 副本>` 导入数据集修改。
 4. `split.sh data <sha>`、`split.sh gateway <sha>`；网关先 `--import-accounts <platform.sqlite3 副本>`，账号、密码和未过期的会话都带过去（公网地址不变，已登录的人不用重新登录）。
 
@@ -57,6 +57,12 @@ BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场�
 3. `systemctl start r2s-gateway`：网关接管 10081。`split.sh status` 看两条隧道和服务；浏览器登录，两个板块都能打开，`/api/backends` 两个都 `ok`。
 
 回滚：停 `r2s-gateway`，`5090-2` 删掉 `R2S_GATEWAY_SECRET`、隧道改回 `0.0.0.0:10081`，重启 `r2s-platform` 和隧道。`5090-2` 的账号表一直没动过，可以直接登录；拆分期间在网关上新建的账号、改的密码、建的 key，以及 `dsw-1` 上的数据集修改不会自动带回来。
+
+## 仿真后端状态备份
+
+`5090-2` 的平台数据库和状态目录（`state/platform.sqlite3`、`real2sim/`、`eval_result/`）由 `dsw-1` 每小时拉一份快照（`state_backup.sh`，`run.sh` 的备份循环）到 NAS `/mnt/workspace/r2s-backups/5090-2/<时间>/`：数据库用 SQLite 在线备份后 gzip，文件用 `rsync --link-dest`，没变的文件硬链接到上一份，所以每份只占改动的量；保留最近 168 份（7 天）。同时只跑一份（`flock`）；失败（链路有时掉到几十 KB/s 或断开）的那份留在 `.partial/`，5 分钟后接着传。第一份是全量，约 3.4 GB。在 5090-2 上用 `nice` + `ionice` 读。只有 `dsw-1:/root/r2s-data/backup.env`（不入库：`R2S_BACKUP_HOST=root@<地址>`、`R2S_BACKUP_PORT=<端口>`，用 `dsw-1` 自己连 5090-2 的密钥）存在时才跑；日志 `state/state-backup.log`。
+
+恢复（`5090-2`，先 `systemctl stop r2s-platform`）：`gunzip -c <快照>/platform.sqlite3.gz > /data/r2s-platform/state/platform.sqlite3`，`rsync -a <快照>/files/ /data/r2s-platform/state/`（快照经 `dsw-1` 直连拷回），再启动。
 
 ## 约束
 
