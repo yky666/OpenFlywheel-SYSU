@@ -173,4 +173,6 @@
 | 运行验证待复核、未装共享库 | 182 | 保留具体检查结果；自然倾斜也可能不满足正放判据 |
 | 静态排除 | 97 | 质量超范围、多质量、缺依赖或尺寸问题 |
 
+倒豆装豆检查（2026-11-03，`scripts/objects/check_cup_holds_beans.py`，结果 `real2sim/objects/cup_beans_check.json`）：共享库 138 件杯子固定住倒入任务红豆，128 件 ≥ 95% 装住；Real2Sim 60/60、RoboDojo 官方 26/27、GenieSim 12/18（`benchmark_beer_mug` 都建模了杯里的啤酒，杯腔只剩上面 1–7 cm）、SimReady 30/33（`dishware_mug_a01` 碰撞体封口，`kitchenware_cup_d01` 碰撞体没有杯壁）。SimReady 的杯子没有 `object.usd(z)`，任务加载器还读不到。
+
 866 条已显示于平台「AgiBot GenieSim」分组。尺寸/质量/摩擦为源模型参数而非实测；抓取、容器、任务与真机一致性未验收。原始 checkout 必须保留，适配层引用其模型和材质；SDK 内置 MDL 在 Isaac Sim 运行时解析，不打包不完整的着色器副本。详细文件与验证入口见 HANDOFF 的 GenieSim 条目。

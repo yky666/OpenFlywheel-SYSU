@@ -1,6 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
+本次会话分支：`chongzheng/objects-cup-bean-hold`（worktree `../RoboDojo-cup-beans`，基于 `origin/main@06c7142`）：共享库 138 件杯子装豆检查，128 件能装（「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
@@ -85,6 +86,19 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 共享库杯子装豆检查：138 件 128 件能装（2026-11-03，`chongzheng/objects-cup-bean-hold`）
+
+- **目的**：用户问倒豆能用多少个杯子（含 AgiBot GenieSim、NVIDIA SimReady），要把没验证过的都验一遍能不能装豆子。
+- **新脚本** `scripts/objects/check_cup_holds_beans.py`（Isaac，`--device cpu`，PBD 仍在 GPU）：参数是 `Assets/Object` 下的物体目录，任意来源都行；SimReady 没有 `object.usd(z)`，加载目录里唯一的顶层 `.usd(a)`，刚体从几何子节点挪到根节点（`RigidObject` 的要求）。流程：杯子作为动态刚体先站 0.5 s，记倾角（`stands`）；然后固定住（kinematic，相当于目标杯拿在手里：动态时 20 g 的塑料杯会被 30 g 落下的豆子砸倒，结果每次都不一样）；从碰撞体打竖直射线得到高度图，从图边做 priority flood 算每格的溢出高度，低于溢出高度 1 cm 的格子是杯腔（凸分解碰撞块之间的接缝会漏射线，只有和图边连通的空格才算杯外）；把任务同款红豆（`RED_BEAN_PHYSICS`，约 200–250 颗）倒到杯腔最大内切圆的圆心，3 s 后数落在杯腔格子上方且低于溢出高度、或在内收杯沿下面的豆子，≥ 95% 算 `pass`。输出 `metrics.json`、每个杯子的 `cavity/<n>.npz`（高度图、溢出高度、杯腔，相对杯子根节点）和俯视图。
+- **结果**（`real2sim/objects/cup_beans_check.json`；运行目录 `5090-2:/data/robodojo-runs/cup-beans-20261103/`，`all/` 和 `all_b/` 是两张卡上各跑一遍，138 件通过与否和数字完全一致）：
+  - Real2Sim 自建 60/60。
+  - RoboDojo 官方 26/27：`Clutter/cup/00000`（Togepi 造型杯）94.7%，左侧有少量豆子跑到杯外，刚好低于阈值。
+  - GenieSim 12/18：9 个 `benchmark_beer_mug` 都把杯里的啤酒建成了实体，杯腔只剩上面 11–68 mm（杯高 17–26 cm），5 个判不过，4 个过了也只能装一点；`iros_trash_iros_paper_cup` 是揉皱的纸杯（开口 10 mm）。`benchmark_cup` 5 个、`genie_markcup`、`genie_papercup`、`iros_pen_cup` 都能装。
+  - SimReady 30/33：`dishware_mug_a01` 的碰撞体没写近似方式，运行时整个杯口封死；`kitchenware_cup_d01` 的 SDF 碰撞体只有杯底、没有杯壁（射线全打在 1 mm 高处），豆子从杯壁穿出去；`dishware_cup_paper_stacked_a01` 是一摞纸杯。`kitchenware_mug_d01` 是圆底，自己放着斜 22°（138 件里唯一站不稳的），但能装。
+- **仍要注意**：SimReady 杯子任务加载器读不到（`layout_manager` 只认 `object.usdz` / `object.usd`），要用在任务里得先转成 `object.usd(z)`（刚体放根节点、补 `metadata.json` 的 `physics.size`/质量）；GenieSim 和 SimReady 的质量 / 摩擦是源模型参数或缺省（脚本里缺省 0.2 kg）。这次只验了「固定住能装、不漏」，没验抓取、倒出和动态下的稳定性。
+- **验证**：上面两遍全量 GPU 运行（GPU 7、GPU 3，各约 2 分钟）；早期版本的判据问题（按网格顶点找杯口、按圆口半径算、接缝漏射线、杯沿下的豆子、动态杯被砸倒）都在单独的小批量里对照截图改过。本机 `bash scripts/check.sh`（uv 临时环境、ruff 0.11.7）201 passed、4 skipped。
+- **下一步入口**：`scripts/objects/check_cup_holds_beans.py --out <dir> <物体目录...>`；`cavity/<n>.npz` 就是专家脚本要的每杯杯腔数据（杯口高度、开口、容积），可以从这里接成按杯子的倒豆参数。
 
 ### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
 
