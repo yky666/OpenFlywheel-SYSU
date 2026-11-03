@@ -1,6 +1,6 @@
 # Project Handoff
 
-更新时间：2026-11-02
+更新时间：2026-11-03
 本会话分支：`chongzheng/rsi-openwam-start`（worktree `../RoboDojo-rsi-openwam-start`，裁判运维：RSI 终评）。下行保留主线历史。
 主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
 当前目标：
@@ -43,8 +43,8 @@
 - 起始评测和裁判考试机的差异（逐目录 diff）：`env_cfg/`（arx_x5、sim_config、camera_config）、任务配置和代码（`step_lim`）、`robodojo.sh`、XPolicyLab（裁判目录软链到 leaderboard-baseline 那份）都一样；`env/` 的改动只碰 G1-D（机身维度、Dex1 相机、夹爪 sign，X5 的 sign 是 1）和 `scale` ≠ 1 的物体（这 600 个布局全是 1）。不同的是：(1) 布料起始评测用 10 个并行环境，所以 M_0 seed 0 的 `fold_clothes`、`fold_clothes_random` 用 1 个环境重考；(2) **裁判 `referee/run/Assets` 缺官方 T0 资产**（考场池拷贝，没有 12 个彩色房间、316 种材质、192 个干扰物、57 个任务物体），8 个 `_random` 任务 3 个 seed 共 240 个布局要用到；起始评测用的是完整资产，没受影响。`referee/final/sync_assets.sh` 从 `leaderboard-baseline-20261022/Assets`（布局 md5 与共享库一致）只增不改地补到 5090-3 和三台镜像（577 项约 22 GB，两棵树没有内容不同的文件），并同步 seed 1/2 布局。之后考考场题前要知道裁判目录已含 T0 资产。
 - `scripts/datagen/rsi_final.py`（+ `test_rsi_final.py`）：`check`（布局、任务配置、资产 id 是否齐、非 1 缩放、场景 `random`；`--episodes 0` 查全部布局）、`manifest`、`score`（按 (任务, seed, 布局 0–9) 配对，引擎补的布局 ≥ 10 不计，任务内重采样回合的 bootstrap，总分 = 任务均值的均值）。M_4、M_0 的 sha256 四台一致（M_4 = `rsi_train.json`）。
 - 运行（`referee/final/final_run.sh`、`final_retry_m0.sh`）：M_4 `final_m4` 11:04–14:40（14 路），M_0 `final_m0` 14:40–16:54（10 路）。M_0 有 4 个作业崩在引擎补的布局 ≥ 10 上（只补了布局 0–9 的资产），补齐全部官方布局用到的资产（再加 165 项）后同 run id 补考 16:59–18:05。所有作业退出码 0、`eval_time` = 10；runner 公式判 3 个作业不过，都是 PhysX 放弃后用布局 ≥ 10 补满。
-- **结果**（`5090-3:.../referee/final/final_report.md`、`final.json`，本机副本 `output/rsi_final_20261102/`，git 忽略）：总分 M_4 22.3、M_0 21.5，配对 +0.8 [-2.1, +3.6]（榜单 24.8）；显著提升只有 `stack_bowls_random` +34.2，显著下降只有 `pour_liquid_into_cup` -26.7（M_4 三个 seed 都是 10 分）。
-- **注意**：同时有另一方在操作同一目录：15:12 `final_helper.sh`（同 run id 跑 M_0 的 6 个 seed 2 作业），16:14 `referee/run_official`（Assets 软链到官方库，并在官方库里建了 `arx_x5_env1` 软链）和 `final_random_off.sh`（两个模型的 8 个 `_random` 任务在官方资产上重考；`final_m4_off` 第一次因软链 FileExistsError 没起来，19:29 由 `final_m4_off.sh` 重起，等 `final_m0_off` 让出 GPU）。按上面"终评资产口径"的决定，报告里 8 个 `_random` 任务的分数（裁判库材质）作废，等 `_off` 两轮跑完后用 `rsi_final.py score --run-id final_m4_off` / `final_m0_off` 重算这 8 行和总分；基础版 12 个任务的分数有效。
+- **结果（11-03，官方口径，RSI 到此结束）**：基础版 12 个任务用 `final_m4` / `final_m0`（M_0 seed 0 用起始评测，布料单环境重考），8 个 `_random` 任务用官方 Assets 上的 `final_m4_off` / `final_m0_off`（`referee/run_official`），`rsi_final.py score --random-from <run_official eval_result>:final_m4_off:final_m0_off`。总分 M_4 21.9、M_0 21.1，配对 +0.8 [-1.9, +3.5]，不显著（榜单 24.8）；显著提升只有 `stack_bowls_random` +36.2 [+18.8, +53.5]，显著下降只有 `pour_liquid_into_cup` -26.7 [-46.7, -10.0]。make_toast / make_toast_random 有 1 / 4 个配对回合因 PhysX 未计分。总报告 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/referee/final/final_report.md`（表 `final_official_table.md`、数据 `final_official.json`；本机副本 `output/rsi_final_20261102/`，git 忽略）。之前用裁判库材质算的 `_random` 行（`final.json`、`final_table.md`）作废。
+- 终评期间的运维：15:12 起辅助 runner 用同 run id 跑主 runner 队尾作业加速（`final_helper.sh`、`final_m4_off_helper.sh`）；两个 runner 同时建 `arx_x5_env1` 软链会 FileExistsError（`final_m4_off` 第一次因此没起来）；辅助 runner 在 5090-5 上有 2 个作业结果没拉回，由主 runner 重跑。runner 的 G2 会把“不稳定后又补考计分”的布局重复算，报假失败，以 `rsi_final.py` 的 unscored / refill 为准。
 
 ### RSI 第 4 轮（最后一轮）：审计、发布、M_4 训练链（2026-11-02，发布 subagent，分支 `chongzheng/rsi-release`）
 
