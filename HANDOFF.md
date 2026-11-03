@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-bench-level-derived`（worktree `../RoboDojo-bench-group`）：测试基准的「级别」改成按泛化各维度档位自动算出（[PR #152](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/152)，**11-03 网关已上线 `c65b9b7`**；「最近任务」第一节）。
+本会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用；**未合并、未部署**（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-bench-level-derived`（worktree `../RoboDojo-bench-group`）：测试基准的「级别」改成按泛化各维度档位自动算出（[PR #152](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/152)，**11-03 网关已上线 `c65b9b7`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-bench-jobs-brief`（主仓 `RoboDojo`）：测试基准列表「任务条目」最多显示 5 条，超出显示 `… 共 N`（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-bench-repeats`（worktree `../RoboDojo-model-slim`）：基准定义 `repeats`/`expert`、提交评测可检索下拉（[PR #150](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/150)，**11-03 已上线 `b32df4d`**；「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（[PR #148](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/148)，**11-03 已上线 `9e935a9`**，只部署了 `5090-2` 后端；「最近任务」第一节）。
@@ -82,6 +83,18 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 平台网页拆成独立仓库 BanzhiFlywheelWeb（2026-11-03 下午，`chongzheng/platform-web-split`）
+
+- **用户要求**：把 BanzhiFlywheel 的网页代码拆出一个 BanzhiFlywheelWeb；范围选「页面 + 网关 + 数据平台后端 + 资产库 + `core.py` 移到新仓，仿真后端留主仓，主仓用子模块」，GitHub `Zheng-Chong/BanzhiFlywheelWeb` 私有，保留历史。
+- **新仓**（`ff794dd`）：`git filter-repo` 从 `origin/main@bdfb1ab` 只取 13 个文件的历史（223 个提交），放在仓库根：`index.html`、`gateway.py`、`core.py`、`data_service.py`、`datasets.py`、`asset_store.py`、`asset_client.py`、`split.sh`、`state_backup.sh`（`dsw-1` 的 `run.sh` 从数据后端 release 里调它）、`SPLIT.md`、`ASSET_STORE.md`、`DATASET_INVENTORY.md`、`test_dataset_catalog.cjs`。加了 `README.md`、`AGENTS.md`（指回主仓规则）、`pyproject.toml`（ruff）、CI（ruff、`py_compile`、`bash -n`、`node test_dataset_catalog.cjs`）。`split.sh` 改成打包整个仓库（`git archive <sha>`，不再 `--strip-components=2`），release 目录结构和以前一样；`<sha>` 从此是新仓的提交。页面和 `ASSET_STORE.md` 里的 `asset_client.py` 路径改成 `BanzhiFlywheelWeb/asset_client.py`。
+- **主仓**：删掉这 13 个文件，加子模块 `BanzhiFlywheelWeb`（https 地址，`branch = main`）。`server.py` 把 `BanzhiFlywheelWeb/` 加进 `sys.path`（`import core`、`datasets`），单机时从那里提供 `index.html`。联调测试 `test_split.py`、`test_asset_store.py`、`test_server.py` 留在主仓。`ops.sh deploy` 读这个提交指向的 web 提交，`git archive` 到 release 的 `BanzhiFlywheelWeb/`，对象不在 `$R2S_GIT` 时报错并给出 push 命令；拆分前的提交没有子模块，照旧（回滚可用）。`sync-assets` 优先用 `BanzhiFlywheelWeb/asset_client.py`，旧 release 退回旧路径。`check.sh` 要求子模块已初始化，跑 `BanzhiFlywheelWeb/test_dataset_catalog.cjs`；`pyproject.toml` 的 ruff 排除子模块；CI 用新仓的只读 deploy key（仓库 secret `BANZHI_FLYWHEEL_WEB_DEPLOY_KEY`，新仓 deploy key「BanzhiFlywheel CI (read-only)」）拉子模块。README、CLAUDE、AGENTS、`ds_sync.sh` 的路径和部署说明已改。
+- **验证**：新仓本机 ruff、`py_compile`、`bash -n`、`node test_dataset_catalog.cjs` 通过；主仓 `bash scripts/check.sh origin/main`（uv 临时环境）201 passed、4 skipped；本机模拟 `ops.sh deploy` 的打包步骤（主仓提交和 web 提交推进同一个裸仓库后 `git archive`），release 里 `BanzhiFlywheelWeb/` 有完整文件。没有登录线上，没有部署。
+- **上线前要做**（都需用户确认）：
+  1. 合并顺序：主仓这个 PR 合并之前，别的会话在 `main` 上对这 13 个文件的改动要先搬进新仓、再把子模块指针更新到包含它们的提交。还开着的分支里改 `index.html` 等文件的，合并后都要改到新仓提 PR。
+  2. 第一次部署仿真后端：`r2s` 跑的是当前 release 的旧 `ops.sh`，它不会打包子模块，新 release 起不来会自动退回。第一次要用新的 `ops.sh`：先 `git -C BanzhiFlywheelWeb push 5090-2:/root/RoboDojo <web sha>:refs/web/<web sha>`，再 `ssh 5090-2 'git -C /root/RoboDojo show <sha>:src/real2sim_platform/ops.sh > /tmp/ops-split.sh && bash /tmp/ops-split.sh deploy <sha>'`；之后的 `r2s deploy` 照常。
+  3. 网关和数据后端：在新仓里 `bash split.sh gateway <web sha>`、`bash split.sh data <web sha>`（内容和现行版本相同，只是提交号换成新仓的）。
+- **风险**：主仓是私有的，新仓也是私有的，每个人 clone 后要 `git submodule update --init BanzhiFlywheelWeb`，需要有新仓的访问权限（协作者要另加）。主仓旧的 13 个文件的历史还在，新仓里同一段历史的提交号不同。
 
 ### 测试基准级别按泛化自动算（2026-11-03 下午，`chongzheng/platform-bench-level-derived`）
 

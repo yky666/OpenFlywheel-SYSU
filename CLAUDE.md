@@ -14,7 +14,7 @@ This fork adds the Unitree G1-D and a Real2Sim workflow; the rest of this file i
 
 | Stage | Code | Skill |
 | :-- | :-- | :-- |
-| Object twins | `scripts/objects/` (generators, `check_object.py`), platform `src/real2sim_platform/` | `scripts/objects/SKILL.md` |
+| Object twins | `scripts/objects/` (generators, `check_object.py`), platform `src/real2sim_platform/` (simulation backend) and submodule `BanzhiFlywheelWeb/` (page, gateway, accounts, data backend) | `scripts/objects/SKILL.md` |
 | Scene twins | `real2sim/scenes/<scene>/`, `scripts/scenes/` (ChArUco, overlay, acceptance) | `real2sim/scenes/SKILL.md` |
 | Data generation and release | `scripts/datagen/` (collect, run_batch, export, audit, replay, upload, plugins) | `scripts/datagen/SKILL.md` |
 | Sim evaluation of external checkpoints | `bash scripts/robodojo.sh eval --env-cfg <dataset env config> ...` | `scripts/datagen/SKILL.md` |
@@ -23,7 +23,7 @@ This fork adds the Unitree G1-D and a Real2Sim workflow; the rest of this file i
 - The data contract between this repo and training (formats, state and action semantics, physics profile, real-robot mapping) is `scripts/datagen/CONTRACT.md`; every dataset is listed in `scripts/datagen/registry.json`.
 - One agent session = one `git worktree` and short branch: several sessions share the main checkout, and a shared index has already put one session's files into another's commit.
 - The data-collection platform on `5090-2` runs from an immutable release (`/opt/r2s-platform/current`) and writes only its state dir (`/data/r2s-platform/state/`); never edit either by hand, and do not use `/root/RoboDojo` as the platform. Read registrations from the state dir, publish renders and results with `r2s publish SRC DEST`, deploy with `r2s deploy SHA` (`src/real2sim_platform/ops.sh`).
-- Run `bash scripts/check.sh` before committing (CI runs it too). GPU checks go to an isolated run dir on `5090-2` (`/data/robodojo-runs/`); the shared asset library is `5090-2:/data/robodojo-assets/Assets` and changes only with approval: through the long-term library on `dsw-1` (`src/real2sim_platform/ASSET_STORE.md`: submit with an API key, approval in the page, then `r2s sync-assets` on `5090-2`), once `HANDOFF.md` says that library is live.
+- Run `bash scripts/check.sh` before committing (CI runs it too). GPU checks go to an isolated run dir on `5090-2` (`/data/robodojo-runs/`); the shared asset library is `5090-2:/data/robodojo-assets/Assets` and changes only with approval: through the long-term library on `dsw-1` (`BanzhiFlywheelWeb/ASSET_STORE.md`: submit with an API key, approval in the page, then `r2s sync-assets` on `5090-2`), once `HANDOFF.md` says that library is live.
 
 ## Session Handoff (required)
 
@@ -44,7 +44,8 @@ task/RoboDojo/
 env/                         TaskEnv backbone and managers
 env_cfg/                     robot / scene / sim / camera YAML
 src/eval_client/             eval client (main.py, eval_env.py)
-src/real2sim_platform/       Real2Sim data-collection web platform (stdlib server + one page)
+src/real2sim_platform/       Real2Sim platform: simulation backend server.py, ops.sh (r2s)
+BanzhiFlywheelWeb/           platform page, gateway, accounts, data backend (private submodule)
 utils/                       paths, save/load, pipeline helpers
 scripts/                     robodojo.sh, install.sh, init_assets.sh, internal/
 docker/                      container eval (see docker/README.md)
@@ -59,6 +60,8 @@ eval_result/                 runtime eval output
 | Own in RoboDojo | Own in XPolicyLab |
 | :-- | :-- |
 | `env/`, `env_cfg/`, `task/RoboDojo/`, `src/eval_client/` | Policy code, checkpoints, `deploy.yml`, policy server |
+
+`BanzhiFlywheelWeb/` (`https://github.com/Zheng-Chong/BanzhiFlywheelWeb.git`, private) is ours but its own repository: change it there through a PR, then bump the gitlink here and run `bash scripts/check.sh` (the platform's integration tests live here).
 | `scripts/robodojo.sh`, `scripts/eval_policy.sh` | `XPolicyLab/policy/<POLICY>/eval.sh`, `setup_eval_*` scripts |
 | `utils/`, install/assets scripts | Policy-specific dependencies and training |
 

@@ -1,13 +1,13 @@
 #!/bin/sh
 # From a machine that reaches the scan host: sum the scans and write them into the platform inventory.
-# Behind the gateway (src/real2sim_platform/SPLIT.md) the inventory sits next to the scan and is replaced there in
+# Behind the gateway (BanzhiFlywheelWeb/SPLIT.md) the inventory sits next to the scan and is replaced there in
 # place (INVENTORY, read live by data_service.py); while there is no such file, the platform runs alone on 5090-2 and
 # the inventory is published there.
 set -e
 RUN=/data/robodojo-runs/dataset-scan-20261030
 SCAN=${SCAN_HOST:-dsw-1}  # any machine with the OSS mount; summaries are read from there
 INVENTORY=${INVENTORY:-/mnt/workspace/r2s-data/state/dataset_inventory.json}
-CHECK="$(dirname "$0")/../../src/real2sim_platform/test_dataset_catalog.cjs"
+CHECK="$(dirname "$0")/../../BanzhiFlywheelWeb/test_dataset_catalog.cjs"
 ssh -o BatchMode=yes $SCAN 'cd /root && { [ ! -f dsw1_queue.log ] || cp dsw1_queue.log /mnt/data/datasets/_stats/_logs/; } && python3 ds_report.py > /mnt/data/datasets/_stats/_logs/report.txt'
 if ssh -o BatchMode=yes $SCAN "test -f $INVENTORY"; then
     scp -q "$(dirname "$0")/ds_apply.py" $SCAN:/root/ds_apply.py

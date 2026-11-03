@@ -16,6 +16,13 @@ jobs:
       - run: git lfs pull --include="real2sim/robot/g1d_aurora_lite_ws/**"
       # The trajectory format test reads our HDF5 with the pinned XPolicyLab loader.
       - run: git submodule update --init --depth 1 XPolicyLab
+      # The platform's page, gateway and accounts (private repo, read through a deploy key).
+      - env:
+          WEB_DEPLOY_KEY: ${{ secrets.BANZHI_FLYWHEEL_WEB_DEPLOY_KEY }}
+        run: |
+          install -m 600 /dev/null "$HOME/web_key" && printf '%s\n' "$WEB_DEPLOY_KEY" > "$HOME/web_key"
+          git -c url."git@github.com:".insteadOf=https://github.com/ -c core.sshCommand="ssh -i $HOME/web_key -o IdentitiesOnly=yes" \
+            submodule update --init --depth 1 BanzhiFlywheelWeb
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"

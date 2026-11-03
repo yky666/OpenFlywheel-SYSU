@@ -150,7 +150,7 @@ PYTHONPATH=.:XPolicyLab python scripts/datagen/replay.py --raw output/datagen/<�
     --report output/datagen/<批次>/replay.json [--env-cfg g1d]                              # 开环回放一致性
 ```
 
-**Real2Sim 数采管理平台**（Web，只用 Python 标准库，本机无 Isaac 也能跑）：
+**Real2Sim 数采管理平台**（Web，只用 Python 标准库，本机无 Isaac 也能跑）。页面、网关、账号和数据平台后端在子模块 `BanzhiFlywheelWeb/`（私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，先 `git submodule update --init BanzhiFlywheelWeb`），仿真后端 `server.py` 在 `src/real2sim_platform/`：
 
 ```bash
 python3 src/real2sim_platform/server.py --add-user admin --name 管理员 --admin   # 只需一次：建第一个系统管理员（提示输入密码，至少 8 位）
@@ -197,7 +197,8 @@ env_cfg/camera/g1d_camera.yml           头部双目 + 双腕相机
 scripts/g1d/                            资产构建、脚本专家演示
   calib_toolkit/                        同事的 G1-D 相机 + 动作标定工具包 V2（真机/PC/服务器脚本，原样入库，未接入）
 scripts/objects/                        壶/杯生成、刚体/流体物理检验；SKILL.md：按平台登记给实物建模的流程
-src/real2sim_platform/                  Real2Sim 数采管理平台（场景重建、物体资产、任务采集、数据质检）
+src/real2sim_platform/                  Real2Sim 数采管理平台的仿真后端（场景重建、物体资产、任务采集、数据质检）、ops.sh（r2s）
+BanzhiFlywheelWeb/                      子模块：平台页面、网关、账号与 API key、数据平台后端、长期资产库（SPLIT.md、ASSET_STORE.md）
 task/RoboDojo/{config,tasks}/g1d_*      G1-D 任务
 scripts/datagen/                        仿真数据生成与发布；CONTRACT.md 数据契约，SKILL.md 流程，registry.json 数据集登记
 scripts/scenes/                         场景工具：ChArUco 标定板、相机叠图检查、场景验收汇总；流程见 real2sim/scenes/SKILL.md
@@ -251,7 +252,7 @@ HANDOFF.md                              跨会话交接记录（当前状态、�
 
 ### 改服务器共享资产库
 
-共享资产库会影响所有人的评测结果。它的正本是 `dsw-1` 上的长期资产库，`5090-2` 上的从那里同步（[`ASSET_STORE.md`](src/real2sim_platform/ASSET_STORE.md)）：
+共享资产库会影响所有人的评测结果。它的正本是 `dsw-1` 上的长期资产库，`5090-2` 上的从那里同步（[`ASSET_STORE.md`](BanzhiFlywheelWeb/ASSET_STORE.md)）：
 
 1. 在隔离目录里验证：建一个 `Assets/` 覆盖目录，要改的部分用自己的副本，其余软链接到共享资产库，在这里生成资产、跑评测。
 2. 用自己账号的读写 API key 提交验证过的产物：`asset_client.py submit --root <含 Assets/ 的隔离目录> Assets/... --note "..."`。

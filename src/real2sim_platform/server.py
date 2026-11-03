@@ -24,9 +24,9 @@ platform admin, member or guest (read-only), on the datasets admin or viewer. Th
 server with --add-user NAME --admin. Each account can make API keys in the page for scripts (core.py: read or write,
 never delete, and changes only to its own records). The datasets product is datasets.py.
 
-Alone, this server is the whole platform. With --gateway-secret it is the simulation backend behind gateway.py (see
-SPLIT.md): the gateway serves the page and holds the accounts and keys, and this server only answers requests whose
-identity the gateway signed. GET /api/sim/status reports this machine's GPUs and the runs on them.
+Alone, this server is the whole platform. With --gateway-secret it is the simulation backend behind gateway.py
+(BanzhiFlywheelWeb/SPLIT.md): the gateway serves the page and holds the accounts and keys, and this server only answers
+requests whose identity the gateway signed. GET /api/sim/status reports this machine's GPUs and the runs on them.
 
 Usage:
     python3 src/real2sim_platform/server.py --add-user alice --name 张三 --admin   # asks for the password
@@ -56,7 +56,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path[:0] = [str(HERE)] + [str(ROOT / "scripts" / s) for s in ("internal", "g1d", "scenes", "datagen")]
+WEB = ROOT / "BanzhiFlywheelWeb"  # submodule: the page, core (accounts, signatures) and datasets
+sys.path[:0] = [str(HERE), str(WEB)] + [str(ROOT / "scripts" / s) for s in ("internal", "g1d", "scenes", "datagen")]
 sys.path.append(str(ROOT))
 import appearance  # a scene's surface materials and desk height -> layouts
 import benchmarks
@@ -1315,7 +1316,7 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         if self.routed():
             return
         if url.path == "/":
-            self.send_file(HERE / "index.html", cache="no-cache")  # revalidated every load, so a deploy shows at once
+            self.send_file(WEB / "index.html", cache="no-cache")  # revalidated every load, so a deploy shows at once
         elif url.path == "/api/_health":
             self.send_json({"ok": True, "service": "sim"})
         elif url.path == "/api/sim/status":

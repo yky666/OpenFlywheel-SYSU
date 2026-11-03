@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import threading
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2] / "BanzhiFlywheelWeb")]
 import core
 import data_service
 import gateway

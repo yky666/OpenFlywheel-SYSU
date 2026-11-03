@@ -9,7 +9,7 @@
 #   $R2S_DATA/platform.env     R2S_PORT, R2S_ASSETS (the shared library, read live), R2S_EVAL_ARGS (--eval-root ...),
 #                              optional R2S_GATEWAY_SECRET (a file): behind gateway.py, which then holds the accounts
 #   $R2S_DATA/tunnel.env       optional, not in git: R2S_TUNNEL_KEY, R2S_TUNNEL_LISTEN (addr:port), R2S_TUNNEL_HOST
-#                              (behind the gateway: 127.0.0.1:18765 on the gateway host, see split.sh)
+#                              (behind the gateway: 127.0.0.1:18765 on the gateway host, see BanzhiFlywheelWeb/split.sh)
 # A release's real2sim/, output/, eval_result/ and .cache/ are links into state/, so the scripts the platform imports (build_asset,
 # appearance, rsi_profile) read and write there as well. The service may write nothing but state/ (systemd
 # ProtectSystem=strict); the asset library, eval results and the release are read-only to it.
@@ -20,8 +20,10 @@
 #   ops.sh init [WORKSPACE]       once, old platform stopped: copy real2sim/, output/, the database out of WORKSPACE
 #   ops.sh install                write and enable the systemd units (and the tunnel's if tunnel.env exists; with
 #                                 R2S_ASSET_URL, a timer running `sync-assets --if-new` every 10 min)
-#   ops.sh deploy SHA             release SHA from $R2S_GIT; real2sim/ files git changed since the running release go
-#                                 into state (backed up); switch, restart; switches back if it does not come up
+#   ops.sh deploy SHA             release SHA from $R2S_GIT, with the BanzhiFlywheelWeb commit it pins (push that
+#                                 commit into $R2S_GIT too, e.g. as refs/web/<its sha>); real2sim/ files git changed since
+#                                 the running release go into state (backed up); switch, restart; switches back if it
+#                                 does not come up
 #   ops.sh rollback               back to the previous release (code only; state/ stays as it is)
 #   ops.sh publish SRC DEST       an agent's output (preview/, check.json, result.json, an eval_result/ tree, ...) into
 #                                 state/DEST, DEST under real2sim/ or output/, or eval_result[/...]; replaced files go
@@ -29,7 +31,7 @@
 #   ops.sh export WORKTREE [PATH] registrations and reference photos under PATH (default real2sim) into WORKTREE
 #   ops.sh scan                   rescan, as 同步项目数据 in the page
 #   ops.sh sync-assets [--verify|--dry-run|--prune|--if-new]
-#                                 bring the shared library to the long-term library's newest release (ASSET_STORE.md),
+#                                 bring the shared library to the long-term library's newest release (BanzhiFlywheelWeb/ASSET_STORE.md),
 #                                 then rescan; needs R2S_ASSET_URL (the gateway) in platform.env and a read key in
 #                                 $R2S_DATA/asset-sync.key. --if-new: at the newest release, only put back deleted files
 #   ops.sh status
@@ -45,7 +47,7 @@ export PYTHONDONTWRITEBYTECODE=1  # releases are immutable; their bytecode is co
 
 die() { echo "ops.sh: $*" >&2; exit 1; }
 port() { sed -n 's/^R2S_PORT=//p' "$R2S_DATA/platform.env"; }  # a systemd EnvironmentFile, not shell
-secret() { sed -n 's/^R2S_GATEWAY_SECRET=//p' "$R2S_DATA/platform.env"; }  # set: behind gateway.py (SPLIT.md)
+secret() { sed -n 's/^R2S_GATEWAY_SECRET=//p' "$R2S_DATA/platform.env"; }  # set: behind gateway.py (BanzhiFlywheelWeb/SPLIT.md)
 excludes() { for f in "${OWNED[@]}"; do printf -- '--exclude=%s\n' "$f"; done; }
 
 init() {
@@ -168,19 +170,23 @@ merge_repo_data() {  # real2sim/ files changed in git from release $1 to $2 into
 }
 
 deploy() {
-  local sha rel tmp prev
+  local sha rel tmp prev web
   sha=$(git -C "$R2S_GIT" rev-parse --verify "${1:?usage: ops.sh deploy SHA}^{commit}")
   rel=$R2S_HOME/releases/$sha
+  web=$(git -C "$R2S_GIT" ls-tree "$sha" BanzhiFlywheelWeb | awk '$2 == "commit" {print $3}')  # none before the split
+  [ -z "$web" ] || git -C "$R2S_GIT" cat-file -e "$web^{commit}" 2>/dev/null ||
+    die "BanzhiFlywheelWeb $web is not in $R2S_GIT: git -C BanzhiFlywheelWeb push 5090-2:$R2S_GIT $web:refs/web/$web"
   if [ ! -d "$rel" ]; then
     tmp=$R2S_HOME/releases/.tmp-$sha
     rm -rf "$tmp" && mkdir -p "$tmp"
     git -C "$R2S_GIT" archive "$sha" | tar -x -C "$tmp" --anchored --exclude=real2sim --exclude=output --exclude=.cache \
       --exclude=eval_result
+    [ -z "$web" ] || git -C "$R2S_GIT" archive "$web" | tar -x -C "$tmp/BanzhiFlywheelWeb"
     ln -s "$STATE/real2sim" "$tmp/real2sim"
     ln -s "$STATE/output" "$tmp/output"
     ln -s "$STATE/eval_result" "$tmp/eval_result"
     ln -s "$STATE/cache" "$tmp/.cache"
-    python3 -m compileall -q "$tmp/src" "$tmp/scripts" "$tmp/env" >/dev/null 2>&1 || true
+    python3 -m compileall -q "$tmp/src" "$tmp/BanzhiFlywheelWeb" "$tmp/scripts" "$tmp/env" >/dev/null 2>&1 || true
     mv "$tmp" "$rel"
   fi
   find "$rel" ! -type l -exec chattr +i {} +  # links cannot carry the flag; the directories holding them do
@@ -257,7 +263,9 @@ sync_assets() {
   [ -s "$R2S_DATA/asset-sync.key" ] || die "put a read API key in $R2S_DATA/asset-sync.key (600)"
   local marker=$assets/.r2s_release.json before
   before=$(stat -c %y "$marker" 2>/dev/null || true)
-  python3 "$R2S_HOME/current/src/real2sim_platform/asset_client.py" sync --root "$(dirname "$assets")" --url "$url" \
+  local client=$R2S_HOME/current/BanzhiFlywheelWeb/asset_client.py
+  [ -f "$client" ] || client=$R2S_HOME/current/src/real2sim_platform/asset_client.py  # a release from before the split
+  python3 "$client" sync --root "$(dirname "$assets")" --url "$url" \
     --key-file "$R2S_DATA/asset-sync.key" "$@"
   [ "$(stat -c %y "$marker" 2>/dev/null || true)" = "$before" ] || scan  # rescan only after a sync that finished
 }

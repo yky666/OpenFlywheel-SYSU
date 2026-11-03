@@ -15,7 +15,7 @@ import tarfile
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2] / "BanzhiFlywheelWeb")]
 import asset_client
 import asset_store
 import core
