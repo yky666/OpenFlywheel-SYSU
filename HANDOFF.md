@@ -102,7 +102,7 @@
 - **用户要求**：测试基准列表里任务条目太多时行太高，最多显示 5 条，超过则显示 `… 共 N`。
 - **改动**：`index.html` 增加 `benchJobsBrief()`，`viewBenchmarks()` 表格「任务条目」列改用该函数（详情抽屉仍显示完整表）。
 - **验证**：未跑自动化（纯前端展示）。
-- **上线**：合并后只部署网关（`split.sh gateway`）。
+- **上线**：[PR #151](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/151) 合并 `304bd5a`，**11-03 15:0x** `split.sh gateway 304bd5a`（仅网关，后端无改动）。
 
 ### 发版抽屉：版本号、DSW 权重路径、训练数据选数据集（2026-11-03，`chongzheng/platform-model-version-form` / `-version-edit`）
 
