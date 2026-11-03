@@ -14,7 +14,7 @@ The gateway address and the key come from R2S_URL and R2S_API_KEY (or --url, --k
 Usage:
     python3 asset_client.py submit --root /path/to/run/assets_root Assets/Object/Real2Sim/Rigid/cup/00003 \
         --note "plastic cup, measured 2026-11-02"
-    python3 asset_client.py sync --root /data/robodojo-assets [--verify] [--dry-run] [--prune]  # r2s sync-assets
+    python3 asset_client.py sync --root /data/robodojo-assets [--verify|--dry-run|--prune|--if-new]  # r2s sync-assets
     python3 asset_client.py status --root /data/robodojo-assets
 """
 
@@ -142,7 +142,7 @@ def walk(root):
             dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
 
 
-def sync(api, root, verify=False, dry_run=False, prune=False):
+def sync(api, root, verify=False, dry_run=False, prune=False, if_new=False):
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     lock = open(root / ".r2s_sync.lock", "w")
@@ -151,6 +151,9 @@ def sync(api, root, verify=False, dry_run=False, prune=False):
     except BlockingIOError:
         sys.exit("another sync is running on this mirror")
     status = api.request("GET", "/api/assets/status")
+    if if_new and (load_json(root / MARKER) or {}).get("release") == status["release"]:
+        print(f"mirror already at release {status['release']}")
+        return 0
     manifest = api.request("GET", f"/api/assets/release?n={status['release']}")
     files, links = manifest["files"], manifest["links"]
     cache = load_json(root / HASHES) or {}
@@ -270,6 +273,7 @@ def main():
     parser.add_argument("--verify", action="store_true", help="sync: rehash every file, not only changed ones")
     parser.add_argument("--dry-run", action="store_true", help="sync: only report what would change")
     parser.add_argument("--prune", action="store_true", help="sync: also set aside files the release does not have")
+    parser.add_argument("--if-new", action="store_true", help="sync: nothing unless the library has a newer release")
     parser.add_argument("--url", default=os.environ.get("R2S_URL"), help="the gateway, default $R2S_URL")
     parser.add_argument("--key-file", type=Path, help="file with the API key, default $R2S_API_KEY")
     args = parser.parse_args()
@@ -282,7 +286,7 @@ def main():
             parser.error("submit needs paths and --note")
         submit(api, args.root, args.paths, args.note.strip())
     elif args.command == "sync":
-        sys.exit(sync(api, args.root, args.verify, args.dry_run, args.prune))
+        sys.exit(sync(api, args.root, args.verify, args.dry_run, args.prune, args.if_new))
     else:
         status = api.request("GET", "/api/assets/status")
         have = load_json(args.root / MARKER) or {}

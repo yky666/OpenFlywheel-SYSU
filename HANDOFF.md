@@ -1,7 +1,8 @@
 # Project Handoff
 
-更新时间：2026-11-02
-本会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
+更新时间：2026-11-03
+本会话分支：`chongzheng/platform-asset-gate`（worktree `../RoboDojo-asset-gate`）：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
 同日另一会话分支：`chongzheng/platform-asset-store-dsw`（[PR #121](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/121)，已合并 `120853b`）、`chongzheng/platform-asset-store-import`（PR #122）、`chongzheng/platform-asset-store-live`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**11-03 00:25 已全部上线**：资产库 v1 = `5090-2` 共享库原样导入，`5090-2` 同步到 v1，平台 0 个物体被标「未入库」。
 同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第二节）。
@@ -66,7 +67,7 @@
   - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
 - **服务器**：只用 `5090-2`（8×5090）。
-  - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。11-03 起正本是 `dsw-1` 的长期资产库（`ASSET_STORE.md`）：新资产用读写 key `asset_client.py submit`，「资产 · 资产入库」审核通过后 `ssh 5090-2 r2s sync-assets`；平台只显示同步过来的已入库资产。目录仍可写，但直接改动不进平台、下次同步会被换回（原件留在 `.r2s_trash/`）。旧的备份在 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
+  - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。11-03 起正本是 `dsw-1` 的长期资产库（`ASSET_STORE.md`）：新资产用读写 key `asset_client.py submit`，「资产 · 资产入库」审核通过后 `ssh 5090-2 r2s sync-assets`（定时器 10 分钟内也会同步）；平台只显示同步过来的已入库资产。目录仍可写，但直接改动不进平台、下次同步会被换回（原件留在 `.r2s_trash/`）。旧的备份在 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
   - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
@@ -118,6 +119,14 @@
   - 线上基准的泛化已补写（见上一节）。
   - 提交人的电脑要有 `5090-2` 和 `dsw-share1` 的 SSH 配置（Prompt 里只写名字，地址、端口、密钥向管理员要）；`dsw-share1` 不在 `AGENTS.md` 的服务器清单里。
 
+### 平台各处只显示已入库资产、5090-2 定时同步（2026-11-03 上午，`chongzheng/platform-asset-gate`）
+
+- **用户问**：为什么网页还读 `5090-2`，不是只有备份进 DSW 的资产才显示吗？答：`5090-2` 的共享库是资产库的同步副本（仿真本来就要本地文件），网页按 `.r2s_release.json` 过滤；但核对上线代码发现过滤不全。用户选「在 5090-2 补齐过滤 + 定时同步」（另一方案是物体 / 布局目录直接由 `dsw-1` 提供，没选）。
+- **改动**：`server.py` 的 `published()` 一律比对内容（哈希按路径 + 修改时间 + 大小缓存在进程里），目录（房间、材质）看资产库里有没有它下面的文件；`shown(assets)` 给各处用：布局计数（以前只看在不在清单、不比内容）、物体的 `description.json` 和库内渲染图（逐个）、`/api/clutter`、`/api/rsi-options` 和保存随机方案时的可选项（`rsi_profile.options` 加可选 `keep`，数据生成脚本不传、行为不变）、`/file` 下资产库里的文件（没入库 404）。物体编号占用照旧算本地的。`asset_client.py sync --if-new`：镜像已是最新版本时什么都不做；`ops.sh sync-assets` 改成同步写了新 `.r2s_release.json` 才重新扫描；`ops.sh install` 在有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.{service,timer}`（开机 5 分钟后、之后每 10 分钟 `sync-assets --if-new`，日志 `state/asset-sync.log`）。`ASSET_STORE.md` 同步。
+- **决定**：定时任务只拉新版本，不在同一版本内反复「修复」，免得每 10 分钟把有人正在 `5090-2` 上改的文件换掉；出新版本时和手动同步一样，被改过的已入库文件进 `.r2s_trash/`。
+- **验证**：本机 uv 临时环境 `pytest test_asset_store.py test_server.py test_split.py scripts/datagen` 92 passed、1 skipped（新测试：干扰物、随机化可选项、目录、改过的布局、`/file` 404、`--if-new` 不动本地改动、出新版本时同步）；ruff 0.11.7 check / format、`bash -n ops.sh`、`git diff --check`。首次扫描要算的哈希在 `5090-2` 上约 760 MB（布局 18669 个 205 MB、物体图 1025 张 552 MB）。
+- **下一步**：合并后 `r2s deploy <sha>`、`r2s install`（装定时器；会重写主服务和隧道的 unit，内容不变）、`systemctl list-timers r2s-platform-assets.timer` 和一次 `r2s sync-assets --if-new` 核对；页面上物体在库数应仍是 2144、未入库 0。
+
 ### 长期资产库（dsw-1）、提交审核、5090-2 同步、操作记录（2026-11-02 晚，`chongzheng/platform-asset-store-dsw`）
 
 - **用户要求**：`5090-2` 是开发仿真机器、经常变动，容易弄坏物体资产；长期存储放 DSW 的 NAS / OSS，新物体必须提交到那边的资产库才在网页上显示，提交要用 API key。另外记录每一次网页操作和 key 操作。用户选定：NAS 放正本、每次入库备份 OSS；范围是整个 `Assets/`（加 `sources/`，绝对软链接指向它）；提交后待审核，仿真平台管理员在网页通过才入库；`5090-2` 起初选只读镜像，看完方案后改成不做只读挂载、保持可写，用一个同步命令；记录全部网页修改和每个 key 请求（含只读），系统管理员可查、可导出 CSV。
@@ -132,7 +141,7 @@
 - **上线**（用户 11-02 21:13 同意）：PR #121 合并 `120853b`；`split.sh gateway 120853b`（上一个 `72ca8d2`，`state/audit.sqlite3` 已建）；`split.sh data 120853b`，然后停掉 `dsw-1` 旧的 `run.sh` 和它的两个子进程（`install-data` 只杀外层循环，子进程会占着端口）再 `split.sh install-data`，服务带上 `--assets-root /mnt/workspace/r2s-assets --assets-archive /mnt/data/r2s-assets`，两条隧道 up；`r2s deploy 120853b`（上一个 `9433a42`）。
 - **导入前预检**（在 `5090-2` 上用 `asset_store.py` 的规则遍历，不传数据）：102576 个文件、5347 个软链接、112 GiB，路径和链接都合规；3 个 JSON 错误都在 `sources/agibot/`（`geniesim-lfs.json`、一件碗的 `.vscode/{launch,extensions}.json`），是第三方包原样文件。改成 `sources/` 下的坏 JSON 只给警告、`Assets/` 下仍拒收；另修了 `Geometry/photo/map.json` 这类文件被当成物体目录的误报（`chongzheng/platform-asset-store-import`）。`dsw-1` 直连 `5090-2`（`root@116.63.180.90:34142`，`dsw-1` 自己的密钥）实测单连接约 40 MB/s（有时会掉到几十 KB/s）。
 - **导入和同步**：PR #122 合并 `c3b433e`、`split.sh data c3b433e`。`dsw-1` 上 `/root/r2s-data/import.sh`（直连 `5090-2` 打包，`nice` + `ionice`）11-02 21:22–23:46 导入，资产库 v1：102576 个文件、5347 个软链接、120.3 GB，和预检一致，50 条警告（官方 `simready_*` 没有 USD 等），日志 `state/asset-import.log`。平均约 0.9 GiB/分钟，中间有几段停在原地十几分钟又恢复。建了一把只读 key「5090-2 资产同步」（管理员账号，365 天，经网关建、有操作记录）放 `5090-2:/data/r2s-platform/asset-sync.key`（600），`platform.env` 加 `R2S_ASSET_URL`（备份 `platform.env.bak-assets-*`）。`r2s sync-assets --dry-run`（2 分 40 秒，全量重算哈希）0 个要下载、0 个链接要改、0 个多余文件，然后正式同步：写 `Assets/.r2s_release.json`（18.5 MB）和 `.r2s_hashes.json`，重新扫描。核对：网关 `/api/info` 的 `asset_release` 是 v1，物体 2372 件中在库 2144、未入库 0。OSS 备份 `asset_store.py --archive /mnt/data/r2s-assets` 11-02 23:5x 起在 `dsw-1` 后台跑（日志 `state/asset-archive.log`，结束才打印），页面「OSS 备份」完成前显示「还没有」。
-- **下一步**：OSS 备份跑完后在页面确认显示 v1；只读 key 2027-11-03 过期，到期前换；没有定时同步，审核通过后要有人跑 `r2s sync-assets`；`split.sh install-data` 只杀 `run.sh` 外层循环，重跑前要先停掉旧的 `data_service.py` 和隧道子进程（这次是手动停的，脚本没改）。
+- **下一步**：OSS 备份跑完后在页面确认显示 v1；只读 key 2027-11-03 过期，到期前换；定时同步见上一节；`split.sh install-data` 只杀 `run.sh` 外层循环，重跑前要先停掉旧的 `data_service.py` 和隧道子进程（这次是手动停的，脚本没改）。
 - **风险**：`5090-2` 共享库仍可写，直接改动不会显示在平台上（`metadata.json` 哈希对不上即「未入库」），但运行时照样读到，评测可能用到被改过的资产，直到下次同步换回；大批量提交经阿里云出口很慢，只适合单个物体。
 
 ### 测试基准列表每个基准一行（2026-11-02 晚，`chongzheng/platform-bench-group`）

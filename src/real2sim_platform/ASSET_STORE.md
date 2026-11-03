@@ -15,7 +15,7 @@
 - **提交**只能用 API key（读写），访客账号不行；网页上不能上传。提交只增加或替换文件和链接；删除在 `dsw-1` 上用命令行 `--remove`，同样是一个新版本。
 - **审核**在网页「资产 · 资产入库」：列出改动、新增大小、渲染图和检查结果（父路径冲突、目录被文件替换、链接越界、坏 JSON 是错误，直接拒收；物体目录缺 `metadata.json` 或 USD 是警告）。仿真平台管理员（网页登录，不能用 key）通过就发布为下一个版本，驳回要写理由。通过时会重新检查一遍，因为期间可能有别的提交先入库。
 - **同步**（`asset_client.py sync`，`5090-2` 上是 `r2s sync-assets`）：按大小和修改时间找出缺的和变了的文件（`--verify` 全部重算哈希），下载并校验 SHA-256，软链接按清单重设。被替换掉的本地文件挪到 `.r2s_trash/<时间>/`，不删、不直接覆盖；资产库里没有的文件默认不动，`--prune` 才挪走。全部成功后写 `Assets/.r2s_release.json`（版本号和全部文件的哈希）。
-- **平台只显示已入库的**：仿真后端读 `Assets/.r2s_release.json`，不在里面、或者 `metadata.json` 的哈希对不上（被本地改过）的物体显示为「未入库」，布局不计数。`5090-2` 的目录照旧可写，直接改动不会出现在平台上，下次同步会被换回已审核的版本（改动留在 `.r2s_trash/`）。没有这个文件的机器（本机开发、隔离目录）照旧显示磁盘上的全部资产。
+- **平台只显示已入库的**：仿真后端读 `Assets/.r2s_release.json`，不在里面、或者哈希对不上（被本地改过）的文件一律当作没有：物体显示为「未入库」（`metadata.json`、`description.json`、库内渲染图逐个核对），布局不计数，干扰物类别和随机化可选项（房间、材质、HDR、干扰物、实例）不列出，`/file` 返回 404。目录（房间、材质）只看资产库里有没有它的文件，不核对目录里每个文件。物体编号占用照旧算上本地的，免得新物体撞号。`5090-2` 的目录照旧可写，直接改动不会出现在平台上，下次同步会被换回已审核的版本（改动留在 `.r2s_trash/`）。没有这个文件的机器（本机开发、隔离目录）照旧显示磁盘上的全部资产。
 
 ## 提交和同步
 
@@ -25,7 +25,7 @@ python3 src/real2sim_platform/asset_client.py submit --root <含 Assets/ 的目�
     Assets/Object/Real2Sim/Rigid/<类别>/<编号> --note "是什么、怎么检查过的"
 python3 src/real2sim_platform/asset_client.py status --root <含 Assets/ 的目录>   # 资产库和这份副本各在哪个版本
 
-ssh 5090-2 r2s sync-assets [--dry-run] [--verify] [--prune]                       # 审核通过后
+ssh 5090-2 r2s sync-assets [--dry-run] [--verify] [--prune]                       # 审核通过后（定时器 10 分钟内也会跑）
 ```
 
 一次可以交多个路径（物体、布局、整个类别）。`.r2s` 开头的文件不打包。单次最大 8 GB；更大的分几次交，或者在 `dsw-1` 上用 `--import-tar`。`r2s sync-assets` 用 `platform.env` 的 `R2S_ASSET_URL`（网关地址）和 `/data/r2s-platform/asset-sync.key`（只读 key，600），同步完重新扫描，页面马上更新。同步加了文件锁，不会两个同时跑。
@@ -44,6 +44,6 @@ ssh 5090-2 r2s sync-assets [--dry-run] [--verify] [--prune]                     
 ## 约束
 
 - 运行目录和隔离目录照旧从 `/data/robodojo-assets/Assets` 软链接或拷贝；要改的部分放自己的覆盖目录，验证后提交，不要直接改共享库。
-- 同步只在有人运行 `r2s sync-assets` 时发生，审核通过后要记得跑（或者以后加定时任务）。
+- 定时同步：`r2s install` 在 `platform.env` 有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.timer`，每 10 分钟跑一次 `r2s sync-assets --if-new`（日志 `state/asset-sync.log`）：只有资产库出了新版本才同步，所以版本不变时 5090-2 上的本地改动不会被定时换掉；出了新版本时，和手动同步一样，被改过的已入库文件挪进 `.r2s_trash/`。同步完成才重新扫描。
 - OSS 挂载最多 8 个并发读写，所以备份是一个文件一个文件拷的，大的初始导入之后第一次备份要几个小时，期间不影响审核。
 - 提交经阿里云网关转发，阿里云出口带宽小：单个物体（几 MB 到几十 MB）没问题，整批导入走第 2 步的直连。
