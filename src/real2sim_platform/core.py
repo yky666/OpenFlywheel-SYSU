@@ -28,6 +28,8 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 USERNAME = re.compile(r"[\w.-]{1,32}")
+PINYIN = re.compile(r"^[a-z]{2,32}$")  # self-registration: lowercase full pinyin as the login name
+CHINESE_NAME = re.compile(r"^[\u4e00-\u9fff·]{2,32}$")
 PBKDF2_ROUNDS = 200_000
 COOKIE, SESSION_DAYS = "r2s_session", 14
 LOCK_AFTER, LOCK_SECONDS, FAIL_DELAY = 5, 300, 0.5  # failed logins per username before a lockout
@@ -127,6 +129,8 @@ class Store:
         for col in ("guest", "sim_admin", "ds_admin"):
             if col not in cols:
                 self.db.execute(f"ALTER TABLE users ADD COLUMN {col} INTEGER NOT NULL DEFAULT 0")
+        if "approved" not in cols:
+            self.db.execute("ALTER TABLE users ADD COLUMN approved INTEGER NOT NULL DEFAULT 1")
         self.db.execute("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, username TEXT, expires REAL)")
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, username TEXT, name TEXT, scope TEXT, "
@@ -137,12 +141,12 @@ class Store:
         self.db.commit()
         self.lock = threading.Lock()
 
-    USER_COLS = "username, name, admin, guest, sim_admin, ds_admin"
+    USER_COLS = "username, name, admin, guest, sim_admin, ds_admin, approved"
 
     @staticmethod
     def _user(row):
         """Effective rights of a users row: a system admin is admin everywhere and never a guest."""
-        username, name, admin, guest, sim_admin, ds_admin = row
+        username, name, admin, guest, sim_admin, ds_admin, approved = row
         admin = bool(admin)
         return {
             "username": username,
@@ -151,29 +155,50 @@ class Store:
             "guest": not admin and bool(guest),
             "sim_admin": admin or bool(sim_admin),
             "ds_admin": admin or bool(ds_admin),
+            "approved": bool(approved),
         }
 
-    def add_user(self, username, password, name=None, admin=False, guest=False, sim_admin=False, ds_admin=False):
+    def add_user(
+        self,
+        username,
+        password,
+        name=None,
+        admin=False,
+        guest=False,
+        sim_admin=False,
+        ds_admin=False,
+        approved=True,
+    ):
         """Create the account; False if the username is taken."""
         with self.lock, self.db:
-            flags = (int(admin), int(guest and not (admin or sim_admin)), int(sim_admin), int(ds_admin))
+            flags = (int(admin), int(guest and not (admin or sim_admin)), int(sim_admin), int(ds_admin), int(approved))
             row = (username, name or username, hash_password(password), *flags)
             sql = (
-                "INSERT OR IGNORE INTO users (username, name, pw, admin, guest, sim_admin, ds_admin) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)"
+                "INSERT OR IGNORE INTO users (username, name, pw, admin, guest, sim_admin, ds_admin, approved) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
             )
             return self.db.execute(sql, row).rowcount == 1
 
-    def edit_user(self, username, name=None, password=None, admin=None, guest=None, sim_admin=None, ds_admin=None):
+    def edit_user(
+        self,
+        username,
+        name=None,
+        password=None,
+        admin=None,
+        guest=None,
+        sim_admin=None,
+        ds_admin=None,
+        approved=None,
+    ):
         """Change the given fields; a new password ends the account's sessions. False if there is no such account."""
         if admin or sim_admin:
             guest = False
-        flags = [None if v is None else int(v) for v in (admin, guest, sim_admin, ds_admin)]
+        flags = [None if v is None else int(v) for v in (admin, guest, sim_admin, ds_admin, approved)]
         with self.lock, self.db:
             found = self.db.execute(
                 "UPDATE users SET name = COALESCE(?, name), pw = COALESCE(?, pw), admin = COALESCE(?, admin), "
-                "guest = COALESCE(?, guest), sim_admin = COALESCE(?, sim_admin), ds_admin = COALESCE(?, ds_admin) "
-                "WHERE username = ?",
+                "guest = COALESCE(?, guest), sim_admin = COALESCE(?, sim_admin), ds_admin = COALESCE(?, ds_admin), "
+                "approved = COALESCE(?, approved) WHERE username = ?",
                 (name, hash_password(password) if password else None, *flags, username),
             ).rowcount
             if password:
@@ -206,13 +231,16 @@ class Store:
             self.db.executemany("INSERT OR REPLACE INTO members VALUES (?, ?)", rows)
 
     def check(self, username, password):
-        """The account's rights (see _user) if the password is right, else None."""
+        """Rights if the password is right and approved; {pending: True} if awaiting review; else None."""
         with self.lock:
             row = self.db.execute(f"SELECT {self.USER_COLS}, pw FROM users WHERE username = ?", (username,)).fetchone()
         right = verify_password(password, row[-1] if row else DUMMY_HASH)
         if not (row and right):
             return None
-        return self._user(row[:-1])
+        user_row = row[:-1]
+        if not user_row[-1]:
+            return {"pending": True}
+        return self._user(user_row)
 
     def open_session(self, username):
         token, now = secrets.token_urlsafe(32), time.time()
@@ -231,7 +259,7 @@ class Store:
         with self.lock:
             row = self.db.execute(
                 f"SELECT {self._user_cols()} FROM sessions s JOIN users u USING (username) "
-                "WHERE s.token = ? AND s.expires > ?",
+                "WHERE s.token = ? AND s.expires > ? AND u.approved = 1",
                 (token_key(token), time.time()),
             ).fetchone()
         return {**self._user(row), "via": "session"} if row else None
@@ -521,6 +549,8 @@ class AccountRoutes(Replies):
         path, method = urlparse(self.path).path, self.command
         if (method, path) == ("POST", "/api/login"):
             self.login()
+        elif (method, path) == ("POST", "/api/register"):
+            self.register()
         elif (method, path) == ("POST", "/api/logout"):
             self.store.end_session(self.cookie())
             self.send_json({"ok": True}, cookie=f"{COOKIE}=; Max-Age=0")
@@ -552,9 +582,30 @@ class AccountRoutes(Replies):
             self.failures[username] = [*recent, now]
             time.sleep(FAIL_DELAY)
             return self.send_json({"error": "用户名或密码错误"}, 401)
+        if user.get("pending"):
+            return self.send_json({"error": "账号正在等待管理员审核，通过后再登录"}, 403)
         self.failures.pop(username, None)
         token = self.store.open_session(username)
         self.send_json(user, cookie=f"{COOKIE}={token}; Max-Age={SESSION_DAYS * 86400}")
+
+    def register(self):
+        data = self.body() or {}
+
+        def fail(message, status=400):
+            self.send_json({"error": message}, status)
+
+        username = str(data.get("username", "")).strip().lower()
+        name = str(data.get("name", "")).strip()
+        password = str(data.get("password", ""))
+        if not PINYIN.fullmatch(username):
+            return fail("用户名为姓名的小写全拼，2–32 位英文字母")
+        if not CHINESE_NAME.fullmatch(name):
+            return fail("请输入 2–32 个汉字的中文全名")
+        if len(password) < 8:
+            return fail("密码至少 8 位")
+        if not self.store.add_user(username, password, name, approved=False):
+            return fail(f"用户名 {username} 已被注册", 409)
+        self.send_json({"ok": True, "message": "注册已提交，请等待管理员审核后再登录"})
 
     def password(self):
         data = self.body() or {}
@@ -588,6 +639,7 @@ class AccountRoutes(Replies):
         name = str(data.get("name") or "").strip()[:32] or None
         password = str(data.get("password") or "") or None
         admin = None if data.get("admin") is None else bool(data["admin"])
+        approved = None if data.get("approved") is None else bool(data["approved"])
         guest = sim_admin = ds_admin = None
         if (sim := data.get("sim")) is not None:
             if sim not in ("admin", "member", "guest"):
@@ -603,13 +655,13 @@ class AccountRoutes(Replies):
             if not USERNAME.fullmatch(username):
                 return fail("用户名为 1–32 位字母、数字或 _ . -")
             if not self.store.add_user(
-                username, password, name, bool(admin), bool(guest), bool(sim_admin), bool(ds_admin)
+                username, password, name, bool(admin), bool(guest), bool(sim_admin), bool(ds_admin), approved=True
             ):
                 return fail(f"用户名 {username} 已存在", 409)
         elif username == self.user["username"] and (method == "DELETE" or admin is False):
             return fail("不能删除自己，也不能取消自己的系统管理员权限")
         elif method == "PUT":
-            if not self.store.edit_user(username, name, password, admin, guest, sim_admin, ds_admin):
+            if not self.store.edit_user(username, name, password, admin, guest, sim_admin, ds_admin, approved):
                 return fail(f"没有账号 {username}", 404)
         elif not self.store.remove_user(username):
             return fail(f"没有账号 {username}", 404)

@@ -189,7 +189,7 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
             self.end_headers()
             return False
         path = urlparse(self.path).path
-        if not self.authenticate() and path not in ("/", "/api/login"):
+        if not self.authenticate() and path not in ("/", "/api/login", "/api/register"):
             self.send_json({"error": "请先登录"}, 401, close=True)
             return False
         if refusal := self.key_refusal():

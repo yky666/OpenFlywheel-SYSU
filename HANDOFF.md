@@ -2,7 +2,8 @@
 
 更新时间：2026-11-03
 本会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第三节）。
+同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第四节）。
+同日另一会话分支：`chongzheng/user-register-approval`：自助注册（中文全名、小写全拼用户名、密码），系统管理员在成员管理通过后才能登录（「最近任务」第三节）。
 同一会话前一个分支：`chongzheng/platform-asset-gate`：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
@@ -93,6 +94,13 @@
 - **验证**：本机 uv 临时环境 `pytest test_asset_store.py test_server.py test_split.py scripts/datagen` 92 passed、1 skipped（新测试：干扰物、随机化可选项、目录、改过的布局、`/file` 404、`--if-new` 不动本地改动、出新版本时同步）；ruff 0.11.7 check / format、`bash -n ops.sh`、`git diff --check`。首次扫描要算的哈希在 `5090-2` 上约 760 MB（布局 18669 个 205 MB、物体图 1025 张 552 MB）。
 - **上线**（11-03 10:33）：[PR #130](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/130) 合并 `13601f2`（CI 通过）；`r2s deploy 13601f2`（上一个 `69ee772`）；`r2s install` 装上 `r2s-platform-assets.timer`（主服务和隧道的 unit 逐字没变），首次运行 `mirror already at release 1`、没重新扫描。核对：过滤前后布局 18669 / 18669、随机化可选项各项数量相同、干扰物 96 类，扫描布局 1.4 s；经网关物体 2372、在库 2144、未入库 0，`asset_release` v1，库内渲染图 `/file` 200。回滚 `r2s rollback`；停定时器 `systemctl disable --now r2s-platform-assets.timer`。
 - **剩余**：资产库新版本最多 10 分钟后才出现在网页上（要马上看就手动 `r2s sync-assets`）；`/file` 404 和改过的布局不计数只在单元测试里验证过，线上没造未入库文件去试（不动共享库）。
+
+### 自助注册，系统管理员审核后才能登录（2026-11-03 上午，`chongzheng/user-register-approval`）
+
+- **用户要求**：BanzhiFlywheel 加注册，填中文全名、对应的小写全拼（作为用户名）和自设密码，系统管理员审核后才能用。
+- **做法**（只改网关侧：`core.py`、`gateway.py`、`index.html`）：`users` 表加 `approved`（旧库启动时补列，默认 1，原账号不受影响）。`POST /api/register` 不用登录：用户名 `^[a-z]{2,32}$`、姓名 2–32 个汉字（可含 `·`）、密码至少 8 位，重名 409，建的账号 `approved=0`。未审核账号登录回 403「待审核」，已有会话和 key 也不认。成员管理表格多一列状态（已通过 / 待审核）、「通过审核」按钮（`PUT /api/users {"approved": true}`）和待审核数；拒绝就直接删账号。登录页有「注册账号」入口。
+- **上线**：11-03 11:05 第一次 `split.sh gateway 295513b`（未合并的分支）上线后，10 秒后别的会话部署 `a98a619`（PR #132）把它覆盖了，所以线上一度没有注册。改为 rebase 到 `origin/main` 后合并再部署。
+- **验证**：uv 临时环境 `pytest test_server.py test_split.py` 23 passed（旧断言补 `approved` 字段），ruff 0.11.7 check / format、`git diff --check`；第一次上线时线上 `POST /api/register` 200。没有单测覆盖注册流程本身。
 
 ### 登记模型精简（2026-11-03 上午，`chongzheng/platform-model-register-slim`）
 
