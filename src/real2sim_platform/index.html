@@ -1334,7 +1334,7 @@ function gallery(key, paths = [], limit = 24) {
 // ---------- navigation ----------
 // the simulation platform's three parts, each with its pages; a part opens on the page last open in it
 const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes', 'assetstore']],
-  ['data', '数据', ['tasks', 'collections', 'simdatasets', 'qa']], ['eval', '评测', ['models', 'benchmarks', 'evals']]];
+  ['data', '数据', ['simdatasets', 'tasks', 'collections', 'qa']], ['eval', '评测', ['models', 'benchmarks', 'evals']]];
 // the data platform's pages, shown in the pages row; only the dataset catalogue is built so far (DATA_TODO)
 const DATA_PAGES = [['data-dash', '看板'], ['datasets', '数据集'], ['data-qa', '质检'], ['data-query', '查询']];
 function renderNav() {
