@@ -65,7 +65,7 @@ def asset_hashes(layouts, env_cfg):
                 for e in entries:
                     kind = "Clutter" if e.get("type") == "cluttered" else section
                     folder = Path(object_dir(f"{kind}/{e.get('category', key)}/{e.get('category_idx', 0):05d}", assets))
-                    files |= {folder / "object.usdz", folder / "metadata.json"}
+                    files |= {folder / "object.usdz", folder / "object.usd", folder / "metadata.json"}
         room = (layout.get("Room") or {}).get("default")
         if room:
             files.add(assets / "Room" / room / f"{room}.usd")

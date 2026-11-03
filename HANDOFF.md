@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/task-pour-beans-plus`（worktree `../RoboDojo-beans-plus`，叠在 `chongzheng/objects-cup-bean-hold` 上）：倒豆子 Plus 任务、127 件杯子池、按杯腔轮廓的对倒专家、五维泛化布局；GPU 探针进行中（「最近任务」第一节）。
+本会话分支：`chongzheng/task-pour-beans-plus`（worktree `../RoboDojo-beans-plus`，叠在 `chongzheng/objects-cup-bean-hold` 上）：倒豆子 Plus 任务、127 件杯子池、按杯腔轮廓的对倒专家、五维泛化布局；GPU 探针进行中，专家合格率还很低（「最近任务」第一节）。
 本次会话分支：`chongzheng/objects-cup-bean-hold`（worktree `../RoboDojo-cup-beans`，基于 `origin/main@06c7142`）：共享库 138 件杯子装豆检查，128 件能装（「最近任务」第一节）。
 本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
@@ -94,7 +94,7 @@
 
 - **用户要求**：把「能站稳、能装」的杯子（上一节 128 件里去掉站不稳的）做成倒豆子 Plus 的任务、数据集和测试基准；20% 杯子只评测不采集；任务和基准都做 5 个维度（空间 / 场景视觉 / 物体 / 视角 / 语言）的泛化，物体名称随机用；指令「把 A 中的豆子全部倒到 B 中」（豆子种类之后指定，现在是红豆）。追问后定下：双手各拿一只杯子空中对倒，再把两杯都平稳放回桌面；29 件 SimReady 杯子做 `object.usd` + metadata 适配后入资产库；划分 = 每族按件分层 + 整族保留（`wave_curve_cup`、`simready_glass`）；数据集 1000 条合格回合。
 - **代码**：
-  - 杯子：`scripts/objects/cup_profile.py`（杯腔高度图 → 轴对称轮廓、容积、杯腔判定 `in_cavity`、两杯外壁接触 `touching`）；`scripts/objects/cup_pool.py`（`real2sim/tasks/g1d_pour_beans_plus/cups.json`：127 件，每件轮廓、容积、3 个名称、能否直接加载；`split` 写训练 102 / 评测 25，`--feasible` 按探针结果重划）。`loads`：有 physics 或不是未适配的 SimReady；现在 98 件能直接加载（含 `RoboDojo/Clutter/cup/0000{1,2,3}`）。
+  - 杯子：`scripts/objects/cup_profile.py`（杯腔高度图 → 轴对称轮廓、容积、杯腔判定 `in_cavity`、两杯外壁接触 `touching`）；`scripts/objects/cup_pool.py`（`real2sim/tasks/g1d_pour_beans_plus/cups.json`：127 件，每件轮廓、容积、3 个名称、能否直接加载；`split` 写训练 102 / 评测 25，`--feasible` 按探针结果重划）。`loads`：有 physics 或不是未适配的 SimReady；SimReady 适配后 127 件都能直接加载。
   - 任务 `g1d_pour_beans_plus`（`task/RoboDojo/{tasks,config}/`、`real2sim/tasks/g1d_pour_beans_plus/{definition,instructions}.json`，指令模板 `<source_cup>` / `<target_cup>` / `<beans>`，留 4 条中英模板只给 L3）；env 改动：流体 `spawn.points`、布局 `Camera` 外参偏移、`Imaging` 图像扰动（`env/observation_manager/imaging.py`）、`LAYOUT_METADATA`、按杯腔轮廓判豆子 `is_fluid_in_cup_profile`。
   - 专家 `scripted_demo.plus_actions`：`cup_to_cup_actions(profiles=…)` 按每只杯子的轮廓算夹持高度、下倾角、抬升、杯腔；倒满后两杯放回原处。采集插件 `scripts/datagen/plugins/g1d_pour_beans_plus.py`，验收 `plus_v1`：结尾 30 帧全部豆子在 B、两杯直立（≤ 15°）且回到桌面（z 差 ≤ 1 cm）；整回合两杯外壁间距 ≥ 1 mm；干扰物水平位移 ≤ 2 cm。
   - 布局 `scripts/datagen/pour_beans_plus_layouts.py`（`train` / `bench` / `probe`）：五维各 L0–L3，训练只用 L0–L2（比例 0.1/0.3/0.6），L3 只进基准（场景 `g1d_lab`、留出的材质 / 干扰物类别 / 指令模板 / 杯子）；基准 G0 25、G1–G3 各 50、每维每档诊断 10，共 325。
@@ -102,9 +102,16 @@
   - 孪生塑料杯对倒（布局 971/0）原样沿用量杯参数（垫片在杯沿下 2 cm）时，源杯转到约 95° 源手压到目标手，两臂互推、杯子掉落；4 个变体对照：夹低（杯高 40%，2–6 cm）合格（546/546 颗、591 帧、无接触）、只抬高杯沿间隙也合格但 969 帧、两者都改漏 2 颗、下倾 20° 掉杯。采用夹低。
   - 新增倒豆闭环：流量超过每步 1.5% 往回转（一次倒出会从 B 口溅出，原来 39% 洒在外面），转到最大角后 60 步不再出豆就收（原来一直等到 1500 步上限）。
   - 修复：插件把 OmegaConf 的杯腔原样写 JSON 报错（`plain()`）。
-- **正在跑**：探针 `batch/probe1`（98 件能加载的杯子打乱成环，每件当一次 A、一次 B，其余 L0；GPU 3、7 各 3 进程，约 3 小时）；SimReady 适配交给子代理（`scripts/objects/simready.py`、`test_simready.py`，运行目录 `5090-2:/data/robodojo-runs/simready-cups-20261103/`，不入库）。
-- **验证**：本机 `bash scripts/check.sh`（ruff 0.11.7 venv）209 passed、5 skipped（新任务登记进 `task_inventory.py` 的 `custom`，否则平台测试把它算进 RoboDojo 基准场景）；GPU 只有上面的单回合对照，探针还在跑。
-- **下一步**：读探针结果（失败的对换孪生杯复测定位是哪只杯子），`cup_pool.py split --feasible` 重划 80/20；重新生成训练（seed 970，约 1500 个候选）和基准（seed 971）布局；基准专家可行性过滤（G0–G2 ≥ 80%）后在平台登记基准；`run_batch.py` 采 1000 条合格回合 → 导出、审计、回放、上传、registry、采集轮次 `r2s publish`；SimReady 适配结果入资产库（需要写 key）后重跑杯子检查、重建 `cups.json`；`definition.json` 补一句 L0 用两只孪生杯。PR 叠在 [PR #167](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/167) 上。
+- **探针结论（11-03 夜，`batch/probe2`、`probe3`，分析脚本在运行目录：`probe_phases.py` 按回合标 grasp / drop / place / spill，`fill_cal.py` 比豆子格点和沉降后的高度）**：probe2 2/18 合格、probe3 前 11 个 1/11。已改：
+  - 杯腔轮廓加 `r_in`（每层最窄扇区）和喇叭口外壁修正；豆子格点按豆子高度范围内最窄半径排，开局不再有豆子在杯腔外。
+  - 夹持按外壁坡度选高度（`plus_grip`：杯沿下 0.4 倍杯高附近、坡度 ≤ 10° 的地方），张口按滑入路径上最宽处（`plus_pad_width`，专家和布局 `fits()` 共用）；`GRIP_WIDTH` 上限 88 → 80 mm（垫片张口 95 mm，两侧各至少 7.5 mm；原来梨形马克杯滑入时被推走 2–3 cm）。
+  - 豆量：`capacity()` 高估 2–3 倍，沉降后离杯沿 ≤ 20 mm 的回合抬杯时都洒（5 个回合）、≥ 26 mm 的都不洒；格点比沉降高 6–18 mm。现在 A、B 两杯的格点顶都要低于杯沿 `RIM_FREE` 25 mm。
+  - 探针每件杯子用最接近 1 的、夹得住的缩放（0.85–1.15）；夹不住的不进探针（现在 90 件，加上 SimReady 是 114 件）。
+  - 还没解决的主因：抬杯后两臂往对倒位置走时（约第 150 帧）手臂猛甩、杯子被甩飞（`dropB@150`）。手的跟踪误差很小，是 7 自由度臂在奇异位形附近、阻尼最小二乘（阻尼 0.02）一步给出很大的关节增量（肘关节 3 步 1.4 → 0.27 rad）。变体 `ikclip`（每步关节增量限 0.1 rad）在跑；倒回速度减半（`slowret`）没看出差别。
+  - 放杯倒下（`placeA` 约 86°）：倒完往回转时杯子在指垫间转了约 50°，放下时是斜的。
+- **SimReady**：子代理做完 29 件的 `object.usd` 外壳和 metadata（`scripts/objects/simready.py`、`test_simready.py`；`5090-2:/data/robodojo-runs/simready-cups-20261103/`，`check_object` 10 s 29/29、装豆 29/29，质量按材料体积 × 密度截到材质区间）；`check_object` / `render_preview` / `render_lights` 没有 `object.usdz` 时读 `object.usd`，`run_batch` 的资产哈希收 `object.usd`。`cups.json` 按新检查结果重建：127 件全部能加载，划分不变（训练 102 / 评测 25）。**还没提交资产库**：要读写 key，上次用的 `5090-2:/root/.r2s_submit.key`（徐鹤鸣）这次没再用，等用户确认；提交命令和待提交清单在那个运行目录的 `changed.txt`。探针运行目录的 `repo/Assets/Object` 现在指向它的覆盖目录。
+- **验证**：本机 `bash scripts/check.sh`（ruff 0.11.7 venv）217 passed、5 skipped；GPU 只有探针和单回合变体，没有合格率能说明专家已可用。
+- **下一步**：看 `ikclip`（`out/ikclip`，布局 980/13、16、17、32，基线都甩飞），有效就改进 `Arm.ik`（只对 Plus 开，别的任务的专家不变）后重跑探针（`probe.sh <名字> <revision>`，会重新生成 seed 972 和 980/981 分片，跑着的探针不能用它）；再处理放杯倾倒；之后 `cup_pool.py split --feasible`、训练 / 基准布局、基准可行性过滤、采 1000 条、发布。PR 叠在 [PR #167](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/167) 上。
 
 ### 共享库杯子装豆检查：138 件 128 件能装（2026-11-03，`chongzheng/objects-cup-bean-hold`）
 

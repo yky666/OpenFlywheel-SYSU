@@ -25,7 +25,32 @@ def straight_cup(handle=False):
     return cup_profile.profile(xs, ys, height, level, cavity, bottom)
 
 
+def flared_cup(r_floor=0.02, r_rim=0.04, wall=0.003):
+    """Height map of a cup flaring from r_floor to r_rim: from above only its rim and the inside are seen."""
+    xs = ys = np.arange(-0.06, 0.0605, 0.001)
+    gx, gy = np.meshgrid(xs, ys, indexing="ij")
+    d = np.hypot(gx, gy)
+    bottom, top = -HEIGHT / 2, HEIGHT / 2
+    height = np.full(d.shape, np.nan)
+    height[d <= r_rim + wall] = top
+    cavity = d < r_rim
+    rise = np.clip((d - r_floor) / (r_rim - r_floor), 0, 1) * (HEIGHT - FLOOR)
+    height[cavity] = (bottom + FLOOR + rise)[cavity]
+    level = np.full(d.shape, top)
+    return cup_profile.profile(xs, ys, height, level, cavity, bottom), (r_floor, r_rim, wall)
+
+
 class CupProfileTest(unittest.TestCase):
+    def test_a_flared_body_follows_its_wall_under_the_rim(self):
+        cup, (r_floor, r_rim, wall) = flared_cup()
+        mid = (r_floor + r_rim) / 2 + wall  # the outer wall halfway up, which the rays from above do not see
+        self.assertAlmostEqual(cup_profile.body_radius(cup, 0.0), mid, delta=0.002)
+        self.assertAlmostEqual(cup_profile.body_radius(cup, cup["top"]), r_rim + wall, delta=0.0015)
+        straight = straight_cup()
+        self.assertAlmostEqual(cup_profile.body_radius(straight, -0.03), R_OUT, delta=0.0015)
+        spawned = cup_profile.column(cup, 200)
+        self.assertTrue(cup_profile.in_cavity(spawned, [0, 0, 0], [1, 0, 0, 0], cup).all())
+
     def test_profile_of_a_straight_cup(self):
         cup = straight_cup()
         self.assertLess(np.abs(cup["axis"]).max(), 0.0011)

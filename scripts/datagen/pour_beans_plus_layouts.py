@@ -101,9 +101,11 @@ DISTRACTOR_CLEAR, DISTRACTOR_GAP = 0.16, 0.02  # m: from a task cup's centre / b
 
 # object
 SCALE = {2: (0.85, 1.15), 3: ((0.75, 0.85), (1.15, 1.25))}
+PROBE_SCALES = (1.0, 0.95, 1.05, 0.9, 1.1, 0.85, 1.15)  # the training range (L2)
+RIM_FREE = 0.025  # m the bean lattice stays below each rim: beans settled within ~20 mm of it splash out on the lift
 FILL = {0: (0.35, 0.35), 1: (0.3, 0.4), 2: (0.2, 0.5), 3: (0.2, 0.6)}  # beans: share of the smaller capacity
 BEANS_MAX = 1200
-GRIP_WIDTH = (0.03, 0.088)  # m, body at the pads: the 95 mm pad opening less clearance
+GRIP_WIDTH = (0.03, 0.08)  # m, widest body the pads slide past: >= 7.5 mm a side in the 95 mm opening
 CUP_HEIGHT = (0.05, 0.20)
 MOUTH = 0.02  # m, smallest inner rim radius of a target
 BEANS = {"red_bean": {"zh": "红豆", "en": "red beans", "physics": RED_BEAN_PHYSICS}}
@@ -149,8 +151,8 @@ class Cups:
         cup = self.all[cup_id]
         prof = cup["cavity"]
         height = (prof["top"] - prof["bottom"]) * scale
-        up, _ = demo.plus_grip(height)
-        width = 2 * cup_profile.body_radius(prof, prof["bottom"] * scale + up, scale)
+        up, pitch = demo.plus_grip(prof, scale)
+        width = demo.plus_pad_width(prof, scale, up, pitch)
         ok = GRIP_WIDTH[0] <= width <= GRIP_WIDTH[1] and CUP_HEIGHT[0] <= height <= CUP_HEIGHT[1]
         return ok and (not target or prof["r"][-1] * scale >= MOUTH)
 
@@ -411,7 +413,7 @@ class Generator:
         return cam, img
 
     def layout(self, key, levels, split, pair=None):
-        """One layout of `levels`; `pair` (source id, target id) fixes the cups at scale 1."""
+        """One layout of `levels`; `pair` (source id, target id, their scales) fixes the cups."""
         rng = random.Random(key)
         lv = levels
         scene = (
@@ -423,7 +425,7 @@ class Generator:
         )
         template, parts, library = self.scenes[scene]
         cups = self.cups
-        a, b, sa, sb = (*pair, 1.0, 1.0) if pair else draw_cups(rng, cups, lv["object"], split)
+        a, b, sa, sb = pair if pair else draw_cups(rng, cups, lv["object"], split)
         ca, cb = cups.all[a], cups.all[b]
         side, xa, xb = draw_places(rng, lv["spatial"], radius(ca, sa), radius(cb, sb))
         base = draw_base(rng, lv["spatial"])
@@ -492,13 +494,16 @@ class Generator:
                 record_clutter.append(f"{category}/{index}")
                 k += 1
 
-        # beans: a share of the smaller capacity, standing in the source cup as a lattice below its spill level
+        # beans: a share of the smaller capacity, standing in the source cup as a lattice RIM_FREE below either rim
         fill = rng.uniform(*FILL[lv["object"]])
         beans = int(
             min(BEANS_MAX, fill * min(cup_profile.capacity(ca["cavity"], sa), cup_profile.capacity(cb["cavity"], sb)))
         )
-        spill = ca["cavity"]["z"][-1] * sa - cup_profile.BEAN_D / 2
-        while beans > 50 and cup_profile.column(ca["cavity"], beans, sa)[:, 2].max() > spill:
+        while beans > 50 and not all(
+            len(col := cup_profile.column(c["cavity"], beans, s)) == beans
+            and col[:, 2].max() <= c["cavity"]["z"][-1] * s - RIM_FREE
+            for c, s in ((ca, sa), (cb, sb))
+        ):
             beans = int(beans * 0.95)
 
         lights, light_record = self.lights(rng, lv["visual"])
@@ -570,13 +575,18 @@ class Generator:
 
 def sets(mode, count, cups=None):
     """[(set name, levels, cup pair)]: training draws, the benchmark's graded sets and diagnostics, or the probe: a
-    shuffled cycle of the loadable cups, each once the source and once the target, the rest L0 (a failed pair is
-    retried against the twin cup to tell which cup failed)."""
+    shuffled cycle of the loadable cups, each once the source and once the target at its scale nearest 1 that the
+    expert can hold (PROBE_SCALES; cups held at none left out), the rest L0 (a failed pair is retried against the
+    twin cup to tell which cup failed)."""
     if mode == "probe":
-        ids = sorted(c for c, v in cups.all.items() if v["loads"])
-        random.Random(f"{TASK}/probe").shuffle(ids)
+        scaled = []
+        for c in sorted(c for c, v in cups.all.items() if v["loads"]):
+            fit = [s for s in PROBE_SCALES if cups.fits(c, s, True)]
+            if fit:
+                scaled.append((c, min(fit, key=lambda s: abs(s - 1))))
+        random.Random(f"{TASK}/probe").shuffle(scaled)
         zero = dict.fromkeys(DIMS, 0)
-        return [("probe", zero, (a, b)) for a, b in zip(ids, ids[1:] + ids[:1])]
+        return [("probe", zero, (a, b, sa, sb)) for (a, sa), (b, sb) in zip(scaled, scaled[1:] + scaled[:1])]
     if mode == "train":
         rng = random.Random(f"{TASK}/train-levels")
         return [("train", {d: rng.choices(range(3), TRAIN_MIX)[0] for d in DIMS}, None) for _ in range(count)]

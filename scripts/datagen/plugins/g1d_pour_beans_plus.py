@@ -30,7 +30,7 @@ def plain(value):
     """A layout entry's OmegaConf containers as JSON-ready dicts and lists."""
     if hasattr(value, "items"):
         return {k: plain(v) for k, v in value.items()}
-    if value is None or isinstance(value, (str, int, float)):
+    if value is None or isinstance(value, str | int | float):
         return value
     return [plain(v) for v in value]
 

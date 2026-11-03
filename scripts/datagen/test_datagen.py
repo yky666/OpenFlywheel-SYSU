@@ -397,6 +397,23 @@ class ContractTests(unittest.TestCase):
         fails(distractor_poses=pushed)
         fails(initial_particles=column + b)  # beans not in A at the start
 
+    def test_pour_beans_plus_grip_avoids_a_cone(self):
+        from scripts.g1d import scripted_demo as demo
+
+        z = np.linspace(-0.045, 0.045, 10)
+        cylinder = {"bottom": -0.045, "top": 0.045, "body": {"z": z.tolist(), "r": [0.03] * 10}}
+        up, pitch = demo.plus_grip(cylinder, 1.0)
+        self.assertAlmostEqual(up, 0.6 * 0.09, delta=0.003)
+        self.assertEqual(pitch, demo.CUP_PITCH)
+        flare = 0.03 + np.clip(z, 0, None) * 0.6  # a 31-deg cone over the upper half
+        cone_top = {**cylinder, "body": {"z": z.tolist(), "r": flare.tolist()}}
+        up, _ = demo.plus_grip(cone_top, 1.0)
+        pads = -0.045 + up + np.r_[-1, 1] * demo.PLUS_PAD / 2
+        slope = np.diff(np.interp(pads, z, flare))[0] / demo.PLUS_PAD
+        self.assertLessEqual(slope, np.tan(np.radians(demo.PLUS_SLOPE)))
+        self.assertLess(-0.045 + up, 0.0)
+        self.assertGreater(up, 0.25 * 0.09)
+
     def test_layout_imaging_perturbs_only_its_cameras(self):
         from env.observation_manager import imaging
 

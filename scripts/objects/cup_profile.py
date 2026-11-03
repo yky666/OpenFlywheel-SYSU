@@ -4,7 +4,8 @@ the scripted expert and the layout generator, so they all count the same beans.
 
 A profile (a layout entry's "cavity"; cup frame at scale 1: origin at the cup root, Z up) is
     axis    [x, y] of the cavity axis: the centre of its largest inscribed circle;
-    z, r    the cavity's inner radius r[i] (m) at height z[i], from its floor z[0] up to its spill level z[-1];
+    z, r    the cavity's inner radius r[i] (m) at height z[i], from its floor z[0] up to its spill level z[-1]: the
+            median over sectors around the axis; r_in the narrowest sector's (where a bean can be put);
     bottom  z of the cup's underside; top: of its highest point;
     body    {"z": [...], "r": [...]} outer radius of the cup without its handle, bottom to top;
     handle  yaw (deg, cup frame) of a handle sticking out of the body, or None.
@@ -59,11 +60,12 @@ def profile(xs, ys, height, level, cavity, bottom):
     gx, gy = np.meshgrid(xs - axis[0], ys - axis[1], indexing="ij")
     floor, spill = float(np.min(height[largest])), float(np.median(level[largest]))
     z = np.arange(floor, spill, DZ).tolist() + [spill]
-    r = []
+    r, r_in = [], []
     for zi in z:
         open_ = largest & (height <= zi + 1e-9)
         sectors = _sector_max(gx[open_], gy[open_], cell)
         r.append(float(np.nanmedian(sectors)) if np.isfinite(sectors).any() else 0.0)
+        r_in.append(float(np.nan_to_num(sectors).min()))
     solid = np.isfinite(height)
     top = float(np.nanmax(height))
     body_z = np.arange(bottom, top, 4 * DZ).tolist() + [top]
@@ -72,6 +74,10 @@ def profile(xs, ys, height, level, cavity, bottom):
         above = solid & (np.nan_to_num(height, nan=-np.inf) >= zi)
         sectors = _sector_max(gx[above], gy[above], cell) if above.any() else np.full(SECTORS, np.nan)
         body_r.append(float(np.nanmedian(sectors)) if np.isfinite(sectors).any() else body_r[-1] if body_r else 0.0)
+    # rays from above do not see a flared wall under its rim: where the body reads as wide as the rim, it is the
+    # cavity's radius there plus the wall's thickness at the rim
+    wall = max(body_r[-1] - r[-1], 0.001)
+    body_r = [min(b, np.interp(zi, z, r) + wall) if b > body_r[-1] - 0.001 else b for zi, b in zip(body_z, body_r)]
     mid = solid & (np.nan_to_num(height, nan=-np.inf) >= (bottom + top) / 2)
     sectors = _sector_max(gx[mid], gy[mid], cell)
     med = np.nanmedian(sectors)
@@ -84,6 +90,7 @@ def profile(xs, ys, height, level, cavity, bottom):
         "axis": [round(float(v), 4) for v in axis],
         "z": [round(v, 4) for v in z],
         "r": [round(v, 4) for v in r],
+        "r_in": [round(v, 4) for v in r_in],
         "bottom": round(float(bottom), 4),
         "top": round(top, 4),
         "body": {"z": [round(v, 4) for v in body_z], "r": [round(v, 4) for v in body_r]},
@@ -161,15 +168,16 @@ def fill_height(cup, beans, scale=1.0):
 
 def column(cup, beans, scale=1.0, spacing=1.05 * BEAN_D):
     """`beans` bean centres on a square lattice inside the cavity from its floor up (cup frame, scaled): each layer
-    fills the cavity's radius at its height less a bean; spawned there they settle without a drop."""
-    z, r = np.asarray(cup["z"]) * scale, np.asarray(cup["r"]) * scale
+    fills the cavity's narrowest radius over the beans' height less a bean (a bean pinched by a tapering floor is
+    pushed out through the wall); spawned there they settle without a drop. Stops at the profile's top."""
+    z, r = np.asarray(cup["z"]) * scale, np.asarray(cup.get("r_in", cup["r"])) * scale
     axis = np.asarray(cup["axis"]) * scale
     n = int(r.max() // spacing) + 1
     grid = np.array([(i, j) for i in range(-n, n + 1) for j in range(-n, n + 1)], float) * spacing
     out, zi = [], z[0] + BEAN_D / 2 + 0.001
-    while len(out) < beans:
-        room = np.interp(zi, z, r) - BEAN_D / 2 - 0.0015
-        layer = grid[np.hypot(grid[:, 0], grid[:, 1]) <= room] if room > 0 else grid[:1]
-        out.extend((axis[0] + x, axis[1] + y, zi) for x, y in layer)
+    while len(out) < beans and zi < z[-1]:
+        span = np.linspace(zi - BEAN_D / 2, zi + BEAN_D / 2, 5)
+        room = np.interp(span, z, r).min() - BEAN_D / 2 - 0.0015
+        out.extend((axis[0] + x, axis[1] + y, zi) for x, y in grid[np.hypot(grid[:, 0], grid[:, 1]) <= room])
         zi += spacing
-    return np.array(out[:beans])
+    return np.array(out[:beans]).reshape(-1, 3)

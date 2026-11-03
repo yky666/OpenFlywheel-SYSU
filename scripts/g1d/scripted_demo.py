@@ -129,10 +129,14 @@ HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.03
 # g1d_pour_beans_plus: cups of any shape, by their profile (scripts/objects/cup_profile.py) instead of their kind.
 # Pads PLUS_RIM_DOWN (share of the height + m, clipped) below the rim; fingers PLUS_PITCH deg down (the tall cups
 # need the measuring cups' shallower pitch to roll far enough); the target's rim held PLUS_MOUTH above the desk
-# (the twin plastic cup, 9.5 cm: C2C_LIFT). Pads 2 cm under the rim, as C2C_RIM_DOWN, put the rolled source hand on
-# the target hand at ~95 deg (2026-11-03). At most tilt, the pour stops after PLUS_STALL actions without a bean
-# leaving (some always stick in the corners); it rolls back while more than PLUS_SURGE of the beans leave per action
-PLUS_RIM_DOWN, PLUS_PITCH, PLUS_TALL = (0.4, 0.0, 0.02, 0.06), (CUP_PITCH, 20), 0.14
+# (the twin plastic cup, 9.5 cm: C2C_LIFT). Pads PLUS_RIM_DOWN (share of the height) under the rim, at least
+# PLUS_RIM_MIN, not in the lowest share PLUS_RIM_DOWN[1]: 2 cm under the rim, as C2C_RIM_DOWN, put the rolled source
+# hand on the target hand at ~95 deg (2026-11-03). Pads PLUS_PAD tall hold a wall within PLUS_SLOPE deg of vertical
+# (friction 0.5: a cone steeper than ~27 deg slides out). At most tilt, the pour stops after PLUS_STALL actions
+# without a bean leaving (some always stick in the corners); it rolls back while more than PLUS_SURGE of the beans
+# leave per action
+PLUS_RIM_DOWN, PLUS_RIM_MIN, PLUS_PAD, PLUS_SLOPE = (0.4, 0.25), 0.02, 0.02, 10
+PLUS_PITCH, PLUS_TALL = (CUP_PITCH, 20), 0.14
 PLUS_MOUTH, PLUS_LIFT, PLUS_STALL, PLUS_SURGE = 0.215, (0.05, 0.12), 60, 0.015
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
@@ -252,23 +256,42 @@ def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0
     return grip, hand, rim, radius, pad_open(2 * (foot + (radius - foot) * up / (hi[2] - lo[2])))
 
 
-def plus_grip(height):
-    """g1d_pour_beans_plus: (pads above the cup's underside, fingers' pitch in deg) for a cup `height` tall."""
-    share, extra, low, high = PLUS_RIM_DOWN
-    return height - float(np.clip(share * height + extra, low, high)), PLUS_PITCH[height > PLUS_TALL]
+def plus_grip(profile, scale):
+    """g1d_pour_beans_plus: (pads above the cup's underside, fingers' pitch in deg) for a cup by its profile: where
+    its wall is within PLUS_SLOPE of vertical (the pads squeeze a cone out of the grip), nearest PLUS_RIM_DOWN, at
+    least PLUS_RIM_MIN under the rim; the least sloped height when it is a cone throughout."""
+    bottom, top = profile["bottom"] * scale, profile["top"] * scale
+    height = top - bottom
+    share, low = PLUS_RIM_DOWN
+    z = np.linspace(bottom + low * height, top - PLUS_RIM_MIN, 40)
+    span = np.r_[-1, 1] * PLUS_PAD / 2
+    radius = np.array([[cup_profile.body_radius(profile, zi + d, scale) for d in span] for zi in z])
+    slope = np.abs(radius[:, 1] - radius[:, 0]) / PLUS_PAD
+    want = top - share * height
+    ok = slope <= np.tan(np.radians(PLUS_SLOPE))
+    pick = z[ok][np.argmin(np.abs(z[ok] - want))] if ok.any() else z[np.argmin(slope)]
+    return float(pick - bottom), PLUS_PITCH[height > PLUS_TALL]
 
 
 def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
     """cup_grasp of a cup by its profile (scripts/objects/cup_profile.py, at `scale`): pads `grip_up` above its
-    underside on the body axis, opened to the body (handle left out) there. Same returns."""
+    underside on the body axis, opened to the widest body (handle left out) they pass sliding in along the pitched
+    fingers. Same returns."""
     pos, quat = lm.get_instance_pose(0, label=label)
     pos, rot = as_np(pos), from_wxyz(as_np(quat))
     axis = pos + rot.apply(np.r_[np.asarray(profile["axis"]) * scale, 0.0])
     bottom, top = profile["bottom"] * scale, profile["top"] * scale
     grip = np.r_[axis[:2], pos[2] + bottom + grip_up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
-    width = 2 * cup_profile.body_radius(profile, bottom + grip_up, scale)
+    width = plus_pad_width(profile, scale, grip_up, pitch)
     return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), pad_open(width)
+
+
+def plus_pad_width(profile, scale, grip_up, pitch):
+    """Widest body (m, handle left out) the pads pass sliding in along the pitched fingers to `grip_up`."""
+    bottom, top = profile["bottom"] * scale, profile["top"] * scale
+    path = bottom + grip_up + np.linspace(-PLUS_PAD / 2, CUP_SLIDE * np.sin(np.radians(pitch)) + PLUS_PAD / 2, 8)
+    return 2 * max(cup_profile.body_radius(profile, min(zi, top), scale) for zi in path)
 
 
 def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET, hold_cup=True, rate=1.0):
@@ -457,7 +480,7 @@ def cup_to_cup_actions(
     for label, out in (("source_cup", side), ("target_cup", -side)) if profiles else ():
         cavity, scale = profiles[label]
         heights[label] = (cavity["top"] - cavity["bottom"]) * scale
-        heights[label + "_grip"], pitches[label] = plus_grip(heights[label])
+        heights[label + "_grip"], pitches[label] = plus_grip(cavity, scale)
         kinds[label], turns[label] = None, 0.0
         axes[label] = np.r_[np.asarray(cavity["axis"]) * scale, (cavity["bottom"] + cavity["top"]) / 2 * scale]
     for label, out in (("source_cup", side), ("target_cup", -side)) if not profiles else ():
