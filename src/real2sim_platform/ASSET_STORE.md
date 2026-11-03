@@ -44,6 +44,6 @@ ssh 5090-2 r2s sync-assets [--dry-run] [--verify] [--prune]                     
 ## 约束
 
 - 运行目录和隔离目录照旧从 `/data/robodojo-assets/Assets` 软链接或拷贝；要改的部分放自己的覆盖目录，验证后提交，不要直接改共享库。
-- 定时同步：`r2s install` 在 `platform.env` 有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.timer`，每 10 分钟跑一次 `r2s sync-assets --if-new`（日志 `state/asset-sync.log`）：只有资产库出了新版本才同步，所以版本不变时 5090-2 上的本地改动不会被定时换掉；出了新版本时，和手动同步一样，被改过的已入库文件挪进 `.r2s_trash/`。同步完成才重新扫描。
+- 定时同步：`r2s install` 在 `platform.env` 有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.timer`，每 10 分钟跑一次 `r2s sync-assets --if-new`（日志 `state/asset-sync.log`）：版本不变时只补回在 5090-2 上被删掉的已入库文件和软链接（按本地 `.r2s_release.json` 查，不重新下载清单），本地改动不会被定时换掉；出了新版本时，和手动同步一样，被改过的已入库文件挪进 `.r2s_trash/`。同步完成才重新扫描。
 - OSS 挂载最多 8 个并发读写，所以备份是一个文件一个文件拷的，大的初始导入之后第一次备份要几个小时，期间不影响审核。
 - 提交经阿里云网关转发，阿里云出口带宽小：单个物体（几 MB 到几十 MB）没问题，整批导入走第 2 步的直连。

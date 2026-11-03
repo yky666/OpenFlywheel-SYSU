@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-asset-gate`（worktree `../RoboDojo-asset-gate`）：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第二节）。
+本会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第三节）。
+同一会话前一个分支：`chongzheng/platform-asset-gate`：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
 同日另一会话分支：`chongzheng/platform-asset-store-dsw`（[PR #121](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/121)，已合并 `120853b`）、`chongzheng/platform-asset-store-import`（PR #122）、`chongzheng/platform-asset-store-live`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**11-03 00:25 已全部上线**：资产库 v1 = `5090-2` 共享库原样导入，`5090-2` 同步到 v1，平台 0 个物体被标「未入库」。
@@ -74,6 +75,25 @@
 
 ## 最近任务
 
+### 平台状态备份到 dsw-1、回合目录移进状态目录、定时同步补回删掉的资产（2026-11-03 上午，`chongzheng/platform-state-guard`）
+
+- **用户问**：`5090-2` 上还有什么被改了会影响网页？答：平台数据库和状态目录（没有定时备份）、共用工作区里的 `/root/RoboDojo/eval_result`（质检回合和视频）、共享库里被删的已入库文件（定时同步不补）、配置和密钥。用户同意先做前三项（「只许平台写状态目录」要换掉大家都用 root 的做法，没做）。
+- **改动**：
+  - `state_backup.sh`（新，在 `dsw-1` 跑）：经 `dsw-1` 到 `5090-2` 的直连，SQLite 在线备份 `platform.sqlite3` 后 gzip，`rsync --link-dest` 拉 `real2sim/`、`eval_result/`（5090-2 一侧 `nice` + `ionice`），存 `/mnt/workspace/r2s-backups/5090-2/<时间>/`，保留 168 份。`split.sh install-data` 生成的 `run.sh` 多一个备份循环（每小时；只有 `/root/r2s-data/backup.env` 存在时才跑，地址端口写在里面、不入库），重跑时停掉旧 `run.sh` 的整个进程组（以前只杀外层循环，子进程占着端口）。恢复方法在 `SPLIT.md`。
+  - 回合目录：`ops.sh deploy` 给 release 加 `eval_result` → `state/eval_result` 的链接，`publish` 允许 DEST 为 `eval_result[/...]`，`init` 的默认 `R2S_EVAL_ARGS` 指向状态目录。评测 Prompt 第 4 步、`scripts/datagen/SKILL.md`、`qc_publish.py`、`AGENTS.md` 改成 `r2s publish <运行目录>/eval_result eval_result`，`/root/RoboDojo/eval_result` 只是工作区。
+  - `asset_client.py sync --if-new`：已是最新版本时，按本地 `.r2s_release.json` 补回被删掉的已入库文件和软链接（不下载清单、不动改过的文件）。
+- **上线步骤**（数据库里 1640 个回合的编号是 `/root/RoboDojo/eval_result/...` 的绝对路径，换目录必须一起改写，否则质检结论会被标「缺失」、新回合没有结论）：`r2s deploy`；先在线 `rsync` 一遍 `/root/RoboDojo/eval_result/` → `state/eval_result/`；停 `r2s-platform`，再 `rsync` 一遍、备份数据库、把 episode 的 id 和 doc 里的路径前缀换掉、`platform.env` 的 `R2S_EVAL_ARGS` 改成 `--eval-root /data/r2s-platform/state/eval_result`，启动。`dsw-1`：`split.sh data`、写 `backup.env`、`split.sh install-data`。
+- **验证**：本机 uv 临时环境 `pytest test_asset_store.py test_server.py test_split.py scripts/datagen` 92 passed、1 skipped（新：`--if-new` 补回删掉的文件、不动改过的）；ruff 0.11.7、`bash -n` 三个脚本、`git diff --check`。`state_backup.sh` 和迁移只能在服务器上验证，结果见下一条。
+
+### 平台各处只显示已入库资产、5090-2 定时同步（2026-11-03 上午，`chongzheng/platform-asset-gate`）
+
+- **用户问**：为什么网页还读 `5090-2`，不是只有备份进 DSW 的资产才显示吗？答：`5090-2` 的共享库是资产库的同步副本（仿真本来就要本地文件），网页按 `.r2s_release.json` 过滤；但核对上线代码发现过滤不全。用户选「在 5090-2 补齐过滤 + 定时同步」（另一方案是物体 / 布局目录直接由 `dsw-1` 提供，没选）。
+- **改动**：`server.py` 的 `published()` 一律比对内容（哈希按路径 + 修改时间 + 大小缓存在进程里），目录（房间、材质）看资产库里有没有它下面的文件；`shown(assets)` 给各处用：布局计数（以前只看在不在清单、不比内容）、物体的 `description.json` 和库内渲染图（逐个）、`/api/clutter`、`/api/rsi-options` 和保存随机方案时的可选项（`rsi_profile.options` 加可选 `keep`，数据生成脚本不传、行为不变）、`/file` 下资产库里的文件（没入库 404）。物体编号占用照旧算本地的。`asset_client.py sync --if-new`：镜像已是最新版本时什么都不做；`ops.sh sync-assets` 改成同步写了新 `.r2s_release.json` 才重新扫描；`ops.sh install` 在有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.{service,timer}`（开机 5 分钟后、之后每 10 分钟 `sync-assets --if-new`，日志 `state/asset-sync.log`）。`ASSET_STORE.md` 同步。
+- **决定**：定时任务只拉新版本，不在同一版本内反复「修复」，免得每 10 分钟把有人正在 `5090-2` 上改的文件换掉；出新版本时和手动同步一样，被改过的已入库文件进 `.r2s_trash/`。
+- **验证**：本机 uv 临时环境 `pytest test_asset_store.py test_server.py test_split.py scripts/datagen` 92 passed、1 skipped（新测试：干扰物、随机化可选项、目录、改过的布局、`/file` 404、`--if-new` 不动本地改动、出新版本时同步）；ruff 0.11.7 check / format、`bash -n ops.sh`、`git diff --check`。首次扫描要算的哈希在 `5090-2` 上约 760 MB（布局 18669 个 205 MB、物体图 1025 张 552 MB）。
+- **上线**（11-03 10:33）：[PR #130](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/130) 合并 `13601f2`（CI 通过）；`r2s deploy 13601f2`（上一个 `69ee772`）；`r2s install` 装上 `r2s-platform-assets.timer`（主服务和隧道的 unit 逐字没变），首次运行 `mirror already at release 1`、没重新扫描。核对：过滤前后布局 18669 / 18669、随机化可选项各项数量相同、干扰物 96 类，扫描布局 1.4 s；经网关物体 2372、在库 2144、未入库 0，`asset_release` v1，库内渲染图 `/file` 200。回滚 `r2s rollback`；停定时器 `systemctl disable --now r2s-platform-assets.timer`。
+- **剩余**：资产库新版本最多 10 分钟后才出现在网页上（要马上看就手动 `r2s sync-assets`）；`/file` 404 和改过的布局不计数只在单元测试里验证过，线上没造未入库文件去试（不动共享库）。
+
 ### 登记模型精简（2026-11-03 上午，`chongzheng/platform-model-register-slim`）
 
 - **用户要求**：登记模型要填的太多；「名称」改「显示名称」，「编号」改「模型 ID」，「框架」不要，「说明」改「模型介绍」，第一个版本不放在登记模型里。
@@ -126,15 +146,6 @@
 - **没做 / 下一步**：
   - 线上基准的泛化已补写（见上一节）。
   - 提交人的电脑要有 `5090-2` 和 `dsw-share1` 的 SSH 配置（Prompt 里只写名字，地址、端口、密钥向管理员要）；`dsw-share1` 不在 `AGENTS.md` 的服务器清单里。
-
-### 平台各处只显示已入库资产、5090-2 定时同步（2026-11-03 上午，`chongzheng/platform-asset-gate`）
-
-- **用户问**：为什么网页还读 `5090-2`，不是只有备份进 DSW 的资产才显示吗？答：`5090-2` 的共享库是资产库的同步副本（仿真本来就要本地文件），网页按 `.r2s_release.json` 过滤；但核对上线代码发现过滤不全。用户选「在 5090-2 补齐过滤 + 定时同步」（另一方案是物体 / 布局目录直接由 `dsw-1` 提供，没选）。
-- **改动**：`server.py` 的 `published()` 一律比对内容（哈希按路径 + 修改时间 + 大小缓存在进程里），目录（房间、材质）看资产库里有没有它下面的文件；`shown(assets)` 给各处用：布局计数（以前只看在不在清单、不比内容）、物体的 `description.json` 和库内渲染图（逐个）、`/api/clutter`、`/api/rsi-options` 和保存随机方案时的可选项（`rsi_profile.options` 加可选 `keep`，数据生成脚本不传、行为不变）、`/file` 下资产库里的文件（没入库 404）。物体编号占用照旧算本地的。`asset_client.py sync --if-new`：镜像已是最新版本时什么都不做；`ops.sh sync-assets` 改成同步写了新 `.r2s_release.json` 才重新扫描；`ops.sh install` 在有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.{service,timer}`（开机 5 分钟后、之后每 10 分钟 `sync-assets --if-new`，日志 `state/asset-sync.log`）。`ASSET_STORE.md` 同步。
-- **决定**：定时任务只拉新版本，不在同一版本内反复「修复」，免得每 10 分钟把有人正在 `5090-2` 上改的文件换掉；出新版本时和手动同步一样，被改过的已入库文件进 `.r2s_trash/`。
-- **验证**：本机 uv 临时环境 `pytest test_asset_store.py test_server.py test_split.py scripts/datagen` 92 passed、1 skipped（新测试：干扰物、随机化可选项、目录、改过的布局、`/file` 404、`--if-new` 不动本地改动、出新版本时同步）；ruff 0.11.7 check / format、`bash -n ops.sh`、`git diff --check`。首次扫描要算的哈希在 `5090-2` 上约 760 MB（布局 18669 个 205 MB、物体图 1025 张 552 MB）。
-- **上线**（11-03 10:33）：[PR #130](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/130) 合并 `13601f2`（CI 通过）；`r2s deploy 13601f2`（上一个 `69ee772`）；`r2s install` 装上 `r2s-platform-assets.timer`（主服务和隧道的 unit 逐字没变），首次运行 `mirror already at release 1`、没重新扫描。核对：过滤前后布局 18669 / 18669、随机化可选项各项数量相同、干扰物 96 类，扫描布局 1.4 s；经网关物体 2372、在库 2144、未入库 0，`asset_release` v1，库内渲染图 `/file` 200。回滚 `r2s rollback`；停定时器 `systemctl disable --now r2s-platform-assets.timer`。
-- **剩余**：资产库新版本最多 10 分钟后才出现在网页上（要马上看就手动 `r2s sync-assets`）；`/file` 404 和改过的布局不计数只在单元测试里验证过，线上没造未入库文件去试（不动共享库）。
 
 ### 长期资产库（dsw-1）、提交审核、5090-2 同步、操作记录（2026-11-02 晚，`chongzheng/platform-asset-store-dsw`）
 

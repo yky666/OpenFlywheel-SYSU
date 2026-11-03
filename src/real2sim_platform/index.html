@@ -2862,7 +2862,7 @@ function evalBrief(d) {  // the test prompt: the submitter gives it to their own
     `1. 在 5090-2 开隔离目录 ${run}/，把推理代码拉过去，按推理代码里写的环境建 conda 环境。${oss ? `权重按第 0 步从 dsw-share1 的 ${mount || OSS_MOUNT[0]} 经这台电脑中转，只拷进这个运行目录，核对大小或 sha256；5090-2 磁盘有限，权重不放共享位置，评测结束（含失败）删掉运行目录里的权重。` : '把权重拷进这个运行目录，核对大小或 sha256。'}凭据只在服务器上用，不要写进仓库、request.json、result.json 或日志。`,
     '2. 接入：优先用 XPolicyLab 的策略服务（policy 目录 + deploy.yml，WebSocket）；XPolicyLab 里没有对应策略时，在运行目录写进程内适配器，用 src/eval_client/main.py 的 --policy_module 跑（适配器不进本仓库，需要通用化时给 XPolicyLab 提 PR）。',
     `3. 先冒烟 1 回合：_result.json 的 eval_time ≥ 1、相机视频齐全、动作不越限；再按上面的范围跑全量。每张卡最多 4 个仿真进程，只用空着的卡。env 配置按条目写的用，不要换（颗粒任务的配置是 1/600 s 物理）。只用没有 train 标记的评测布局。策略名用 ${d.id}。`,
-    `4. 把运行目录的 eval_result/ 同步到 5090-2:${(INFO.eval_roots || [])[0] || `${INFO.root}/eval_result`}/，平台据此在「数据质检」里列出这些回合和视频。`,
+    `4. 在 5090-2 上 r2s publish <运行目录>/eval_result eval_result，发布到平台的回合目录（${(INFO.eval_roots || [])[0] || `${INFO.root}/eval_result`}），平台据此在「数据质检」里列出这些回合和视频；不要直接往这个目录里拷。`,
     `5. 写 ${dir}/result.json，平台读它显示结果：{"evaluated_at": "...", "summary": "一两句结论", "runs": [{"task", "env_cfg", "seed", "layouts", "repeats", "episodes", "success_rate", "ci95": [lo, hi], "expert_success_rate", "eval_time", "result_dir"}], "issues": "部署和对齐中的问题"}。在 5090-2 上用 r2s publish <运行目录>/${dir}/result.json ${dir}/result.json 发布到平台，并提交入库。`,
     `6. 进度：开始部署、开始评测和结束时，在平台这条评测的「进度」里把状态改成「部署中」「评测中」「已完成」或「失败」，失败写明原因；也可以用提交人自己的读写 API key（请求头 Authorization: Bearer r2s_…）PUT /api/items?kind=evaluation&id=${d.id}，body {"status": "evaluating"}。`,
   ].filter((line) => line !== null).join('\n');

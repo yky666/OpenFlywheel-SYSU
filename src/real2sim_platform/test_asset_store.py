@@ -187,8 +187,10 @@ def test_submit_review_sync_and_audit(tmp_path):
         assert marker["release"] == 1 and f"{CUP}/metadata.json" in marker["files"]
         usd = mirror / CUP / "object.usdz"
         usd.write_bytes(b"broken by a run")
-        assert asset_client.sync(api, mirror, if_new=True) == 0  # the timer's run: no newer release, left alone
-        assert usd.read_bytes() == b"broken by a run"
+        (mirror / CUP / "preview.png").unlink()
+        assert asset_client.sync(api, mirror, if_new=True) == 0  # the timer's run: no newer release ...
+        assert usd.read_bytes() == b"broken by a run"  # ... so an edit is left alone,
+        assert (mirror / CUP / "preview.png").read_bytes() == b"png"  # but a deleted file comes back
         assert asset_client.sync(api, mirror) == 0  # same release, but the file changed size
         assert usd.read_bytes() == b"usd"
         assert [p.read_bytes() for p in (mirror / ".r2s_trash").rglob("object.usdz")] == [b"broken by a run"]
