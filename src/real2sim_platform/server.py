@@ -161,9 +161,25 @@ def library_release(assets):
     return _release[path][1]
 
 
-def published(path, assets, release, content=True):
-    """Whether the file at `path` is in the mirror's release (with content: and unchanged since). A file made or
-    edited on this machine, not submitted to the library, is not."""
+_hashes = {}  # real path -> (mtime_ns, size, sha256): a rescan hashes only what changed
+_release_dirs = {}  # id(release doc) -> (doc, the folders holding its files)
+
+
+def file_sha256(path):
+    st = path.stat()
+    hit = _hashes.get(path)
+    if hit is None or hit[:2] != (st.st_mtime_ns, st.st_size):
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            while chunk := f.read(1 << 20):
+                h.update(chunk)
+        hit = _hashes[path] = (st.st_mtime_ns, st.st_size, h.hexdigest())
+    return hit[2]
+
+
+def published(path, assets, release):
+    """Whether `path` is in the mirror's release: a file unchanged since, or a folder holding some of its files. A file
+    made or edited on this machine, not submitted to the library, is not."""
     if release is None:
         return True
     real = Path(os.path.realpath(path))
@@ -171,13 +187,23 @@ def published(path, assets, release, content=True):
         rel = real.relative_to(Path(assets).resolve().parent).as_posix()
     except ValueError:
         return False
+    if real.is_dir():
+        if _release_dirs.get(id(release), (None,))[0] is not release:
+            dirs = {p.rsplit("/", n)[0] for p in release["files"] for n in range(1, p.count("/") + 1)}
+            _release_dirs.clear()
+            _release_dirs[id(release)] = (release, dirs)
+        return rel in _release_dirs[id(release)][1]
     sha = release["files"].get(rel)
-    if sha is None or not content:
-        return sha is not None
     try:
-        return hashlib.sha256(real.read_bytes()).hexdigest() == sha
+        return sha is not None and file_sha256(real) == sha
     except OSError:
         return False
+
+
+def shown(assets):
+    """The check for what of `assets` the platform shows: on a mirror, only what the asset library published."""
+    release = library_release(assets)
+    return lambda path: published(path, assets, release)
 
 
 def scan_scenes():
@@ -442,7 +468,7 @@ def write_randomization(task, profile, assets, pools=None):
     pool = profile.get("pool", "train") if isinstance(profile, dict) else "train"
     if pool not in ("train", "exam"):
         return "pool 只能是 train（数据方）或 exam（评测方）"
-    if error := rsi_profile.check(profile, rsi_profile.options(assets, pool, pools)):
+    if error := rsi_profile.check(profile, rsi_profile.options(assets, pool, pools, shown(assets))):
         return error
     library = {entry["id"]: entry for entry in material_library()}
     for key, role in (("tables", "tabletop"), ("grounds", "floor"), ("walls", "wall")):
@@ -457,9 +483,9 @@ def write_randomization(task, profile, assets, pools=None):
 
 def scan_tasks(assets):
     layout_root = assets / "Eval_Layout" / "RoboDojo"
-    layouts, release = Counter(), library_release(assets)
+    layouts, keep = Counter(), shown(assets)
     for f in layout_root.glob("*/**/*.json"):
-        if (m := re.fullmatch(r"(.+)_\d+", f.stem)) and published(f, assets, release, content=False):
+        if (m := re.fullmatch(r"(.+)_\d+", f.stem)) and keep(f):
             layouts[m[1], f.relative_to(layout_root).parts[0]] += 1
     found = {}
     for t in task_inventory.build_inventory()["tasks"]:
@@ -511,13 +537,13 @@ def scan_objects(assets, tasks, keep):
             entry["tasks"].append(name)
             entry["labels"] += [label for label in labels if label not in entry["labels"]]
     generators = {p: p.read_text(encoding="utf-8") for p in sorted((ROOT / "scripts" / "objects").glob("make_*.py"))}
-    found, release = {}, library_release(assets)
+    found, ok = {}, shown(assets)
     for oid in sorted(set(used) | {k for k in keep if OBJECT_ID.fullmatch(k)}):
         kind, category, index = oid.split("/")
         d = Path(object_dir(oid, assets))
         meta = load_json(d / "metadata.json")
         # on a mirror, only what the asset library published shows: a copy put or edited here is ignored
-        unpublished = meta is not None and not published(d / "metadata.json", assets, release)
+        unpublished = meta is not None and not ok(d / "metadata.json")
         if unpublished:
             meta = None
         physics = (meta or {}).get("physics", {})
@@ -527,7 +553,7 @@ def scan_objects(assets, tasks, keep):
         flexible_check = load_json(OBJECTS_DIR / oid / "preview" / "deformable_check.json") or {}
         object_spec = load_json(OBJECTS_DIR / oid / "spec.json") or {}
         flexible_profile = object_spec.get("deformable")
-        description = (load_json(d / "description.json") if not unpublished else None) or {}
+        description = (load_json(d / "description.json") if ok(d / "description.json") else None) or {}
         names = (description.get("caption") or {}).get("name") or [None]
         # Real2Sim, Blocks, RoboDojo, or None: not built yet, or not in the asset library yet
         library = d.parent.parent.parent.name if d.exists() and not unpublished else None
@@ -575,7 +601,7 @@ def scan_objects(assets, tasks, keep):
             # a generalization variant of another object (metadata.json "variant_of"), shown on that object's card
             "variant_of": (meta or {}).get("variant_of") or check.get("variant_of"),
             "photos": images(OBJECTS_DIR / oid / "reference"),
-            "renders": images(OBJECTS_DIR / oid / "preview") + ([] if unpublished else images(d)),
+            "renders": images(OBJECTS_DIR / oid / "preview") + [p for p in images(d) if ok(p)],
         }
     return found
 
@@ -684,8 +710,8 @@ def object_delete_blocker(oid, docs):
 def clutter_categories(assets):
     """{category: instances} of the Clutter library (Object/RoboDojo/Clutter/, indexed by its clutter.yml), the pool a
     task config's Clutter section draws distractors from."""
-    root = assets / "Object" / "RoboDojo" / "Clutter"
-    counts = Counter(p.parent.parent.name for p in root.glob("*/*/metadata.json"))
+    root, keep = assets / "Object" / "RoboDojo" / "Clutter", shown(assets)
+    counts = Counter(p.parent.parent.name for p in root.glob("*/*/metadata.json") if keep(p))
     return dict(sorted(counts.items()))
 
 
@@ -1304,7 +1330,7 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             self.send_json(clutter_categories(self.scan_args[0]))
         elif url.path == "/api/rsi-options":  # what an upstream task's randomization profile may pick from
             pool = "exam" if query.get("pool") == "exam" else "train"
-            self.send_json(rsi_profile.options(self.scan_args[0], pool))
+            self.send_json(rsi_profile.options(self.scan_args[0], pool, keep=shown(self.scan_args[0])))
         elif url.path == "/api/object-indices":
             self.send_json(object_indices(self.scan_args[0], self.store))
         elif url.path == "/api/items" and query.get("kind") in KINDS:
@@ -1318,7 +1344,9 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 docs = [public_scene(d, scene_source(d, by_id.get)) for d in docs]
             self.send_json(docs)
         elif url.path == "/file" and servable(query.get("path", ""), self.roots):
-            path = Path(query["path"]).resolve()
+            path, assets = Path(query["path"]).resolve(), self.scan_args[0]
+            if path.is_relative_to(assets.resolve()) and not shown(assets)(path):
+                return self.send_error(404)
             width = int(query["w"]) if query.get("w", "").isdigit() else 0
             if width in THUMB_WIDTHS and path.suffix.lower() in IMAGE_SUFFIXES:
                 cache = PREVIEW_CACHE if path.suffix == ".glb" or "preview" in path.parts else FILE_CACHE
