@@ -40,6 +40,25 @@ DEFAULTS = [
             "g1d_office_pour_beans_random_hand_yaw_100",
         ],
     },
+    {
+        "slug": "robodojo",
+        "name": "RoboDojo 官方数据",
+        "status": "published",
+        "description": "上游 RoboDojo 官方训练数据：双臂 ARX X5，34 个基础任务加演示任务 dlc，每个任务 100 条，"
+        "共 3500 条、185.6 万帧（25 Hz，约 20.6 小时）。LeRobot v3.0（另有带末端位姿的 v3.0、v2.1、HDF5），"
+        "在 Hugging Face / ModelScope 的 RoboDojo-Benchmark/RoboDojo，只读。",
+        "parts": [
+            f"robodojo_official_{task}_100"
+            for task in (
+                "arrange_largest_number build_tower classify_objects cover_blocks deposit_coin dlc fasten_screws "
+                "fill_egg_holder fill_pen_holder fold_clothes hang_mugs imitate_sorting_sequence insert_key "
+                "insert_tubes make_kong make_toast match_and_pick_from_conveyor organize_table pack_objects_into_box "
+                "play_Xylophone play_stacking_toy play_tic_tac_toe plug_in_charger pour_balls_into_vase "
+                "pour_liquid_into_cup press_by_number push_T put_bottles_into_dustbin sort_nesting_dolls_by_size "
+                "stack_blocks stack_bowls store_laptop_and_headphones swap_T swap_blocks sweep_blocks"
+            ).split()
+        ],
+    },
 ]
 
 
