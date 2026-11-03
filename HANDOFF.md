@@ -1,6 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
+Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor Cloud Agent 装 CPU 开发环境，不装 Isaac Sim。`python` / `ruff` 0.11.7 / `pytest` 来自 `/opt/robodojo-venv`（Python 3.12）；`install` 拉取 Aurora 的 LFS 网格和 `XPolicyLab`（depth 1）；开机在 8765 起数采平台，账号要自己 `--add-user`。官方 `Assets/` 不下载，任务页会提示缺 `Assets/Object/`。验证：同一条 install 连续两次成功；`bash scripts/check.sh` 199 passed、5 skipped；本机平台登录后新建只读 API key，总览扫到 160 个物体、19 个 G1-D 任务。入口：`AGENTS.md`「Cloud Agent environment」。仿真评测仍在 `5090-2`。
 本会话分支：`chongzheng/platform-model-version-form`（worktree `../RoboDojo-model-slim`，基于 `origin/main@40655f6`）：发版抽屉的版本号自己填（如 1.1.0.post）、「短名」改「版本标题」、权重填 DSW 路径（`/mnt/data`、`/mnt/workspace`）、训练数据从数据集里选（[PR #136](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/136)，**11-03 已上线 `3a90e1a`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第五节）。

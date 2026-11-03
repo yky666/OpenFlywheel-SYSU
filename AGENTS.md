@@ -35,3 +35,11 @@ Every `r2s` command runs **on `5090-2`, as root** (`r2s` is `/usr/local/bin/r2s`
 - Never edit `/opt/r2s-platform` or `/data/r2s-platform/state` by hand, and never restart the platform with `pkill`/tmux; it is the systemd unit `r2s-platform` (public tunnel: `r2s-platform-tunnel`).
 - **Scripts and agents talk to the platform with an API key**, made by the account in the page (「密码与 API key」): `Authorization: Bearer r2s_…`, same endpoints as the page. A read key only reads; a write key also creates records and changes the account's own ones (its product's admins: all of that product); no key deletes or manages accounts. Rules: `src/real2sim_platform/core.py`.
 - Since 2026-11-01 the platform is split (`src/real2sim_platform/SPLIT.md`): the page, accounts and keys are on the Aliyun gateway (`r2s-gateway`, deployed with `split.sh gateway <sha>`), this server is the simulation backend (still `r2s deploy`, answering only requests the gateway signed), and the datasets backend is on `dsw-1` (`split.sh data <sha>`). Page changes go live only with `split.sh gateway`; accounts are managed on the gateway.
+
+## Cloud Agent environment
+
+Cursor Cloud Agents for this repo get a CPU environment. Isaac Sim, the official `Assets/` download, and GPU eval are not installed: the image has no NVIDIA GPU. Run simulation on `5090-2`.
+
+- `python`, `python3`, `ruff` (0.11.7), and `pytest` are on `PATH` from `/opt/robodojo-venv` (Python 3.12). `bash scripts/check.sh` is the CPU gate and matches `.github/workflows/checks.yml`.
+- Setup also runs `git lfs pull` for `real2sim/robot/g1d_aurora_lite_ws/**` and `git submodule update --init --depth 1 XPolicyLab`. After the pull, `git add --renormalize` on that tree clears a false dirty stat; the bytes already match the LFS pointer. Do not commit those meshes.
+- On boot, `src/real2sim_platform/server.py` listens on port 8765 and stores its database in `.cache/` (gitignored). There is no admin until `python src/real2sim_platform/server.py --add-user NAME --admin` (password on stdin, at least 8 characters). The tasks page warns that `Assets/Object/` is missing until `scripts/init_assets.sh` on a machine that should hold the asset library.
