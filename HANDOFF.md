@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本次资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
+本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
+上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-bench-level-derived`（worktree `../RoboDojo-bench-group`）：测试基准的「级别」改成按泛化各维度档位自动算出（[PR #152](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/152)，**11-03 网关已上线 `c65b9b7`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-bench-jobs-brief`（主仓 `RoboDojo`）：测试基准列表「任务条目」最多显示 5 条，超出显示 `… 共 N`（「最近任务」第四节）。
@@ -116,6 +117,7 @@
 
 ### 可整合分支收尾（2026-11-03）
 
+- 补充验证：毛巾纯 CPU 几何自检通过（两种尺寸、961 / 2201 节点、三角形绕序、UV、25 g 实测登记）；Eps380 YAML 的 sim / scene / robot / camera 引用均存在，机器人维度注册保持双臂 7+7、夹爪 1+1。新增文件与原分支逐文件一致；beans 合并只有 HANDOFF 差异。
 - `chongzheng/bench-pour-beans-eps380`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - `chongzheng/objects-microfiber-towel`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - `chongzheng/beans-other-tasks`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
