@@ -3175,16 +3175,16 @@ function benchLevel(b) {  // from the per-axis grades: Gn when every axis is at 
 }
 const benchSlug = (b) => b.id.split('@')[0];
 const activeBench = () => S.benchmark.filter((b) => b.status === 'active').sort((x, y) => x.id.localeCompare(y.id));
-const benchJobsBrief = (jobs, max = 5) => {
-  const list = jobs || [];
+const tagListBrief = (names, max = 5, unit = '条') => {
+  const list = (names || []).filter(Boolean);
   if (!list.length) return '<span class="muted">—</span>';
-  const tasks = list.map((j) => j.task);
-  const tip = esc(tasks.join(' · '));
-  const vis = tasks.slice(0, max);
+  const tip = esc(list.join(' · '));
+  const vis = list.slice(0, max);
   const chips = vis.map((t) => `<span class="tag" title="${esc(t)}">${esc(t)}</span>`).join('');
-  const tail = tasks.length > max ? `<span class="tag bench-jobs-more" title="${tip}">共 ${tasks.length} 条</span>` : '';
+  const tail = list.length > max ? `<span class="tag bench-jobs-more" title="${tip}">共 ${list.length} ${unit}</span>` : '';
   return `<div class="chips bench-jobs">${chips}${tail}</div>`;
 };
+const benchJobsBrief = (jobs, max = 5) => tagListBrief((jobs || []).map((j) => j.task), max, '条');
 // a benchmark's generalization (benchmarks.py): every axis of AXES at L0–L3 and a note, fixed when it is created
 const BENCH_GEN = {L0: 0, G1: 1, G2: 2, G3: 3};  // the level's grade on every axis; D (diagnostic) is set by hand
 const genOfLevel = (level) => Object.fromEntries(AXES.map(([k]) => [k, BENCH_GEN[level] ?? 0]));
@@ -3397,7 +3397,7 @@ function viewSimDatasets() {
     const t = simdsTotals(d);
     return `<tr data-open="simdataset" data-id="${esc(d.id)}" tabindex="0" class="${UI.drawer?.id === d.id ? 'sel' : ''}">
       <td><div class="t-main">${esc(d.name || benchSlug(d))}</div><div class="t-sub mono">${esc(d.id)}</div></td><td class="mono">v${d.version}</td>
-      <td>${st(simdsState(d.status), SIMDS_STATUS[d.status] || d.status)}</td><td class="small mono">${t.tasks.map(esc).join('<br>') || '—'}</td>
+      <td>${st(simdsState(d.status), SIMDS_STATUS[d.status] || d.status)}</td><td class="small">${tagListBrief(t.tasks, 5, '个')}</td>
       <td class="num">${t.parts.length}</td><td class="num">${t.episodes.toLocaleString()}</td><td class="num">${t.frames ? t.frames.toLocaleString() : '—'}</td>
       <td class="small">${qaText(t.qa)}</td></tr>`;
   }).join('')}</tbody></table></div>` : `<div class="card">${empty('layers', '没有数据集', '平台启动时写入默认数据集；也可以新建')}</div>`}</div>`;
