@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，基于 `origin/main@bdfb1ab`）：共享库全部 2860 件物体（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` 已在运行目录备好，**还没提交资产库**（等读写 key 和审核；「最近任务」第一节）。
+本会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，变基到 `origin/main@06c7142`）：共享库全部 2860 件物体（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` 已在运行目录备好，**还没提交资产库**（等读写 key 和审核；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
@@ -95,7 +95,7 @@
 - **运行时影响**：只有用 `<标签>` 占位符的任务会变；上游 54 个榜单任务的指令都是固定句子，不受影响，只有 `general_pickup`（"Pick up the <target> by 10 cm."）以后从名称里取词，不再用整句描述。新建的 `description.json` 只含 `names`，`load_desc_info` 读出的 `description` 为空，和以前没文件时一样。
 - **验证**：本机 `bash scripts/check.sh`（uv 临时环境，Python 3.11、ruff 0.11.7）201 passed、5 skipped；`test_object_names.py` 加了新建文件、不重写、`missing` 的用例。`5090-2`：`object_names.py check` 2871 条通过，`missing` 对三个根目录退出 0；`build_overlay.py` 从共享库拷出原文件（逐个和 `.r2s_release.json` 哈希比对，0 处被本地改过）写入名称，得到 `overlay/Assets/...` 下 2653 个要改的文件（清单 `overlay/changed.txt`，跳过 194 个软链接别名目录，免得父路径冲突）；在 `RoboDojo` 环境里用 `load_desc_info` 逐个回读 2653/2653 与表一致，除 `names` 外字段不变，新建 316 个。抽查了二十来件名称和图片对得上。没跑 Isaac 任务。
 - **待办（入口）**：用有写权限的账号 key 提交资产库，审核通过后同步：
-  `ssh 5090-2 'cd /data/robodojo-runs/names-all-20261103 && R2S_URL=http://<网关>:10081 R2S_API_KEY=r2s_... python3 /opt/r2s-platform/current/src/real2sim_platform/asset_client.py submit --root overlay $(cat overlay/changed.txt) --note "全部物体指令名称（大类+中英3级），只改 description.json"'`，管理员在「资产 · 资产入库」通过，`r2s sync-assets`（或等 10 分钟定时器）。平台详情的「指令名称」一节对官方资产也会出现。重新生成 GenieSim（`geniesim.py` 写旧的单级英文 `names`）或其他物体后要再 `apply`。
+  `ssh 5090-2 'cd /data/robodojo-runs/names-all-20261103 && R2S_URL=http://<网关>:10081 R2S_API_KEY=r2s_... python3 asset_client.py submit --root overlay $(cat overlay/changed.txt) --note "全部物体指令名称（大类+中英3级），只改 description.json"'`，（运行目录里的 `asset_client.py` 是本分支拷过去的；平台代码 11-03 起在子模块 `BanzhiFlywheelWeb/`）管理员在「资产 · 资产入库」通过，`r2s sync-assets`（或等 10 分钟定时器）。平台详情的「指令名称」一节对官方资产也会出现。重新生成 GenieSim（`geniesim.py` 写旧的单级英文 `names`）或其他物体后要再 `apply`。
 ### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
 
 - **用户要求**：这个倒豆的评测（WanVlmMask eps380-38500 的上海场景和站位对齐，10-26；同设置的 EWAM 520v3，11-02）没有记录在仿真平台的测试基准里。用户选的做法：按这次设置登记新基准（实验室 + 办公室两个条目，seed 14 × 10），直接发布两次已跑完的结果。
