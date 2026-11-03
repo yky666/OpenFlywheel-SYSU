@@ -239,6 +239,7 @@ def test_account_migration():
     old.close()
     store = server.Store(path)
     bob = {"username": "bob", "name": "Bob", "admin": False, "guest": False, "sim_admin": False, "ds_admin": False}
+    bob["approved"] = True
     assert store.users() == [bob]
     assert store.check("bob", "password1") == bob
     everywhere = {"admin": True, "sim_admin": True, "ds_admin": True}
@@ -293,7 +294,9 @@ def test_http():
         assert request("GET", "/api/info")[0] == 401 and request("GET", "/api/me")[0] == 401
         assert login("alice", "wrong-pass")[0] == 401 and login("nobody", "password1")[0] == 401
         status, me, cookie = login("alice", "password1")
-        alice = dict(username="alice", name="张三", admin=True, guest=False, sim_admin=True, ds_admin=True)
+        alice = dict(
+            username="alice", name="张三", admin=True, guest=False, sim_admin=True, ds_admin=True, approved=True
+        )
         assert status == 200 and me == alice
         assert cookie.startswith("r2s_session=")
         session["Cookie"] = cookie
@@ -630,7 +633,7 @@ def test_http():
             return status, json.loads(data)
 
         carol = {"username": "carol", "name": "李四", "password": "password1"}
-        member = {"admin": False, "guest": False, "sim_admin": False, "ds_admin": False}
+        member = {"admin": False, "guest": False, "sim_admin": False, "ds_admin": False, "approved": True}
         assert users("POST", body={**carol, "password": "short"})[0] == 400
         assert users("POST", body={**carol, "username": "a b"})[0] == 400
         status, listed = users("POST", body=carol)

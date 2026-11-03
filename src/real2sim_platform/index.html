@@ -255,6 +255,8 @@ tr.clickable:hover td { background: var(--surface-2); }
 .btn-bad:hover { background: #991B1B; }
 .btn-ghost { border-color: transparent; background: transparent; }
 .btn-ghost:hover { border-color: transparent; }
+.btn-link { min-height: auto; padding: 0; border: 0; background: transparent; color: var(--primary); font-weight: 500; }
+.btn-link:hover { text-decoration: underline; background: transparent; border-color: transparent; }
 .btn-icon { width: 36px; padding: 0; }
 .btn-block { width: 100%; }
 .btn-lg { min-height: 44px; }
@@ -825,15 +827,27 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
   </defs>
 </svg>
 <div id="login" class="login" hidden>
-  <form class="card login-card" onsubmit="event.preventDefault(); doLogin()" novalidate>
+  <form id="auth-login" class="card login-card" onsubmit="event.preventDefault(); doLogin()" novalidate>
     <div class="brand login-brand"><span class="wordmark">Banzhi<em>Flywheel</em></span><small>仿真平台 · 数据平台</small></div>
-    <div><h1>登录</h1><p class="muted small">用管理员分配的账号登录，你的录入和质检结论都会以这个账号署名。</p></div>
+    <div><h1>登录</h1><p class="muted small">登录后录入和质检结论都会以你的显示名署名。</p></div>
     <label class="field">用户名<input id="lg-user" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
     <label class="field">密码<span class="pw"><input id="lg-pass" name="password" type="password" autocomplete="current-password" required aria-describedby="lg-err">
       <button class="btn btn-icon" type="button" aria-label="显示密码" aria-pressed="false" onclick="togglePw(this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></span></label>
     <p id="lg-err" class="field-error" role="alert"></p>
     <button id="lg-btn" class="btn btn-primary btn-lg btn-block" type="submit">登录</button>
-    <p class="hint">没有账号？请平台管理员在「成员管理」里为你创建。</p>
+    <p class="hint">还没有账号？<button class="btn btn-link" type="button" onclick="showRegister()">注册</button>（提交后需系统管理员审核）</p>
+  </form>
+  <form id="auth-register" class="card login-card" hidden onsubmit="event.preventDefault(); doRegister()" novalidate>
+    <div class="brand login-brand"><span class="wordmark">Banzhi<em>Flywheel</em></span><small>仿真平台 · 数据平台</small></div>
+    <div><h1>注册</h1><p class="muted small">填写中文全名、姓名的小写全拼作为登录用户名，并设置密码。提交后需系统管理员审核通过才能登录。</p></div>
+    <label class="field">中文全名<input id="rg-name" maxlength="32" autocomplete="name" placeholder="如 张三" required></label>
+    <label class="field">用户名（全拼）<input id="rg-user" maxlength="32" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="如 zhangsan" required></label>
+    <label class="field">密码<span class="pw"><input id="rg-pass" type="password" autocomplete="new-password" required aria-describedby="rg-err">
+      <button class="btn btn-icon" type="button" aria-label="显示密码" aria-pressed="false" onclick="togglePw(this)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button></span></label>
+    <label class="field">再输一次密码<span class="pw"><input id="rg-pass2" type="password" autocomplete="new-password" required></span></label>
+    <p id="rg-err" class="field-error" role="alert"></p>
+    <button id="rg-btn" class="btn btn-primary btn-lg btn-block" type="submit">提交注册</button>
+    <p class="hint">已有账号？<button class="btn btn-link" type="button" onclick="showAuthLogin()">返回登录</button></p>
   </form>
 </div>
 <div class="app" hidden>
@@ -5025,15 +5039,18 @@ function viewUsers() {
     <button class="btn btn-icon btn-ghost" type="button" aria-label="关闭" onclick="UI.cred = null; render()">${ic('close')}</button></div>` : '';
   const rows = USERS.map((u) => {
     const self = u.username === ME.username, who = esc(u.username);
+    const status = u.approved ? '<span class="st ok">已通过</span>' : '<span class="st bad">待审核</span>';
+    const approve = u.approved ? '' : `<button class="btn btn-ok" type="button" onclick="approveUser(this.closest('tr').dataset.user)">${ic('check')}通过审核</button> `;
     return `<tr data-user="${who}"><td><span class="mono t-main">${who}</span>${self ? ' <span class="tag">你</span>' : ''}</td>
       <td><input type="text" value="${esc(u.name)}" maxlength="32" aria-label="${who} 的显示名" style="width:100%;max-width:220px"
         onchange="editUser(this.closest('tr').dataset.user, {name: this.value})"></td>
+      <td>${status}</td>
       <td><label class="nowrap"><input type="checkbox" ${u.admin ? 'checked' : ''} aria-label="${who} 是系统管理员" ${self ? 'disabled title="不能取消自己的系统管理员权限"' : ''}
         onchange="editUser(this.closest('tr').dataset.user, this.checked ? {admin: true} : {admin: false, sim: 'admin', datasets: 'admin'})"> 系统管理员</label></td>
       ${[['sim', '仿真平台', SIM_ROLES, simRole(u)], ['datasets', '数据平台', DS_ROLES, dsRole(u)]].map(([k, label, roles, v]) =>
         `<td><select aria-label="${who} 的${label}角色" ${u.admin ? 'disabled title="系统管理员在各板块都是管理员"' : ''}
           onchange="editUser(this.closest('tr').dataset.user, {${k}: this.value})">${opts(roles, v)}</select></td>`).join('')}
-      <td class="nowrap"><button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
+      <td class="nowrap">${approve}<button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
         onclick="resetPassword(this.closest('tr').dataset.user)">${ic('key')}重置密码</button>
         <button class="btn btn-icon" type="button" aria-label="删除 ${who}" title="删除账号" ${self ? 'disabled' : ''}
         onclick="deleteUser(this.closest('tr').dataset.user)">${ic('trash')}</button></td></tr>`;
@@ -5041,9 +5058,10 @@ function viewUsers() {
   const seg = (k, roles, label) => `<div class="field">${label}<div class="segctl" role="group" aria-label="新账号的${label}角色">${Object.entries(roles).map(([v, text]) =>
     `<button type="button" aria-pressed="${nu[k] === v}" onclick="UI.nu.${k} = '${v}'; render()">${text}</button>`).join('')}</div>
     <small>${(k === 'sim' ? SIM_ROLE_HINT : DS_ROLE_HINT)[nu[k]]}</small></div>`;
-  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
+  const pending = USERS.filter((u) => !u.approved).length;
+  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号${pending ? ` · ${pending} 个待审核` : ''}，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
   ${cred}<div class="grid users">
-    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>状态</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
     <section class="card"><div class="card-h"><h2>新建账号</h2></div><div class="card-b">
       <form class="stack" onsubmit="event.preventDefault(); createUser()">
         <label class="field">用户名<input id="nu-user" value="${esc(nu.username)}" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -5079,9 +5097,39 @@ function showLogin(message = '') {
   $('#main').innerHTML = '';
   document.querySelector('.app').hidden = true;
   $('#login').hidden = false;
+  showAuthLogin(message);
+}
+function showAuthLogin(message = '') {
+  $('#auth-login').hidden = false;
+  $('#auth-register').hidden = true;
   $('#lg-err').textContent = message;
   $('#lg-user').setAttribute('aria-invalid', String(Boolean(message)));
   ($('#lg-user').value ? $('#lg-pass') : $('#lg-user')).focus();
+}
+function showRegister() {
+  $('#auth-login').hidden = true;
+  $('#auth-register').hidden = false;
+  $('#rg-err').textContent = '';
+  $('#rg-name').focus();
+}
+async function doRegister() {
+  const btn = $('#rg-btn'), name = $('#rg-name').value.trim(), username = $('#rg-user').value.trim().toLowerCase();
+  const password = $('#rg-pass').value, again = $('#rg-pass2').value, err = $('#rg-err');
+  err.textContent = !name ? '请输入中文全名' : !username ? '请输入用户名全拼' : password.length < 8 ? '密码至少 8 位' : password !== again ? '两次输入的密码不一致' : '';
+  if (err.textContent) return;
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+  try {
+    const r = await fetch('/api/register', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, username, password})});
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `${r.status} ${r.statusText}`);
+    showAuthLogin(body.message || '注册已提交，请等待管理员审核后再登录');
+    $('#rg-pass').value = $('#rg-pass2').value = '';
+  } catch (e) {
+    err.textContent = e.message;
+  }
+  btn.disabled = false;
+  btn.textContent = '提交注册';
 }
 async function doLogin() {
   const btn = $('#lg-btn'), username = $('#lg-user').value.trim(), password = $('#lg-pass').value;
@@ -5231,6 +5279,14 @@ async function deleteUser(username) {
     toast(`已删除 ${username}`);
     render();
   } catch (err) { toast(`删除失败：${err.message}`, true); }
+}
+async function approveUser(username) {
+  try {
+    USERS = await userApi(username, {method: 'PUT', body: JSON.stringify({approved: true})});
+    toast(`已通过 ${username} 的注册审核`);
+    renderNav();
+    render();
+  } catch (err) { toast(`审核失败：${err.message}`, true); }
 }
 async function load() {
   DOWN = {};
