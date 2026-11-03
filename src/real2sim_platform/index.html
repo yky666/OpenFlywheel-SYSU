@@ -2613,18 +2613,20 @@ function verCard(m, x) {
   return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b class="mono">${esc(verName(x))}</b>${x.label ? ` <b>${esc(x.label)}</b>` : ''} <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span>
       ${x.imported_from ? `<span class="tag" title="模型登记之前的评测，权重按那次评测实际用的路径，不是 OSS">从评测导入</span>` : ''}${submit}</div>
     <dl class="kv" style="margin-top:8px"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(x.changes || (x.version === 1 ? '初版' : '—'))}</dd>
-      <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd>${code(x.weights, '复制路径')}</dd>
+      <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd class="small" style="white-space:pre-wrap">${esc(x.weights)}</dd>
       ${verData(x) ? `<dt>训练数据</dt><dd class="small">${verData(x)}</dd>` : ''}${x.notes ? `<dt>备注</dt><dd class="small" style="white-space:pre-wrap">${esc(x.notes)}</dd>` : ''}
       <dt>评测</dt><dd class="small">${evs.length ? evs.map((d) => { const [sr] = evalOverall(d); return `${link('evaluation', d.id)} · ${esc(EVAL_STATUS[d.status] || d.status || '—')}${sr == null ? '' : ` · ${pct(sr)}`}`; }).join('<br>') : '还没有'}</dd></dl></div>`;
 }
 function drawerModel(m) {
-  const edit = canEditModel(m), lock = edit ? '' : 'disabled', vers = [...(m.versions || [])].reverse();
+  const edit = canEditModel(m), editing = edit && UI.modelEdit === m.id, vers = [...(m.versions || [])].reverse();
   return {
     title: modelName(m), sub: `${m.id} · 登记人 ${memberName(m.owner) || '—'}`,
     actions: `${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
+      ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="UI.modelEdit = ${editing ? 'null' : 'this.dataset.id'}; render()">${ic(editing ? 'check' : 'edit')}${editing ? '完成' : '编辑'}</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="removeDoc('model', this.dataset.id)">${ic('trash')}删除</button>` : ''}`,
-    body: `${sec('模型', `<div class="form">${row('显示名称', 'name', inp(m, 'name', 'text', lock))}
-      ${row('模型介绍', 'description', area(m, 'description', `rows="3" placeholder="模型结构、用途、训练流程" ${lock}`))}</div>`)}
+    body: `${sec('模型', editing ? `<div class="form">${row('显示名称', 'name', inp(m, 'name'))}
+      ${row('模型介绍', 'description', area(m, 'description', 'rows="3" placeholder="模型结构、用途、训练流程"'))}</div><p class="hint">改动即保存，改完点右上角「完成」。</p>`
+      : `<dl class="kv"><dt>显示名称</dt><dd>${esc(modelName(m))}</dd><dt>模型介绍</dt><dd class="small" style="white-space:pre-wrap">${esc(m.description || '—')}</dd></dl>`)}
     ${modelTrend(m)}${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
       : `<div class="small muted">还没有版本${edit ? '：点「发新版本」填第一个版本' : ''}</div>`)}
     <p class="hint">版本发出后不改；写错了就再发一个版本，在差异里说明。</p>`,
@@ -5818,6 +5820,7 @@ function openDrawer(kind, id, trigger) {
   const wasOpen = Boolean(UI.drawer);
   if (UI.drawer?.id !== id) delete UI.vpick[id];  // a freshly opened object shows its own render
   if (UI.dsEdit !== id) UI.dsEdit = null;  // another record opens in view mode
+  if (UI.modelEdit !== id) UI.modelEdit = null;
 
   UI.drawer = {kind, id};
   if (!wasOpen) UI.drawerRet = trigger || document.activeElement;
@@ -5829,6 +5832,7 @@ function closeDrawer() {
   if (stashDraft()) toast('没提交的内容已暂存，重新点登记按钮可以继续填写');
   UI.drawer = null;
   UI.dsEdit = null;
+  UI.modelEdit = null;
   UI.newKey = null;  // a new key's token is shown once
   render();
   UI.drawerRet?.focus?.();
