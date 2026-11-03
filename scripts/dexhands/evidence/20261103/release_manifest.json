@@ -1,0 +1,27 @@
+{
+  "file": "G1D_FourHands_Validation_20261103.zip",
+  "bytes": 4802377091,
+  "sha256": "9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483",
+  "parts": [
+    {
+      "file": "G1D_FourHands_Validation_20261103.zip.part01",
+      "bytes": 1500000000,
+      "sha256": "1b8145422dff0a5ebb7a9001f8c17c6ea44af702ffb1039472b4b50369c52762"
+    },
+    {
+      "file": "G1D_FourHands_Validation_20261103.zip.part02",
+      "bytes": 1500000000,
+      "sha256": "7b71bf269e9cc947a0774511be2029dd1d4016ab078545f5e57ceb8bd02a7993"
+    },
+    {
+      "file": "G1D_FourHands_Validation_20261103.zip.part03",
+      "bytes": 1500000000,
+      "sha256": "f4278be5bbfbce592334c45f6011c5919776881f0d6872ebcb272281a0efb70d"
+    },
+    {
+      "file": "G1D_FourHands_Validation_20261103.zip.part04",
+      "bytes": 302377091,
+      "sha256": "087833cf78b5d7d2d4b628c353a7ed5e67e89ebc6aa0131d692834cb64fcc062"
+    }
+  ]
+}

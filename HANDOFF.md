@@ -1,5 +1,13 @@
 # Project Handoff
 
+## 四套灵巧手 PR 发布（2026-11-03，进行中）
+
+- 用户要求以 `Joker-of-Gotham <1211095767@qq.com>` 交付完整包并发 PR；已完成远程手动登录，并在本轮明确指示上传 PR，现按已准备方案发布草稿 PR 和完整交付。独立目录 `/mnt/data2/Codex-four-hands-pr-20261103/repo`，分支 `Joker-of-Gotham/feat-g1d-four-dexhands`，基于新取的 `origin/main@96466f8`。此仓库旧称 RoboRSR，GitHub 已重命名为 `Zheng-Chong/BanzhiFlywheel`。
+- 原始物理录制基线 `2cf5b6d` 与密封 ZIP 均不改写。136 手轴、240 方向、126 接触组合通过；自由物体抓起/保持/释放 22/24，Wuji 2.1 双手球体保持失败，精确回置另列；不能冒充完整任务全过、真机标定或新主线上的物理重跑。
+- 代码保留当前主线 `init_joints` / reset 改动，新增四模型注册、独立手轴动作、Inspire 联动及离线协议解码、原生法向接触观测、同帧导出与独立审计。CI 下载四模型 LFS、安装临时私有资产并运行新增 CPU 测试。源模型哈希和厂家来源保留，未改几何尺度或扩大碰撞排除。
+- 完整包 4,802,377,091 bytes，SHA256 `9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483`；准备四个 Release 分卷与重组脚本，不将压缩包或原始 HDF5 放进 Git。摘要及选择见 `scripts/dexhands/evidence/20261103/`；Release / PR 还未创建。
+- 独立认证已确认 `Joker-of-Gotham` 有本仓库写权限；不使用 / 改动工作站 `yky666` 登录、全局 Git 配置、生产平台或共享资产。新分支专用手部 CPU 38 passed；可运行的主线 CPU 206 passed、5 skipped、82 subtests passed。新 Python 文件51个 lint/format通过。全套 check 在私有 BanzhiFlywheelWeb 依赖门处被阻断（该账号对此子仓库404），XPolicyLab 下载另有网络断连；没有声称全套通过。完整检查与权限限制记录在准备目录中；已获本轮提交授权；发布状态以该目录后续 receipt 为准，不自动 merge。
+
 更新时间：2026-11-03
 本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
