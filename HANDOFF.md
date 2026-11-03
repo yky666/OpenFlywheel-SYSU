@@ -84,6 +84,12 @@
 
 ## 最近任务
 
+### 塑料收纳盒 `Rigid/plastic_box/00000`（2026-10-28，分支 `z/objects-plastic-box`）
+
+- 平台建模任务（徐鹤鸣 10-28 登记）：PP 方盒，下半白色、上半灰色，151 g，外边长 151.5、内边长 140.2 mm，不要求物理测试。新脚本 `scripts/objects/make_plastic_box.py` 生成 00000 和 6 个泛化变体 00001–00006（`variant_of` 00000；颜色、材质、尺寸、形状都变）。
+- 结构：灰色外沿 `/root/visual/band`（外 151.5、开口 140.2，壁厚 5.65 mm，高 27 mm）罩在白色盒身 `/root/visual/model` 上，盒身每边内收 8.5 mm、向底部再收 2.5 mm，平底；外沿内侧下降 8 mm 后接白色内壁的小台阶。高约 100 mm 由正面照片按外沿宽度换算。除两项实测外都是照片估计。碰撞体：24 边形底板 + 三层高度的盒壁分片（00000 共 52 块），顶部不封；脚本断言没有凸包进入盒内空腔、每块 ≤ 64 点。没有实测摩擦，不写摩擦键。
+- 验证：`measurements_mm` 两项误差 0；`check_object.py --image-dir` 七件 OK（倾角 0°），`sim.png`、`check.json` 已同步到部署机；和照片的对比图看过，外沿、收腰和圆角一致。`check_object` 的固定灯光比照片亮，预览图里外沿显得偏浅。生成结果在 5090-2 `/data/robodojo-runs/plastic_box-20261028-144657/ovl/Rigid/plastic_box/`；已装共享库 `Object/Real2Sim`（2026-10-29，新增目录、没有覆盖，回滚清单 `/data/robodojo-assets/backups/added-objects-1029-20261029-120207.txt`）。
+
 ### 透明扁圆瓶 `Clutter/plastic_bottle/00013`（2026-10-28，分支 `z/objects-plastic-bottle-00006`）
 
 - 平台建模任务（徐鹤鸣 10-28 登记）：透明 PP 瓶，65 g，开口外径 40.1、类椭圆瓶身短边 70、长边 104.1 mm，没有标签，要求瓶盖做成可移除结构、只做静置测试。`make_plastic_bottle.py` 加第三个系列 `OVAL`（`OvalBottle`、`build_oval`）：类椭圆截面（介于椭圆和圆角矩形之间）向底部收到 0.85、底边圆角 13 mm，150 mm 处起宽瓶肩接约 39 mm 的短圆瓶颈，五角星内凹瓶底，壁厚 0.9 mm（按 65 g 反推），透明 PP 加细颗粒法线贴图；半透明白色螺纹盖 Ø44.5 × 24 mm。总高约 235 mm（含盖）由正面照片按宽度换算，除三项实测外都是照片估计。
@@ -148,6 +154,7 @@
 ### 物体资产分支整合（2026-11-03）
 
 - 本次从最新 main 整合物体资产分支，保留当前平台拆仓和服务器运维约定；原分支的资产记录见本节后续条目。
+- `z/objects-plastic-box`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-plastic-bottle-00006`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-paper-cup`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-cup-can-1028`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
