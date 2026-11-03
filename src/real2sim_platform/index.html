@@ -2569,7 +2569,8 @@ function verFields(p, last, first) {  // the fields of a new version; code and t
     ${wzFld(`${p}-name`, '版本号', `<input id="${p}-name" class="mono" maxlength="32" placeholder="1.1.0" autocomplete="off">`, {req: true, hint: '自己定，例如 1.1、1.1.0、1.1.0.post；同一个模型里不能重复'})}
     ${wzFld(`${p}-label`, '版本标题', `<input id="${p}-label" maxlength="40" placeholder="step3000 · 夹爪 0.96" autocomplete="off">`, {hint: '成功率图和版本下拉里跟在版本号后面（可选）'})}
     ${first ? '' : wzFld(`${p}-changes`, '较上一版本的差异', note('changes', '训练数据、步数、结构、超参、推理设置改了什么，为什么改', 3), {wide: true, req: true})}
-    ${wzFld(`${p}-code`, '推理代码', note('code', '代码仓地址 + 分支或 commit，或 DSW 上的路径（/mnt/data/…、/mnt/workspace/…）；推理入口和启动命令', 2, last?.code), {wide: true, req: true})}
+    ${wzFld(`${p}-code`, '推理代码', `<input id="${p}-code" class="mono" value="${esc((last?.code || '').replace(/\s*\n\s*/g, ' '))}" placeholder="github.com/…@commit 或 /mnt/workspace/…" autocomplete="off">`,
+      {wide: true, req: true, hint: '代码仓地址 + 分支或 commit，或 DSW 上的路径（/mnt/data/…、/mnt/workspace/…）；推理入口、启动命令和环境写在仓库的 README 或备注里'})}
     ${wzFld(`${p}-weights`, '权重（DSW 路径）', `<input id="${p}-weights" class="mono" placeholder="/mnt/data/… 或 /mnt/workspace/…" autocomplete="off">`,
       {wide: true, req: true, hint: `dsw-share1 上能读到的路径：/mnt/data 是 PAI OSS（${OSS_MOUNT[1]} 的挂载），/mnt/workspace 是 NAS。指到具体的 checkpoint 目录或文件；不上传文件，评测时从 dsw-share1 经提交人的电脑中转到 5090-2`})}
     ${wzFld(`${p}-data`, '训练数据', `<select id="${p}-data" onchange="$('#${p}-ext').hidden = this.value !== EXTERNAL">${opts({'': Object.keys(ds).length ? '选择训练用的数据集' : '还没有数据集', ...ds, [EXTERNAL]: '平台外的数据（真机、OSS / NAS 上的数据等）'}, data)}</select>`,
