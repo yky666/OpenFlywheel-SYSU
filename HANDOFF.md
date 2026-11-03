@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-asset-gate`（worktree `../RoboDojo-asset-gate`）：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
@@ -79,7 +79,7 @@
 - **用户要求**：登记模型要填的太多；「名称」改「显示名称」，「编号」改「模型 ID」，「框架」不要，「说明」改「模型介绍」，第一个版本不放在登记模型里。
 - **改动**（只改页面和报错文字，数据格式不变）：登记表单只剩显示名称、模型 ID、模型介绍，登记后打开模型详情，在那里点「发新版本」发 v1（v1 不要求「较上一版本的差异」，和之前一样）；模型列表去掉「框架」列，模型详情去掉框架字段，`FRAMEWORKS` 下拉删除。后端 `models.MODEL_FIELDS` 仍收 `framework`，老记录和评测申请里抄的 `reg.framework`（脚本专家基线靠 `scripted_demo` 识别）不受影响。
 - **验证**：`uv run ... pytest src/real2sim_platform` 31 passed；`ruff check` 通过；页面脚本 `node --check`；本机临时平台（`/tmp/r2s-slim`）浏览器里登记模型 → 0 个版本、无 framework 字段 → 详情发 v1 成功。本机 `check.sh` 的 pytest 用到 conda Python 缺 `transforms3d`，没跑全量，交给 CI。
-- **上线**：未部署；合并后 `split.sh gateway <sha>`（页面在网关）并 `r2s deploy <sha>`（报错文字在 5090-2 后端）。
+- **上线**：[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132) 合并 `a98a619`，11-03 11:1x 用户确认后已部署：`r2s deploy a98a619`（5090-2 后端）、`split.sh gateway a98a619`（网关）；线上页面已是新表单。回滚：`ssh 5090-2 r2s rollback`、`split.sh rollback gateway`。
 
 ### 线上基准补写泛化、平台外的训练数据（2026-11-02 晚，`chongzheng/platform-eval-external-data`）
 
