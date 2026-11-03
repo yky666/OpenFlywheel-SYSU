@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，变基到 `origin/main@06c7142`）：共享库全部 2860 件物体（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 18:11 已提交资产库**（`20261103-181130-d38dc2`，待「资产 · 资产入库」审核；「最近任务」第一节）。
+本会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，变基到 `origin/main@06c7142`）：共享库全部 2860 件物体（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
@@ -95,7 +95,8 @@
 - **运行时影响**：只有用 `<标签>` 占位符的任务会变；上游 54 个榜单任务的指令都是固定句子，不受影响，只有 `general_pickup`（"Pick up the <target> by 10 cm."）以后从名称里取词，不再用整句描述。新建的 `description.json` 只含 `names`，`load_desc_info` 读出的 `description` 为空，和以前没文件时一样。
 - **验证**：本机 `bash scripts/check.sh`（uv 临时环境，Python 3.11、ruff 0.11.7）201 passed、5 skipped；`test_object_names.py` 加了新建文件、不重写、`missing` 的用例。`5090-2`：`object_names.py check` 2871 条通过，`missing` 对三个根目录退出 0；`build_overlay.py` 从共享库拷出原文件（逐个和 `.r2s_release.json` 哈希比对，0 处被本地改过）写入名称，得到 `overlay/Assets/...` 下 2653 个要改的文件（清单 `overlay/changed.txt`，跳过 194 个软链接别名目录，免得父路径冲突）；在 `RoboDojo` 环境里用 `load_desc_info` 逐个回读 2653/2653 与表一致，除 `names` 外字段不变，新建 316 个。抽查了二十来件名称和图片对得上。没跑 Isaac 任务。
 - **提交**：11-03 18:11 用 `5090-2:/root/.r2s_submit.key`（账号 徐鹤鸣 `xuheming`，用户同意使用）提交，`20261103-181130-d38dc2`，2653 个文件、4.6 MB，状态 pending；命令在运行目录 `submit.log` 旁：`python3 asset_client.py submit $(cat overlay/changed.txt) --root overlay --key-file /root/.r2s_submit.key --note ...`（路径要紧跟 `submit`，放在选项后面 argparse 不认）。客户端收到 502「数据平台后端没有回应」，但后端处理完照常存下了这次提交（见下面第一条问题）。
-- **待办（入口）**：管理员在「资产 · 资产入库」审核 `20261103-181130-d38dc2`，通过后 `ssh 5090-2 r2s sync-assets`（或等 10 分钟定时器），再在 `5090-2` 上用 `object_names.py check` 和 `load_desc_info` 回读 `/data/robodojo-assets` 下 2653 个文件确认带上了名称。平台详情的「指令名称」一节对官方资产也会出现。重新生成 GenieSim（`geniesim.py` 写旧的单级英文 `names`）或其他物体后要再 `apply`。
+- **入库**：11-03 种政审核通过，发布为资产库 v3；`5090-2` 同步到 v3 后，共享库三个根目录下表里的 3054 个物体目录（含软链接别名目录）逐个比对 `description.json` 的 `names` 与 `object_names.json` 一致、0 个缺文件，`load_desc_info` 回读 3054/3054 一致，`missing` 为 0。平台详情的「指令名称」一节对官方资产也会出现。
+- **以后（入口）**：新物体或重新生成 GenieSim（`geniesim.py` 写旧的单级英文 `names`）后，在表里补条目、`check`、`apply`，再按上面的方式提交资产库；`missing` 能列出共享库里表没覆盖的物体。
 - **资产库的两个问题（`BanzhiFlywheelWeb/asset_store.py`，未修）**：① `check()` 对每个被改的物体目录都扫一遍整库文件（平方级），一次改上千个物体要超过网关的 120 s `BACKEND_TIMEOUT`，客户端报 502、但提交其实已存下，别重复提交，先用 `GET /api/assets/submissions` 查；② 「没有 USD 模型文件」只在普通文件里找，SimReady 物体的 `.usd` 是指向 `sources/nvidia/` 的软链接（清单记在 `links`），这次 1001 条该警告全是误报。
 ### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
 
