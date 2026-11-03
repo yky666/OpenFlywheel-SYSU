@@ -20,6 +20,27 @@ TWIN_CHECKS = (
     "objects",
 )  # L0 twin: robot stand, object placement, start pose, objects
 GEN_AXES = ("spatial", "scene", "object", "camera", "language")  # the page's AXES, each at L0-L3
+# the upstream benchmark (scripts/internal/task_inventory.py without the g1d_ tasks); eval_nums in _task.yml
+ROBODOJO_TASKS = (
+    "align_blocks arrange_largest_number arrange_largest_number_random build_tower classify_objects "
+    "classify_objects_by_language cover_blocks deposit_coin fasten_screws fill_egg_holder fill_pen_holder "
+    "fold_clothes fold_clothes_random general_pickup hang_mugs hang_mugs_random imitate_sorting_sequence insert_key "
+    "insert_tubes make_kong make_toast make_toast_random match_and_pick_from_conveyor organize_table "
+    "pack_objects_into_box pack_objects_into_box_random pick_from_conveyor_by_image play_Xylophone play_stacking_toy "
+    "play_tic_tac_toe plug_in_charger pour_balls_into_vase pour_by_language pour_liquid_into_cup "
+    "pour_liquid_into_cup_random press_by_number push_T push_T_random put_bottles_into_dustbin solve_equation "
+    "sort_nesting_dolls_by_size sort_nesting_dolls_by_size_random stack_blocks stack_blocks_by_language "
+    "stack_blocks_random stack_bowls stack_bowls_random store_laptop_and_headphones store_laptop_and_headphones_random "
+    "store_tools_in_toolbox swap_T swap_blocks sweep_blocks sweep_blocks_random"
+).split()
+ROBODOJO_25 = {
+    t
+    for base in (
+        "arrange_largest_number fold_clothes hang_mugs make_toast pack_objects_into_box pour_liquid_into_cup push_T "
+        "sort_nesting_dolls_by_size stack_blocks stack_bowls store_laptop_and_headphones sweep_blocks"
+    ).split()
+    for t in (base, f"{base}_random")
+}
 
 DEFAULTS = [
     {
@@ -76,6 +97,33 @@ DEFAULTS = [
         "twin": {k: False for k in TWIN_CHECKS},
         "twin_notes": "布局是 build_asset.py 从上游任务换算的，不是真机摆放；"
         "积木还是 RoboDojo 官方积木，不是积木库的实木积木。",
+    },
+    {
+        "slug": "robodojo",
+        "name": "RoboDojo 官方测评",
+        "status": "active",
+        "level": "G3",
+        "scene": "robodojo_default",
+        "description": "上游 RoboDojo 基准的全部 54 个任务（42 个基础任务 + 12 个 _random 泛化变体），双臂 ARX X5，"
+        "arx_x5 配置、seed 0，每个任务按 _task.yml 的原生回合数（eval_nums 25 或 50，共 2100 回合），"
+        "即 robodojo.sh benchmark --eval-num native。官方训练数据（数据集 robodojo@v1）只有其中 34 个基础任务。",
+        "jobs": [
+            {"task": task, "env_cfg": "arx_x5", "seed": 0, "layouts": 25 if task in ROBODOJO_25 else 50}
+            for task in ROBODOJO_TASKS
+        ],
+        "generalization": {
+            "spatial": 1,
+            "scene": 3,
+            "object": 3,
+            "camera": 0,
+            "language": 3,
+            "notes": "按各任务配置的 xlim / ylim / rotate 随机摆放，和官方训练数据同一范围；相机不变。"
+            "34 个基础任务和训练同分布；12 个 _random 变体换成训练没用过的物体实例（配置里另一组 index），"
+            "并加两片区域各 10 个 Clutter 干扰物；8 个 open 任务（按语言 / 图片 / 算式选目标等）没有训练数据。"
+            "档位取各任务里最高的一档。",
+        },
+        "twin": {k: False for k in TWIN_CHECKS},
+        "twin_notes": "上游仿真基准，没有对应的真机工位，不做孪生。",
     },
 ]
 

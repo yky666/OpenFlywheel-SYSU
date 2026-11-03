@@ -915,8 +915,9 @@ def test_benchmarks(tmp_path, monkeypatch):
     store = server.Store(tmp_path / "db.sqlite3")
     store.add_user("boss", "password1", "管理员", admin=True)
     store.add_user("bob", "password1", "成员")
-    store.sync("task", {t: {} for t in ("g1d_pour_beans_cup_or_mug", "g1d_stack_blocks", "g1d_general_pickup")})
-    assert server.benchmarks.seed_defaults(store) == 2 and server.benchmarks.seed_defaults(store) == 0
+    tasks = ("g1d_pour_beans_cup_or_mug", "g1d_stack_blocks", "g1d_general_pickup", *server.benchmarks.ROBODOJO_TASKS)
+    store.sync("task", {t: {} for t in tasks})
+    assert server.benchmarks.seed_defaults(store) == 3 and server.benchmarks.seed_defaults(store) == 0
     for doc in store.list("benchmark"):
         assert server.benchmarks.error(doc, {d["id"] for d in store.list("task")}) == ""
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
@@ -1108,7 +1109,7 @@ def test_sim_datasets(tmp_path, monkeypatch):
     store = server.Store(tmp_path / "db.sqlite3")
     store.add_user("boss", "password1", "管理员", admin=True)
     store.add_user("bob", "password1", "成员")
-    assert server.sim_datasets.seed_defaults(store) == 2 and server.sim_datasets.seed_defaults(store) == 0
+    assert server.sim_datasets.seed_defaults(store) == 3 and server.sim_datasets.seed_defaults(store) == 0
     for doc in store.list("simdataset"):
         assert server.sim_datasets.error(doc, set(names)) == ""
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
