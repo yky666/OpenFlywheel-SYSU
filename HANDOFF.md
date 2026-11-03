@@ -85,6 +85,19 @@
 
 ## 最近任务
 
+### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
+
+- **用户要求**：这个倒豆的评测（WanVlmMask eps380-38500 的上海场景和站位对齐，10-26；同设置的 EWAM 520v3，11-02）没有记录在仿真平台的测试基准里。用户选的做法：按这次设置登记新基准（实验室 + 办公室两个条目，seed 14 × 10），直接发布两次已跑完的结果。
+- **仓库**：从 `chongzheng/eval-motus-lab-beans`（`348c79f`，只在本机，没推、没进 `main`）取办公室配置 `env_cfg/g1d_beans_eps380.yml`、机器人 `env_cfg/robot/g1d_eps380.yml` 和 `_robot_info.json` 一条（实验室那份 `g1d_lab_beans_eps380` 早已在 `main`）。同一提交里 `make_water_cup.py` 的 `GLASS = {}` 没有任何地方赋值，没带过来。
+- **平台**（经网关 API，`chongzheng` 临时会话，用完 `end_session`）：
+  - 基准 `pour_mcups_eps380@v1`「量杯倒豆 · 上海站位」，已启用：`g1d_pour_beans_measuring_cups` × `g1d_lab_beans_eps380` / `g1d_beans_eps380`，seed 14，各 10 个布局（0–9，灰杯）。孪生：站位、摆放、起始姿态 true，物体 false（灰杯没卷尺实测，红豆是 10-23 的旧参数）。
+  - 模型 `wanvlmmask-pourbeans-eps380` v1、`ewam-2krobot15w-pourbeans520v3` v1，权重都是 OSS 路径。11-02 在 dsw-1 核过 sha256：eps380 取 `best_action_l2_38500/pytorch_model/mp_rank_00_model_states.pt`（`6570e7f0…`，和 ModelScope 下载的文件、`pretrained_models/` 那份一致；同目录 `pytorch_model_0.bin` 和 `best_action_l2/` 不是这份），EWAM 取 `checkpoint_step_20000/pytorch_model/mp_rank_00_model_states.pt`（`17087c9a…`）。
+  - 评测 `wanvlmmask-pourbeans-eps380-v1-20261026`、`ewam-2krobot15w-pourbeans520v3-v1-20261102`，状态「已完成」，`result.json` 用 `r2s publish` 发布（源在 `5090-2:/data/robodojo-runs/pour-mcups-bench-20261102/`）。任务判据都是 0：eps380 实验室 0/9（进杯 1035 颗，布局 5 达半杯）、办公室 0/8；EWAM 实验室 0/7、办公室 0/8，没有一颗进杯。
+- **资产没装共享库**：布局、灰杯 `plastic_cup/00001`（md5 `723c92e6…`）和评测时的房间只在 `5090-6:/data/robodojo-runs/motus-lab-beans-20261023/Assets`。核对过：量杯和共享库一致，但灰杯共享库没有，`real_scene1` 和 `real_scene3/usd/background.usda` 都比共享库旧。照装会改到共享库现有的房间，所以按 `pour_beans@v1` 的先例写进条目说明。要在 `5090-2` 上复现，需要先把这套布局和灰杯换到当前房间下重验，结果可能变化。
+- **验证**：`check.sh`（uv 临时环境、ruff 0.11.7）195 passed，75 个失败全是 `test_aurora_integration` 一个测试的子项：新 worktree 没拉 LFS，STL 是指针文件，与本改动无关。任务清单检查、`git diff --check`、两个 YAML 解析另跑通过。平台 API 读回：基准 active、两个条目；两个评测 `benchmark_jobs` 2 条，`auto.result.runs` 按 task + env_cfg 对上。没开浏览器看页面，没 `r2s deploy`（平台不检查 env 配置在不在）。
+- **回合视频**（用户要求同步）：拷到 `5090-2:/root/RoboDojo/eval_result/RoboDojo/g1d_pour_beans_measuring_cups/<评测编号>/{g1d_lab/14_lab,g1d/14_office}/<原运行名>/`，策略目录名用评测编号，平台靠它把回合挂到评测上。只放计入结果的有效回合：从主运行里去掉开局被拒的布局（`_result.json` 的 `details` 去掉、`eval_time` 重算，另记 `dropped_layouts`），eps380 办公室布局 8 用 10:27 那次重跑（主运行里那次开局被拒）。暂存目录在 `5090-6:/data/robodojo-runs/motus-lab-beans-20261023/platform_sync/`。`r2s scan` 后平台回合数 +32（9 / 8 / 7 / 8，和 `result.json` 一致），每回合 5 路视频，不缺必需相机。
+- **没做**：`rtx5090-180` 的 tmux `ewam-8121` 服务端还在占用 GPU 0（约 20 GB）。
+
 ### 蓝色超细纤维家政毛巾两件 + 布料检查脚本；Newton 对比 PhysX 实测（2026-11-02，`chongzheng/objects-microfiber-towel`）
 
 - **用户要求**：按 3 张商品图建 30×30 cm、30×70 cm 的普通家政毛巾，填到平台；随后补充本体称重 25 g、「几乎没有弹性」，要求加对折检查。
@@ -103,6 +116,7 @@
 
 ### 可整合分支收尾（2026-11-03）
 
+- `chongzheng/bench-pour-beans-eps380`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - `chongzheng/objects-microfiber-towel`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - `chongzheng/beans-other-tasks`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - 分支 `codex/merge-ready-branches-20261103`：整合已存在的 beans 功能历史、毛巾 PR #104 和办公室 Eps380 PR #112。保留 main 最新交接文档、既有资产和平台拆仓约定；不修改生产平台和资产库。
