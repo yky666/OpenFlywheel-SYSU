@@ -59,6 +59,7 @@ SCENES = {  # env config: (scene dir, Room category, Room position, object (x, y
     # school green-screen table: robot 0.19 m behind the edge (root y=-0.79), 0.083 m left of the table centre, lift at
     # zero (the torso keeps its fitted height over this table, see env_cfg/robot/g1d_school.yml)
     "g1d_school": ("real_scene4_school", "real_scene4", [0.0828, -0.302, 0.0], (0.0, -0.06)),
+    "g1d_pick_bucket": ("real_scene4_school", "real_scene4", [0.0835832937, -0.3648223366, 0.0], (0.0, 0.0)),
     # ShenZhen lab desk (tape-measured 1.2 x 0.6 x 0.75 m): front edge at y=-0.60 like the office, stand not measured
     "g1d_shenzhen_lab": ("real_scene5_shenzhen_lab", "real_scene5", [0.0, -0.30, 0.0], (0.0, 0.0)),
 }
@@ -843,19 +844,15 @@ def block_atomic_layout(task):
 
 
 def pick_bucket_layout(assets, room, room_pos, params, rng, index):
-    top = params["table"]["top_z"]
-    return {
-        "Rigid": {
-            "mango_prop": [table_entry(assets, top, "mango_prop", 0, "food", (0.13, -0.49), 90)],
-            "basket": [table_entry(assets, top, "basket", 14, "basket", (0.30, -0.30), 0)],
-        },
-        "Room": room_entry(room, room_pos, top),
-    }
+    from scripts.g1d.pick_bucket_alignment import layout
+
+    return layout(assets, table_entry, room_entry)
 
 
 # the layout generators above, per env config; build_pattern_layouts writes PATTERN_LAYOUTS of each per seed
 PATTERN_TASKS = {
     "g1d_school": {"pick_bucket": pick_bucket_layout},
+    "g1d_pick_bucket": {"pick_bucket": pick_bucket_layout},
     "g1d": {
         "g1d_build_block_pattern": block_pattern_layout,
         "g1d_sort_blocks_by_color": block_sort_layout("color"),

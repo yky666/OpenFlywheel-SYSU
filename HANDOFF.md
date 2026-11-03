@@ -1,3 +1,12 @@
+## pick_bucket recorded-scene correction (2026-11-03)
+
+- User rejected the old preview because initial basket/mango poses did not match collection. Previous probe15 evidence is obsolete for real-scene alignment and load-bearing diagnosis.
+- Added `g1d_pick_bucket` and archived torso-frame source/camera/joints/SHA in `real2sim/tasks/pick_bucket/recorded_alignment.json`; do not confuse raw lift sensor zero with native lift joint zero.
+- Basket is right and nearer than mango; root conversion includes the URDF torso/chassis +53.371 mm forward offset. Added the closed tabletop cable hatch.
+- Normal native run `pick_bucket_recorded_alignment_gate` fails basket startup stability before any task actions. Full acceptance remains failed. All production stability checks enabled. Temporary diagnostic core hooks removed.
+- Native circular basket 00014 and original elliptical task proxy differ in geometry; identity confirmation pending. Preserve measured native dimensions/mass and avoid silently resizing them. Native projected silhouette is still inconsistent with source frame 0. Camera remains a conditional fit.
+- Review comparison/report are published under task preview; old evidence preserved separately. PR #144 stays draft. No shared asset writes or batch collection.
+
 # Project Handoff
 
 ## 2026-11-03: pick_bucket native simulation review (Codex)

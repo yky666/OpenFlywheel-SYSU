@@ -61,3 +61,32 @@ class TestProgress(unittest.TestCase):
         for _ in range(30):
             s.update(0.03, float("inf"), True, 0.2, [0, 0, 0], handle_near=True)
         self.assertEqual(s.stage, 3)
+
+
+class TestRecordedAlignment(unittest.TestCase):
+    def test_basket_right_and_near(self):
+        from scripts.g1d.pick_bucket_alignment import source, xy
+
+        items = source()["object_initialization"]
+        food, basket = xy(items["mango"]), xy(items["basket"])
+        self.assertGreater(basket[0] - food[0], 0.20)
+        self.assertLess(basket[1] - food[1], -0.08)
+
+    def test_torso_origin_not_chassis_origin(self):
+        from scripts.g1d.pick_bucket_alignment import AGV_XY, ROOT_XY, init_joints, source
+
+        self.assertAlmostEqual(AGV_XY[1] + 0.0533714301, ROOT_XY[1])
+        self.assertAlmostEqual(AGV_XY[0] - 0.000167718, ROOT_XY[0])
+        joints = init_joints()
+        self.assertAlmostEqual(joints["right_elbow_joint"], source()["initial_state"]["right_arm"]["qpos"][3])
+        self.assertNotAlmostEqual(
+            joints["LZ_mt_Joint"] + joints["LZ_it_Joint"], source()["initial_state"]["torso"]["height"]
+        )
+
+    def test_camera_remains_conditional(self):
+        from scripts.g1d.pick_bucket_alignment import source
+
+        camera = source()["head_camera"]
+        self.assertFalse(camera["qualified_real_calibration"])
+        self.assertIsNone(camera["distortion"])
+        self.assertAlmostEqual(camera["K_pixels_640x480"][0][0], 266.43189856215844)

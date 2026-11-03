@@ -14,7 +14,12 @@ from env.reward_manager.reward_manager import RewardManager
 
 class PickBucketCommon:
     def __init__(self, config, app, **kwargs):
+        if config.eval_cfg.config_name != "g1d_pick_bucket":
+            raise ValueError("pick_bucket recorded initialization requires --env_cfg_type g1d_pick_bucket")
         super().__init__(config, app, **kwargs)
+        from scripts.g1d.pick_bucket_alignment import configure_camera
+
+        configure_camera(self.camera_manager.init_config)
         self.reward_manager = RewardManager(self.num_envs)
         self.step_lim = 1800
         self.progress = [Progress() for _ in range(self.num_envs)]
@@ -23,10 +28,19 @@ class PickBucketCommon:
 
     def _post_setup_scene(self, sim):
         super()._post_setup_scene(sim)
+        from scripts.g1d.pick_bucket_alignment import apply_lens
+
+        apply_lens(self.camera_manager)
         self.reward_manager.initialize(self)
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed, options=options)
+        from scripts.g1d.pick_bucket_alignment import apply_lens
+
+        apply_lens(self.camera_manager)
+        from scripts.g1d.pick_bucket_alignment import add_hatch
+
+        add_hatch(self.scene_manager)
         self.reward_manager.reset()
         self.progress = [Progress() for _ in range(self.num_envs)]
         self.trace = [[] for _ in range(self.num_envs)]
