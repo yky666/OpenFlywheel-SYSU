@@ -1,11 +1,12 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第四节）。
-同日另一会话分支：`chongzheng/user-register-approval`：自助注册（中文全名、小写全拼用户名、密码），系统管理员在成员管理通过后才能登录（「最近任务」第三节）。
-同一会话前一个分支：`chongzheng/platform-asset-gate`：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第二节）。
-上一会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
+本会话分支：`chongzheng/platform-model-version-form`（worktree `../RoboDojo-model-slim`，基于 `origin/main@40655f6`）：发版抽屉的版本号自己填（如 1.1.0.post）、「短名」改「版本标题」、权重填 DSW 路径（`/mnt/data`、`/mnt/workspace`）、训练数据从数据集里选（「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第五节）。
+同日另一会话分支：`chongzheng/user-register-approval`：自助注册（中文全名、小写全拼用户名、密码），系统管理员在成员管理通过后才能登录（「最近任务」第四节）。
+同一会话前一个分支：`chongzheng/platform-asset-gate`：平台各处（布局、干扰物、随机化可选项、`/file`、物体描述和渲染图）只认已入库的资产，`5090-2` 每 10 分钟检查资产库新版本并同步（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第六节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。
 同日另一会话分支：`chongzheng/platform-asset-store-dsw`（[PR #121](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/121)，已合并 `120853b`）、`chongzheng/platform-asset-store-import`（PR #122）、`chongzheng/platform-asset-store-live`（worktree `../RoboDojo-asset-store`）：长期资产库放到 `dsw-1` 的 NAS（每次入库备份到 OSS），新资产只能用 API key 提交、网页审核后入库，`5090-2` 的共享库用 `r2s sync-assets` 从它同步，平台只显示同步过来的已入库资产；网关记录每次网页修改和每个 key 请求（「最近任务」第一节）。**11-03 00:25 已全部上线**：资产库 v1 = `5090-2` 共享库原样导入，`5090-2` 同步到 v1，平台 0 个物体被标「未入库」。
 同日另一会话分支：`chongzheng/platform-bench-group`（worktree `../RoboDojo-bench-group`，基于 `origin/main@7d6c74c`）：测试基准列表一个基准一行，显示最新启用版本和「共 N 版」（[PR #117](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/117)，已合并 `72ca8d2`、网关已部署；「最近任务」第二节）。
@@ -75,6 +76,13 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 发版抽屉：版本号、DSW 权重路径、训练数据选数据集（2026-11-03 上午，`chongzheng/platform-model-version-form`）
+
+- **用户要求**：版本不要固定 v1，自己填（1.1、1.1.0、1.1.0.post）；「短名」改「版本标题」；推理代码可以是代码仓，也可以是 PAI OSS / NAS 路径；权重不收 `oss://`，收 `/mnt/data`、`/mnt/workspace`；训练数据从平台数据集里选。
+- **改动**：版本加 `name`（版本号，`[0-9A-Za-z][0-9A-Za-z._+-]{0,31}`，同模型不重复，新版本必填；导入的版本可不填）；内部序号 `version` 不变，评测 `model_version`、成功率图、评测关联都还按序号，旧数据不迁移，显示用 `name`，没有就 `v<序号>`。权重只收 `/mnt/(data|workspace)/…`（`dsw-share1` 上 `/mnt/data` 是 ossfs，`/mnt/workspace` 是 NAS），填 `oss://ai-yw2030-oss/2030-EAI/…` 会提示对应的 `/mnt/data/…`；旧版本的 `oss://` 权重照常显示和出 Prompt。训练数据：版本存 `train_dataset`（未弃用的数据集）或 `train_external`，二选一必填；发新版本预填上一版的；提交评测按版本的训练数据预选（旧版本只有 `train_data` 的仍按采集数据名匹配）。申请的 `version` 写版本号，评测编号也用它（`openwam-alpha-v1-2-20261103`）。Prompt 第 0 步和步骤 1 对 DSW 路径直接 `ls` / 中转。
+- **验证**：`pytest src/real2sim_platform` 31 passed（版本号缺 / 非法 / 重复、`oss://` 和服务器路径、训练数据缺 / 不存在 / 两个都给都 400）；`ruff check`、`ruff format --check`、页面脚本 `node --check`；本机临时平台浏览器里发 `1.1.0.post`（平台外数据）和 `1.2`（`beans@v1`），重复版本号、OSS 路径、缺训练数据被拦；提交评测时版本下拉显示 `1.2 · step4000`，两个版本分别预选 `beans@v1` / 平台外的数据；Prompt 写 `ssh dsw-share1 'ls -la /mnt/workspace/ckpt/s4000'`。
+- **上线**：未部署（合并后 `r2s deploy <sha>` + `split.sh gateway <sha>`）。
 
 ### 平台状态备份到 dsw-1、回合目录移进状态目录、定时同步补回删掉的资产（2026-11-03 上午，`chongzheng/platform-state-guard`）
 
