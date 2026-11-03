@@ -2625,6 +2625,7 @@ const modelName = (m) => m?.name || m?.id || '';
 const latestVer = (m) => (m?.versions || []).at(-1);
 const verName = (v) => (v ? (v.name ? `v${v.name}` : `v${v.version}`) : '');
 const verTitle = (v) => `${verName(v)}${v?.label ? ` · ${v.label}` : ''}`;
+const verHeadHtml = (v) => `<b class="mono">${esc(verName(v))}</b>${v?.label ? `<span class="muted"> · ${esc(v.label)}</span>` : ''}`;
 const modelEvals = (id, n) => live(S.evaluation).filter((d) => d.reg?.model === id && (n == null || d.reg?.model_version === n));
 const canEditModel = (m) => Boolean(ME && !ME.guest && (ME.sim_admin || m.owner === ME.username));
 const simdsChoices = () => Object.fromEntries(live(S.simdataset).filter((x) => x.status !== 'deprecated').sort((x, y) => x.id.localeCompare(y.id))
@@ -2669,7 +2670,7 @@ function viewModels() {
     const v = latestVer(m), what = v ? v.changes || '初版' : '';
     return `<tr data-open="model" data-id="${esc(m.id)}" tabindex="0" class="${UI.drawer?.id === m.id ? 'sel' : ''}">
       <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td>
-      <td class="small">${v ? `<b class="mono">${esc(verName(v))}</b>${v.label ? ` ${esc(v.label)}` : ''}<div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
+      <td class="small">${v ? `${verHeadHtml(v)}<div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
       <td class="num">${(m.versions || []).length}</td><td class="num">${modelEvals(m.id).length}</td><td class="small">${esc(memberName(m.owner) || '—')}</td>
       <td class="small muted nowrap num">${fmtTime(m._at)}</td></tr>`;
   }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，再在模型详情里发版本')}</div>`}</div>`;
@@ -2679,7 +2680,7 @@ function verCard(m, x, editing = false) {
   const evs = modelEvals(m.id, x.version);
   const submit = !x.imported_from && ME && !ME.guest
     ? `<button class="btn btn-primary" type="button" style="margin-left:auto" data-id="${esc(m.id)}" data-ver="${x.version}" onclick="openNewEval(this, '', this.dataset.id, this.dataset.ver)">${ic('plus')}提交评测</button>` : '';
-  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b class="mono">${esc(verName(x))}</b>${x.label ? ` <b>${esc(x.label)}</b>` : ''} <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span>
+  return `<div class="card" style="padding:12px 14px;margin-bottom:10px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${verHeadHtml(x)} <span class="small muted">${esc(x.by || '')} · ${fmtTime(x.at)}</span>
       ${x.imported_from ? `<span class="tag" title="模型登记之前的评测，权重按那次评测实际用的路径，不是 OSS">从评测导入</span>` : ''}${submit}</div>
     <dl class="kv" style="margin-top:8px"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(x.changes || (x.version === 1 ? '初版' : '—'))}</dd>
       <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(x.code)}</dd><dt>权重</dt><dd class="small" style="white-space:pre-wrap">${esc(x.weights)}</dd>
@@ -2690,7 +2691,7 @@ function verCardEdit(m, x) {
   const data = x.train_external ? EXTERNAL : x.train_dataset || '', ds = simdsChoices(), first = x.version === 1;
   const note = (vf, ph, rows, v = '') => `<textarea data-vf="${vf}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
   return `<div class="card" style="padding:12px 14px;margin-bottom:10px" data-kind="model" data-id="${esc(m.id)}" data-ver="${x.version}">
-    <div class="small muted" style="margin-bottom:8px"><b class="mono">${esc(verName(x))}</b> · ${esc(x.by || '')} · ${fmtTime(x.at)}</div>
+    <div class="small muted" style="margin-bottom:8px">${verHeadHtml(x)} · ${esc(x.by || '')} · ${fmtTime(x.at)}</div>
     <div class="wz-grid">
       ${wzFld('', '版本号', `<input data-vf="name" class="mono" maxlength="32" value="${esc(x.name || '')}" autocomplete="off">`, {req: true})}
       ${wzFld('', '版本标题', `<input data-vf="label" maxlength="40" value="${esc(x.label || '')}" autocomplete="off">`)}
