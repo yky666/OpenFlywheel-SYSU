@@ -84,6 +84,12 @@
 
 ## 最近任务
 
+### 黑色纸杯 `Clutter/paper_cup/00000`（2026-10-29，分支 `z/objects-paper-cup`）
+
+- 平台建模任务（徐鹤鸣 10-29 登记）：单层纸杯，外壁黑色、杯口和内壁白色，22 g，开口外径 87.9、底部直径 60.5、高度 136.0 mm，杯底有台阶；要求「如果仿真环境支持，做成可以形变的材质」，并做形变测试。本分支是刚体孪生；可形变版本（IsaacLab 官方 `DeformableObject`，PhysX FEM 体积软体）和平台新增的 `deformable` 物体类型另在分支 `z/platform-deformable-objects` 做。
+- 新脚本 `scripts/objects/make_paper_cup.py` 生成 00000 和 6 个泛化变体 00001–00006（`variant_of` 00000）；杯型放在只依赖 numpy 的 `scripts/objects/paper_cup_shape.py`（`paper_cup_profile(params)` 返回各关键高度和内外半径函数），形变版本可以直接导入、不用启动 Isaac Sim。直锥杯壁、3.4 mm 白色卷边（圆环）、杯底内凹 10 mm、裙边底部向内折，杯底和杯壁交界有一圈略深的斜面（俯视照片里看到的「台阶」），一条竖向接缝（外侧 0.8 mm 凸条、内侧细线）。外壁哑光黑、内壁卷边和杯底米白，对照照片测过颜色。碰撞体 81 块凸包（落地的裙边环、内凹高度的底板、杯壁和卷边分片），顶部不封，脚本检查没有凸包进入杯腔。除三项实测外都是照片估计。没有实测摩擦，不写摩擦键。UUID 种子用 `robodojo/clutter/paper_cup/<n>`，和 `make_school_tableware.py` 的旧 `Rigid/paper_cup` 不冲突。
+- 验证：`measurements_mm` 三项误差 0；`check_object.py --image-dir` 七件 OK（倾角 0°），`sim.png`、`check.json` 已同步到部署机；和照片的对比图看过，外形、卷边、接缝和颜色一致。生成结果在 5090-2 `/data/robodojo-runs/paper_cup-20261029-135314/ovl/Clutter/paper_cup/`；已装共享库 `Object/Real2Sim`（2026-10-29，新增目录、没有覆盖，回滚清单 `/data/robodojo-assets/backups/added-objects-1029-paper_cup-20261029-154704.txt`，同一清单里还有形变版 `Dynamic/paper_cup/00000`）。
+
 ### 易拉罐 `Rigid/soda_can/00006`（2026-10-28，分支 `z/objects-cup-can-1028`）
 
 - 平台建模任务（种政 10-28 登记，附平台生成的 `modeling_prompt.md`）：零度可乐细长罐，已开罐，13 g，直径 57.7、高度 146.5 mm，要求「开口要建模正确」。新脚本 `scripts/objects/make_soda_can.py` 生成 00006 和 6 个泛化变体 00007–00012（涂装、材质、尺寸、形状都变）；00000–00005 是导入的网格，不受影响。
@@ -128,6 +134,7 @@
 ### 物体资产分支整合（2026-11-03）
 
 - 本次从最新 main 整合物体资产分支，保留当前平台拆仓和服务器运维约定；原分支的资产记录见本节后续条目。
+- `z/objects-paper-cup`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-cup-can-1028`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - 验证：收纳篮已通过 Python 编译、ruff 0.11.7 / format、登记 JSON / ID 检查和 scripts/check.sh（201 passed、4 skipped、82 subtests passed；Node 22）。首次检查因 LFS 指针及旧 Node 失败，恢复共享 LFS 缓存中的 75 个模型文件并改用 Node 22 后通过；未改模型内容。其余分支继续逐项验证。未运行 GPU 建模和仿真（本机非 GPU 开发环境），未部署平台或改共享资产库。
 - 下一步：完成全部合并后运行仓库检查，推送 main 并核对分支包含关系；历史资产装库和 GPU 结果来自原分支记录，本次未重验。
