@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
+本会话分支：`chongzheng/beans-rigid-probe`（worktree `../RoboDojo-rigid-beans`，基于 `origin/main@96466f8`）：豆子从 PBD 球形粒子改成每颗一个椭球刚体的可行性探针，只加了探针脚本，任务没改（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
@@ -87,6 +88,30 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 刚体豆可行性探针（2026-11-03 晚，`chongzheng/beans-rigid-probe`）
+
+- **用户要求**：倒豆任务里的豆子换成椭球形、尺寸和 `red_bean` 资产对齐，每颗大小随机，能换颜色（绿豆、黑豆）。用户选了「物理也是椭球：每颗一个刚体，先测性能」，做成新的变体任务，原任务不动。PBD 粒子做不到：碰撞只能是球，一个粒子系统只有一个半径。
+- **探针** `scripts/g1d/rigid_bean_probe.py`（不用机器人和任务）：高量杯 `measuring_cup/00001` 立在地上，N 颗刚体豆经临时围挡落进杯里静置，撤掉围挡，杯子抬 12 cm、绕杯沿按 `bean_tilt_probe.py` 的真机节奏转（35°/s 到 70°，再 4°/s 到 120°）。每颗豆是 `make_red_bean.surface` 的 62 点凸包（7 × 5 × 5 mm、0.1 g），每颗整体缩放 ±12%、各轴再 ±4%，质量按体积；摩擦 0.3、恢复 0.1，接触偏移 1 mm，600 Hz。杯子是关重力、每步设位姿和速度的动态刚体：GPU 张量接口不支持运动学目标（`GPU Rigid Body View kinematic target setting not implemented`）。输出 `metrics.json`（每步耗时、静置堆高、穿透 / 乱动 / NaN、倒出比例随倾角）和 `poses.npz`。独立脚本里 Isaac 相机拿不到同步后的画面，所以不渲染，用位姿画图检查。
+- **结果**（`5090-2` GPU 0/2/3，运行目录 `/data/robodojo-runs/rigid-beans-20261103/output/`，`probe.png` 是 4400 颗的剖面、倒出和流量曲线）：
+
+  | 豆子 | 颗数 | 静置堆高 | 倒出 5% / 25% 时的倾角 | 物理步耗时 |
+  | :-- | --: | --: | :-- | --: |
+  | 红豆 | 300 | 13.5 mm | 107° / 108.5° | 3.3 ms |
+  | 红豆 | 1500 | 50 mm | 102° / 106° | 3.4 ms |
+  | 红豆 | 3000 | 93 mm | 95° / 101° | 4.6 ms |
+  | 红豆（真机满杯） | 4400 | 130 mm | 89° / 97° | 5.8 ms |
+  | 红豆，摩擦 0.4 | 4400 | 135 mm | 90° / 99° | 5.9 ms |
+  | 绿豆尺寸（0.75 倍） | 10400 | 124 mm | 90° / 97° | 11.6 ms |
+  | 黑豆尺寸（1.4 倍） | 1600 | 132 mm | 88° / 96° | 4.6 ms |
+
+  - 每组都是全部进杯、没有穿过地板、没有 NaN，静置后最快的豆 ≤ 0.071 m/s。
+  - 4400 颗正好装到真机的 131 mm。流量和真机一致：真机 86–90° 开始流进目标杯，93–99° 倒出约 25%；PBD 球（摩擦 0.3）是 88° / 98°。
+  - 求解迭代 4 → 8 结果逐位相同，耗时不变（每体迭代次数在这里不起作用，或者 4 次已经收敛，没细查）。
+  - 耗时有约 3 ms 的固定部分，3000 颗以上大致随颗数线性增长。任务里一个 30 Hz 控制步是 20 个物理步，所以 4400 颗红豆每控制步多约 115 ms，10400 颗绿豆多约 230 ms。对比：积木任务整个控制步约 164 ms（11-02）。PBD 豆任务的每步耗时没测。
+- **没做**：任务集成（新的刚体颗粒物体类型、布局里的豆种与尺寸、复位、装填判据用刚体位置、变体任务、专家回归、和 PBD 任务的整回合耗时对比）、绿豆和黑豆的实测尺寸 / 质量（探针里是估计）、颜色材质。
+- **验证**：上表 7 次 GPU 运行；`ruff check`、`ruff format --check`（`5090-2` 上 ruff 0.17.1）；本机 `bash scripts/check.sh`（uv 临时环境，ruff 0.11.7）202 passed、4 skipped。
+- **下一步入口**：用户确认后做集成，从 `env/scene_manager/objects/` 加刚体颗粒类型开始，变体任务继承 `g1d_pour_beans_half_cup`。
 
 ### 资产入库页只给仿真平台管理员（2026-11-03 傍晚，`chongzheng/platform-assetstore-admin-only`）
 
