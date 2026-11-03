@@ -1755,6 +1755,8 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 reg = {**reg, "benchmark_jobs": bench["jobs"]}
                 if bench.get("generalization"):
                     reg["benchmark_generalization"] = bench["generalization"]
+                reg["repeats"] = bench["repeats"] if isinstance(bench.get("repeats"), int) else 3
+                reg["expert"] = bench["expert"] if isinstance(bench.get("expert"), bool) else True
             external = reg.get("train_external")  # data the platform has no dataset of: where it is, what format
             if external is not None and (not isinstance(external, str) or not external.strip()):
                 return self.send_json({"error": "平台外的数据要写明在哪、什么格式"}, 400)

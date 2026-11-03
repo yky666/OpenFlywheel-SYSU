@@ -2,8 +2,9 @@
 
 A benchmark is a set of jobs (task x env config x layout seed); a model is scored on the whole set. Its
 generalization (a level 0-3 per axis, with a note on what varies) is fixed when it is created: an evaluation picks a
-benchmark, not a generalization. Versions are separate records `<slug>@v<n>`: a version in use (active or deprecated)
-keeps its jobs and generalization, a change is a new version, so scores on one version stay comparable. Scores come
+benchmark, not a generalization. Each layout is repeated `repeats` times (default 3); `expert` says whether scripted
+experts run on the same layouts as a control. Versions are `<slug>@v<n>`; in-use versions keep jobs and
+generalization fixed (change = new version). Scores come
 from each evaluation's result.json (one run per job), as the success rate weighted by episodes (layouts) and as the
 macro mean over jobs; the page computes both.
 """
@@ -74,6 +75,8 @@ DEFAULTS = [
         "twin_notes": "还不是 L0 孪生：深圳站位没实测（g1d_shenzhen_lab 根节点 y=-0.73 是估计），"
         "seed 900 是随机摆位加干扰物，起始姿态是仿真默认。要做到和真机一致：现场卷尺量桌沿到根节点、横向偏移，"
         "头部画面叠图；杯位和起始关节取真机回合首帧（做法同上海 eps380 对齐）；对齐后的布局作为新版本。",
+        "repeats": 3,
+        "expert": True,
     },
     {
         "slug": "blocks",
@@ -97,6 +100,8 @@ DEFAULTS = [
         "twin": {k: False for k in TWIN_CHECKS},
         "twin_notes": "布局是 build_asset.py 从上游任务换算的，不是真机摆放；"
         "积木还是 RoboDojo 官方积木，不是积木库的实木积木。",
+        "repeats": 3,
+        "expert": True,
     },
     {
         "slug": "robodojo",
@@ -152,6 +157,12 @@ def error(doc, tasks):
         if key in seen:
             return f"第 {i} 个条目和前面重复（同一任务、同一 env 配置）"
         seen.add(key)
+    repeats = doc.get("repeats", 3)
+    if not isinstance(repeats, int) or isinstance(repeats, bool) or repeats < 1:
+        return "每个布局重复次数要是正整数"
+    expert = doc.get("expert", True)
+    if not isinstance(expert, bool):
+        return "脚本专家对照要是 true 或 false"
     twin = doc.get("twin", {})
     if (
         not isinstance(twin, dict)

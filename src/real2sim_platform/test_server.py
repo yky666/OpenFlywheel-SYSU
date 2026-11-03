@@ -570,6 +570,8 @@ def test_http():
             "benchmark": "blocks@v1",
             "benchmark_jobs": jobs,
             "benchmark_generalization": gen,  # fixed by the benchmark, not picked per evaluation
+            "repeats": 3,
+            "expert": True,
             "train_dataset": "blocks@v1",
             "train_dataset_parts": [{k: part[k] for k in ("name", "task", "env_cfg")}],
             "train_data": "积木（blocks@v1）",
@@ -985,6 +987,7 @@ def test_benchmarks(tmp_path, monkeypatch):
         reg = {"model": "m", "model_version": 1, "benchmark": "pour_beans@v1", "train_dataset": "beans@v1"}
         status, doc = call("bob", "PUT", ev, {"registered": True, "reg": reg})
         assert status == 200 and doc["reg"]["benchmark_jobs"][0]["seed"] == 900
+        assert doc["reg"]["repeats"] == 3 and doc["reg"]["expert"] is True
         request = json.loads((tmp_path / "evals/m-20261031/request.json").read_text(encoding="utf-8"))
         assert request["benchmark"] == "pour_beans@v1" and request["benchmark_jobs"][0]["layouts"] == 50
         assert request["benchmark_generalization"]["spatial"] == 1

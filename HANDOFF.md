@@ -1,8 +1,9 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（[PR #148](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/148)，**11-03 已上线 `9e935a9`**，只部署了 `5090-2` 后端；「最近任务」第一节）。
-同日另一会话分支：`chongzheng/platform-eval-wiz-one-step`（worktree `../RoboDojo-model-slim`）：提交评测去掉训练数据集选择与详情，模型+基准+回合一页完成（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-bench-repeats`（worktree `../RoboDojo-model-slim`）：基准定义 `repeats`/`expert`、提交评测可检索下拉（「最近任务」第二节）。
+同日另一会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（[PR #148](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/148)，**11-03 已上线 `9e935a9`**，只部署了 `5090-2` 后端；「最近任务」第一节）。
+同日另一会话分支：`chongzheng/platform-eval-wiz-one-step`（同一 worktree）：提交评测去掉训练数据集选择与详情，模型+基准一页完成（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-model-version-edit`（同一 worktree）：版本号显示加 `v` 前缀；详情「编辑」时各版本也可改（[PR #146](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/146)，**11-03 已上线 `7c3aa50`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-model-version-form`（同一 worktree，基于 `origin/main@40655f6`）：发版抽屉的版本号自己填（如 1.1.0.post）、「短名」改「版本标题」、权重填 DSW 路径（`/mnt/data`、`/mnt/workspace`）、训练数据从数据集里选（[PR #136](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/136)，**11-03 已上线 `3a90e1a`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第二节）。
@@ -88,12 +89,12 @@
 - **校验**：两条默认记录过了 `benchmarks.error` / `sim_datasets.error`，54 个条目的回合数和 `_task.yml` 逐个比对一致；`test_server.py` 的默认记录数 2 → 3，任务列表加上上游任务；`bash scripts/check.sh origin/main` 199 passed / 5 skipped。
 - **上线**：11-03 `r2s deploy 9e935a9`（之前跑的是 `11cf51c`，是它的祖先），页面不用改、网关没动。后端启动时 `seed_defaults` 写入了两条记录：线上库里 `benchmark robodojo@v1` 启用、54 个条目、场景 `robodojo_default`，`simdataset robodojo@v1` 已发布、35 份，发布目录的 `registry.json` 里 35 份都找得到。没有登录页面看效果。还没有模型在这个基准上的评测。
 
-### 提交评测单页、训练数据跟版本走（2026-11-03 下午，`chongzheng/platform-eval-wiz-one-step`）
+### 提交评测单页、基准 repeats、可检索下拉（2026-11-03 下午，`chongzheng/platform-eval-wiz-one-step` / `platform-bench-repeats`）
 
-- **用户要求**：提交评测不要再单独展示/选择数据集；模型与测试基准不必分两步骤。
-- **改动**：`EVAL_WIZ` 收成一步，去掉顶栏步骤导航和「训练数据」区块（数据集下拉、组成详情、平台外文本框）；提交时 `train_dataset` / `train_external` 直接从所选模型版本读取，版本里没填训练数据则提示去模型详情补。模型卡片不再显示「登记的训练数据」，仍保留差异、推理代码、权重摘要。
-- **验证**：页面脚本 `node --check`。
-- **上线**：[PR #147](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/147) 合并 `11cf51c`，**11-03 14:4x** `r2s deploy 11cf51c`、`split.sh gateway 11cf51c` 已上线。
+- **用户要求**：提交评测不要再单独展示/选择数据集；模型与测试基准不必分两步骤；每个布局重复次数应写在测试基准里，提交评测不用每次填；模型/版本/基准下拉要能输入关键词检索（不区分大小写）。
+- **改动**：`EVAL_WIZ` 收成一步，训练数据从版本读取（[PR #147](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/147) 合并 `11cf51c`）。去掉提交表单里的「回合」区块；基准加 `repeats`（默认 3）和 `expert`，提交评测时服务器从基准抄进 `reg`；基准详情/新建可编辑这两项。提交评测的模型、版本、基准改用 `spick` 可检索下拉（`toLowerCase()` 匹配 id 和显示名）。
+- **验证**：`pytest src/real2sim_platform/test_server.py` 20 passed；页面脚本 `node --check`；`ruff check` benchmarks/server。
+- **上线**：单页评测 **11-03 14:4x** `r2s deploy 11cf51c`、`split.sh gateway 11cf51c` 已上线。`repeats`/`expert`/`spick` 待 PR 合并后部署（网关 + 5090-2）。
 
 ### 发版抽屉：版本号、DSW 权重路径、训练数据选数据集（2026-11-03，`chongzheng/platform-model-version-form` / `-version-edit`）
 
