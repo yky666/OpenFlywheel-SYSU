@@ -14269,5 +14269,1105 @@
         "category": {"en": "food", "zh": "食物"},
         "en": ["yogurt cup", "Greek yogurt cup", "purple Greek yogurt cup with a mixed berry print"],
         "zh": ["酸奶杯", "希腊酸奶杯", "印有混合莓果图案的紫色希腊酸奶杯"]
+    },
+    "Rigid/brown_mug/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["plastic cup", "brown cloud pattern cup", "cream yellow plastic cup with a brown cloud pattern"],
+        "zh": ["塑料杯", "棕色云朵图案杯", "奶黄色杯身印棕色云朵的塑料杯"]
+    },
+    "Rigid/clear_plastic_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["plastic cup", "clear plastic cup", "frosted clear plastic cup with a tapered body"],
+        "zh": ["塑料杯", "透明塑料杯", "磨砂半透明的上宽下窄塑料杯"]
+    },
+    "Rigid/clipboard/00000": {
+        "category": {"en": "stationery", "zh": "文具"},
+        "en": ["clipboard", "pink clipboard", "pale pink clipboard with a black clip and rounded corners"],
+        "zh": ["板夹", "粉色板夹文件夹", "圆角浅粉色板面配黑色夹子的板夹文件夹"]
+    },
+    "Rigid/cube_building_blocks/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["cube block", "green cube block", "dark green painted wooden cube block with sharp edges"],
+        "zh": ["正方体积木", "绿色正方体积木", "深绿色漆面实木正方体积木"]
+    },
+    "Rigid/geniesim_benchmark_apple_benchmark_apple_000/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "yellow-red apple", "medium yellow apple with a red blush"],
+        "zh": ["苹果", "黄红苹果", "带红晕的中等个黄苹果"]
+    },
+    "Rigid/geniesim_benchmark_apple_benchmark_apple_001/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "red apple", "red apple with yellow speckles and a thin stem"],
+        "zh": ["苹果", "红苹果", "带黄色斑点和细果柄的红苹果"]
+    },
+    "Rigid/geniesim_benchmark_apple_benchmark_apple_003/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "red apple", "dull red apple with a green leaf on the stem"],
+        "zh": ["苹果", "红苹果", "果柄带绿叶的暗红苹果"]
+    },
+    "Rigid/geniesim_benchmark_apple_benchmark_apple_004/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "yellow-red apple", "small yellow apple with a red blush"],
+        "zh": ["苹果", "黄红苹果", "带红晕的小个黄苹果"]
+    },
+    "Rigid/geniesim_benchmark_apple_benchmark_apple_005/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "yellow-red apple", "large yellow apple with a red blush"],
+        "zh": ["苹果", "黄红苹果", "带红晕的大个黄苹果"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_014/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "cream plastic ball", "smooth glossy cream-colored plastic ball"],
+        "zh": ["塑料球", "米黄色塑料球", "表面光滑的亮面米黄色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_015/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "lilac plastic ball", "lilac plastic ball with concentric ring texture"],
+        "zh": ["塑料球", "淡紫色塑料球", "带同心圆环纹的淡紫色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_016/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "light blue plastic ball", "light blue plastic ball with faceted swirl texture"],
+        "zh": ["塑料球", "浅蓝色塑料球", "带旋涡棱面纹的浅蓝色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_017/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "light green plastic ball", "light green plastic ball with tiny raised dots"],
+        "zh": ["塑料球", "浅绿色塑料球", "表面布满小凸点的浅绿色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_018/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "salmon pink plastic ball", "smooth salmon pink plastic ball with a round patch"],
+        "zh": ["塑料球", "橙粉色塑料球", "带圆形补片的光滑橙粉色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_019/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "pink plastic ball", "pink plastic ball with diamond-quilted texture"],
+        "zh": ["塑料球", "粉色塑料球", "带菱格纹的粉色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_ball_benchmark_ball_020/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["plastic ball", "periwinkle plastic ball", "periwinkle blue plastic ball with diamond-quilted texture"],
+        "zh": ["塑料球", "蓝紫色塑料球", "带菱格纹的蓝紫色塑料球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_000/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 15 billiard ball", "maroon striped number 15 billiard ball"],
+        "zh": ["台球", "15号台球", "暗红色花色15号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_001/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 14 billiard ball", "green striped number 14 billiard ball"],
+        "zh": ["台球", "14号台球", "绿色花色14号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_002/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 13 billiard ball", "orange striped number 13 billiard ball"],
+        "zh": ["台球", "13号台球", "橙色花色13号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_003/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 12 billiard ball", "purple striped number 12 billiard ball"],
+        "zh": ["台球", "12号台球", "紫色花色12号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_004/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 11 billiard ball", "red striped number 11 billiard ball"],
+        "zh": ["台球", "11号台球", "红色花色11号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_005/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 10 billiard ball", "blue striped number 10 billiard ball"],
+        "zh": ["台球", "10号台球", "蓝色花色10号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_006/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 9 billiard ball", "yellow striped number 9 billiard ball"],
+        "zh": ["台球", "9号台球", "黄色花色9号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_007/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 8 billiard ball", "black solid number 8 billiard ball"],
+        "zh": ["台球", "8号台球", "黑色全色8号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_008/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 7 billiard ball", "maroon solid number 7 billiard ball"],
+        "zh": ["台球", "7号台球", "暗红色全色7号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_009/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 6 billiard ball", "green solid number 6 billiard ball"],
+        "zh": ["台球", "6号台球", "绿色全色6号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_010/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 5 billiard ball", "orange solid number 5 billiard ball"],
+        "zh": ["台球", "5号台球", "橙色全色5号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_011/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 4 billiard ball", "purple solid number 4 billiard ball"],
+        "zh": ["台球", "4号台球", "紫色全色4号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_012/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 3 billiard ball", "red solid number 3 billiard ball"],
+        "zh": ["台球", "3号台球", "红色全色3号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_013/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 2 billiard ball", "blue solid number 2 billiard ball"],
+        "zh": ["台球", "2号台球", "蓝色全色2号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_014/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "number 1 billiard ball", "yellow solid number 1 billiard ball"],
+        "zh": ["台球", "1号台球", "黄色全色1号台球"]
+    },
+    "Rigid/geniesim_benchmark_billiards_benchmark_billiards_015/00000": {
+        "category": {"en": "ball", "zh": "球"},
+        "en": ["billiard ball", "white cue ball", "plain glossy white cue ball"],
+        "zh": ["台球", "白色母球", "无数字的亮白色台球母球"]
+    },
+    "Rigid/geniesim_benchmark_bowl_benchmark_bowl_004/00000": {
+        "category": {"en": "bowl", "zh": "碗"},
+        "en": ["plastic bowl", "white plastic bowl", "white plastic bowl with fluted sides"],
+        "zh": ["塑料碗", "白色塑料碗", "带竖棱纹的白色塑料碗"]
+    },
+    "Rigid/geniesim_benchmark_box_benchmark_box_003/00000": {
+        "category": {"en": "box", "zh": "盒子"},
+        "en": ["razor box", "Schick razor box", "pink Schick Intuition razor box with a window"],
+        "zh": ["剃刀盒", "舒适剃刀盒", "带透明窗的粉色舒适Intuition剃刀盒"]
+    },
+    "Rigid/geniesim_benchmark_bread_benchmark_bread_001/00000": {
+        "category": {"en": "bread", "zh": "面包"},
+        "en": ["bread slice", "white bread slice", "single slice of white sandwich bread with golden crust"],
+        "zh": ["面包片", "白吐司片", "金黄外皮的单片白吐司"]
+    },
+    "Rigid/geniesim_benchmark_building_blocks_benchmark_building_blocks_111/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["ball block", "blue ball block", "matte blue sphere block"],
+        "zh": ["球形积木", "蓝色球形积木", "哑光蓝色圆球积木"]
+    },
+    "Rigid/geniesim_benchmark_ceiling_light_benchmark_ceiling_light_001/00000": {
+        "category": {"en": "lamp", "zh": "灯"},
+        "en": ["ceiling light", "square ceiling light", "large flat white square ceiling light"],
+        "zh": ["吸顶灯", "方形吸顶灯", "白色扁平大号方形吸顶灯"]
+    },
+    "Rigid/geniesim_benchmark_cigarette_benchmark_cigarette_000/00000": {
+        "category": {"en": "cigarettes", "zh": "香烟"},
+        "en": ["cigarette pack", "Zuanshi Hehua cigarette pack", "green Zuanshi Hehua cigarette pack with a lotus picture"],
+        "zh": ["烟盒", "钻石荷花烟盒", "印荷花图案的绿色钻石荷花烟盒"]
+    },
+    "Rigid/geniesim_benchmark_cigarette_benchmark_cigarette_006/00000": {
+        "category": {"en": "cigarettes", "zh": "香烟"},
+        "en": ["cigarette pack", "Qinhuai cigarette pack", "cream Qinhuai cigarette pack with red lettering"],
+        "zh": ["烟盒", "秦淮烟盒", "红色字样的米色秦淮烟盒"]
+    },
+    "Rigid/geniesim_benchmark_cigarette_benchmark_cigarette_007/00000": {
+        "category": {"en": "cigarettes", "zh": "香烟"},
+        "en": ["cigarette pack", "Tianzi cigarette pack", "gold holographic Tianzi cigarette pack with a palace pattern"],
+        "zh": ["烟盒", "天子烟盒", "印宫殿图案的金色镭射天子烟盒"]
+    },
+    "Rigid/geniesim_benchmark_cleaning_products_benchmark_cleaning_products_004/00000": {
+        "category": {"en": "cleaning supply", "zh": "清洁用品"},
+        "en": ["detergent bag", "OMO detergent bag", "red OMO laundry powder bag with a white splash logo"],
+        "zh": ["洗衣粉袋", "奥妙洗衣粉袋", "白色水花标志的红色奥妙洗衣粉袋"]
+    },
+    "Rigid/geniesim_benchmark_cleaning_products_benchmark_cleaning_products_012/00000": {
+        "category": {"en": "cleaning supply", "zh": "清洁用品"},
+        "en": ["soap bar", "pink-wrapped soap bar", "pink paper-wrapped underwear laundry soap bar"],
+        "zh": ["洗衣肥皂", "粉色包装洗衣皂", "粉色纸包装的内衣专用洗衣皂"]
+    },
+    "Rigid/geniesim_benchmark_clock_benchmark_clock_044/00000": {
+        "category": {"en": "clock", "zh": "钟表"},
+        "en": ["alarm clock", "pink alarm clock", "pink twin-bell alarm clock with white raised numbers"],
+        "zh": ["闹钟", "粉色闹钟", "白色凸起数字的粉色双铃闹钟"]
+    },
+    "Rigid/geniesim_benchmark_desk_decoration_benchmark_desk_decoration_000/00000": {
+        "category": {"en": "decoration", "zh": "摆件"},
+        "en": ["glass ornament", "clear glass stand set", "pair of clear glass pedestal dishes with beaded rims"],
+        "zh": ["玻璃摆件", "透明玻璃托台", "两个带珠边的透明玻璃高脚托盘"]
+    },
+    "Rigid/geniesim_benchmark_desk_decoration_benchmark_desk_decoration_002/00000": {
+        "category": {"en": "decoration", "zh": "摆件"},
+        "en": ["house ornament", "white house ornament", "white marble-textured little house ornament"],
+        "zh": ["小屋摆件", "白色小屋摆件", "白色大理石纹小房子摆件"]
+    },
+    "Rigid/geniesim_benchmark_desk_decoration_benchmark_desk_decoration_008/00000": {
+        "category": {"en": "decoration", "zh": "摆件"},
+        "en": ["figurine", "balloon figurine", "orange striped figurine holding a gold balloon"],
+        "zh": ["人偶摆件", "气球人偶摆件", "牵金色气球的橙色条纹人偶摆件"]
+    },
+    "Rigid/geniesim_benchmark_desk_decoration_benchmark_desk_decoration_013/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["dried branch", "dried leaf branch", "tall dried branch with beige willow-like leaves"],
+        "zh": ["干树枝", "干叶树枝", "带米褐色细长叶的高干树枝"]
+    },
+    "Rigid/geniesim_benchmark_desk_decoration_benchmark_desk_decoration_014/00000": {
+        "category": {"en": "decoration", "zh": "摆件"},
+        "en": ["glass bowl", "faceted glass bowl", "clear faceted crystal trinket bowl"],
+        "zh": ["玻璃碗", "多面玻璃碗", "透明多切面水晶首饰碗"]
+    },
+    "Rigid/geniesim_benchmark_electrical_appliance_benchmark_electrical_appliance_012/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["electric shaver", "twin-head electric shaver", "taupe twin-head electric shaver with a white band"],
+        "zh": ["电动剃须刀", "双头电动剃须刀", "带白色腰线的灰褐色双头剃须刀"]
+    },
+    "Rigid/geniesim_benchmark_electrical_appliance_benchmark_electrical_appliance_013/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["electric shaver", "Philips electric shaver", "dark gray Philips three-head rotary shaver"],
+        "zh": ["电动剃须刀", "飞利浦剃须刀", "深灰色飞利浦三刀头旋转剃须刀"]
+    },
+    "Rigid/geniesim_benchmark_electrical_appliance_benchmark_electrical_appliance_014/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["electric shaver", "cream and gray electric shaver", "cream-sided dark gray twin-head electric shaver"],
+        "zh": ["电动剃须刀", "米白灰色剃须刀", "米白侧壳的深灰色双头剃须刀"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_001/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["rose", "champagne rose", "long-stemmed champagne rosebud with sparse leaves"],
+        "zh": ["玫瑰花", "香槟色玫瑰花", "叶子稀疏的长茎香槟色玫瑰花苞"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_002/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["rose", "lavender rose", "long-stemmed pale lavender rose with broad leaves"],
+        "zh": ["玫瑰花", "淡紫色玫瑰花", "宽叶片的长茎淡紫色玫瑰花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_003/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["dahlia", "pink dahlia", "long-stemmed pink pompom dahlia with two leaves"],
+        "zh": ["大丽花", "粉色大丽花", "带两片叶的长茎粉色绣球状大丽花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_004/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["lilac", "purple lilac sprig", "long bare stem topped with a pale purple lilac cluster"],
+        "zh": ["丁香花", "紫丁香花枝", "光秃长茎顶着淡紫色花簇的丁香花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_005/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["protea", "pink protea", "pink king protea with a leafy stem"],
+        "zh": ["帝王花", "粉色帝王花", "枝叶茂密的粉色帝王花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_006/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["rose", "crimson rose", "long-stemmed crimson rose with a pale base"],
+        "zh": ["玫瑰花", "深红色玫瑰花", "花底泛白的长茎深红色玫瑰花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_007/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["rose", "cream rose", "long-stemmed fully open cream rose with many leaves"],
+        "zh": ["玫瑰花", "奶油色玫瑰花", "多叶片的长茎盛开奶油色玫瑰花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_008/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["rose", "red rose", "long-stemmed bright red rose with small leaves"],
+        "zh": ["玫瑰花", "红玫瑰花", "小叶片的长茎鲜红色玫瑰花"]
+    },
+    "Rigid/geniesim_benchmark_flower_benchmark_flower_009/00000": {
+        "category": {"en": "plant", "zh": "植物"},
+        "en": ["orchid", "white orchid spray", "white orchid spray with purple centers on a long stem"],
+        "zh": ["兰花", "白色兰花枝", "长茎上紫色花心的白色兰花枝"]
+    },
+    "Rigid/geniesim_benchmark_food_benchmark_food_016/00000": {
+        "category": {"en": "food", "zh": "食物"},
+        "en": ["french fries", "boxed french fries", "pink and yellow carton of french fries"],
+        "zh": ["薯条", "盒装薯条", "粉黄色纸盒装的炸薯条"]
+    },
+    "Rigid/geniesim_benchmark_fruit_benchmark_fruit_022/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange", "navel orange", "bright orange with dimpled peel"],
+        "zh": ["橙子", "脐橙", "表皮有凹点的鲜橙色橙子"]
+    },
+    "Rigid/geniesim_benchmark_fruit_benchmark_fruit_023/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "yellow lemon", "glossy smooth yellow lemon with a green tip"],
+        "zh": ["柠檬", "黄柠檬", "顶端带绿点的光滑亮黄柠檬"]
+    },
+    "Rigid/geniesim_benchmark_fruit_benchmark_fruit_024/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["pomegranate", "red pomegranate", "mottled red-orange pomegranate with a green crown"],
+        "zh": ["石榴", "红石榴", "带绿色花萼冠的红橙斑驳石榴"]
+    },
+    "Rigid/geniesim_benchmark_fruit_benchmark_fruit_025/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "red apple", "rosy red apple with a single green leaf"],
+        "zh": ["苹果", "红苹果", "带一片绿叶的粉红色苹果"]
+    },
+    "Rigid/geniesim_benchmark_fruit_benchmark_fruit_026/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "green apple", "pale yellow-green apple with a thin red stem"],
+        "zh": ["苹果", "青苹果", "细红褐果柄的淡黄绿色苹果"]
+    },
+    "Rigid/geniesim_benchmark_green_apple_benchmark_green_apple_001/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "green apple", "glossy pale lime apple with a short stem"],
+        "zh": ["苹果", "青苹果", "短果柄的亮面淡青柠色苹果"]
+    },
+    "Rigid/geniesim_benchmark_hanger_benchmark_hanger_000/00000": {
+        "category": {"en": "hardware", "zh": "五金件"},
+        "en": ["adhesive hook", "silver adhesive hook", "silver rectangular adhesive hook with a cloud-shaped wire frame"],
+        "zh": ["粘贴挂钩", "银色粘贴挂钩", "带云朵形钢丝框的银色长方形粘贴挂钩"]
+    },
+    "Rigid/geniesim_benchmark_hanger_benchmark_hanger_001/00000": {
+        "category": {"en": "hardware", "zh": "五金件"},
+        "en": ["adhesive hook", "dark blue adhesive hook", "glossy dark blue oval adhesive hook with a wire hook"],
+        "zh": ["粘贴挂钩", "深蓝色粘贴挂钩", "带钢丝钩的亮面深蓝色椭圆粘贴挂钩"]
+    },
+    "Rigid/geniesim_benchmark_hanger_benchmark_hanger_002/00000": {
+        "category": {"en": "hardware", "zh": "五金件"},
+        "en": ["adhesive hook", "stainless steel adhesive hook", "brushed stainless steel square adhesive hook with a flat hook"],
+        "zh": ["粘贴挂钩", "不锈钢粘贴挂钩", "拉丝不锈钢方形扁钩粘贴挂钩"]
+    },
+    "Rigid/geniesim_benchmark_hanger_benchmark_hanger_003/00000": {
+        "category": {"en": "hardware", "zh": "五金件"},
+        "en": ["adhesive hook", "white adhesive hook", "white square SUS304 adhesive hook with a chrome flat hook"],
+        "zh": ["粘贴挂钩", "白色粘贴挂钩", "印SUS304的白色方形镀铬扁钩粘贴挂钩"]
+    },
+    "Rigid/geniesim_benchmark_hanger_benchmark_hanger_004/00000": {
+        "category": {"en": "hardware", "zh": "五金件"},
+        "en": ["adhesive hook", "teal adhesive hook", "teal rectangular adhesive hook with a cloud-shaped wire frame"],
+        "zh": ["粘贴挂钩", "青绿色粘贴挂钩", "带云朵形钢丝框的青绿色长方形粘贴挂钩"]
+    },
+    "Rigid/geniesim_benchmark_hanger_benchmark_hanger_005/00000": {
+        "category": {"en": "hardware", "zh": "五金件"},
+        "en": ["adhesive hook", "green adhesive hook", "glossy green oval adhesive hook with a wire hook"],
+        "zh": ["粘贴挂钩", "绿色粘贴挂钩", "带钢丝钩的亮面绿色椭圆粘贴挂钩"]
+    },
+    "Rigid/geniesim_benchmark_kitchenware_benchmark_kitchenware_004/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["pasta server", "stainless pasta server", "stainless steel spaghetti server with a dark gray handle and hanging ring"],
+        "zh": ["意面勺", "不锈钢意面勺", "带挂环深灰手柄的不锈钢意面勺"]
+    },
+    "Rigid/geniesim_benchmark_kitchenware_benchmark_kitchenware_005/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["whisk", "wire balloon whisk", "stainless wire balloon whisk with a dark gray handle"],
+        "zh": ["打蛋器", "钢丝打蛋器", "深灰手柄的不锈钢球形打蛋器"]
+    },
+    "Rigid/geniesim_benchmark_kitchenware_benchmark_kitchenware_006/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["grater", "flat cheese grater", "black flat perforated grater with a wire frame handle"],
+        "zh": ["擦丝器", "扁平擦丝器", "钢丝框手柄的黑色扁平擦丝器"]
+    },
+    "Rigid/geniesim_benchmark_kitchenware_benchmark_kitchenware_007/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["ladle", "stainless steel ladle", "stainless steel soup ladle with a black handle and hanging ring"],
+        "zh": ["汤勺", "不锈钢汤勺", "带挂环黑色手柄的不锈钢汤勺"]
+    },
+    "Rigid/geniesim_benchmark_lemon_benchmark_lemon_027/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "bumpy yellow lemon", "medium oval lemon with bumpy yellow peel"],
+        "zh": ["柠檬", "粗皮黄柠檬", "中等个表皮凹凸的椭圆黄柠檬"]
+    },
+    "Rigid/geniesim_benchmark_lemon_benchmark_lemon_028/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "wrinkled yellow lemon", "egg-shaped lemon with deeply wrinkled peel"],
+        "zh": ["柠檬", "皱皮黄柠檬", "表皮褶皱很深的蛋形柠檬"]
+    },
+    "Rigid/geniesim_benchmark_lemon_benchmark_lemon_029/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "golden yellow lemon", "round golden yellow lemon with a brown tip"],
+        "zh": ["柠檬", "金黄色柠檬", "顶端带褐点的圆形金黄柠檬"]
+    },
+    "Rigid/geniesim_benchmark_lemon_benchmark_lemon_030/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "shiny yellow lemon", "shiny bright yellow lemon with a dented side"],
+        "zh": ["柠檬", "亮黄色柠檬", "侧面带凹痕的亮面鲜黄柠檬"]
+    },
+    "Rigid/geniesim_benchmark_lemon_benchmark_lemon_031/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "bumpy yellow lemon", "small oval lemon with bumpy yellow peel"],
+        "zh": ["柠檬", "粗皮黄柠檬", "小个表皮凹凸的椭圆黄柠檬"]
+    },
+    "Rigid/geniesim_benchmark_lemon_benchmark_lemon_032/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["lemon", "bumpy yellow lemon", "large oval lemon with bumpy yellow peel"],
+        "zh": ["柠檬", "粗皮黄柠檬", "大个表皮凹凸的椭圆黄柠檬"]
+    },
+    "Rigid/geniesim_benchmark_orange_benchmark_orange_001/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange", "egg-shaped orange", "medium egg-shaped orange with smooth peel"],
+        "zh": ["橙子", "蛋形橙子", "中等个表皮光滑的蛋形橙子"]
+    },
+    "Rigid/geniesim_benchmark_orange_benchmark_orange_002/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange", "golden orange", "round golden orange with a dry stem nub"],
+        "zh": ["橙子", "金黄色橙子", "带干果蒂的圆形金黄橙子"]
+    },
+    "Rigid/geniesim_benchmark_orange_benchmark_orange_004/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange", "round orange", "small round deep orange with pebbled skin"],
+        "zh": ["橙子", "圆橙子", "颗粒纹表皮的小个深橙色圆橙"]
+    },
+    "Rigid/geniesim_benchmark_orange_benchmark_orange_005/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange", "egg-shaped orange", "small egg-shaped orange with smooth peel"],
+        "zh": ["橙子", "蛋形橙子", "小个表皮光滑的蛋形橙子"]
+    },
+    "Rigid/geniesim_benchmark_orange_benchmark_orange_006/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange", "egg-shaped orange", "large egg-shaped orange with smooth peel"],
+        "zh": ["橙子", "蛋形橙子", "大个表皮光滑的蛋形橙子"]
+    },
+    "Rigid/geniesim_benchmark_peach_benchmark_peach_000/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["peach", "pale peach", "medium pale green-cream peach with a red top"],
+        "zh": ["桃子", "浅色桃子", "顶部泛红的中等个青白色桃子"]
+    },
+    "Rigid/geniesim_benchmark_peach_benchmark_peach_019/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["peach", "yellow peach", "yellow peach with a red blush on one side"],
+        "zh": ["桃子", "黄桃", "单侧带红晕的黄桃"]
+    },
+    "Rigid/geniesim_benchmark_peach_benchmark_peach_020/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["peach", "yellow-green peach", "pale yellow-green peach with faint pink blush"],
+        "zh": ["桃子", "黄绿色桃子", "带淡粉红晕的浅黄绿色桃子"]
+    },
+    "Rigid/geniesim_benchmark_peach_benchmark_peach_021/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["peach", "red peach", "deep red-orange peach with a pronounced crease"],
+        "zh": ["桃子", "红桃子", "缝合线明显的深红橙色桃子"]
+    },
+    "Rigid/geniesim_benchmark_peach_benchmark_peach_022/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["peach", "pale peach", "small pale green-cream peach with a red top"],
+        "zh": ["桃子", "浅色桃子", "顶部泛红的小个青白色桃子"]
+    },
+    "Rigid/geniesim_benchmark_peach_benchmark_peach_023/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["peach", "pale peach", "large pale green-cream peach with a red top"],
+        "zh": ["桃子", "浅色桃子", "顶部泛红的大个青白色桃子"]
+    },
+    "Rigid/geniesim_benchmark_pen_benchmark_pen_006/00000": {
+        "category": {"en": "pen", "zh": "笔"},
+        "en": ["paint marker", "white paint marker", "black-tipped white paint marker with rainbow PAINT lettering"],
+        "zh": ["油漆笔", "白色油漆笔", "黑色笔尖、印彩虹色PAINT字样的白色油漆笔"]
+    },
+    "Rigid/geniesim_benchmark_plate_benchmark_plate_005/00000": {
+        "category": {"en": "plate", "zh": "盘子"},
+        "en": ["white coupe plate", "rimless white porcelain plate", "glossy rimless white porcelain coupe plate"],
+        "zh": ["白色圆盘", "无边白瓷圆盘", "釉面光亮的无边白瓷浅圆盘"]
+    },
+    "Rigid/geniesim_benchmark_plate_benchmark_plate_007/00000": {
+        "category": {"en": "plate", "zh": "盘子"},
+        "en": ["white round plate", "plain white shallow plate", "plain white shallow plate with a curved low wall"],
+        "zh": ["白色浅盘", "素白色浅口盘", "盘壁低矮弧形的素白色浅口盘"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_001/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["USB-C charger", "white USB-C wall charger", "white USB-C wall charger with a grey top and flat pins"],
+        "zh": ["USB-C充电头", "白色USB-C充电头", "灰色顶面、扁脚的白色USB-C充电头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_002/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["triangular plug", "black triangular two-pin plug", "black triangular two-pin plug with a textured top"],
+        "zh": ["三角形插头", "黑色三角形两脚插头", "顶面带细纹的黑色三角形两脚插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_003/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["round plug", "black round two-pin plug", "glossy black round plug with a ribbed cord sleeve"],
+        "zh": ["圆形插头", "黑色圆形两脚插头", "带螺纹护线套的亮黑色圆形插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_004/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["wall charger", "white round-pin USB-C charger", "white USB-C charger with grey top and round pins"],
+        "zh": ["电源适配器", "白色圆脚USB-C充电头", "灰色顶面、圆脚的白色USB-C充电头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_005/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["angled plug", "light grey Schuko plug", "light grey angled Schuko plug with a ribbed cord grip"],
+        "zh": ["弯头插头", "浅灰色欧标插头", "带条纹护线头的浅灰色弯头欧标插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_006/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["tall plug", "white tall round-pin plug", "tall white round-pin plug with dotted vents and a flat base"],
+        "zh": ["高身插头", "白色高身圆脚插头", "带点状通气孔、底座扁平的白色高身圆脚插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_007/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["navy plug", "navy blue Schuko plug", "navy blue angled Schuko plug with a ribbed cord grip"],
+        "zh": ["藏青色插头", "藏青色欧标插头", "带条纹护线头的藏青色弯头欧标插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_011/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["USB-A charger", "white USB-A wall charger", "white USB-A charger with round pins and grey printed text"],
+        "zh": ["USB-A充电头", "白色USB-A充电头", "印灰色小字、圆脚的白色USB-A充电头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_012/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["round three-pin plug", "black round three-pin plug", "black disc-shaped three-pin plug with a short cord stub"],
+        "zh": ["圆形三脚插头", "黑色圆形三脚插头", "带短线头的黑色圆饼形三脚插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_013/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["rounded plug", "black rounded two-pin plug", "smooth black rounded plug with a plain domed top"],
+        "zh": ["圆角插头", "黑色圆角两脚插头", "顶面光滑无纹的黑色圆角插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_014/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["glossy plug", "glossy black two-pin plug", "glossy black plug with a finger grip notch on the side"],
+        "zh": ["亮面插头", "亮黑色两脚插头", "侧面带手指凹槽的亮黑色插头"]
+    },
+    "Rigid/geniesim_benchmark_plug_benchmark_plug_015/00000": {
+        "category": {"en": "plug", "zh": "插头"},
+        "en": ["UK charger", "white UK USB-C charger", "white USB-C charger with a wide UK-style base"],
+        "zh": ["英标充电头", "白色英标USB-C充电头", "底座宽大的白色英标USB-C充电头"]
+    },
+    "Rigid/geniesim_benchmark_pomegranate_benchmark_pomegranate_000/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["pomegranate", "yellow-orange pomegranate", "yellow-orange pomegranate with patchy peeling skin"],
+        "zh": ["石榴", "黄橙色石榴", "表皮斑驳起皮的黄橙色石榴"]
+    },
+    "Rigid/geniesim_benchmark_pomegranate_benchmark_pomegranate_001/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["pomegranate fruit", "yellow and red pomegranate", "smooth yellow and red pomegranate with a green crown"],
+        "zh": ["石榴果", "黄红色石榴", "顶冠发绿、表皮光滑的黄红色石榴"]
+    },
+    "Rigid/geniesim_benchmark_pomegranate_benchmark_pomegranate_046/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["red pomegranate", "large red pomegranate", "large mottled red pomegranate with a small brown crown"],
+        "zh": ["红石榴", "大个红石榴", "顶冠细小褐色的斑驳大个红石榴"]
+    },
+    "Rigid/geniesim_benchmark_pomegranate_benchmark_pomegranate_047/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["orange pomegranate", "speckled orange-red pomegranate", "speckled orange-red pomegranate with a flared green crown"],
+        "zh": ["橙红石榴", "带斑点的橙红石榴", "顶冠外翻发绿的斑点橙红石榴"]
+    },
+    "Rigid/geniesim_benchmark_popcorn_scoop_benchmark_popcorn_scoop_001/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["scoop", "metal popcorn scoop", "shiny silver metal popcorn scoop with a slim handle"],
+        "zh": ["铲勺", "金属爆米花铲", "细柄的亮银色金属爆米花铲"]
+    },
+    "Rigid/geniesim_benchmark_skincare_products_benchmark_skincare_products_001/00000": {
+        "category": {"en": "cosmetics", "zh": "化妆品"},
+        "en": ["powder bottle", "Johnson's baby powder", "white Johnson's baby powder bottle with a mint green cap"],
+        "zh": ["爽身粉瓶", "强生婴儿爽身粉", "薄荷绿盖的白色强生婴儿爽身粉瓶"]
+    },
+    "Rigid/geniesim_benchmark_skincare_products_benchmark_skincare_products_002/00000": {
+        "category": {"en": "cosmetics", "zh": "化妆品"},
+        "en": ["lotion bottle", "bean-shaped lotion bottle", "white bean-shaped lotion bottle with a light blue cap"],
+        "zh": ["润肤乳瓶", "豆形润肤乳瓶", "浅蓝色盖子的白色豆形润肤乳瓶"]
+    },
+    "Rigid/geniesim_benchmark_skincare_products_benchmark_skincare_products_003/00000": {
+        "category": {"en": "cosmetics", "zh": "化妆品"},
+        "en": ["skincare box", "pink skincare box", "tall white and pink gradient skincare box with a peach print"],
+        "zh": ["护肤品盒", "粉色护肤品盒", "印桃子图案的粉白渐变色长方护肤品盒"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_208/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["cashews", "AGAN cashew bag", "green and white AGAN cucumber flavour cashew bag"],
+        "zh": ["腰果", "AGAN腰果袋", "绿白色的AGAN腰果黄瓜味小袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_209/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["broad beans", "Tong Garden broad beans", "Tong Garden seaweed wasabi broad bean bag with a lion mascot"],
+        "zh": ["蚕豆", "東園蚕豆", "印狮子卡通的東園海苔芥末蚕豆袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_210/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["Koushuiwa snack", "Koushuiwa snack bag", "purple Koushuiwa snack bag with a cartoon kid"],
+        "zh": ["口水娃", "口水娃零食袋", "印卡通娃娃的紫色口水娃零食袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_211/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["sunflower seeds", "ChaCha sunflower seeds", "green ChaCha original sunflower seed bag"],
+        "zh": ["瓜子", "洽洽瓜子", "绿色的洽洽原香瓜子袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_220/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["chocolate biscuits", "mushroom chocolate biscuits", "pink box of mushroom chocolate biscuits with a cartoon"],
+        "zh": ["巧克力饼干", "蘑菇巧克力饼干", "印卡通人物的粉色蘑菇巧克力饼干盒"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_222/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["breath mints", "burst bead mint bag", "light green bag of burst bead breath mints"],
+        "zh": ["口香珠", "口香爆珠袋", "浅绿色口香爆珠清新糖袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_239/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["salami snack", "Hormel mini salami bag", "white Hormel Bistro mini salami bag"],
+        "zh": ["萨拉米", "荷美尔迷你萨拉米", "白色荷美尔小酒馆迷你萨拉米袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_240/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["Oishi snack", "Oishi snack bag", "white and pink Oishi puffed snack bag"],
+        "zh": ["上好佳", "上好佳零食袋", "白粉色的上好佳膨化零食袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_245/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["throat candy", "Ryukakusan throat candy", "blue and white Ryukakusan throat candy bag"],
+        "zh": ["润喉糖", "龙角散润喉糖", "蓝白色的龙角散润喉糖袋"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_251/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["sandwich", "red sandwich pack", "red-banded triangular sandwich pack"],
+        "zh": ["三明治", "红色三明治盒", "红色封条的三角形三明治盒"]
+    },
+    "Rigid/geniesim_benchmark_snack_benchmark_snack_256/00000": {
+        "category": {"en": "snack", "zh": "零食"},
+        "en": ["sandwich pack", "blue sandwich pack", "blue-banded triangular sandwich pack"],
+        "zh": ["三明治盒", "蓝色三明治盒", "蓝色封条的三角形三明治盒"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_000/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["steel fork", "long steel fork", "long slim stainless steel dinner fork"],
+        "zh": ["钢叉", "长款不锈钢叉", "细长的不锈钢长款餐叉"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_001/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["steel spoon", "long steel spoon", "long stainless steel dinner spoon with a wide bowl"],
+        "zh": ["钢勺", "长款不锈钢勺", "勺头宽大的不锈钢长款餐勺"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_002/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["table knife", "steel table knife", "long slim stainless steel table knife"],
+        "zh": ["餐刀", "不锈钢餐刀", "细长的不锈钢长款餐刀"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_003/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["wooden knife", "pale wooden knife", "pale wooden disposable knife with a rounded blade"],
+        "zh": ["木刀", "浅色木餐刀", "刀头圆钝的浅色一次性木餐刀"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_004/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["wooden fork", "pale wooden fork", "pale wooden disposable fork with four tines"],
+        "zh": ["木叉", "浅色木餐叉", "四齿的浅色一次性木餐叉"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_005/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["wooden spoon", "pale wooden spoon", "pale wooden disposable spoon with an oval bowl"],
+        "zh": ["木勺", "浅色木勺子", "椭圆勺头的浅色一次性木勺"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_006/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["dessert spoon", "steel dessert spoon", "stainless steel dessert spoon with a pointed bowl"],
+        "zh": ["甜品勺", "不锈钢甜品勺", "勺头略尖的不锈钢甜品勺"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_007/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["metal fork", "curved steel fork", "stainless steel fork with a curved rounded handle"],
+        "zh": ["金属叉", "弯柄不锈钢叉", "手柄圆润弯曲的不锈钢叉子"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_008/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["butter knife", "steel butter knife", "stainless steel butter knife with a rounded tip"],
+        "zh": ["黄油刀", "不锈钢黄油刀", "刀头圆钝的不锈钢黄油刀"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_009/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["slim fork", "flat-handle steel fork", "stainless steel fork with a thin straight flat handle"],
+        "zh": ["细柄叉", "扁柄不锈钢叉", "手柄细直扁平的不锈钢叉子"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_010/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["slim spoon", "flat-handle steel spoon", "stainless steel spoon with a thin straight handle and oval bowl"],
+        "zh": ["细柄勺", "扁柄不锈钢勺", "手柄细直、勺头椭圆的不锈钢勺"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_012/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["gold fork", "gold-headed fork", "fork with a gold head and black-to-silver handle"],
+        "zh": ["金色叉子", "金色叉头叉子", "金色叉头、黑银渐变手柄的叉子"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_015/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["wood-handled spoon", "steel spoon with wooden handle", "polished steel spoon with a brown wooden handle"],
+        "zh": ["木柄勺", "木柄不锈钢勺", "棕色木柄的亮面不锈钢勺"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_016/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["wood-handled fork", "steel fork with wooden handle", "polished steel fork with a brown wooden handle"],
+        "zh": ["木柄叉", "木柄不锈钢叉", "棕色木柄的亮面不锈钢叉"]
+    },
+    "Rigid/geniesim_benchmark_tableware_benchmark_tableware_017/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["gold spoon", "gold-headed spoon", "spoon with a gold bowl and silver handle"],
+        "zh": ["金色勺子", "金色勺头勺子", "金色勺头、银色手柄的勺子"]
+    },
+    "Rigid/geniesim_benchmark_tape_measure_benchmark_tape_measure_007/00000": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["tape measure", "yellow-green tape measure", "yellow-green and black tape measure with a wrist strap"],
+        "zh": ["卷尺", "黄绿色卷尺", "带腕绳的黄绿色黑边卷尺"]
+    },
+    "Rigid/geniesim_benchmark_toy_benchmark_toy_004/00000": {
+        "category": {"en": "toy", "zh": "玩具"},
+        "en": ["rocking unicorn", "white rocking unicorn", "white rocking unicorn toy with pink spots and a wooden base"],
+        "zh": ["摇摇独角兽", "白色摇摇独角兽", "粉色斑点、木色底座的白色摇摇独角兽玩具"]
+    },
+    "Rigid/geniesim_benchmark_toy_benchmark_toy_007/00000": {
+        "category": {"en": "toy", "zh": "玩具"},
+        "en": ["toy biplane", "cream toy biplane", "cream toy biplane with a light blue propeller"],
+        "zh": ["玩具飞机", "奶油色玩具双翼机", "浅蓝色螺旋桨的奶油色玩具双翼机"]
+    },
+    "Rigid/geniesim_benchmark_toy_benchmark_toy_009/00000": {
+        "category": {"en": "toy", "zh": "玩具"},
+        "en": ["baby rattle", "cream and blue rattle", "cream and light blue baby rattle with a holed ball head"],
+        "zh": ["摇铃", "米蓝色摇铃", "球头带孔的米色浅蓝色婴儿摇铃"]
+    },
+    "Rigid/geniesim_benchmark_trash_benchmark_trash_006/00000": {
+        "category": {"en": "trash", "zh": "垃圾"},
+        "en": ["short cigarette butt", "straight cigarette butt", "short straight cigarette butt with a yellow filter"],
+        "zh": ["短烟头", "笔直的烟头", "黄色滤嘴的短直烟头"]
+    },
+    "Rigid/geniesim_benchmark_trash_benchmark_trash_008/00000": {
+        "category": {"en": "trash", "zh": "垃圾"},
+        "en": ["long cigarette butt", "curved cigarette butt", "long cigarette butt with a curled grey ash tip"],
+        "zh": ["长烟头", "弯曲的烟头", "末端带一截灰色烟灰的长烟头"]
+    },
+    "Rigid/geniesim_benchmark_trash_benchmark_trash_014/00000": {
+        "category": {"en": "trash", "zh": "垃圾"},
+        "en": ["chicken bones", "gnawed chicken bones", "pair of gnawed chicken bones with meat scraps"],
+        "zh": ["鸡骨头", "啃过的鸡骨头", "带少许残肉的两根啃过的鸡骨头"]
+    },
+    "Rigid/geniesim_benchmark_trash_benchmark_trash_021/00000": {
+        "category": {"en": "trash", "zh": "垃圾"},
+        "en": ["paper ball", "crumpled paper ball", "round white crumpled paper ball"],
+        "zh": ["纸团", "揉皱的纸团", "揉成圆球的白色皱纸团"]
+    },
+    "Rigid/geniesim_benchmark_trash_benchmark_trash_031/00000": {
+        "category": {"en": "trash", "zh": "垃圾"},
+        "en": ["crushed can", "crushed soda can", "crushed red and silver soda can with an open tab"],
+        "zh": ["压扁易拉罐", "压扁的汽水罐", "拉环已开的红银色压扁汽水罐"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_000/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["USB drive", "lime green USB drive", "lime green and white USB drive with a ribbed grip"],
+        "zh": ["USB闪存盘", "青柠绿白色U盘", "侧面带防滑纹的青柠绿白色U盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_001/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["USB stick", "camouflage USB drive", "black and silver camouflage USB drive with a green inlay"],
+        "zh": ["USB闪存盘", "迷彩外壳的U盘", "嵌浅绿色面板的黑银迷彩U盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_003/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["flash drive", "white and yellow USB drive", "white USB drive with a yellow keyring end"],
+        "zh": ["USB闪存盘", "白黄双色的U盘", "黄色挂绳端的白色U盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_004/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["USB flash drive", "turquoise USB drive", "rounded turquoise USB drive with yellow trim"],
+        "zh": ["USB闪存盘", "青绿色圆角U盘", "黄色镶边的圆角青绿色U盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_005/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["red USB drive", "glossy red USB drive", "glossy red USB drive with a black collar"],
+        "zh": ["红色USB闪存盘", "亮红色USB闪存盘", "黑色接口套的亮红色USB闪存盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_006/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["teal USB drive", "square-edged teal USB drive", "light teal square-edged USB drive with a silver end loop"],
+        "zh": ["浅青色USB闪存盘", "方棱浅青色USB闪存盘", "尾部带银色挂孔的方棱浅青色USB闪存盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_007/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["orange USB drive", "marbled orange USB drive", "marbled orange-yellow USB drive with embossed text"],
+        "zh": ["橙色USB闪存盘", "大理石纹橙色U盘", "印压凸字的大理石纹橙黄色U盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_008/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["grey USB drive", "marbled grey USB drive", "marbled dark grey USB drive with a smooth case"],
+        "zh": ["灰色USB闪存盘", "大理石纹灰色U盘", "外壳光滑的大理石纹深灰色U盘"]
+    },
+    "Rigid/geniesim_benchmark_usb_benchmark_usb_009/00000": {
+        "category": {"en": "electronics", "zh": "电子产品"},
+        "en": ["purple USB drive", "white and purple USB drive", "white USB drive with a ribbed purple grip"],
+        "zh": ["紫色USB闪存盘", "白紫双色USB闪存盘", "带紫色防滑条纹的白色USB闪存盘"]
+    },
+    "Rigid/geniesim_benchmark_water_benchmark_water_000/00000": {
+        "category": {"en": "liquid", "zh": "液体"},
+        "en": ["water stream", "clear water stream", "thin clear column of flowing water"],
+        "zh": ["水流", "透明水流", "细长透明的柱状水流"]
+    },
+    "Rigid/geniesim_genie_apple/00000": {
+        "category": {"en": "fruit", "zh": "水果"},
+        "en": ["apple", "yellow-red apple", "yellow apple with a red blush and short brown stem"],
+        "zh": ["苹果", "黄红色苹果", "带红晕和短褐色果柄的黄苹果"]
+    },
+    "Rigid/geniesim_genie_pen/00000": {
+        "category": {"en": "pen", "zh": "笔"},
+        "en": ["paint marker", "white Comix paint marker", "white Comix paint marker with rainbow PAINT lettering"],
+        "zh": ["马克笔", "白色齐心油漆笔", "印彩虹色PAINT字样的白色齐心油漆笔"]
+    },
+    "Rigid/geniesim_iros_bandage_iros_bandage_000/00000": {
+        "category": {"en": "medical supply", "zh": "医疗用品"},
+        "en": ["gauze roll", "white gauze bandage roll", "cylindrical white gauze bandage roll"],
+        "zh": ["纱布绷带卷", "白色纱布绷带卷", "圆柱形的白色纱布绷带卷"]
+    },
+    "Rigid/geniesim_iros_bread_benchmark_bread_000/00000": {
+        "category": {"en": "bread", "zh": "面包"},
+        "en": ["toast slice", "golden toast slice", "golden square toast slice with a dark brown crust"],
+        "zh": ["吐司片", "金黄色吐司片", "深褐色边皮的金黄方形吐司片"]
+    },
+    "Rigid/geniesim_iros_fork_iros_fork_000/00000": {
+        "category": {"en": "utensil", "zh": "餐具"},
+        "en": ["dinner fork", "slender steel fork", "slender polished steel fork with a long curved handle"],
+        "zh": ["餐叉", "细长不锈钢叉", "长弯柄的细长亮面不锈钢叉"]
+    },
+    "Rigid/geniesim_iros_plate_iros_plate_003_bread_benchmark_bread_0002/00000": {
+        "category": {"en": "bread", "zh": "面包"},
+        "en": ["bread slice", "toasted bread slice", "thick toasted bread slice with a browned edge"],
+        "zh": ["面包片", "烤面包片", "边缘烤至焦褐的厚烤面包片"]
+    },
+    "Rigid/geniesim_iros_seal_iros_seal_000/00000": {
+        "category": {"en": "stationery", "zh": "文具"},
+        "en": ["stamp", "crystal-knob stamp", "black round stamp with a clear crystal knob and red base"],
+        "zh": ["印章", "水晶柄印章", "透明水晶握柄、红色印面的黑色圆印章"]
+    },
+    "Rigid/geniesim_iros_trash_iros_crumpled_paper_000/00000": {
+        "category": {"en": "trash", "zh": "垃圾"},
+        "en": ["paper wad", "crumpled paper wad", "flattened white crumpled paper wad"],
+        "zh": ["废纸团", "揉皱的废纸团", "压得扁平的白色皱废纸团"]
+    },
+    "Rigid/geniesim_sft_condiment_sft_condiment_002/00000": {
+        "category": {"en": "condiment", "zh": "调味品"},
+        "en": ["sugar packet", "white sugar packet", "flat white sugar sachet with a blue border"],
+        "zh": ["白砂糖", "白砂糖小包", "蓝色边框的扁平白砂糖小包"]
+    },
+    "Rigid/geniesim_sft_condiment_sft_condiment_003/00000": {
+        "category": {"en": "condiment", "zh": "调味品"},
+        "en": ["MSG bag", "Lotus MSG bag", "red and white Lotus monosodium glutamate bag"],
+        "zh": ["味精袋", "莲花味精袋", "红白色的莲花味精袋"]
+    },
+    "Rigid/geniesim_sft_condiment_sft_condiment_006/00000": {
+        "category": {"en": "condiment", "zh": "调味品"},
+        "en": ["vacuum pack", "clear vacuum seasoning pack", "clear vacuum-sealed seasoning pack with white chunks"],
+        "zh": ["真空调料包", "透明真空调料包", "装有白色块状物的透明真空调料包"]
+    },
+    "Rigid/geniesim_sft_condiment_sft_condiment_007/00000": {
+        "category": {"en": "condiment", "zh": "调味品"},
+        "en": ["seasoning pouch", "clear seasoning pouch", "clear pouch of pale flaky seasoning"],
+        "zh": ["调料包", "透明调料袋", "装浅色碎屑调料的透明袋"]
+    },
+    "Rigid/geniesim_sft_condiment_sft_condiment_008/00000": {
+        "category": {"en": "condiment", "zh": "调味品"},
+        "en": ["dried chili bag", "dried red chili bag", "teal and white bag of dried red chilies"],
+        "zh": ["干辣椒", "小辣椒干袋", "青蓝白色的小辣椒干辣椒袋"]
+    },
+    "Rigid/geniesim_sft_condiment_sft_condiment_009/00000": {
+        "category": {"en": "condiment", "zh": "调味品"},
+        "en": ["chicken bouillon", "Totole chicken bouillon bag", "yellow Totole chicken bouillon bag with a chef chick"],
+        "zh": ["鸡精袋", "太太乐鸡精袋", "印小鸡厨师的黄色太太乐鸡精袋"]
+    },
+    "Rigid/geniesim_sft_egg_sft_egg_000/00000": {
+        "category": {"en": "food", "zh": "食物"},
+        "en": ["egg", "brown egg", "glossy orange-brown chicken egg"],
+        "zh": ["鸡蛋", "褐壳鸡蛋", "表面光亮的橙褐色鸡蛋"]
+    },
+    "Rigid/geniesim_sft_egg_sft_egg_001/00000": {
+        "category": {"en": "food", "zh": "食物"},
+        "en": ["chicken egg", "tan chicken egg", "matte light tan chicken egg"],
+        "zh": ["土鸡蛋", "浅褐壳鸡蛋", "表面哑光的浅黄褐色鸡蛋"]
+    },
+    "Rigid/geniesim_sft_egg_sft_egg_002/00000": {
+        "category": {"en": "food", "zh": "食物"},
+        "en": ["white egg", "cream white egg", "smooth cream white chicken egg"],
+        "zh": ["白鸡蛋", "米白色鸡蛋", "表面光滑的米白色鸡蛋"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_001/00000": {
+        "category": {"en": "pliers", "zh": "钳子"},
+        "en": ["slim-tip pliers", "black and yellow slim-tip pliers", "black and yellow pliers with thin forked tips"],
+        "zh": ["细口钳", "黑黄柄细口钳", "钳口细长分叉的黑黄柄钳子"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_002/00000": {
+        "category": {"en": "pliers", "zh": "钳子"},
+        "en": ["wire strippers", "black and yellow wire strippers", "black and yellow wire stripping pliers with grey jaws"],
+        "zh": ["剥线钳", "黑黄柄剥线钳", "灰色钳口的黑黄柄剥线钳"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_003/00000": {
+        "category": {"en": "pliers", "zh": "钳子"},
+        "en": ["flat-nose pliers", "black and yellow flat-nose pliers", "black and yellow flat-nose pliers with ridged jaws"],
+        "zh": ["扁嘴钳", "黑黄柄扁嘴钳", "钳口带齿纹的黑黄柄扁嘴钳"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_004/00000": {
+        "category": {"en": "pliers", "zh": "钳子"},
+        "en": ["long-nose pliers", "black and yellow long-nose pliers", "black and yellow pliers with long tapered jaws"],
+        "zh": ["长嘴钳", "黑黄柄长嘴钳", "钳口细长渐尖的黑黄柄长嘴钳"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_005/00000": {
+        "category": {"en": "pliers", "zh": "钳子"},
+        "en": ["diagonal cutters", "black and yellow diagonal cutters", "black and yellow diagonal cutting pliers with short jaws"],
+        "zh": ["斜口钳", "黑黄柄斜口钳", "钳口短粗的黑黄柄斜口钳"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_009/00000": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["hacksaw", "dark grey hacksaw", "dark grey hacksaw with a yellow blade"],
+        "zh": ["钢锯", "深灰色钢锯", "黄色锯条的深灰色钢锯"]
+    },
+    "Rigid/geniesim_sft_hardware_tools_sft_hardware_tools_016/00000": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["saw", "teal-handled hacksaw", "hacksaw with a teal handle and a packaging card"],
+        "zh": ["手锯", "青绿柄钢锯", "挂着包装卡的青绿色手柄钢锯"]
+    },
+    "Rigid/green_square_mouthed_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["square cup", "green square-mouthed cup", "translucent green plastic cup with a square mouth"],
+        "zh": ["方口杯", "绿色方口杯", "半透明绿色塑料方口杯"]
+    },
+    "Rigid/hatchet_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["ribbed cup", "lime green ribbed cup", "lime green cup with horizontal ridges around the body"],
+        "zh": ["横纹杯", "青柠绿横纹杯", "杯身一圈圈横纹的青柠绿色杯子"]
+    },
+    "Rigid/high_bottle_drawer/00000": {
+        "category": {"en": "container", "zh": "容器"},
+        "en": ["drawer", "tall gray drawer", "tall smoky gray translucent drawer with vertical ribs"],
+        "zh": ["抽屉", "灰色高抽屉", "竖条纹烟灰色半透明高抽屉"]
+    },
+    "Rigid/left_drawer_of_storage_box/00000": {
+        "category": {"en": "container", "zh": "容器"},
+        "en": ["drawer", "small gray drawer", "short smoky gray translucent drawer with vertical ribs"],
+        "zh": ["抽屉", "灰色小抽屉", "竖条纹烟灰色半透明矮抽屉"]
+    },
+    "Rigid/lounge_chair/00000": {
+        "category": {"en": "furniture", "zh": "家具"},
+        "en": ["armchair", "blue lounge chair", "blue faux leather tub armchair with oak legs"],
+        "zh": ["扶手椅", "蓝色休闲椅", "橡木腿的蓝色皮面圆背扶手椅"]
+    },
+    "Rigid/lounge_chair/00001": {
+        "category": {"en": "furniture", "zh": "家具"},
+        "en": ["armchair", "off-white lounge chair", "off-white upholstered tub armchair with oak legs"],
+        "zh": ["扶手椅", "米白色休闲椅", "橡木腿的米白色软包圆背扶手椅"]
+    },
+    "Rigid/mint_green_and_orange_patterned_mug/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["mug", "orange pattern mug", "cream white mug with an orange print and cocome text"],
+        "zh": ["马克杯", "橙子图案马克杯", "印橙子和cocome字样的米白色马克杯"]
+    },
+    "Rigid/multimeter/00000": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["multimeter", "red multimeter", "red handheld digital multimeter with a gray kickstand"],
+        "zh": ["万用表", "红色万用表", "背面带灰色支架的红色数字万用表"]
+    },
+    "Rigid/nano_glue/00000": {
+        "category": {"en": "stationery", "zh": "文具"},
+        "en": ["tape roll", "nano tape roll", "white double-sided nano tape roll with a wide core"],
+        "zh": ["胶带", "纳米胶带", "大芯管的白色双面纳米胶带卷"]
+    },
+    "Rigid/paper_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["paper cup", "white paper cup", "tall plain white paper cup with a stepped rim"],
+        "zh": ["纸杯", "白色纸杯", "杯口带台阶的高款纯白纸杯"]
+    },
+    "Rigid/paper_cup/00001": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["paper cup", "black paper cup", "tall matte black paper cup with a stepped rim"],
+        "zh": ["纸杯", "黑色纸杯", "杯口带台阶的高款哑光黑色纸杯"]
+    },
+    "Rigid/paper_plate/00000": {
+        "category": {"en": "plate", "zh": "盘子"},
+        "en": ["paper plate", "lavender paper plate", "flat round lavender paper plate"],
+        "zh": ["纸盘", "淡紫色纸盘", "扁平圆形淡紫色纸盘"]
+    },
+    "Rigid/paper_plate/00001": {
+        "category": {"en": "plate", "zh": "盘子"},
+        "en": ["paper plate", "pale blue paper plate", "flat round pale bluish white paper plate"],
+        "zh": ["纸盘", "浅蓝白色纸盘", "扁平圆形浅蓝白色纸盘"]
+    },
+    "Rigid/paper_plate/00002": {
+        "category": {"en": "plate", "zh": "盘子"},
+        "en": ["paper plate", "cream paper plate", "flat round cream yellow paper plate"],
+        "zh": ["纸盘", "奶油色纸盘", "扁平圆形奶油黄纸盘"]
+    },
+    "Rigid/pink_mug/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["mug", "pink cartoon mug", "white mug with a pink My Melody cartoon print"],
+        "zh": ["马克杯", "粉色卡通马克杯", "印粉色美乐蒂卡通图案的白色马克杯"]
+    },
+    "Rigid/plastic_mug/00006": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["plastic mug", "pink plastic mug", "matte pink plastic mug with a round handle"],
+        "zh": ["塑料马克杯", "粉色塑料马克杯", "哑光粉色圆把手塑料马克杯"]
+    },
+    "Rigid/plastic_square_mouth_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["square cup", "plastic square-mouthed cup", "tall translucent plastic square cup with a LOCK&LOCK label"],
+        "zh": ["方口杯", "塑料方口杯", "贴乐扣标签的半透明高款塑料方口杯"]
+    },
+    "Rigid/scissor/00001": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["scissors", "black-handled scissors", "Deli steel scissors with black handles"],
+        "zh": ["剪刀", "黑柄剪刀", "黑色把手的得力不锈钢剪刀"]
+    },
+    "Rigid/scissor/00002": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["scissors", "red-handled scissors", "Deli steel scissors with red handles"],
+        "zh": ["剪刀", "红柄剪刀", "红色把手的得力不锈钢剪刀"]
+    },
+    "Rigid/scissor/00003": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["scissors", "yellow-handled scissors", "Deli steel scissors with yellow handles"],
+        "zh": ["剪刀", "黄柄剪刀", "黄色把手的得力不锈钢剪刀"]
+    },
+    "Rigid/scissor/00004": {
+        "category": {"en": "tool", "zh": "工具"},
+        "en": ["scissors", "turquoise-handled scissors", "Deli steel scissors with turquoise handles"],
+        "zh": ["剪刀", "青绿柄剪刀", "青绿色把手的得力不锈钢剪刀"]
+    },
+    "Rigid/soda_can/00013": {
+        "category": {"en": "can", "zh": "罐子"},
+        "en": ["soda can", "Coca-Cola can", "red classic Coca-Cola can with a Chinese label"],
+        "zh": ["易拉罐", "可口可乐罐", "印中文标签的红色经典可口可乐罐"]
+    },
+    "Rigid/storage_box/00006": {
+        "category": {"en": "box", "zh": "盒子"},
+        "en": ["storage box", "beige storage box", "beige storage box with three smoky gray drawers"],
+        "zh": ["收纳盒", "米色收纳盒", "带三个烟灰色抽屉的米色收纳盒"]
+    },
+    "Rigid/transparent_measuring_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["measuring cup", "clear measuring cup", "clear plastic measuring cup with a handle and black scale marks"],
+        "zh": ["量杯", "透明量杯", "带把手和黑色刻度的透明塑料量杯"]
+    },
+    "Rigid/transparent_sectioned_glass_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["glass cup", "faceted clear glass", "short clear tumbler with a faceted lower half"],
+        "zh": ["玻璃杯", "透明切面玻璃杯", "下半部分多棱切面的透明矮玻璃杯"]
+    },
+    "Rigid/triangular_prism_building_block/00000": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["prism block", "yellow triangular prism block", "yellow wooden triangular prism block with wood grain"],
+        "zh": ["三棱柱积木", "黄色三棱柱积木", "带木纹的黄色实木直角三棱柱积木"]
+    },
+    "Rigid/triangular_prism_building_block/00001": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["triangular prism block", "red triangular prism block", "red wooden triangular prism block with a painted finish"],
+        "zh": ["三棱柱积木", "红色三棱柱积木", "红色漆面的木质直角三棱柱积木"]
+    },
+    "Rigid/triangular_prism_building_block/00002": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["triangular prism block", "blue triangular prism block", "blue wooden triangular prism block with a painted finish"],
+        "zh": ["三棱柱积木", "蓝色三棱柱积木", "蓝色漆面的木质直角三棱柱积木"]
+    },
+    "Rigid/triangular_prism_building_block/00003": {
+        "category": {"en": "block", "zh": "积木"},
+        "en": ["triangular prism block", "green triangular prism block", "green wooden triangular prism block with a painted finish"],
+        "zh": ["三棱柱积木", "绿色三棱柱积木", "绿色漆面的木质直角三棱柱积木"]
+    },
+    "Rigid/white_ceramic_basin/00000": {
+        "category": {"en": "bowl", "zh": "碗"},
+        "en": ["basin", "white ceramic basin", "short wide white basin with a blue rim and side handle"],
+        "zh": ["盆", "白色陶瓷盆", "蓝边带侧把手的矮宽口白色盆"]
+    },
+    "Rigid/white_ceramic_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["ceramic cup", "white ceramic cup", "white ceramic cup with a blue rim and handle"],
+        "zh": ["陶瓷杯", "白色陶瓷杯", "杯口蓝边带把手的白色陶瓷杯"]
+    },
+    "Rigid/white_medium_sized_mug/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["mug", "white medium mug", "glossy white tapered mug with a C-shaped handle"],
+        "zh": ["马克杯", "白色中号马克杯", "上宽下窄的光亮白色C形把马克杯"]
+    },
+    "Rigid/white_straight_cup/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["ceramic cup", "white straight cup", "glossy white straight-sided ceramic tumbler without a handle"],
+        "zh": ["陶瓷杯", "白色直身杯", "无把手的光亮纯白直身陶瓷杯"]
+    },
+    "Rigid/white_wide_mouthed_mug/00000": {
+        "category": {"en": "cup", "zh": "杯子"},
+        "en": ["mug", "white wide-mouthed mug", "matte white wide cylindrical mug with a C-shaped handle"],
+        "zh": ["马克杯", "白色宽口马克杯", "哑光白色宽口直筒C形把马克杯"]
     }
 }
