@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
+本次资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
+上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-bench-level-derived`（worktree `../RoboDojo-bench-group`）：测试基准的「级别」改成按泛化各维度档位自动算出（[PR #152](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/152)，**11-03 网关已上线 `c65b9b7`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-bench-jobs-brief`（主仓 `RoboDojo`）：测试基准列表「任务条目」最多显示 5 条，超出显示 `… 共 N`（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-bench-repeats`（worktree `../RoboDojo-model-slim`）：基准定义 `repeats`/`expert`、提交评测可检索下拉（[PR #150](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/150)，**11-03 已上线 `b32df4d`**；「最近任务」第二节）。
@@ -158,8 +159,8 @@
 - `z/objects-plastic-bottle-00006`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-paper-cup`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-cup-can-1028`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
-- 验证：收纳篮已通过 Python 编译、ruff 0.11.7 / format、登记 JSON / ID 检查和 scripts/check.sh（201 passed、4 skipped、82 subtests passed；Node 22）。首次检查因 LFS 指针及旧 Node 失败，恢复共享 LFS 缓存中的 75 个模型文件并改用 Node 22 后通过；未改模型内容。其余分支继续逐项验证。未运行 GPU 建模和仿真（本机非 GPU 开发环境），未部署平台或改共享资产库。
-- 下一步：完成全部合并后运行仓库检查，推送 main 并核对分支包含关系；历史资产装库和 GPU 结果来自原分支记录，本次未重验。
+- 验证：收纳篮已通过 Python 编译、ruff 0.11.7 / format、登记 JSON / ID 检查和 scripts/check.sh（201 passed、4 skipped、82 subtests passed；Node 22）。首次检查因 LFS 指针及旧 Node 失败，恢复共享 LFS 缓存中的 75 个模型文件并改用 Node 22 后通过；未改模型内容。5 条分支均已逐项通过相同的完整 CPU 检查。未运行 GPU 建模和仿真（本机非 GPU 开发环境），未部署平台或改共享资产库。
+- 交付：5 条原分支的历史均保留为合并父提交；核对 60 个源文件版本、11 份登记 ID 和 34 张 LFS 参考照片，README 和 ASSETS 原有条目均保留，现有任务、平台和子模块版本未改。main 以快进方式推送；只删除确认已被 main 包含、无开放 PR 且 SHA 未变的原分支。历史资产装库和 GPU 结果来自原分支记录，本次未重验。下一会话从最新 main 开始，其余资产 / 毛巾 / RSI 分支仍需单独评审。
 
 ### 平台网页拆成独立仓库 BanzhiFlywheelWeb（2026-11-03 下午，`chongzheng/platform-web-split`）
 
