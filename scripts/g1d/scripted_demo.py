@@ -1211,6 +1211,7 @@ PICK_LIFT, PICK_HOLD = 0.10, 60  # m above the grasp, actions held there
 
 # experts whose commands go through Limiter (the others predate it; their datasets were made without it)
 LIMITED = {
+    "pick_bucket",
     "g1d_pour_water_deliver_to_lounge",
     "g1d_build_block_pattern",
     "g1d_sort_blocks_by_color",
@@ -1234,6 +1235,7 @@ DEMOS = {
     "g1d_stack_block_on_block": stack_on_block_actions,
     "g1d_pick_named_block": pick_named_actions,
     "g1d_put_block_in_tray": put_in_tray_actions,
+    "pick_bucket": lambda env: __import__("scripts.g1d.pick_bucket_demo", fromlist=["actions"]).actions(env),
     "g1d_rotate_block_parallel": rotate_parallel_actions,
     "g1d_line_up_blocks": line_up_actions,
 }
@@ -1282,6 +1284,15 @@ def eval_one_episode(TASK_ENV, model_client):
         if TASK_ENV.is_episode_end():
             break
         TASK_ENV.get_obs()  # streams the camera frames into the episode videos
+    if TASK_ENV.task_name == "pick_bucket":
+        import json
+        import os
+
+        trace_path = ROOT / "output" / (os.environ.get("ROBODOJO_RUN_ID", "pick_bucket") + "_trace.json")
+        trace_path.parent.mkdir(parents=True, exist_ok=True)
+        trace_path.write_text(
+            json.dumps({"trace": TASK_ENV.trace[0], "history": TASK_ENV.progress[0].history}, indent=2)
+        )
     if limiter:
         print(
             f"[scripted_demo] limiter: fastest requested arm step {limiter.asked:.3f} rad"

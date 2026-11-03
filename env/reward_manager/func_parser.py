@@ -1523,6 +1523,9 @@ class Func_Parser:
         pos_B = np.asarray(pos_B, dtype=float).reshape(-1)[:3]
         return 1.0 if (pos_A[0] - pos_B[0] > x_threshold) else 0.0
 
+    def is_pick_bucket_complete(self, args):
+        return float(self.env.pick_bucket_complete(args["env_idx"]))
+
     def is_all_gripper_open(self, args):
         env_idx = args["env_idx"]
         open_threshold = args["open_threshold"]

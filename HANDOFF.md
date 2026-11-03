@@ -1,5 +1,15 @@
 # Project Handoff
 
+## 2026-11-03: pick_bucket native simulation review (Codex)
+
+- Branch `codex/pick-bucket-20261103`, isolated worktree `/data/robodojo-runs/pick-bucket-implementation-20261103`, base `7b1383e`. User confirmed five stages: pick mango, place/release in basket, grasp handle, loaded lift, return to tabletop and release. Locked registration is preserved unchanged.
+- Added TaskEnv/RewardManager integration, negative-tested ordered progression, bilingual instructions (5 each), joint-only expert with real-command limiter, single seed-0 L0 layout generation. Containment uses actual visible food mesh vertices; empty fully closed gripper cannot establish handle-grasp candidate.
+- Actual native probe15: eval_time=1, success=0/1, three 640x480/30 FPS videos, 1713 frames (57.1 s) each, all fully decoded. Mango retained inside basket; loaded handle lift failed, maximum basket-bottom height 0.042 mm. Last progression stage 3 is a contact candidate, not proof of loaded grasp. This remains a research candidate; do not mark task physics passed or batch collect. Earlier failed probes and logs remain in the run directory.
+- CPU: `bash scripts/check.sh HEAD` passed: 205 tests, 4 skips, 82 subtests. First failure was missing LFS payloads in this worktree; restored the 75 frozen Aurora meshes from the existing local LFS cache and verified their hashes before rerunning. No shared asset changes.
+- Preview/report published via `r2s publish` to `real2sim/tasks/pick_bucket/preview`; native QC source `/data/r2s-platform/state/eval_result/RoboDojo/pick_bucket/scripted_demo/g1d_school/0_scripted/pick_bucket_native_review_20261103` (published through current r2s; current platform scans state/eval_result, not the older workspace directory). Code is not deployed: platform task runnable status still follows merged release.
+- Next: inspect `real2sim/tasks/pick_bucket/preview/pick_bucket_right_wrist.mp4` and `output/pick_bucket_probe15_trace.json` (actual pad positions/opening). Resolve handle contact + IK reach before claiming the loaded lift and final return. Entry point `scripts/g1d/pick_bucket_demo.py`.
+
+
 更新时间：2026-11-02
 本会话分支：`chongzheng/platform-eval-external-data`、`-hide-imported`、`-gen-text`、`-verify-live`（同一 worktree）：线上 8 个测试基准补写泛化、`pour_half@v1` 弃用、补两个单份数据集；提交评测可选「平台外的数据」、数据集按采集数据名自动选、不列导入的版本、Prompt 泛化只写档位（[PR #125](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/125)、[#126](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/126)、[#127](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/127)，**11-02 22:3x 已上线 `69ee772`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-eval-benchmark-prompt`（worktree `../RoboDojo-eval-prompt`，基于 `origin/main@c3b433e`）：模型评测改成「模型版本 + 训练数据集 + 测试基准」，泛化随基准创建时定，取消分派，生成测试 Prompt 由提交人自己运行（「最近任务」第一节）。[PR #123](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/123) 已合并 `319da6e`，**11-02 21:5x 已上线**（网关 + 5090-2 后端）。

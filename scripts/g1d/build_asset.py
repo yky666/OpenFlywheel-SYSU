@@ -842,14 +842,26 @@ def block_atomic_layout(task):
     return make
 
 
+def pick_bucket_layout(assets, room, room_pos, params, rng, index):
+    top = params["table"]["top_z"]
+    return {
+        "Rigid": {
+            "mango_prop": [table_entry(assets, top, "mango_prop", 0, "food", (0.13, -0.49), 90)],
+            "basket": [table_entry(assets, top, "basket", 14, "basket", (0.30, -0.30), 0)],
+        },
+        "Room": room_entry(room, room_pos, top),
+    }
+
+
 # the layout generators above, per env config; build_pattern_layouts writes PATTERN_LAYOUTS of each per seed
 PATTERN_TASKS = {
+    "g1d_school": {"pick_bucket": pick_bucket_layout},
     "g1d": {
         "g1d_build_block_pattern": block_pattern_layout,
         "g1d_sort_blocks_by_color": block_sort_layout("color"),
         "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
         **{task: block_atomic_layout(task) for task in block_atomic.TASKS},
-    }
+    },
 }
 
 
@@ -867,9 +879,10 @@ def write_pattern_layouts(assets, config, task, folder, seed, count):
 
 def build_pattern_layouts(assets, config, room, room_pos, dst):
     for task in PATTERN_TASKS.get(config, {}):
-        for seed in PATTERN_SEEDS:
-            write_pattern_layouts(assets, config, task, dst / str(seed), seed, PATTERN_LAYOUTS)
-        print(f"wrote {len(PATTERN_SEEDS) * PATTERN_LAYOUTS} {task} layouts to {dst}")
+        seeds, count = ([0], 1) if task == "pick_bucket" else (PATTERN_SEEDS, PATTERN_LAYOUTS)
+        for seed in seeds:
+            write_pattern_layouts(assets, config, task, dst / str(seed), seed, count)
+        print(f"wrote {len(seeds) * count} {task} layouts to {dst}")
 
 
 def _layout_sort_key(path):
