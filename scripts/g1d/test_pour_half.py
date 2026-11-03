@@ -88,3 +88,40 @@ def test_layouts():
             tgt = np.array(lay["Rigid"]["plastic_cup"][0]["default_pos"][:2])
             assert np.linalg.norm(src - tgt) >= 0.18 and "Instruction" not in lay
             assert lay["Rigid"]["plastic_cup"][0]["category_idx"] in (8, 9)
+
+
+def test_rigid_grain_capacity():
+    """Rigid beans (GranularObject.grain) count the cup's capacity in their own grains; the default is the PBD beans."""
+    pbd = round_cup_shape.PBD_GRAIN
+    assert round_cup_shape.capacity(GREY, pbd) == round_cup_shape.capacity(GREY)
+    black = dict(volume=pbd["volume"] * 2.5, packing=pbd["packing"])
+    assert abs(round_cup_shape.capacity(GREY, black) * 2.5 - round_cup_shape.capacity(GREY)) < 1e-6
+    cap = round_cup_shape.capacity(GREY, black)
+    assert round_cup_shape.fill_ok(round(0.5 * cap), 1900 - round(0.5 * cap), 1900, GREY, (0.3, 0.75), 0.05, black)
+    assert not round_cup_shape.fill_ok(round(0.5 * cap), 1900 - round(0.5 * cap), 1900, GREY, (0.3, 0.75), 0.05)
+
+
+def test_rigid_layouts():
+    with tempfile.TemporaryDirectory() as tmp:
+        run = [sys.executable, str(ROOT / "scripts/g1d/prepare_pour_half_layouts.py")]
+        subprocess.run([*run, "l0", "--assets", tmp, "--seed", "950", "--rigid"], check=True, capture_output=True)
+        subprocess.run(
+            [*run, "train", "--assets", tmp, "--seed", "600", "--count", "40", "--rigid"],
+            check=True,
+            capture_output=True,
+        )
+        folder = Path(tmp, "Eval_Layout/RoboDojo/g1d_lab")
+        first = json.loads((folder / "950" / "g1d_pour_beans_half_cup_rigid_0.json").read_text(encoding="utf-8"))
+        beans, src = first["Fluid"]["wuliangye"][0], first["Rigid"]["measuring_cup"][0]
+        assert beans["physics"]["type"] == "granular" and beans["bean"]["kind"] == "red"
+        assert beans["physics"]["pack"].endswith("Object/Granular/red_bean/pack.npz")
+        # the pack's frame: the tall cup's outside bottom centre, on the desk
+        assert (
+            abs(beans["default_pos"][2] - 0.83) < 0.002 and abs(beans["default_pos"][1] - src["default_pos"][1]) < 1e-6
+        )
+        kinds, yaws = set(), set()
+        for path in sorted((folder / "600").glob("g1d_pour_beans_half_cup_rigid_*.json")):
+            beans = json.loads(path.read_text(encoding="utf-8"))["Fluid"]["wuliangye"][0]
+            kinds.add(beans["bean"]["kind"])
+            yaws.add(round(float(np.degrees(2 * np.arctan2(beans["default_ori"][3], beans["default_ori"][0])))) % 360)
+        assert kinds == {"red", "mung", "black"} and yaws == {0, 90, 180, 270}

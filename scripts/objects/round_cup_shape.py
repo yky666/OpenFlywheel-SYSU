@@ -1,6 +1,7 @@
-"""Round cups (straight or tapered) as bean containers, numpy only: the cavity test and how many PBD red beans fill
-one. Shared by the bean counter of the datagen plugins (scripts/g1d/collect_office_beans.py) and the task checks
-(env/reward_manager func_parser.is_fluid_fill_in_range), so data acceptance and task success count the same beans.
+"""Round cups (straight or tapered) as bean containers, numpy only: the cavity test and how many PBD red beans (or
+rigid grains of a kind) fill one. Shared by the bean counter of the datagen plugins
+(scripts/g1d/collect_office_beans.py) and the task checks (env/reward_manager func_parser.is_fluid_fill_in_range), so
+data acceptance and task success count the same beans.
 
 A cup is dict(height, radius (inner, at the rim), bottom (thickness)[, radius_bottom (inner, at the bottom) for a
 tapered cup]), in the cup's frame: origin at its bbox centre, Z up (layout entries carry it as "cavity").
@@ -9,6 +10,7 @@ tapered cup]), in the cup's frame: origin at its bbox centre, Z up (layout entri
 import numpy as np
 
 BEAN_D, PACKING = 0.0056, 0.6  # the PBD beans (m) and how densely they settle in a cup
+PBD_GRAIN = dict(volume=np.pi / 6 * BEAN_D**3, packing=PACKING)
 
 
 def rotation(quaternion):
@@ -33,16 +35,18 @@ def in_cavity(points, position, quaternion, cup):
     return (z > cup["bottom"]) & (z < cup["height"]) & (np.linalg.norm(local[:, :2], axis=1) < radius)
 
 
-def capacity(cup):
-    """Beans the cup holds when full."""
+def capacity(cup, grain=None):
+    """Beans the cup holds when full; `grain` dict(volume (m^3), packing), default the PBD beans (a granular
+    object's .grain for rigid ones)."""
     h = cup["height"] - cup["bottom"]
     r1, r0 = cup["radius"], cup.get("radius_bottom", cup["radius"])
     volume = np.pi * h / 3 * (r1**2 + r1 * r0 + r0**2)
-    return volume * PACKING / (np.pi / 6 * BEAN_D**3)
+    grain = grain or PBD_GRAIN
+    return volume * grain["packing"] / grain["volume"]
 
 
-def fill_ok(target, source, total, cup, fill, spill_max):
+def fill_ok(target, source, total, cup, fill, spill_max, grain=None):
     """`target` of `total` beans in the cup fill it to a share of its capacity within `fill` (lo, hi), with at most
     `spill_max` of the beans out of the source (all but `source`) in neither."""
-    cap, poured, outside = capacity(cup), total - source, total - source - target
+    cap, poured, outside = capacity(cup, grain), total - source, total - source - target
     return bool(fill[0] * cap <= target <= fill[1] * cap and outside <= spill_max * max(poured, 1))

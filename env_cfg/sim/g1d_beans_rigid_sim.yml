@@ -1,0 +1,10 @@
+# g1d_beans_collect_sim for rigid beans (env/scene_manager/objects/granular.py, thousands of rigid bodies): PhysX
+# writes the poses to Fabric, not USD. Through USD each physics step wrote every grain's pose and its change notices
+# ran in Python, ~9 s per control step for 2930 beans.
+decimation: 1
+dt: 0.0016666666666666668
+render_interval: 20
+use_fabric: true
+scene:
+  num_envs: 1
+  env_spacing: 7

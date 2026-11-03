@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/beans-rigid-probe`（worktree `../RoboDojo-rigid-beans`，基于 `origin/main@96466f8`）：豆子从 PBD 球形粒子改成每颗一个椭球刚体的可行性探针，只加了探针脚本，任务没改（「最近任务」第一节）。
+本会话分支：`chongzheng/beans-rigid-probe`（worktree `../RoboDojo-rigid-beans`，基于 `origin/main@96466f8`）：豆子从 PBD 球形粒子改成每颗一个椭球刚体：新物体类型 `granular`、变体任务 `g1d_pour_beans_half_cup_rigid`（红豆 / 绿豆 / 黑豆，每颗尺寸随机），原任务不动；豆子包还在运行目录，没进资产库（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
@@ -89,29 +89,25 @@
 
 ## 最近任务
 
-### 刚体豆可行性探针（2026-11-03 晚，`chongzheng/beans-rigid-probe`）
+### 刚体豆：新物体类型 `granular` 和变体任务 `g1d_pour_beans_half_cup_rigid`（2026-11-03 晚，`chongzheng/beans-rigid-probe`）
 
-- **用户要求**：倒豆任务里的豆子换成椭球形、尺寸和 `red_bean` 资产对齐，每颗大小随机，能换颜色（绿豆、黑豆）。用户选了「物理也是椭球：每颗一个刚体，先测性能」，做成新的变体任务，原任务不动。PBD 粒子做不到：碰撞只能是球，一个粒子系统只有一个半径。
-- **探针** `scripts/g1d/rigid_bean_probe.py`（不用机器人和任务）：高量杯 `measuring_cup/00001` 立在地上，N 颗刚体豆经临时围挡落进杯里静置，撤掉围挡，杯子抬 12 cm、绕杯沿按 `bean_tilt_probe.py` 的真机节奏转（35°/s 到 70°，再 4°/s 到 120°）。每颗豆是 `make_red_bean.surface` 的 62 点凸包（7 × 5 × 5 mm、0.1 g），每颗整体缩放 ±12%、各轴再 ±4%，质量按体积；摩擦 0.3、恢复 0.1，接触偏移 1 mm，600 Hz。杯子是关重力、每步设位姿和速度的动态刚体：GPU 张量接口不支持运动学目标（`GPU Rigid Body View kinematic target setting not implemented`）。输出 `metrics.json`（每步耗时、静置堆高、穿透 / 乱动 / NaN、倒出比例随倾角）和 `poses.npz`。独立脚本里 Isaac 相机拿不到同步后的画面，所以不渲染，用位姿画图检查。
-- **结果**（`5090-2` GPU 0/2/3，运行目录 `/data/robodojo-runs/rigid-beans-20261103/output/`，`probe.png` 是 4400 颗的剖面、倒出和流量曲线）：
-
-  | 豆子 | 颗数 | 静置堆高 | 倒出 5% / 25% 时的倾角 | 物理步耗时 |
-  | :-- | --: | --: | :-- | --: |
-  | 红豆 | 300 | 13.5 mm | 107° / 108.5° | 3.3 ms |
-  | 红豆 | 1500 | 50 mm | 102° / 106° | 3.4 ms |
-  | 红豆 | 3000 | 93 mm | 95° / 101° | 4.6 ms |
-  | 红豆（真机满杯） | 4400 | 130 mm | 89° / 97° | 5.8 ms |
-  | 红豆，摩擦 0.4 | 4400 | 135 mm | 90° / 99° | 5.9 ms |
-  | 绿豆尺寸（0.75 倍） | 10400 | 124 mm | 90° / 97° | 11.6 ms |
-  | 黑豆尺寸（1.4 倍） | 1600 | 132 mm | 88° / 96° | 4.6 ms |
-
-  - 每组都是全部进杯、没有穿过地板、没有 NaN，静置后最快的豆 ≤ 0.071 m/s。
-  - 4400 颗正好装到真机的 131 mm。流量和真机一致：真机 86–90° 开始流进目标杯，93–99° 倒出约 25%；PBD 球（摩擦 0.3）是 88° / 98°。
-  - 求解迭代 4 → 8 结果逐位相同，耗时不变（每体迭代次数在这里不起作用，或者 4 次已经收敛，没细查）。
-  - 耗时有约 3 ms 的固定部分，3000 颗以上大致随颗数线性增长。任务里一个 30 Hz 控制步是 20 个物理步，所以 4400 颗红豆每控制步多约 115 ms，10400 颗绿豆多约 230 ms。对比：积木任务整个控制步约 164 ms（11-02）。PBD 豆任务的每步耗时没测。
-- **没做**：任务集成（新的刚体颗粒物体类型、布局里的豆种与尺寸、复位、装填判据用刚体位置、变体任务、专家回归、和 PBD 任务的整回合耗时对比）、绿豆和黑豆的实测尺寸 / 质量（探针里是估计）、颜色材质。
-- **验证**：上表 7 次 GPU 运行；`ruff check`、`ruff format --check`（`5090-2` 上 ruff 0.17.1）；本机 `bash scripts/check.sh`（uv 临时环境，ruff 0.11.7）202 passed、4 skipped。
-- **下一步入口**：用户确认后做集成，从 `env/scene_manager/objects/` 加刚体颗粒类型开始，变体任务继承 `g1d_pour_beans_half_cup`。
+- **用户要求**：倒豆任务的豆子换成椭球形、尺寸和 `red_bean` 资产对齐，每颗大小随机，能换豆种和颜色（绿豆、黑豆）。用户选了「每颗一个刚体」、做成新变体（原任务不动）、从倒半杯派生并回归专家、比整回合耗时；绿豆 / 黑豆尺寸**用估计值，不实测**。PBD 做不到：碰撞只能是球，一个粒子系统只有一个半径。
+- **做了什么**：
+  - `env/scene_manager/objects/granular.py` `GranularObject`（布局 `Fluid` 段、`physics.type: granular`，`scene_manager` 注册）：从豆子包（`rigid_bean_probe.py --pack` 静置好的杯内位姿、每颗缩放和质量、凸包）取最低的 `count` 颗，一个 `Sdf.ChangeBlock` 写成每颗一个刚体（凸包碰撞 + 共用物理材质和 `UsdPreviewSurface` 颜色）。`get_particle_positions()` 和 PBD 同接口，计数和装填判据两种都能读；`grain`（平均体积、堆积率）给 `round_cup_shape.capacity` 算杯子能装几颗。复位把位姿和速度设回包里的。
+  - 任务 `g1d_pour_beans_half_cup_rigid`（继承倒半杯，指令里的「红豆」换成布局的豆种）、env 配置 `g1d_lab_beans_eps380_rigid`（sim `g1d_beans_rigid_sim` = 原配置 + `use_fabric: true`）、datagen 插件、专家 `scripted_demo.py` 同一套倒半杯动作（容量按豆子算）、`prepare_pour_half_layouts.py --rigid`（l0 红豆；train 随机豆种、包绕杯轴转 90°·k）。
+  - 豆种（**全是估计**，`prepare_pour_half_layouts.py` `BEANS`）：红豆 7 × 5 × 4.7 mm / 0.1 g，2930 颗；绿豆 0.78–0.84 倍、5000 颗；黑豆 1.15–1.45 倍、1350 颗。颗数都是堆到真机的 131 mm。每颗整体缩放 ±12%、各轴 ±4%，质量按体积。
+- **踩过的坑**（都已修，写在代码注释里）：
+  - PhysX 烘焙的凸包比点缩进约 0.35 mm，豆子互相压进去（之前 4400 颗、堆积率 0.83 是假的）：`rest_offset` 0.35 mm，堆积率红 0.55 / 绿 0.51 / 黑 0.59，颗数改成上面的。
+  - 不走 Fabric 时每物理步每颗豆的位姿写回 USD、触发 Python 监听，2930 颗约 9 s / 控制步：sim 配置开 `use_fabric`；Fabric 只更新它挂上舞台时已有的刚体，所以 `initialize()` 里重新挂一次，否则豆子画面停在出生处。
+  - `Sdf.CreatePrimInLayer` 给缺的祖先建的是 `over`，PhysX 跳过：先 `DefinePrim` 根；运行中加的刚体要 `flush_changes()` 后才能建视图。
+  - **夹满杯时杯子被推出 2.3 cm、歪 20°，倒的时候豆子卡到 120° 才整堆滑出**：根因是求解迭代不够（4 次），一个接触岛里几千颗豆子 + 杯子 + 夹爪收敛不了。豆子 32 次位置迭代（`granular.ITERATIONS`，布局里 `iterations: 32`；PhysX 一个岛用其中最大的）后夹得稳、按真机节奏流出（89–93° 开始）。排除过：豆子质量（×0.1 照样推）、豆子和夹爪 / 整个机器人的碰撞（过滤后照样推；第一次过滤那回合没推是 GPU 物理不确定性造成的巧合，复跑就推）。GPU 分区数 32 也能夹稳，但倒的时候 25–44° 就洒了 13%。
+- **结果**（`5090-2`，运行目录 `/data/robodojo-runs/rigid-beans-20261103/`，日志 `logs_demo_<id>.txt`，结果 `repo/eval_result/RoboDojo/g1d_pour_beans_half_cup_rigid/scripted_demo/g1d_lab/<seed>_scripted/<id>/`）：
+  - 专家 6 回合成功 4：seed 960 布局 0（真机 L0，红豆，灰杯）成功；seed 961（train）布局 5 红 / 0 黑 / 1 绿成功，布局 3 红、2 黑失败。失败的两回合杯子都放回立好了，是洒出超了倒半杯定义的 5%（离开高杯的 24% / 26% 里 2% / 3% 没进目标杯，约 8% / 12%）；成功的洒 ≤ 4%。PBD 同一 L0 布局（`pbd951_0`）26% 出、26% 进。
+  - 整回合耗时：只在单独跑时量过 4 次迭代（3:33，PBD 同布局 3:40）；32 次迭代都是和别人的任务挤着 GPU 跑的（红 / 黑约 5:00–5:30，绿豆 5000 颗 6:40），同负载下 32 次比 4 次只慢约 2%（10:36 / 10:21）。单独跑的 32 次耗时没量。
+  - 探针（`output/n2930_rest/metrics.json`，2930 颗、0.35 mm 静止偏移）：倒出 2% / 25% 在 86.6° / 97.4°，真机 86–90° 开始、93–99° 约 25%。
+- **豆子包没进资产库**：`Object/Granular/{red,mung,black}_bean/pack.npz` 和布局 seed 960（34 个 L0）/ 961（12 个 train）只在运行目录的 `repo/Assets` 覆盖层里（其余是共享库的软链接）；共享库没动。要给别人用，先走长期资产库提交（`BanzhiFlywheelWeb/ASSET_STORE.md`）。运行目录里 `env_cfg/tst_*.yml`、seed 962–969 是诊断用的，不进仓库。
+- **验证**：上述 GPU 回合；本机 `bash scripts/check.sh`（uv 临时环境，ruff 0.11.7）204 passed、4 skipped。
+- **下一步入口**：洒出偏多（rigid 2–3% vs PBD ≈ 0）：先看是落到目标杯沿弹出去（恢复系数 0.1 是估计）还是回正时甩出；豆子包入库；绿豆 / 黑豆的真实尺寸和质量。
 
 ### 资产入库页只给仿真平台管理员（2026-11-03 傍晚，`chongzheng/platform-assetstore-admin-only`）
 

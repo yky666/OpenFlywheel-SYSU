@@ -12,11 +12,20 @@ and the share poured against the tilt.
 
 Usage (sim env, repo root, on a GPU):
     PYTHONPATH=. python scripts/g1d/rigid_bean_probe.py --count 3000 --out output/rigid_bean_probe/n3000
-        [--rate 4] [--friction 0.3] [--iters 4] [--dt 0.0016667]
+        [--rate 4] [--friction 0.3] [--iters 4] [--dt 0.0016667] [--axes 1 1 1] [--pack PACK.npz]
 Writes OUT/metrics.json and OUT/poses.npz (per-bean scale, hull points, bean and cup poses settled and at SNAP_TILT).
+
+--pack stops after settling and writes the beans settled in the cup as a granular pack (GranularObject): pose (x y z
+qx qy qz qw, the tall cup's frame of measuring_cup_shape), scale, mass, the unit hull (hull, faces, volume) and the
+packing (grain volume per cavity volume below the heap top), for the task's beans.
 """
 
 import argparse
+
+# PhysX's cooked hull of the bean lies ~0.35 mm inside its points: at rest offset 0 a bean sank 0.35 mm into the floor
+# and flat beans stacked 4.0 mm apart, not 4.65; at 0.35 mm, 2.32 mm and 4.62 mm (12 beans in a tube, 4 or 32
+# iterations alike)
+REST_OFFSET = 0.00035
 
 from isaaclab.app import AppLauncher
 
@@ -28,8 +37,11 @@ parser.add_argument("--rate", type=float, default=4.0, help="slow tilt rate afte
 parser.add_argument("--friction", type=float, default=0.3)
 parser.add_argument("--restitution", type=float, default=0.1)
 parser.add_argument("--iters", type=int, default=4, help="solver position iterations per bean")
+parser.add_argument("--rest-offset", type=float, default=REST_OFFSET, help="bean rest offset (m)")
 parser.add_argument("--dt", type=float, default=1 / 600, help="physics dt; the g1d bean collection runs at 600 Hz")
 parser.add_argument("--size", type=float, default=1.0, help="bean size relative to the red bean (mass by volume)")
+parser.add_argument("--axes", type=float, nargs=3, default=(1.0, 1.0, 1.0), help="bean shape: per-axis scale")
+parser.add_argument("--pack", help="write the settled beans as a granular pack here and stop")
 parser.add_argument("--size-jitter", type=float, default=0.12)
 parser.add_argument("--axis-jitter", type=float, default=0.04)
 parser.add_argument("--seed", type=int, default=0)
@@ -94,7 +106,7 @@ def spawn_positions(n, rng):
     """Beans lying along X in a grid inside the cup's narrowest (bottom) section, stacked as high as needed."""
     a = cup_shape.CUP["A0"] - cup_shape.CUP["T_WALL"]
     s = args.size * (1 + args.size_jitter + args.axis_jitter)
-    dx, dy = 2 * rb.A * s + 0.0006, 2 * rb.B * s + 0.0006
+    dx, dy = 2 * rb.A * s * args.axes[0] + 0.0006, 2 * rb.B * s * args.axes[1] + 0.0006
     xs = np.arange(-a + dx / 2, a - dx / 2 + 1e-9, dx)
     ys = np.arange(-a + dy / 2, a - dy / 2 + 1e-9, dy)
     layer = np.array([(x, y) for x in xs for y in ys])
@@ -166,6 +178,7 @@ def build(stage, rng):
     spawn, per_layer = spawn_positions(args.count, rng)
     scale = (
         args.size
+        * np.asarray(args.axes)
         * rng.uniform(1 - args.size_jitter, 1 + args.size_jitter, (args.count, 1))
         * rng.uniform(1 - args.axis_jitter, 1 + args.axis_jitter, (args.count, 3))
     )
@@ -198,7 +211,7 @@ def build(stage, rng):
         UsdPhysics.MeshCollisionAPI.Apply(mesh.GetPrim()).CreateApproximationAttr("convexHull")
         c = PhysxSchema.PhysxCollisionAPI.Apply(mesh.GetPrim())
         c.CreateContactOffsetAttr(CONTACT_OFFSET)
-        c.CreateRestOffsetAttr(0.0)
+        c.CreateRestOffsetAttr(args.rest_offset)
         bind_physics(mesh.GetPrim(), bean_mat)
     info = dict(per_layer=per_layer, column_top_m=round(float(spawn[:, 2].max()), 3), hull_vertices=len(pts),
                 bean_volume_mm3=round(volume * 1e9, 1))  # fmt: skip
@@ -283,6 +296,8 @@ def main():
     )
     snapshot("settle", upright)
     n0 = max(int(inside.sum()), 1)
+    if args.pack:
+        return write_pack(poses["settle"][inside], scale[inside], settled)
 
     def poured(theta, lift):
         return 1.0 - float(in_cup(positions(), *cup_pose(theta, lift)).sum()) / n0
@@ -323,6 +338,7 @@ def main():
         count=args.count,
         dt=args.dt,
         iters=args.iters,
+        rest_offset=args.rest_offset,
         friction=args.friction,
         rate_deg_s=args.rate,
         size=args.size,
@@ -341,6 +357,21 @@ def main():
     print("[rigid_bean_probe]", json.dumps({k: v for k, v in result.items() if k != "curve"}), flush=True)
     (out / "metrics.json").write_text(json.dumps(result, indent=1))
     np.savez_compressed(out / "poses.npz", scale=scale, hull=bean_hull()[0], **poses)
+
+
+def write_pack(pose, scale, settled):
+    pts, faces, volume = bean_hull()
+    top = settled["heap_top_m"]
+    box = np.random.default_rng(0).uniform([-0.05, -0.05, 0], [0.05, 0.05, top], (1_000_000, 3))
+    cavity = cup_shape.in_cavity(box, H).mean() * 0.1 * 0.1 * top
+    below = pose[:, 2] < top
+    packing = float(volume * np.prod(scale[below], axis=1).sum() / cavity)
+    mass = BEAN_MASS * np.prod(scale, axis=1)
+    Path(args.pack).parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(args.pack, pose=pose, scale=scale, mass=mass, hull=pts, faces=faces, volume=volume,
+                        packing=packing, axes=np.asarray(args.axes), size=args.size)  # fmt: skip
+    print("[rigid_bean_probe] pack", json.dumps(dict(pack=args.pack, beans=len(pose), packing=round(packing, 3),
+                                                     **settled)), flush=True)  # fmt: skip
 
 
 try:

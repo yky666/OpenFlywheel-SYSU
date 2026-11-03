@@ -81,6 +81,7 @@ DIMENSION_TASKS: dict[str, tuple[str, ...]] = {
         "g1d_pour_beans_measuring_cups",
         "g1d_pour_beans_cup_or_mug",
         "g1d_pour_beans_half_cup",
+        "g1d_pour_beans_half_cup_rigid",
         "g1d_general_pickup",
         "g1d_stack_blocks",
         "g1d_deliver_cup_to_lounge",
