@@ -84,6 +84,39 @@
 
 ## 最近任务
 
+### 易拉罐 `Rigid/soda_can/00006`（2026-10-28，分支 `z/objects-cup-can-1028`）
+
+- 平台建模任务（种政 10-28 登记，附平台生成的 `modeling_prompt.md`）：零度可乐细长罐，已开罐，13 g，直径 57.7、高度 146.5 mm，要求「开口要建模正确」。新脚本 `scripts/objects/make_soda_can.py` 生成 00006 和 6 个泛化变体 00007–00012（涂装、材质、尺寸、形状都变）；00000–00005 是导入的网格，不受影响。
+- 结构：罐身中空（罐底拱顶 + 直筒 + 收颈 + 卷边）；罐盖低于卷边约 6 mm、带沉槽，由 4 块凸板拼成、留出倒饮口，从开口能看到深色内壁；拉环立起 80°，有指孔和铆钉。碰撞体：罐底 + 罐壁分片 + 罐盖 4 块（开口处留空）+ 拉环；脚本自检确认罐内空腔和开口上方没有碰撞体。`measurements_mm` 的高度到卷边顶、不含拉环（包围盒含拉环，高 160.6 mm）。没有实测摩擦，不写摩擦键。
+- 验证：`measurements_mm` 两项误差 0；`check_object.py --image-dir` 七件 OK，`sim.png`、`check.json` 已同步到部署机。`modeling_prompt.md` 列的碰撞通道、夹持等检验按用户定的流程没做。生成结果在 5090-2 `/data/robodojo-runs/objects-1028/ovl/Rigid/soda_can/`；已装共享库 `Object/Real2Sim`（2026-10-28，新增目录、没有覆盖，回滚清单 `/data/robodojo-assets/backups/added-objects-1028-20261028-120048.txt`）。
+- 10-28 下午按用户反馈重做（原版开口是方的、涂装是格子带）：罐盖改成带泪滴形孔的整块网格，碰撞体为围绕开口的 32 个扇形凸包；加压入罐内的盖板、双孔拉环；涂装由新文件 `scripts/objects/soda_can_label.py` 从三张参考照片展开成贴图（打包进 usdz）。七件重新 `check_object` 通过，开口和空腔探针内没有碰撞体；已覆盖共享库，旧版备份 `/data/robodojo-assets/backups/backup-objects-1028-v1-20261028-143408.tgz`。
+- 10-28 傍晚第三轮（用户批准参考网络图像）：查到这款是 FIFA 2026 德国队主题罐，但网上只有 500×322 的合成小图（来源记在 5090-2 `/data/robodojo-runs/soda_can-v2-20261028-121910/web/sources.txt`），只用来核对布局，没有用网络像素。照片展开贴图去反光、红黄压成纯色；照片没拍到的约 50° 侧面为纯红。罐盖和卷边改为深一些的拉丝铝，拉环加大到 13 × 21.8 × 1 mm 并转向参考视角。七件重新 `check_object` 通过；已覆盖共享库，上一版备份 `/data/robodojo-assets/backups/backup-soda_can-v2-20261028-151210.tgz`。
+
+### 塑料杯 `Rigid/plastic_cup/00001`（2026-10-28，分支 `z/objects-cup-can-1028`）
+
+- 平台建模任务（种政 10-28 登记）：半透明蓝色 PP 杯，24 g，开口外径 80.2、底部直径 54.8、高度 132.6 mm。新脚本 `scripts/objects/make_plastic_cup.py` 生成 00001 和 6 个泛化变体 00002–00007（`variant_of` 00001）；00000 仍由 `make_water_cup.py --plastic` 生成。杯型复用 `make_metal_cup.Cup`（薄壁锥形、卷边、杯底内凹；碰撞体底板 + 杯壁分片，杯口不封），只换材质：半透明用 OmniSurface（乳白份额 + 透射染色），透明用 OmniGlass，不透明用 OmniPBR。没有实测摩擦，不写摩擦键。
+- 验证：`measurements_mm` 三项误差 0；`check_object.py --image-dir` 七件 OK（倾角 0°），`sim.png`、`check.json` 已同步到部署机。生成结果在 5090-2 `/data/robodojo-runs/objects-1028/ovl/Rigid/plastic_cup/`；已装共享库 `Object/Real2Sim`（2026-10-28，新增目录、没有覆盖，回滚清单 `/data/robodojo-assets/backups/added-objects-1028-20261028-120048.txt`）。
+- 10-28 下午按用户反馈重做（原版渲染成不透明蓝）：不再复用 `make_metal_cup.Cup`，自带杯型（圆唇、内底台阶、圈足）；材质改为 OmniSurface 80% 透射 + 体积吸收（RTX 实时模式下 OmniGlass 的 frosting 不生效；原版把透射染成和杯壁同样的深蓝，所以看着不透明）。七件重新 `check_object` 通过；已覆盖共享库，旧版备份 `/data/robodojo-assets/backups/backup-objects-1028-v1-20261028-143408.tgz`。
+
+### iPhone 17 Pro Max `Rigid/iphone_17_pro_max`（2026-10-27，分支 `z/objects-iphone-17-pro-max`）
+
+- 用户要求：不给照片和参数，靠互联网资料建 iPhone 17 Pro Max，只做颜色泛化，国行重量，黑屏。没有平台登记，按用户同意的方式由 agent 写 `real2sim/objects/Rigid/iphone_17_pro_max/00000/spec.json`（`notes` 写明来源），不放参考照片（苹果图片有版权）。
+- 资料：苹果官网技术规格（163.4 × 78.0 × 8.75 mm、国行 231 g、银色 / 宇宙橙 / 深蓝色）；苹果开发者网站公开的 iPhone 17 Pro Max 尺寸图（`developer.apple.com/accessories/dimensional-drawings/`，2025-09-09，给配件厂商的工程图，带专有声明，PDF 和截图只放在 5090-2 `/data/robodojo-runs/iphone_ref/`，不入库）：平面圆角（7 个点，拟合成指数 3.17 的超椭圆）、凸台 2.55 mm、镜头玻璃再高 1.88 mm、三颗 Ø16.20 镜头与闪光灯 / 传感器 / 麦克风位置、按键位置和长度、灵动岛宽度；Apple Newsroom 产品图取色和看结构（凸台是铝，背面下部是哑光玻璃）。
+- 模型：Z 朝屏幕，屏幕朝上放时压在镜头上倾斜约 1.95°（和真机一样）；铝框 + 黑色盖板玻璃 + 凸台 + 镜头 + 背板 + 侧键 + USB-C，5 个凸包（机身、凸台、三颗镜头，最大偏差 1.47 mm）；`visual.color_parts` 只含铝件。三种配色几何相同，00001、00002 写 `variant_of`。
+- 验证：`measurements_mm` 高 163.4、宽 78.0、厚 8.75 与官方一致；`check_object.py --image-dir` 三件 OK，`sim.png`、`check.json` 已同步到部署机。生成结果在 5090-2 `/data/robodojo-runs/iphone_17_pro_max-20261027-114110/ovl/Rigid/iphone_17_pro_max/`，未装共享库。
+
+### 陶瓷杯 `Rigid/ceramic_cup`（2026-10-23，分支 `z/objects-ceramic-cup`）
+
+- 平台建模任务 `real2sim/objects/Rigid/ceramic_cup/00000/spec.json`（徐鹤鸣 10-23 登记）：黑色釉面陶瓷杯，112 g，杯口外径 73.1、杯底 58.4、杯高 92 mm，外壁阶梯状圈层。新脚本 `scripts/objects/make_ceramic_cup.py` 生成本体和 6 个泛化变体 `00001–00006`（`variant_of` 本体；颜色、釉、尺寸、形状都变，宽度 ≤ 80 mm）。
+- 几何：外壁 7 圈往上逐级外扩（台阶边缘倒圆 1.5 mm），内壁光滑锥面，圆唇、圈足、内底圆角；`visual/model` 外壁和杯底，`visual/inside` 杯口、内壁和内底，`visual.color_parts = ["model"]`。碰撞体：实心底座到内底 + 杯壁分片，杯口不封；高度方向容差 1.3 mm，1.2 mm 的小台阶不单独建凸包（本体 37 个凸包）。没有实测摩擦，不写摩擦键。
+- 验证（按用户定的流程：不做抓取等物理检验）：生成脚本几何自检通过，`measurements_mm` 三项误差 0（容积约 219 ml）；`check_object.py --image-dir` 七件全部落地直立（倾角 0°），`sim.png`、`check.json` 已同步到部署机 `real2sim/objects/Rigid/ceramic_cup/0000{0..6}/preview/`。生成结果在 5090-2 `/data/robodojo-runs/ceramic_cup-20261023-172750/ovl/Rigid/ceramic_cup/`，未装共享库。
+
+### 金属杯 `Clutter/metal_cup`（2026-10-23，分支 `z/objects-metal-cup`）
+
+- 平台建模任务 `real2sim/objects/Clutter/metal_cup/00000/spec.json`（徐鹤鸣 10-23 登记）：铝杯，外壁和杯底白色、内壁反光金属，65 g，开口外径 80.2、杯底外径 57.3、高 105.4 mm。新脚本 `scripts/objects/make_metal_cup.py` 生成本体和 6 个泛化变体 `00001–00006`（`variant_of` 本体；颜色、材质、尺寸、形状都变，宽度 ≤ 80 mm）。
+- 几何：上宽下窄直壁 + 外卷杯口（卷边算进开口外径）、杯底内凹、内底中心凸台；`visual/model` 是白色外壁和杯底，`visual/inside` 是卷边、内壁和内底（金属）；`visual.color_parts = ["model"]`。碰撞体是 24 边底板加杯壁分片（2 mm，从外表面向内），杯口不封。没有实测摩擦，不写摩擦键。
+- 验证：只做了生成脚本里的几何自检（绕序、凸包 ≤ 64 点且不侵入杯腔、底面平），`measurements_mm` 三项与实测误差 0（容积约 340 ml）。**用户要求这次不接入仿真验证**：没跑 `check_object.py` 和物理检验，平台上「物理检验」会显示未完成。渲染图用不做物理的 `scripts/objects/render_preview.py` 出（相机、灯光、输出路径同 `check_object.py --image-dir`，物体固定不动、不写 `check.json`），已同步到部署机 `real2sim/objects/Clutter/metal_cup/0000{0..6}/preview/sim.png`；`scripts/objects/render_lights.py` 出日光、暖色室内、逆光三种灯光的对比图（隔离目录 `checks/render/`），目测无穿透、黑面、反光错误。生成结果在 5090-2 `/data/robodojo-runs/metal_cup-20261023-164736/ovl/Clutter/metal_cup/`，未装共享库。
+
 ### 收纳篮 `Rigid/basket/00000`、`00001`（2026-10-29，分支 `z/objects-basket`）
 
 - 平台建模任务（徐鹤鸣 10-29 登记，两只都是 PP 镂空收纳篮，不要求物理测试，要求孔洞和实物对应）。两只同时登记，变体编号排在后面：00000 的变体是 00002–00007，00001 的变体是 00008–00013。两只由两个子代理并行建，各写一个生成脚本。
@@ -95,6 +128,7 @@
 ### 物体资产分支整合（2026-11-03）
 
 - 本次从最新 main 整合物体资产分支，保留当前平台拆仓和服务器运维约定；原分支的资产记录见本节后续条目。
+- `z/objects-cup-can-1028`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - 验证：收纳篮已通过 Python 编译、ruff 0.11.7 / format、登记 JSON / ID 检查和 scripts/check.sh（201 passed、4 skipped、82 subtests passed；Node 22）。首次检查因 LFS 指针及旧 Node 失败，恢复共享 LFS 缓存中的 75 个模型文件并改用 Node 22 后通过；未改模型内容。其余分支继续逐项验证。未运行 GPU 建模和仿真（本机非 GPU 开发环境），未部署平台或改共享资产库。
 - 下一步：完成全部合并后运行仓库检查，推送 main 并核对分支包含关系；历史资产装库和 GPU 结果来自原分支记录，本次未重验。
 
