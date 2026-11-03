@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（[PR #148](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/148)，**11-03 已上线 `9e935a9`**，只部署了 `5090-2` 后端；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-eval-wiz-one-step`（worktree `../RoboDojo-model-slim`）：提交评测去掉训练数据集选择与详情，模型+基准+回合一页完成（「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-model-version-edit`（同一 worktree）：版本号显示加 `v` 前缀；详情「编辑」时各版本也可改（[PR #146](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/146)，**11-03 已上线 `7c3aa50`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-model-version-form`（同一 worktree，基于 `origin/main@40655f6`）：发版抽屉的版本号自己填（如 1.1.0.post）、「短名」改「版本标题」、权重填 DSW 路径（`/mnt/data`、`/mnt/workspace`）、训练数据从数据集里选（[PR #136](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/136)，**11-03 已上线 `3a90e1a`**；「最近任务」第一节）。
@@ -85,8 +85,8 @@
 - **用户要求**：把 RoboDojo 的测评录成一个测试基准，RoboDojo 数据集录成平台的一个数据集。
 - **测试基准 `robodojo@v1`「RoboDojo 官方测评」**（`benchmarks.py` 的 `DEFAULTS`，启用）：上游 54 个任务（`task_inventory.py` 去掉 `g1d_`），`arx_x5`、seed 0，`layouts` = `_task.yml` 的原生 `eval_nums`（25 或 50，共 2100），即 `robodojo.sh benchmark --eval-num native`；场景 `robodojo_default`，级别 G3。泛化：空间 L1、场景 L3、物体 L3、相机 L0、语言 L3，取各任务最高档（12 个 `_random` 换训练没用过的实例并加 Clutter；8 个 open 任务没有训练数据；34 个基础任务同分布）。共享库 `Eval_Layout/RoboDojo/arx_x5/0` 54 个任务的布局都在。
 - **数据集 `robodojo@v1`「RoboDojo 官方数据」**（`sim_datasets.py` 的 `DEFAULTS`，已发布）：`registry.json` 新增 35 条 `robodojo_official_<task>_100`（34 个基础任务 + 演示任务 `dlc`，各 100 条），条数帧数是 11-03 从 Hugging Face `RoboDojo_lerobot_v30_video/meta/episodes` 按任务数的，合计 3500 / 1856102，和 `meta/info.json` 一致。这 35 条是上游数据，`code`、`acceptance` 写明不是本仓库生成；`dlc` 不在平台任务里，点它的任务链接会显示记录不存在。数据产品的数据集目录里本来就有 RoboDojo（盘点 `robodojo` 组），没动。
-- **校验**：两条默认记录过了 `benchmarks.error` / `sim_datasets.error`，54 个条目的回合数和 `_task.yml` 逐个比对一致；`test_server.py` 的默认记录数 2 → 3，任务列表加上上游任务；`bash scripts/check.sh origin/main` 199 passed / 5 skipped。线上部署后的核对见下一条。
-- **上线**：只需要 `r2s deploy`（后端启动时 `seed_defaults` 写入缺的默认记录，已有 slug 不动），页面不用改。
+- **校验**：两条默认记录过了 `benchmarks.error` / `sim_datasets.error`，54 个条目的回合数和 `_task.yml` 逐个比对一致；`test_server.py` 的默认记录数 2 → 3，任务列表加上上游任务；`bash scripts/check.sh origin/main` 199 passed / 5 skipped。
+- **上线**：11-03 `r2s deploy 9e935a9`（之前跑的是 `11cf51c`，是它的祖先），页面不用改、网关没动。后端启动时 `seed_defaults` 写入了两条记录：线上库里 `benchmark robodojo@v1` 启用、54 个条目、场景 `robodojo_default`，`simdataset robodojo@v1` 已发布、35 份，发布目录的 `registry.json` 里 35 份都找得到。没有登录页面看效果。还没有模型在这个基准上的评测。
 
 ### 提交评测单页、训练数据跟版本走（2026-11-03 下午，`chongzheng/platform-eval-wiz-one-step`）
 
