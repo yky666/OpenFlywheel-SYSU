@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-bench-level-derived`（worktree `../RoboDojo-bench-group`）：测试基准的「级别」改成按泛化各维度档位自动算出（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-bench-level-derived`（worktree `../RoboDojo-bench-group`）：测试基准的「级别」改成按泛化各维度档位自动算出（[PR #152](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/152)，**11-03 网关已上线 `c65b9b7`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-bench-jobs-brief`（主仓 `RoboDojo`）：测试基准列表「任务条目」最多显示 5 条，超出显示 `… 共 N`（「最近任务」第四节）。
 上一会话分支：`chongzheng/platform-bench-repeats`（worktree `../RoboDojo-model-slim`）：基准定义 `repeats`/`expert`、提交评测可检索下拉（[PR #150](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/150)，**11-03 已上线 `b32df4d`**；「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（[PR #148](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/148)，**11-03 已上线 `9e935a9`**，只部署了 `5090-2` 后端；「最近任务」第一节）。
@@ -89,6 +89,7 @@
 - **改动**（只改 `index.html`）：`benchLevel` 按 `generalization` 算：各维度同档显示「Gn 名称」（全 L0 时按孪生检查显示「G0 孪生」或「G0（孪生待对齐）」），只动一个维度显示「D 只变<维度>」，其余「混合」，没写泛化显示「泛化未写」；详情里「级别」改成只读；新建表单的下拉改名「按等级预填泛化」，只用来预填各维度，不再存 `level`。已有记录的 `level` 字段和 `benchmarks.py` 默认记录里的 `level` 不动（页面不再读它）。
 - **线上会显示**：`blocks@v1`、`pour_beans@v1/v2`、`pour_half@v2`→ 按各自泛化（空间 L2 单维的是「D 只变空间关系」，`pour_beans` 空间 L2 + 场景 L1 是「混合」，`pour_half@v2` 全 L0 是「G0（孪生待对齐）」），`pour_mcups_eps380@v1`「D 只变场景视觉」，`block_pattern`/`block_sort`/`robodojo`「混合」。
 - **校验**：页面脚本 `node --check`；`benchLevel` 用 7 组档位单测；本机临时平台列表和详情核对（积木、倒豆「D 只变空间关系」，RoboDojo「混合」）；`bash scripts/check.sh origin/main` 199 passed。
+- **上线**：`split.sh gateway c65b9b7`（之前 `304bd5a`，只差这次改动；后端不用动），网关 active、页面含新代码、未登录 `/api/me` 401；没有登录线上页面看。
 
 ### RoboDojo 官方测评和官方数据录入平台（2026-11-03 下午，`chongzheng/platform-robodojo-official`）
 
