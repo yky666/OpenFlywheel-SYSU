@@ -125,7 +125,8 @@
 - **改动**：`server.py` 的 `published()` 一律比对内容（哈希按路径 + 修改时间 + 大小缓存在进程里），目录（房间、材质）看资产库里有没有它下面的文件；`shown(assets)` 给各处用：布局计数（以前只看在不在清单、不比内容）、物体的 `description.json` 和库内渲染图（逐个）、`/api/clutter`、`/api/rsi-options` 和保存随机方案时的可选项（`rsi_profile.options` 加可选 `keep`，数据生成脚本不传、行为不变）、`/file` 下资产库里的文件（没入库 404）。物体编号占用照旧算本地的。`asset_client.py sync --if-new`：镜像已是最新版本时什么都不做；`ops.sh sync-assets` 改成同步写了新 `.r2s_release.json` 才重新扫描；`ops.sh install` 在有 `R2S_ASSET_URL` 时装 `r2s-platform-assets.{service,timer}`（开机 5 分钟后、之后每 10 分钟 `sync-assets --if-new`，日志 `state/asset-sync.log`）。`ASSET_STORE.md` 同步。
 - **决定**：定时任务只拉新版本，不在同一版本内反复「修复」，免得每 10 分钟把有人正在 `5090-2` 上改的文件换掉；出新版本时和手动同步一样，被改过的已入库文件进 `.r2s_trash/`。
 - **验证**：本机 uv 临时环境 `pytest test_asset_store.py test_server.py test_split.py scripts/datagen` 92 passed、1 skipped（新测试：干扰物、随机化可选项、目录、改过的布局、`/file` 404、`--if-new` 不动本地改动、出新版本时同步）；ruff 0.11.7 check / format、`bash -n ops.sh`、`git diff --check`。首次扫描要算的哈希在 `5090-2` 上约 760 MB（布局 18669 个 205 MB、物体图 1025 张 552 MB）。
-- **下一步**：合并后 `r2s deploy <sha>`、`r2s install`（装定时器；会重写主服务和隧道的 unit，内容不变）、`systemctl list-timers r2s-platform-assets.timer` 和一次 `r2s sync-assets --if-new` 核对；页面上物体在库数应仍是 2144、未入库 0。
+- **上线**（11-03 10:33）：[PR #130](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/130) 合并 `13601f2`（CI 通过）；`r2s deploy 13601f2`（上一个 `69ee772`）；`r2s install` 装上 `r2s-platform-assets.timer`（主服务和隧道的 unit 逐字没变），首次运行 `mirror already at release 1`、没重新扫描。核对：过滤前后布局 18669 / 18669、随机化可选项各项数量相同、干扰物 96 类，扫描布局 1.4 s；经网关物体 2372、在库 2144、未入库 0，`asset_release` v1，库内渲染图 `/file` 200。回滚 `r2s rollback`；停定时器 `systemctl disable --now r2s-platform-assets.timer`。
+- **剩余**：资产库新版本最多 10 分钟后才出现在网页上（要马上看就手动 `r2s sync-assets`）；`/file` 404 和改过的布局不计数只在单元测试里验证过，线上没造未入库文件去试（不动共享库）。
 
 ### 长期资产库（dsw-1）、提交审核、5090-2 同步、操作记录（2026-11-02 晚，`chongzheng/platform-asset-store-dsw`）
 
