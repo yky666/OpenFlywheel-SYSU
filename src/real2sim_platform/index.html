@@ -2885,7 +2885,7 @@ function viewEvals() {
   const f = UI.evalStatus ?? 'all';
   const docs = live(S.evaluation).filter((d) => f === 'all' || (f === 'open' ? !['done', 'failed', 'cancelled'].includes(d.status) : d.status === f))
     .sort((x, y) => (y._at || 0) - (x._at || 0));
-  return `<div class="page">${pageHead('模型评测', '先在「模型管理」登记模型和版本，再选训练用的数据集和一个测试基准提交；提交后生成测试 Prompt，由你自己交给 coding agent 部署到 5090-2 并在仿真里评测，结果回到这里',
+  return `<div class="page">${pageHead('模型评测', '先在「模型管理」登记模型和版本，再选一个测试基准提交；训练数据跟版本走。提交后生成测试 Prompt，由你自己交给 coding agent 运行',
     `<button class="btn btn-primary" type="button" onclick="openNewEval(this)">${ic('plus')}提交评测</button>`)}
   <div class="toolbar filters">${dropdown('eval-status', '状态', Object.entries({open: '未完成', all: '全部', ...EVAL_STATUS}), f, (v) => { UI.evalStatus = v; })}<span class="muted small">${docs.length} 个</span></div>
   ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>评测</th><th>测试基准</th><th>训练数据</th><th>状态</th><th>提交人</th><th class="num">成功率</th><th>更新</th></tr></thead><tbody>
@@ -2980,36 +2980,33 @@ function drawerEval(d) {
       <div class="form" style="margin-top:10px">${row('备注', 'reg.notes', area(d, 'reg.notes'))}</div>`)}`,
   };
 }
-const EVAL_WIZ = [
-  ['模型与训练数据', '选「模型管理」里登记的模型和版本（推理代码、权重跟着版本走），再从「数据集」里选它的训练数据（平台上没有的真机或 OSS 数据选「平台外的数据」并写明在哪、什么格式）：本体、动作、相机和指令按训练数据定，不用另填。仓库是公开的：不要填写令牌、密码。'],
-  ['测试基准', '只能按测试基准评测：任务条目、布局和泛化在创建基准时就定好了。提交后生成测试 Prompt，由你自己交给 coding agent 运行。'],
-];
+const EVAL_WIZ = [['提交评测', '选已登记的模型、版本和启用的测试基准；推理代码、权重和训练数据跟版本走。']];
+function neTrainReg(v) {
+  if (!v) return null;
+  if (v.train_external) return {train_external: v.train_external};
+  if (v.train_dataset) return {train_dataset: v.train_dataset};
+  return null;
+}
 function drawerNewEval() {
-  const fld = wzFld, group = wzGroup, pane = (n, body) => wzPane(EVAL_WIZ, n, body);
+  const fld = wzFld, group = wzGroup;
   const registered = Object.fromEntries(live(S.model).filter((m) => submittable(m).length).map((m) => [m.id, `${modelName(m)}（${m.id}）`]));
-  const datasets = simdsChoices();
   const benches = Object.fromEntries(activeBench().map((b) => [b.id, `${b.name}（${b.id}）`]));
   return {
     title: '提交评测', sub: '提交后生成测试 Prompt，由你自己交给 coding agent 运行',
-    body: `${wzNav(EVAL_WIZ)}
-    ${pane(0, `${group('模型', `<div class="wz-grid">
+    body: `<div class="wiz-pane" data-step="0">
+    ${group('模型', `<div class="wz-grid">
       ${fld('ne-model', '模型', `<select id="ne-model" onchange="neModelPicked(true)">${opts({'': Object.keys(registered).length ? '选择已登记的模型' : '还没有登记的模型', ...registered}, UI.evalModel || '')}</select>`,
         {req: true, hint: '没有的话先到「评测 · 模型管理」登记模型和版本；从评测导入的版本只对应原来那条评测，要再评测先在模型详情发新版本'})}
       ${fld('ne-mver', '版本', '<select id="ne-mver" onchange="neModelPicked(false)"></select>', {req: true})}
       <div class="fld"><label>评测编号</label><code id="ne-id" class="wz-id">选择模型后生成</code></div>
       <div id="ne-mcard" class="fld wide"></div></div>`)}
-    ${group('训练数据', `${fld('ne-data', '数据集', `<select id="ne-data" onchange="neDataCard()">${opts({'': Object.keys(datasets).length ? '选择这个版本训练用的数据集' : '还没有数据集', ...datasets, [EXTERNAL]: '平台外的数据（真机、OSS 上的数据等）'}, '')}</select>`,
-        {req: true, hint: '接口按它定：评测时观测和动作和这些数据对齐，并避开训练用过的布局。平台上的仿真数据不在列表里的，先到「数据 · 数据集」建'})}
-      <div id="ne-dcard" style="margin-top:10px"></div>
-      <div id="ne-ext" hidden>${fld('ne-ext-text', '平台外的数据', '<textarea id="ne-ext-text" rows="3" placeholder="${esc(EXT_PH)}"></textarea>',
-        {req: true, wide: true, hint: '接口按这份数据对齐，写清楚到 coding agent 能找到它的元数据（meta/info.json）'})}</div>`)}`)}
-    ${pane(1, `${group('测试基准', `${fld('ne-bench', '基准', `<select id="ne-bench" onchange="neBenchCard()">${opts({'': Object.keys(benches).length ? '选择已启用的测试基准' : '还没有启用的测试基准', ...benches}, UI.evalBench || '')}</select>`,
+    ${group('测试基准', `${fld('ne-bench', '基准', `<select id="ne-bench" onchange="neBenchCard()">${opts({'': Object.keys(benches).length ? '选择已启用的测试基准' : '还没有启用的测试基准', ...benches}, UI.evalBench || '')}</select>`,
         {req: true, hint: '泛化随基准走，不另选；要别的泛化就新建一个基准（或基准的新版本）'})}
       <div id="ne-bcard" style="margin-top:10px"></div>`)}
     ${group('回合', `<div class="wz-grid">
       ${fld('ne-repeats', '每个布局重复次数', '<input id="ne-repeats" type="number" min="1" step="1" value="3">', {hint: '仿真有随机性，至少 3 次才能给出成功率区间'})}
       <div class="fld wide"><label class="check"><input id="ne-expert" type="checkbox" checked>有脚本专家的任务，同一批布局再用专家跑一遍作对照</label></div>
-      ${fld('ne-notes', '备注', '<textarea id="ne-notes" rows="2" placeholder="关注点、已知问题、希望对比的模型等"></textarea>', {wide: true})}</div>`)}`)}
+      ${fld('ne-notes', '备注', '<textarea id="ne-notes" rows="2" placeholder="关注点、已知问题、希望对比的模型等"></textarea>', {wide: true})}</div>`)}</div>
     ${wzFoot('createEval', '提交并生成测试 Prompt')}`,
   };
 }
@@ -3036,29 +3033,8 @@ function neModelPicked(modelChanged) {  // the version list of the picked model 
   }
   const v = neVersion();
   $('#ne-mcard').innerHTML = v ? `<dl class="kv"><dt>较上一版本</dt><dd class="small" style="white-space:pre-wrap">${esc(v.changes || '初版')}</dd>
-    <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(v.code)}</dd><dt>权重</dt><dd class="small mono">${esc(v.weights)}</dd>
-    ${verData(v) ? `<dt>登记的训练数据</dt><dd class="small">${verData(v)}</dd>` : ''}</dl>` : '';
-  if (v?.train_external) { $('#ne-data').value = EXTERNAL; $('#ne-ext-text').value = v.train_external; }
-  else if (v?.train_dataset) $('#ne-data').value = [...$('#ne-data').options].some((o) => o.value === v.train_dataset) ? v.train_dataset : '';
-  else if (v?.train_data) {  // the dataset the version names, or the smallest holding the data it names
-    const ids = [...$('#ne-data').options].map((o) => o.value).filter((id) => id && id !== EXTERNAL);
-    const own = ids.find((id) => v.train_data.includes(id));
-    const holds = ids.map((id) => S.simdataset.find((x) => x.id === id)).filter((d) => (d.parts || []).some((n) => v.train_data.includes(n)))
-      .sort((x, y) => x.parts.length - y.parts.length)[0];
-    $('#ne-data').value = own || holds?.id || '';
-    if (!$('#ne-data').value) { $('#ne-data').value = EXTERNAL; $('#ne-ext-text').value ||= v.train_data; }
-  }
-  neDataCard();
+    <dt>推理代码</dt><dd class="small" style="white-space:pre-wrap">${esc(v.code)}</dd><dt>权重</dt><dd class="small mono">${esc(v.weights)}</dd></dl>` : '';
   suggestEvalId();
-}
-function neDataCard() {
-  $('#ne-ext').hidden = $('#ne-data').value !== EXTERNAL;
-  const d = S.simdataset.find((x) => x.id === $('#ne-data').value);
-  if (!d) { $('#ne-dcard').innerHTML = ''; return; }
-  const t = simdsTotals(d), cfgs = [...new Set(t.parts.map((p) => p.env_cfg).filter(Boolean))];
-  $('#ne-dcard').innerHTML = `<dl class="kv"><dt>组成</dt><dd class="small">${t.parts.length} 份采集数据 · ${t.tasks.length} 个任务 · ${t.episodes.toLocaleString()} 回合</dd>
-    <dt>任务</dt><dd class="small mono">${esc(t.tasks.join('、') || '—')}</dd><dt>env 配置</dt><dd class="small mono">${esc(cfgs.join('、') || '—')}</dd></dl>
-    ${d.status === 'published' ? '' : `<p class="hint">这个数据集还是${esc(SIMDS_STATUS[d.status] || d.status)}：提交时按它现在的组成记下来，之后改组成不影响这条评测。</p>`}`;
 }
 function neBenchCard() {
   const b = S.benchmark.find((x) => x.id === $('#ne-bench').value);
@@ -3077,19 +3053,20 @@ function evalId() {
 function suggestEvalId() { $('#ne-id').textContent = neVersion() ? evalId() : '选择模型后生成'; }
 function evalIdError() { return /^[a-z0-9][a-z0-9_-]*$/.test(evalId()) ? [''] : ['评测编号不合法', '#ne-model']; }
 function evalWizError() {
-  if (WIZ_AT === 0) return !$('#ne-model').value ? ['选择已登记的模型', '#ne-model'] : !neVersion() ? ['选择模型版本', '#ne-mver'] : !$('#ne-data').value ? ['选择训练用的数据集', '#ne-data'] : $('#ne-data').value === EXTERNAL && !$('#ne-ext-text').value.trim() ? ['写明平台外的数据在哪、什么格式', '#ne-ext-text'] : [''];
-  if (WIZ_AT === 1) {
-    if (!$('#ne-bench').value) return ['选择一个测试基准', '#ne-bench'];
-    if (!(Number($('#ne-repeats').value) >= 1)) return ['重复次数至少为 1', '#ne-repeats'];
-  }
+  if (!('#ne-model').value) return ['选择已登记的模型', '#ne-model'];
+  const v = neVersion();
+  if (!v) return ['选择模型版本', '#ne-mver'];
+  if (!neTrainReg(v)) return ['这个版本还没填训练数据：到模型详情里编辑或发新版本', '#ne-mver'];
+  if (!$('#ne-bench').value) return ['选择一个测试基准', '#ne-bench'];
+  if (!(Number($('#ne-repeats').value) >= 1)) return ['重复次数至少为 1', '#ne-repeats'];
   return [''];
 }
 async function createEval(btn) {
   if (wizBlocked()) return;
   const value = (sel) => $(sel).value.trim(), id = evalId(), bench = S.benchmark.find((b) => b.id === value('#ne-bench'));
+  const v = neVersion(), train = neTrainReg(v);
   const reg = {
-    model: value('#ne-model'), model_version: Number(value('#ne-mver')),
-    ...(value('#ne-data') === EXTERNAL ? {train_external: value('#ne-ext-text')} : {train_dataset: value('#ne-data')}),
+    model: value('#ne-model'), model_version: Number(value('#ne-mver')), ...train,
     benchmark: bench.id, tasks: [...new Set(bench.jobs.map((j) => j.task))], scenes: bench.scene ? [bench.scene] : [],
     repeats: ntNum($('#ne-repeats').value), expert: $('#ne-expert').checked, notes: value('#ne-notes'),
   };

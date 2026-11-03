@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-model-version-edit`（worktree `../RoboDojo-model-slim`）：版本号显示加 `v` 前缀（`0.0.0` → `v0.0.0`）；详情「编辑」时各版本也可改（`PATCH /api/model-version`），去掉「发出后不改」文案（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-eval-wiz-one-step`（worktree `../RoboDojo-model-slim`）：提交评测去掉训练数据集选择与详情，模型+基准+回合一页完成（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-model-version-edit`（同一 worktree）：版本号显示加 `v` 前缀；详情「编辑」时各版本也可改（[PR #146](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/146)，**11-03 已上线 `7c3aa50`**；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-model-version-form`（同一 worktree，基于 `origin/main@40655f6`）：发版抽屉的版本号自己填（如 1.1.0.post）、「短名」改「版本标题」、权重填 DSW 路径（`/mnt/data`、`/mnt/workspace`）、训练数据从数据集里选（[PR #136](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/136)，**11-03 已上线 `3a90e1a`**；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-state-guard`（worktree `../RoboDojo-asset-gate`）：`5090-2` 的平台数据库和状态目录每小时备份到 `dsw-1` 的 NAS，平台的回合目录移进状态目录（只能 `r2s publish`），定时同步补回被删掉的已入库资产（「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-model-register-slim`（worktree `../RoboDojo-model-slim`，基于 `origin/main@66a7a1a`）：登记模型只填显示名称、模型 ID、模型介绍，去掉框架，第一个版本改到登记后在详情里发（[PR #132](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/132)，**11-03 已上线 `a98a619`**；「最近任务」第五节）。
@@ -77,6 +78,13 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 提交评测单页、训练数据跟版本走（2026-11-03 下午，`chongzheng/platform-eval-wiz-one-step`）
+
+- **用户要求**：提交评测不要再单独展示/选择数据集；模型与测试基准不必分两步骤。
+- **改动**：`EVAL_WIZ` 收成一步，去掉顶栏步骤导航和「训练数据」区块（数据集下拉、组成详情、平台外文本框）；提交时 `train_dataset` / `train_external` 直接从所选模型版本读取，版本里没填训练数据则提示去模型详情补。模型卡片不再显示「登记的训练数据」，仍保留差异、推理代码、权重摘要。
+- **验证**：页面脚本 `node --check`。
+- **上线**：（合并后填）
 
 ### 发版抽屉：版本号、DSW 权重路径、训练数据选数据集（2026-11-03，`chongzheng/platform-model-version-form` / `-version-edit`）
 
