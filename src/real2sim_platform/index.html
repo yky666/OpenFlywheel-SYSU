@@ -1260,9 +1260,9 @@ const SPICK = {};
 const spickHay = (v, label) => `${v} ${label}`.toLowerCase();
 function spickHtml(id, placeholder, value, opts) {
   SPICK[id] = {opts};
-  const cur = opts.find(([v]) => String(v) === String(value));
+  const cur = value ? opts.find(([v]) => String(v) === String(value)) : null;
   return `<div class="opick spick"><input type="search" id="${id}-in" value="${esc(cur ? cur[1] : '')}" placeholder="${esc(placeholder)}" autocomplete="off"
-    aria-controls="${id}-list" aria-expanded="false" oninput="spickOpen('${id}')" onfocus="spickOpen('${id}')" onblur="setTimeout(() => spickClose('${id}'), 150)" onkeydown="spickKey(event, '${id}')">
+    aria-controls="${id}-list" aria-expanded="false" oninput="spickOpen('${id}')" onfocus="spickFocus('${id}')" onblur="setTimeout(() => spickClose('${id}'), 150)" onkeydown="spickKey(event, '${id}')">
     <input type="hidden" id="${id}" value="${esc(value ?? '')}">
     <div class="opick-list" id="${id}-list" role="listbox" hidden></div></div>`;
 }
@@ -1271,8 +1271,14 @@ function spickSetOpts(id, opts, value = '') {
   else SPICK[id].opts = opts;
   const hidden = $(`#${id}`), input = $(`#${id}-in`);
   const opt = opts.find(([v]) => String(v) === String(value));
-  if (hidden) hidden.value = opt ? String(value) : '';
-  if (input) input.value = opt ? opt[1] : '';
+  if (hidden) hidden.value = opt && opt[0] ? String(value) : '';
+  if (input) input.value = opt && opt[0] ? opt[1] : '';
+}
+function spickFocus(id) {
+  const input = $(`#${id}-in`);
+  if (!input) return;
+  spickOpen(id);
+  input.select();
 }
 function spickOpen(id) {
   const box = SPICK[id], input = $(`#${id}-in`), list = $(`#${id}-list`), hidden = $(`#${id}`);
@@ -1291,7 +1297,7 @@ function spickClose(id) {
   if (list) list.hidden = true;
   input?.setAttribute('aria-expanded', 'false');
   const opt = SPICK[id]?.opts.find(([v]) => String(v) === String(hidden?.value));
-  if (input && opt) input.value = opt[1];
+  if (input) input.value = opt && opt[0] ? opt[1] : '';
 }
 function spickHover(item) {
   item.parentElement.querySelectorAll('.opick-item.on').forEach((x) => x.classList.remove('on'));
@@ -3069,7 +3075,7 @@ function drawerNewEval() {
     ${group('测试基准', `${fld('ne-bench', '基准', spickHtml('ne-bench', '搜索基准名称或 id', UI.evalBench || '', benchOpts),
         {req: true, hint: '可输入关键词检索，不区分大小写；泛化随基准走，要别的泛化就新建基准版本'})}
       <div id="ne-bcard" style="margin-top:10px"></div>`)}
-    ${group('备注', `${fld('ne-notes', '备注', '<textarea id="ne-notes" rows="2" placeholder="关注点、已知问题、希望对比的模型等"></textarea>', {wide: true})}`)}</div>
+    ${group('备注', `<div class="fld wide"><textarea id="ne-notes" rows="2" placeholder="关注点、已知问题、希望对比的模型等"></textarea></div>`)}</div>
     ${wzFoot('createEval', '提交并生成测试 Prompt')}`,
   };
 }
