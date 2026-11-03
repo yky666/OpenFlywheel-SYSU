@@ -85,8 +85,25 @@
 
 ## 最近任务
 
+### 蓝色超细纤维家政毛巾两件 + 布料检查脚本；Newton 对比 PhysX 实测（2026-11-02，`chongzheng/objects-microfiber-towel`）
+
+- **用户要求**：按 3 张商品图建 30×30 cm、30×70 cm 的普通家政毛巾，填到平台；随后补充本体称重 25 g、「几乎没有弹性」，要求加对折检查。
+- **平台登记**（`5090-2` 上用网关签名调 `PUT /api/items`、`POST/DELETE /api/photo`，和页面发的请求一样，署名「种政（agent 代登记）」、`via: agent`；脚本在运行目录 `registration/`、`register_variant.py`）：本体 `Garment/microfiber_towel/00000`（30×30，孪生，柔性 cloth / physx），质量依据「实测」25 g，尺寸依据「估计」（商品标称，未卷尺量），面密度 277.8 g/m²（25 g ÷ 标称面积），泛化 1 个（尺寸）。`/00001`（30×70）改成本体的尺寸变体：平台上 `twin: false`、无单独登记和照片，资产 `metadata.json` 写 `variant_of`。**登记确认（生成建模 prompt）留给用户在平台上点。**
+- **资产**（`scripts/objects/make_microfiber_towel.py` → `Garment/microfiber_towel/0000{0,1}`）：矩形中面网格、约 1 cm 一个节点（961 / 2201 节点），贴图取商品图 3 的毛圈颗粒 + 5 mm 锁边带；质量 25 / 58.3 g（变体按本体面密度）；粒子布料参数从 LeHome 抹布候选值出发调过：拉伸刚度 1e8（几乎不可拉伸；1e4–1e8、64/128 次迭代差别小，物理频率影响大）、粒子摩擦 1.0（0.5 时夹片对折会丢角），未标定。角上布标没建。
+- **检查**（`scripts/objects/check_cloth.py`，走 `GarmentObject` + isaacsim `World`，`--physics-hz 300` 即 G1-D 频率）：drop（落桌、复位、再落）、pinch（60×60 mm 夹片捏一边提起 15 cm）、fold（夹爪像手腕一样随半椭圆弧翻转 180°，弧顶比绷直低 40 mm，把 -X 两角放到 +X 两角上，夹片消失）。两件 10 次全部通过：质量读回 25.000 / 58.333 g、复位 0.1 mm、悬垂经纬线最大拉伸 6.4% / 6.1%（p99 1.6% / 1.7%）、滑移 0；对折角误差 2–8 mm（重放 8 / 35 mm）、折后 0.98 倍半长、无层间穿插、回弹 ≤ 1.5 mm。
+  - 调对折踩过的坑（都写在脚本注释里）：瞬移或运动学夹片没有速度，摩擦带不动布，所以夹片是 50 kg、关重力、按速度驱动的动态刚体；夹片只平移不转时，夹口处的布折成 U 形、松开后随机翻出或卷回（角误差 6–61 mm），所以要随弧线转；弧线绷直会把折痕拖走 15–30 mm、上层多出的布松开时把角推走，松弛太多（长条 135 mm）则垂下的布先落在下层上回折，定 40 mm；**从两层布之间抽出夹片会把上层整片带走 40–55 mm，抬起上夹片能把节点拉到 66%**（PhysX 粒子摩擦基于位置，夹片每步位移小时粘住粒子，与载荷无关），所以检查用理想化释放（夹片直接消失）。这是机器人任务的释放问题，接折叠 / 擦桌任务时要处理。
+  - 重放不再逐位一致（改成速度驱动夹片之后）：悬垂最大差 77 / 161 mm（摆动相位不同），对折 18 / 60 mm；平台约定重放只作诊断（`deformable_check.json` 的 `diagnostics.replay`），不设 1 mm 门槛。
+  - 其他坑：旧的 7 项布料套件在 IsaacLab `SimulationContext` 下建不出布料张量视图，原因没查出来，所以用 `World`。粒子布料只能在**物理 0 号卡**、不设 `CUDA_VISIBLE_DEVICES` 跑（其他卡会卡在 zenity 或非法内存访问）。`World` 里的刚体要 `world.scene.add` 才有物理视图。
+- **平台和共享库**（2026-11-02 21:08）：两件 `preview/`（封面、`drop_reset` / `grasp_hang` / `fold_release` 诊断视频、5 份报告、`functional_tests.json`、`check.json`；本体另有 `deformable_check.json`）用 `r2s publish` 发布；变体旧的 `deformable_check.json`（27/63 g 时代）移到平台 `state/backups/stale-variant-check-20261102-210936/`。共享库 `Object/Real2Sim/Garment/microfiber_towel/0000{0,1}` 换成 25 g 版（旧版备份 `/data/robodojo-assets/backups/microfiber_towel-before-25g-20261102-210837/`），`r2s scan` 后本体柔性验收 6 项通过、材料标定待验收；变体显示 `variant_of` 和 58.3 g。
+- 运行目录 `5090-2:/data/robodojo-runs/microfiber-towel-20261102-150045/`：`ovl2/` 资产，`checks3/` 最终报告与节点，`videos4/` 视频，`run_checks3.sh`、`render_cloth.py`、`finalize_preview3.py`；对折调参记录在 `release*/`、`dragsweep/`、`lift/`、`slack/`、`noopen/`（各目录同名 `.log` / `*.sh`）。
+- **同会话的研究结论（没改仓库）**：GenieSim 只在 PR #48 导入了刚体资产、PR #53 复用了布料注入函数（Newton 独立进程、单向代理）。在 5090-2 实测同一夹爪抓 FEM 软块：Newton `SolverVBD` 统一模式开 CUDA graph 比 PhysX FEM 快 2–4 倍、接触更干净，但对接触参数和分辨率很敏感、同配置结果不可复现（刚度 1e4 时 16 次只成功 7 次）；PhysX 默认参数全部成功且逐位可复现，代价是 0.2–1 mm 穿透和细网格单元翻转。结论：继续用 PhysX。记录和视频在 Notion「Real2Sim2Real」下的「2026-11-02｜GenieSim 统一求解器（Newton）vs PhysX：柔体抓取实测」，数据在 `5090-2:/data/robodojo-runs/newton-vs-physx-20261102/`。布料对比（同页「布料对比」，数据 `5090-2:/data/robodojo-runs/cloth-newton-vs-physx-20261102/RESULTS.md`）：Newton 应变小一个数量级、运行间差微米级，但速度优势只有 0–2 倍，且对夹爪有数百牛的非物理反力，用软块的手指增益夹不住；PhysX 实际是单向耦合（布推不动夹爪），用真实质量时局部拉伸大，`garment.py` 默认的每粒子 1e-2 kg（整块布约 10 kg）才稳。毛巾用真实质量，接机器人任务时要注意夹爪感受不到布的力。
+- **纸杯 FEM 分支**（`z/platform-deformable-objects`，未合并）：用户选「保留 main 的 `DeformableObject`，移植分支独有内容」并同意在 5090-2 跑 GPU 验证；还没动手，worktree `../RoboDojo-wt-merge-deformable`（分支 `z/merge-platform-deformable-objects`，停在 `origin/main`）。要移植：纸杯三个脚本和登记、Kabsch 位姿 `_get_object_transform`、`Dynamic` 段 FEM 物体的位姿记录（`func_parser.init_state`、`layout_manager.get_instance_pose`），并核实 main 写 kinematic target 在 G1-D 里会不会冻住软体。
+- **验证**：本机 `bash scripts/check.sh <与 main 的分叉点>`（uv 临时环境、ruff 0.11.7）170 passed、5 skipped。GPU（`5090-2` 物理 0 号卡）：`run_checks3.sh` 用与提交逐字节相同的 `check_cloth.py`（md5 核对）跑两件各 5 次（drop、pinch、pinch 重放、fold、fold 重放）全部 passed，之前 5 次对折复核（长条 3、本体 2）也全部通过；`finalize_preview3.py` 里用平台的 `deformables.acceptance` 核对过验收结果。
+- **下一步**：平台上点「确认登记」；接折叠 / 擦桌任务时要解决真实夹爪的释放（抽出或抬起夹片会带走布），并补揉皱、擦拭、机器人夹持验证；材料要实物悬垂 / 拉伸测试才算标定。分支已合入 `origin/main@0f02b84`（`HANDOFF.md` 冲突手工合并，两边内容都保留），PR 可直接合并。
+
 ### 可整合分支收尾（2026-11-03）
 
+- `chongzheng/objects-microfiber-towel`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - `chongzheng/beans-other-tasks`：编译 / JSON（适用时）和完整 scripts/check.sh 通过：201 passed、4 skipped、82 subtests passed，含 ruff、任务清单及 Node 22 目录检查。
 - 分支 `codex/merge-ready-branches-20261103`：整合已存在的 beans 功能历史、毛巾 PR #104 和办公室 Eps380 PR #112。保留 main 最新交接文档、既有资产和平台拆仓约定；不修改生产平台和资产库。
 - 毛巾参数尚未实物标定、理想化夹爪释放不等同真实机器人释放，沿用源分支说明；GPU 验证本次不运行（用户约定本机非 GPU 开发环境）。办公室 Eps380 的布局和灰杯仅在源分支所记运行目录中，未因合并安装共享库。

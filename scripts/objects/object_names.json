@@ -1019,5 +1019,15 @@
     "Articulation/plastic_bottle/00017": "Clutter/plastic_bottle/00017",
     "Articulation/plastic_bottle/00018": "Clutter/plastic_bottle/00018",
     "Articulation/plastic_bottle/00019": "Clutter/plastic_bottle/00019",
-    "Dynamic/paper_cup/00000": "Clutter/paper_cup/00000"
+    "Dynamic/paper_cup/00000": "Clutter/paper_cup/00000",
+    "Garment/microfiber_towel/00000": {
+        "category": {"en": "towel", "zh": "毛巾"},
+        "en": ["cleaning towel", "square blue cleaning towel", "small square blue microfiber cleaning towel"],
+        "zh": ["抹布", "蓝色方形抹布", "蓝色方形超细纤维小抹布"]
+    },
+    "Garment/microfiber_towel/00001": {
+        "category": {"en": "towel", "zh": "毛巾"},
+        "en": ["cleaning towel", "long blue cleaning towel", "long rectangular blue microfiber cleaning towel"],
+        "zh": ["抹布", "蓝色长条抹布", "蓝色长条超细纤维抹布"]
+    }
 }

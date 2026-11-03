@@ -82,6 +82,7 @@ python scripts/objects/make_plastic_cup.py        # 塑料杯 plastic_cup 00001�
 python scripts/objects/make_soda_can.py           # 易拉罐 soda_can 00006–00012（已开罐；00000–00005 是导入的网格）
 python scripts/objects/make_paper_cup.py          # 黑色纸杯 Clutter/paper_cup 00000–00006（杯型在 paper_cup_shape.py）
 python scripts/objects/make_plastic_box.py        # 塑料收纳盒 plastic_box 00000–00006（灰色外沿 + 白色盒身，开口中空）
+python scripts/objects/make_microfiber_towel.py   # 蓝色超细纤维毛巾 Garment/microfiber_towel（30×30、30×70 cm，PhysX 粒子布料）；生成后运行 object_names.py apply
 
 # 5. 构建 G1-D 机器人（读 real2sim/robot/g1d_v4，写 Assets/Robots/g1d/）、红豆材质，
 #    安装 4 个场景到 Assets/Room/real_scene{1,2,3,4}/，并为每个场景生成 G1-D 任务的评测布局。

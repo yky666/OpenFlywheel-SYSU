@@ -151,6 +151,15 @@
 
 生成 `scripts/objects/make_wipe_bag.py`，检查 `check_wipe_bag.py`，渲染 `render_wipe_bag.py`。原点为完整显示包围盒中心，米制 Z 上。完整来源、实跑证据、全部名称、SHA 与限制见 `prototypes/wipe_bag_measured/REPORT.md`。
 
+## 蓝色超细纤维家政毛巾 · 2026-11-02
+
+| ID | 来源/尺寸/质量 | 外观/物理/验证 | 共享库 |
+| --- | --- | --- | --- |
+| `Garment/microfiber_towel/00000` | 平台登记（3 张商品图，不是这件实物的实拍）；尺寸估计：商品标称 300×300 mm，未用卷尺量；质量实测 25 g（用户称重） | 商品图 3 的毛圈纹理（只取高频颗粒，随机拼贴）+ 5 mm 锁边带；角上布标未建模；PhysX 粒子布料（`GarmentObject`），961 节点；几乎不可拉伸（用户说明）：拉伸刚度 1e8、粒子摩擦 1.0，调出来的候选值，未标定 | 已装 `Object/Real2Sim/Garment`，候选 |
+| `Garment/microfiber_towel/00001` | 本体的尺寸变体（`variant_of`），没有单独登记；商品标称 700×300 mm；质量 58.3 g（本体面密度 277.8 g/m² × 面积） | 同上，2201 节点 | 已装（同上），候选 |
+
+生成 `scripts/objects/make_microfiber_towel.py`，检查 `check_cloth.py --physics-hz 300`（G1-D 的物理频率）：落桌 + 复位、摩擦夹片捏住一边提起 15 cm、对折（夹爪像手腕一样随弧线翻转，把 -X 两角放到 +X 两角上，然后夹片消失）。两件 drop / pinch / fold 和 pinch、fold 的新进程重放全部通过（2026-11-02，5090-2）：质量读回 25.000 / 58.333 g；复位误差 0.1 mm；捏住一边悬垂时经纬线最大拉伸 6.4% / 6.1%（在夹口，p99 1.6% / 1.7%）、滑移 0；对折后两角离对面角 2–8 mm（重放 8 mm / 35 mm）、折后长度 0.98 倍半长、上层没有穿到下层、回弹 ≤ 1.5 mm。重放不逐位一致（夹片按速度驱动，GPU 接触有随机性）：悬垂摆动最大差 77 / 161 mm，对折 18 / 60 mm。平台柔性验收（本体）6 项通过，材料标定待验收。对折用的是**理想化释放**：从两层布之间抽出夹片会把上层整片带走 40–55 mm，抬起上夹片会把节点拉到 66% 应变（PhysX 粒子摩擦是基于位置的，夹片每步位移小时会粘住粒子），这是机器人任务的释放问题，接任务时要处理。没做：揉皱、擦拭、三角面自穿插审计、机器人抓取。
+
 ## GenieSim 公开物体库（2026-10-29）
 
 公开源模型，不是实测孪生。来源 `agibot_world/GenieSimAssets`（ModelScope），revision `f65609e1c2bb153947ca9eee2ae1dc7392cdf3b7`，许可 CC BY-NC-SA 4.0；物体前缀 `Rigid/geniesim_`，导入脚本 `scripts/objects/geniesim.py`，复现命令见 README。
