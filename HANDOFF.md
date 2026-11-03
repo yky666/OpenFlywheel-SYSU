@@ -84,6 +84,20 @@
 
 ## 最近任务
 
+### 透明扁圆瓶 `Clutter/plastic_bottle/00013`（2026-10-28，分支 `z/objects-plastic-bottle-00006`）
+
+- 平台建模任务（徐鹤鸣 10-28 登记）：透明 PP 瓶，65 g，开口外径 40.1、类椭圆瓶身短边 70、长边 104.1 mm，没有标签，要求瓶盖做成可移除结构、只做静置测试。`make_plastic_bottle.py` 加第三个系列 `OVAL`（`OvalBottle`、`build_oval`）：类椭圆截面（介于椭圆和圆角矩形之间）向底部收到 0.85、底边圆角 13 mm，150 mm 处起宽瓶肩接约 39 mm 的短圆瓶颈，五角星内凹瓶底，壁厚 0.9 mm（按 65 g 反推），透明 PP 加细颗粒法线贴图；半透明白色螺纹盖 Ø44.5 × 24 mm。总高约 235 mm（含盖）由正面照片按宽度换算，除三项实测外都是照片估计。
+- 瓶盖：同前两个系列，`Articulation/` 版本 `cap_twist` 拧 1.25 圈、`cap_lift` 升 5.6 mm（螺距 4.5 mm），盖内壁和螺纹尖留 0.2 mm 间隙；6 个变体 00014–00019 瓶口同 00013。
+- 验证：`measurements_mm` 三项误差 0；`check_object.py --image-dir` Clutter 七件 OK，`check_bottle_cap.py` Articulation 七件落地和拧开 / 拧回都 OK；`sim.png`、`check.json` 已同步到部署机。00000–00012 的输出和改动前逐文件一致。生成结果在 5090-2 `/data/robodojo-runs/plastic_bottle13-1028-1447/ovl/`（含重新生成的 00000–00012，装库时只拷 00013–00019）；已装共享库 `Object/Real2Sim`（2026-10-29，新增目录、没有覆盖，回滚清单 `/data/robodojo-assets/backups/added-objects-1029-20261029-120207.txt`）。
+- 和照片的差异：颗粒纹理比实物均匀、偏磨砂；瓶肩比照片略方；瓶盖顶没有压纹；瓶底星形的尖角偏圆。
+
+### 东方树叶 `Clutter/plastic_bottle/00006`（2026-10-28，分支 `z/objects-plastic-bottle-00006`）
+
+- 平台建模任务（徐鹤鸣 10-28 登记）：东方树叶 500 ml 方瓶，33 g，瓶口外径 39.6、瓶身边长 62.2 mm；登记的高度 20.5 mm 是笔误，用户 10-28 确认为 205 mm（含瓶盖），并要求保留真实瓶盖、做成可移除的结构。在 `make_plastic_bottle.py` 上扩展：`FAMILIES` 分两个系列（00000 农夫山泉、00006 东方树叶），各自的 `measurements_mm` 名称、`variant_of`、满口容积范围和摩擦（00006 没有实测摩擦，不写摩擦键）；`bottle_label.py` 加茶叶插图 `leaves`。顺手修了 `del meta["physics"]["friction"]`：`pc.metadata` 已不写 `friction`，原脚本直接运行会 KeyError。
+- 瓶盖：沿用这个脚本的做法，`Clutter/` 是瓶盖固定的单刚体，`Articulation/` 是能拧的版本（`cap_twist` 拧 1.25 圈，`cap_lift` 跟着升 5.6 mm，38 mm 盖的螺距按 4.5 mm 估计）；关节体里的瓶盖拧松后不能完全脱离瓶身。6 个变体瓶口和 00006 一样，同一个瓶盖都能盖。
+- 验证：`measurements_mm` 三项误差 0（高度含瓶盖）；`check_object.py --image-dir` Clutter 七件 OK，`check_bottle_cap.py` Articulation 七件落地和拧开 / 拧回都 OK；`sim.png`、`check.json` 已同步到部署机。生成结果在 5090-2 `/data/robodojo-runs/plastic_bottle_00006-1028/ovl/`（脚本同时重新生成了 00000–00005，装库时只拷 00006–00012，不要覆盖共享库里已有的）；已装共享库 `Object/Real2Sim`（2026-10-28，新增目录、没有覆盖，回滚清单 `/data/robodojo-assets/backups/added-objects-1028-20261028-120048.txt`）。
+- 10-28 下午按用户反馈重做（原版标签包满整瓶、瓶型不对）：00006–00012 改用新的 `TeaBottle`：大倒角八边形瓶身、短瓶肩、Ø41.6 mm 长瓶颈、白顶透明裙边瓶盖；标签拆成正面、背面、瓶颈前半圈三块，00006 的贴图由脚本在服务器上从参考照片裁剪；00000–00005 输出不变。Clutter 七件 `check_object`、Articulation 七件 `check_bottle_cap` 通过；已覆盖共享库，旧版备份 `/data/robodojo-assets/backups/backup-objects-1028-v1-20261028-143408.tgz`。
+
 ### 黑色纸杯 `Clutter/paper_cup/00000`（2026-10-29，分支 `z/objects-paper-cup`）
 
 - 平台建模任务（徐鹤鸣 10-29 登记）：单层纸杯，外壁黑色、杯口和内壁白色，22 g，开口外径 87.9、底部直径 60.5、高度 136.0 mm，杯底有台阶；要求「如果仿真环境支持，做成可以形变的材质」，并做形变测试。本分支是刚体孪生；可形变版本（IsaacLab 官方 `DeformableObject`，PhysX FEM 体积软体）和平台新增的 `deformable` 物体类型另在分支 `z/platform-deformable-objects` 做。
@@ -134,6 +148,7 @@
 ### 物体资产分支整合（2026-11-03）
 
 - 本次从最新 main 整合物体资产分支，保留当前平台拆仓和服务器运维约定；原分支的资产记录见本节后续条目。
+- `z/objects-plastic-bottle-00006`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-paper-cup`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - `z/objects-cup-can-1028`：Python 编译、登记 JSON / ID 和完整 scripts/check.sh 通过（201 passed、4 skipped、82 subtests passed）。
 - 验证：收纳篮已通过 Python 编译、ruff 0.11.7 / format、登记 JSON / ID 检查和 scripts/check.sh（201 passed、4 skipped、82 subtests passed；Node 22）。首次检查因 LFS 指针及旧 Node 失败，恢复共享 LFS 缓存中的 75 个模型文件并改用 Node 22 后通过；未改模型内容。其余分支继续逐项验证。未运行 GPU 建模和仿真（本机非 GPU 开发环境），未部署平台或改共享资产库。
