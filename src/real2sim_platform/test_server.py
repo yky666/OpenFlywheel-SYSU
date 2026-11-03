@@ -543,7 +543,8 @@ def test_http():
         reg["train_dataset"] = "blocks@v1"
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # not registered yet
         request("PUT", "/api/items?kind=model&id=openwam", json.dumps({"name": "OpenWAM step1000"}))
-        version = {"id": "openwam", "code": "repo@abc", "weights": "oss://b-1/ckpt/step1000"}
+        version = {"id": "openwam", "name": "1.0", "code": "repo@abc", "weights": "/mnt/data/ckpt/step1000"}
+        version["train_dataset"] = "blocks@v1"
         assert request("POST", "/api/model-version", json.dumps(version))[0] == 200
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg, "submitter": "forged"}))[0] == 200
         external = {k: v for k, v in reg.items() if k != "train_dataset"} | {"train_external": "真机 380 条"}
@@ -559,9 +560,9 @@ def test_http():
             "model": "openwam",
             "model_version": 1,
             "model_name": "OpenWAM step1000",
-            "version": "v1",
+            "version": "1.0",
             "code": "repo@abc",
-            "checkpoint": "oss://b-1/ckpt/step1000",
+            "checkpoint": "/mnt/data/ckpt/step1000",
             "benchmark": "blocks@v1",
             "benchmark_jobs": jobs,
             "benchmark_generalization": gen,  # fixed by the benchmark, not picked per evaluation
@@ -967,8 +968,15 @@ def test_benchmarks(tmp_path, monkeypatch):
         ev = "/api/items?kind=evaluation&id=m-20261031"
         assert call("bob", "PUT", ev, {"registered": True, "reg": {"benchmark": "blocks@v2"}})[0] == 400  # a draft
         call("bob", "PUT", "/api/items?kind=model&id=m", {"name": "m"})
-        call("bob", "POST", "/api/model-version", {"id": "m", "code": "repo@abc", "weights": "oss://b-1/m/ckpt"})
         store.update("simdataset", "beans@v1", {"name": "倒豆", "status": "draft", "parts": []}, by="x")
+        version = {
+            "id": "m",
+            "name": "1",
+            "code": "repo@abc",
+            "weights": "/mnt/workspace/m/ckpt",
+            "train_dataset": "beans@v1",
+        }
+        assert call("bob", "POST", "/api/model-version", version)[0] == 200
         reg = {"model": "m", "model_version": 1, "benchmark": "pour_beans@v1", "train_dataset": "beans@v1"}
         status, doc = call("bob", "PUT", ev, {"registered": True, "reg": reg})
         assert status == 200 and doc["reg"]["benchmark_jobs"][0]["seed"] == 900
@@ -999,7 +1007,9 @@ def test_models(tmp_path, monkeypatch):
         return resp.status, json.loads(resp.read() or "null")
 
     model, add = "/api/items?kind=model&id=openwam", "/api/model-version"
-    v1 = {"code": "github.com/x/owam@abc serve_g1d.py", "weights": "oss://ai-yw2030-oss/2030-EAI/ckpt/step1000"}
+    v1 = {"name": "1.1.0", "code": "github.com/x/owam@abc serve_g1d.py", "weights": "/mnt/data/ckpt/step1000"}
+    v1["train_dataset"] = "d@v1"
+    store.update("simdataset", "d@v1", {"name": "d", "status": "published", "parts": []}, by="x")
     try:
         assert call("bob", "PUT", "/api/items?kind=model&id=Bad", {"name": "x"})[0] == 400
         assert call("bob", "PUT", model, {"name": " "})[0] == 400
@@ -1009,19 +1019,28 @@ def test_models(tmp_path, monkeypatch):
         assert call("carl", "PUT", model, {"name": "y"})[0] == 403  # admins or whoever registered it
         assert call("carl", "POST", add, {"id": "openwam", **v1})[0] == 403
         assert call("bob", "POST", add, {"id": "nope", **v1})[0] == 404
-        status, doc = call("bob", "POST", add, {"id": "openwam", **v1, "weights": "/mnt/data/ckpt/step1000"})
-        assert status == 400 and "oss://ai-yw2030-oss/2030-EAI/ckpt/step1000" in doc["error"]  # OSS paths only
+        oss = "oss://ai-yw2030-oss/2030-EAI/ckpt/step1000"
+        status, doc = call("bob", "POST", add, {"id": "openwam", **v1, "weights": oss})
+        assert status == 400 and "/mnt/data/ckpt/step1000" in doc["error"]  # paths on the DSW hosts only
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "weights": "5090-2:/data/ckpt"})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "name": ""})[0] == 400  # a version name
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "name": "1 .1"})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "train_dataset": ""})[0] == 400  # training data
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "train_dataset": "nope@v1"})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "train_external": "真机 380 条"})[0] == 400  # not both
         assert call("bob", "POST", add, {"id": "openwam", **v1, "code": ""})[0] == 400
         assert call("bob", "POST", add, {"id": "openwam", **v1, "extra": "x"})[0] == 400
         status, doc = call("bob", "POST", add, {"id": "openwam", **v1})  # v1 needs no changes
         assert status == 200 and doc["versions"][0]["version"] == 1 and doc["versions"][0]["by"] == "成员"
         assert call("bob", "POST", add, {"id": "openwam", **v1})[0] == 400  # v2 says what changed
-        status, doc = call("boss", "POST", add, {"id": "openwam", **v1, "changes": "多训 1000 步"})
+        assert call("boss", "POST", add, {"id": "openwam", **v1, "changes": "多训 1000 步"})[0] == 400  # same name
+        v2 = {"id": "openwam", **v1, "name": "1.1.0.post", "changes": "多训 1000 步"}
+        status, doc = call("boss", "POST", add, v2)
         assert status == 200 and [v["version"] for v in doc["versions"]] == [1, 2]
+        assert doc["versions"][1]["name"] == "1.1.0.post"
         ev = "/api/items?kind=evaluation&id=openwam-v2-20261102"
         jobs = [{"task": "t", "env_cfg": "g1d", "seed": 0, "layouts": 1}]
         store.update("benchmark", "b@v1", {"name": "b", "status": "active", "jobs": jobs}, by="x")
-        store.update("simdataset", "d@v1", {"name": "d", "status": "published", "parts": []}, by="x")
         scope = {"benchmark": "b@v1", "train_dataset": "d@v1"}
         assert call("bob", "PUT", ev, {"registered": True, "reg": {"model_name": "free text", **scope}})[0] == 400
         bad = {"model": "openwam", "model_version": 3, **scope}
@@ -1031,7 +1050,9 @@ def test_models(tmp_path, monkeypatch):
         )
         assert status == 200 and doc["reg"]["checkpoint"] == v1["weights"] and doc["reg"]["changes"] == "多训 1000 步"
         request = json.loads((tmp_path / "evals/openwam-v2-20261102/request.json").read_text(encoding="utf-8"))
-        assert request["version"] == "v2" and request["model_name"] == "OpenWAM" and request["code"] == v1["code"]
+        assert (
+            request["version"] == "1.1.0.post" and request["model_name"] == "OpenWAM" and request["code"] == v1["code"]
+        )
         baseline = {
             "registered": True,
             "reg": {"model_name": "脚本专家", "framework": "scripted_demo", "benchmark": "b@v1"},
@@ -1039,7 +1060,14 @@ def test_models(tmp_path, monkeypatch):
         assert call("bob", "PUT", "/api/items?kind=evaluation&id=scripted-x", baseline)[0] == 200  # no model
         old = {"registered": True, "reg": {"model_name": "OpenWAM", "checkpoint": "5090-2:/data/s3000", "version": "x"}}
         store.update("evaluation", "old-run", old, by="x")  # from before model registration
-        imp = {"id": "openwam", **v1, "weights": "5090-2:/data/s3000", "changes": "多训", "imported_from": "old-run"}
+        imp = {
+            "id": "openwam",
+            **v1,
+            "name": "s3000",
+            "weights": "5090-2:/data/s3000",
+            "changes": "多训",
+            "imported_from": "old-run",
+        }
         assert call("bob", "POST", add, imp)[0] == 403  # admins only
         assert call("boss", "POST", add, {**imp, "weights": "5090-2:/data/other"})[0] == 400  # what it ran
         assert call("boss", "POST", add, {**imp, "label": "x" * 41})[0] == 400

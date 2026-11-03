@@ -1425,7 +1425,8 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 return self.send_json({"error": f"没有评测 {source}"}, 404)
             if done := models.imported(self.store, source):
                 return self.send_json({"error": f"评测 {source} 已导入为 {done[0]} 的 v{done[1]}"}, 409)
-        if error := models.version_error(fields, first=not current.get("versions"), imported=evaluation):
+        datasets = {d["id"] for d in self.store.list("simdataset") if d.get("status") != "deprecated"}
+        if error := models.version_error(fields, current.get("versions") or [], evaluation, datasets):
             return self.send_json({"error": error}, 400)
         return self.send_json(models.add_version(self.store, id_, fields, self.user["name"], source))
 
@@ -1746,7 +1747,7 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                         **reg,
                         "model_name": model["name"],
                         "framework": model.get("framework", ""),
-                        "version": f"v{ver['version']}",
+                        "version": ver.get("name") or f"v{ver['version']}",
                         "changes": ver.get("changes", ""),
                         "code": ver["code"],
                         "checkpoint": ver["weights"],
