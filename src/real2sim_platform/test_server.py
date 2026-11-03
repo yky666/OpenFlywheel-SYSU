@@ -917,7 +917,15 @@ def test_benchmarks(tmp_path, monkeypatch):
     store = server.Store(tmp_path / "db.sqlite3")
     store.add_user("boss", "password1", "管理员", admin=True)
     store.add_user("bob", "password1", "成员")
-    tasks = ("g1d_pour_beans_cup_or_mug", "g1d_stack_blocks", "g1d_general_pickup", *server.benchmarks.ROBODOJO_TASKS)
+    tasks = (
+        "g1d_pour_beans_cup_or_mug",
+        "g1d_stack_blocks",
+        "g1d_general_pickup",
+        "g1d_build_block_pattern",
+        "g1d_sort_blocks_by_color",
+        "g1d_sort_blocks_by_shape",
+        *server.benchmarks.ROBODOJO_TASKS,
+    )
     store.sync("task", {t: {} for t in tasks})
     assert server.benchmarks.seed_defaults(store) == 3 and server.benchmarks.seed_defaults(store) == 0
     for doc in store.list("benchmark"):
@@ -994,6 +1002,65 @@ def test_benchmarks(tmp_path, monkeypatch):
         assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
     finally:
         httpd.shutdown()
+
+
+def test_consolidate_block_benchmarks(tmp_path):
+    store = server.Store(tmp_path / "db.sqlite3")
+    tasks = (
+        "g1d_stack_blocks",
+        "g1d_general_pickup",
+        "g1d_build_block_pattern",
+        "g1d_sort_blocks_by_color",
+        "g1d_sort_blocks_by_shape",
+    )
+    store.sync("task", {t: {} for t in tasks})
+    pat_job = [{"task": "g1d_build_block_pattern", "env_cfg": "g1d", "seed": 900, "layouts": 30}]
+    sort_jobs = [
+        {"task": "g1d_sort_blocks_by_color", "env_cfg": "g1d", "seed": 900, "layouts": 30},
+        {"task": "g1d_sort_blocks_by_shape", "env_cfg": "g1d", "seed": 900, "layouts": 30},
+    ]
+    base_jobs = [
+        {"task": "g1d_stack_blocks", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 55},
+        {"task": "g1d_general_pickup", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 34},
+    ]
+    gen = {"spatial": 2, "scene": 0, "object": 0, "camera": 0, "language": 0, "notes": "深圳"}
+    store.update(
+        "benchmark",
+        "blocks@v1",
+        {"name": "积木", "status": "active", "version": 1, "jobs": base_jobs, "generalization": gen},
+        by="x",
+    )
+    store.update(
+        "benchmark",
+        "block_pattern@v1",
+        {
+            "name": "照图搭积木",
+            "status": "active",
+            "version": 1,
+            "jobs": pat_job,
+            "generalization": {**gen, "scene": 1},
+        },
+        by="x",
+    )
+    store.update(
+        "benchmark",
+        "block_sort@v1",
+        {
+            "name": "按卡片分拣积木",
+            "status": "active",
+            "version": 1,
+            "jobs": sort_jobs,
+            "generalization": {**gen, "object": 2},
+        },
+        by="x",
+    )
+    assert server.benchmarks.consolidate_block_benchmarks(store)
+    assert not server.benchmarks.consolidate_block_benchmarks(store)
+    v2 = store.get("benchmark", "blocks@v2")
+    assert v2["status"] == "active" and len(v2["jobs"]) == 5
+    assert store.get("benchmark", "blocks@v1")["status"] == "deprecated"
+    assert store.get("benchmark", "block_pattern@v1")["status"] == "deprecated"
+    assert store.get("benchmark", "block_sort@v1")["status"] == "deprecated"
 
 
 def test_models(tmp_path, monkeypatch):

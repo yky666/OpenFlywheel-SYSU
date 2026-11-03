@@ -83,23 +83,51 @@ DEFAULTS = [
         "name": "积木",
         "status": "active",
         "level": "L0",
-        "scene": "real_scene5_shenzhen_lab",
-        "description": "试点：深圳实验室同一场景下叠积木和拾取两个任务，按基准整体打分。",
+        "scene": "",
+        "description": (
+            "G1-D 积木相关任务：深圳实验室叠积木 / 拾取，办公室照图搭积木与按卡片分拣（颜色、形状）。"
+            "按基准整体打分；训练数据见数据集「积木」。"
+        ),
         "jobs": [
             {"task": "g1d_stack_blocks", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 55},
             {"task": "g1d_general_pickup", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 34},
+            {
+                "task": "g1d_build_block_pattern",
+                "env_cfg": "g1d",
+                "seed": 900,
+                "layouts": 30,
+                "notes": "seed 900，小房子 / 牌坊 / 拱桥各 10；含 0–2 块干扰积木。",
+            },
+            {
+                "task": "g1d_sort_blocks_by_color",
+                "env_cfg": "g1d",
+                "seed": 900,
+                "layouts": 30,
+                "notes": "seed 900，从训练用的 5 种颜色里抽两类分拣。",
+            },
+            {
+                "task": "g1d_sort_blocks_by_shape",
+                "env_cfg": "g1d",
+                "seed": 900,
+                "layouts": 30,
+                "notes": "seed 900，从训练用的 5 种形状里抽两类分拣。",
+            },
         ],
         "generalization": {
-            "spatial": 1,
-            "scene": 0,
-            "object": 0,
+            "spatial": 2,
+            "scene": 1,
+            "object": 2,
             "camera": 0,
             "language": 0,
-            "notes": "物体位置按上游任务的随机范围换算；场景、物体、相机、指令不变。",
+            "notes": (
+                "深圳叠积木 / 拾取：物体位置按上游 RoboDojo 任务范围换算到深圳实验室，站位与训练一致。"
+                "照图搭积木：双手可达带内随机摆位与 ±20° 朝向，0–2 块干扰积木，造型为最早 3 个图案轮流出现。"
+                "按卡片分拣：每布局从训练的 5 种颜色或 5 种形状抽两类，每类两块随机摆放；托盘与卡片位置不变。"
+                "相机、指令、灯光不变。"
+            ),
         },
         "twin": {k: False for k in TWIN_CHECKS},
-        "twin_notes": "布局是 build_asset.py 从上游任务换算的，不是真机摆放；"
-        "积木还是 RoboDojo 官方积木，不是积木库的实木积木。",
+        "twin_notes": "深圳两项布局从上游换算，积木为 RoboDojo 官方积木；办公室三项用积木库与共享库 seed 900 布局。",
         "repeats": 3,
         "expert": True,
     },
@@ -186,6 +214,68 @@ def generalization_error(gen):
     return ""
 
 
+def _merge_jobs(*docs):
+    jobs, seen = [], set()
+    for doc in docs:
+        for job in doc.get("jobs") or []:
+            key = (job["task"], job["env_cfg"])
+            if key not in seen:
+                seen.add(key)
+                jobs.append(job)
+    return jobs
+
+
+def _merge_gen(*gens):
+    gens = [g for g in gens if isinstance(g, dict)]
+    if not gens:
+        return None
+    out = {k: max(g[k] for g in gens) for k in GEN_AXES}
+    out["notes"] = "\n\n".join(g["notes"].strip() for g in gens if str(g.get("notes") or "").strip())
+    return out
+
+
+def consolidate_block_benchmarks(store):
+    """One-time: fold block_pattern@v1 and block_sort@v1 into blocks@v2; deprecate the standalone slugs."""
+    if store.get("benchmark", "blocks@v2"):
+        return False
+    base = store.get("benchmark", "blocks@v1")
+    pattern = store.get("benchmark", "block_pattern@v1")
+    sort = store.get("benchmark", "block_sort@v1")
+    if not base or not pattern or not sort:
+        return False
+    if pattern.get("status") == "deprecated" and sort.get("status") == "deprecated":
+        return False
+    jobs = _merge_jobs(base, pattern, sort)
+    gen = _merge_gen(base.get("generalization"), pattern.get("generalization"), sort.get("generalization"))
+    fields = {
+        k: v for k, v in base.items() if k not in ("id", "auto", "_by", "_at", "version", "status", "forked_from")
+    }
+    blocks_def = next(d for d in DEFAULTS if d["slug"] == "blocks")
+    fields.update(
+        {
+            "version": 2,
+            "status": "active",
+            "scene": "",
+            "description": blocks_def["description"],
+            "jobs": jobs,
+            "generalization": gen or blocks_def["generalization"],
+            "twin_notes": blocks_def["twin_notes"],
+            "forked_from": "blocks@v1",
+            "merged_from": ["block_pattern@v1", "block_sort@v1"],
+        }
+    )
+    store.update("benchmark", "blocks@v2", fields, by="平台默认")
+    for bid, status in (
+        ("blocks@v1", "deprecated"),
+        ("block_pattern@v1", "deprecated"),
+        ("block_sort@v1", "deprecated"),
+    ):
+        doc = store.get("benchmark", bid)
+        if doc and doc.get("status") != status:
+            store.update("benchmark", bid, {"status": status}, by="平台默认")
+    return True
+
+
 def seed_defaults(store):
     """Write the default v1 of each benchmark that has no version yet; returns how many were added."""
     have = {BENCH_ID.fullmatch(d["id"])[1] for d in store.list("benchmark") if BENCH_ID.fullmatch(d["id"])}
@@ -194,6 +284,7 @@ def seed_defaults(store):
         if doc["slug"] not in have:
             store.update("benchmark", f"{doc['slug']}@v1", {**doc, "version": 1}, by="平台默认")
             added += 1
+    consolidate_block_benchmarks(store)
     return added
 
 

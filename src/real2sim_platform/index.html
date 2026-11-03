@@ -296,8 +296,8 @@ select { cursor: pointer; }
 .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font: 500 12px var(--mono); white-space: nowrap; }
 .tag.info { background: var(--info-soft); color: var(--info); font-family: var(--font); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.bench-jobs { max-width: 300px; align-items: center; }
-.bench-jobs .tag { max-width: 10.5em; overflow: hidden; text-overflow: ellipsis; }
+.bench-jobs { align-items: center; }
+.bench-jobs .tag { white-space: nowrap; }
 .bench-jobs-more { font-family: var(--font); font-weight: 600; background: var(--surface-2); color: var(--text-2); cursor: help; }
 .togglechip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 12px; cursor: pointer; }
 .togglechip[aria-pressed="true"] { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
