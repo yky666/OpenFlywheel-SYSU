@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-bench-repeats`（worktree `../RoboDojo-model-slim`）：基准定义 `repeats`/`expert`、提交评测可检索下拉（「最近任务」第二节）。
+本会话分支：`chongzheng/platform-bench-jobs-brief`（主仓 `RoboDojo`）：测试基准列表「任务条目」最多显示 5 条，超出显示 `… 共 N`（「最近任务」第三节）。
+上一会话分支：`chongzheng/platform-bench-repeats`（worktree `../RoboDojo-model-slim`）：基准定义 `repeats`/`expert`、提交评测可检索下拉（[PR #150](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/150)，**11-03 已上线 `b32df4d`**；「最近任务」第二节）。
 同日另一会话分支：`chongzheng/platform-robodojo-official`（worktree `../RoboDojo-bench-group`，基于 `origin/main@4abe9f9`）：RoboDojo 官方测评录成测试基准 `robodojo@v1`，官方训练数据录成数据集 `robodojo@v1`（[PR #148](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/148)，**11-03 已上线 `9e935a9`**，只部署了 `5090-2` 后端；「最近任务」第一节）。
 同日另一会话分支：`chongzheng/platform-eval-wiz-one-step`（同一 worktree）：提交评测去掉训练数据集选择与详情，模型+基准一页完成（「最近任务」第二节）。
 上一会话分支：`chongzheng/platform-model-version-edit`（同一 worktree）：版本号显示加 `v` 前缀；详情「编辑」时各版本也可改（[PR #146](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/146)，**11-03 已上线 `7c3aa50`**；「最近任务」第一节）。
@@ -94,7 +95,14 @@
 - **用户要求**：提交评测不要再单独展示/选择数据集；模型与测试基准不必分两步骤；每个布局重复次数应写在测试基准里，提交评测不用每次填；模型/版本/基准下拉要能输入关键词检索（不区分大小写）。
 - **改动**：`EVAL_WIZ` 收成一步，训练数据从版本读取（[PR #147](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/147) 合并 `11cf51c`）。去掉提交表单里的「回合」区块；基准加 `repeats`（默认 3）和 `expert`，提交评测时服务器从基准抄进 `reg`；基准详情/新建可编辑这两项。提交评测的模型、版本、基准改用 `spick` 可检索下拉（`toLowerCase()` 匹配 id 和显示名）。
 - **验证**：`pytest src/real2sim_platform/test_server.py` 20 passed；页面脚本 `node --check`；`ruff check` benchmarks/server。
-- **上线**：单页评测 **11-03 14:4x** `r2s deploy 11cf51c`、`split.sh gateway 11cf51c` 已上线。`repeats`/`expert`/`spick` 待 PR 合并后部署（网关 + 5090-2）。
+- **上线**：单页评测 **11-03 14:4x** `r2s deploy 11cf51c`、`split.sh gateway 11cf51c` 已上线。`repeats`/`expert`/`spick` **[PR #150](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/150) 合并 `b32df4d`，11-03 14:5x** `r2s deploy b32df4d`、`split.sh gateway b32df4d` 已上线。
+
+### 测试基准列表截断任务条目（2026-11-03 下午，`chongzheng/platform-bench-jobs-brief`）
+
+- **用户要求**：测试基准列表里任务条目太多时行太高，最多显示 5 条，超过则显示 `… 共 N`。
+- **改动**：`index.html` 增加 `benchJobsBrief()`，`viewBenchmarks()` 表格「任务条目」列改用该函数（详情抽屉仍显示完整表）。
+- **验证**：未跑自动化（纯前端展示）。
+- **上线**：合并后只部署网关（`split.sh gateway`）。
 
 ### 发版抽屉：版本号、DSW 权重路径、训练数据选数据集（2026-11-03，`chongzheng/platform-model-version-form` / `-version-edit`）
 

@@ -3156,6 +3156,13 @@ const twinOk = (b) => TWIN.every(([k]) => b.twin?.[k]);
 const benchLevel = (b) => (b.level === 'L0' && !twinOk(b) ? 'L0（孪生待对齐）' : b.level || '—');
 const benchSlug = (b) => b.id.split('@')[0];
 const activeBench = () => S.benchmark.filter((b) => b.status === 'active').sort((x, y) => x.id.localeCompare(y.id));
+const benchJobsBrief = (jobs, max = 5) => {
+  const list = jobs || [];
+  if (!list.length) return '—';
+  const lines = list.slice(0, max).map((j) => esc(j.task));
+  if (list.length > max) lines.push(`… 共 ${list.length}`);
+  return lines.join('<br>');
+};
 // a benchmark's generalization (benchmarks.py): every axis of AXES at L0–L3 and a note, fixed when it is created
 const BENCH_GEN = {L0: 0, G1: 1, G2: 2, G3: 3};  // the level's grade on every axis; D (diagnostic) is set by hand
 const genOfLevel = (level) => Object.fromEntries(AXES.map(([k]) => [k, BENCH_GEN[level] ?? 0]));
@@ -3205,7 +3212,7 @@ function viewBenchmarks() {  // one row per benchmark: its newest active version
       <td><div class="t-main">${esc(b.name || benchSlug(b))}</div><div class="t-sub mono">${esc(b.id)}</div></td>
       <td><div class="mono">v${b.version}</div>${versions.length > 1 ? `<div class="t-sub">共 ${versions.length} 版</div>` : ''}</td>
       <td>${st(benchState(b.status), BENCH_STATUS[b.status] || b.status)}</td><td class="small">${esc(benchLevel(b))}<div class="t-sub">${b.generalization ? esc(genShort(b.generalization)) : '泛化未写'}</div></td>
-      <td class="small mono">${(b.jobs || []).map((j) => esc(j.task)).join('<br>')}</td><td class="num">${sum((b.jobs || []).map((j) => j.layouts || 0))}</td>
+      <td class="small mono">${benchJobsBrief(b.jobs)}</td><td class="num">${sum((b.jobs || []).map((j) => j.layouts || 0))}</td>
       <td class="num">${board.length}</td><td class="num">${top ? `${pct(top.weighted)} / ${pct(top.macro)}` : '—'}</td></tr>`;
   }).join('')}</tbody></table></div>` : `<div class="card">${empty('table', '没有测试基准', '平台启动时写入默认基准')}</div>`}</div>`;
 }
