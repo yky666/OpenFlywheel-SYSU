@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-03
-本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
+本会话分支：`chongzheng/dsw-isaac-env`（worktree `../RoboDojo-dsw-env`，基于 `origin/main@96466f8`）：`dsw-share1`（8×H20）装好 RoboDojo 仿真环境，环境、源码和离线 wheel 备份到 NAS `/mnt/workspace/robodojo-env/current`，新实例 `bash /mnt/workspace/robodojo-env/current/restore_env.sh` 约 2 分钟恢复（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
@@ -81,12 +82,23 @@
   - 固定朝向的一份，已上传 ModelScope 私有仓库；
   - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
-- **服务器**：只用 `5090-2`（8×5090）。
+- **服务器**：仿真主要用 `5090-2`（8×5090）。`dsw-share1`（PAI DSW，8×H20，多人共用）11-03 起也能跑仿真：环境 `/root/miniconda3/envs/RoboDojo`、源码 `/root/RoboDojo`、资产 `/data/robodojo-assets`（从 NAS 资产库还原），NAS 备份和恢复见「最近任务」第一节。`dsw-1` 没有 GPU，跑不了 Isaac Sim。
   - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。11-03 起正本是 `dsw-1` 的长期资产库（`ASSET_STORE.md`）：新资产用读写 key `asset_client.py submit`，「资产 · 资产入库」审核通过后 `ssh 5090-2 r2s sync-assets`（定时器 10 分钟内也会同步）；平台只显示同步过来的已入库资产。目录仍可写，但直接改动不进平台、资产库出新版本时会被换回（原件留在 `.r2s_trash/`），删掉的已入库文件 10 分钟内补回。旧的备份在 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
   - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### dsw-share1 的 RoboDojo 仿真环境和 NAS 备份（2026-11-03 晚，`chongzheng/dsw-isaac-env`）
+
+- **用户要求**：测 DSW 能不能跑 Isaac Sim；能的话装完整评测环境，把安装要的东西备份到 NAS，以后直接复用。
+- **机器**：`dsw-1` 没有 GPU（无 `/dev/nvidia*`）。`dsw-share1` 8×H20（驱动 580.95.05，Vulkan ICD 和 `libnvidia-rtcore` 都在，CUDA 13.0 的 nvcc），多人共用、卡常被占，先 `nvidia-smi` 挑空卡。`dsw-share2` ssh 主机密钥校验失败，没测。H20 没有 RT 核，但 Isaac Sim 5.1 的 RTX 相机渲染正常（只有 DLSS 帧生成不支持的警告）。两台 DSW 的 `/mnt/workspace` 是同一个 NAS（`10.10.10.205`），长期资产库 `/mnt/workspace/r2s-assets` 两边都能读。
+- **安装**（按 `scripts/install.sh` 的步骤，下载换了来源）：外网很慢，`download.pytorch.org`、`pypi.nvidia.com`（跳到 `pypi.nvidia.cn`）单连接 1–2 MB/s，GitHub git 克隆会断。pip 默认的阿里云内网镜像 `mirrors.cloud.aliyuncs.com` 约 20 MB/s，但没有 cu128 的 torch，Isaac Sim 5.1 在上面只是占位源码包。做法：Isaac Sim 的 39 个 wheel 和 cu128 的 torch / torchvision / torchaudio 用分段并发下载（32 路，约 57 MB/s；CDN 没缓存的段慢）再 `pip install --find-links`，其余依赖走阿里云；子模块按 gitlink 固定提交（不是 `install.sh` 的 `--remote`）从本机 `git archive` 中转，IsaacLab 用 codeload tar 包；然后 `install.sh --from isaaclab` 装 IsaacLab 和 CuRobo（CuRobo 默认不编 CUDA 扩展，nvcc 13 不影响）。版本：isaacsim 5.1.0.0、isaaclab 0.54.3、torch 2.7.0+cu128、numpy 1.26.0、warp-lang 1.11.0，`pip check` 剩下的冲突和 `install.sh` 的版本钉一致。
+- **资产**：`scripts/dsw/restore_assets.py`（新）按资产库清单从 NAS 的 blobs 复制到 `/data/robodojo-assets`（和 `5090-2` 同一路径，清单里 5152 个绝对软链接指向这里），写 `Assets/.r2s_release.json`（格式同 `asset_client.py sync`，以后可以用 `asset_client` 增量同步）；第 3 版 102909 个文件 120 GB，约 600 MB/s，3 分钟左右。`/root/RoboDojo/Assets` 软链到 `/data/robodojo-assets/Assets`。资产库里 `g1d` 的布局只有 seed 0、1、2、900（积木任务的 640 等只在 `5090-4/6` 的运行目录里）。
+- **NAS 备份** `/mnt/workspace/robodojo-env/20261103-96466f8/`（`current` 指向它，共约 16 GB）：`env-RoboDojo.tar.zst`（8.1 GB）、`miniconda3-base.tar.zst`（没有 `/root/miniconda3` 时用）、`src-RoboDojo.tar.zst`（`main@96466f8` 含 LFS 文件和三个子模块，`.source_commit`、`.submodule_commits` 记版本）、`wheels/`（离线 wheel，从零重装用）、`pip-freeze.txt`、`conda-explicit.txt`、`SHA256SUMS`、`restore_env.sh`、`restore_assets.py`。环境和 IsaacLab、CuRobo 的可编辑安装都记了绝对路径，所以只能恢复到 `/root/miniconda3/envs/RoboDojo` 和 `/root/RoboDojo`。
+- **恢复**：`bash /mnt/workspace/robodojo-env/current/restore_env.sh`（`SKIP_ASSETS=1` 不还原资产），目标路径已存在时拒绝运行；补装缺的 apt 包，解包，还原资产，最后跑 `doctor`。
+- **验证**：dsw-share1 上最小场景（方块下落 + 相机）物理和渲染都对，240 步约 39 帧/秒；`robodojo.sh doctor --skip-policy` 14 项通过、0 项失败；`collect.py --task g1d_sort_blocks_by_color --env-cfg g1d --seed 900 --layout-ids 0` 脚本专家一条 `accepted=True`、1072 帧、三路相机（约 10 分钟，启动约 70 秒）。把装好的目录挪开后用 `restore_env.sh` 从 NAS 恢复：2 分 15 秒，`doctor` 同样全部通过，恢复后的环境重跑同一条采集，结果一样（`accepted=True`、1072 帧）。本机 `bash scripts/check.sh`（uv 临时环境，Python 3.11）通过。
+- **没做 / 风险**：没跑策略服务器的评测（`robodojo.sh eval` 要某个模型的策略环境，不在这套环境里）；日志里有 `g1d_dex1_physics.usd` 中 `d435_link` 等 visuals 的 Unresolved reference 警告，没查是不是 `5090-2` 上也有；资产库出新版本后，要重跑 `restore_assets.py`（只复制变了的文件）或 `asset_client.py sync`；Isaac Sim 第一次启动在新机器上要编译着色器，会慢一些。
 
 ### 资产入库页只给仿真平台管理员（2026-11-03 傍晚，`chongzheng/platform-assetstore-admin-only`）
 
