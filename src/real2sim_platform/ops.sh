@@ -4,12 +4,13 @@
 #   $R2S_HOME/releases/<sha>/  code: `git archive` of one commit, immutable (chattr +i), never anyone's workspace
 #   $R2S_HOME/current          -> the release the service runs; $R2S_HOME/previous: the one before
 #   $R2S_DATA/state/           everything the platform writes: platform.sqlite3, platform.log, real2sim/
-#                              (registrations, photos, and what agents publish), output/, cache/ (thumbnails), backups/
+#                              (registrations, photos, and what agents publish), output/, eval_result/ (the episodes
+#                              the platform lists, published), cache/ (thumbnails), backups/
 #   $R2S_DATA/platform.env     R2S_PORT, R2S_ASSETS (the shared library, read live), R2S_EVAL_ARGS (--eval-root ...),
 #                              optional R2S_GATEWAY_SECRET (a file): behind gateway.py, which then holds the accounts
 #   $R2S_DATA/tunnel.env       optional, not in git: R2S_TUNNEL_KEY, R2S_TUNNEL_LISTEN (addr:port), R2S_TUNNEL_HOST
 #                              (behind the gateway: 127.0.0.1:18765 on the gateway host, see split.sh)
-# A release's real2sim/, output/ and .cache/ are links into state/, so the scripts the platform imports (build_asset,
+# A release's real2sim/, output/, eval_result/ and .cache/ are links into state/, so the scripts the platform imports (build_asset,
 # appearance, rsi_profile) read and write there as well. The service may write nothing but state/ (systemd
 # ProtectSystem=strict); the asset library, eval results and the release are read-only to it.
 # The platform's registrations (spec.json, registration.json, ...) live only in state/: deploys and publishes never
@@ -22,14 +23,15 @@
 #   ops.sh deploy SHA             release SHA from $R2S_GIT; real2sim/ files git changed since the running release go
 #                                 into state (backed up); switch, restart; switches back if it does not come up
 #   ops.sh rollback               back to the previous release (code only; state/ stays as it is)
-#   ops.sh publish SRC DEST       an agent's output (preview/, check.json, result.json, ...) into state/DEST, DEST under
-#                                 real2sim/ or output/; replaced files go to state/backups/; then rescan
+#   ops.sh publish SRC DEST       an agent's output (preview/, check.json, result.json, an eval_result/ tree, ...) into
+#                                 state/DEST, DEST under real2sim/ or output/, or eval_result[/...]; replaced files go
+#                                 to state/backups/; then rescan
 #   ops.sh export WORKTREE [PATH] registrations and reference photos under PATH (default real2sim) into WORKTREE
 #   ops.sh scan                   rescan, as 同步项目数据 in the page
 #   ops.sh sync-assets [--verify|--dry-run|--prune|--if-new]
 #                                 bring the shared library to the long-term library's newest release (ASSET_STORE.md),
 #                                 then rescan; needs R2S_ASSET_URL (the gateway) in platform.env and a read key in
-#                                 $R2S_DATA/asset-sync.key. --if-new: nothing unless there is a newer release
+#                                 $R2S_DATA/asset-sync.key. --if-new: at the newest release, only put back deleted files
 #   ops.sh status
 set -euo pipefail
 
@@ -49,7 +51,7 @@ excludes() { for f in "${OWNED[@]}"; do printf -- '--exclude=%s\n' "$f"; done; }
 init() {
   local ws=${1:-/root/RoboDojo}
   [ -e "$STATE/platform.sqlite3" ] && die "$STATE already holds a platform"
-  mkdir -p "$R2S_HOME/releases" "$STATE"/{real2sim,output,cache,backups}
+  mkdir -p "$R2S_HOME/releases" "$STATE"/{real2sim,output,eval_result,cache,backups}
   rsync -a "$ws/real2sim/" "$STATE/real2sim/"
   [ -d "$ws/output" ] && rsync -a "$ws/output/" "$STATE/output/"
   if [ -f "$ws/.cache/real2sim_platform.sqlite3" ]; then
@@ -57,7 +59,7 @@ init() {
       "$ws/.cache/real2sim_platform.sqlite3" "$STATE/platform.sqlite3"
   fi
   [ -f "$R2S_DATA/platform.env" ] || printf '%s\n' R2S_PORT=8765 R2S_ASSETS=/data/robodojo-assets/Assets \
-    "R2S_EVAL_ARGS=--eval-root $ws/eval_result" > "$R2S_DATA/platform.env"
+    "R2S_EVAL_ARGS=--eval-root $STATE/eval_result" > "$R2S_DATA/platform.env"
   echo "state in $STATE; settings in $R2S_DATA/platform.env"
 }
 
@@ -172,9 +174,11 @@ deploy() {
   if [ ! -d "$rel" ]; then
     tmp=$R2S_HOME/releases/.tmp-$sha
     rm -rf "$tmp" && mkdir -p "$tmp"
-    git -C "$R2S_GIT" archive "$sha" | tar -x -C "$tmp" --anchored --exclude=real2sim --exclude=output --exclude=.cache
+    git -C "$R2S_GIT" archive "$sha" | tar -x -C "$tmp" --anchored --exclude=real2sim --exclude=output --exclude=.cache \
+      --exclude=eval_result
     ln -s "$STATE/real2sim" "$tmp/real2sim"
     ln -s "$STATE/output" "$tmp/output"
+    ln -s "$STATE/eval_result" "$tmp/eval_result"
     ln -s "$STATE/cache" "$tmp/.cache"
     python3 -m compileall -q "$tmp/src" "$tmp/scripts" "$tmp/env" >/dev/null 2>&1 || true
     mv "$tmp" "$rel"
@@ -229,7 +233,7 @@ PY
 
 publish() {
   local src=${1:?usage: ops.sh publish SRC DEST} dest=${2:?usage: ops.sh publish SRC DEST} backup
-  case $dest in real2sim/?*|output/?*) ;; *) die "DEST must be under real2sim/ or output/" ;; esac
+  case $dest in real2sim/?*|output/?*|eval_result|eval_result/?*) ;; *) die "DEST must be under real2sim/ or output/, or eval_result" ;; esac
   case /$dest/ in */../*|*/./*) die "DEST must be a plain relative path" ;; esac
   [ -e "$src" ] || die "no $src"
   backup=$STATE/backups/publish-$(date +%Y%m%d-%H%M%S)

@@ -90,11 +90,21 @@ tunnel() {
     sleep 5
   done
 }
-service & tunnel & wait
+backup() {  # hourly snapshots of 5090-2's platform state, once backup.env says how to reach it (state_backup.sh)
+  while [ -f backup.env ]; do
+    bash current/state_backup.sh "\$PWD/backup.env" >> $DATA_STATE/state-backup.log 2>&1
+    sleep 3600
+  done
+}
+service & tunnel & backup & wait
 RUN
 sed -i "s/root@GATEWAY/root@\$gw/" $DATA_HOME/run.sh
 chmod +x $DATA_HOME/run.sh
-pkill -f "[r]2s-data/run.sh" || true
+for pid in \$(pgrep -f "[r]2s-data/run.sh"); do  # its whole process group: the service, tunnel and backup too
+  g=\$(ps -o pgid= "\$pid" | tr -d ' ')
+  [ "\$g" = "\$(ps -o pgid= \$\$ | tr -d ' ')" ] && kill "\$pid" || kill -- -"\$g" 2>/dev/null || true
+done
+sleep 1
 setsid nohup $DATA_HOME/run.sh >/dev/null 2>&1 < /dev/null &
 echo "authorize on the gateway host (authorized_keys), then check: split.sh status"
 echo "restrict,port-forwarding,permitlisten=\"127.0.0.1:$DATA_PORT\",permitopen=\"127.0.0.1:9\",command=\"/bin/false\" \$(cat ~/.ssh/r2s_data_tunnel.pub)"

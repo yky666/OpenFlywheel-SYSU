@@ -6,7 +6,8 @@
              and checked against their sha256, links set; what they replace, and with --prune the files the release
              does not have, are moved to <root>/.r2s_trash/<time>/, never deleted. Writes
              <root>/Assets/.r2s_release.json, which the simulation backend reads to show only published objects.
-             Changed files are found by size and modification time; --verify rehashes every file
+             Changed files are found by size and modification time; --verify rehashes every file. With --if-new
+             (the timer), a mirror at the newest release only gets back files deleted here; edits are left alone
     status   the library's newest release, and the mirror's
 
 The gateway address and the key come from R2S_URL and R2S_API_KEY (or --url, --key-file). Stdlib only.
@@ -151,44 +152,52 @@ def sync(api, root, verify=False, dry_run=False, prune=False, if_new=False):
     except BlockingIOError:
         sys.exit("another sync is running on this mirror")
     status = api.request("GET", "/api/assets/status")
-    if if_new and (load_json(root / MARKER) or {}).get("release") == status["release"]:
-        print(f"mirror already at release {status['release']}")
-        return 0
-    manifest = api.request("GET", f"/api/assets/release?n={status['release']}")
-    files, links = manifest["files"], manifest["links"]
     cache = load_json(root / HASHES) or {}
-    fetch, relink, extra, checked = [], [], [], 0
-    for path, (sha, size) in files.items():
-        full = root / path
-        try:
-            st = os.lstat(full)
-        except FileNotFoundError:
-            fetch.append(path)
-            continue
-        if not os.path.isfile(full) or os.path.islink(full) or st.st_size != size:
-            fetch.append(path)
-            continue
-        known = cache.get(path)
-        if known and known[:2] == [st.st_size, st.st_mtime_ns] and not verify:
-            ok = known[2] == sha
-        else:
-            got = sha256(full)
-            checked += 1
-            cache[path] = [st.st_size, st.st_mtime_ns, got]
-            ok = got == sha
-        if not ok:
-            fetch.append(path)
-    for path, target in links.items():
-        full = root / path
-        if not (os.path.islink(full) and os.readlink(full) == target):
-            relink.append(path)
-    wanted = files.keys() | links.keys()
-    extra = [p for p in walk(root) if p not in wanted] if prune or dry_run else []
-    print(
-        f"release {status['release']}: {len(files)} files, {len(links)} links; hashed {checked}; "
-        f"{len(fetch)} to download, {len(relink)} links to set"
-        + (f", {len(extra)} not in the release" if prune or dry_run else "")
-    )
+    have = load_json(root / MARKER) or {}
+    if if_new and have.get("release") == status["release"]:
+        # the same release: only what was deleted here is put back, so edits in progress are left alone
+        files, links, extra = {p: (sha, None) for p, sha in have["files"].items()}, have.get("links", {}), []
+        fetch = [p for p in files if not os.path.lexists(root / p)]
+        relink = [p for p in links if not os.path.lexists(root / p)]
+        if not (fetch or relink):
+            print(f"mirror already at release {status['release']}")
+            return 0
+        print(f"release {status['release']}: {len(fetch)} deleted file(s) and {len(relink)} link(s) to put back")
+    else:
+        manifest = api.request("GET", f"/api/assets/release?n={status['release']}")
+        files, links = manifest["files"], manifest["links"]
+        fetch, relink, extra, checked = [], [], [], 0
+        for path, (sha, size) in files.items():
+            full = root / path
+            try:
+                st = os.lstat(full)
+            except FileNotFoundError:
+                fetch.append(path)
+                continue
+            if not os.path.isfile(full) or os.path.islink(full) or st.st_size != size:
+                fetch.append(path)
+                continue
+            known = cache.get(path)
+            if known and known[:2] == [st.st_size, st.st_mtime_ns] and not verify:
+                ok = known[2] == sha
+            else:
+                got = sha256(full)
+                checked += 1
+                cache[path] = [st.st_size, st.st_mtime_ns, got]
+                ok = got == sha
+            if not ok:
+                fetch.append(path)
+        for path, target in links.items():
+            full = root / path
+            if not (os.path.islink(full) and os.readlink(full) == target):
+                relink.append(path)
+        wanted = files.keys() | links.keys()
+        extra = [p for p in walk(root) if p not in wanted] if prune or dry_run else []
+        print(
+            f"release {status['release']}: {len(files)} files, {len(links)} links; hashed {checked}; "
+            f"{len(fetch)} to download, {len(relink)} links to set"
+            + (f", {len(extra)} not in the release" if prune or dry_run else "")
+        )
     if dry_run:
         for label, paths in (("download", fetch), ("link", relink), ("not in the release", extra)):
             for p in paths[:50]:
@@ -273,7 +282,7 @@ def main():
     parser.add_argument("--verify", action="store_true", help="sync: rehash every file, not only changed ones")
     parser.add_argument("--dry-run", action="store_true", help="sync: only report what would change")
     parser.add_argument("--prune", action="store_true", help="sync: also set aside files the release does not have")
-    parser.add_argument("--if-new", action="store_true", help="sync: nothing unless the library has a newer release")
+    parser.add_argument("--if-new", action="store_true", help="sync: at the newest, only restore deleted files")
     parser.add_argument("--url", default=os.environ.get("R2S_URL"), help="the gateway, default $R2S_URL")
     parser.add_argument("--key-file", type=Path, help="file with the API key, default $R2S_API_KEY")
     args = parser.parse_args()
