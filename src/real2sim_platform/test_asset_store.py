@@ -162,6 +162,11 @@ def test_submit_review_sync_and_audit(tmp_path):
         assert status == 200 and sub["note"] == "杯子" and sub["by"] == "ann"
         sid = sub["id"]
         assert reader("GET", "/api/assets/submissions")[1][0]["id"] == sid
+        assert bob("GET", "/api/assets/submissions")[1][0]["id"] == sid  # a sim admin sees everyone's
+        assert visitor("GET", "/api/assets/submissions")[1] == []  # anyone else only their own
+        assert visitor("GET", f"/api/assets/submissions/{sid}")[0] == 404
+        assert ann("GET", f"/api/assets/submissions/{sid}")[0] == 200
+        assert ann("GET", "/api/assets/releases")[0] == 403 and bob("GET", "/api/assets/releases")[0] == 200
         assert writer("POST", f"/api/assets/submissions/{sid}/approve", {})[0] == 403  # no key reviews
         assert ann("POST", f"/api/assets/submissions/{sid}/approve", {})[0] == 403  # not a sim admin
         assert bob("POST", f"/api/assets/submissions/{sid}/reject", {})[0] == 400  # a rejection says why

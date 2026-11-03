@@ -2,6 +2,8 @@
 
 更新时间：2026-11-03
 本次会话分支：`chongzheng/objects-cup-bean-hold`（worktree `../RoboDojo-cup-beans`，基于 `origin/main@06c7142`）：共享库 138 件杯子装豆检查，128 件能装（「最近任务」第一节）。
+本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
+上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
 上一资产整合分支：`codex/merge-object-assets-20261103`（worktree `~/.codex/worktrees/robodojo-object-assets-20261103`）：5 条物体资产分支整合及分支清理，见「物体资产分支整合」。
 上一会话分支：`chongzheng/platform-web-split`（worktree `../RoboDojo-web-split`，基于 `origin/main@bdfb1ab`）：平台页面、网关、账号、数据平台后端和长期资产库拆到私有仓库 [BanzhiFlywheelWeb](https://github.com/Zheng-Chong/BanzhiFlywheelWeb)，主仓用子模块 `BanzhiFlywheelWeb/` 引用（[PR #162](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/162) 合并 `66800f0`，**11-03 16:5x 三处都已上线**；「最近任务」第一节）。
@@ -69,7 +71,7 @@
   - 农夫山泉塑料瓶 `Clutter/plastic_bottle/00000` 和 5 个泛化变体：按平台登记建，带盖、贴图标签；另有能拧盖的 `Articulation/plastic_bottle/0000{0..5}`。都已装共享库（2026-10-23，见「最近任务」）。
   - 积木库 `Assets/Object/Blocks/`（不是孪生，平台资产库「积木库」`blocks`）：彩色实木积木 `Rigid/wood_block_*` 11 种形状 × 8 色 = 88 件（2026-10-31；每类 `00000` 原木色，`00001–00007` 漆色变体），按商品图建，正方体、大三棱柱、拱形用平台登记的实测值，其余标称 / 估计；另有图案卡 `block_pattern_card`、分拣卡 `block_sort_card`（10 张）、窄木托盘 `block_tray`。都已装共享库，`g1d_build_block_pattern` 和两个分拣任务在用。
   - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
-  - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`，`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。平台 83 件完备物体（含变体）都有，共享库里已装的 95 件（含关节瓶子）已写入；平台物体卡片显示大类，详情列出全族名称（10-30，「最近任务」第一节）。
+  - 指令名称：每个物体和变体有一个大类名称（泛化名称，如 杯子 / cup）和中英文各 3 个从简到详的名称，写在 `scripts/objects/object_names.json`（3091 条），`object_names.py apply` 写进 `description.json` 的 `names`（`{"category": {...}, "en": [3], "zh": [3]}`），指令模板的 `<标签>` 从大类和这 3 个名称里取词。11-03 起表里有 2871 条，覆盖共享库 `Object/{Blocks,Real2Sim,RoboDojo}` 下全部 2860 件物体（另 11 件只在平台登记、没装库），`object_names.py missing <根目录>...` 检查覆盖；共享库写入待资产库审核（「最近任务」第一节）。平台物体卡片显示大类，详情列出全族名称。
 - **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
   - 拾取、叠块：三个场景 seed 0 都成功。
   - 杯对杯倒豆、量杯对倒：部分 seed 成功。
@@ -100,6 +102,25 @@
 - **验证**：上面两遍全量 GPU 运行（GPU 7、GPU 3，各约 2 分钟）；早期版本的判据问题（按网格顶点找杯口、按圆口半径算、接缝漏射线、杯沿下的豆子、动态杯被砸倒）都在单独的小批量里对照截图改过。本机 `bash scripts/check.sh`（uv 临时环境、ruff 0.11.7）201 passed、4 skipped。
 - **下一步入口**：`scripts/objects/check_cup_holds_beans.py --out <dir> <物体目录...>`；`cavity/<n>.npz` 就是专家脚本要的每杯杯腔数据（杯口高度、开口、容积），可以从这里接成按杯子的倒豆参数。
 
+### 资产入库页只给仿真平台管理员（2026-11-03 傍晚，`chongzheng/platform-assetstore-admin-only`）
+
+- **起因**：用户发现「资产入库」v3 所有登录账号都看得到；原先只有审核按钮和待审核红点限 `sim_admin`，页面、提交列表和入库记录对任何登录账号或 key 都开放。
+- **改动**（`BanzhiFlywheelWeb` 分支 `chongzheng/assetstore-admin-only`，`40ff0e1`）：页面导航和视图只对 `ME.sim_admin` 显示，非管理员不加载 `/api/assets/*`；`asset_store.asset_read`：`submissions` 对非管理员只返回 `by` 是本人的，`submissions/<id>` 看别人的 404，`releases` 只给管理员（403）；`status` / `release` / `blob` 不变，因为 `5090-2` 的 `r2s sync-assets` 用只读 key 读它们。`asset_client.py status` 多列出自己最近 10 次提交和审核结果。`ASSET_STORE.md` 写明可见范围。本仓 `test_asset_store.py` 加了对应断言。gitlink 从 `ff794dd` 升到 `4b97377`，顺带带上已合并的 BanzhiFlywheelWeb #1（任务列表只显示 G1-D 自定义任务）。
+- **验证**：本仓 `bash scripts/check.sh`（uv 临时环境，Python 3.11、ruff 0.11.7）201 passed、5 skipped，其中 `test_asset_store.py` 4 passed；`BanzhiFlywheelWeb` 的 `ruff check` / `ruff format --check` 通过；`index.html` 内联脚本 `node --check` 通过。没在浏览器里看页面。
+- **部署（11-03 19:4x）**：`5090-2` `r2s deploy df917d1`（原 `66800f0`），`split.sh data 4b97377`（原 `ff794dd`），`split.sh gateway 4b97377`（原 `c99c917`）；`split.sh status` 两条隧道和服务都 up。线上核对：网关发出的 `index.html` 是新版；`/api/items?kind=object` 2374 件物体缺指令名称 0 件（含只登记的 GenieSim 和实物登记，名称来自表）；`r2s sync-assets` 仍正常（v3）。**没在线上验证非管理员视角**：手头两把 key（`/root/.r2s_submit.key` 徐鹤鸣、`asset-sync.key` admin）都是仿真平台管理员，非管理员只看自己的提交、`releases` 403 只由 `test_asset_store.py` 覆盖；下次用普通成员账号登录确认导航里没有「资产入库」。
+
+### 全部物体的指令名称（2026-11-03 下午，`chongzheng/objects-names-all`）
+
+- **范围**：共享库 `5090-2:/data/robodojo-assets/Assets/Object/` 去掉软链接别名后 2860 件：NVIDIA SimReady 1001、AgiBot GenieSim 684、RoboDojo 官方 750（其中 316 件原来没有 `description.json`：麻将、数字、照片、Minecraft 方块等）、Real2Sim 和积木库 425（其中约 210 件以前就有名称，保留不动）。新增 2650 条，格式照旧（大类 + 中英各 3 级，简 → 中 → 详；如 瓶子 / 水瓶 / 农夫山泉水瓶 / 红白标签的农夫山泉透明矿泉水瓶）。大类收敛到约 70 个通用词（杯子、瓶子、水果、零食、工具……）。
+- **做法**：每件取一张图：平台渲染图、SimReady 自带缩略图；官方 695 件没图，在 `5090-2:/data/robodojo-runs/names-all-20261103/`（GPU 3/5/7）用 `render_model.py` 渲染了 `out/<id>/preview/00_model.png`（没发布到平台）。按族分 27 批交给子代理看图起名，统一规范和校验脚本（`object_names.problems` + 每批 id 齐全）；合并后全表 `check` 0 问题。改正一处：`Fluid/wuliangye/0000{0..3}` 是粒子液体（倒水任务里的水），00000 原先被平台封面上的五粮液瓶误导，改成大类 液体 / liquid、名称「粒子水」系列，不写颜色（颜色由任务给）；00001–00003 是同一网格，第 3 级只在措辞上不同。
+- **代码**：`object_names.py apply` 对没有 `description.json` 的物体目录新建一个只含 `names` 的文件，内容没变的不重写；新命令 `missing ROOT...` 列出表里没有的物体目录（全覆盖退出 0）。`render_model.py` 没有 `object.usdz` 时读 `object.usd` / `object.usdc`（19 件官方物体只有 `.usd`）。`SKILL.md` 同步。
+- **运行时影响**：只有用 `<标签>` 占位符的任务会变；上游 54 个榜单任务的指令都是固定句子，不受影响，只有 `general_pickup`（"Pick up the <target> by 10 cm."）以后从名称里取词，不再用整句描述。新建的 `description.json` 只含 `names`，`load_desc_info` 读出的 `description` 为空，和以前没文件时一样。
+- **验证**：本机 `bash scripts/check.sh`（uv 临时环境，Python 3.11、ruff 0.11.7）201 passed、5 skipped；`test_object_names.py` 加了新建文件、不重写、`missing` 的用例。`5090-2`：`object_names.py check` 2871 条通过，`missing` 对三个根目录退出 0；`build_overlay.py` 从共享库拷出原文件（逐个和 `.r2s_release.json` 哈希比对，0 处被本地改过）写入名称，得到 `overlay/Assets/...` 下 2653 个要改的文件（清单 `overlay/changed.txt`，跳过 194 个软链接别名目录，免得父路径冲突）；在 `RoboDojo` 环境里用 `load_desc_info` 逐个回读 2653/2653 与表一致，除 `names` 外字段不变，新建 316 个。抽查了二十来件名称和图片对得上。没跑 Isaac 任务。
+- **提交**：11-03 18:11 用 `5090-2:/root/.r2s_submit.key`（账号 徐鹤鸣 `xuheming`，用户同意使用）提交，`20261103-181130-d38dc2`，2653 个文件、4.6 MB，状态 pending；命令在运行目录 `submit.log` 旁：`python3 asset_client.py submit $(cat overlay/changed.txt) --root overlay --key-file /root/.r2s_submit.key --note ...`（路径要紧跟 `submit`，放在选项后面 argparse 不认）。客户端收到 502「数据平台后端没有回应」，但后端处理完照常存下了这次提交（见下面第一条问题）。
+- **入库**：11-03 种政审核通过，发布为资产库 v3；`5090-2` 同步到 v3 后，共享库三个根目录下表里的 3054 个物体目录（含软链接别名目录）逐个比对 `description.json` 的 `names` 与 `object_names.json` 一致、0 个缺文件，`load_desc_info` 回读 3054/3054 一致，`missing` 为 0。平台详情的「指令名称」一节对官方资产也会出现。
+- **补漏（11-03 晚）**：网页上还有 228 件物体只在平台登记、没有资产库目录，所以没有 `description.json`，「指令名称」为空：AgiBot GenieSim 182 件（落地/渲染没过验证，没装库）、实物孪生登记 46 件（建模中或没入库，如 `brown_mug`、`clipboard`、`lounge_chair`）。其中 8 件已在表里，其余 220 件看平台登记图（`state/real2sim/objects/<id>/preview/`、`reference/`）起名，同族 GenieSim 参照表里已有名称；三棱柱积木 `00001`–`00003` 用的是 `quarter.png`（红/蓝/绿），两把 `lounge_chair` 没图，按 `make_lounge_chair.py` 的颜色起名。`server.py` 的 `scan_objects` 在 `description.json` 没有 `names` 时用 `object_names.json` 里的条目（`test_server.py` 加了用例），所以这些物体不用进资产库也能显示，要等本分支合并、`r2s deploy` 后生效。验证：`check` 3091 条通过；`missing` 对共享库三个根目录加 `/data/r2s-platform/state/real2sim/objects` 退出 0；按线上 `/api/items?kind=object` 的 2374 件物体，回退到表后缺名称的 0 件；本机 `check.sh` 201 passed。
+- **以后（入口）**：新物体登记时就在表里补条目（平台从表里显示名称），建好后 `check`、`apply`，再按上面的方式提交资产库；`missing` 要同时查共享库三个根目录和平台登记目录。
+- **资产库的两个问题（`BanzhiFlywheelWeb/asset_store.py`，未修）**：① `check()` 对每个被改的物体目录都扫一遍整库文件（平方级），一次改上千个物体要超过网关的 120 s `BACKEND_TIMEOUT`，客户端报 502、但提交其实已存下，别重复提交，先用 `GET /api/assets/submissions` 查；② 「没有 USD 模型文件」只在普通文件里找，SimReady 物体的 `.usd` 是指向 `sources/nvidia/` 的软链接（清单记在 `links`），这次 1001 条该警告全是误报。
 ### 量杯倒豆上海站位登记成测试基准，两次 Motus 评测发布（2026-11-02，`chongzheng/bench-pour-beans-eps380`）
 
 - **用户要求**：这个倒豆的评测（WanVlmMask eps380-38500 的上海场景和站位对齐，10-26；同设置的 EWAM 520v3，11-02）没有记录在仿真平台的测试基准里。用户选的做法：按这次设置登记新基准（实验室 + 办公室两个条目，seed 14 × 10），直接发布两次已跑完的结果。

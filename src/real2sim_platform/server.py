@@ -538,6 +538,8 @@ def scan_objects(assets, tasks, keep):
             entry["tasks"].append(name)
             entry["labels"] += [label for label in labels if label not in entry["labels"]]
     generators = {p: p.read_text(encoding="utf-8") for p in sorted((ROOT / "scripts" / "objects").glob("make_*.py"))}
+    # an object not in the asset library yet (registered, failed validation) has no description.json to carry them
+    table = load_json(ROOT / "scripts" / "objects" / "object_names.json") or {}
     found, ok = {}, shown(assets)
     for oid in sorted(set(used) | {k for k in keep if OBJECT_ID.fullmatch(k)}):
         kind, category, index = oid.split("/")
@@ -577,7 +579,7 @@ def scan_objects(assets, tasks, keep):
             "unpublished": unpublished,  # on disk here, but not (or not this version) in the asset library
             "name": names[0],
             # instruction names: category + three brief to detailed per language (scripts/objects/object_names.py)
-            "names": description.get("names") or {},
+            "names": description.get("names") or table.get(oid) or {},
             "built": meta is not None or bool(check),
             "check": check,
             "deformable_check": flexible_check,
