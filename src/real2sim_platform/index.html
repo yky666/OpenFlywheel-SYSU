@@ -2559,15 +2559,15 @@ function viewModels() {
   const docs = [...live(S.model)].sort((x, y) => (y._at || 0) - (x._at || 0));
   return `<div class="page">${pageHead('模型管理', '评测前先登记模型；每次更新发一个新版本，写明较上一版本改了什么、推理代码和权重的 PAI OSS 路径。版本发出后不改，评测按版本提交。',
     ME && !ME.guest ? `<button class="btn btn-primary" type="button" onclick="openNewModel(this)">${ic('plus')}登记模型</button>` : '')}
-  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>模型</th><th>框架</th><th>最新版本</th><th class="num">版本</th><th class="num">评测</th><th>登记人</th><th>更新</th></tr></thead><tbody>
+  ${docs.length ? `<div class="table-wrap"><table><thead><tr><th>模型</th><th>最新版本</th><th class="num">版本</th><th class="num">评测</th><th>登记人</th><th>更新</th></tr></thead><tbody>
   ${docs.map((m) => {
     const v = latestVer(m), what = v ? v.changes || '初版' : '';
     return `<tr data-open="model" data-id="${esc(m.id)}" tabindex="0" class="${UI.drawer?.id === m.id ? 'sel' : ''}">
-      <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td><td class="small">${esc(m.framework || '—')}</td>
+      <td><div class="t-main">${esc(modelName(m))}</div><div class="t-sub mono">${esc(m.id)}</div></td>
       <td class="small">${v ? `<b class="mono">v${v.version}</b>${v.label ? ` ${esc(v.label)}` : ''}<div class="t-sub" title="${esc(what)}">${esc(what.length > 50 ? `${what.slice(0, 50)}…` : what)}</div>` : '<span class="muted">还没有版本</span>'}</td>
       <td class="num">${(m.versions || []).length}</td><td class="num">${modelEvals(m.id).length}</td><td class="small">${esc(memberName(m.owner) || '—')}</td>
       <td class="small muted nowrap num">${fmtTime(m._at)}</td></tr>`;
-  }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，第一个版本一起填')}</div>`}</div>`;
+  }).join('')}</tbody></table></div>` : `<div class="card">${empty('bot', '没有模型', '点「登记模型」新建，再在模型详情里发版本')}</div>`}</div>`;
 }
 function verCard(m, x) {
   const evs = modelEvals(m.id, x.version);
@@ -2581,28 +2581,24 @@ function verCard(m, x) {
 function drawerModel(m) {
   const edit = canEditModel(m), lock = edit ? '' : 'disabled', v = latestVer(m), vers = [...(m.versions || [])].reverse();
   return {
-    title: modelName(m), sub: `${m.id} · ${m.framework || '框架未填'} · 登记人 ${memberName(m.owner) || '—'}`,
+    title: modelName(m), sub: `${m.id} · 登记人 ${memberName(m.owner) || '—'}`,
     actions: `${v && !v.imported_from && ME && !ME.guest ? `<button class="btn btn-primary" type="button" data-id="${esc(m.id)}" onclick="openNewEval(this, '', this.dataset.id)">${ic('plus')}用 v${v.version} 提交评测</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="openDrawer('new-version', this.dataset.id, this)">${ic('upload')}发新版本</button>` : ''}
       ${edit ? `<button class="btn" type="button" data-id="${esc(m.id)}" onclick="removeDoc('model', this.dataset.id)">${ic('trash')}删除</button>` : ''}`,
     body: `${modelTrend(m)}${sec(`版本 <span class="muted small">${vers.length} 个，新的在上</span>`, vers.length ? vers.map((x) => verCard(m, x)).join('')
       : `<div class="small muted">还没有版本${edit ? '：点「发新版本」填第一个版本' : ''}</div>`)}
-    ${sec('说明', `<div class="form">${row('名称', 'name', inp(m, 'name', 'text', lock))}${row('框架', 'framework', inp(m, 'framework', 'text', `list="dl-frameworks" ${lock}`))}
-      ${row('说明', 'description', area(m, 'description', `rows="3" placeholder="模型结构、用途、训练流程" ${lock}`))}</div>
-      <datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+    ${sec('模型', `<div class="form">${row('显示名称', 'name', inp(m, 'name', 'text', lock))}
+      ${row('模型介绍', 'description', area(m, 'description', `rows="3" placeholder="模型结构、用途、训练流程" ${lock}`))}</div>
       <p class="hint">版本发出后不改；写错了就再发一个版本，在差异里说明。</p>`)}`,
   };
 }
 function drawerNewModel() {
   return {
-    title: '登记模型', sub: '和第一个版本一起登记；之后在模型详情里发新版本，提交评测时选模型和版本',
-    body: `<datalist id="dl-frameworks">${FRAMEWORKS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-    ${wzGroup('模型', `<div class="wz-grid">
-      ${wzFld('nm-name', '名称', '<input id="nm-name" placeholder="OpenWAM G1-D 倒豆" autocomplete="off" oninput="nmSuggestId()">', {req: true})}
-      ${wzFld('nm-id', '编号', '<input id="nm-id" class="mono" placeholder="openwam-g1d-beans" autocomplete="off" oninput="this.dataset.typed = 1">', {req: true, hint: '小写字母开头，字母、数字、- 或 _；评测编号由它和版本号组成，登记后不改'})}
-      ${wzFld('nm-framework', '框架', '<input id="nm-framework" list="dl-frameworks" placeholder="OpenWAM" autocomplete="off">')}
-      ${wzFld('nm-desc', '说明', '<textarea id="nm-desc" rows="2" placeholder="模型结构、用途、训练流程（可选）"></textarea>', {wide: true})}</div>`)}
-    ${wzGroup('第一个版本 v1', verFields('nm', null, true))}
+    title: '登记模型', sub: '登记后在模型详情里点「发新版本」填推理代码和权重，提交评测时选模型和版本',
+    body: `${wzGroup('模型', `<div class="wz-grid">
+      ${wzFld('nm-name', '显示名称', '<input id="nm-name" placeholder="OpenWAM G1-D 倒豆" autocomplete="off" oninput="nmSuggestId()">', {req: true})}
+      ${wzFld('nm-id', '模型 ID', '<input id="nm-id" class="mono" placeholder="openwam-g1d-beans" autocomplete="off" oninput="this.dataset.typed = 1">', {req: true, hint: '小写字母开头，字母、数字、- 或 _；评测编号由它和版本号组成，登记后不改'})}
+      ${wzFld('nm-desc', '模型介绍', '<textarea id="nm-desc" rows="3" placeholder="模型结构、用途、训练流程（可选）"></textarea>', {wide: true})}</div>`)}
     <p id="no-err" class="field-error" role="alert" style="margin-top:14px"></p>
     <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary" type="button" onclick="createModel(this)">${ic('check')}登记</button></div>`,
   };
@@ -2618,19 +2614,16 @@ function openNewModel(btn) {
   WZ.baseline = formState();
 }
 async function createModel(btn) {
-  const v = (q) => $(q).value.trim(), id = v('#nm-id'), ver = verValues('nm');
-  const err = !v('#nm-name') ? '填写名称' : !/^[a-z][a-z0-9_-]{0,47}$/.test(id) ? '填写编号（小写字母开头，字母、数字、- 或 _）'
-    : S.model.some((m) => m.id === id) ? `已有模型 ${id}：在它的详情里发新版本` : verError(ver, true);
+  const v = (q) => $(q).value.trim(), id = v('#nm-id');
+  const err = !v('#nm-name') ? '填写显示名称' : !/^[a-z][a-z0-9_-]{0,47}$/.test(id) ? '填写模型 ID（小写字母开头，字母、数字、- 或 _）'
+    : S.model.some((m) => m.id === id) ? `已有模型 ${id}：在它的详情里发新版本` : '';
   if (err) { $('#no-err').textContent = err; return; }
   btn.disabled = true;
   try {
-    S.model.push(await api(`/api/items?kind=model&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({name: v('#nm-name'), framework: v('#nm-framework'), description: v('#nm-desc')})}));
+    S.model.push(await api(`/api/items?kind=model&id=${encodeURIComponent(id)}`, {method: 'PUT', body: JSON.stringify({name: v('#nm-name'), description: v('#nm-desc')})}));
   } catch (e) { $('#no-err').textContent = e.message; btn.disabled = false; return; }
   delete DRAFTS['new-model'];
-  try {
-    S.model[S.model.findIndex((m) => m.id === id)] = await api('/api/model-version', {method: 'POST', body: JSON.stringify({id, ...ver})});
-    toast(`已登记 ${id} v1`);
-  } catch (e) { toast(`模型已登记，v1 没发出：${e.message}；在模型详情里点「发新版本」重填`, true); }
+  toast(`已登记 ${id}；点「发新版本」填第一个版本`);
   openDrawer('model', id);
 }
 function drawerNewVersion(id) {
@@ -2789,7 +2782,6 @@ const EVAL_CAMS = {head: '头部', left_wrist: '左腕', right_wrist: '右腕', 
 const EVAL_LEVELS = [...GRADES, ['D', '单维度诊断']];
 const evalLevels = (r) => (r.levels || []).map((k) => `${k} ${(EVAL_LEVELS.find(([x]) => x === k) || [])[1] || ''}`.trim()).join('、');
 const EVAL_LANGS = {en: '英文指令', zh: '中文指令', none: '不用指令'};
-const FRAMEWORKS = ['OpenWAM', 'ACT', 'Diffusion Policy', 'π0 / π0.5', 'SmolVLA', 'LeRobot 其他策略', 'XPolicyLab 已有策略'];
 const PRIORITIES = {normal: '普通', high: '加急'};
 const evalName = (d) => d.reg?.model_name || d.id;
 const evalEps = (d) => live(S.episode).filter((e) => e.auto.policy === d.id);

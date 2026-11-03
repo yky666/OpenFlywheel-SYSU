@@ -1,10 +1,10 @@
 """Models submitted for evaluation, kept in the platform database (kind "model"), not in the repo.
 
-A model is registered once (name, framework, description) and then gains versions. `versions` is append-only: each
-says what changed from the previous version, where its inference code is and where its weights are. Weights are given
-as a PAI OSS path only: 5090-2 has little disk, so the coding agent fetches them into one evaluation's run directory
-and removes them afterwards. A new evaluation names a model and one of its versions, and its request carries a copy of
-that version, so request.json stays what was evaluated.
+A model is registered once (display name, description; older records also have `framework`) and then gains versions.
+`versions` is append-only: each says what changed from the previous version, where its inference code is and where its
+weights are. Weights are given as a PAI OSS path only: 5090-2 has little disk, so the coding agent fetches them into one
+evaluation's run directory and removes them afterwards. A new evaluation names a model and one of its versions, and its
+request carries a copy of that version, so request.json stays what was evaluated.
 
 Evaluations from before model registration are filed under models by importing a version from each (admins only,
 `imported_from` = the evaluation): its weights are whatever that evaluation ran, a server path rather than OSS, and the
@@ -24,9 +24,9 @@ VERSION_FIELDS = {"label", "changes", "code", "weights", "train_data", "notes"} 
 def model_error(doc):
     """Why a model record is malformed, or ""."""
     if not all(isinstance(doc.get(k, ""), str) for k in MODEL_FIELDS):
-        return "名称、框架和说明都是文字"
+        return "显示名称和模型介绍都是文字"
     if not doc.get("name", "").strip():
-        return "名称必填"
+        return "显示名称必填"
     return ""
 
 

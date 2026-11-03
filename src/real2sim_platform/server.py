@@ -1607,9 +1607,9 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
             return self.send_json(self.save(kind, id_, fields))
         if kind == "model":
             if not models.MODEL_ID.fullmatch(id_):
-                return self.send_json({"error": "模型编号：小写字母开头，字母、数字、- 或 _，最多 48 个字符"}, 400)
+                return self.send_json({"error": "模型 ID：小写字母开头，字母、数字、- 或 _，最多 48 个字符"}, 400)
             if set(fields) - models.MODEL_FIELDS - {"owner"}:
-                return self.send_json({"error": "这里只改名称、框架和说明；版本用「发新版本」追加，发出后不改"}, 400)
+                return self.send_json({"error": "这里只改显示名称和模型介绍；版本用「发新版本」追加，发出后不改"}, 400)
             if "owner" in fields and not (self.user["sim_admin"] and fields["owner"] in self.store.names()):
                 return self.send_json({"error": "登记人只能由仿真平台管理员改成已有账号"}, 403)
             current = self.store.get(kind, id_)
