@@ -2050,3 +2050,7 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 ### 三端分支历史对齐（2026-11-04）
 
 - `origin/chongzheng/objects-names-all` (`51adfe42e036ca7e4e9016e91fe3458c3df66622`)：物体命名代码和登记与主线完全一致；保留主线最新交接。
+
+### 三端分支历史对齐（2026-11-04）
+
+- `origin/codex/object-image-fit` (`40742cf6e7d25860cc5740fd2ad0ff62f62bba30`)：白底物体完整预览已在 Web 子模块；不恢复已移除的旧页面。
