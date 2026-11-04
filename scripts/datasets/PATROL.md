@@ -1,8 +1,8 @@
-# 公开数据集巡检协议 v1.1（/mnt/data/datasets → 数据平台）
+# 公开数据集巡检协议 v1.2（/mnt/data/datasets → 数据平台）
 
 巡检 agent 定时把 `/mnt/data/datasets` 里新下载的公开数据集扫成统计并写进平台盘点。平台数据后端（`dsw-1` 的
 `BanzhiFlywheelWeb/data_service.py`）每分钟最多读一次 `_stats/*/summary.json` 和 `_stats/_patrol/latest.json`，
-「数据平台 · 数据集」的「盘点与 OSS 扫描进度」显示它们；盘点文件每次请求都重读。统计口径以
+「数据平台 · 数据集」的「盘点与 OSS 扫描进度」显示它们；盘点文件被替换后，开着的页面半分钟内自动重读清单。统计口径以
 `BanzhiFlywheelWeb/DATASET_INVENTORY.md` 为准。
 
 ## 0. 角色与边界
@@ -21,10 +21,17 @@
    "layout": "archive", "status": "downloading", "by": "<人或agent>", "updated": "2026-11-04T10:45+08:00", "note": ""}
   ```
 
-  - `id`：`[a-z0-9][a-z0-9-]{0,63}`，定了不改，就是盘点组 `id`。
-  - `name`：和盘点组 `name` 完全一致（`ds_apply.py` 按 `name` 匹配）；新数据集自己取，之后不改。
+  - `id`：`[a-z0-9][a-z0-9-]{0,63}`，定了不改，全目录唯一；没有 `group_id` 时也是新建盘点组的 `id`，不能和已有组重复。
+  - `name`：和盘点组 `name` 完全一致（`ds_apply.py` 按 `name` 匹配）；新数据集自己取，之后不改，不含 `/` 和 `@`。
+  - 可选 `version`、`group_id`：一个组下有多个目录时（如 `EWAM-Tac` 的各子集），每个目录一个登记文件，`name` 相同，
+    `version` 是版本名，`group_id` 是组 `id`（缺省用 `id`）。扫描名用 `<name>@<version>`，统计就写进那个版本。
   - `source`：`real|sim|ego|mixed|asset|unknown`；`layout`：`lerobot|parquet|hdf5|mcap|bag|mp4|archive|unknown`。
   - `status`：`downloading|ready|updating`；追加下载时先改回 `updating`，下完再 `ready`。
+- 协议之前就在的目录补登记（2026-11-04 起，`by` 是 `backfill-…`）：`"existing": true`，`name` 是盘点组名，可选 `version`
+  （盘点里的版本名，目录只对应组里的一个版本时）；`url`、`source`、`layout` 可省（盘点里有）。`existing` 的目录已经计入盘点，
+  记 `scanned`，不自动重扫；要重扫由人在登记文件里加 `"rescan": true`。
+- `"status": "ignored"`：不是数据集（团队的转换产物、特征缓存、坏副本等），`note` 写原因；巡检不列出、不扫。
+- 机构目录（下面是多个数据集）不登记，只登记它下面的数据集目录。
 
 ## 2. 每轮巡检（30 分钟一轮）
 1. **加锁**：`mkdir _stats/_patrol/lock`，失败就退出本轮；锁超过 6 小时只报告，不强删。
@@ -32,10 +39,11 @@
    从 `ps` 里 `data_service.py` 的命令行取 `--inventory` 和 `--stats` 的实际路径。
 3. **发现**：只列第一、二层（不递归，不在 ossfs 上 `du`），和 `_incoming/*.json`、盘点各组对比，每个目录定一个状态（第 3 节）。
    没有登记文件的目录只报告，不扫。
-   - 本协议之前就在、已对应盘点组的目录不算 `unregistered`，记 `scanned`（扫描没完成的记 `scanning`）。
+   - 目录和登记文件按 `path` 对应，不再拿目录名猜盘点组。`existing` 的记 `scanned`（`_stats/<name>/summary.json` 存在且没完成的记 `scanning`），`ignored` 的不列出。
    - 机构目录（如 `AgiBot/`、`InternRobotics/`）本身不是数据集，不列出；只看它下面第二层的数据集目录。
-   - 只有既没有登记文件、也对不上任何盘点组的目录才是 `unregistered`。
+   - 没有登记文件的目录是 `unregistered`。
 4. **排队扫描**（每轮最多新起 1 个扫描，额度不够留到下一轮）：
+   - 扫描名 `<name>`：登记文件的 `name`，有 `version` 时用 `<name>@<version>`。
    - 按 `layout` 或特征文件选 `ds_scan.py dir <name> <hdf5|mcap|bag|mp4|parquet> <path>`（LeRobot 用 `parquet`），
      压缩包或分片用 `ds_scan.py archive <name> "<path>/**/*.tar*"`；判断不了标 `needs_human`。
    - 命令按下面格式写进 `_stats/_logs/patrol_queue.sh`，输出到 `_stats/_logs/patrol_<date>.log`（`ds_report.py` 靠这两处判断完成）：
@@ -48,13 +56,15 @@
    - `cd /root && DS_SCAN_WORKERS=<≤剩余额度> nohup sh /mnt/data/datasets/_stats/_logs/patrol_queue.sh >> /mnt/data/datasets/_stats/_logs/patrol_<date>.log 2>&1 &`
    - 用 `/root/ds_scan.py`、`ds_report.py`、`ds_apply.py`，与 `main` 的 `scripts/datasets/` 一致，不一致先停下报告。
      同一数据集已有扫描在跑就不重复起；重跑会跳过已完成的单元。
-5. **汇总并写盘点**（有扫描结束或 `summary.json` 变了时，最多每小时一次）：
+   - **停掉的扫描重新排队**：`summary.json` 没完成、`ps` 里又没有它的 `ds_scan.py`（机器重启、进程被杀都会这样），就按原命令重新排队，
+     优先于新数据集。同一数据集一天最多重排 2 次；第二遍后仍有 `.failed` 单元或进度不动，记 `needs_human` 并写进 `alerts`。
+5. **汇总并写盘点**（有扫描结束、`summary.json` 变了或有新的 `ready` 登记时，最多每小时一次）：
    1. `python3 /root/ds_report.py <name>...`。
-   2. 盘点里没有这个 `name` 的组：在副本里追加一组，`id`、`name` 取自登记文件；一个版本，`url`、`source` 取自登记文件，
-      `state` 写「已下载」，数值全部 `null`，`note` 写「巡检自动登记，待管理员补全」；`recordCount` 加 1。
-   3. `cp <INVENTORY> /root/ds_before.json && python3 /root/ds_apply.py /root/ds_before.json <STATS> /root/ds_new.json`
-   4. `node BanzhiFlywheelWeb/test_dataset_catalog.cjs /root/ds_new.json`（`dsw-1` 没有 node 就拷到有 node 的机器上校验）。不通过不替换，报告。
-   5. `cp <INVENTORY> <INVENTORY>.bak-$(date +%Y%m%d-%H%M%S) && cp /root/ds_new.json <INVENTORY>.tmp && mv <INVENTORY>.tmp <INVENTORY>`
+   2. `cp <INVENTORY> /root/ds_before.json && python3 /root/ds_apply.py /root/ds_before.json <STATS> /root/ds_new.json /mnt/data/datasets/_stats/_incoming`
+      （第 4 个参数让它先给盘点里没有的 `ready` 登记建组和版本，数值留空、`state`「已下载」；不要手改盘点 JSON。
+      不在 huggingface.co / modelscope.cn 的链接页面不收，会写进版本备注。）
+   3. `node BanzhiFlywheelWeb/test_dataset_catalog.cjs /root/ds_new.json`（`dsw-1` 没有 node 就拷到有 node 的机器上校验）。不通过不替换，报告。
+   4. `cp <INVENTORY> <INVENTORY>.bak-$(date +%Y%m%d-%H%M%S) && cp /root/ds_new.json <INVENTORY>.tmp && mv <INVENTORY>.tmp <INVENTORY>`
 6. **报告**：写 `_stats/_patrol/latest.json`（第 3 节；先写 `latest.json.tmp` 再 `mv`），在 `_stats/_patrol/patrol.log` 追加一行摘要。
 7. **解锁**：`rmdir _stats/_patrol/lock`。
 

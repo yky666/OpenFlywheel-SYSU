@@ -237,6 +237,7 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         status, doc = ann("PUT", "/api/items?kind=episode&id=e1", {"qa": "pass", "_by": "forged"})
         assert status == 200 and doc["_by"] == "安" and doc["_creator"] == "ann"  # stamped from the signed identity
         ds_status = ann("GET", "/api/datasets/status")[1]
+        assert ds_status["inventory"]["date"] == "2026-11-01" and ds_status["inventory"]["updated"] > 0
         assert [r["name"] for r in ds_status["scan"]["datasets"]] == ["lingbot"]  # _patrol has no summary.json
         assert ds_status["scan"]["datasets"][0]["units_planned"] == 3
         patrol = ds_status["patrol"]

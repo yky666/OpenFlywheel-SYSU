@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-04
-本会话分支：`chongzheng/platform-ds-patrol`（worktree `../RoboDojo-ds-patrol`，基于 `origin/main@96466f8`）：公开数据集统一下载到 `/mnt/data/datasets` 后由巡检 agent 定时扫描、写进盘点，协议 `scripts/datasets/PATROL.md`；数据平台「盘点与 OSS 扫描进度」显示巡检状态（[BanzhiFlywheelWeb PR #3](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/3) 合并 `99e7d47`；「最近任务」第一节）。
+本会话分支：`chongzheng/platform-ds-catalog-live`（worktree `../RoboDojo-ds-patrol`）：「具身数据清单」跟上 `/mnt/data/datasets`：老目录补登记、新数据集自动建组、清单随盘点文件自动刷新、去掉「仅作示意」（[BanzhiFlywheelWeb PR #4](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/4) 合并 `ef2697c`，**11-04 14:5x 网关和数据后端已上线**；「最近任务」第一节）。
+同日上一分支：`chongzheng/platform-ds-patrol`（同一 worktree）：公开数据集统一下载到 `/mnt/data/datasets` 后由巡检 agent 定时扫描、写进盘点，协议 `scripts/datasets/PATROL.md`；数据平台「盘点与 OSS 扫描进度」显示巡检状态（[BanzhiFlywheelWeb PR #3](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/3) 合并 `99e7d47`；「最近任务」第一节）。
 上一会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
@@ -88,6 +89,18 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 具身数据清单跟上 /mnt/data/datasets（2026-11-04 下午，`chongzheng/platform-ds-catalog-live`）
+
+- **起因**：用户问清单是不是实时的。不是：盘点文件停在 11-01 18:11（内容日期 10-31，281 条 / 99 组）；巡检每轮 `inventory_replaced=false`，因为 `_incoming/` 是空的；页面只在加载时读一次清单，标题旁还挂着「仅作示意，未支撑实际业务」。巡检报告里 67 个「未登记」大多是盘点里已有的老数据集（盘点不记本地路径，巡检拿目录名猜组名猜不中），RoboFAC、lingbot 两个扫描 10-31 起没进程（`dsw-1` 那时重启过）。用户四项都要。
+- **老目录补登记**（用户确认了对照表）：`dsw-1` `/mnt/data/datasets/_stats/_incoming/` 写了 192 个登记文件（`by: backfill-20261104`）：120 个 `existing`（103 个名字一致；17 个名字有出入，用户确认：RoboMIND→RoboMIND (v1.0)、OXE→Open X-Embodimen、robo_net_raw→RoboNet、LIBERO 拆 4 个、RC1.0 / RC1.0_raw→RoboChallenge1.0、Robochallengev2_* 两个→RoboChallenge2.0 等；`Unitree_G1_Dex1`、`Unitree_G1_WBT`、`OpenAoE` 整个目录对一组），10 个 `ignored`（`*_features_G`、`*_sidecar*`、`wam_libero_droid_text_G_256`、`*_afford` 三个、`EWAM-Tac/OPENTOUCH.broken`），60 个新数据集 `ready`（EWAM-Tac 下 36 个子集是一组 `ewam-tac` 的各版本，其余 24 个各一组；`source` 按目录名猜，触觉和 `g1d_*` 两个写 `unknown`，待管理员确认），`EgoVerse`、`xperience-10m` 还在下载记 `downloading`。机构目录不登记。生成脚本没入库（只用了一次，对照逻辑写在本节）。
+- **`ds_apply.py`**：可选第 4 个参数 `INCOMING_DIR`：给盘点里没有的 `ready`、非 `existing` 登记建组和版本（`group_id` 缺省用 `id`、id 被占就跳过；版本 id `incoming-<id>`；数值空、`state`「已下载」；不在 HF / ModelScope 的链接写进备注，因为页面校验只收这两家）；摘要名 `组名@版本名` 写进那个版本。新测试 `scripts/datasets/test_ds_apply.py`，接进 `check.sh`。`dsw-1` 的 `/root/ds_apply.py` 已换成这版（旧的 `ds_apply.py.bak-20261104`）。
+- **协议 v1.2**（`PATROL.md`）：目录按登记文件的 `path` 对应，不再猜；`existing` 记 `scanned`、不自动重扫（要重扫加 `rescan: true`）；`ignored` 不列出；`version` / `group_id` 与 `组名@版本名` 扫描名；建组交给 `ds_apply.py` 第 4 个参数，不手改盘点；停掉的扫描（没完成又没进程）重新排队，优先于新数据集，一天最多 2 次。**要用户把 v1.2 发给巡检 agent。**
+- **14:55 盘点替换**（持巡检锁）：先跑 `ds_report.py` 全量重汇总，再 `ds_apply.py … _incoming`：281 条 / 99 组 → 341 条 / 124 组，日期 2026-11-04；已有版本只有 RoboFAC-dataset 的数字变了：它其实早就 1370/1370 扫完，旧 `summary.json` 是重启前的 949，重汇总后计入 14485 条、64.40 h。`test_dataset_catalog.cjs` 通过。备份 `dataset_inventory.json.bak-20261104-145510`（同目录 `/mnt/workspace/r2s-data/state/`）。
+- **续扫**：`_stats/_logs/resume_20261104.sh`（日志同名 `.log`，5 个读进程，旁边有一路 EgoVerse rsync 往 OSS 写），14:41 起：lingbot-GM-100 剩 8 个包（292/300），然后 RoboFAC（全部跳过）。两遍。
+- **页面**（`BanzhiFlywheelWeb` `ef2697c`）：状态接口的 `inventory` 加 `updated`（文件 mtime）；数据集页每 30 秒刷新状态时发现盘点文件变了就重读清单并重绘（有数据集编辑表单开着时只重读、不重绘）；标题下写「盘点文件 <时间>，巡检替换后页面自动更新」；去掉「仅作示意，未支撑实际业务」标记和说明里的同一句。
+- **验证**：本仓 `bash scripts/check.sh origin/main` 203 passed、4 skipped；`refreshStatus` 在 node 里核对三种情况；线上：`split.sh data` / `gateway ef2697c`（原 `99e7d47`），网关发出的页面不再含「仅作示意」，数据后端 `inventory_status` 读到 341 条 / 124 组。没在浏览器里登录看。
+- **待办**：巡检 agent 换 v1.2；新建 25 组的名称、链接、来源类型、分类等管理员补；lingbot 剩下 8 个包 10-31 那次是 OSS 读挂住，可能再卡（20 分钟没新成员会放弃、记 `.failed`）；`EgoVerse`、`xperience-10m` 下完由下载方把登记改 `ready`。
 
 ### 公开数据集巡检与页面巡检状态（2026-11-04，`chongzheng/platform-ds-patrol`）
 

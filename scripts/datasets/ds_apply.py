@@ -1,9 +1,12 @@
 """Write ds_report.py summaries into the platform's dataset inventory (a copy; publish it with r2s publish).
 
-    ds_apply.py INVENTORY_IN SUMMARIES_DIR INVENTORY_OUT
+    ds_apply.py INVENTORY_IN SUMMARIES_DIR INVENTORY_OUT [INCOMING_DIR]
 Only complete scans fill a version's numbers; a scan still running only adds a progress line to its note. Robot
 trajectories (real / sim / mixed) fill the counted values; human video only its hours; other kinds (navigation,
 motion capture, point tracking) only the raw record. Each write names how it was counted.
+A summary named after a group fills that group's largest version; one named GROUP@VERSION fills that version.
+With INCOMING_DIR (PATROL.md registrations), each ready, not pre-existing registration the inventory lacks first gets
+its group and version, numbers unknown.
 """
 
 import datetime
@@ -16,18 +19,75 @@ import sys
 ASSET_ONLY = {"LIBERO-plus", "RoboCasa"}  # their local archives hold scene / model assets, no demonstrations
 TODAY = datetime.date.today().isoformat()
 TAG = re.compile(r"【本地扫描[^】]*】")  # replaced on every sync, so later results refresh it
+GROUP_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+CATALOG_URL = re.compile(r"https://(www\.)?(huggingface\.co|modelscope\.cn)/")  # the page refuses any other link
+SOURCES = ("real", "sim", "ego", "mixed", "asset", "unknown")
 
 
-def main(src, sums, dst):
+def add_registered(inv, incoming):
+    """Groups and versions for registered datasets the inventory lacks; returns what was added."""
+    groups = {g["name"]: g for g in inv["groups"]}
+    group_ids = {g["id"] for g in inv["groups"]}
+    version_ids = {v["id"] for g in inv["groups"] for v in g["versions"]}
+    added = []
+    for path in sorted(glob.glob(os.path.join(incoming, "*.json"))):
+        r = json.load(open(path))
+        if r.get("existing") or r.get("status") != "ready" or not r.get("name"):
+            continue
+        if not GROUP_ID.fullmatch(r.get("id", "")):
+            continue
+        version = r.get("version") or r["name"]
+        g = groups.get(r["name"])
+        if g is None:
+            gid = r.get("group_id") or r["id"]
+            if not GROUP_ID.fullmatch(gid) or gid in group_ids:
+                continue  # the id belongs to another group: left for a person
+            g = groups[r["name"]] = {"id": gid, "name": r["name"], "versions": []}
+            inv["groups"].append(g)
+            group_ids.add(gid)
+        vid = f"incoming-{r['id']}"
+        if vid in version_ids or any(v["name"] == version for v in g["versions"]):
+            continue
+        url = r.get("url") or ""
+        note = "巡检自动登记，待管理员补全" + (f"；来源 {url}" if url and not CATALOG_URL.match(url) else "")
+        g["versions"].append(
+            {
+                "id": vid,
+                "name": version,
+                "url": url if CATALOG_URL.match(url) else "",
+                "source": r.get("source") if r.get("source") in SOURCES else "unknown",
+                "episodes": None,
+                "hours": None,
+                "gb": None,
+                "state": "已下载",
+                "selectedEpisodes": None,
+                "selectedHours": None,
+                "note": note + (f"；{r['note']}" if r.get("note") else ""),
+                "selectionNote": "",
+            }
+        )
+        version_ids.add(vid)
+        inv["recordCount"] += 1
+        added.append((f"{r['name']}@{version}", "registered"))
+    return added
+
+
+def main(src, sums, dst, incoming=None):
     inv = json.load(open(src))
+    changed = add_registered(inv, incoming) if incoming else []
     by_name = {g["name"]: g for g in inv["groups"]}
-    changed = []
     for p in sorted(glob.glob(os.path.join(sums, "*", "summary.json"))):
         s = json.load(open(p))
-        g = by_name.get(s["name"])
+        group, _, version = s["name"].partition("@")
+        g = by_name.get(group)
         if not g:
             continue
-        v = max(g["versions"], key=lambda x: x["gb"] or 0)  # the local copy that was scanned
+        if version:
+            v = next((x for x in g["versions"] if x["name"] == version), None)
+            if v is None:
+                continue
+        else:
+            v = max(g["versions"], key=lambda x: x["gb"] or 0)  # the local copy that was scanned
         note = TAG.sub("", v.get("note") or "")
         if s["name"] in ASSET_ONLY and s["complete"]:
             if v["state"] != "仅资产（非轨迹）":
