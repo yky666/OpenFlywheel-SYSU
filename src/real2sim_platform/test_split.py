@@ -189,6 +189,18 @@ def test_gateway_in_front_of_both_backends(tmp_path):
     summary = {"name": "lingbot", "episodes": 5, "units_done": 2, "units_planned": 3, "complete": False}
     (stats / "lingbot" / "summary.json").write_text(json.dumps(summary))
     (stats / "dataset_inventory.json").write_text(json.dumps({"schemaVersion": 1, "date": "2026-11-01", "groups": []}))
+    (stats / "_patrol").mkdir()
+    patrol = {
+        "at": "2026-11-04T10:30:00+08:00",
+        "datasets": [
+            {"name": "lingbot", "path": "/mnt/data/datasets/lingbot", "state": "scanning"},
+            {"name": "", "path": "/mnt/data/datasets/foo", "state": "unregistered", "note": "没有登记文件"},
+            {"name": "x", "state": "bogus"},
+            "not a dict",
+        ],
+        "alerts": ["RoboFAC 仍有 3 个失败单元", 7],
+    }
+    (stats / "_patrol" / "latest.json").write_text(json.dumps(patrol))
 
     class Data(data_service.Handler):
         pass
@@ -224,7 +236,17 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         assert ann("GET", "/api/backends")[1]["sim"]["ok"] and ann("GET", "/api/backends")[1]["data"]["ok"]
         status, doc = ann("PUT", "/api/items?kind=episode&id=e1", {"qa": "pass", "_by": "forged"})
         assert status == 200 and doc["_by"] == "安" and doc["_creator"] == "ann"  # stamped from the signed identity
-        assert ann("GET", "/api/datasets/status")[1]["scan"]["datasets"][0]["units_planned"] == 3
+        ds_status = ann("GET", "/api/datasets/status")[1]
+        assert [r["name"] for r in ds_status["scan"]["datasets"]] == ["lingbot"]  # _patrol has no summary.json
+        assert ds_status["scan"]["datasets"][0]["units_planned"] == 3
+        patrol = ds_status["patrol"]
+        assert patrol["at"] == "2026-11-04T10:30:00+08:00" and patrol["updated"] > 0
+        assert patrol["counts"]["scanning"] == 1 and patrol["counts"]["unregistered"] == 1
+        assert sum(patrol["counts"].values()) == 2  # unknown states and malformed entries are skipped
+        assert patrol["attention"] == [
+            {"name": "", "path": "/mnt/data/datasets/foo", "state": "unregistered", "note": "没有登记文件"}
+        ]
+        assert patrol["alerts"] == ["RoboFAC 仍有 3 个失败单元"]
         assert ann("GET", "/api/datasets/inventory")[1]["date"] == "2026-11-01"
         assert ann("PUT", "/api/items?kind=dataset&id=droid", {"name": "DROID"})[0] == 403  # not a dataset admin
         status, edit = bob("PUT", "/api/items?kind=dataset&id=droid", {"name": "DROID v2"})
