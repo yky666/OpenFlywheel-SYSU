@@ -1,7 +1,8 @@
 # Project Handoff
 
 更新时间：2026-11-04
-本次整合分支：`codex/merge-open-prs-20261104`：审查整合 #145、#167、#169、#144、#168；保留灵巧手有限资格与 pick_bucket 原生 0/1 的研究候选状态。主线原有平台拆分、资产入库和部署记录保留；本次不部署、不改共享资产。DSW 恢复增加 SHA256 校验，拒绝损坏 blob；验证：完整 CPU 检查 252 passed、4 skipped、82 subtests passed（补齐 XPolicyLab 固定版本的 CPU 加载器后复核）；65 个改动 Python 文件 ruff/格式检查；四套 274 个 LFS 网格与安装 SHA256 校验通过；DSW 恢复损坏副本/源 blob 回归通过。未重跑 GPU（本机无 GPU，按用户约定）；未部署。下一入口：scripts/dexhands/FOUR_HAND_VALIDATION.md、real2sim/tasks/pick_bucket/README.md、scripts/dsw/。
+本次分支：`codex/three-way-branches-20261104`：核对三端分支，补齐已落地主线功能的合并历史；新增 RSI 多维组合出题及独立刚体豆变体。旧任务和最新平台子模块 pin 保留；不部署，不改共享资产。本机按用户约定不运行 GPU。验证：完整 CPU 检查 256 passed、4 skipped、82 subtests passed，14 个改动 Python 文件 ruff 和格式通过。刚体豆使用独立变体，豆子包仍未入共享库，来源 GPU 结果只作历史证据。
+上次整合分支：`codex/merge-open-prs-20261104`：审查整合 #145、#167、#169、#144、#168；保留灵巧手有限资格与 pick_bucket 原生 0/1 的研究候选状态。主线原有平台拆分、资产入库和部署记录保留；本次不部署、不改共享资产。DSW 恢复增加 SHA256 校验，拒绝损坏 blob；验证：完整 CPU 检查 252 passed、4 skipped、82 subtests passed（补齐 XPolicyLab 固定版本的 CPU 加载器后复核）；65 个改动 Python 文件 ruff/格式检查；四套 274 个 LFS 网格与安装 SHA256 校验通过；DSW 恢复损坏副本/源 blob 回归通过。未重跑 GPU（本机无 GPU，按用户约定）；未部署。下一入口：scripts/dexhands/FOUR_HAND_VALIDATION.md、real2sim/tasks/pick_bucket/README.md、scripts/dsw/。
 本会话最后一个分支：`chongzheng/platform-ds-curation`（同一 worktree，11-04）：用户要求巡检也管「缺实测」和新组的元数据。PATROL.md v1.4：每天第一轮算实测缺口写进 `latest.json` 的 `gaps`（`missing` episodes/hours/both，`reason` not_downloaded/queued/scanning/unsupported/no_fps/not_trajectory/needs_human）；缺 Episode、`existing`、格式读得了、≤5000 GB 的自己加 `rescan`（`rescan_by: patrol`，每天 ≤3，先备份登记）；没有 `templateId` 的组（页面内置目录外的，现在 25 个新组）用数据集管理员写 key 经 `/api/items?kind=dataset` 补 `org`/`desc`/`url`/`f`（GET 后只补缺的字段再整条 PUT，**不写 `episodes`/`hours`/`gb`**，否则盖掉盘点合计；标签只用 `DS_FACETS` 取值），每天 ≤10 组；发布方声明的数字写进登记的 `declared`，`ds_apply.py` 新增 `add_declared` 带进没有 `declared` 的组（规则同页面校验，`test_ds_apply.py` 覆盖）。页面：扫描进度卡片（管理员可见）下多一个折叠的「N 组缺本地实测」表（[BanzhiFlywheelWeb#7](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/7) `660d12e`），`datasets.py` 只放行已知取值、最多 200 条（`test_split.py`）。**待用户**：用一个数据集管理员账号建写 key，放到 `dsw-1:/root/.r2s/ds_patrol.env`（`R2S_URL=…`、`R2S_API_KEY=…`，600）；把 v1.4 交给巡检 agent。
 同日上一分支：`chongzheng/platform-ds-rescan`（同一 worktree）：清单里 31 组只有发布方声明的「官方」数字（本地未知）。11 组本地没下载（下载并登记后巡检自动扫）；3 组扫描中或只有资产（lingbot、RoboCasa、VLAC）；16 组在盘上、但补登记时记成 `existing`、协议不重扫。逐个看了格式，只有 4 组能扫出本地数字，已在 `dsw-1` 的 `_incoming` 登记里加 `rescan`、`priority`、`scan`：RoboMIND-Sim-ActionWM-Mismatch-2K（`dir hdf5`，18 GB）→ DexMimicGen（`dir hdf5 generated/`）→ RDT（`archive rdt_data.tar.gz.*`，696 GB）→ RoboMIND (v1.0)（`archive benchmark1_0_compressed/*/*.tar.gz.part-*`，约 12 TB，只扫 v1.0 目录，1_1/1_2 不算这个组）。RoboMIND v1.0 的分卷后缀 `.tar.gz.part-aa` 原来认不出，`ds_scan.py` 的 `SPLIT` 加上了（`dsw-1:/root/ds_scan.py` 已同步，备份 `.bak-20261104`）。PATROL.md v1.3：`rescan` 排在新登记之后、按 `priority`，`summary.json` 在就不再排；可选 `scan` 字段原样给 `ds_scan.py` 参数；扫描名加引号。**其余 12 组扫了也没用，保留「官方」**：BiPlay 是 RLDS tfrecord（`ds_scan.py` 不支持）；OmniWorld-EgoDex/HOI4D/RH20T 本地只有标注、RoboInter-Data 只有 README；MotionMillion 是动捕，InternData-N1、IROS-Nav、VL-LN-Bench 是导航（只记原始数）；RoboMIND2.0 各子集、OpenAoE、EgoMimic 本地已有条数，缺的是时长，重扫补不出：EgoMimic 的 HDF5 只有 `num_samples`、没有帧率（核对过）；RoboMIND2.0 的 `trajectory.hdf5` 每帧有整秒精度的 `timestamp`，可以按首尾差算时长，但 `ds_scan.py` 现在不读（要补就给 `h5_summary` 加这条，再给这些子集加 `rescan`，约 92 TB、几十万个文件只读头）；OpenAoE 是视频；OmniWorld-EpicKitchens 是视频压缩包，`ds_scan.py` 不算视频时长。巡检 agent 需要拿到 v1.3。
 同日上一分支：`chongzheng/platform-ds-card-tidy`（同一 worktree）：用户要求去掉清单下的「统计口径」（盘点 `method` 文字不再显示）；「盘点与 OSS 扫描进度」收起时文字贴底（`.card-h` 没有下内边距），改成上下对称（[BanzhiFlywheelWeb PR #6](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/6) 合并 `93c6e62`，**11-04 15:2x `split.sh data` / `gateway 93c6e62` 已上线**；本地静态预览核对过对齐）。扫描进度卡片管理员仍可见，用户没决定要不要移到「看板」或去掉。
@@ -2078,3 +2079,30 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 ### RSI 多维组合出题整合（2026-11-04）
 
 整合 rsi-exam-r4：新增 --combos 和多轴 levels、独立 seed，保留主线最新 GPU 隔离及 H20 启动说明。未运行考试或 GPU 实验；按 CPU 回归检查计划生成与 manifest。
+
+
+## 2026-11-04 PR 整合来源交接
+
+以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
+
+本会话分支：`chongzheng/beans-rigid-probe`（worktree `../RoboDojo-rigid-beans`，基于 `origin/main@96466f8`）：豆子从 PBD 球形粒子改成每颗一个椭球刚体：新物体类型 `granular`、变体任务 `g1d_pour_beans_half_cup_rigid`（红豆 / 绿豆 / 黑豆，每颗尺寸随机），原任务不动；豆子包还在运行目录，没进资产库（「最近任务」第一节）。
+上一会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
+### 刚体豆：新物体类型 `granular` 和变体任务 `g1d_pour_beans_half_cup_rigid`（2026-11-03 晚，`chongzheng/beans-rigid-probe`）
+
+- **用户要求**：倒豆任务的豆子换成椭球形、尺寸和 `red_bean` 资产对齐，每颗大小随机，能换豆种和颜色（绿豆、黑豆）。用户选了「每颗一个刚体」、做成新变体（原任务不动）、从倒半杯派生并回归专家、比整回合耗时；绿豆 / 黑豆尺寸**用估计值，不实测**。PBD 做不到：碰撞只能是球，一个粒子系统只有一个半径。
+- **做了什么**：
+  - `env/scene_manager/objects/granular.py` `GranularObject`（布局 `Fluid` 段、`physics.type: granular`，`scene_manager` 注册）：从豆子包（`rigid_bean_probe.py --pack` 静置好的杯内位姿、每颗缩放和质量、凸包）取最低的 `count` 颗，一个 `Sdf.ChangeBlock` 写成每颗一个刚体（凸包碰撞 + 共用物理材质和 `UsdPreviewSurface` 颜色）。`get_particle_positions()` 和 PBD 同接口，计数和装填判据两种都能读；`grain`（平均体积、堆积率）给 `round_cup_shape.capacity` 算杯子能装几颗。复位把位姿和速度设回包里的。
+  - 任务 `g1d_pour_beans_half_cup_rigid`（继承倒半杯，指令里的「红豆」换成布局的豆种）、env 配置 `g1d_lab_beans_eps380_rigid`（sim `g1d_beans_rigid_sim` = 原配置 + `use_fabric: true`）、datagen 插件、专家 `scripted_demo.py` 同一套倒半杯动作（容量按豆子算）、`prepare_pour_half_layouts.py --rigid`（l0 红豆；train 随机豆种、包绕杯轴转 90°·k）。
+  - 豆种（**全是估计**，`prepare_pour_half_layouts.py` `BEANS`）：红豆 7 × 5 × 4.7 mm / 0.1 g，2930 颗；绿豆 0.78–0.84 倍、5000 颗；黑豆 1.15–1.45 倍、1350 颗。颗数都是堆到真机的 131 mm。每颗整体缩放 ±12%、各轴 ±4%，质量按体积。
+- **踩过的坑**（都已修，写在代码注释里）：
+  - PhysX 烘焙的凸包比点缩进约 0.35 mm，豆子互相压进去（之前 4400 颗、堆积率 0.83 是假的）：`rest_offset` 0.35 mm，堆积率红 0.55 / 绿 0.51 / 黑 0.59，颗数改成上面的。
+  - 不走 Fabric 时每物理步每颗豆的位姿写回 USD、触发 Python 监听，2930 颗约 9 s / 控制步：sim 配置开 `use_fabric`；Fabric 只更新它挂上舞台时已有的刚体，所以 `initialize()` 里重新挂一次，否则豆子画面停在出生处。
+  - `Sdf.CreatePrimInLayer` 给缺的祖先建的是 `over`，PhysX 跳过：先 `DefinePrim` 根；运行中加的刚体要 `flush_changes()` 后才能建视图。
+  - **夹满杯时杯子被推出 2.3 cm、歪 20°，倒的时候豆子卡到 120° 才整堆滑出**：根因是求解迭代不够（4 次），一个接触岛里几千颗豆子 + 杯子 + 夹爪收敛不了。豆子 32 次位置迭代（`granular.ITERATIONS`，布局里 `iterations: 32`；PhysX 一个岛用其中最大的）后夹得稳、按真机节奏流出（89–93° 开始）。排除过：豆子质量（×0.1 照样推）、豆子和夹爪 / 整个机器人的碰撞（过滤后照样推；第一次过滤那回合没推是 GPU 物理不确定性造成的巧合，复跑就推）。GPU 分区数 32 也能夹稳，但倒的时候 25–44° 就洒了 13%。
+- **结果**（`5090-2`，运行目录 `/data/robodojo-runs/rigid-beans-20261103/`，日志 `logs_demo_<id>.txt`，结果 `repo/eval_result/RoboDojo/g1d_pour_beans_half_cup_rigid/scripted_demo/g1d_lab/<seed>_scripted/<id>/`）：
+  - 专家 6 回合成功 4：seed 960 布局 0（真机 L0，红豆，灰杯）成功；seed 961（train）布局 5 红 / 0 黑 / 1 绿成功，布局 3 红、2 黑失败。失败的两回合杯子都放回立好了，是洒出超了倒半杯定义的 5%（离开高杯的 24% / 26% 里 2% / 3% 没进目标杯，约 8% / 12%）；成功的洒 ≤ 4%。PBD 同一 L0 布局（`pbd951_0`）26% 出、26% 进。
+  - 整回合耗时：只在单独跑时量过 4 次迭代（3:33，PBD 同布局 3:40）；32 次迭代都是和别人的任务挤着 GPU 跑的（红 / 黑约 5:00–5:30，绿豆 5000 颗 6:40），同负载下 32 次比 4 次只慢约 2%（10:36 / 10:21）。单独跑的 32 次耗时没量。
+  - 探针（`output/n2930_rest/metrics.json`，2930 颗、0.35 mm 静止偏移）：倒出 2% / 25% 在 86.6° / 97.4°，真机 86–90° 开始、93–99° 约 25%。
+- **豆子包没进资产库**：`Object/Granular/{red,mung,black}_bean/pack.npz` 和布局 seed 960（34 个 L0）/ 961（12 个 train）只在运行目录的 `repo/Assets` 覆盖层里（其余是共享库的软链接）；共享库没动。要给别人用，先走长期资产库提交（`BanzhiFlywheelWeb/ASSET_STORE.md`）。运行目录里 `env_cfg/tst_*.yml`、seed 962–969 是诊断用的，不进仓库。
+- **验证**：上述 GPU 回合；本机 `bash scripts/check.sh`（uv 临时环境，ruff 0.11.7）204 passed、4 skipped。
+- **下一步入口**：洒出偏多（rigid 2–3% vs PBD ≈ 0）：先看是落到目标杯沿弹出去（恢复系数 0.1 是估计）还是回正时甩出；豆子包入库；绿豆 / 黑豆的真实尺寸和质量。

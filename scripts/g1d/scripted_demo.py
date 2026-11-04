@@ -607,13 +607,14 @@ def cup_to_cup_actions(
 
 
 def half_cup_actions(env):
-    """g1d_pour_beans_half_cup: the cup-to-cup pour of about half a cup, both cups put back on the desk."""
+    """g1d_pour_beans_half_cup(_rigid): the cup-to-cup pour of about half a cup, both cups put back on the desk."""
     lm = env.scene_manager.layout_manager
-    beans = len(lm.get_scene_object(0, lm.get_instance_name(0, "beans")).get_particle_positions()[0])
+    fluid = lm.get_scene_object(0, lm.get_instance_name(0, "beans"))
+    beans = len(fluid.get_particle_positions()[0])
     cavity = lm.get_scene_object(0, lm.get_instance_name(0, "target_cup")).instance_config["cavity"]
     return cup_to_cup_actions(
         env,
-        pour_share=HALF_FILL * round_cup_shape.capacity(cavity) / beans,
+        pour_share=HALF_FILL * round_cup_shape.capacity(cavity, getattr(fluid, "grain", None)) / beans,
         place=True,
         meet=HALF_MEET,
         lift=HALF_LIFT,
@@ -1224,6 +1225,7 @@ DEMOS = {
     "g1d_pour_beans_cup_to_cup": cup_to_cup_actions,
     "g1d_pour_beans_measuring_cups": cup_to_cup_actions,
     "g1d_pour_beans_half_cup": half_cup_actions,
+    "g1d_pour_beans_half_cup_rigid": half_cup_actions,
     "g1d_general_pickup": pickup_actions,
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
