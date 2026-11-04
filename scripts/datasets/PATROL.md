@@ -1,0 +1,86 @@
+# 公开数据集巡检协议 v1.1（/mnt/data/datasets → 数据平台）
+
+巡检 agent 定时把 `/mnt/data/datasets` 里新下载的公开数据集扫成统计并写进平台盘点。平台数据后端（`dsw-1` 的
+`BanzhiFlywheelWeb/data_service.py`）每分钟最多读一次 `_stats/*/summary.json` 和 `_stats/_patrol/latest.json`，
+「数据平台 · 数据集」的「盘点与 OSS 扫描进度」显示它们；盘点文件每次请求都重读。统计口径以
+`BanzhiFlywheelWeb/DATASET_INVENTORY.md` 为准。
+
+## 0. 角色与边界
+- 在 `dsw-1` 上跑（挂着同一个 OSS 的 `/mnt/data`，数据后端也在这台）。
+- 数据集目录只读。只写 `/mnt/data/datasets/_stats/`（扫描结果、日志、巡检状态）和盘点文件（只按第 2 节第 5 步原子替换）。
+- 禁止：在数据集目录里写、移、删；解压落盘；改平台代码、平台数据库（管理员的修改在库里）、`5090-2`；重启 `data_service`；
+  改已有组的 `id`；OSS 并发读写超过 8（所有 `ds_scan.py` 读进程合计 ≤ 6，留 2 个给写结果）。
+
+## 1. 下载方约定
+- 一个数据集一个目录：`/mnt/data/datasets/<名称>` 或 `/mnt/data/datasets/<机构>/<名称>`。
+- 开始下载时写 `/mnt/data/datasets/_stats/_incoming/<id>.json`，下完把 `status` 改成 `ready`：
+
+  ```json
+  {"id": "agibot-world-2026", "path": "/mnt/data/datasets/AgiBot/AgiBotWorld2026",
+   "name": "AgiBotWorld2026", "url": "https://...", "source": "real",
+   "layout": "archive", "status": "downloading", "by": "<人或agent>", "updated": "2026-11-04T10:45+08:00", "note": ""}
+  ```
+
+  - `id`：`[a-z0-9][a-z0-9-]{0,63}`，定了不改，就是盘点组 `id`。
+  - `name`：和盘点组 `name` 完全一致（`ds_apply.py` 按 `name` 匹配）；新数据集自己取，之后不改。
+  - `source`：`real|sim|ego|mixed|asset|unknown`；`layout`：`lerobot|parquet|hdf5|mcap|bag|mp4|archive|unknown`。
+  - `status`：`downloading|ready|updating`；追加下载时先改回 `updating`，下完再 `ready`。
+
+## 2. 每轮巡检（30 分钟一轮）
+1. **加锁**：`mkdir _stats/_patrol/lock`，失败就退出本轮；锁超过 6 小时只报告，不强删。
+2. **预检**：`mountpoint /mnt/data`；数正在跑的 `ds_scan.py` 和它们的 `DS_SCAN_WORKERS`，算剩余读进程额度；
+   从 `ps` 里 `data_service.py` 的命令行取 `--inventory` 和 `--stats` 的实际路径。
+3. **发现**：只列第一、二层（不递归，不在 ossfs 上 `du`），和 `_incoming/*.json`、盘点各组对比，每个目录定一个状态（第 3 节）。
+   没有登记文件的目录只报告，不扫。
+   - 本协议之前就在、已对应盘点组的目录不算 `unregistered`，记 `scanned`（扫描没完成的记 `scanning`）。
+   - 机构目录（如 `AgiBot/`、`InternRobotics/`）本身不是数据集，不列出；只看它下面第二层的数据集目录。
+   - 只有既没有登记文件、也对不上任何盘点组的目录才是 `unregistered`。
+4. **排队扫描**（每轮最多新起 1 个扫描，额度不够留到下一轮）：
+   - 按 `layout` 或特征文件选 `ds_scan.py dir <name> <hdf5|mcap|bag|mp4|parquet> <path>`（LeRobot 用 `parquet`），
+     压缩包或分片用 `ds_scan.py archive <name> "<path>/**/*.tar*"`；判断不了标 `needs_human`。
+   - 命令按下面格式写进 `_stats/_logs/patrol_queue.sh`，输出到 `_stats/_logs/patrol_<date>.log`（`ds_report.py` 靠这两处判断完成）：
+
+     ```sh
+     s() { echo "### $(date +%T) start $*"; nice -n 10 python3 ds_scan.py "$@"; echo "### $(date +%T) end $2"; }
+     s dir <name> parquet <path>
+     ```
+
+   - `cd /root && DS_SCAN_WORKERS=<≤剩余额度> nohup sh /mnt/data/datasets/_stats/_logs/patrol_queue.sh >> /mnt/data/datasets/_stats/_logs/patrol_<date>.log 2>&1 &`
+   - 用 `/root/ds_scan.py`、`ds_report.py`、`ds_apply.py`，与 `main` 的 `scripts/datasets/` 一致，不一致先停下报告。
+     同一数据集已有扫描在跑就不重复起；重跑会跳过已完成的单元。
+5. **汇总并写盘点**（有扫描结束或 `summary.json` 变了时，最多每小时一次）：
+   1. `python3 /root/ds_report.py <name>...`。
+   2. 盘点里没有这个 `name` 的组：在副本里追加一组，`id`、`name` 取自登记文件；一个版本，`url`、`source` 取自登记文件，
+      `state` 写「已下载」，数值全部 `null`，`note` 写「巡检自动登记，待管理员补全」；`recordCount` 加 1。
+   3. `cp <INVENTORY> /root/ds_before.json && python3 /root/ds_apply.py /root/ds_before.json <STATS> /root/ds_new.json`
+   4. `node BanzhiFlywheelWeb/test_dataset_catalog.cjs /root/ds_new.json`（`dsw-1` 没有 node 就拷到有 node 的机器上校验）。不通过不替换，报告。
+   5. `cp <INVENTORY> <INVENTORY>.bak-$(date +%Y%m%d-%H%M%S) && cp /root/ds_new.json <INVENTORY>.tmp && mv <INVENTORY>.tmp <INVENTORY>`
+6. **报告**：写 `_stats/_patrol/latest.json`（第 3 节；先写 `latest.json.tmp` 再 `mv`），在 `_stats/_patrol/patrol.log` 追加一行摘要。
+7. **解锁**：`rmdir _stats/_patrol/lock`。
+
+## 3. 巡检报告 `_stats/_patrol/latest.json`
+每轮都写，即使没有变化：页面按文件修改时间判断巡检是否还活着，超过一小时没更新就标红「巡检停了」。
+
+```json
+{"schema": 1, "at": "2026-11-04T10:30:00+08:00",
+ "datasets": [
+   {"name": "AgiBotWorld2026", "path": "/mnt/data/datasets/AgiBot/AgiBotWorld2026", "state": "scanning", "note": "120/300 单元"},
+   {"name": "", "path": "/mnt/data/datasets/foo", "state": "unregistered", "note": "没有 _incoming 登记文件"}],
+ "inventory": {"replaced": true, "backup": "dataset_inventory.json.bak-20261104-103000"},
+ "alerts": ["RoboFAC-dataset 第二遍后仍有 3 个 .failed 单元"]}
+```
+
+- `datasets`：列出巡检关心的每个目录，`state` 只能是下面之一（其他值页面不显示）：
+
+  | `state` | 含义 | 页面 |
+  | :-- | :-- | :-- |
+  | `unregistered` | 有目录，没有登记文件 | 逐条列出 |
+  | `downloading` | 登记为 `downloading` / `updating` | 计数 |
+  | `queued` | 已 `ready`，等扫描额度 | 计数 |
+  | `scanning` | 扫描在跑 | 计数 |
+  | `scanned` | 扫完并已写进盘点 | 计数 |
+  | `needs_human` | 判断不了格式等，要人处理 | 逐条列出 |
+  | `missing` | 盘点或登记里有，目录不在了 | 逐条列出 |
+
+- `alerts`：要人看的事，一条一句话：第二遍后仍有 `.failed` 单元、扫描 20 分钟没有新输出、盘点校验失败、读进程超额、`/mnt/data` 掉挂载、锁超过 6 小时。
+- 页面只读 `at`、`datasets`、`alerts` 三个字段，其余字段（预检结果、脚本校验等）可以照写，页面不显示；`note`、`alerts` 里不写服务器名、密钥、内部连接信息（页面对所有登录用户可见）。字符串超过 300 字会被截断，逐条列出的最多 50 条、`alerts` 最多 20 条。

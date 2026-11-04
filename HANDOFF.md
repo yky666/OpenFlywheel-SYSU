@@ -1,7 +1,8 @@
 # Project Handoff
 
-更新时间：2026-11-03
-本会话分支：`chongzheng/dsw-isaac-env`（worktree `../RoboDojo-dsw-env`，基于 `origin/main@96466f8`）：`dsw-share1`（8×H20）装好 RoboDojo 仿真环境，环境、源码和离线 wheel 备份到 NAS `/mnt/workspace/robodojo-env/current`，新实例 `bash /mnt/workspace/robodojo-env/current/restore_env.sh` 约 2 分钟恢复；11-04 实测 H20 8 卡 × 8 进程，查到同卡同时启动会卡死，`run_batch.py` 改成同卡逐个启动加启动超时重启，`scripts/datagen/SKILL.md` 写进 DSW 用法和这些坑（「最近任务」第一节，[PR #169](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/169)）。
+更新时间：2026-11-04
+本会话分支：`chongzheng/platform-ds-patrol`（worktree `../RoboDojo-ds-patrol`，基于 `origin/main@96466f8`）：公开数据集统一下载到 `/mnt/data/datasets` 后由巡检 agent 定时扫描、写进盘点，协议 `scripts/datasets/PATROL.md`；数据平台「盘点与 OSS 扫描进度」显示巡检状态（[BanzhiFlywheelWeb PR #3](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/3) 合并 `99e7d47`；「最近任务」第一节）。
+同日另一会话分支：`chongzheng/dsw-isaac-env`（worktree `../RoboDojo-dsw-env`，基于 `origin/main@96466f8`）：`dsw-share1`（8×H20）装好 RoboDojo 仿真环境，环境、源码和离线 wheel 备份到 NAS `/mnt/workspace/robodojo-env/current`，新实例 `bash /mnt/workspace/robodojo-env/current/restore_env.sh` 约 2 分钟恢复；11-04 实测 H20 8 卡 × 8 进程，查到同卡同时启动会卡死，`run_batch.py` 改成同卡逐个启动加启动超时重启，`scripts/datagen/SKILL.md` 写进 DSW 用法和这些坑（「最近任务」第二节，[PR #169](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/169)）。
 上一会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
 上一会话分支：`chongzheng/objects-names-all`（worktree `../RoboDojo-names-all`，[PR #164](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/164) squash 合并 `e9caa3f`，随 `df917d1` 部署到 `5090-2`）：共享库全部 2860 件物体和平台上只登记、没进资产库的 228 件（RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim、Real2Sim、积木库）都写了大类 + 中英 3 级指令名称；共享库的 2653 个 `description.json` **11-03 已入资产库 v3 并同步到 `5090-2`**（提交 `20261103-181130-d38dc2`；「最近任务」第一节）。
 本次整合分支：`codex/merge-ready-branches-20261103`：倒豆历史、毛巾 PR #104 与办公室 Eps380 PR #112，见「可整合分支收尾」。
@@ -88,6 +89,16 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 公开数据集巡检与页面巡检状态（2026-11-04，`chongzheng/platform-ds-patrol`）
+
+- **起因**：用户要求公开数据集都下载到同一目录 `/mnt/data/datasets`，希望数据平台据此实时更新统计。现状：数据后端（`dsw-1` `data_service.py`）已经每分钟最多读一次 `_stats/*/summary.json`、每次请求重读盘点，但发现新目录、排扫描、写盘点都是手动的。决定不在后端做自动扫描（OSS 并发上限 8，扫描要几小时到几天），由用户另派的巡检 agent 按协议定时做。
+- **协议** `scripts/datasets/PATROL.md`（v1.1，用户已把 v1 发给巡检 agent，v1.1 只多了第 3 节报告格式）：下载方在 `_stats/_incoming/<id>.json` 登记、下完置 `ready`；巡检每 30 分钟一轮，只扫 `ready` 的目录，读进程合计 ≤ 6，扫描命令写进 `_stats/_logs/patrol_queue.sh`（`ds_report.py` 靠它判断完成），汇总 → `ds_apply.py` → `test_dataset_catalog.cjs` 校验 → 原子替换盘点；盘点里没有的新数据集按登记文件追加一组（`ds_apply.py` 按组名匹配，不会自己建组）；每轮写 `_stats/_patrol/latest.json`。
+- **页面**（`BanzhiFlywheelWeb` `99e7d47`）：`/api/datasets/status` 加 `patrol`（`datasets.py` `patrol_status`：按 7 种状态计数，`unregistered` / `needs_human` / `missing` 逐条列出，`alerts`，跳过格式不对的条目，和扫描汇总一起每分钟最多读一次）；「盘点与 OSS 扫描进度」标题旁标签：巡检正常 / N 项待处理 / 巡检停了（报告超过一小时没更新）/ 没有巡检，卡片里显示计数、提醒和待处理表。
+- **验证**：本仓 `bash scripts/check.sh origin/main`（uv 临时环境，Python 3.11、ruff 0.11.7）202 passed、4 skipped，`test_split.py` 覆盖新字段和格式不对的条目；页面函数在 node 里按正常 / 有待处理 / 停了 / 没有报告 / 没有扫描五种情况渲染核对。没在浏览器里看。
+- **部署（11-04 11:1x）**：`split.sh data 99e7d47`、`split.sh gateway 99e7d47`（两处原 `4b97377`，之间只有本次改动），`split.sh status` 服务和两条隧道 up；网关发出的 `index.html` 是新版。`5090-2` 没有 `r2s deploy`（它不回答数据集路由，下次部署顺带）。
+- **巡检 agent 现状（11-04 11:07 那一轮）**：已在 `dsw-1` 每轮写 `_stats/_patrol/latest.json` 和 `patrol.log`，但用的是自己的格式（`round_time`、`classification`），页面读到空计数；而且把 35 个协议之前就在、已有盘点组的目录和机构目录（`AgiBot`、`InternRobotics` 等）记成 `unregistered`。协议补了第 2 节第 3 步的判定和第 3 节「页面只读 `at`、`datasets`、`alerts`」，**要用户把第 3 节和这两条发给巡检 agent**，它改格式后页面才有数。下载中：`EgoVerse`、`xperience-10m`；`_incoming/` 还是空的。
+- **待办**：确认巡检 agent 按 v1.1 写报告后在网页上看一眼；可选：`ds_apply.py` 直接按登记文件建组，免得巡检 agent 手改盘点 JSON。
 
 ### dsw-share1 的 RoboDojo 仿真环境和 NAS 备份（2026-11-03 晚，`chongzheng/dsw-isaac-env`）
 
