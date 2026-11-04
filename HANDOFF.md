@@ -2106,3 +2106,5 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 - **豆子包没进资产库**：`Object/Granular/{red,mung,black}_bean/pack.npz` 和布局 seed 960（34 个 L0）/ 961（12 个 train）只在运行目录的 `repo/Assets` 覆盖层里（其余是共享库的软链接）；共享库没动。要给别人用，先走长期资产库提交（`BanzhiFlywheelWeb/ASSET_STORE.md`）。运行目录里 `env_cfg/tst_*.yml`、seed 962–969 是诊断用的，不进仓库。
 - **验证**：上述 GPU 回合；本机 `bash scripts/check.sh`（uv 临时环境，ruff 0.11.7）204 passed、4 skipped。
 - **下一步入口**：洒出偏多（rigid 2–3% vs PBD ≈ 0）：先看是落到目标杯沿弹出去（恢复系数 0.1 是估计）还是回正时甩出；豆子包入库；绿豆 / 黑豆的真实尺寸和质量。
+
+- 三端核对补记：`chongzheng/beans-real-flow` 的标定、容量判据与专家均已在主线，冲突仅为保留新加入的可选 grain 参数；补齐合并历史，无代码回退。
