@@ -30,9 +30,9 @@ def tilt_deg(pose):
     return float(np.degrees(np.arccos(np.clip(demo.from_wxyz(pose[3:]).as_matrix()[2, 2], -1, 1))))
 
 
-def accepted(result, cup, poses, start_z):
+def accepted(result, cup, poses, start_z, grain=None):
     return bool(
-        fill_ok(result["target"], result["source"], result["total"] - result["overlap"], cup, FILL, SPILL)
+        fill_ok(result["target"], result["source"], result["total"] - result["overlap"], cup, FILL, SPILL, grain)
         and all(tilt_deg(p) <= UPRIGHT_DEG for p in poses)
         and np.all(np.abs(np.asarray(poses)[:, 2] - start_z) <= REST_M)
     )
@@ -44,8 +44,13 @@ class Episode(base.Episode):
         if self.target is None:
             self.reject = "the target must be a round cup (plastic_cup 00008 / 00009)"
         else:
-            self.capacity = capacity(self.target)
+            self.capacity = capacity(self.target, self.grain)
         self.start_z = self.poses()[:, 2]
+
+    @property
+    def grain(self):
+        """The beans' grain when they are rigid (GranularObject), else None: the PBD beans."""
+        return getattr(self.fluid, "grain", None)
 
     def actions(self):
         return demo.half_cup_actions(self.env)
@@ -58,7 +63,7 @@ class Episode(base.Episode):
         self.history["particles"].append(points.astype(np.float32))
         self.history["cup_poses"].append(poses.astype(np.float32))
         self.history["counts"].append([self.final_counts[k] for k in COUNT_KEYS])
-        return accepted(self.final_counts, self.target, poses, self.start_z)
+        return accepted(self.final_counts, self.target, poses, self.start_z, self.grain)
 
     def summary(self):
         cap = getattr(self, "capacity", None)
@@ -70,6 +75,7 @@ class Episode(base.Episode):
             spill_limit=SPILL,
             upright_limit_degrees=UPRIGHT_DEG,
             start_z=self.start_z.round(4).tolist(),
+            **({"grain": self.grain} if self.grain else {}),
         )
 
 
@@ -80,10 +86,11 @@ def audit(privileged, quality):
     assert particles.shape == (quality["frames"], total, 3) and poses.shape == (quality["frames"], 2, 7)
     start = counts(privileged["initial_particles"].astype(float), base.pose_map(poses[0]), target)
     assert start["source"] == total and start["outside"] == 0, start
-    cap, start_z = capacity(target), np.asarray(quality["start_z"])
+    grain = quality.get("grain")
+    cap, start_z = capacity(target, grain), np.asarray(quality["start_z"])
     fills = []
     for points, frame in zip(particles[-HOLD:], poses[-HOLD:]):
         result = counts(points.astype(float), base.pose_map(frame), target)
-        assert accepted(result, target, frame, start_z), result
+        assert accepted(result, target, frame, start_z, grain), result
         fills.append(result["target"] / cap)
     return dict(beans=total, capacity_beans=round(cap), fill=round(float(np.mean(fills)), 3))

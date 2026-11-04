@@ -17,6 +17,7 @@ from env.scene_manager.objects.dynamic import DynamicObject
 from env.scene_manager.objects.fluid import FluidObject
 from env.scene_manager.objects.garment import GarmentObject
 from env.scene_manager.objects.geometry import GeometryObject
+from env.scene_manager.objects.granular import GranularObject
 from env.scene_manager.objects.ground import Ground
 from env.scene_manager.objects.light import Light
 from env.scene_manager.objects.primitives import PRIMITIVE_MAP
@@ -378,7 +379,7 @@ class SceneManager:
             self._garment_objects[env_id][obj_key] = obj
         elif isinstance(obj, GeometryObject):
             self._geometry_objects[env_id][obj_key] = obj
-        elif isinstance(obj, FluidObject):
+        elif isinstance(obj, FluidObject | GranularObject):
             self._fluid_objects[env_id][obj_key] = obj
 
     def _setup_background(self):
@@ -535,7 +536,7 @@ class SceneManager:
         """Create object based on its type.
 
         Args:
-            obj_type: Object type (rigid, dynamic, geometry, garment, fluid, articulation)
+            obj_type: Object type (rigid, dynamic, geometry, garment, fluid, granular, articulation)
             prim_path: Prim path for the object
             usd_path: USD file path (if applicable)
             primitive_type: Primitive type name (if applicable)
@@ -595,6 +596,11 @@ class SceneManager:
             )
         elif obj_type == "fluid":
             return FluidObject(
+                env_origin=self.sim.scene.env_origins[env_id],
+                **{k: v for k, v in base_args.items() if k != "primitive_type"},
+            )
+        elif obj_type == "granular":
+            return GranularObject(
                 env_origin=self.sim.scene.env_origins[env_id],
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},
             )

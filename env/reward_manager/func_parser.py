@@ -2028,7 +2028,13 @@ class Func_Parser:
             local = (points - pos) @ t3d.quaternions.quat2mat(quat)
             in_C = measuring_cup_shape.in_cavity(local - measuring_cup_shape.origin_shift(height), height) & ~in_B
         ok = round_cup_shape.fill_ok(
-            int(in_B.sum()), int(in_C.sum()), len(points), cup, args["fill"], args["spill_max"]
+            int(in_B.sum()),
+            int(in_C.sum()),
+            len(points),
+            cup,
+            args["fill"],
+            args["spill_max"],
+            getattr(fluid, "grain", None),
         )
         return 1.0 if ok else 0.0
 
