@@ -1,6 +1,6 @@
 # Four complete G1-D variants: simulation validation, 2026-11-03
 
-The selected simulation evidence and known failures are summarized in [evidence/20261103](evidence/20261103/final_validation.json). The immutable complete delivery contains all four models, source resources, recordings, HDF5, review media and audits. Its SHA256 and four-volume layout are in [release_manifest.json](evidence/20261103/release_manifest.json); publication is pending user instruction. The local playback is at http://127.0.0.1:8790/. No hardware, DDS, or physical camera was used.
+The selected simulation evidence and known failures are summarized in [evidence/20261103](evidence/20261103/final_validation.json). The immutable complete delivery contains all four models, source resources, recordings, HDF5, review media and audits. Its SHA256 and 25-volume layout are in [release_manifest.json](evidence/20261103/release_manifest.json); [complete delivery](https://github.com/Zheng-Chong/BanzhiFlywheel/releases/tag/g1d-four-hands-validation-20261103) is published and all 35 GitHub attachment sizes and SHA256 digests match local files. The local playback is at http://127.0.0.1:8790/. No hardware, DDS, or physical camera was used.
 
 The native recordings were produced on `2cf5b6d177a82ce54c18dc26cfe8e61d06f47788`. This integration is prepared on current main `96466f8d2e90b20493a13c7a25101661db395aef`, preserving its initial-joint/reset handling. CPU integration checks are reported separately; old recordings must not be presented as a native rerun on the newer base.
 
@@ -36,3 +36,5 @@ Run Isaac workers sequentially in fresh output directories; never import their l
 6. Run `bash scripts/check.sh` with the CPU dependency environment and lint the new scripts. No simulation worker should be run against another user's active process or shared asset checkout.
 
 Installation/TCP measurements, inertia and servo identification, real friction/gel calibration, per-serial tactile metadata and hardware transfer remain outside this simulation-only qualification. All known failures, source choices and material-binding corrections are in the local report and experiment history.
+
+Publication: 2026-11-04, GitHub account `Joker-of-Gotham`, commit email `1211095767@qq.com`. The GitHub CPU CI passed; local private-submodule access remains restricted. Publication does not change the frozen native results or their known failures.

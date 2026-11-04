@@ -1,12 +1,12 @@
 # Project Handoff
 
-## 四套灵巧手 PR 发布（2026-11-03，进行中）
+## 四套灵巧手 PR 与完整包交付（2026-11-04）
 
 - 用户要求以 `Joker-of-Gotham <1211095767@qq.com>` 交付完整包并发 PR；已完成远程手动登录，并在本轮明确指示上传 PR，现按已准备方案发布草稿 PR 和完整交付。独立目录 `/mnt/data2/Codex-four-hands-pr-20261103/repo`，分支 `Joker-of-Gotham/feat-g1d-four-dexhands`，基于新取的 `origin/main@96466f8`。此仓库旧称 RoboRSR，GitHub 已重命名为 `Zheng-Chong/BanzhiFlywheel`。
 - 原始物理录制基线 `2cf5b6d` 与密封 ZIP 均不改写。136 手轴、240 方向、126 接触组合通过；自由物体抓起/保持/释放 22/24，Wuji 2.1 双手球体保持失败，精确回置另列；不能冒充完整任务全过、真机标定或新主线上的物理重跑。
 - 代码保留当前主线 `init_joints` / reset 改动，新增四模型注册、独立手轴动作、Inspire 联动及离线协议解码、原生法向接触观测、同帧导出与独立审计。CI 下载四模型 LFS、安装临时私有资产并运行新增 CPU 测试。源模型哈希和厂家来源保留，未改几何尺度或扩大碰撞排除。
-- 完整包 4,802,377,091 bytes，SHA256 `9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483`；准备四个 Release 分卷与重组脚本，不将压缩包或原始 HDF5 放进 Git。摘要及选择见 `scripts/dexhands/evidence/20261103/`；Release / PR 还未创建。
-- 独立认证已确认 `Joker-of-Gotham` 有本仓库写权限；不使用 / 改动工作站 `yky666` 登录、全局 Git 配置、生产平台或共享资产。新分支专用手部 CPU 38 passed；可运行的主线 CPU 206 passed、5 skipped、82 subtests passed。新 Python 文件51个 lint/format通过。全套 check 在私有 BanzhiFlywheelWeb 依赖门处被阻断（该账号对此子仓库404），XPolicyLab 下载另有网络断连；没有声称全套通过。完整检查与权限限制记录在准备目录中；已获本轮提交授权；发布状态以该目录后续 receipt 为准，不自动 merge。
+- 完整包 4,802,377,091 bytes，SHA256 `9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483`；发布 25 个较小分卷及重组脚本（原始 ZIP 不变），不将压缩包或原始 HDF5 放进 Git。摘要及选择见 `scripts/dexhands/evidence/20261103/`；[完整 Release](https://github.com/Zheng-Chong/BanzhiFlywheel/releases/tag/g1d-four-hands-validation-20261103) 与 [草稿 PR #168](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/168) 已建立；35 个附件大小及 SHA256 全部核对一致。
+- 独立认证已确认 `Joker-of-Gotham` 有本仓库写权限；不使用 / 改动工作站 `yky666` 登录、全局 Git 配置、生产平台或共享资产。新分支专用手部 CPU 38 passed；同步主线后可运行的本机 CPU 207 passed、5 skipped、82 subtests passed。新 Python 文件51个 lint/format通过。全套 check 在私有 BanzhiFlywheelWeb 依赖门处被阻断（该账号对此子仓库404），XPolicyLab 下载另有网络断连；本机全套检查未通过依赖门；GitHub Actions 的 cpu job 已通过，可读取仓库 CI 配置的私有子模块。该 CI 不包含新的原生物理重跑。完整检查与权限限制记录在准备目录中；已获本轮提交授权；完整交付状态见该目录 publication_receipt.json；PR 保留草稿供人工审阅，未 merge。
 
 更新时间：2026-11-03
 本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
