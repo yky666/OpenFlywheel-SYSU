@@ -59,6 +59,7 @@ SCENES = {  # env config: (scene dir, Room category, Room position, object (x, y
     # school green-screen table: robot 0.19 m behind the edge (root y=-0.79), 0.083 m left of the table centre, lift at
     # zero (the torso keeps its fitted height over this table, see env_cfg/robot/g1d_school.yml)
     "g1d_school": ("real_scene4_school", "real_scene4", [0.0828, -0.302, 0.0], (0.0, -0.06)),
+    "g1d_pick_bucket": ("real_scene4_school", "real_scene4", [0.0835832937, -0.3648223366, 0.0], (0.0, 0.0)),
     # ShenZhen lab desk (tape-measured 1.2 x 0.6 x 0.75 m): front edge at y=-0.60 like the office, stand not measured
     "g1d_shenzhen_lab": ("real_scene5_shenzhen_lab", "real_scene5", [0.0, -0.30, 0.0], (0.0, 0.0)),
 }
@@ -842,14 +843,22 @@ def block_atomic_layout(task):
     return make
 
 
+def pick_bucket_layout(assets, room, room_pos, params, rng, index):
+    from scripts.g1d.pick_bucket_alignment import layout
+
+    return layout(assets, table_entry, room_entry)
+
+
 # the layout generators above, per env config; build_pattern_layouts writes PATTERN_LAYOUTS of each per seed
 PATTERN_TASKS = {
+    "g1d_school": {"pick_bucket": pick_bucket_layout},
+    "g1d_pick_bucket": {"pick_bucket": pick_bucket_layout},
     "g1d": {
         "g1d_build_block_pattern": block_pattern_layout,
         "g1d_sort_blocks_by_color": block_sort_layout("color"),
         "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
         **{task: block_atomic_layout(task) for task in block_atomic.TASKS},
-    }
+    },
 }
 
 
@@ -867,9 +876,10 @@ def write_pattern_layouts(assets, config, task, folder, seed, count):
 
 def build_pattern_layouts(assets, config, room, room_pos, dst):
     for task in PATTERN_TASKS.get(config, {}):
-        for seed in PATTERN_SEEDS:
-            write_pattern_layouts(assets, config, task, dst / str(seed), seed, PATTERN_LAYOUTS)
-        print(f"wrote {len(PATTERN_SEEDS) * PATTERN_LAYOUTS} {task} layouts to {dst}")
+        seeds, count = ([0], 1) if task == "pick_bucket" else (PATTERN_SEEDS, PATTERN_LAYOUTS)
+        for seed in seeds:
+            write_pattern_layouts(assets, config, task, dst / str(seed), seed, count)
+        print(f"wrote {len(seeds) * count} {task} layouts to {dst}")
 
 
 def _layout_sort_key(path):

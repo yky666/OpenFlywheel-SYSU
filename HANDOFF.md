@@ -2004,3 +2004,30 @@ Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor C
 - **`run_batch.py`**（11-04）：同卡一次只有一个 worker 在启动（`assign` 的 `starting`），`--start-timeout`（默认 300 s）内日志没有 `env0 step:` 就杀整个进程组、重排这一块，最多 3 次，`status.json` 记 `startup_hangs`。5090 上也生效，只是启动慢一点。`SKILL.md` 加了 DSW 机器和 H20 吞吐、H20 用 `--per-gpu 8`、这个卡死、ssh 里 `pkill -f` 杀掉自己、阿里云镜像。验证：本机 `bash scripts/check.sh`（uv 临时环境）203 passed；dsw-share2 上用假 worker（每块第一次故意卡住）测超时：4 块各杀一次后重跑，8/8；真仿真 2 卡 × 8 进程、2 个分片 × 8 个布局、`--chunk 1`：16/16 合格、退出码全 0、0 次卡死、约 19 分钟。测试目录、分片和测试写进 seed 900 的 `split.json` 都已删掉，dsw-share2 的 `run_batch.py` 还原成 `96466f8` 版。注意：`run_batch` 在候选 seed 目录没有 `split.json` 时会写一个（标成 train），在共享布局上试跑要记得删。
 - **没做 / 风险**：没跑策略服务器的评测（`robodojo.sh eval` 要某个模型的策略环境，不在这套环境里）；日志里有 `g1d_dex1_physics.usd` 中 `d435_link` 等 visuals 的 Unresolved reference 警告，没查是不是 `5090-2` 上也有；资产库出新版本后，要重跑 `restore_assets.py`（只复制变了的文件）或 `asset_client.py sync`；Isaac Sim 第一次启动在新机器上要编译着色器，会慢一些。
 
+
+
+## 2026-11-04 PR 整合来源交接
+
+以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
+
+## pick_bucket recorded-scene correction (2026-11-03)
+
+- User rejected the old preview because initial basket/mango poses did not match collection. Previous probe15 evidence is obsolete for real-scene alignment and load-bearing diagnosis.
+- Added `g1d_pick_bucket` and archived torso-frame source/camera/joints/SHA in `real2sim/tasks/pick_bucket/recorded_alignment.json`; do not confuse raw lift sensor zero with native lift joint zero.
+- Basket is right and nearer than mango; root conversion includes the URDF torso/chassis +53.371 mm forward offset. Added the closed tabletop cable hatch.
+- Normal native run `pick_bucket_recorded_alignment_gate` fails basket startup stability before any task actions. Full acceptance remains failed. All production stability checks enabled. Temporary diagnostic core hooks removed.
+- Native circular basket 00014 and original elliptical task proxy differ in geometry; identity confirmation pending. Preserve measured native dimensions/mass and avoid silently resizing them. Native projected silhouette is still inconsistent with source frame 0. Camera remains a conditional fit.
+- Review comparison/report are published under task preview; old evidence preserved separately. PR #144 stays draft. No shared asset writes or batch collection.
+
+## 2026-11-03: pick_bucket native simulation review (Codex)
+
+- Branch `codex/pick-bucket-20261103`, isolated worktree `/data/robodojo-runs/pick-bucket-implementation-20261103`, base `7b1383e`. User confirmed five stages: pick mango, place/release in basket, grasp handle, loaded lift, return to tabletop and release. Locked registration is preserved unchanged.
+- Added TaskEnv/RewardManager integration, negative-tested ordered progression, bilingual instructions (5 each), joint-only expert with real-command limiter, single seed-0 L0 layout generation. Containment uses actual visible food mesh vertices; empty fully closed gripper cannot establish handle-grasp candidate.
+- Actual native probe15: eval_time=1, success=0/1, three 640x480/30 FPS videos, 1713 frames (57.1 s) each, all fully decoded. Mango retained inside basket; loaded handle lift failed, maximum basket-bottom height 0.042 mm. Last progression stage 3 is a contact candidate, not proof of loaded grasp. This remains a research candidate; do not mark task physics passed or batch collect. Earlier failed probes and logs remain in the run directory.
+- CPU: `bash scripts/check.sh HEAD` passed: 205 tests, 4 skips, 82 subtests. First failure was missing LFS payloads in this worktree; restored the 75 frozen Aurora meshes from the existing local LFS cache and verified their hashes before rerunning. No shared asset changes.
+- Preview/report published via `r2s publish` to `real2sim/tasks/pick_bucket/preview`; native QC source `/data/r2s-platform/state/eval_result/RoboDojo/pick_bucket/scripted_demo/g1d_school/0_scripted/pick_bucket_native_review_20261103` (published through current r2s; current platform scans state/eval_result, not the older workspace directory). Code is not deployed: platform task runnable status still follows merged release.
+- Next: inspect `real2sim/tasks/pick_bucket/preview/pick_bucket_right_wrist.mp4` and `output/pick_bucket_probe15_trace.json` (actual pad positions/opening). Resolve handle contact + IK reach before claiming the loaded lift and final return. Entry point `scripts/g1d/pick_bucket_demo.py`.
+
+Integration: merged latest main `ff43388` into this branch; only HANDOFF conflicted. Retained main's platform/backup updates and this task's evidence. Native task/expert/reward source hashes are unchanged by that merge. Draft PR: https://github.com/Zheng-Chong/BanzhiFlywheel/pull/144
+
+
