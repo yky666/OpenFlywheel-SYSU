@@ -2046,3 +2046,7 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 - 代码保留当前主线 `init_joints` / reset 改动，新增四模型注册、独立手轴动作、Inspire 联动及离线协议解码、原生法向接触观测、同帧导出与独立审计。CI 下载四模型 LFS、安装临时私有资产并运行新增 CPU 测试。源模型哈希和厂家来源保留，未改几何尺度或扩大碰撞排除。
 - 完整包 4,802,377,091 bytes，SHA256 `9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483`；发布 25 个较小分卷及重组脚本（原始 ZIP 不变），不将压缩包或原始 HDF5 放进 Git。摘要及选择见 `scripts/dexhands/evidence/20261103/`；[完整 Release](https://github.com/Zheng-Chong/BanzhiFlywheel/releases/tag/g1d-four-hands-validation-20261103) 与 [草稿 PR #168](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/168) 已建立；35 个附件大小及 SHA256 全部核对一致。
 - 独立认证已确认 `Joker-of-Gotham` 有本仓库写权限；不使用 / 改动工作站 `yky666` 登录、全局 Git 配置、生产平台或共享资产。新分支专用手部 CPU 38 passed；同步主线后可运行的本机 CPU 207 passed、5 skipped、82 subtests passed。新 Python 文件51个 lint/format通过。全套 check 在私有 BanzhiFlywheelWeb 依赖门处被阻断（该账号对此子仓库404），XPolicyLab 下载另有网络断连；本机全套检查未通过依赖门；GitHub Actions 的 cpu job 已通过，可读取仓库 CI 配置的私有子模块。该 CI 不包含新的原生物理重跑。完整检查与权限限制记录在准备目录中；已获本轮提交授权；完整交付状态见该目录 publication_receipt.json；PR 保留草稿供人工审阅，未 merge。
+
+### 三端分支历史对齐（2026-11-04）
+
+- `origin/chongzheng/objects-names-all` (`51adfe42e036ca7e4e9016e91fe3458c3df66622`)：物体命名代码和登记与主线完全一致；保留主线最新交接。
