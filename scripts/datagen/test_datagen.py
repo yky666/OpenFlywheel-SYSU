@@ -132,12 +132,18 @@ class RecorderTests(unittest.TestCase):
             for i, (xy, accepted) in enumerate(zip(layouts, (True, True, False))):
                 quality = dict(base, accepted=accepted, planned_poses={"cup": [[*xy, 0.7], [1, 0, 0, 0]]})
                 (raw / f"episode_{i:06d}.json").write_text(json.dumps(quality))
-            self.assertEqual([p.name for p, _ in export.select(raw.parent, 1)], ["episode_000000.hdf5"])
+            self.assertEqual([p.name for p, _ in export.select([raw.parent], 1)], ["episode_000000.hdf5"])
             with self.assertRaisesRegex(ValueError, "Only 1 accepted"):
-                export.select(raw.parent, 2)
+                export.select([raw.parent], 2)
+            other = Path(directory) / "b" / "seed200"
+            other.mkdir(parents=True)
+            quality = dict(base, env_cfg="a", planned_poses={"cup": [[0.2, -0.3, 0.7], [1, 0, 0, 0]]})
+            (other / "episode_000000.json").write_text(json.dumps(quality))
+            chosen = export.select([raw.parent, other.parent], 2)  # second run's scene first: converter order
+            self.assertEqual([(p.parent.name, q["env_cfg"]) for p, q in chosen], [("seed200", "a"), ("seed100", "c")])
             (raw / "episode_000000.json").write_text(json.dumps(dict(base, stable_frames=12, planned_poses={})))
             with self.assertRaisesRegex(ValueError, "Inconsistent"):
-                export.select(raw.parent, 1)
+                export.select([raw.parent], 1)
 
     def test_shards_are_marked_as_training_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
