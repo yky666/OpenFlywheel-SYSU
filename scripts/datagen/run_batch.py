@@ -2,9 +2,11 @@
 
 Shards a seed folder of candidate layouts into new seed folders marked as training layouts (split.json; the eval
 client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on chunks of --chunk layouts
-(10) with --per-gpu processes per GPU (4; the GPU is idle most of a step, and 8 runs a 32 GB card out of memory), and
-stops once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued
-again.
+(10) with --per-gpu processes per GPU (4 for a 32 GB 5090, which 8 run out of memory; 8 for a 96 GB H20), and stops
+once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued again.
+Workers on one GPU start one at a time: each next one starts only after the previous one has taken its first sim step.
+Started together on an H20, about half of them hang at the first camera capture; a worker that has not stepped within
+--start-timeout is killed and its chunk queued again, up to 3 times.
 
 Usage (Isaac env python, repo root):
     python scripts/datagen/run_batch.py --task g1d_pour_beans_measuring_cups --env-cfg g1d_beans_collect \
@@ -20,6 +22,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -31,6 +34,8 @@ from scripts.datagen.collect import SECTIONS, code_revision, layout_dir, layout_
 
 SOURCES = ("scripts/datagen", "scripts/g1d", "scripts/objects", "src/eval_client", "env", "task/RoboDojo", "utils")
 THREADS = {k: "4" for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")}  # 8 Kit processes per box
+STEPPED = b"env0 step: "  # src/eval_client/eval_env.py, once the scene and cameras are up
+START_TRIES = 3
 
 
 def span(text):
@@ -95,9 +100,21 @@ def make_shards(args):
     return files[: len(shards) * per]
 
 
-def assign(slots, active, queue):
-    """[(slot, job)] for free (gpu, k) slots in order, popping jobs off the queue until it runs out."""
-    return [(slot, queue.pop(0)) for slot in slots if slot not in active and queue]
+def assign(slots, active, queue, starting=()):
+    """[(slot, job)] for free (gpu, k) slots in order, popping jobs off the queue until it runs out; at most one per
+    GPU, and none on a GPU in starting."""
+    busy, out = set(starting), []
+    for slot in slots:
+        if slot not in active and slot[0] not in busy and queue:
+            busy.add(slot[0])
+            out.append((slot, queue.pop(0)))
+    return out
+
+
+def stepped(path, offset):
+    with path.open("rb") as f:
+        f.seek(offset)
+        return STEPPED in f.read()
 
 
 def chunks(args, seed, ids):
@@ -124,7 +141,10 @@ def main():
     parser.add_argument("--per-shard", type=int, default=50)
     parser.add_argument("--gpus", default="0", help="e.g. 0-7")
     parser.add_argument(
-        "--per-gpu", type=int, default=4, help="worker processes per GPU (8 runs a 32 GB 5090 out of memory)"
+        "--per-gpu", type=int, default=4, help="worker processes per GPU (4 on a 32 GB 5090, 8 on a 96 GB H20)"
+    )
+    parser.add_argument(
+        "--start-timeout", type=int, default=300, help="seconds for a worker to take its first sim step"
     )
     parser.add_argument("--chunk", type=int, default=10, help="layouts per worker process")
     parser.add_argument("--target", type=int, help="accepted episodes to collect")
@@ -163,7 +183,7 @@ def main():
         stop.unlink()
     queue = [job for s in span(args.shards) for job in chunks(args, s, remaining(args, s))]
     slots = [(gpu, k) for k in range(args.per_gpu) for gpu in span(args.gpus)]  # fill every GPU once, then again
-    active, exits, status = {}, {}, {}
+    active, starting, hangs, exits, status = {}, {}, {}, {}, {}
     env = dict(os.environ, PYTHONPATH=".:XPolicyLab", OMNI_KIT_ACCEPT_EULA="YES", **THREADS)
     env["ROBODOJO_REVISION"] = json.dumps(config["revision"])
     while queue or active:
@@ -171,9 +191,11 @@ def main():
         if accepted >= args.target:
             stop.touch()
             queue.clear()
-        for slot, (seed, ids) in assign(slots, active, queue):
+        for slot, (seed, ids) in assign(slots, active, queue, {gpu for gpu, _ in starting}):
             gpu, name = slot[0], f"{seed}_{ids[0]}"
-            log = (args.output / f"worker_{name}.log").open("a")
+            log_path = args.output / f"worker_{name}.log"
+            log = log_path.open("a")
+            offset = log_path.stat().st_size
             cmd = [args.python, "-u", "scripts/datagen/collect.py", "--task", args.task, "--env-cfg", args.env_cfg]
             cmd += ["--seed", str(seed), "--output", str(raw / f"seed{seed}"), "--stop-file", str(stop)]
             cmd += ["--layout-ids", ",".join(map(str, ids)), "--device", "cuda:0", "--device_id", "0"]
@@ -185,21 +207,40 @@ def main():
                 cmd, cwd=ROOT, env=run_env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
             )
             active[slot] = (seed, ids, proc, log)
+            starting[slot] = (time.time(), log_path, offset)
             print(f"[run_batch] seed {seed} layouts {ids[0]}-{ids[-1]} on GPU {gpu}, pid {proc.pid}", flush=True)
+        hung = set()
+        for slot, (t0, log_path, offset) in list(starting.items()):
+            seed, ids, proc, _ = active[slot]
+            if proc.poll() is not None or stepped(log_path, offset):
+                del starting[slot]
+            elif time.time() - t0 > args.start_timeout:
+                # Kit ignores SIGTERM while it hangs.
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                del starting[slot]
+                hung.add(slot)
+                name = f"{seed}_{ids[0]}"
+                hangs[name] = hangs.get(name, 0) + 1
+                print(f"[run_batch] seed {seed} layouts {ids[0]}-{ids[-1]} hung at startup, killed", flush=True)
         for slot, (seed, ids, proc, log) in list(active.items()):
             if proc.poll() is not None:
                 log.close()
-                exits.setdefault(f"{seed}_{ids[0]}", []).append(proc.returncode)
+                name = f"{seed}_{ids[0]}"
+                exits.setdefault(name, []).append(proc.returncode)
                 del active[slot]
                 left = [i for i in remaining(args, seed) if i in ids]
-                if proc.returncode == 0 and not stop.exists() and left:
-                    queue.append((seed, left))  # stopped at eval_nums layouts: run the rest
+                retry = proc.returncode == 0 or (slot in hung and hangs[name] < START_TRIES)
+                if retry and not stop.exists() and left:
+                    queue.append((seed, left))  # stopped at eval_nums layouts or hung: run the rest
         status = dict(
             accepted=accepted,
             attempted=len(list(raw.glob("seed*/episode_*.json"))),
             target=args.target,
             active={f"{s}_{ids[0]}": p.pid for s, ids, p, _ in active.values()},
             queued=[f"{s}_{ids[0]}" for s, ids in queue],
+            starting=[f"{s}_{ids[0]}" for s, ids, _, _ in (active[slot] for slot in starting)],
+            startup_hangs=hangs,
             exit_codes=exits,
             state="collecting" if accepted < args.target else "finishing",
             updated_unix=time.time(),

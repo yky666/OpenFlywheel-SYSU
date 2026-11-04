@@ -162,8 +162,18 @@ class RecorderTests(unittest.TestCase):
         slots = [(gpu, k) for k in range(3) for gpu in (0, 2)]
         queue = [100, 101, 102, 103]
         got = run_batch.assign(slots, {(0, 0): None}, queue)
-        self.assertEqual(got, [((2, 0), 100), ((0, 1), 101), ((2, 1), 102), ((0, 2), 103)])
-        self.assertEqual((queue, run_batch.assign(slots, {}, queue)), ([], []))
+        self.assertEqual(got, [((2, 0), 100), ((0, 1), 101)])
+        active = {(0, 0): None, (2, 0): None, (0, 1): None}
+        self.assertEqual(run_batch.assign(slots, active, queue, {0}), [((2, 1), 102)])
+        self.assertEqual(run_batch.assign(slots, {}, [104, 105], {0, 2}), [])
+
+    def test_a_worker_counts_as_started_after_its_first_step_in_this_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "worker.log"
+            log.write_bytes(b"env0 step: \x1b[92m1 / 1200\x1b[0m\r")
+            offset = log.stat().st_size
+            self.assertTrue(run_batch.stepped(log, 0))
+            self.assertFalse(run_batch.stepped(log, offset))
 
     def test_a_shard_splits_into_chunks_of_layouts(self):
         args = SimpleNamespace(chunk=4)
