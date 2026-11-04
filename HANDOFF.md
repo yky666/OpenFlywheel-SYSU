@@ -93,6 +93,12 @@
 
 ### 倒豆子 Plus：任务、杯子池、专家、五维泛化布局（2026-11-03 晚 – 11-04，`chongzheng/task-pour-beans-plus`，进行中）
 
+- **11-04 夜 – 11-05 现状（可行性过滤、杯子划分、开采）**：
+  - 可行性过滤 335 个回合（`batch/feas_train_office` 在 `5090-2`，`feas_train_shenzhen`、`feas_probe` 在 `5090-4`；专家 `03d875d`）：任务成功 226，严格合格 98（29%）。`5090-4` 上 85 个布局复位就被判不稳、`run_batch` 无限重排了两个多小时：那台机器没有 `/data/robodojo-assets/sources`，SimReady / GenieSim 杯子是断链空壳。已从 `5090-2` 拷了要用的 41 个源目录（约 600 MB），补跑后全部完成。**多机部署前先 `find Assets -xtype l` 查断链。**
+  - `run_batch.py`：分片退出 0 但一条都没记下（评测端跳过复位不稳的布局）时，跳过它的第一个布局，记进 `status.json` 的 `skipped`，`--resume` 保留。
+  - 只差几粒的回合（57 个，杯外 287 颗）逐颗追踪：74% 是从 A 的杯壁 / 杯底穿出去的（2.5 mm 薄壁，一帧穿过），16% 是进了 B 又从 B 的杯壁 / 杯底穿出，只有 9% 真从 A 的杯口洒出。所以不是专家瞄偏：把杯口伸进 B 1.8 cm、降到 2.5 cm 的 A/B（41 个布局）合格 13 → 11、碰杯 3 → 5，已撤回；倒到最大角卡住时沿倾倒方向抖 ±8 mm（最多 3 次，`PLUS_SHAKE*`）把源杯残留从每回合 1.6 颗降到 0.7 颗，保留。
+  - 用户选**剔除漏豆的杯子**而不是改物理（豆子接触偏移 1 mm、没开 CCD；之后要提高合格率可再试 CCD / 接触偏移 / 杯子 SDF 碰撞）。`real2sim/tasks/g1d_pour_beans_plus/feasibility.json`：每次出场平均穿壁 ≥ 2 颗的 28 件、从没成功过的 4 件（重叠 2 件）、可行性批次里没出场过的 28 件（探针没有夹得住的缩放）都剔除，孪生杯 `plastic_cup/00000`（1.35 颗 / 次）保留；可用 67 件，`cup_pool.py split --feasible` → 训练 54、评测 13（整族 `wave_curve_cup`、`simready_glass`）。布局里 `Rigid` 段 `type: cluttered` 的杯子 id 在 `Clutter/` 下（`metal_cup/00000` 是 Clutter 那件，Rigid 那件是无底杯）。剔除后孪生杯同族在原尺寸下只剩孪生杯夹得住，布局物体 L1 改成「孪生杯 + 另一件原尺寸训练杯」。本机 `check.sh` 219 passed。
+  - 下一步（用户 /goal，11-05）：用训练杯生成训练布局、多机采 1000 条合格回合（输出汇总到 `5090-2`）、导出 / 审计 / 登记，然后在 dsw 上开 DLC 32 卡训练 OpenWAM（G1-D 之前在 `dsw-4` 训过，`g1d_sim_pourbeans_from_post20k`）。
 - **11-04 现状**：豆子改成刚体（`granular`，每颗一个凸包，`pack_fill` 装杯，`g1d_beans_rigid_collect` 等 3 个 env 配置，物理 1/600 s、控制 30 Hz、Fabric），专家改成按杯和特权信息动态调节（下面「专家 11-04」）。`5090-2:/data/robodojo-runs/beans-plus-20261103/` 里 `repo_g` 是当前代码，`run_g.sh NAME GPU SEED IDS` 起单回合，`out/{e,f,g}*` 是最后三轮的回合；旧探针、A/B 两组和中间版本 11-04 已删。
 - **专家 11-04**（`scripted_demo.py`，`profiles` 模式；A/B/C… 是 11-04 的单回合对照轮次，见常量注释）：
   - 倾角从杯腔算（`plus_tilt`：90° − 1.5 cm 弦上的最小外张角 + atan 0.3 + 8°，限 100–135°）；指根下倾 25°（高杯 20°），30° 时满杯在手里滑、掉杯；滚转到所需值 + 30°、最多 170°（负载下实际倾角比公式少 10–25°，留 10° 时 980-4 停在 94° 倒不完）。

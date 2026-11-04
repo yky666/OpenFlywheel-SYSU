@@ -4,7 +4,7 @@ Shards a seed folder of candidate layouts into new seed folders marked as traini
 client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on chunks of --chunk layouts
 (10) with --per-gpu processes per GPU (4; the GPU is idle most of a step, and 8 runs a 32 GB card out of memory), and
 stops once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued
-again.
+again; one that records nothing skips its first layout (status.json "skipped", kept on --resume).
 
 Usage (Isaac env python, repo root):
     python scripts/datagen/run_batch.py --task g1d_pour_beans_measuring_cups --env-cfg g1d_beans_collect \
@@ -161,7 +161,10 @@ def main():
     raw, stop = args.output / "raw", args.output / "STOP"
     if stop.exists() and accepted_count(raw) < args.target:
         stop.unlink()
-    queue = [job for s in span(args.shards) for job in chunks(args, s, remaining(args, s))]
+    status_path = args.output / "status.json"
+    skipped = json.loads(status_path.read_text()).get("skipped", []) if args.resume and status_path.exists() else []
+    todo = {s: [i for i in remaining(args, s) if f"{s}_{i}" not in skipped] for s in span(args.shards)}
+    queue = [job for s, ids in todo.items() for job in chunks(args, s, ids)]
     slots = [(gpu, k) for k in range(args.per_gpu) for gpu in span(args.gpus)]  # fill every GPU once, then again
     active, exits, status = {}, {}, {}
     env = dict(os.environ, PYTHONPATH=".:XPolicyLab", OMNI_KIT_ACCEPT_EULA="YES", **THREADS)
@@ -191,9 +194,12 @@ def main():
                 log.close()
                 exits.setdefault(f"{seed}_{ids[0]}", []).append(proc.returncode)
                 del active[slot]
-                left = [i for i in remaining(args, seed) if i in ids]
+                left = [i for i in remaining(args, seed) if i in ids and f"{seed}_{i}" not in skipped]
                 if proc.returncode == 0 and not stop.exists() and left:
-                    queue.append((seed, left))  # stopped at eval_nums layouts: run the rest
+                    if len(left) == len(ids):  # nothing recorded: the eval client skips a layout unstable at reset
+                        skipped.append(f"{seed}_{left.pop(0)}")
+                    if left:
+                        queue.append((seed, left))  # stopped at eval_nums layouts: run the rest
         status = dict(
             accepted=accepted,
             attempted=len(list(raw.glob("seed*/episode_*.json"))),
@@ -201,10 +207,11 @@ def main():
             active={f"{s}_{ids[0]}": p.pid for s, ids, p, _ in active.values()},
             queued=[f"{s}_{ids[0]}" for s, ids in queue],
             exit_codes=exits,
+            skipped=skipped,
             state="collecting" if accepted < args.target else "finishing",
             updated_unix=time.time(),
         )
-        write_json(args.output / "status.json", status)
+        write_json(status_path, status)
         if queue or active:
             time.sleep(5)
     accepted = accepted_count(raw)

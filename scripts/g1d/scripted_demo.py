@@ -165,6 +165,10 @@ PLUS_SPILL_DROP, PLUS_SPILL_BACK, PLUS_SPILL_CALM, PLUS_SPILL_FROM = 0.01, np.de
 # slides out at once (C probe: 15% at 54 deg, over the far rim)
 PLUS_LIP_NEAR = 0.01
 PLUS_SPILL_LOWER, PLUS_CLEAR_MIN, PLUS_AIM_GAIN, PLUS_AIM_STEP, PLUS_AIM = 0.003, 0.015, 0.3, 0.005, (-0.02, 0.015)
+# At most tilt the arm runs out of roll (cups stop at 105-108 deg) with 1-3% wedged in the corners: a stall first
+# jolts the cup PLUS_SHAKE along the pour and back, PLUS_SHAKE_ACTS actions, up to PLUS_SHAKES times (office
+# feasibility 2026-11-04: beans left in the source 1.6 -> 0.7 an episode)
+PLUS_SHAKES, PLUS_SHAKE, PLUS_SHAKE_ACTS = 3, 0.008, 12
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
 # g1d_pour_beans_plus: the poured cup first rises clear of the target's mouth (E probe 2026-11-04: turned 15 deg in the
@@ -670,14 +674,14 @@ def cup_to_cup_actions(
     hold = (t_air, t_hand, 0)
     fix = np.zeros(3)  # the cup keeps slipping a little: steer the actual lip over the actual target mouth
 
-    def steer(theta):
+    def steer(theta, jolt=0.0):
         nonlocal fix
         t_pos, t_rot = cup("target_cup")
         mouth = t_pos + t_rot.apply(axes["target_cup"] + [0.0, 0.0, t_height / 2])  # on the cup axis, not the bbox
         hand, hand_rot, lip_target = pour(theta, mouth[:2], mouth[2])
         s_pos, s_rot = cup("source_cup")
         fix = np.clip(fix + LIP_GAIN * (lip_target - s_pos - s_rot.apply(lip_c)), -LIP_SLACK, LIP_SLACK)
-        return act((hand + fix, hand_rot, 0), hold)
+        return act((hand + fix + jolt * np.r_[pour_dir[:2], 0.0], hand_rot, 0), hold)
 
     s_air = (s_path[-1][0], s_hand, 0)
     for _ in range(C2C_SETTLE):
@@ -715,7 +719,7 @@ def cup_to_cup_actions(
         out = ~inside("source_cup") & ~inside("target_cup") & (pts[:, 2] < mouth[2] - PLUS_SPILL_DROP)
         return out & (np.hypot(off[:, 0], off[:, 1]) > t_r), off @ pour_dir[:2]
 
-    theta, prev, best, stall = 0.0, 0.0, 0.0, 0
+    theta, prev, best, stall, shakes = 0.0, 0.0, 0.0, 0, 0
     leaked = 1 - inside("source_cup").mean()
     while theta < C2C_DRY:
         theta = min(theta + dry_rate, C2C_DRY)
@@ -755,7 +759,11 @@ def cup_to_cup_actions(
         prev = now
         best, stall = (now, 0) if now > best or theta < most else (best, stall + 1)
         if profiles and stall > PLUS_STALL:
-            break
+            if shakes == PLUS_SHAKES:
+                break
+            shakes, stall = shakes + 1, 0
+            for k in range(PLUS_SHAKE_ACTS):
+                yield steer(theta, PLUS_SHAKE if k % 4 < 2 else -PLUS_SHAKE)
         yield steer(theta)
     while theta > 0:
         theta = max(theta - RETURN_RATE, 0.0)

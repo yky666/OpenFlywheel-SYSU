@@ -9,7 +9,8 @@ dimensions of the README (§三 分级泛化评测集), each at a level L0 (twin
               lights moved, floor / wall / tabletop from the scene profile's material pool, 2-4 training distractors;
               L3 the held-out scene (HELD_SCENE) with materials from outside its profile, 6-10 distractors with
               held-out ones
-    object    L0 the twin pair (two plastic_cup 00000); L1 training cups of the twin's family; L2 any training cups,
+    object    L0 the twin pair (two plastic_cup 00000); L1 the twin and one other training cup unscaled (after the
+              feasibility exclusions the twin's family has no second holdable cup); L2 any training cups,
               scaled ±15%; L3 evaluation cups only (cups.json split), half of them scaled past the training range;
               the bean count a share of the smaller cup's capacity, wider with the level; red beans at L0, red,
               mung or black beans above
@@ -187,9 +188,11 @@ def draw_cups(rng, cups, level, split):
     if level == 0:
         return TWIN, TWIN, 1.0, 1.0
     if level == 1:
-        pool = [c for c in cups.train if cups.all[c]["family"] == cups.all[TWIN]["family"]]
-    else:
-        pool = cups.eval if level == 3 else cups.train
+        other = rng.choice(
+            [c for c in cups.train if c != TWIN and cups.fits(c, 1.0, False) and cups.fits(c, 1.0, True)]
+        )
+        return (TWIN, other, 1.0, 1.0) if rng.random() < 0.5 else (other, TWIN, 1.0, 1.0)
+    pool = cups.eval if level == 3 else cups.train
     for _ in range(500):
         a, b = rng.sample(pool, 2)
         sa, sb = scale_of(rng, level), scale_of(rng, level)
