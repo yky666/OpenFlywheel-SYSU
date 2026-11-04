@@ -238,6 +238,8 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         assert status == 200 and doc["_by"] == "安" and doc["_creator"] == "ann"  # stamped from the signed identity
         ds_status = ann("GET", "/api/datasets/status")[1]
         assert ds_status["inventory"]["date"] == "2026-11-01" and ds_status["inventory"]["updated"] > 0
+        assert ds_status["scan"] is None and ds_status["patrol"] is None  # local paths: dataset admins only
+        ds_status = bob("GET", "/api/datasets/status")[1]
         assert [r["name"] for r in ds_status["scan"]["datasets"]] == ["lingbot"]  # _patrol has no summary.json
         assert ds_status["scan"]["datasets"][0]["units_planned"] == 3
         patrol = ds_status["patrol"]
