@@ -1,6 +1,6 @@
 """Count episodes, frames and hours of local datasets, inside archives too, without unpacking them to disk.
 
-    ds_scan.py archive NAME FILE...   one unit per archive; split parts (*.tar.gz.NN, *.tar.part-NNNN, *.tar-aa) joined
+    ds_scan.py archive NAME FILE...   one unit per archive; split parts (*.tar.gz.NN, *.tar.gz.part-aa, ...) joined
     ds_scan.py dir NAME MODE ROOT     MODE: hdf5 | mcap | bag | mp4 | parquet; files found under ROOT
 Sum the units with ds_report.py.
 
@@ -37,7 +37,7 @@ EPISODE_GROUP = re.compile(r"^(data/demo_\d+|traj_\d+)/actions:")
 KEEP_META = re.compile(
     r"(^|/)(meta/[^/]+\.(json|jsonl)|info\.json|dataset_info\.json|episodes\.jsonl|tasks\.jsonl|stats\.json)$"
 )
-SPLIT = re.compile(r"^(.*?)(\.tar\.gz\.\d+|\.tar\.part-\d+|\.tar-[a-z]{2}|\.tgz\.\d+|\.zip\.\d+)$")
+SPLIT = re.compile(r"^(.*?)(\.tar\.gz\.(\d+|part-[a-z]{2})|\.tar\.part-\d+|\.tar-[a-z]{2}|\.tgz\.\d+|\.zip\.\d+)$")
 
 
 def unit_name(path):

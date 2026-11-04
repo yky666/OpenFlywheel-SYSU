@@ -1,4 +1,4 @@
-# 公开数据集巡检协议 v1.2（/mnt/data/datasets → 数据平台）
+# 公开数据集巡检协议 v1.3（/mnt/data/datasets → 数据平台）
 
 巡检 agent 定时把 `/mnt/data/datasets` 里新下载的公开数据集扫成统计并写进平台盘点。平台数据后端（`dsw-1` 的
 `BanzhiFlywheelWeb/data_service.py`）每分钟最多读一次 `_stats/*/summary.json` 和 `_stats/_patrol/latest.json`，
@@ -29,7 +29,9 @@
   - `status`：`downloading|ready|updating`；追加下载时先改回 `updating`，下完再 `ready`。
 - 协议之前就在的目录补登记（2026-11-04 起，`by` 是 `backfill-…`）：`"existing": true`，`name` 是盘点组名，可选 `version`
   （盘点里的版本名，目录只对应组里的一个版本时）；`url`、`source`、`layout` 可省（盘点里有）。`existing` 的目录已经计入盘点，
-  记 `scanned`，不自动重扫；要重扫由人在登记文件里加 `"rescan": true`。
+  记 `scanned`，不自动重扫；要重扫由人在登记文件里加 `"rescan": true`（见第 2 节第 4 步）。
+- 可选 `scan`：`ds_scan.py` 在扫描名之后的参数，原样使用，如 `["archive", "<path>/benchmark1_0_compressed/*/*.tar.gz.part-*"]`
+  或 `["dir", "hdf5", "<path>/generated"]`；目录里只有一部分算这个数据集、或格式猜不准时由人写。
 - `"status": "ignored"`：不是数据集（团队的转换产物、特征缓存、坏副本等），`note` 写原因；巡检不列出、不扫。
 - 机构目录（下面是多个数据集）不登记，只登记它下面的数据集目录。
 
@@ -44,7 +46,9 @@
    - 没有登记文件的目录是 `unregistered`。
 4. **排队扫描**（每轮最多新起 1 个扫描，额度不够留到下一轮）：
    - 扫描名 `<name>`：登记文件的 `name`，有 `version` 时用 `<name>@<version>`。
-   - 按 `layout` 或特征文件选 `ds_scan.py dir <name> <hdf5|mcap|bag|mp4|parquet> <path>`（LeRobot 用 `parquet`），
+   - 顺序：停掉的扫描（见下）→ 新的 `ready` 登记 → `existing` 且 `"rescan": true`、`_stats/<扫描名>/summary.json` 不存在的
+     （按登记里的 `priority` 从小到大，缺省 100）。重扫完成后 `summary.json` 在，就不再排；`rescan` 字段不用改回。
+   - 登记里有 `scan` 就用 `ds_scan.py <scan[0]> <扫描名> <scan[1:]...>`；否则按 `layout` 或特征文件选 `ds_scan.py dir <name> <hdf5|mcap|bag|mp4|parquet> <path>`（LeRobot 用 `parquet`），
      压缩包或分片用 `ds_scan.py archive <name> "<path>/**/*.tar*"`；判断不了标 `needs_human`。
    - 命令按下面格式写进 `_stats/_logs/patrol_queue.sh`，输出到 `_stats/_logs/patrol_<date>.log`（`ds_report.py` 靠这两处判断完成）：
 
@@ -52,6 +56,8 @@
      s() { echo "### $(date +%T) start $*"; nice -n 10 python3 ds_scan.py "$@"; echo "### $(date +%T) end $2"; }
      s dir <name> parquet <path>
      ```
+
+     扫描名、路径、glob 都加引号（盘点组名里可能有空格和括号，如 `"RoboMIND (v1.0)"`）。
 
    - `cd /root && DS_SCAN_WORKERS=<≤剩余额度> nohup sh /mnt/data/datasets/_stats/_logs/patrol_queue.sh >> /mnt/data/datasets/_stats/_logs/patrol_<date>.log 2>&1 &`
    - 用 `/root/ds_scan.py`、`ds_report.py`、`ds_apply.py`，与 `main` 的 `scripts/datasets/` 一致，不一致先停下报告。
