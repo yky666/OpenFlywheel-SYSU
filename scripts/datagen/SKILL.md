@@ -21,6 +21,8 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 服务器、环境和运行目录根路径以 `HANDOFF.md` 为准：采集一直在 `5090-2`，运行目录 `/data/robodojo-runs/<批次>/`；仿真环境 `/root/miniconda3/envs/RoboDojo`，导出环境 `/root/miniconda3/envs/robodojo-lerobot`（lerobot 0.4.4、h5py），上传环境 `/data/robodojo-runs/ms-venv`。
 
+`dsw-share1`、`dsw-share2`（各 8 张 96 GB H20）也能跑仿真，`dsw-1` 没有 GPU。环境从 NAS 备份恢复（`bash /mnt/workspace/robodojo-env/current/restore_env.sh`，见 `scripts/dsw/`），代码在 `/root/RoboDojo`，资产恢复到 `/data/robodojo-assets`。g1d 积木分拣在 H20 上的实测（11-04）：每卡 1 个进程 1.7 帧/秒，8 个 6.6–8.8 帧/秒（GPU 利用率约 90–100%，显存约 35 GB），8 卡 × 8 进程整机约 70 帧/秒、每小时约 230 回合；同一张卡上逐个启动时，第 8 个进程要约 160 秒才走出第一步。
+
 ## 采集一批数据
 
 复制这份清单，逐项完成：
@@ -55,7 +57,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
        > output/datagen/<批次>.log 2>&1 &
    ```
 
-   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死。卡上已有别人的进程时相应减少。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
+   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；5090 每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死；96 GB 的 H20 用 `--per-gpu 8`。卡上已有别人的进程时相应减少。同一张卡上的 worker 逐个启动，前一个走出第一步后才起下一个；`--start-timeout`（默认 300 秒）内没走出第一步的 worker 会被杀掉并重排，同一块最多 3 次，次数记在 `status.json` 的 `startup_hangs`。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
 6. **导出和审计**：
 
    ```bash
@@ -138,12 +140,14 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 ## 常见坑
 
 - 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`（`run_batch.py` 已经这样起 worker）。`src/eval_client/main.py` 总是关掉多卡渲染，只看见一张卡时再补上 `--/renderer/activeGpu=N --/physics/cudaDevice=0`：Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制，不指定时渲染默认在 0 号卡上（10-30 在 5090-4 上 6 路同时跑，0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出）。所有卡都可见、用 `--device cuda:N` 也能在 N 号卡上渲染，但每个进程会在其余每张卡上各留约 250 MB 的 CUDA 上下文，8 卡各跑 4 路时每张卡要多背约 7 GB（11-02 实测）。
+- H20 上同一张卡同时启动多个仿真进程，约一半会永久卡在第一次取相机画面（`ObsManager.get_obs` → `CameraView.get_data` 里的 warp launch）：GPU 利用率 0、进程 CPU 100%、日志刷 `zenity: not found`，不响应 SIGTERM，只能 `kill -9`（11-04 在 `dsw-share2` 上 8 卡 × 8 路每秒起一个，64 个卡死 35 个）。`run_batch.py` 已经逐个启动并超时重启；自己写脚本并行起 `collect.py` 或评估客户端时，也要等前一个日志出现 `env0 step:` 再起同一张卡上的下一个。根因在 Isaac Sim 内部，没有查清。
+- 在 ssh 命令里 `pkill -f <模式>` 会匹配到这条 ssh 命令自己的 shell，把连接一起杀掉；模式要锚定，如 `pkill -9 -f "^python -u scripts/datagen/collect.py"`。
 - G1-D 的 env 配置（`g1d_aurora_lite_ws` 除外）用 `observation.vision.cameras` 只渲染数据集和策略用的 3 路相机，第三人称 `cam_third` 和双目右眼 `cam_head_right` 不创建，单进程每步快约 7%。要看第三人称视频时，在运行目录里临时去掉这一行。
 - 每个 worker 的 `ROBODOJO_RUN_ID` 要唯一（`run_batch.py` 已经处理了）。否则同一秒启动的评测会写进同一个 `eval_result` 时间戳目录，互相删掉对方的临时视频。
 - 一个采集进程最多跑任务的 `eval_nums` 个布局（默认 50），剩下的由 `run_batch.py` 自动续跑。
 - 官方转换器会把输入目录里的所有 `.hdf5` 都转换进去，并且会先删掉同名的输出目录。所以只能通过 `export.py` 调用它：它只暂存选中的回合，输出目录已存在时直接拒绝。
 - 官方转换器按自己 `__file__` 解析后的路径来定 `data/` 和 `env_cfg/` 的根目录。服务器运行目录里的 `XPolicyLab` 通常是软链接，解析后会指到另一个检出，结果去那边找数据（报 No matching targets）、读那边的 `env_cfg`。`export.py` 已经把这两个根目录固定为本仓库。
-- 服务器访问 PyPI 要走镜像：`pip install -i https://pypi.tuna.tsinghua.edu.cn/simple ...`。
+- 服务器访问 PyPI 要走镜像：`pip install -i https://pypi.tuna.tsinghua.edu.cn/simple ...`。DSW 上用阿里云内网镜像 `https://mirrors.cloud.aliyuncs.com/pypi/simple/`（约 20 MB/s）；Isaac Sim 的 wheel 只在 `pypi.nvidia.cn`，单连接 1–2 MB/s，NAS 备份里已有 `wheels/`，别再重下。
 - 颗粒任务用 `g1d_beans_collect`（1/600 s）。
 - 向服务器同步代码时，`rsync` 要加 `--checksum`：只改了数字时，文件大小和修改时间可能都没变，会被漏传。
 - 服务器上的 `ffmpeg` 如果不带 libx264，录评估视频时会报 BrokenPipe；仿真环境的 `bin` 里要链接系统的 `ffmpeg`。
