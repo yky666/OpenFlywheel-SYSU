@@ -2066,3 +2066,7 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 ### 三端分支历史对齐（2026-11-04）
 
 - `origin/chongzheng/platform-object-libraries` (`6554f6a54a2ccaa95f0d1e9ef84b5b83246ca564`)：hero 图片居中定位已包含在 Web 子模块，保持拆分架构。
+
+### 三端分支历史对齐（2026-11-04）
+
+- `0ff2bc46f96531b51ac92cc153811c03a08245e5` (`0ff2bc46f96531b51ac92cc153811c03a08245e5`)：5090-2 paper-knife 源码和登记已在主线；名称沿用更新的大类+三层名称契约。
