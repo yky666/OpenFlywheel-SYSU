@@ -2074,3 +2074,7 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 ### 三端分支历史对齐（2026-11-04）
 
 - `b99556b75bf4e0244b6becd84c3b462edd9de396` (`b99556b75bf4e0244b6becd84c3b462edd9de396`)：5090-2 动态鞋带与纸球改动逐文件已在主线，保留新交接。
+
+### RSI 多维组合出题整合（2026-11-04）
+
+整合 rsi-exam-r4：新增 --combos 和多轴 levels、独立 seed，保留主线最新 GPU 隔离及 H20 启动说明。未运行考试或 GPU 实验；按 CPU 回归检查计划生成与 manifest。

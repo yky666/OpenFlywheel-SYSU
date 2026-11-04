@@ -177,6 +177,44 @@ def test_plan_round3():
     assert not R.check(_with(top, m, min_frontier=37))["gate"]["frontier_min"]
 
 
+def test_plan_round4_combos():
+    """Every single-axis subject examined: the questions one level up pair that axis with another at its frontier,
+    a family x axis-combination x level subject no exam held."""
+    out, _ = fake_round(R.plan(LEVELS, 1, 250, SUBJECTS))
+    levels = {"levels": {f: dict.fromkeys(SUBJECTS["axes"], "L2") | {"surfaces": "L1"} for f in FAMILIES}}
+    combos = [
+        ({"camera": "L3", "surfaces": "L1"}, 30),
+        ({"surfaces": "L2", "camera": "L2"}, 30),
+        ({"lighting": "L3", "surfaces": "L1"}, 20),
+    ]
+    p = R.plan(
+        levels,
+        4,
+        250,
+        SUBJECTS,
+        [out / "manifest.json"],
+        capability_tasks=GAPS[1:] + ["stack_blocks"],
+        up=dict.fromkeys(SUBJECTS["axes"], 0),
+        frontier_min=36,
+        combos=combos,
+    )
+    multi = [j for j in p["jobs"] if j.get("levels")]
+    assert {(j["axis"], j["level"], j["seed"], j["role"]) for j in multi} == {
+        ("camera+surfaces", "L3+L1", 5470, "up"),
+        ("surfaces+camera", "L2+L2", 5471, "up"),
+        ("lighting+surfaces", "L3+L1", 5472, "up"),
+    }
+    assert not [j for j in multi if j["task"] in ("stack_blocks", "arrange_largest_number")]
+    by = tally(multi)
+    assert all(max(v.values()) - min(v.values()) <= 1 and "symbolic" not in v for v in by.values())
+    assert p["exploration"]["new_episodes"] == 80 and p["exploration"]["share"] == round(80 / 260, 3)
+    top, m = fake_round(p)
+    assert {tuple(e["levels"].items()) for e in m["layouts"] if e.get("levels")} == {
+        tuple(c.items()) for c, _ in combos
+    }
+    assert R.check(top / "manifest.json")["passed"]
+
+
 def _with(out, m, **fields):
     path = out / "manifest_variant.json"
     write(path, m | fields)
