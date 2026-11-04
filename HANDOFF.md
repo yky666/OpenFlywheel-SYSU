@@ -1953,3 +1953,10 @@
 - 2026-10-16：三个场景各自成为 env 配置并装入共享库；自建资产移到 `real2sim/`；相机按棋盘格和真机画面重新标定；新任务 `g1d_pour_beans_cup_to_cup`。
 - 2026-10-14：倒水任务改为倒红豆；修复拾取和叠块（TCP 雅可比、线性 PD 定心）；重建实验室场景。
 - 2026-10-13：搭建服务器环境，接入 G1-D + Dex1；冷水壶资产，以及流体检查只能走 CPU 状态管线。
+
+
+## 2026-11-04 PR 整合来源交接
+
+以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
+
+Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor Cloud Agent 装 CPU 开发环境，不装 Isaac Sim。`python` / `ruff` 0.11.7 / `pytest` 来自 `/opt/robodojo-venv`（Python 3.12）；`install` 拉取 Aurora 的 LFS 网格和 `XPolicyLab`（depth 1）；开机在 8765 起数采平台，账号要自己 `--add-user`。官方 `Assets/` 不下载，任务页会提示缺 `Assets/Object/`。验证：同一条 install 连续两次成功；`bash scripts/check.sh` 199 passed、5 skipped；本机平台登录后新建只读 API key，总览扫到 160 个物体、19 个 G1-D 任务。入口：`AGENTS.md`「Cloud Agent environment」。仿真评测仍在 `5090-2`。

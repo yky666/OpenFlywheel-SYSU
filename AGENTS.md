@@ -35,3 +35,12 @@ Every `r2s` command runs **on `5090-2`, as root** (`r2s` is `/usr/local/bin/r2s`
 - Never edit `/opt/r2s-platform` or `/data/r2s-platform/state` by hand, and never restart the platform with `pkill`/tmux; it is the systemd unit `r2s-platform` (public tunnel: `r2s-platform-tunnel`).
 - **Scripts and agents talk to the platform with an API key**, made by the account in the page (「密码与 API key」): `Authorization: Bearer r2s_…`, same endpoints as the page. A read key only reads; a write key also creates records and changes the account's own ones (its product's admins: all of that product); no key deletes or manages accounts. Rules: `BanzhiFlywheelWeb/core.py`.
 - Since 2026-11-01 the platform is split (`BanzhiFlywheelWeb/SPLIT.md`): the page, accounts and keys are on the Aliyun gateway (`r2s-gateway`), this server is the simulation backend (still `r2s deploy`, answering only requests the gateway signed), and the datasets backend is on `dsw-1`. The page, gateway, accounts and data backend are the submodule `BanzhiFlywheelWeb/` (its own repo; `<sha>` there is its commit): deploy them from it with `bash BanzhiFlywheelWeb/split.sh gateway <sha>` / `data <sha>`. Page changes go live only with `split.sh gateway`; accounts are managed on the gateway.
+
+
+## Cloud Agent environment
+
+Cursor Cloud Agents use a CPU environment. Isaac Sim and the official asset library are not installed; GPU simulation belongs on the configured GPU server. The local macOS machine also skips GPU validation.
+
+- The cloud image provides Python 3.12, ruff 0.11.7 and pytest from `/opt/robodojo-venv`; run `bash scripts/check.sh` as the CPU gate.
+- Initialize the pinned `XPolicyLab` and `BanzhiFlywheelWeb` submodules and materialize the model LFS files required by the current CI workflow before testing. Inspect any mesh status changes before staging.
+- A local development server can use `src/real2sim_platform/server.py` and its ignored `.cache/` state. Cloud image setup does not imply that the production platform is running locally. Production operations follow the immutable release and split gateway instructions above.
