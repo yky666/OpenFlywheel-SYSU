@@ -5,12 +5,13 @@ point into /data/robodojo-assets, as on 5090-2), and Assets/.r2s_release.json wr
     python3 scripts/dsw/restore_assets.py                       # newest release -> /data/robodojo-assets
     python3 scripts/dsw/restore_assets.py --only Assets --release 3
 
-Files already in the mirror with the recorded size are kept; nothing outside the release is touched.
+Files already in the mirror with the recorded size and SHA256 are kept; nothing outside the release is touched.
 """
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -38,9 +39,18 @@ def main():
     files = {p: v for p, v in doc["files"].items() if keep(p)}
     links = {p: t for p, t in doc["links"].items() if keep(p)}
 
+    def digest(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
     def present(path):
         full = args.dest / path
-        return full.is_file() and full.stat().st_size == files[path][1]
+        return (
+            full.is_file()
+            and not full.is_symlink()
+            and full.stat().st_size == files[path][1]
+            and digest(full) == files[path][0]
+        )
 
     todo = [p for p in files if not present(p)]
     total = sum(files[p][1] for p in todo)
@@ -52,6 +62,9 @@ def main():
         full.parent.mkdir(parents=True, exist_ok=True)
         part = full.with_name(f".r2s_part_{full.name}")
         shutil.copyfile(args.store / "blobs" / sha[:2] / sha, part)
+        if digest(part) != sha or part.stat().st_size != files[path][1]:
+            part.unlink()
+            raise ValueError(f"Asset blob content mismatch: {path}")
         os.chmod(part, 0o644)
         os.replace(part, full)
         return files[path][1]

@@ -1,6 +1,6 @@
 # 归档包登记表
 
-更新时间：2026-10-31
+更新时间：2026-11-04
 
 压缩包不进 Git 树：交付包、工具包、数据样例传到本仓库的 GitHub Release（仓库私有，Release 和仓库同权限），在这里登记；仓库要用的内容解压后入库。`scripts/check.sh`（CI 也跑）拒绝新增的压缩包和 10 MB 以上的非 LFS 文件。
 
@@ -21,3 +21,11 @@ echo "<SHA256>  .cache/archives/<文件名>" | shasum -a 256 -c
 
 - 两个同事的包是在 Windows 上打的：工具包里的中文文件名是 GBK 编码，URDF 包的路径分隔符是反斜杠，`SHA256SUMS.txt` 带 BOM 和 CRLF。直接 `unzip` 或 `python -m zipfile -e` 会得到乱码或带 `\` 的文件名，解压时要按 GBK 解码文件名、把 `\` 换成 `/`。解压出的目录在 `.gitattributes` 里设了 `-text`，保持原字节。
 - 移出 Git 树不会改写历史：三个根目录 zip 仍在上表的提交里（`git show <提交>:<文件名>`），Aurora 包的 LFS 对象也仍在 GitHub 的 LFS 存储里，只是新 clone 不再下载。
+
+## 四套灵巧手完整交付（2026-11-04 已发布）
+
+[下载完整包](https://github.com/Zheng-Chong/BanzhiFlywheel/releases/tag/g1d-four-hands-validation-20261103) · [PR #168](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/168)。发布账号为 `Joker-of-Gotham`，提交邮箱 `1211095767@qq.com`。35 个附件的长度和 GitHub SHA256 均与本地清单一致。
+
+完整 ZIP 为 `G1D_FourHands_Validation_20261103.zip`，4,802,377,091 字节，SHA256 `9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483`。下载25 个 `.chunk001`–`.chunk025` 分卷、`release_manifest.json` 和 `reassemble.py` 到同一目录，再运行 `python reassemble.py`；脚本逐卷验证并验证重组总摘要。分卷布局见 [release_manifest.json](../scripts/dexhands/evidence/20261103/release_manifest.json)。
+
+包内保留原始基线 `2cf5b6d` 上的四套整机、厂家资源、录像、HDF5、冻结输入和核验。新主线集成代码以 PR 分支为准；不要用历史 `repo_overlay` 覆盖新 checkout。136 轴/240 方向和126接触组合通过，抓起/保持/释放22/24，Wuji2.1双手球体保持失败，精确回置等限制见 [综合核验](../scripts/dexhands/FOUR_HAND_VALIDATION.md)。GitHub CPU CI 通过不等于重新运行原生物理或实物标定。

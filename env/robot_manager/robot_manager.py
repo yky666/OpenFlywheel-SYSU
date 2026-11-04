@@ -14,7 +14,6 @@ import transforms3d as t3d
 
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
 from env.global_configs import ENV_REGEX_NAMESPACE
-from env.planner_manager.curobo_planner import CuroboPlanner
 from env.robot_manager.control_manager import ControlManager, MetaControl
 from utils.ensure_usd_path import ensure_usd_path
 
@@ -273,6 +272,33 @@ class RobotManager:
                 results[env_idx] = None
         return results
 
+    def get_tactile_contact(self, robot, env_idx_list=None):
+        """Auxiliary native normal-contact vectors; never hardware taxels or ADC counts."""
+        sensor = getattr(robot, "tactile_contact_sensor", None)
+        if sensor is None:
+            return None
+        env_idx_list = list(range(self.num_envs)) if env_idx_list is None else env_idx_list
+        names = robot.tactile_contact_links
+        ids = [sensor.body_names.index(n) for n in names]
+        forces = sensor.data.net_forces_w[:, ids].cpu().numpy()
+        key = self.robot_key[self.robot_list.index(robot)]
+        body_ids = [key.body_names.index(n) for n in names]
+        positions = key.data.body_pos_w[:, body_ids].cpu().numpy()
+        quats = key.data.body_quat_w[:, body_ids].cpu().numpy()
+        return {
+            idx: {
+                "schema": "robodojo.native_normal_contact.v1",
+                "timestamp_s": self.sim.sim.current_time,
+                "link_names": names,
+                "normal_force_world_N": forces[idx].tolist(),
+                "link_pose_wxyz": np.concatenate([positions[idx], quats[idx]], axis=-1).tolist(),
+                "unit": "N",
+                "scope": "aggregate normal contact, includes self-contact; not taxels or total friction force",
+                "hardware_connected": False,
+            }
+            for idx in env_idx_list
+        }
+
     def get_robot_by_arm_name(self, arm_name):
         for robot in self.robot_list:
             if robot.arm_name == arm_name:
@@ -446,6 +472,9 @@ class RobotManager:
                         device=sim.device,
                         dtype=torch.float32,
                     )
+                    validator = getattr(robot, "validate_hand_position", None)
+                    if validator is not None:
+                        validator(meta_control[self.process_name(robot.gripper_name)]["position"])
                     gripper_position[id][:] = torch.tensor(
                         meta_control[self.process_name(robot.gripper_name)]["position"],
                         device=sim.device,
@@ -453,6 +482,10 @@ class RobotManager:
                     )
 
                 env_ids = torch.tensor(plan_lst, dtype=torch.int32, device=arm_velocity.device)
+                hand_lead = getattr(robot, "hand_target_lead_rad", None)
+                if hand_lead is not None and plan_num > 0:
+                    measured = arm.data.joint_pos[env_ids.long()][:, robot.gripper_joint_indices]
+                    gripper_position = torch.clamp(gripper_position, measured - hand_lead, measured + hand_lead)
                 coupling = getattr(robot, "finger_coupling", None)
                 if coupling and plan_num > 0:  # closing (target above a finger): stay within `coupling` of the laggard
                     fingers = arm.data.joint_pos[env_ids.long()][:, robot.gripper_joint_indices]
@@ -576,12 +609,17 @@ class RobotManager:
                 idx += 1
             self.robot_key.append(self.scene[name])
             self.robot_list[i].pad_sensor = self.scene.sensors.get(f"{name}_pads")
+            self.robot_list[i].tactile_contact_sensor = self.scene.sensors.get(f"{name}_tactile_contacts")
         for idx, robot in enumerate(self.robot_list):
-            robot.gripper_joint_indices, gripper_names = self.robot_key[idx].find_joints(robot.gripper_joints_name)
+            robot.gripper_joint_indices, gripper_names = self.robot_key[idx].find_joints(
+                robot.gripper_joints_name, preserve_order=getattr(robot, "preserve_joint_order", False)
+            )
             robot.gripper_joints_name = gripper_names
 
             if robot.robot_type == "arm":
-                robot.arm_joint_indices, arm_names = self.robot_key[idx].find_joints(robot.arm_joints_name)
+                robot.arm_joint_indices, arm_names = self.robot_key[idx].find_joints(
+                    robot.arm_joints_name, preserve_order=getattr(robot, "preserve_joint_order", False)
+                )
                 robot.arm_joints_name = arm_names
                 robot.action_dim = len(robot.arm_joint_indices)
             if hasattr(robot, "body_joints_name"):
@@ -615,6 +653,8 @@ class RobotManager:
         )
         for idx, robot in enumerate(self.robot_list):
             robot.finger_pads = getattr(self._robot_config_module(robot.robot_name), "FINGER_PADS", None)
+            contacts = getattr(self._robot_config_module(robot.robot_name), "NATIVE_CONTACT_LINKS", None)
+            robot.tactile_contact_links = contacts[robot.config_key] if contacts else None
             if self.use_scene_cfg[idx]:
                 setattr(scene_cfg, f"robot{idx}", robot.SceneCfg)
                 if robot.finger_pads:
@@ -624,11 +664,20 @@ class RobotManager:
                         f"robot{idx}_pads",
                         ContactSensorCfg(prim_path=f"{ENV_REGEX_NAMESPACE}/robot{idx}/({pads})"),
                     )
+                if contacts:
+                    links = "|".join(n for group in contacts.values() for n in group)
+                    setattr(
+                        scene_cfg,
+                        f"robot{idx}_tactile_contacts",
+                        ContactSensorCfg(prim_path=f"{ENV_REGEX_NAMESPACE}/robot{idx}/({links})", track_pose=True),
+                    )
         ensure_usd_path(scene_cfg)
         return scene_cfg
 
     def _setup_planner(self, robot):
         if robot.robot_type == "arm":
+            from env.planner_manager.curobo_planner import CuroboPlanner
+
             root_pose = deepcopy(robot.entity_origin_pose)
             self.planner[robot.robot_name] = CuroboPlanner(
                 robot_origin_pose=[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
@@ -814,3 +863,10 @@ ROBOT_CONFIG_REGISTRY = {
     "g1d_mobile": "g1d_mobile",
     "g1d_aurora_lite_ws": "g1d_aurora_lite_ws",
 }
+
+# Complete G1-D dexterous hand variants; existing embodiment entries are retained.
+for _dex_model in ("g1d_wuji_hand2_1", "g1d_wuji_hand2_2", "g1d_sharpa_wave", "g1d_inspire_rh56dftp"):
+    ROBOT_CLASS_REGISTRY[_dex_model] = {"module": "g1d_dexhands", "classes": ("DexHandLeft", "DexHandRight")}
+    ROBOT_CONFIG_REGISTRY[_dex_model] = _dex_model
+
+ROBOT_CLASS_REGISTRY["g1d_inspire_rh56dftp"] = {"module": "g1d_inspire", "classes": ("InspireLeft", "InspireRight")}

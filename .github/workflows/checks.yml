@@ -13,7 +13,7 @@ jobs:
         with:
           fetch-depth: 0
       # The Aurora integration test checks the frozen model bytes, not LFS pointer stubs.
-      - run: git lfs pull --include="real2sim/robot/g1d_aurora_lite_ws/**"
+      - run: git lfs pull --include="real2sim/robot/g1d_aurora_lite_ws/**,real2sim/robot/g1d_sharpa_wave/**,real2sim/robot/g1d_wuji_hand2_1/**,real2sim/robot/g1d_wuji_hand2_2/**,real2sim/robot/g1d_inspire_rh56dftp/**"
       # The trajectory format test reads our HDF5 with the pinned XPolicyLab loader.
       - run: git submodule update --init --depth 1 XPolicyLab
       # The platform's page, gateway and accounts (private repo, read through a deploy key).
@@ -26,5 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install ruff==0.11.7 pytest numpy scipy h5py opencv-python-headless pyyaml shapely rtree transforms3d tqdm
+      - run: pip install ruff==0.11.7 pytest numpy scipy h5py opencv-python-headless pyyaml shapely rtree transforms3d tqdm trimesh Pillow matplotlib
+      # Install the four checked robot assemblies into an ephemeral private library.
+      - run: |
+          python scripts/dexhands/install_assets.py --repo . --assets "$RUNNER_TEMP/four-hands-assets"
+          python scripts/inspire/install_asset.py --repo . --assets "$RUNNER_TEMP/four-hands-assets"
+          ln -s "$RUNNER_TEMP/four-hands-assets" Assets
       - run: bash scripts/check.sh "${{ github.event.pull_request.base.sha || github.event.before }}"

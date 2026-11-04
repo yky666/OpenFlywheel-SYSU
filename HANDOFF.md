@@ -1,6 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-04
+本次整合分支：`codex/merge-open-prs-20261104`：审查整合 #145、#167、#169、#144、#168；保留灵巧手有限资格与 pick_bucket 原生 0/1 的研究候选状态。主线原有平台拆分、资产入库和部署记录保留；本次不部署、不改共享资产。DSW 恢复增加 SHA256 校验，拒绝损坏 blob；验证：完整 CPU 检查 251 passed、5 skipped、82 subtests passed；65 个改动 Python 文件 ruff/格式检查；四套 274 个 LFS 网格与安装 SHA256 校验通过；DSW 恢复损坏副本/源 blob 回归通过。未重跑 GPU（本机无 GPU，按用户约定）；未部署。下一入口：scripts/dexhands/FOUR_HAND_VALIDATION.md、real2sim/tasks/pick_bucket/README.md、scripts/dsw/。
 本会话最后一个分支：`chongzheng/platform-ds-rescan`（同一 worktree，11-04）：清单里 31 组只有发布方声明的「官方」数字（本地未知）。11 组本地没下载（下载并登记后巡检自动扫）；3 组扫描中或只有资产（lingbot、RoboCasa、VLAC）；16 组在盘上、但补登记时记成 `existing`、协议不重扫。逐个看了格式，只有 4 组能扫出本地数字，已在 `dsw-1` 的 `_incoming` 登记里加 `rescan`、`priority`、`scan`：RoboMIND-Sim-ActionWM-Mismatch-2K（`dir hdf5`，18 GB）→ DexMimicGen（`dir hdf5 generated/`）→ RDT（`archive rdt_data.tar.gz.*`，696 GB）→ RoboMIND (v1.0)（`archive benchmark1_0_compressed/*/*.tar.gz.part-*`，约 12 TB，只扫 v1.0 目录，1_1/1_2 不算这个组）。RoboMIND v1.0 的分卷后缀 `.tar.gz.part-aa` 原来认不出，`ds_scan.py` 的 `SPLIT` 加上了（`dsw-1:/root/ds_scan.py` 已同步，备份 `.bak-20261104`）。PATROL.md v1.3：`rescan` 排在新登记之后、按 `priority`，`summary.json` 在就不再排；可选 `scan` 字段原样给 `ds_scan.py` 参数；扫描名加引号。**其余 12 组扫了也没用，保留「官方」**：BiPlay 是 RLDS tfrecord（`ds_scan.py` 不支持）；OmniWorld-EgoDex/HOI4D/RH20T 本地只有标注、RoboInter-Data 只有 README；MotionMillion 是动捕，InternData-N1、IROS-Nav、VL-LN-Bench 是导航（只记原始数）；RoboMIND2.0 各子集、OpenAoE、EgoMimic 本地已有条数，缺的是时长，重扫补不出：EgoMimic 的 HDF5 只有 `num_samples`、没有帧率（核对过）；RoboMIND2.0 的 `trajectory.hdf5` 每帧有整秒精度的 `timestamp`，可以按首尾差算时长，但 `ds_scan.py` 现在不读（要补就给 `h5_summary` 加这条，再给这些子集加 `rescan`，约 92 TB、几十万个文件只读头）；OpenAoE 是视频；OmniWorld-EpicKitchens 是视频压缩包，`ds_scan.py` 不算视频时长。巡检 agent 需要拿到 v1.3。
 同日上一分支：`chongzheng/platform-ds-card-tidy`（同一 worktree）：用户要求去掉清单下的「统计口径」（盘点 `method` 文字不再显示）；「盘点与 OSS 扫描进度」收起时文字贴底（`.card-h` 没有下内边距），改成上下对称（[BanzhiFlywheelWeb PR #6](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/6) 合并 `93c6e62`，**11-04 15:2x `split.sh data` / `gateway 93c6e62` 已上线**；本地静态预览核对过对齐）。扫描进度卡片管理员仍可见，用户没决定要不要移到「看板」或去掉。
 同日上一分支：`chongzheng/platform-ds-status-admin`（同一 worktree）：清单下的统计口径长文字收进默认折叠的「统计口径」，「盘点与 OSS 扫描进度」卡片和状态接口里的扫描 / 巡检明细（含本地路径）只给数据平台管理员（[BanzhiFlywheelWeb PR #5](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/5) 合并 `c643aee`，**11-04 15:2x `split.sh data` / `gateway c643aee` 已上线**，原 `ef2697c`；用户 15:12 截图里还是 14:55 前的旧页面，要强制刷新）。
@@ -1962,7 +1963,7 @@
 Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor Cloud Agent 装 CPU 开发环境，不装 Isaac Sim。`python` / `ruff` 0.11.7 / `pytest` 来自 `/opt/robodojo-venv`（Python 3.12）；`install` 拉取 Aurora 的 LFS 网格和 `XPolicyLab`（depth 1）；开机在 8765 起数采平台，账号要自己 `--add-user`。官方 `Assets/` 不下载，任务页会提示缺 `Assets/Object/`。验证：同一条 install 连续两次成功；`bash scripts/check.sh` 199 passed、5 skipped；本机平台登录后新建只读 API key，总览扫到 160 个物体、19 个 G1-D 任务。入口：`AGENTS.md`「Cloud Agent environment」。仿真评测仍在 `5090-2`。
 
 
-## 2026-11-04 PR 整合来源交接
+### PR 来源分支交接摘录
 
 以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
 
@@ -1982,7 +1983,7 @@ Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor C
 
 
 
-## 2026-11-04 PR 整合来源交接
+### PR 来源分支交接摘录
 
 以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
 
@@ -2006,7 +2007,7 @@ Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor C
 
 
 
-## 2026-11-04 PR 整合来源交接
+### PR 来源分支交接摘录
 
 以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
 
@@ -2031,3 +2032,16 @@ Cloud Agent 环境（本会话，`cursor/cloud-agent-env-ec5e`）：给 Cursor C
 Integration: merged latest main `ff43388` into this branch; only HANDOFF conflicted. Retained main's platform/backup updates and this task's evidence. Native task/expert/reward source hashes are unchanged by that merge. Draft PR: https://github.com/Zheng-Chong/BanzhiFlywheel/pull/144
 
 
+
+
+### PR 来源分支交接摘录
+
+以下为来源分支记录；历史仿真结果未在本机重跑，生产部署状态以主线原有记录为准。
+
+## 四套灵巧手 PR 与完整包交付（2026-11-04）
+
+- 用户要求以 `Joker-of-Gotham <1211095767@qq.com>` 交付完整包并发 PR；已完成远程手动登录，并在本轮明确指示上传 PR，现按已准备方案发布草稿 PR 和完整交付。独立目录 `/mnt/data2/Codex-four-hands-pr-20261103/repo`，分支 `Joker-of-Gotham/feat-g1d-four-dexhands`，基于新取的 `origin/main@96466f8`。此仓库旧称 RoboRSR，GitHub 已重命名为 `Zheng-Chong/BanzhiFlywheel`。
+- 原始物理录制基线 `2cf5b6d` 与密封 ZIP 均不改写。136 手轴、240 方向、126 接触组合通过；自由物体抓起/保持/释放 22/24，Wuji 2.1 双手球体保持失败，精确回置另列；不能冒充完整任务全过、真机标定或新主线上的物理重跑。
+- 代码保留当前主线 `init_joints` / reset 改动，新增四模型注册、独立手轴动作、Inspire 联动及离线协议解码、原生法向接触观测、同帧导出与独立审计。CI 下载四模型 LFS、安装临时私有资产并运行新增 CPU 测试。源模型哈希和厂家来源保留，未改几何尺度或扩大碰撞排除。
+- 完整包 4,802,377,091 bytes，SHA256 `9b6f211f910960b06098b682c73cefb17cc079c25cc27773be3af383874b6483`；发布 25 个较小分卷及重组脚本（原始 ZIP 不变），不将压缩包或原始 HDF5 放进 Git。摘要及选择见 `scripts/dexhands/evidence/20261103/`；[完整 Release](https://github.com/Zheng-Chong/BanzhiFlywheel/releases/tag/g1d-four-hands-validation-20261103) 与 [草稿 PR #168](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/168) 已建立；35 个附件大小及 SHA256 全部核对一致。
+- 独立认证已确认 `Joker-of-Gotham` 有本仓库写权限；不使用 / 改动工作站 `yky666` 登录、全局 Git 配置、生产平台或共享资产。新分支专用手部 CPU 38 passed；同步主线后可运行的本机 CPU 207 passed、5 skipped、82 subtests passed。新 Python 文件51个 lint/format通过。全套 check 在私有 BanzhiFlywheelWeb 依赖门处被阻断（该账号对此子仓库404），XPolicyLab 下载另有网络断连；本机全套检查未通过依赖门；GitHub Actions 的 cpu job 已通过，可读取仓库 CI 配置的私有子模块。该 CI 不包含新的原生物理重跑。完整检查与权限限制记录在准备目录中；已获本轮提交授权；完整交付状态见该目录 publication_receipt.json；PR 保留草稿供人工审阅，未 merge。
