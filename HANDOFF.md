@@ -2058,3 +2058,7 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 ### 三端分支历史对齐（2026-11-04）
 
 - `origin/codex/surface-material-pools` (`aed56af5a1239fc4adf966514a7d9a01c183273b`)：材质白名单、场景过滤及测试已在主线；页面已迁到 Web 子模块。
+
+### 三端分支历史对齐（2026-11-04）
+
+- `origin/codex/sync-dataset-inventory` (`f8053538e3f84463687cb0fd0988ae6eaf9c0dcc`)：盘点页面、文档与测试已迁到 Web 子模块，保留较新的巡检与目录实现。
