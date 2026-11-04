@@ -95,7 +95,9 @@
 - **协议** `scripts/datasets/PATROL.md`（v1.1，用户已把 v1 发给巡检 agent，v1.1 只多了第 3 节报告格式）：下载方在 `_stats/_incoming/<id>.json` 登记、下完置 `ready`；巡检每 30 分钟一轮，只扫 `ready` 的目录，读进程合计 ≤ 6，扫描命令写进 `_stats/_logs/patrol_queue.sh`（`ds_report.py` 靠它判断完成），汇总 → `ds_apply.py` → `test_dataset_catalog.cjs` 校验 → 原子替换盘点；盘点里没有的新数据集按登记文件追加一组（`ds_apply.py` 按组名匹配，不会自己建组）；每轮写 `_stats/_patrol/latest.json`。
 - **页面**（`BanzhiFlywheelWeb` `99e7d47`）：`/api/datasets/status` 加 `patrol`（`datasets.py` `patrol_status`：按 7 种状态计数，`unregistered` / `needs_human` / `missing` 逐条列出，`alerts`，跳过格式不对的条目，和扫描汇总一起每分钟最多读一次）；「盘点与 OSS 扫描进度」标题旁标签：巡检正常 / N 项待处理 / 巡检停了（报告超过一小时没更新）/ 没有巡检，卡片里显示计数、提醒和待处理表。
 - **验证**：本仓 `bash scripts/check.sh origin/main`（uv 临时环境，Python 3.11、ruff 0.11.7）202 passed、4 skipped，`test_split.py` 覆盖新字段和格式不对的条目；页面函数在 node 里按正常 / 有待处理 / 停了 / 没有报告 / 没有扫描五种情况渲染核对。没在浏览器里看。
-- **待办**：给巡检 agent 补发 v1.1 第 3 节（报告格式）；巡检 agent 写出第一份 `latest.json` 前页面会一直标红「没有巡检」。可选：`ds_apply.py` 直接按登记文件建组，免得巡检 agent 手改盘点 JSON。
+- **部署（11-04 11:1x）**：`split.sh data 99e7d47`、`split.sh gateway 99e7d47`（两处原 `4b97377`，之间只有本次改动），`split.sh status` 服务和两条隧道 up；网关发出的 `index.html` 是新版。`5090-2` 没有 `r2s deploy`（它不回答数据集路由，下次部署顺带）。
+- **巡检 agent 现状（11-04 11:07 那一轮）**：已在 `dsw-1` 每轮写 `_stats/_patrol/latest.json` 和 `patrol.log`，但用的是自己的格式（`round_time`、`classification`），页面读到空计数；而且把 35 个协议之前就在、已有盘点组的目录和机构目录（`AgiBot`、`InternRobotics` 等）记成 `unregistered`。协议补了第 2 节第 3 步的判定和第 3 节「页面只读 `at`、`datasets`、`alerts`」，**要用户把第 3 节和这两条发给巡检 agent**，它改格式后页面才有数。下载中：`EgoVerse`、`xperience-10m`；`_incoming/` 还是空的。
+- **待办**：确认巡检 agent 按 v1.1 写报告后在网页上看一眼；可选：`ds_apply.py` 直接按登记文件建组，免得巡检 agent 手改盘点 JSON。
 
 ### 资产入库页只给仿真平台管理员（2026-11-03 傍晚，`chongzheng/platform-assetstore-admin-only`）
 

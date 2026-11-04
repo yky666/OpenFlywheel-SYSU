@@ -32,6 +32,9 @@
    从 `ps` 里 `data_service.py` 的命令行取 `--inventory` 和 `--stats` 的实际路径。
 3. **发现**：只列第一、二层（不递归，不在 ossfs 上 `du`），和 `_incoming/*.json`、盘点各组对比，每个目录定一个状态（第 3 节）。
    没有登记文件的目录只报告，不扫。
+   - 本协议之前就在、已对应盘点组的目录不算 `unregistered`，记 `scanned`（扫描没完成的记 `scanning`）。
+   - 机构目录（如 `AgiBot/`、`InternRobotics/`）本身不是数据集，不列出；只看它下面第二层的数据集目录。
+   - 只有既没有登记文件、也对不上任何盘点组的目录才是 `unregistered`。
 4. **排队扫描**（每轮最多新起 1 个扫描，额度不够留到下一轮）：
    - 按 `layout` 或特征文件选 `ds_scan.py dir <name> <hdf5|mcap|bag|mp4|parquet> <path>`（LeRobot 用 `parquet`），
      压缩包或分片用 `ds_scan.py archive <name> "<path>/**/*.tar*"`；判断不了标 `needs_human`。
@@ -80,4 +83,4 @@
   | `missing` | 盘点或登记里有，目录不在了 | 逐条列出 |
 
 - `alerts`：要人看的事，一条一句话：第二遍后仍有 `.failed` 单元、扫描 20 分钟没有新输出、盘点校验失败、读进程超额、`/mnt/data` 掉挂载、锁超过 6 小时。
-- 不写服务器名、密钥、内部连接信息（页面对所有登录用户可见）。字符串超过 300 字会被截断，逐条列出的最多 50 条、`alerts` 最多 20 条。
+- 页面只读 `at`、`datasets`、`alerts` 三个字段，其余字段（预检结果、脚本校验等）可以照写，页面不显示；`note`、`alerts` 里不写服务器名、密钥、内部连接信息（页面对所有登录用户可见）。字符串超过 300 字会被截断，逐条列出的最多 50 条、`alerts` 最多 20 条。
