@@ -2054,3 +2054,7 @@ Integration: merged latest main `ff43388` into this branch; only HANDOFF conflic
 ### 三端分支历史对齐（2026-11-04）
 
 - `origin/codex/object-image-fit` (`40742cf6e7d25860cc5740fd2ad0ff62f62bba30`)：白底物体完整预览已在 Web 子模块；不恢复已移除的旧页面。
+
+### 三端分支历史对齐（2026-11-04）
+
+- `origin/codex/surface-material-pools` (`aed56af5a1239fc4adf966514a7d9a01c183273b`)：材质白名单、场景过滤及测试已在主线；页面已迁到 Web 子模块。
