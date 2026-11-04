@@ -9,6 +9,7 @@ import numpy as np
 from pxr import Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 from env.global_configs import ROBOTS_PATH
+from env.robot_manager.robot_config._g1d_chassis import trim_polygons
 
 # Real G1-D finish (product photo + head/wrist recordings). URDF colours are diffuse-only, so links matching
 # these names get PBR materials; patterns are disjoint.
@@ -44,6 +45,35 @@ def _paint_ring(link, material):
         UsdShade.MaterialBindingAPI.Apply(subset.GetPrim()).Bind(material)
 
 
+def add_chassis_trim(prim):
+    """Black front panel and bumper on the chassis shell of the G1-D articulation `prim` (_g1d_chassis.py)."""
+    link = prim.GetChild("AGV_link")
+    link.GetChild("visuals").SetInstanceable(False)
+    xform_cache = UsdGeom.XformCache()
+    tris = []
+    for p in Usd.PrimRange(link.GetChild("visuals")):
+        if not p.IsA(UsdGeom.Mesh):
+            continue
+        mesh = UsdGeom.Mesh(p)
+        to_link = np.array(xform_cache.ComputeRelativeTransform(p, link)[0])
+        pts = np.array(mesh.GetPointsAttr().Get()) @ to_link[:3, :3] + to_link[3, :3]
+        counts, indices = mesh.GetFaceVertexCountsAttr().Get(), np.array(mesh.GetFaceVertexIndicesAttr().Get())
+        start = 0
+        for k in counts:
+            face = indices[start : start + k]
+            tris += [pts[[face[0], face[i], face[i + 1]]] for i in range(1, k - 1)]
+            start += k
+    polygons = trim_polygons(tris)
+    trim = UsdGeom.Mesh.Define(prim.GetStage(), link.GetPath().AppendChild("chassis_trim"))
+    trim.CreatePointsAttr(np.concatenate(polygons).tolist())
+    trim.CreateFaceVertexCountsAttr([len(poly) for poly in polygons])
+    trim.CreateFaceVertexIndicesAttr(list(range(sum(len(poly) for poly in polygons))))
+    trim.CreateDoubleSidedAttr(True)
+    black = prim.GetPath().AppendPath("Looks/chassis_black")
+    MATERIALS["black"].func(str(black), MATERIALS["black"])
+    UsdShade.MaterialBindingAPI.Apply(trim.GetPrim()).Bind(UsdShade.Material(prim.GetStage().GetPrimAtPath(black)))
+
+
 @sim_utils.clone
 def _spawn_g1d(prim_path, cfg, *args, **kwargs):
     prim = from_files.spawn_from_urdf.__wrapped__(prim_path, cfg, *args, **kwargs)
@@ -65,6 +95,7 @@ def _spawn_g1d(prim_path, cfg, *args, **kwargs):
             _paint_ring(link, materials["black"])
         else:
             sim_utils.bind_visual_material(str(visuals.GetPath()), str(materials[name].GetPath()))
+    add_chassis_trim(prim)
     # Dex1-1 rack/carrier hulls overlap inside the gripper housing, and some neighbours are not parent-child:
     # filter the pairs listed with the v4 asset (scripts/g1d/build_asset.py).
     contract = json.loads(open(f"{ROBOTS_PATH}/g1d/physics_contract.json").read())

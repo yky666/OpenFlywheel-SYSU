@@ -15,6 +15,7 @@ from env.robot_manager.robot_config.g1d import (
     MATERIALS,
     RING_LINKS,
     _paint_ring,
+    add_chassis_trim,
     get_robot_config as _g1d_config,
 )
 
@@ -51,6 +52,7 @@ def _spawn_g1d_aurora(prim_path, cfg, *args, **kwargs):
             sim_utils.bind_visual_material(str(visuals.GetPath()), str(materials[material].GetPath()))
             if re.fullmatch(RING_LINKS, name):
                 _paint_ring(link, materials["black"])
+    add_chassis_trim(prim)
     contract_path = Path(cfg.asset_path).parent / "physics_contract.json"
     contract = json.loads(contract_path.read_text())
     pairs = [(a, b) for a, others in contract["filtered_pairs"].items() for b in others]

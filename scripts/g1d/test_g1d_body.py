@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.robot_manager.robot_class.g1d import BASE_LEAD, G1DLeft
+from env.robot_manager.robot_config._g1d_chassis import trim_polygons
 from scripts.g1d.build_asset import V4_URDF, mobile_urdf
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -61,6 +62,23 @@ class BodyTests(unittest.TestCase):
         for name in ("Left_Wheel_Link", "RIght_Wheel_Link"):
             self.assertIsNone(urdf.find(f"link[@name='{name}']/collision"))
         self.assertIsNotNone(urdf.find("link[@name='AGV_link']/collision"))
+
+    def test_chassis_trim_covers_the_front_panel_and_bumper(self):
+        stl = (ROOT / "real2sim/robot/g1d_v4/meshes/AGV_link.STL").read_bytes()
+        if stl.startswith(b"version https://git-lfs"):
+            self.skipTest("AGV_link.STL is an LFS pointer")
+        n = int.from_bytes(stl[80:84], "little")
+        rec = np.frombuffer(stl[84 : 84 + 50 * n], np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
+        polygons = trim_polygons(rec["v"])
+        pts = np.concatenate(polygons)
+        panel, bumper = pts[pts[:, 2] > -0.0485], pts[pts[:, 2] < -0.0485]
+        self.assertGreater(panel[:, 0].min(), 0.25)  # the outer front face only
+        np.testing.assert_allclose([panel[:, 1].min(), panel[:, 1].max()], [-0.16, 0.16], atol=1e-3)
+        self.assertGreater(panel[:, 2].min(), -0.039)
+        self.assertLess(bumper[:, 2].max(), -0.058)  # silver band between them
+        for axis in (0, 1):  # the bumper runs round all four sides
+            self.assertLess(bumper[:, axis].min(), -0.25)
+            self.assertGreater(bumper[:, axis].max(), 0.25)
 
 
 if __name__ == "__main__":
