@@ -199,6 +199,11 @@ def test_gateway_in_front_of_both_backends(tmp_path):
             "not a dict",
         ],
         "alerts": ["RoboFAC 仍有 3 个失败单元", 7],
+        "gaps": [
+            {"name": "BiPlay", "missing": "both", "reason": "unsupported", "note": "RLDS tfrecord"},
+            {"name": "X", "missing": "frames", "reason": "unsupported"},
+            {"name": "Y", "missing": "hours", "reason": "guess"},
+        ],
     }
     (stats / "_patrol" / "latest.json").write_text(json.dumps(patrol))
 
@@ -250,6 +255,8 @@ def test_gateway_in_front_of_both_backends(tmp_path):
             {"name": "", "path": "/mnt/data/datasets/foo", "state": "unregistered", "note": "没有登记文件"}
         ]
         assert patrol["alerts"] == ["RoboFAC 仍有 3 个失败单元"]
+        gap = {"name": "BiPlay", "missing": "both", "reason": "unsupported", "note": "RLDS tfrecord"}
+        assert patrol["gaps"] == [gap]  # unknown missing / reason values are skipped
         assert ann("GET", "/api/datasets/inventory")[1]["date"] == "2026-11-01"
         assert ann("PUT", "/api/items?kind=dataset&id=droid", {"name": "DROID"})[0] == 403  # not a dataset admin
         status, edit = bob("PUT", "/api/items?kind=dataset&id=droid", {"name": "DROID v2"})

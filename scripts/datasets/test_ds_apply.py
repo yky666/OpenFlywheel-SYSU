@@ -106,3 +106,28 @@ def test_registered_groups_and_version_summaries(tmp_path):
 
     ds_apply.main(tmp_path / "out.json", sums, tmp_path / "again.json", incoming)
     assert json.loads((tmp_path / "again.json").read_text())["recordCount"] == 4  # a rerun adds nothing
+
+
+def test_declared_from_registrations(tmp_path):
+    dec = {"episodes": 6000, "hours": None, "url": "https://arxiv.org/abs/1", "quote": "6K+ trajectories"}
+    inv = {"schemaVersion": 1, "date": "2026-10-31", "recordCount": 3, "method": "", "groups": [
+        {"id": "rdt", "name": "RDT", "versions": [version("RDT")]},
+        {"id": "kept", "name": "Kept", "versions": [version("Kept")], "declared": {**dec, "episodes": 1}},
+        {"id": "bad", "name": "Bad", "versions": [version("Bad")]}]}  # fmt: skip
+    (tmp_path / "inv.json").write_text(json.dumps(inv))
+    incoming = tmp_path / "_incoming"
+    incoming.mkdir()
+    regs = {"rdt": {"id": "rdt", "name": "RDT", "existing": True, "declared": dec},
+            "kept": {"id": "kept", "name": "Kept", "existing": True, "declared": dec},
+            "bad": {"id": "bad", "name": "Bad", "declared": {**dec, "url": "http://x", "guess": "1"}}}  # fmt: skip
+    for k, r in regs.items():
+        (incoming / f"{k}.json").write_text(json.dumps(r))
+    (tmp_path / "_stats").mkdir()
+
+    ds_apply.main(tmp_path / "inv.json", tmp_path / "_stats", tmp_path / "out.json", incoming)
+    groups = {g["name"]: g for g in json.loads((tmp_path / "out.json").read_text())["groups"]}
+    assert groups["RDT"]["declared"] == dec
+    assert groups["Kept"]["declared"]["episodes"] == 1  # an existing statement is never replaced
+    assert "declared" not in groups["Bad"]
+    assert not ds_apply.declared_ok({"hours": None, "url": "https://x"})
+    assert not ds_apply.declared_ok({**dec, "hours": -1})

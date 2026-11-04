@@ -1,4 +1,4 @@
-# 公开数据集巡检协议 v1.3（/mnt/data/datasets → 数据平台）
+# 公开数据集巡检协议 v1.4（/mnt/data/datasets → 数据平台）
 
 巡检 agent 定时把 `/mnt/data/datasets` 里新下载的公开数据集扫成统计并写进平台盘点。平台数据后端（`dsw-1` 的
 `BanzhiFlywheelWeb/data_service.py`）每分钟最多读一次 `_stats/*/summary.json` 和 `_stats/_patrol/latest.json`，
@@ -7,8 +7,9 @@
 
 ## 0. 角色与边界
 - 在 `dsw-1` 上跑（挂着同一个 OSS 的 `/mnt/data`，数据后端也在这台）。
-- 数据集目录只读。只写 `/mnt/data/datasets/_stats/`（扫描结果、日志、巡检状态）和盘点文件（只按第 2 节第 5 步原子替换）。
-- 禁止：在数据集目录里写、移、删；解压落盘；改平台代码、平台数据库（管理员的修改在库里）、`5090-2`；重启 `data_service`；
+- 数据集目录只读。只写 `/mnt/data/datasets/_stats/`（扫描结果、日志、巡检状态、登记文件里第 4、5 节的字段）、盘点文件（只按第 2 节第 5 步原子替换），
+  以及经平台 API 补元数据（只按第 5 节）。
+- 禁止：在数据集目录里写、移、删；解压落盘；改平台代码、直接改平台数据库（管理员的修改在库里）、`5090-2`；重启 `data_service`；
   改已有组的 `id`；OSS 并发读写超过 8（所有 `ds_scan.py` 读进程合计 ≤ 6，留 2 个给写结果）。
 
 ## 1. 下载方约定
@@ -48,6 +49,7 @@
    - 扫描名 `<name>`：登记文件的 `name`，有 `version` 时用 `<name>@<version>`。
    - 顺序：停掉的扫描（见下）→ 新的 `ready` 登记 → `existing` 且 `"rescan": true`、`_stats/<扫描名>/summary.json` 不存在的
      （按登记里的 `priority` 从小到大，缺省 100）。重扫完成后 `summary.json` 在，就不再排；`rescan` 字段不用改回。
+     `rescan` 可以由巡检自己加，规则见第 4 节。
    - 登记里有 `scan` 就用 `ds_scan.py <scan[0]> <扫描名> <scan[1:]...>`；否则按 `layout` 或特征文件选 `ds_scan.py dir <name> <hdf5|mcap|bag|mp4|parquet> <path>`（LeRobot 用 `parquet`），
      压缩包或分片用 `ds_scan.py archive <name> "<path>/**/*.tar*"`；判断不了标 `needs_human`。
    - 命令按下面格式写进 `_stats/_logs/patrol_queue.sh`，输出到 `_stats/_logs/patrol_<date>.log`（`ds_report.py` 靠这两处判断完成）：
@@ -72,6 +74,7 @@
    3. `node BanzhiFlywheelWeb/test_dataset_catalog.cjs /root/ds_new.json`（`dsw-1` 没有 node 就拷到有 node 的机器上校验）。不通过不替换，报告。
    4. `cp <INVENTORY> <INVENTORY>.bak-$(date +%Y%m%d-%H%M%S) && cp /root/ds_new.json <INVENTORY>.tmp && mv <INVENTORY>.tmp <INVENTORY>`
 6. **报告**：写 `_stats/_patrol/latest.json`（第 3 节；先写 `latest.json.tmp` 再 `mv`），在 `_stats/_patrol/patrol.log` 追加一行摘要。
+   每天第一轮另做第 4 节（实测缺口）和第 5 节（元数据补全）。
 7. **解锁**：`rmdir _stats/_patrol/lock`。
 
 ## 3. 巡检报告 `_stats/_patrol/latest.json`
@@ -83,7 +86,8 @@
    {"name": "AgiBotWorld2026", "path": "/mnt/data/datasets/AgiBot/AgiBotWorld2026", "state": "scanning", "note": "120/300 单元"},
    {"name": "", "path": "/mnt/data/datasets/foo", "state": "unregistered", "note": "没有 _incoming 登记文件"}],
  "inventory": {"replaced": true, "backup": "dataset_inventory.json.bak-20261104-103000"},
- "alerts": ["RoboFAC-dataset 第二遍后仍有 3 个 .failed 单元"]}
+ "alerts": ["RoboFAC-dataset 第二遍后仍有 3 个 .failed 单元"],
+ "gaps": [{"name": "BiPlay", "missing": "both", "reason": "unsupported", "note": "RLDS tfrecord，ds_scan.py 不支持"}]}
 ```
 
 - `datasets`：列出巡检关心的每个目录，`state` 只能是下面之一（其他值页面不显示）：
@@ -99,4 +103,48 @@
   | `missing` | 盘点或登记里有，目录不在了 | 逐条列出 |
 
 - `alerts`：要人看的事，一条一句话：第二遍后仍有 `.failed` 单元、扫描 20 分钟没有新输出、盘点校验失败、读进程超额、`/mnt/data` 掉挂载、锁超过 6 小时。
-- 页面只读 `at`、`datasets`、`alerts` 三个字段，其余字段（预检结果、脚本校验等）可以照写，页面不显示；`note`、`alerts` 里不写服务器名、密钥、内部连接信息（页面对所有登录用户可见）。字符串超过 300 字会被截断，逐条列出的最多 50 条、`alerts` 最多 20 条。
+- `gaps`：缺本地实测的盘点组（第 4 节），每天第一轮重算，其余轮次照抄上一轮。
+- 页面只读 `at`、`datasets`、`alerts`、`gaps` 四个字段，其余字段（预检结果、脚本校验等）可以照写，页面不显示；`note`、`alerts` 里不写服务器名、密钥、内部连接信息（页面对所有登录用户可见）。字符串超过 300 字会被截断，逐条列出的最多 50 条、`alerts` 最多 20 条、`gaps` 最多 200 条。
+
+## 4. 实测缺口（每天一次）
+盘点组里所有版本的 `episodes` 都是 null 算缺 Episode，所有版本的 `hours` 都是 null 算缺时长。每个缺口写一条 `gaps`：
+`missing` 是 `episodes|hours|both`，`reason` 只能是下面之一，`note` 一句话写依据（格式、文件名、帧率在哪找过）：
+
+| `reason` | 判断 | 巡检做什么 |
+| :-- | :-- | :-- |
+| `not_downloaded` | 没有登记文件指向它，或登记目录里没有数据文件（只有 README / 标注） | 只报告 |
+| `queued` / `scanning` | 已加 `rescan` 或新登记、等额度 / 扫描在跑 | 只报告 |
+| `unsupported` | 有数据，但不是 `ds_scan.py` 读得了的格式（RLDS tfrecord、npz、自定义二进制等） | 只报告 |
+| `no_fps` | 条数已知，缺时长，数据里找不到帧率或时间戳 | 只报告 |
+| `not_trajectory` | 导航、动捕、点跟踪、纯视频、资产：盘点口径本来不计条数 / 时长 | 只报告 |
+| `needs_human` | 读得了但不该自动扫（见下），或扫过仍算不出 | 只报告 |
+
+**自动加 `rescan`**：同时满足才加——缺 Episode；登记是 `existing`、没有 `summary.json`；在登记目录下往下看最多 4 层（`ls`，不递归遍历、不 `du`），
+数据文件是 LeRobot / parquet、HDF5、mcap、bag，或这些格式的 tar / tar.gz（含分卷）；盘点里这组 `gb` 合计不超过 5000。
+加的字段：`"rescan": true`、`"priority": 100`、`"rescan_by": "patrol"`，数据只在子目录里或目录里混着别的版本时写 `scan`（第 1 节）；
+原文件先拷成 `_stats/_patrol/backup/<id>-<时间>.json` 再原子替换（写 `.tmp` 再 `mv`）。每天最多自动加 3 个。超过 5000 GB 的记 `needs_human`，
+`note` 写体量和建议的 `scan`，由人决定。
+
+## 5. 元数据补全（每天一次）
+新组进盘点时只有名字、数据类型和版本链接；机构、简介、筛选标签、发布方声明的数字由巡检补，管理员之后可以在页面上改。
+
+- **补哪些组**：盘点里没有 `templateId` 的组（页面内置目录之外的），且平台上这组的修改记录里还没有 `desc`。每天最多 10 组，新登记的优先。
+- **怎么写**：用数据集管理员账号的写 key（`/root/.r2s/ds_patrol.env` 里的 `R2S_URL`、`R2S_API_KEY`，权限 600；key 不写进日志、报告和登记）。
+  1. `GET $R2S_URL/api/items?kind=dataset`，找 `id` 等于组 `id` 的记录。
+  2. 只补记录里没有的字段，记录里已有的字段（管理员写的）原样保留；`PUT $R2S_URL/api/items?kind=dataset&id=<组 id>`，body 是合并后的完整记录
+     （PUT 整条替换，漏掉的字段会被清掉），去掉 `_` 开头的字段。
+  3. 可写字段：`org`（≤80 字，发布机构）、`desc`（≤1000 字，中文，按数据集卡片 / 论文写：什么机器人、什么场景、什么任务、什么传感器）、`url`（主页，
+     http(s)）、`f`（筛选标签，见下）。**不写** `episodes`、`hours`、`gb`、`name`、`note`、`custom`：数字只来自本地扫描或下面的 `declared`，
+     写进修改记录会盖掉盘点合计。
+  4. `f` 只用页面 `BanzhiFlywheelWeb/index.html` 里 `DS_FACETS` 的取值：`source`、`domain`、`space`、`form`、`manip`、`robot`、`skill`、`format`、`license`；
+     不写 `local`、`platform`（页面自己算）。查不到的分类不写，不按名字猜；`robot` 没有对应本体就不写，多种本体写 `multi`；许可只认卡片上写明的。
+- **发布方声明的数字**：盘点组没有 `declared` 时，查数据集卡片、`info.json`、论文，写进这组的登记文件（一组多个登记时写第一个）的 `declared`，
+  第 2 节第 5 步的 `ds_apply.py` 会带进盘点，已有的不覆盖：
+
+  ```json
+  "declared": {"episodes": 6000, "hours": null, "qualifier": "超过", "unit": "trajectories", "scope": "whole dataset",
+               "url": "https://arxiv.org/abs/2410.07864", "quote": "6K+ trajectories, and 3M+ frames", "checked": "2026-11-04"}
+  ```
+
+  `url`（https）和 `quote`（原文）必填，`episodes`、`hours` 至少一个；由别的数字推算的写进 `derived` 说明怎么算的；查不到就不写，不能估。
+- 每补一组在 `patrol.log` 追加一行：组 `id`、写了哪些字段、依据链接。写失败（403、400）进 `alerts`，不重试第二次。

@@ -6,7 +6,8 @@ trajectories (real / sim / mixed) fill the counted values; human video only its 
 motion capture, point tracking) only the raw record. Each write names how it was counted.
 A summary named after a group fills that group's largest version; one named GROUP@VERSION fills that version.
 With INCOMING_DIR (PATROL.md registrations), each ready, not pre-existing registration the inventory lacks first gets
-its group and version, numbers unknown.
+its group and version, numbers unknown; a registration's `declared` (the publisher's own figures) fills a group that
+has none.
 """
 
 import datetime
@@ -22,6 +23,7 @@ TAG = re.compile(r"【本地扫描[^】]*】")  # replaced on every sync, so lat
 GROUP_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 CATALOG_URL = re.compile(r"https://(www\.)?(huggingface\.co|modelscope\.cn)/")  # the page refuses any other link
 SOURCES = ("real", "sim", "ego", "mixed", "asset", "unknown")
+DECLARED_KEYS = {"episodes", "hours", "qualifier", "unit", "scope", "derived", "url", "quote", "note", "checked"}
 
 
 def add_registered(inv, incoming):
@@ -72,9 +74,34 @@ def add_registered(inv, incoming):
     return added
 
 
+def declared_ok(d):
+    """The page's rule for a publisher's own figures: known keys, numbers >= 0 or null, at least one, a source link."""
+    if not isinstance(d, dict) or set(d) - DECLARED_KEYS or not str(d.get("url", "")).startswith("https://"):
+        return False
+    nums = [d.get("episodes"), d.get("hours")]
+    if all(n is None for n in nums):
+        return False
+    if any(n is not None and (isinstance(n, bool) or not isinstance(n, int | float) or n < 0) for n in nums):
+        return False
+    return all(isinstance(d[k], str) for k in d if k not in ("episodes", "hours"))
+
+
+def add_declared(inv, incoming):
+    """A registration's `declared` goes to its group when the group has none; existing ones are never replaced."""
+    groups = {g["name"]: g for g in inv["groups"]}
+    added = []
+    for path in sorted(glob.glob(os.path.join(incoming, "*.json"))):
+        r = json.load(open(path))
+        g = groups.get(r.get("name"))
+        if g is not None and not g.get("declared") and declared_ok(r.get("declared")):
+            g["declared"] = r["declared"]
+            added.append((r["name"], "declared"))
+    return added
+
+
 def main(src, sums, dst, incoming=None):
     inv = json.load(open(src))
-    changed = add_registered(inv, incoming) if incoming else []
+    changed = add_registered(inv, incoming) + add_declared(inv, incoming) if incoming else []
     by_name = {g["name"]: g for g in inv["groups"]}
     for p in sorted(glob.glob(os.path.join(sums, "*", "summary.json"))):
         s = json.load(open(p))
