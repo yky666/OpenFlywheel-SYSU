@@ -1,7 +1,7 @@
 # Project Handoff
 
 更新时间：2026-11-04
-本会话分支：`chongzheng/task-pour-beans-plus`（worktree `../RoboDojo-beans-plus`，叠在 `chongzheng/objects-cup-bean-hold` 上）：倒豆子 Plus 任务、127 件杯子池、按杯腔轮廓的对倒专家、五维泛化布局；GPU 探针进行中，专家合格率还很低（「最近任务」第一节）。
+本会话分支：`chongzheng/task-pour-beans-plus`（worktree `../RoboDojo-beans-plus`，叠在 `chongzheng/objects-cup-bean-hold` 上）：倒豆子 Plus 任务、127 件杯子池、刚体豆子、按杯腔和特权信息动态调节的对倒专家（11-04 12 个布局 10 个倒成功）、五维泛化布局；下一步训练 / 基准布局的可行性过滤（「最近任务」第一节）。
 同日另一会话分支：`chongzheng/beans-rigid-probe`（worktree `../RoboDojo-rigid-beans`，基于 `origin/main@96466f8`）：豆子从 PBD 球形粒子改成每颗一个椭球刚体：新物体类型 `granular`、变体任务 `g1d_pour_beans_half_cup_rigid`（红豆 / 绿豆 / 黑豆，每颗尺寸随机），原任务不动；豆子包还在运行目录，没进资产库（「最近任务」第一节）。
 本次会话分支：`chongzheng/objects-cup-bean-hold`（worktree `../RoboDojo-cup-beans`，基于 `origin/main@06c7142`）：共享库 138 件杯子装豆检查，128 件能装（「最近任务」第一节）。
 本会话分支：`chongzheng/platform-assetstore-admin-only`（worktree `../RoboDojo-assetstore-admin`，基于 `origin/main@e9caa3f`）：「资产 · 资产入库」页面和入库记录只给仿真平台管理员，其他账号只看自己的提交（[BanzhiFlywheelWeb PR #2](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/2) + 本仓 [PR #165](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/165) 合并 `df917d1`；**11-03 19:4x 三处都已上线**：`r2s deploy df917d1`、`split.sh data` / `gateway 4b97377`）；「最近任务」第一节）。
@@ -84,14 +84,23 @@
   - 固定朝向的一份，已上传 ModelScope 私有仓库；
   - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
 - **数采平台** `src/real2sim_platform/`（页面名 BanzhiFlywheel，分「仿真平台」和「数据平台」两个板块；数据平台 11-02 前叫「数据集」，现在只有数据集目录一页，之后承载数据统计、质检、查询）：部署在 `5090-2`，经阿里云反向隧道对外访问。10-30 起由 `r2s`（`src/real2sim_platform/ops.sh`）管理：代码是只读 release `/opt/r2s-platform/current`，平台只写状态目录 `/data/r2s-platform/state/`，systemd `r2s-platform` 和 `r2s-platform-tunnel`，不再从 `/root/RoboDojo` 起、不再用 tmux。agent 怎么用见 `AGENTS.md`「Data Platform on `5090-2`」（「最近任务」第一节）。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。**11-01 18:13 起拆分运行**（`src/real2sim_platform/SPLIT.md`）：公网 10081 是阿里云上的网关 `r2s-gateway`（页面、账号、key），`5090-2` 的 `r2s-platform` 只认网关签名（`platform.env` 的 `R2S_GATEWAY_SECRET`），隧道改绑阿里云 `127.0.0.1:18765`；数据集由 `dsw-1` 的 `data_service.py` 提供（隧道 `127.0.0.1:18766`）。仿真后端仍用 `r2s deploy`，网关和数据集后端用 `split.sh`。账号在网关上管理，`5090-2` 的 `users` 表停在 18:13（回滚用）。
-- **服务器**：只用 `5090-2`（8×5090）。
+- **服务器**：平台在 `5090-2`；仿真和采集 11-04 起 `5090-1` … `5090-6` 都能用（`AGENTS.md`「GPU Servers for Simulation」：每卡按空闲显存最多 4 路，大批输出放 `5090-6`，`5090-1/2/5` 的 `/data` 快满）。
   - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。11-03 起正本是 `dsw-1` 的长期资产库（`ASSET_STORE.md`）：新资产用读写 key `asset_client.py submit`，「资产 · 资产入库」审核通过后 `ssh 5090-2 r2s sync-assets`（定时器 10 分钟内也会同步）；平台只显示同步过来的已入库资产。目录仍可写，但直接改动不进平台、资产库出新版本时会被换回（原件留在 `.r2s_trash/`），删掉的已入库文件 10 分钟内补回。旧的备份在 `/data/robodojo-assets/backups/`。物体分两个库：`Object/RoboDojo/` 是官方的，`Object/Real2Sim/` 是自建孪生（10-28 起；RoboDojo 下留有指向它的软链接，见「最近任务」第一节）。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台 10-30 起直接只读这个库；旧的元数据镜像 `/root/RoboDojo_assets/Assets` 不再用，可以删。
-  - 每张卡最多 4 个仿真进程（每个约 6.6 GB，8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
+  - 每张卡最多 4 个仿真进程（每个约 6.6 GB，倒豆子 Plus 刚体豆子 11-04 实测 6.3–6.4 GB；8 个会撑满 32 GB 卡死）；单进程时 GPU 大部分时间空等 CPU，4 个进程单卡吞吐约 3 倍（11-02，「最近任务」第一节）。
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
 
-### 倒豆子 Plus：任务、杯子池、专家、五维泛化布局（2026-11-03 晚，`chongzheng/task-pour-beans-plus`，进行中）
+### 倒豆子 Plus：任务、杯子池、专家、五维泛化布局（2026-11-03 晚 – 11-04，`chongzheng/task-pour-beans-plus`，进行中）
+
+- **11-04 现状**：豆子改成刚体（`granular`，每颗一个凸包，`pack_fill` 装杯，`g1d_beans_rigid_collect` 等 3 个 env 配置，物理 1/600 s、控制 30 Hz、Fabric），专家改成按杯和特权信息动态调节（下面「专家 11-04」）。`5090-2:/data/robodojo-runs/beans-plus-20261103/` 里 `repo_g` 是当前代码，`run_g.sh NAME GPU SEED IDS` 起单回合，`out/{e,f,g}*` 是最后三轮的回合；旧探针、A/B 两组和中间版本 11-04 已删。
+- **专家 11-04**（`scripted_demo.py`，`profiles` 模式；A/B/C… 是 11-04 的单回合对照轮次，见常量注释）：
+  - 倾角从杯腔算（`plus_tilt`：90° − 1.5 cm 弦上的最小外张角 + atan 0.3 + 8°，限 100–135°）；指根下倾 25°（高杯 20°），30° 时满杯在手里滑、掉杯；滚转到所需值 + 30°、最多 170°（负载下实际倾角比公式少 10–25°，留 10° 时 980-4 停在 94° 倒不完）。
+  - 豆流阈值按目标杯口能接的豆子数（口径 / 豆子等效直径）缩放；倾角过 95° 后滚转减半；预倾在最高那颗豆子离杯沿 ≤ 1 cm 或出豆时转慢速。
+  - 特权洒落反馈：豆子出了两杯、低于目标杯沿 1 cm、在杯口外，就回转 2°、停 15 步、杯沿间隙降 3 mm、瞄点按落点前后挪；倾角 < 30° 时掉出的是抓取 / 抬杯漏的，不参与。
+  - 放回时源杯先竖直抬 4 cm 再平移（杯子在手里转了 15° 时撞倒过满的目标杯）。
+  - 结果（12 个布局，各 1 次）：10 个倒成功、至少 4 个严格合格；B 组（旧专家）同 8 个旧布局 2 个。失败：980-7 目标高杯 `tumbler/00004` 倒前从手里滑掉（2/2），981-10 满杯高纸杯一次滑出 64 颗。成功但不合格的多是洒 2–9 颗。
+- **无底杯**：`Rigid/metal_cup/00000` 杯腔底比杯底只高 0.1 mm，站着能装，抬起来豆子留在桌上（981-3、981-4）；`cup_pool.FLOOR_MIN` 0.5 mm 把它标成不能加载（126 件）。0.8–1.4 mm 的 4 件没测，留给可行性过滤。装豆检查从不抬杯，测不出这类问题。
 
 - **用户要求**：把「能站稳、能装」的杯子（上一节 128 件里去掉站不稳的）做成倒豆子 Plus 的任务、数据集和测试基准；20% 杯子只评测不采集；任务和基准都做 5 个维度（空间 / 场景视觉 / 物体 / 视角 / 语言）的泛化，物体名称随机用；指令「把 A 中的豆子全部倒到 B 中」（豆子种类之后指定，现在是红豆）。追问后定下：双手各拿一只杯子空中对倒，再把两杯都平稳放回桌面；29 件 SimReady 杯子做 `object.usd` + metadata 适配后入资产库；划分 = 每族按件分层 + 整族保留（`wave_curve_cup`、`simready_glass`）；数据集 1000 条合格回合。
 - **代码**：
@@ -111,9 +120,8 @@
   - 还没解决的主因：合爪后竖直抬杯时（第 140–165 帧）手臂猛甩、杯子被甩飞（probe3 262 次抬杯里 44 次）。逐帧跟踪（`var/trace*`，`trace_demo.py`）：目标平滑上升，手越落越远（到 3 cm），然后手和杯子朝相反方向弹开；关节力矩 ≤ 3 Nm 没饱和，手臂没碰桌面；失败回合的 IK 雅可比最小奇异值在抓取时是 0（成功回合 0.034），抓取时腕滚转 |q| < 0.05 rad 的大多掉杯、> 0.06 的几乎都不掉。试过都无效（各 4–12 个基线掉杯的布局，0 合格）：每步关节增量限 0.1 rad（`ikclip`）、合爪只挤进杯壁约 5 mm（`squeeze`）、IK 零空间把腕滚转拉到 ±0.12 rad（`roll_*`，已撤回）、倒回速度减半（`slowret`）。下一步该看奇异方向是哪一维、换抓取朝向（`turn` / 下倾角）或换解法，而不是再调 IK 增益。
   - 放杯倒下（`placeA` 约 86°）：倒完往回转时杯子在指垫间转了约 50°，放下时是斜的。
 - **SimReady**：子代理做完 29 件的 `object.usd` 外壳和 metadata（`scripts/objects/simready.py`、`test_simready.py`；`5090-2:/data/robodojo-runs/simready-cups-20261103/`，`check_object` 10 s 29/29、装豆 29/29，质量按材料体积 × 密度截到材质区间）；`check_object` / `render_preview` / `render_lights` 没有 `object.usdz` 时读 `object.usd`，`run_batch` 的资产哈希收 `object.usd`。`cups.json` 按新检查结果重建：127 件全部能加载，划分不变（训练 102 / 评测 25）。**11-04 07:44 已提交资产库** `20261104-074429-789bc1`（58 个文件：29 新增 `object.usd`、29 替换 `metadata.json`；用户给的读写 key，放在 `5090-2:/root/.r2s_beansplus.key`，600；这个 key 在聊天里出现过，用户应在用完后撤销），等「资产 · 资产入库」审核，通过后 `ssh 5090-2 r2s sync-assets`。探针运行目录的 `repo/Assets/Object` 现在指向它的覆盖目录。
-- **验证**：本机 `bash scripts/check.sh`（ruff 0.11.7 venv）217 passed、5 skipped；GPU 只有探针和单回合变体，没有合格率能说明专家已可用。
-- **探针 3 结果**：9/90 合格（`batch/probe3`）。
-- **下一步**：解决抬杯甩飞（见上），之后重跑探针（`probe.sh <名字> <revision>`，会重新生成 seed 972 和 980/981 分片，跑着的探针不能用它）；再处理放杯倾倒；之后 `cup_pool.py split --feasible`、训练 / 基准布局、基准可行性过滤、采 1000 条、发布。PR 叠在 [PR #167](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/167) 上。
+- **验证**：11-04 本机 `bash scripts/check.sh`（ruff 0.11.7 venv）219 passed、5 skipped；GPU 只有上述单回合，每个布局各 1 次。
+- **下一步**：多机部署（`AGENTS.md`「GPU Servers for Simulation」），训练池和评测池布局各跑一遍可行性过滤，按失败原因统计后 `cup_pool.py split --feasible`、生成训练 / 基准布局、基准过滤、采 1000 条合格回合（按现在的合格率约要 2500–3000 个回合）、导出 / 审计 / 上传 / 登记。豆子包资产库提交 `20261104-100704-ecd304` 待审核，通过后 `r2s sync-assets`。PR 叠在 [PR #167](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/167) 上。下面 11-03 的「GPU 调试」「探针结论」是 PBD 豆子和旧专家的记录，抬杯甩飞在 11-04 刚体豆子的 40 多个回合里没再出现。
 
 ### 共享库杯子装豆检查：138 件 128 件能装（2026-11-03，`chongzheng/objects-cup-bean-hold`）
 

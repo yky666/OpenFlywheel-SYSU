@@ -20,6 +20,7 @@ SECTORS = 36  # around the axis; a radius is the median of the sectors' largest
 DZ = 0.0025  # m between profile heights
 SLACK = 0.003  # m: a bean this far over the spill level or outside the profile still counts as inside (a heap settles
 # a little above the spill level; beans tuck under an inward lip the vertical rays do not see)
+PACK_FLOOR = 0.002  # m: inner floor of the tall measuring cup the rigid grain packs settle in (measuring_cup_shape)
 HANDLE = 1.25  # a sector reaching this much past the body's median radius (and 5 mm) is part of a handle
 
 
@@ -119,9 +120,13 @@ def volume(cup, scale=1.0):
     return float(np.sum((area[1:] + area[:-1]) / 2 * np.diff(z))) * scale**3
 
 
-def capacity(cup, scale=1.0):
-    """Beans the cup holds filled to its spill level."""
-    return volume(cup, scale) * PACKING / (np.pi / 6 * BEAN_D**3)
+PBD_GRAIN = dict(volume=np.pi / 6 * BEAN_D**3, packing=PACKING)
+
+
+def capacity(cup, scale=1.0, grain=None):
+    """Beans the cup holds filled to its spill level; `grain` dict(volume (m^3), packing), default the PBD beans."""
+    grain = grain or PBD_GRAIN
+    return volume(cup, scale) * grain["packing"] / grain["volume"]
 
 
 def body_radius(cup, z, scale=1.0):
@@ -158,10 +163,11 @@ def touching(pose_a, cup_a, pose_b, cup_b, scale_a=1.0, scale_b=1.0, gap=0.001):
     return into(pose_a, cup_a, scale_a, pose_b, cup_b, scale_b) or into(pose_b, cup_b, scale_b, pose_a, cup_a, scale_a)
 
 
-def fill_height(cup, beans, scale=1.0):
-    """z (cup frame, scaled) the top of `beans` settled in the cup reaches."""
+def fill_height(cup, beans, scale=1.0, grain=None):
+    """z (cup frame, scaled) the top of `beans` settled in the cup reaches (`grain` as capacity())."""
+    grain = grain or PBD_GRAIN
     z, r = np.asarray(cup["z"]) * scale, np.asarray(cup["r"]) * scale
-    want = beans * (np.pi / 6 * BEAN_D**3) / PACKING
+    want = beans * grain["volume"] / grain["packing"]
     filled = np.r_[0.0, np.cumsum(np.pi * ((r[1:] + r[:-1]) / 2) ** 2 * np.diff(z))]
     return float(np.interp(want, filled, z)) if want < filled[-1] else float(z[-1])
 
@@ -181,3 +187,31 @@ def column(cup, beans, scale=1.0, spacing=1.05 * BEAN_D):
         out.extend((axis[0] + x, axis[1] + y, zi) for x, y in grid[np.hypot(grid[:, 0], grid[:, 1]) <= room])
         zi += spacing
     return np.array(out[:beans]).reshape(-1, 3)
+
+
+def grain_half(pack):
+    """Each grain's largest half extent (m) in a pack (an np.load of pack.npz)."""
+    return (np.abs(pack["hull"]).max(axis=0) * pack["scale"]).max(axis=1)
+
+
+def pack_grain(pack):
+    """A pack's grain for capacity() / fill_height(): its mean volume and packing."""
+    return dict(volume=float(pack["volume"] * np.prod(pack["scale"], axis=1).mean()), packing=float(pack["packing"]))
+
+
+def pack_fill(cup, scale, centres, half, floor=PACK_FLOOR, yaw=0.0, count=None):
+    """Rigid grains of a settled pack (scripts/g1d/rigid_bean_probe.py --pack) that fit in the cup: the pack's
+    `centres` (its container's frame: axis at x = y = 0, inner floor at z = `floor`), turned `yaw` rad about the axis
+    and moved onto the cup's axis and cavity floor (cup frame, scaled), kept where the cavity's narrowest radius over
+    each grain's height, less its largest half extent `half` (m, per grain) and 1.5 mm, holds it, below the spill
+    level. Returns (indices into the pack, lowest first, at most `count`; their centres in the cup frame), the same
+    for the layout generator and GranularObject. A random heap, unlike a lattice of aligned grains that jams."""
+    z, r = np.asarray(cup["z"]) * scale, np.asarray(cup.get("r_in", cup["r"])) * scale
+    c, s = np.cos(yaw), np.sin(yaw)
+    p = np.asarray(centres, float) @ np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+    p = p + [*(np.asarray(cup["axis"]) * scale), z[0] - floor]
+    room = np.min([np.interp(p[:, 2] + d * half, z, r) for d in (-1.0, 0.0, 1.0)], axis=0) - half - 0.0015
+    fit = np.flatnonzero((np.hypot(p[:, 0] - cup["axis"][0] * scale, p[:, 1] - cup["axis"][1] * scale) <= room)
+                         & (p[:, 2] + half <= z[-1]))  # fmt: skip
+    fit = fit[np.argsort(p[fit, 2], kind="stable")][:count]
+    return fit, p[fit]

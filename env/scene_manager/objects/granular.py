@@ -10,6 +10,8 @@ from pxr import Gf, Sdf, Vt
 from scipy.spatial.transform import Rotation
 import torch
 
+from scripts.objects import cup_profile
+
 T = Sdf.ValueTypeNames
 BODY_SCHEMAS = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "PhysxRigidBodyAPI"]
 HULL_SCHEMAS = ["PhysicsCollisionAPI", "PhysicsMeshCollisionAPI", "PhysxCollisionAPI", "MaterialBindingAPI"]
@@ -29,8 +31,12 @@ class GranularObject:
     The grains come from a pack (scripts/g1d/rigid_bean_probe.py --pack): their settled poses in a container's frame,
     per-grain scale and mass, and the grain's hull. The layout entry (Fluid section, physics.type "granular") places
     that frame: default_pos / default_ori (w, x, y, z), env-local. physics: pack, count (the lowest `count` grains of
-    the pack, so a smaller count is a lower fill), friction, restitution, contact_offset, rest_offset, iterations;
-    visual: color (linear RGB), roughness.
+    the pack, so a smaller count is a lower fill), friction, friction_combine (PhysX combine mode with what the grains
+    touch: "min" holds a grain on a cup wall by its own friction, not the average with the cup's), restitution,
+    contact_offset, rest_offset, iterations;
+    visual: color (linear RGB), roughness. With physics.cavity (a cup profile, scripts/objects/cup_profile.py, at
+    cavity_scale) the frame is that cup's instead, and the grains the pack's that fit in its cavity, the pack turned
+    `yaw` rad about its axis (its inner floor at `floor`, cup_profile.PACK_FLOOR): cup_profile.pack_fill.
 
     Like FluidObject, get_particle_positions()[0] are the grain centres, mapped to env-local by init_ori / init_pos
     (here the identity), so the bean counters and fill checks read either kind. `grain` (mean volume, packing) gives a
@@ -57,8 +63,12 @@ class GranularObject:
         self.stage = get_current_stage()
 
         pack = np.load(physics["pack"])
-        order = np.argsort(pack["pose"][:, 2], kind="stable")[: physics.get("count", len(pack["pose"]))]
-        pose, self.grain_scale, mass = pack["pose"][order], pack["scale"][order], pack["mass"][order]
+        if physics.get("cavity"):
+            order, pose = self._in_cavity(pack, physics)
+        else:
+            order = np.argsort(pack["pose"][:, 2], kind="stable")[: physics.get("count", len(pack["pose"]))]
+            pose = pack["pose"][order]
+        self.grain_scale, mass = pack["scale"][order], pack["mass"][order]
         frame = Rotation.from_quat(np.roll(np.asarray(default_ori, dtype=float), -1))
         self.local_pos = frame.apply(pose[:, :3]) + np.asarray(default_pos, dtype=float)
         self.local_quat = (frame * Rotation.from_quat(pose[:, 3:])).as_quat()  # x, y, z, w
@@ -67,6 +77,23 @@ class GranularObject:
         self.count = len(order)
         self._author(pack["hull"], pack["faces"], mass, physics, visual)
         self.view = None
+
+    @staticmethod
+    def _in_cavity(pack, physics):
+        """(pack indices, poses in the cup frame) of the pack's grains that fit in a cup's cavity
+        (cup_profile.pack_fill), the pack turned `yaw` rad about its axis."""
+        yaw = float(physics.get("yaw", 0.0))
+        order, centres = cup_profile.pack_fill(
+            physics["cavity"],
+            float(physics.get("cavity_scale", 1.0)),
+            pack["pose"][:, :3],
+            cup_profile.grain_half(pack),
+            float(physics.get("floor", cup_profile.PACK_FLOOR)),
+            yaw,
+            physics.get("count"),
+        )
+        turn = Rotation.from_euler("z", yaw) * Rotation.from_quat(pack["pose"][order, 3:])
+        return order, np.c_[centres, turn.as_quat()]
 
     def _author(self, hull, faces, mass, physics, visual):
         """All grains in one Sdf change block: an Xform rigid body per grain with its convex hull mesh as collider and
@@ -102,9 +129,11 @@ class GranularObject:
 
         self.stage.DefinePrim(self.prim_path, "Xform")  # and its ancestors: PhysX skips prims under an undefined one
         with Sdf.ChangeBlock():
-            phys = prim(root.AppendChild("physics_material"), "Material", ["PhysicsMaterialAPI"])
+            phys = prim(root.AppendChild("physics_material"), "Material", ["PhysicsMaterialAPI", "PhysxMaterialAPI"])
             attr(phys, "physics:staticFriction", T.Float, friction)
             attr(phys, "physics:dynamicFriction", T.Float, friction)
+            if physics.get("friction_combine"):
+                attr(phys, "physxMaterial:frictionCombineMode", T.Token, physics["friction_combine"], uniform=True)
             attr(phys, "physics:restitution", T.Float, float(physics.get("restitution", 0.1)))
             look = prim(root.AppendChild("look"), "Material")
             shader = prim(look.path.AppendChild("shader"), "Shader")

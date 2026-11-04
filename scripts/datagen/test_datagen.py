@@ -429,6 +429,8 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(len(set(gray.reshape(-1).tolist())), 1)
 
     def test_pour_beans_plus_layouts(self):
+        from scipy.spatial.transform import Rotation
+
         from scripts.datagen import pour_beans_plus_layouts as layouts
 
         cup = {"category": "plastic_cup", "category_idx": 0, "label": "source_cup", "default_pos": [0, 0, 0]}
@@ -443,6 +445,18 @@ class ContractTests(unittest.TestCase):
                 path = assets / layouts.TEMPLATE.format(scene=scene)
                 path.parent.mkdir(parents=True)
                 path.write_text(json.dumps(template))
+            rng = np.random.default_rng(0)
+            n = 4000
+            radius, angle = 0.035 * np.sqrt(rng.random(n)), rng.uniform(0, 2 * np.pi, n)
+            pose = np.c_[radius * np.cos(angle), radius * np.sin(angle), rng.uniform(0.004, 0.17, n)]
+            pose = np.c_[pose, Rotation.random(n, random_state=0).as_quat()]
+            corners = ((-3.5e-3, 3.5e-3), (-2.4e-3, 2.4e-3), (-2.3e-3, 2.3e-3))
+            hull = np.array([[x, y, z] for x in corners[0] for y in corners[1] for z in corners[2]])
+            for kind in layouts.BEANS:
+                path = assets / layouts.BEAN_PACK.format(kind=kind)
+                path.parent.mkdir(parents=True)
+                np.savez(path, pose=pose, scale=np.ones((n, 3)), mass=np.full(n, 1e-4), hull=hull, volume=8.92e-8,
+                         packing=0.55)  # fmt: skip
             pool = json.loads(layouts.POOL.read_text(encoding="utf-8"))
             if not pool.get("split"):
                 pool["split"] = {"train": sorted(pool["cups"])[::2], "eval": sorted(pool["cups"])[1::2]}
@@ -464,12 +478,32 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual(levels["language"] >= 2, bool(g["cups"]["distractors"]))
                 src = next(e for es in lay["Rigid"].values() for e in es if e["label"] == "source_cup")
                 beans = lay["Fluid"]["wuliangye"][0]
-                points = np.asarray(beans["physics"]["spawn"]["points"]) + beans["default_pos"]
+                self.assertEqual((beans["physics"]["type"], beans["bean"]["kind"]), ("granular", g["beans"]["kind"]))
+                self.assertTrue(levels["object"] or g["beans"]["kind"] == "red")
+                self.assertIn(beans["bean"]["zh"], text["zh"])
+                physics = beans["physics"]
+                pack = gen.pack(beans["bean"]["kind"])
+                _, centres = layouts.cup_profile.pack_fill(
+                    physics["cavity"], physics["cavity_scale"], pack["pose"][:, :3],
+                    layouts.cup_profile.grain_half(pack), yaw=physics["yaw"], count=physics["count"],
+                )  # fmt: skip
+                w, x, y, z = beans["default_ori"]
+                points = Rotation.from_quat([x, y, z, w]).apply(centres) + beans["default_pos"]
                 inside = layouts.cup_profile.in_cavity(
                     points, src["default_pos"], src["default_ori"], src["cavity"], src["scale"][0]
                 )
                 self.assertTrue(inside.all() and len(points) == g["beans"]["count"])
-                self.assertEqual((beans["scale"], beans["visual"]["scale"]), ([1.0] * 3, [1.0] * 3))
+                for cup in (src, next(e for es in lay["Rigid"].values() for e in es if e["label"] == "target_cup")):
+                    out = 1 if cup["default_pos"][0] > 0 else -1
+                    up = layouts.demo.plus_grip(cup["cavity"], cup["scale"][0])[0]
+                    grasp = np.add(
+                        cup["default_pos"],
+                        Rotation.from_quat(np.roll(cup["default_ori"], -1)).apply(
+                            np.multiply([*cup["cavity"]["axis"], cup["cavity"]["bottom"]], cup["scale"][0])
+                        ),
+                    ) + [0, 0, up]
+                    shoulder = np.add(layouts.SHOULDER, [0, 0, gen.lifts[scene]]) * [out, 1, 1]
+                    self.assertLessEqual(np.linalg.norm(grasp - shoulder), layouts.REACH_MAX + 1e-3)
             self.assertFalse(seen["train"] & set(cups.eval))
 
     def test_registry_entries_are_complete(self):

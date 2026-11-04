@@ -31,6 +31,9 @@ MIN_TRAIN = 2  # cups a family keeps for training when some of it is held out
 TWIN = "Real2Sim/Rigid/plastic_cup/00000"  # the real cups' twin (L0, G0): always a training cup
 SPLIT_SEED = 20261103
 FALLBACK_MASS = 0.2  # kg, as the cup check, for SimReady cups without one
+# Cavity floor over the underside: Rigid/metal_cup/00000 (0.1 mm) holds beans standing still but they stay on the desk
+# when it is lifted (C probe 2026-11-04); the cup check never lifts a cup
+FLOOR_MIN = 0.0005
 
 
 def family(cup_id):
@@ -65,7 +68,8 @@ def entry(cup_id, record, npz, meta, names=None):
         "capacity": round(cup_profile.capacity(prof)),
         "volume_ml": round(cup_profile.volume(prof) * 1e6),
         # raw SimReady packages (no physics yet) need an object.usd adapter first
-        "loads": bool(meta.get("physics")) or not cup_id.split("/")[2].startswith("simready_"),
+        "loads": (bool(meta.get("physics")) or not cup_id.split("/")[2].startswith("simready_"))
+        and prof["z"][0] - prof["bottom"] >= FLOOR_MIN,
         "names": {lang: list((names or {}).get(lang) or []) for lang in ("zh", "en")},
         "cavity": prof,
     }

@@ -138,8 +138,38 @@ HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.03
 PLUS_RIM_DOWN, PLUS_RIM_MIN, PLUS_PAD, PLUS_SLOPE = (0.4, 0.25), 0.02, 0.02, 10
 PLUS_PITCH, PLUS_TALL = (CUP_PITCH, 20), 0.14
 PLUS_MOUTH, PLUS_LIFT, PLUS_STALL, PLUS_SURGE = 0.215, (0.05, 0.12), 60, 0.015
+# The source cup's tilt from its cavity: a bean at any height leaves once the wall from there to the rim slopes down,
+# tilt > 90 deg - the least wall flare over >= PLUS_CHORD of height + atan(grain friction 0.3, the "min" combine of
+# pour_beans_plus_layouts.GRAIN_COMBINE) + PLUS_TILT_MARGIN (heaps in the corners), within PLUS_NEED. The fingers
+# take the steepest pitch of PLUS_PITCHES (deg; the grasp's reach) that gets there within PLUS_ROLL_NEED of roll;
+# the roll stops PLUS_ROLL_SPARE past it, at most PLUS_ROLL_MAX (B probe 2026-11-04: 170 deg rolled cleanly; at 30
+# deg the loaded cups slid in the hand or fell out of it, C probe; the cups tilt 10-25 deg short of the planned roll
+# under load, E probe: 147 deg of roll tipped a cup to 94 deg and the pour ran dry at the step limit)
+PLUS_CHORD, PLUS_TILT_MARGIN, PLUS_NEED = 0.015, 8.0, (100.0, 135.0)
+PLUS_PITCHES, PLUS_ROLL_NEED, PLUS_ROLL_SPARE, PLUS_ROLL_MAX = (25, 20), 160.0, 30.0, 170.0
+# The stream the target mouth takes: a surge is PLUS_SURGE_MOUTH of its area in grain sections (volume-equivalent
+# diameter) per action (the twin cup, red beans: ~7), a weak stream a PLUS_WEAK share of that; past PLUS_SLOW deg of
+# tilt (the last heap slides all at once, B probe: 7/16 spills went over the far rim at 103-112 deg) the roll is
+# PLUS_SLOW_RATE of C2C_TILT_RATE
+PLUS_SURGE_MOUTH, PLUS_SURGE_GRAINS, PLUS_WEAK = 0.045, (1.5, 12.0), 0.25
+PLUS_SLOW, PLUS_SLOW_RATE = np.deg2rad(95), 0.5
+# Spills (privileged: a grain out of both cavities, PLUS_SPILL_DROP under the target rim, off its mouth): each new one
+# rolls the cup back PLUS_SPILL_BACK and holds the tilt PLUS_SPILL_CALM actions, lowers the lip PLUS_SPILL_LOWER (to
+# PLUS_CLEAR_MIN over the rim) and moves the lip target PLUS_AIM_GAIN of the spill's offset along the pour back toward
+# the mouth centre (over the far rim: back; short of the near rim: further in), at most PLUS_AIM_STEP at a time,
+# within PLUS_AIM. Under PLUS_SPILL_FROM of tilt no bean runs over the rim: beans out then fell in the grasp or the
+# lift and neither steer the lip nor end the dry roll (C probe 2026-11-04: such a bean pushed the lip 1.5 cm in, and
+# the full cup's slide at 85 deg then went over the far rim)
+PLUS_SPILL_DROP, PLUS_SPILL_BACK, PLUS_SPILL_CALM, PLUS_SPILL_FROM = 0.01, np.deg2rad(2.0), 15, np.deg2rad(30)
+# The dry roll also ends once the highest bean is PLUS_LIP_NEAR under the lowest rim point: a full cup's heap then
+# slides out at once (C probe: 15% at 54 deg, over the far rim)
+PLUS_LIP_NEAR = 0.01
+PLUS_SPILL_LOWER, PLUS_CLEAR_MIN, PLUS_AIM_GAIN, PLUS_AIM_STEP, PLUS_AIM = 0.003, 0.015, 0.3, 0.005, (-0.02, 0.015)
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
+# g1d_pour_beans_plus: the poured cup first rises clear of the target's mouth (E probe 2026-11-04: turned 15 deg in the
+# hand, it swept the full target cup over on the way back)
+PLACE_RISE = 0.04
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
 DAMPING = 0.05
 GRASP_ROT = Rotation.from_euler("z", 90, degrees=True)  # fingers forward (+y), wrist camera up: the G1-D zero pose
@@ -271,6 +301,20 @@ def plus_grip(profile, scale):
     ok = slope <= np.tan(np.radians(PLUS_SLOPE))
     pick = z[ok][np.argmin(np.abs(z[ok] - want))] if ok.any() else z[np.argmin(slope)]
     return float(pick - bottom), PLUS_PITCH[height > PLUS_TALL]
+
+
+def plus_tilt(profile, tall=False):
+    """g1d_pour_beans_plus source cup: (tilt it needs, fingers' pitch, most roll), deg, from its cavity (PLUS_CHORD)."""
+    z, r = np.asarray(profile["z"])[1:], np.asarray(profile["r"])[1:]  # the floor sample reads the fillet
+    dz, dr = z[None, :] - z[:, None], r[None, :] - r[:, None]
+    flare = np.degrees(np.arctan2(dr, dz))[dz >= PLUS_CHORD].min() if (dz >= PLUS_CHORD).any() else 0.0
+    need = float(np.clip(90.0 - flare + np.degrees(np.arctan(0.3)) + PLUS_TILT_MARGIN, *PLUS_NEED))
+    for pitch in [p for p in PLUS_PITCHES if not tall or p <= PLUS_PITCH[1]]:
+        p = np.radians(pitch)
+        cos_roll = (np.cos(np.radians(need)) - np.sin(p) ** 2) / np.cos(p) ** 2
+        if cos_roll >= -1 and (roll := np.degrees(np.arccos(cos_roll))) <= PLUS_ROLL_NEED:
+            return need, pitch, min(roll + PLUS_ROLL_SPARE, PLUS_ROLL_MAX)
+    return need, PLUS_PITCHES[-1], PLUS_ROLL_MAX
 
 
 def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
@@ -483,6 +527,10 @@ def cup_to_cup_actions(
         heights[label + "_grip"], pitches[label] = plus_grip(cavity, scale)
         kinds[label], turns[label] = None, 0.0
         axes[label] = np.r_[np.asarray(cavity["axis"]) * scale, (cavity["bottom"] + cavity["top"]) / 2 * scale]
+    if profiles:
+        need, pitches["source_cup"], most = plus_tilt(profiles["source_cup"][0], heights["source_cup"] > PLUS_TALL)
+        print(f"[scripted_demo] source needs {need:.0f} deg of tilt: pitch {pitches['source_cup']}, roll to {most:.0f}")
+        most = np.radians(most)
     for label, out in (("source_cup", side), ("target_cup", -side)) if not profiles else ():
         name = lm.get_instance_name(0, label)
         bbox = lm.get_instance_bbox_vertices(name, 0)
@@ -526,13 +574,14 @@ def cup_to_cup_actions(
     lip_c = centre + np.r_[s_r * pour_dir[:2], height / 2]
     corners_c = centre + np.array(list(itertools.product((-s_r, s_r), (-s_r, s_r), (-height / 2, height / 2))))
     cup_rot, grasp_c, hand_rot = Rotation.identity(), centre + np.array([0.0, 0.0, up - height / 2]), s_hand
+    aim, clear = 0.0, LIP_CLEAR  # lip target moved along the pour, height over the rim (the spill feedback)
 
     def pour(theta, mouth, rim):
         """Source grasp point and hand rotation rolling the cup about its lip over the target mouth; the lip target."""
         tilt = Rotation.from_rotvec(-side * theta * roll_axis)
         rot = tilt * cup_rot
         low = rot.apply(corners_c - lip_c)[:, 2].min()
-        lip = np.r_[mouth - (t_r - LIP_IN) * pour_dir[:2], rim + max(LIP_CLEAR, BODY_CLEAR - low)]
+        lip = np.r_[mouth - (t_r - LIP_IN - aim) * pour_dir[:2], rim + max(clear, BODY_CLEAR - low)]
         return lip + rot.apply(grasp_c - lip_c), tilt * hand_rot, lip
 
     def carry(a, b):
@@ -643,18 +692,68 @@ def cup_to_cup_actions(
     print(
         f"[scripted_demo] source grasp point in the cup {grasp_c.round(3)}, planned z {centre[2] + up - height / 2:.3f}"
     )
-    returning = int(np.ceil(C2C_TILT / RETURN_RATE)) + STEP_MARGIN
+    most = most if profiles else C2C_TILT
+    returning = int(np.ceil(most / RETURN_RATE)) + STEP_MARGIN
+    total = len(inside("source_cup"))
+    if profiles:  # the stream the target mouth takes, in grains per action
+        grain = getattr(fluid, "grain", None) or cup_profile.PBD_GRAIN
+        t_cavity, t_scale = profiles["target_cup"]
+        sections = (2 * t_cavity["r"][-1] * t_scale / (6 * grain["volume"] / np.pi) ** (1 / 3)) ** 2
+        surge_grains = float(np.clip(PLUS_SURGE_MOUTH * sections, *PLUS_SURGE_GRAINS))
+        flow, surge = PLUS_WEAK * surge_grains / total, surge_grains / total
+        print(f"[scripted_demo] target mouth takes {surge_grains:.1f} grains an action")
+    else:  # a few large grains: a weak stream is no grain an action, a surge three
+        flow, surge = max(C2C_FLOW, 0.5 / total), max(PLUS_SURGE, 2.5 / total)
+
+    def fallen():
+        """Per bean: spilled (out of both cups, under the target rim, off its mouth); its offset along the pour from
+        the mouth centre."""
+        pts = beans()
+        t_pos, t_rot = cup("target_cup")
+        mouth = t_pos + t_rot.apply(axes["target_cup"] + [0.0, 0.0, t_height / 2])
+        off = pts[:, :2] - mouth[:2]
+        out = ~inside("source_cup") & ~inside("target_cup") & (pts[:, 2] < mouth[2] - PLUS_SPILL_DROP)
+        return out & (np.hypot(off[:, 0], off[:, 1]) > t_r), off @ pour_dir[:2]
+
     theta, prev, best, stall = 0.0, 0.0, 0.0, 0
+    leaked = 1 - inside("source_cup").mean()
     while theta < C2C_DRY:
         theta = min(theta + dry_rate, C2C_DRY)
         yield steer(theta)
+        prev = 1 - inside("source_cup").mean()
+        if not profiles:
+            continue
+        s_pos, s_rot = cup("source_cup")
+        if beans()[:, 2].max() > (s_pos + s_rot.apply(lip_c))[2] - PLUS_LIP_NEAR:  # a full cup runs early
+            break
+        if theta < PLUS_SPILL_FROM:
+            leaked = prev
+        elif prev - leaked > flow:
+            break
+    lowest = theta
+    spilled, calm = (fallen()[0] if profiles else None), 0
     while (now := 1 - inside("source_cup").mean()) < pour_share and step < env.step_lim - returning:
-        if now - prev < C2C_FLOW:  # tilt further only while the stream is weak
-            theta = min(theta + C2C_TILT_RATE, C2C_TILT)
-        elif profiles and now - prev > PLUS_SURGE:  # and back while it surges: a slug splashes off the target mouth
-            theta = max(theta - C2C_TILT_RATE, C2C_DRY)
+        if profiles:
+            new = (fell := fallen())[0] & ~spilled
+            spilled |= new
+        if profiles and new.any() and theta >= PLUS_SPILL_FROM:
+            theta, calm = max(theta - PLUS_SPILL_BACK, lowest), PLUS_SPILL_CALM
+            clear = max(clear - PLUS_SPILL_LOWER, PLUS_CLEAR_MIN)
+            step_aim = np.clip(PLUS_AIM_GAIN * fell[1][new].mean(), -PLUS_AIM_STEP, PLUS_AIM_STEP)
+            aim = float(np.clip(aim - step_aim, *PLUS_AIM))
+            print(
+                f"[scripted_demo] {step:3d} {new.sum()} spilled {fell[1][new].mean():+.3f} along the pour:"
+                f" tilt back to {np.degrees(theta):.0f}, lip {aim:+.3f} in, {clear:.3f} over the rim"
+            )
+        rate = C2C_TILT_RATE * (PLUS_SLOW_RATE if profiles and theta > PLUS_SLOW else 1.0)
+        if calm:
+            calm -= 1
+        elif now - prev < flow:  # tilt further only while the stream is weak
+            theta = min(theta + rate, most)
+        elif profiles and now - prev > surge:  # and back while it surges: a slug splashes off the target mouth
+            theta = max(theta - rate, lowest)
         prev = now
-        best, stall = (now, 0) if now > best or theta < C2C_TILT else (best, stall + 1)
+        best, stall = (now, 0) if now > best or theta < most else (best, stall + 1)
         if profiles and stall > PLUS_STALL:
             break
         yield steer(theta)
@@ -668,11 +767,13 @@ def cup_to_cup_actions(
     paths = []
     for arm, grip, hand, opening in ((src_arm, s_grip, s_hand, s_open), (tgt_arm, t_grip, t_hand, t_open)):
         now = arm.grasp_point()
-        over = np.r_[grip[:2], max(now[2], grip[2] + C2C_RAISE)]  # back over its place at the carry height, then down
+        up = now + [0.0, 0.0, PLACE_RISE if arm is src_arm and profiles else 0.0]
+        over = np.r_[grip[:2], max(up[2], grip[2] + C2C_RAISE)]  # back over its place at the carry height, then down
         down = grip + [0.0, 0.0, PLACE_CLEAR]
         back = down - hand.apply([PLACE_BACK, 0.0, 0.0]) + [0.0, 0.0, PLACE_BACK]
         keys = [
-            (over, hand, 0, carry(now, over)),
+            (up, hand, 0, carry(now, up)),
+            (over, hand, 0, carry(up, over)),
             (down, hand, 0, carry(over, down) + 10),
             (down, hand, opening, PLACE_OPEN),
             (back, hand, opening, carry(down, back)),

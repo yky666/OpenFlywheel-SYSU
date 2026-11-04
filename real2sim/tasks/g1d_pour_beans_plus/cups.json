@@ -5346,7 +5346,7 @@
    "mass": 0.0621,
    "capacity": 1641,
    "volume_ml": 251,
-   "loads": true,
+   "loads": false,
    "names": {
     "zh": [
      "金属杯",

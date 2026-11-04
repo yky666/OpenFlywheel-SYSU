@@ -1,7 +1,8 @@
 """Layouts of g1d_pour_beans_plus (倒豆子 Plus): training layouts and the graded benchmark, generalized along the five
 dimensions of the README (§三 分级泛化评测集), each at a level L0 (twin) to L3 (out of distribution):
 
-    spatial   L0 the twin cups' places (±1 cm); L1 ±5 cm, handle ±15 deg off the fingers; L2 anywhere in reach,
+    spatial   L0 the twin cups' places (±1 cm; nearer the robot where a cup's grasp is out of the arm's reach,
+              REACH_MAX); L1 ±5 cm, handle ±15 deg off the fingers; L2 anywhere in reach,
               ±30 deg, robot base ±3 cm sideways / to the desk, ±5 deg yaw, lift ±2 cm, desk ±3 cm; L3 the reach's
               edge, ±45 deg, base and desk past the training range (±6 cm, ±10 deg, desk ±5 cm)
     visual    L0 the scene as built; L1 one extra light, brightness and colour temperature near the scene's; L2 1-3
@@ -10,7 +11,8 @@ dimensions of the README (§三 分级泛化评测集), each at a level L0 (twin
               held-out ones
     object    L0 the twin pair (two plastic_cup 00000); L1 training cups of the twin's family; L2 any training cups,
               scaled ±15%; L3 evaluation cups only (cups.json split), half of them scaled past the training range;
-              the bean count a share of the smaller cup's capacity, wider with the level
+              the bean count a share of the smaller cup's capacity, wider with the level; red beans at L0, red,
+              mung or black beans above
     camera    L0 as configured; L1 image brightness / contrast / saturation ±10%; L2 extrinsics (head ±1 cm / ±2 deg,
               wrists ±0.5 cm / ±2 deg), image ±25% and noise; L3 extrinsics past that, blur, over- or underexposure
     language  L0 the canonical instruction with the short names (side names when the cups look alike); L1 any
@@ -19,9 +21,10 @@ dimensions of the README (§三 分级泛化评测集), each at a level L0 (twin
 
 Every layout carries what it was drawn from in "Generalization", its instruction in "Instruction" (--lang; both
 languages in the record), each cup's cavity profile (scripts/objects/cup_profile.py) in its entry, and the beans as
-explicit points standing in the source cup (fluid spawn.points). The robot base moves by moving the scene and every
-object rigidly about the robot root the other way (layouts have no robot pose); the desk height through the scene's
-table lift (scripts/scenes/appearance.py).
+rigid grains of the kind's pack (prepare_pour_half_layouts.BEAN_PACK, in the assets) that fit in the source cup
+(Fluid entry in the cup's frame, physics.type granular, physics.cavity / yaw / count: cup_profile.pack_fill). The
+robot base moves by moving the scene and every object rigidly about the robot root the other way (layouts have no
+robot pose); the desk height through the scene's table lift (scripts/scenes/appearance.py).
 
     train  --count layouts, each dimension at L0 / L1 / L2 with TRAIN_MIX, training cups only, TRAIN_SCENES
     bench  the graded sets G0 (25, all L0) to G3 (50 each) and the single-dimension diagnostics (10 per dimension
@@ -40,6 +43,7 @@ import json
 import math
 from pathlib import Path
 import random
+import re
 import sys
 
 import numpy as np
@@ -48,8 +52,8 @@ from scipy.spatial.transform import Rotation
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.g1d import scripted_demo as demo  # noqa: E402
-from scripts.g1d.build_asset import RED_BEAN_PHYSICS  # noqa: E402
 from scripts.g1d.prepare_bean_pour_layouts import TABLE, ZONES, clutter_library, place_pose  # noqa: E402
+from scripts.g1d.prepare_pour_half_layouts import BEAN_PACK, BEANS, GRAIN_PHYSICS  # noqa: E402
 from scripts.objects import cup_profile  # noqa: E402
 from scripts.objects.cup_pool import POOL, TWIN  # noqa: E402
 from scripts.scenes import appearance  # noqa: E402
@@ -69,6 +73,12 @@ ROBOT_ROOT = np.array([0.0, -0.73])  # env_cfg/robot/g1d*.yml default_root_pos
 TWIN_XY, TWIN_JITTER, NEAR = (0.126, -0.33), 0.01, 0.05
 REACH_X, REACH_Y = (0.05, 0.22), (-0.46, -0.28)
 EDGE_X, EDGE_Y = (0.22, 0.26), ((-0.50, -0.46), (-0.28, -0.25))
+# The arm is straight (elbow ~1.43 rad, the shoulder 0.292 m from the wrist) when a grasp point is ~0.48 m from the
+# shoulder; holding a cup there the IK Jacobian is singular and the lift flings it (probe3: 41% of the grasps with the
+# elbow >= 1.4 lost the cup, 13% below). Every cup's grasp point (its axis, the pads' height) is kept within REACH_MAX
+# of the holding arm's shoulder; the twin places (L0, L1) move toward the robot until it is.
+SHOULDER = (0.1, -0.673, 1.093)  # m, world, |x| and z at lift 0 (g1_d_full_dex1_v4.urdf, robot root at ROBOT_ROOT)
+REACH_MAX = 0.46
 HANDLE_DEV = (0, 15, 30, 45)  # a handle this far off the holding hand's fingers (prepare_bean_pour_layouts)
 CUP_GAP = 0.04  # m between the cups' bodies
 # robot base and desk: train range (L2) and the out-of-distribution bound (L3; sampled past the train range)
@@ -102,13 +112,19 @@ DISTRACTOR_CLEAR, DISTRACTOR_GAP = 0.16, 0.02  # m: from a task cup's centre / b
 # object
 SCALE = {2: (0.85, 1.15), 3: ((0.75, 0.85), (1.15, 1.25))}
 PROBE_SCALES = (1.0, 0.95, 1.05, 0.9, 1.1, 0.85, 1.15)  # the training range (L2)
-RIM_FREE = 0.025  # m the bean lattice stays below each rim: beans settled within ~20 mm of it splash out on the lift
+RIM_FREE = 0.025  # m the beans' heap stays below each rim: beans settled within ~20 mm of it splash out on the lift
 FILL = {0: (0.35, 0.35), 1: (0.3, 0.4), 2: (0.2, 0.5), 3: (0.2, 0.6)}  # beans: share of the smaller capacity
 BEANS_MAX = 1200
 GRIP_WIDTH = (0.03, 0.08)  # m, widest body the pads slide past: >= 7.5 mm a side in the 95 mm opening
 CUP_HEIGHT = (0.05, 0.20)
 MOUTH = 0.02  # m, smallest inner rim radius of a target
-BEANS = {"red_bean": {"zh": "红豆", "en": "red beans", "physics": RED_BEAN_PHYSICS}}
+DEPTH = 0.06  # m, shallowest cavity: RIM_FREE below the rim leaves a shallower cup a few dozen beans
+# beans: one rigid body per grain (GranularObject) of a kind of BEANS, red at object L0, any kind above, taken from
+# the kind's pack (grains settled at random in the tall measuring cup, rigid_bean_probe.py --pack): grains spawned on
+# a lattice lie aligned like bricks and jam in the tilted cup (half the probe's pours left most beans in it). A grain
+# on a cup wall holds by its own friction (dry beans on glazed ceramic or plastic, ~0.3): averaged with the cups'
+# (0.6 static, 1.5 dynamic, RigidObject) they stayed on the lower wall until it sloped ~25 deg past vertical
+GRAIN_COMBINE = "min"
 
 # camera
 WRISTS = ("cam_left_wrist", "cam_right_wrist")
@@ -154,6 +170,7 @@ class Cups:
         up, pitch = demo.plus_grip(prof, scale)
         width = demo.plus_pad_width(prof, scale, up, pitch)
         ok = GRIP_WIDTH[0] <= width <= GRIP_WIDTH[1] and CUP_HEIGHT[0] <= height <= CUP_HEIGHT[1]
+        ok = ok and (prof["z"][-1] - prof["z"][0]) * scale >= DEPTH
         return ok and (not target or prof["r"][-1] * scale >= MOUTH)
 
 
@@ -195,15 +212,41 @@ def handle_yaw(rng, cup, out, level):
     return (fingers + rng.uniform(-HANDLE_DEV[level], HANDLE_DEV[level]) - handle) % 360
 
 
-def draw_places(rng, level, ra, rb):
-    """(side, source xy, target xy): side -1 puts the source cup on the robot's left (the twin's)."""
+def lift_of(scene):
+    """The robot's lift (m, the sum of its two stages) in the scene's robot config."""
+    text = (ROOT / "env_cfg" / "robot" / f"{scene}.yml").read_text()
+    return sum(float(v) for v in re.findall(r"LZ_\w+_Joint:\s*([-\d.eE]+)", text))
+
+
+def reach(xy, up, out, top, base, lift):
+    """Distance (m) from the shoulder on side `out` to a grasp point `up` above the desk top `top` on the cup axis at
+    `xy` (layout frame, before the robot base moves by `base`, transform())."""
+    pivot = np.r_[ROBOT_ROOT, 0.0]
+    point = np.r_[xy, top + up]
+    point = pivot + Rotation.from_euler("z", -base["yaw"], degrees=True).apply(point - pivot)
+    point -= [base["lateral"], base["distance"], 0.0]
+    return float(np.linalg.norm(point - (out * SHOULDER[0], SHOULDER[1], SHOULDER[2] + lift)))
+
+
+def draw_places(rng, level, ra, rb, ups, top, base, lift):
+    """(side, source xy, target xy), None if none found: side -1 puts the source cup on the robot's left (the twin's).
+    `ups`: the source and target cups' grasp heights above the desk; both grasp points within REACH_MAX of their
+    shoulders."""
     side = -1 if level == 0 else rng.choice((-1, 1))
-    for _ in range(500):
+
+    def twin(s, up, margin):
+        """The twin place on side s, moved toward the robot until a grasp `up` high is `margin` inside the reach."""
+        y = TWIN_XY[1]
+        while reach((s * TWIN_XY[0], y), up, s, top, base, lift) > REACH_MAX - margin and y > REACH_Y[0]:
+            y -= 0.005
+        return np.array([s * TWIN_XY[0], y])
+
+    for _ in range(200):
         if level < 2:
             jitter = TWIN_JITTER if level == 0 else NEAR
             xy = [
-                np.add((s * TWIN_XY[0], TWIN_XY[1]), [rng.uniform(-jitter, jitter) for _ in "xy"])
-                for s in (side, -side)
+                twin(s, up, jitter) + [rng.uniform(-jitter, jitter) for _ in "xy"]
+                for s, up in ((side, ups[0]), (-side, ups[1]))
             ]
         else:
             xy = [np.array([s * rng.uniform(*REACH_X), rng.uniform(*REACH_Y)]) for s in (side, -side)]
@@ -215,9 +258,13 @@ def draw_places(rng, level, ra, rb):
                         xy[k][0] = s * rng.uniform(*EDGE_X)
                     else:
                         xy[k][1] = rng.uniform(*rng.choice(EDGE_Y))
-        if xy[0][0] * side > 0 > xy[1][0] * side and np.linalg.norm(xy[0] - xy[1]) >= ra + rb + CUP_GAP:
+        if (
+            xy[0][0] * side > 0 > xy[1][0] * side
+            and np.linalg.norm(xy[0] - xy[1]) >= ra + rb + CUP_GAP
+            and all(reach(p, up, s, top, base, lift) <= REACH_MAX for p, up, s in zip(xy, ups, (side, -side)))
+        ):
             return side, xy[0], xy[1]
-    raise RuntimeError(f"no cup places at spatial L{level}")
+    return None
 
 
 def draw_base(rng, level):
@@ -304,7 +351,7 @@ def instruction(rng, level, templates, names, beans):
         pool = templates["heldout"][lang] if level == 3 else templates[lang]
         index = 0 if level == 0 else int(pick * len(pool))
         text = pool[index]
-        for key, value in (*names[lang].items(), ("<beans>", BEANS[beans][lang])):
+        for key, value in (*names[lang].items(), ("<beans>", BEANS[beans]["name"][lang])):
             text = text.replace(key, value)
         out[lang] = text[0].upper() + text[1:] if lang == "en" else text
     return out, ("heldout" if level == 3 else "train", index)
@@ -337,6 +384,8 @@ class Generator:
     def __init__(self, assets, cups, templates):
         self.assets, self.cups, self.templates = assets, cups, templates
         self.scenes = {}
+        self.lifts = {scene: lift_of(scene) for scene in SCENES}
+        self.packs = {}
         for scene, folder in SCENES.items():
             path = Path(assets) / TEMPLATE.format(scene=scene)
             parts, _, library = appearance.load(ROOT / "real2sim" / "scenes" / folder)
@@ -361,6 +410,12 @@ class Generator:
             if rng.random() < SWAP:
                 out[role] = "mdl/" + rng.choice(groups[rng.choice(names)])
         return out
+
+    def pack(self, kind):
+        """The kind's grain pack (BEAN_PACK under the assets)."""
+        if kind not in self.packs:
+            self.packs[kind] = dict(np.load(Path(self.assets) / BEAN_PACK.format(kind=kind)))
+        return self.packs[kind]
 
     def lights(self, rng, level):
         if not level:
@@ -425,17 +480,23 @@ class Generator:
         )
         template, parts, library = self.scenes[scene]
         cups = self.cups
-        a, b, sa, sb = pair if pair else draw_cups(rng, cups, lv["object"], split)
+        a, b, sa, sb, *kind = pair if pair else draw_cups(rng, cups, lv["object"], split)
         ca, cb = cups.all[a], cups.all[b]
-        side, xa, xb = draw_places(rng, lv["spatial"], radius(ca, sa), radius(cb, sb))
-        base = draw_base(rng, lv["spatial"])
-
-        # the desk: its own height plus the change, less the lift column's (a taller robot sees a lower desk)
-        top = parts["top_z"] + base["table"] - base["lift"]
         mats = self.materials(rng, scene, lv["visual"])
-        choice = {**mats, "table_top_z": round(top, 4) if abs(top - parts["top_z"]) > 1e-6 else None}
         loose = dict(parts, scene=None) if lv["visual"] == 3 else parts  # held-out materials are off the profile
-        room, top = appearance.overrides(loose, choice, library)
+        ups = [demo.plus_grip(c["cavity"], s)[0] for c, s in ((ca, sa), (cb, sb))]
+        for _ in range(50):  # a base whose cup places are in reach
+            base = draw_base(rng, lv["spatial"])
+            # the desk: its own height plus the change, less the lift column's (a taller robot sees a lower desk)
+            top = parts["top_z"] + base["table"] - base["lift"]
+            choice = {**mats, "table_top_z": round(top, 4) if abs(top - parts["top_z"]) > 1e-6 else None}
+            room, top = appearance.overrides(loose, choice, library)
+            places = draw_places(rng, lv["spatial"], radius(ca, sa), radius(cb, sb), ups, top, base, self.lifts[scene])
+            if places:
+                break
+        else:
+            raise RuntimeError(f"no cup places in reach at spatial L{lv['spatial']}")
+        side, xa, xb = places
 
         layout = {k: deepcopy(v) for k, v in template.items() if k not in ("Rigid", "Fluid")}
         layout["Room"].update(room, table_height=top, appearance_choice=choice)
@@ -494,16 +555,20 @@ class Generator:
                 record_clutter.append(f"{category}/{index}")
                 k += 1
 
-        # beans: a share of the smaller capacity, standing in the source cup as a lattice RIM_FREE below either rim
+        # beans: a share of the smaller capacity, the lowest of the kind's settled pack that fit in the source cup
+        # (turned a random yaw), their heap RIM_FREE below its rim and settled RIM_FREE below the target's
+        kind = kind[0] if kind else "red" if lv["object"] == 0 else rng.choice(sorted(BEANS))
+        pack, yaw = self.pack(kind), rng.uniform(0.0, 2 * math.pi)
+        g = cup_profile.pack_grain(pack)
+        cap = min(cup_profile.capacity(c["cavity"], s, g) for c, s in ((ca, sa), (cb, sb)))
         fill = rng.uniform(*FILL[lv["object"]])
-        beans = int(
-            min(BEANS_MAX, fill * min(cup_profile.capacity(ca["cavity"], sa), cup_profile.capacity(cb["cavity"], sb)))
-        )
-        while beans > 50 and not all(
-            len(col := cup_profile.column(c["cavity"], beans, s)) == beans
-            and col[:, 2].max() <= c["cavity"]["z"][-1] * s - RIM_FREE
-            for c, s in ((ca, sa), (cb, sb))
-        ):
+        want = int(min(BEANS_MAX, fill * cap))
+        half = cup_profile.grain_half(pack)
+        idx, cen = cup_profile.pack_fill(ca["cavity"], sa, pack["pose"][:, :3], half, yaw=yaw, count=want)
+        below = cen[:, 2] + half[idx] <= ca["cavity"]["z"][-1] * sa - RIM_FREE
+        beans = int(np.argmin(below)) if not below.all() else len(idx)
+        rim_b = cb["cavity"]["z"][-1] * sb - RIM_FREE
+        while beans > 50 and cup_profile.fill_height(cb["cavity"], beans, sb, g) > rim_b:
             beans = int(beans * 0.95)
 
         lights, light_record = self.lights(rng, lv["visual"])
@@ -518,16 +583,22 @@ class Generator:
         transform(layout, base)
         src = entries["source_cup"]
         fluid = deepcopy(template["Fluid"]["wuliangye"][0])
-        w, x, y, z = src["default_ori"]
-        points = Rotation.from_quat([x, y, z, w]).apply(cup_profile.column(ca["cavity"], beans, sa))
+        bean = BEANS[kind]
         fluid.update(
             default_pos=list(src["default_pos"]),
-            default_ori=[1.0, 0.0, 0.0, 0.0],
+            default_ori=list(src["default_ori"]),  # GranularObject places the grains in the cup's frame
             scale=[1.0, 1.0, 1.0],
-            visual=dict(fluid.get("visual") or {}, scale=[1.0, 1.0, 1.0]),
-        )
-        fluid["physics"] = dict(
-            fluid["physics"], **deepcopy(BEANS["red_bean"]["physics"]), spawn={"points": points.round(5).tolist()}
+            bean=dict(kind=kind, **bean["name"]),
+            physics=dict(
+                GRAIN_PHYSICS,
+                friction_combine=GRAIN_COMBINE,
+                pack=f"$Robodojo_ASSETS/{BEAN_PACK.format(kind=kind)}",
+                cavity=ca["cavity"],
+                cavity_scale=sa,
+                yaw=round(yaw, 4),
+                count=beans,
+            ),
+            visual=dict(visible=True, color=list(bean["color"]), roughness=bean["roughness"]),
         )
         layout["Fluid"] = {"wuliangye": [fluid]}
 
@@ -551,7 +622,7 @@ class Generator:
                 if lang == "en":
                     pair = tuple(f"the {n}" for n in pair)
             names[lang] = {"<source_cup>": pair[0], "<target_cup>": pair[1]}
-        text, template_id = instruction(rng, lang_level, self.templates, names, "red_bean")
+        text, template_id = instruction(rng, lang_level, self.templates, names, kind)
 
         layout["Generalization"] = {
             "split": split,
@@ -559,7 +630,7 @@ class Generator:
             "scene": scene,
             "cups": {"source_cup": a, "target_cup": b, "distractors": record_cups},
             "scale": {"source_cup": round(sa, 3), "target_cup": round(sb, 3)},
-            "beans": {"kind": "red_bean", "count": beans, "fill": round(fill, 3)},
+            "beans": {"kind": kind, "count": beans, "fill": round(fill, 3)},
             "hand": "left" if side < 0 else "right",
             "base": {k_: round(v, 4) for k_, v in base.items()},
             "materials": mats,
@@ -577,7 +648,7 @@ def sets(mode, count, cups=None):
     """[(set name, levels, cup pair)]: training draws, the benchmark's graded sets and diagnostics, or the probe: a
     shuffled cycle of the loadable cups, each once the source and once the target at its scale nearest 1 that the
     expert can hold (PROBE_SCALES; cups held at none left out), the rest L0 (a failed pair is retried against the
-    twin cup to tell which cup failed)."""
+    twin cup to tell which cup failed), the bean kinds in turn."""
     if mode == "probe":
         scaled = []
         for c in sorted(c for c, v in cups.all.items() if v["loads"]):
@@ -586,7 +657,9 @@ def sets(mode, count, cups=None):
                 scaled.append((c, min(fit, key=lambda s: abs(s - 1))))
         random.Random(f"{TASK}/probe").shuffle(scaled)
         zero = dict.fromkeys(DIMS, 0)
-        return [("probe", zero, (a, b, sa, sb)) for (a, sa), (b, sb) in zip(scaled, scaled[1:] + scaled[:1])]
+        kinds = sorted(BEANS)
+        pairs = zip(scaled, scaled[1:] + scaled[:1])
+        return [("probe", zero, (a, b, sa, sb, kinds[i % len(kinds)])) for i, ((a, sa), (b, sb)) in enumerate(pairs)]
     if mode == "train":
         rng = random.Random(f"{TASK}/train-levels")
         return [("train", {d: rng.choices(range(3), TRAIN_MIX)[0] for d in DIMS}, None) for _ in range(count)]

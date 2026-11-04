@@ -10,6 +10,13 @@ Project conventions, layout, eval commands, and validation loops live in `CLAUDE
 - **After** finishing any task that changes files: update `HANDOFF.md` — date, current state, what was done, key decisions, validation actually run (or why not), remaining issues/risks, and the entry point for the next session. Keep its existing sections; trim stale detail instead of only appending.
 - Include the updated `HANDOFF.md` in the same commit as the change. If it conflicts with the code, Git, or test results, those win — fix the file.
 
+## GPU Servers for Simulation
+
+`5090-1` … `5090-6` (8 × RTX 5090, 32 GB each, shared with other users) can all run simulation and data collection in parallel; run dirs go under `/data/robodojo-runs/` on each.
+
+- Budget by free memory, at most 4 sim processes per GPU: one takes ~6.5 GB (g1d_pour_beans_plus, 11-04), and 8 fill a card and hang (11-02, `scripts/datagen/SKILL.md`). Look first (`nvidia-smi --query-compute-apps=gpu_bus_id --format=csv,noheader | sort | uniq -c`, bus `05:0N` is GPU N−1, and `--query-gpu=index,memory.used`) and leave cards others use alone.
+- Large collection output goes to the host with disk to spare (11-04: `5090-6`, ~180 GB free; `5090-1`'s, `5090-2`'s and `5090-5`'s `/data` are nearly full): collect there, or rsync finished batches there from the other hosts. Check `df -h /data` before a batch.
+
 ## Data Platform on `5090-2` (`r2s`)
 
 The team's data-collection platform runs on `5090-2`, apart from everyone's checkouts. `/root/RoboDojo` is a workspace, not the platform: files put there are not shown, and editing it cannot break the platform.

@@ -48,8 +48,9 @@ class G1dPourBeansPlusCommon(G1dPourBeansCupToCupCommon):
             return [layout["Instruction"]]
         lm = self.scene_manager.layout_manager
         sets = json.loads(INSTRUCTIONS.read_text(encoding="utf-8"))
+        bean = next(iter(layout.get("Fluid", {}).values()), [{}])[0].get("bean") or {"zh": "红豆", "en": "red beans"}
         out = []
-        for lang, beans in (("zh", "红豆"), ("en", "red beans")):
+        for lang, beans in (("zh", bean["zh"]), ("en", bean["en"])):
             names = {}
             for label in ("source_cup", "target_cup"):
                 found = lm.get_label_descriptions(env_idx, label=label, lang=lang) or ["cup"]
