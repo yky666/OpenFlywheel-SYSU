@@ -1,6 +1,7 @@
 """Black parts of the G1-D that the official URDF meshes do not separate (numpy only; applied by g1d.add_black_trim).
 
-Arms (BLACK_FACES): black faces of the metal arm links, chosen by face centroid in the link frame.
+Arms (BLACK_FACES): black faces of the metal arm links, chosen by face centroid in the link frame. SCREWS: dark screw
+heads and holes on the wrists, as visual-only discs.
 
 Chassis (AGV_link): the official mesh is one plain silver shell. The real chassis has a black panel over its front face
 with sensor windows (PANEL, WINDOWS), a rubber bumper round its foot (BUMPER) and a lidar puck on its top face (LIDAR);
@@ -22,6 +23,23 @@ BLACK_FACES = {
 
 def _arc(cn, cz, r, t0, t1, k=7):
     return [(cn + r * np.cos(t), cz + r * np.sin(t)) for t in np.linspace(t0, t1, k)]
+
+
+def _ring(cx, cy, r, n):
+    return [(cx + r * np.cos(t), cy + r * np.sin(t)) for t in np.linspace(0.0, 2 * np.pi, n, endpoint=False)]
+
+
+# Screw heads and holes on the wrists' +z faces (link frames), the side the head camera sees; the official meshes have
+# none. Placed from real head-camera frames (G1D-PourBeansEps380 ep134, 640x480, so to about 1 mm); faces no frame
+# shows stay plain. (link suffix, sides, centres (x, y) dropped onto the link along -z, radius.) Both arms: ten screws
+# round the wrist pitch link's flange about the yaw axis (x 0.046; the yaw link hides the ones under it). The yaw
+# motor's oval cap: four holes round the axis on the left arm; two screws at its gripper end and one at the axis on the
+# right arm.
+SCREWS = [
+    ("wrist_pitch_link", ("left", "right"), _ring(0.046, 0.0, 0.0195, 10), 0.0014),
+    ("wrist_yaw_link", ("left",), [(sx * 0.00425, sy * 0.00425) for sx in (1, -1) for sy in (1, -1)], 0.0017),
+    ("wrist_yaw_link", ("right",), [(0.028, 0.0063), (0.028, -0.0063), (-0.003, 0.0)], 0.0014),
+]
 
 
 # Profiles are strips of (n, z): n is the outward offset from a path, z the height; normals are smoothed within a strip
@@ -131,6 +149,42 @@ def panel_meshes(triangles, samples=65):
     points, faces = np.concatenate(points), np.concatenate(faces)
     windows = points, [3] * len(faces), faces.ravel(), np.tile([1.0, 0.0, 0.0], (len(points), 1))
     return panel, windows
+
+
+def screw_mesh(triangles, centres, radius, segments=16):
+    """Discs of `radius` 0.2 mm proud of the link `triangles` (n, 3, 3), where rays down -z through `centres` first
+    hit them, tilted to the surface there. Centres that miss the link are skipped."""
+    t = np.asarray(triangles, dtype=float)
+    v0, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    face_n = np.cross(e1, e2)
+    face_n /= np.maximum(np.linalg.norm(face_n, axis=1, keepdims=True), 1e-12)
+    p = np.cross([0.0, 0.0, -1.0], e2)
+    det = np.einsum("ij,ij->i", e1, p)
+    a = np.linspace(0.0, 2 * np.pi, segments, endpoint=False)
+    points, normals, faces = [], [], []
+    for x, y in centres:
+        s = np.array([x, y, 1.0]) - v0
+        q = np.cross(s, e1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            u, v, dist = np.einsum("ij,ij->i", s, p) / det, q[:, 2] / -det, np.einsum("ij,ij->i", e2, q) / det
+            hit = np.nonzero((np.abs(det) > 1e-12) & (u >= 0) & (v >= 0) & (u + v <= 1) & (dist > 0))[0]
+        if not len(hit):
+            continue
+        k = hit[np.argmin(dist[hit])]
+        n = face_n[k] if face_n[k, 2] > 0 else -face_n[k]
+        e = np.cross(n, [1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0])
+        e /= np.linalg.norm(e)
+        f = np.cross(n, e)
+        centre = np.array([x, y, 1.0 - dist[k]]) + 0.0002 * n
+        start = len(points) * (segments + 1)
+        points.append(np.concatenate([[centre], centre + radius * (np.outer(np.cos(a), e) + np.outer(np.sin(a), f))]))
+        normals.append(np.tile(n, (segments + 1, 1)))
+        i = np.arange(1, segments + 1)
+        faces.append(np.stack([np.full(segments, start), start + i, start + i % segments + 1], axis=1))
+    if not points:
+        return np.zeros((0, 3)), [], np.zeros(0, dtype=int), np.zeros((0, 3))
+    faces = np.concatenate(faces)
+    return np.concatenate(points), [3] * len(faces), faces.ravel(), np.concatenate(normals)
 
 
 def lidar_mesh(segments=96):

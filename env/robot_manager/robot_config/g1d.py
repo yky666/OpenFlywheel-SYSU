@@ -9,18 +9,27 @@ import numpy as np
 from pxr import Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, bumper_mesh, lidar_mesh, panel_meshes
+from env.robot_manager.robot_config._g1d_trim import (
+    BLACK_FACES,
+    SCREWS,
+    bumper_mesh,
+    lidar_mesh,
+    panel_meshes,
+    screw_mesh,
+)
 
 # Real G1-D finish (product photo + head/wrist recordings). URDF colours are diffuse-only, so links matching
 # these names get PBR materials; patterns are disjoint. add_black_trim adds the parts the meshes do not separate.
 MATERIALS = {
     "metal": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.62, 0.63, 0.65), metallic=1.0, roughness=0.5),  # matte
-    "black": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.8),
+    "black": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.3),  # smooth plastic
+    "rubber": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.85),
 }
 GLOSS_BLACK = sim_utils.PreviewSurfaceCfg(diffuse_color=(0.008, 0.008, 0.01), roughness=0.12)  # lidar, front panel
 LINK_MATERIALS = {
     r"torso_link|AGV_link|LZ_.*_Link|.*_(shoulder_.*|elbow|wrist_.*)_link": "metal",
-    r".*_dex1_.*|Yaw_Link|Pitching_Link|head_link|logo_link|.*_Wheel_Link": "black",
+    r".*_dex1_.*|Yaw_Link|Pitching_Link|head_link|logo_link": "black",
+    r".*_Wheel_Link": "rubber",
 }
 
 
@@ -50,19 +59,8 @@ def _paint_faces(link, material, select):
         UsdShade.MaterialBindingAPI.Apply(subset.GetPrim()).Bind(material)
 
 
-def add_black_trim(prim):
-    """Black parts of the G1-D articulation `prim` that its meshes do not separate (_g1d_trim.py): the arm faces in
-    BLACK_FACES, and the chassis front panel with its windows, bumper and lidar. Call after binding the link materials."""
-    stage = prim.GetStage()
-    path = prim.GetPath().AppendPath("Looks/trim_black")
-    MATERIALS["black"].func(str(path), MATERIALS["black"])
-    black = UsdShade.Material(stage.GetPrimAtPath(path))
-    for side in ("left", "right"):
-        for suffix, select in BLACK_FACES.items():
-            link = prim.GetChild(f"{side}_{suffix}")
-            if link and link.GetChild("visuals"):
-                _paint_faces(link, black, select)
-    link = prim.GetChild("AGV_link")
+def _link_triangles(link):
+    """Triangles (n, 3, 3) of the link's visual meshes, in the link frame."""
     link.GetChild("visuals").SetInstanceable(False)
     xform_cache = UsdGeom.XformCache()
     tris = []
@@ -78,25 +76,55 @@ def add_black_trim(prim):
             face = indices[start : start + k]
             tris += [pts[[face[0], face[i], face[i + 1]]] for i in range(1, k - 1)]
             start += k
+    return np.array(tris)
+
+
+def _add_mesh(stage, path, mesh_data, material):
+    points, counts, indices, normals = mesh_data
+    mesh = UsdGeom.Mesh.Define(stage, path)  # visual only: no collision API
+    mesh.CreatePointsAttr(points.tolist())
+    mesh.CreateFaceVertexCountsAttr(counts)
+    mesh.CreateFaceVertexIndicesAttr(indices.tolist())
+    mesh.CreateDoubleSidedAttr(True)
+    mesh.CreateNormalsAttr(normals.tolist())
+    mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
+
+
+def add_black_trim(prim):
+    """Parts of the G1-D articulation `prim` that its meshes do not separate (_g1d_trim.py): the arm faces in
+    BLACK_FACES, the wrist SCREWS, and the chassis front panel with its windows, bumper and lidar. Call after binding
+    the link materials."""
+    stage = prim.GetStage()
+    path = prim.GetPath().AppendPath("Looks/trim_black")
+    MATERIALS["black"].func(str(path), MATERIALS["black"])
+    black = UsdShade.Material(stage.GetPrimAtPath(path))
+    path = prim.GetPath().AppendPath("Looks/trim_rubber")
+    MATERIALS["rubber"].func(str(path), MATERIALS["rubber"])
+    rubber = UsdShade.Material(stage.GetPrimAtPath(path))
+    for side in ("left", "right"):
+        for suffix, select in BLACK_FACES.items():
+            link = prim.GetChild(f"{side}_{suffix}")
+            if link and link.GetChild("visuals"):
+                _paint_faces(link, black, select)
+        for suffix, sides, centres, radius in SCREWS:
+            link = prim.GetChild(f"{side}_{suffix}")
+            if side in sides and link and link.GetChild("visuals"):
+                screws = screw_mesh(_link_triangles(link), centres, radius)
+                _add_mesh(stage, link.GetPath().AppendChild("screws"), screws, rubber)
     path = prim.GetPath().AppendPath("Looks/gloss_black")
     GLOSS_BLACK.func(str(path), GLOSS_BLACK)
     gloss = UsdShade.Material(stage.GetPrimAtPath(path))
-    panel, windows = panel_meshes(tris)
-    for name, (points, counts, indices, normals), material in (
+    link = prim.GetChild("AGV_link")
+    panel, windows = panel_meshes(_link_triangles(link))
+    for name, mesh_data, material in (
         ("front_panel", panel, gloss),
-        ("panel_windows", windows, black),
-        ("bumper", bumper_mesh(), black),
+        ("panel_windows", windows, rubber),
+        ("bumper", bumper_mesh(), rubber),
         ("lidar", lidar_mesh(), gloss),
     ):
-        mesh = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild(name))  # visual only: no collision API
-        mesh.CreatePointsAttr(points.tolist())
-        mesh.CreateFaceVertexCountsAttr(counts)
-        mesh.CreateFaceVertexIndicesAttr(indices.tolist())
-        mesh.CreateDoubleSidedAttr(True)
-        mesh.CreateNormalsAttr(normals.tolist())
-        mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
-        mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
-        UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
+        _add_mesh(stage, link.GetPath().AppendChild(name), mesh_data, material)
 
 
 @sim_utils.clone
