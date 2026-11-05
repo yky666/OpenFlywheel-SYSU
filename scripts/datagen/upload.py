@@ -12,10 +12,14 @@ import json
 from pathlib import Path
 import sys
 
+UPLOAD_CACHE = ".ms_upload_cache"  # upload_folder (modelscope >= 1.40) writes it into the folder; never uploaded
+
 
 def local_files(root):
     return {
-        str(p.relative_to(root)): p for p in root.rglob("*") if p.is_file() and p.relative_to(root).parts[0] != "images"
+        str(p.relative_to(root)): p
+        for p in root.rglob("*")
+        if p.is_file() and p.relative_to(root).parts[0] not in ("images", UPLOAD_CACHE)
     }
 
 
@@ -44,7 +48,7 @@ def main():
             folder_path=str(args.dataset),
             repo_type="dataset",
             commit_message=f"{args.name}: {final['export']['episodes']} episodes ({final['acceptance_version']})",
-            ignore_patterns=["images/**"],
+            ignore_patterns=["images/**", UPLOAD_CACHE],
         )
         print(json.dumps(dict(repo=repo, uploaded=True)))
     elif args.mode == "verify":
