@@ -30,6 +30,10 @@ REAL_MAP = {
     "large_d435": LARGE_D435,
     "dex1_rgb": DEX1_RGB,
     "g1d_head": G1D_HEAD,
+    "g1d_calib_head_left": G1D_CALIB_HEAD_LEFT,
+    "g1d_calib_head_right": G1D_CALIB_HEAD_RIGHT,
+    "g1d_calib_left_wrist": G1D_CALIB_LEFT_WRIST,
+    "g1d_calib_right_wrist": G1D_CALIB_RIGHT_WRIST,
 }
 
 VISUAL_MAP = {
@@ -337,6 +341,13 @@ class CameraManager:
                             near_distance=args_info["clipping_range"][0],
                             far_distance=args_info["clipping_range"][1],
                         )
+                    if args_info.get("horizontal_aperture_offset") is not None:  # calibrated principal point
+                        cur_camera.prim.GetAttribute("horizontalApertureOffset").Set(
+                            args_info["horizontal_aperture_offset"]
+                        )
+                        cur_camera.prim.GetAttribute("verticalApertureOffset").Set(
+                            args_info["vertical_aperture_offset"]
+                        )
                     self.cameras[env_id].append(cur_camera)
 
                 cam_id += 1
@@ -466,7 +477,12 @@ class CameraManager:
         width, height = args_info["resolution"]
         fx = (width * args_info["focal_length"]) / args_info["horizontal_aperture"]
         cx, cy = width / 2.0, height / 2.0
-        return np.array([[fx, 0, cx], [0, fx, cy], [0, 0, 1]], dtype=np.float64)
+        fy = fx
+        if args_info.get("horizontal_aperture_offset") is not None:  # calibrated types: fy and principal point
+            fy = (height * args_info["focal_length"]) / args_info["vertical_aperture"]
+            cx -= args_info["horizontal_aperture_offset"] * width / args_info["horizontal_aperture"]
+            cy += args_info["vertical_aperture_offset"] * height / args_info["vertical_aperture"]
+        return np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]], dtype=np.float64)
 
     def get_camera_extrinsics(self, cam_id: int, env_id: int) -> np.ndarray:
         """
