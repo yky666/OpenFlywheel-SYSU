@@ -84,13 +84,16 @@ class BodyTests(unittest.TestCase):
             self.assertLess(len(ring), len(c) / 2)
 
     def test_lidar_sits_on_the_chassis_in_front_of_the_column(self):
-        points, counts, indices = lidar_mesh()
+        points, counts, indices, normals = lidar_mesh()
         self.assertEqual(sum(counts), len(indices))
         self.assertEqual(set(indices.tolist()), set(range(len(points))))
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.0)
+        outward = np.einsum("ij,ij->i", normals[:, :2], points[:, :2] - LIDAR["base"][:2])
+        self.assertTrue(np.all((outward > -1e-9) & (normals[:, 2] > -0.2)))  # out and up (the bulge's foot dips)
         lo, hi = points.min(0), points.max(0)
         top = self.triangles("AGV_link")[..., 2].max()
         self.assertAlmostEqual(lo[2], top - 0.0015, delta=1e-3)  # seated in the top face
-        self.assertAlmostEqual(hi[2] - lo[2], LIDAR["height"])
+        self.assertAlmostEqual(hi[2] - lo[2], 0.041)
         column = self.triangles("LZ_ot_Link")[..., 0].max()  # LZ_ot_Link sits on the chassis axis
         self.assertGreater(lo[0], column)
         self.assertAlmostEqual(lo[1] + hi[1], 0.0)

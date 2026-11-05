@@ -24,28 +24,45 @@ FRONT_WALL_X = 0.25  # outer face of the front wall (0.258..0.273, bowed); its i
 PANEL = {1: (-0.16, 0.16), 2: (-0.038, 0.09)}  # axis -> (low, high)
 BUMPER = {2: (-0.1, -0.059)}
 PROUD = 0.001
-# Cylinder on the top face (z 0.0855) just in front of the lift column (x +-0.079), about 10 cm across and 4 cm tall in
-# the product photo; the official 215 mm chassis height leaves it out. Estimated from the photo, not measured.
-LIDAR = dict(centre=(0.135, 0.0, 0.1045), radius=0.05, height=0.04)
+# Glossy black puck on the top face (z 0.0855) just in front of the lift column (x +-0.079); the official 215 mm chassis
+# height leaves it out. Product photo: a wider foot ring, a slightly bulging body about 9.5 cm across and a rounded top
+# edge, 4 cm tall. Estimated from the photo, not measured. Profile: strips of (r, z) above `base`; normals are smoothed
+# within a strip and break between strips (the foot's edges stay crisp).
+_FILLET = [(0.041 + 0.006 * np.cos(t), 0.034 + 0.006 * np.sin(t)) for t in np.linspace(0.0, np.pi / 2, 7)]
+LIDAR = dict(
+    base=(0.135, 0.0, 0.0845),  # seated 1 mm into the top face
+    strips=[
+        [(0.054, 0.0), (0.054, 0.008)],  # foot ring
+        [(0.054, 0.008), (0.047, 0.0095)],
+        [(0.047, 0.0095), (0.0478, 0.018), (0.048, 0.025), (0.0477, 0.031), *_FILLET, (0.03, 0.0405), (0.0, 0.041)],
+    ],
+)
 
 
 def lidar_mesh(segments=96):
-    """Points (2 * segments + 2, 3), face vertex counts and indices of the LIDAR cylinder: side quads and both caps as
-    triangle fans. (UsdGeom.Cylinder renders as a 12-sided prism in RTX, and a 96-gon cap shades unevenly.)"""
+    """Points, face vertex counts, indices and vertex normals of the LIDAR puck, its profile strips turned about z.
+    (UsdGeom.Cylinder renders as a 12-sided prism in RTX.)"""
     a = np.linspace(0.0, 2 * np.pi, segments, endpoint=False)
-    ring = np.stack([LIDAR["radius"] * np.cos(a), LIDAR["radius"] * np.sin(a), np.zeros(segments)], axis=1)
-    half = np.array([0.0, 0.0, LIDAR["height"] / 2])
-    points = np.concatenate([ring - half, ring + half, [-half, half]]) + LIDAR["centre"]
+    cos, sin = np.cos(a)[:, None], np.sin(a)[:, None]
     i = np.arange(segments)
     j = (i + 1) % segments
-    bottom, top = np.full(segments, 2 * segments), np.full(segments, 2 * segments + 1)
-    faces = [
-        np.stack([i, j, j + segments, i + segments], axis=1),
-        np.stack([bottom, j, i], 1),
-        np.stack([top, i + segments, j + segments], 1),
-    ]
-    counts = [4] * segments + [3] * (2 * segments)
-    return points, counts, np.concatenate([f.ravel() for f in faces])
+    points, normals, faces = [], [], []
+    for strip in LIDAR["strips"]:
+        p = np.array(strip)
+        d = np.diff(p, axis=0)
+        seg = np.stack([d[:, 1], -d[:, 0]], axis=1)  # outward normal of each profile segment
+        seg /= np.linalg.norm(seg, axis=1, keepdims=True)
+        n = np.concatenate([seg[:1], seg[:-1] + seg[1:], seg[-1:]])
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        start = sum(len(q) for q in points)
+        for k, ((r, z), (nr, nz)) in enumerate(zip(p, n)):
+            points.append(np.concatenate([r * cos, r * sin, np.full((segments, 1), z)], axis=1))
+            normals.append(np.concatenate([nr * cos, nr * sin, np.full((segments, 1), nz)], axis=1))
+            if k:
+                lo, hi = start + (k - 1) * segments, start + k * segments
+                faces.append(np.stack([lo + i, lo + j, hi + j, hi + i], axis=1))
+    faces = np.concatenate(faces)
+    return np.concatenate(points) + LIDAR["base"], [4] * len(faces), faces.ravel(), np.concatenate(normals)
 
 
 def _clip(poly, axis, low, high):

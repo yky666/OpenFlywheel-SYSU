@@ -17,6 +17,7 @@ MATERIALS = {
     "metal": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.62, 0.63, 0.65), metallic=1.0, roughness=0.5),  # matte
     "black": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.8),
 }
+LIDAR_MATERIAL = sim_utils.PreviewSurfaceCfg(diffuse_color=(0.015, 0.015, 0.018), roughness=0.12)  # glossy plastic
 LINK_MATERIALS = {
     r"torso_link|AGV_link|LZ_.*_Link|.*_(shoulder_.*|elbow|wrist_.*)_link": "metal",
     r".*_dex1_.*|Yaw_Link|Pitching_Link|head_link|logo_link|.*_Wheel_Link": "black",
@@ -83,15 +84,19 @@ def add_black_trim(prim):
     trim.CreateFaceVertexCountsAttr([len(poly) for poly in polygons])
     trim.CreateFaceVertexIndicesAttr(list(range(sum(len(poly) for poly in polygons))))
     trim.CreateDoubleSidedAttr(True)
-    points, counts, indices = lidar_mesh()
+    UsdShade.MaterialBindingAPI.Apply(trim.GetPrim()).Bind(black)
+    points, counts, indices, normals = lidar_mesh()
     lidar = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild("lidar"))  # visual only, like the trim
     lidar.CreatePointsAttr(points.tolist())
     lidar.CreateFaceVertexCountsAttr(counts)
     lidar.CreateFaceVertexIndicesAttr(indices.tolist())
     lidar.CreateDoubleSidedAttr(True)
+    lidar.CreateNormalsAttr(normals.tolist())
+    lidar.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
     lidar.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
-    for part in (trim, lidar):
-        UsdShade.MaterialBindingAPI.Apply(part.GetPrim()).Bind(black)
+    path = prim.GetPath().AppendPath("Looks/lidar_gloss")
+    LIDAR_MATERIAL.func(str(path), LIDAR_MATERIAL)
+    UsdShade.MaterialBindingAPI.Apply(lidar.GetPrim()).Bind(UsdShade.Material(stage.GetPrimAtPath(path)))
 
 
 @sim_utils.clone
