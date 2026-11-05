@@ -1,0 +1,14 @@
+{
+  "collected_at": "2026-11-05 09:30",
+  "summary": "脚本专家只用 54 只训练杯，在办公室 g1d 和深圳 g1d_shenzhen_lab 两个场景从 4000 个训练布局里采了 2316 回合，1054 回合通过 plus_v1；按运行顺序取前 1000 个不同布局导出（LeRobot v3.0，646001 帧，878 种指令），审计 1000/1000 重新判定合格。",
+  "attempts": 2316,
+  "accepted": 1054,
+  "expert_success_rate": 0.455,
+  "dataset": "g1d_pour_beans_plus_1000",
+  "location": "OSS /mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_1000.tar（DLC 数据源 d-88tn5egxf1zduc4xk1，sha256 7cea9694c3852d23a55a9fe275909da4f472bd7dd129f2f7fc8e444526146a6c）；解开的数据集在 dsw-1:/root/beans-plus/lerobot/g1d_pour_beans_plus_1000",
+  "layouts": {
+    "g1d": [1210, 1211, 1212, 1213, 1214, 1215, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224],
+    "g1d_shenzhen_lab": [1230, 1231, 1232, 1233, 1234, 1235, 1236, 1240, 1241, 1242, 1243, 1244]
+  },
+  "issues": "办公室 641 回合、深圳 359 回合。四台机器采集（5090-4、5090-3、5090-1、5090-6，代码 6733fe1）；5090-1 根分区满导致不少 worker 启动卡死或段错误，缓存和临时目录改到 /data 后正常。第一遍审计在一条回合上把放回高度差判为 1.003 cm（阈值 1 cm）：开局高度记录被舍入到 0.1 mm，采集时在线判定用的是精确值；审计放宽 0.05 mm 后 1000/1000 通过，之后的记录改存到微米。未做开环回放抽查；ModelScope 私有仓库待上传。训练：DLC 4 节点 × 8 卡 OpenWAM（dlcvwcutnj0vpk7o）。"
+}

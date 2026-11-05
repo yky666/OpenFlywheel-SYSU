@@ -1,6 +1,6 @@
 # Project Handoff
 
-更新时间：2026-11-04
+更新时间：2026-11-05
 本会话分支：`chongzheng/task-pour-beans-plus`（worktree `../RoboDojo-beans-plus`，叠在 `chongzheng/objects-cup-bean-hold` 上）：倒豆子 Plus 任务、127 件杯子池、刚体豆子、按杯腔和特权信息动态调节的对倒专家（11-04 12 个布局 10 个倒成功）、五维泛化布局；下一步训练 / 基准布局的可行性过滤（「最近任务」第一节）。
 同日另一会话分支：`chongzheng/beans-rigid-probe`（worktree `../RoboDojo-rigid-beans`，基于 `origin/main@96466f8`）：豆子从 PBD 球形粒子改成每颗一个椭球刚体：新物体类型 `granular`、变体任务 `g1d_pour_beans_half_cup_rigid`（红豆 / 绿豆 / 黑豆，每颗尺寸随机），原任务不动；豆子包还在运行目录，没进资产库（「最近任务」第一节）。
 本次会话分支：`chongzheng/objects-cup-bean-hold`（worktree `../RoboDojo-cup-beans`，基于 `origin/main@06c7142`）：共享库 138 件杯子装豆检查，128 件能装（「最近任务」第一节）。
@@ -107,7 +107,11 @@
   - 平台：`real2sim/collections/g1d_pour_beans_plus-r1/round.json` 已 `r2s publish`（`5090-2` 运行目录 `real2sim/collections/`），导出后补 `result.json`。数据集（`simdataset`）的 `parts` 要在已部署版本的 `registry.json` 里，合并并 `r2s deploy` 后才能建。
   - ModelScope：`5090-2` 上保存的登录现在是 `liujzh`（不是之前发布用的 `ChongZheng`），没用；`dsw-1:/root/ms-venv`（modelscope 1.40.2）等用户自己 `modelscope login`。
   - DLC：`dsw-share1` 禁止 CreateJob（共享 DSW 的拦截，只放行 keepwarm），从 `dsw-1` 提交。优先级 1 的两个 8 卡试跑排了 7 个多小时没调度；工作空间里别人多用 9，`--priority`（默认 9）和 `--gpus-per-node` 加进 `g1d_train_dlc.py` / `rsi_train.dlc_job`。1 × 4 卡、优先级 9 的试跑 `dlct1p6obso62b9k` 30 秒内调度并成功：拉数据 + 转 EEF20 39 s，60 步 1.1–1.5 s / 步（每卡 batch 2），loss 0.132，权重回写 `/mnt/data/chongzheng/openwam_g1/dlc/plus_pilot4-20261105T092455/out/`。数据集现在给 `.tar`（ossfs 写单个大文件约 14 MB/s，写展开目录慢得多），pod 里解到本地盘。OpenWAM 副本 `owam_g1dsim` 的 `G1DSelfDataset` 只认头部相机 `cam_left_high` / `cam_head`，XPolicyLab 转换器导出的是 `cam_high`：副本里改成两个仿真名都认（原文件存为 `g1_dex1.py.orig-20261105`），第一次试跑 `dlc1ty4dfvs5rk4l` 就是因此「empty head-video decode」失败。
-  - 下一步：导出完 → `audit.py` → tar 到 `/mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_1000.tar`（核对 sha256）→ ModelScope（用户登录后）→ registry、`result.json` → 4 × 8 卡优先级 9 正式训练（`g1d_train_dlc.py submit --name g1d_pour_beans_plus_1000 --dataset …tar --nodes 4 --steps 6000`）。
+- **11-05 下午现状（数据集发布到 OSS、32 卡训练已提交）**：
+  - 导出 13:55 完成：1000 回合 / 646001 帧 / 878 种指令（办公室 641：种子文件夹 1210–1224；深圳 359：1230–1236、1240–1244），读回校验通过。`audit.py` 1000/1000 重新判定合格、布局互不重复（`final_validation.json` `validated`）。第一遍停在 `plus_office_a/seed1215/episode_000040`：放回高度差 1.003 cm > 1 cm，因为 sidecar 的 `start_z` 舍入到 0.1 mm、在线判定用精确值；插件审计阈值放宽 0.05 mm，之后的 sidecar 存到 µm。没做开环回放抽查。
+  - OSS：`/mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_1000.tar`（35206410240 字节，含审计文件，写入和从 OSS 读回的 sha256 都是 `7cea9694…`）；`dsw-1` 的 AccessKey 直连 OSS bucket 403，只能经 ossfs 挂载写。registry 已登记（ModelScope 一栏 PENDING），`real2sim/collections/g1d_pour_beans_plus-r1/result.json` 已 `r2s publish`。
+  - 训练：`dlcvwcutnj0vpk7o`（4 × 8 卡、每卡 batch 8、全局 256、6000 步、每 1000 步存、优先级 9），作业目录 `/mnt/data/chongzheng/openwam_g1/dlc/g1d_pour_beans_plus_1000-20261105T142800/`（`train-rank<N>.log` 每 5 分钟刷新，权重在 `out/`）。
+  - 剩余：ModelScope 私有仓库（用户在 `dsw-1` 执行 `/root/ms-venv/bin/modelscope login` 后用 `upload.py check / upload / verify`）；平台数据集（`simdataset`）要等本分支合并并 `r2s deploy`；撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；`dsw-1:/root/beans-plus/` 是容器层，正本以 OSS tar 为准。
 - **11-04 现状**：豆子改成刚体（`granular`，每颗一个凸包，`pack_fill` 装杯，`g1d_beans_rigid_collect` 等 3 个 env 配置，物理 1/600 s、控制 30 Hz、Fabric），专家改成按杯和特权信息动态调节（下面「专家 11-04」）。`5090-2:/data/robodojo-runs/beans-plus-20261103/` 里 `repo_g` 是当前代码，`run_g.sh NAME GPU SEED IDS` 起单回合，`out/{e,f,g}*` 是最后三轮的回合；旧探针、A/B 两组和中间版本 11-04 已删。
 - **专家 11-04**（`scripted_demo.py`，`profiles` 模式；A/B/C… 是 11-04 的单回合对照轮次，见常量注释）：
   - 倾角从杯腔算（`plus_tilt`：90° − 1.5 cm 弦上的最小外张角 + atan 0.3 + 8°，限 100–135°）；指根下倾 25°（高杯 20°），30° 时满杯在手里滑、掉杯；滚转到所需值 + 30°、最多 170°（负载下实际倾角比公式少 10–25°，留 10° 时 980-4 停在 94° 倒不完）。

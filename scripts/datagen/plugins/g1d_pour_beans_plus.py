@@ -62,11 +62,11 @@ def moved(poses, start):
     return float(np.linalg.norm(poses[:, :2] - start[:, :2], axis=1).max()) if len(start) else 0.0
 
 
-def settled(counts, poses, start_z):
+def settled(counts, poses, start_z, rest=REST_M):
     return bool(
         counts["target"] == counts["total"]
         and all(tilt_deg(p) <= UPRIGHT_DEG for p in poses)
-        and np.all(np.abs(np.asarray(poses)[:, 2] - start_z) <= REST_M)
+        and np.all(np.abs(np.asarray(poses)[:, 2] - start_z) <= rest)
     )
 
 
@@ -137,7 +137,7 @@ class Episode:
             initial_counts=self.initial_counts,
             final_counts=self.final_counts,
             cups={label: {"cavity": cup, "scale": scale} for label, (cup, scale) in self.cups.items()},
-            start_z=self.start_z.round(4).tolist(),
+            start_z=self.start_z.round(6).tolist(),
             touched=self.touched,
             distractors=self.distractors,
             distractor_moved_m=round(self.moved, 4),
@@ -157,10 +157,11 @@ def audit(privileged, quality):
     cups = {label: (quality["cups"][label]["cavity"], quality["cups"][label]["scale"]) for label in LABELS}
     start = count(privileged["initial_particles"].astype(float), poses[0], cups)
     assert start["source"] == total, start
-    start_z = np.asarray(quality["start_z"])
+    # Sidecars before 2026-11-05 round start_z to 0.1 mm; the online check used the exact value.
+    start_z, rest = np.asarray(quality["start_z"]), REST_M + 5e-5
     for points, frame in zip(particles[-HOLD:], poses[-HOLD:]):
         result = count(points.astype(float), frame, cups)
-        assert settled(result, frame, start_z), result
+        assert settled(result, frame, start_z, rest), result
     assert not any(touching(frame, cups) for frame in poses), "the cups touched"
     others, first = privileged["distractor_poses"].astype(float), privileged["distractor_poses_start"].astype(float)
     shift = max((moved(frame, first) for frame in others), default=0.0)
