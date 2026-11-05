@@ -3,10 +3,11 @@
 
 Run in the LeRobot env (lerobot==0.4.4 and h5py), repo root; nothing is uploaded:
     python scripts/datagen/export.py --run output/datagen/office-beans-v3 --episodes 100 --name g1d_office_beans_v3
-Takes the first --episodes accepted episodes with distinct layouts (planned object poses), stages them as
-data/<name>/<task>/<env_cfg>/data/*.hdf5 (the converter's input), converts into <run>/lerobot/<name>, then checks
-every episode's length, instruction, and first and last frame against its HDF5. Fails instead of shipping fewer or
-unverified episodes. Run scripts/datagen/audit.py on the result next.
+Takes the first --episodes accepted episodes with distinct layouts (planned object poses) of the --run batches in
+order (repeat --run for batches of other hosts or scenes), stages them as data/<name>/<task>/<env_cfg>/data/*.hdf5
+(the converter's input; one folder per env config, converted in name order), converts into <first run>/lerobot/<name>,
+then checks every episode's length, instruction, and first and last frame against its HDF5. Fails instead of shipping
+fewer or unverified episodes. Run scripts/datagen/audit.py on the result next.
 """
 
 import argparse
@@ -22,23 +23,24 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 CONVERTER = ROOT / "XPolicyLab/scripts/transform_lerobot_v30_format.py"
 CAMERAS = {"cam_high": "cam_head", "cam_left_wrist": "cam_left_wrist", "cam_right_wrist": "cam_right_wrist"}
-SAME = ("task", "plugin", "acceptance_version", "env_cfg", "physics_dt", "fps", "cameras", "state_keys")
+SAME = ("task", "plugin", "acceptance_version", "physics_dt", "fps", "cameras", "state_keys")
 
 
 def layout_key(quality):
     return json.dumps({k: np.round(np.r_[p, q], 5).tolist() for k, (p, q) in sorted(quality["planned_poses"].items())})
 
 
-def select(raw, count):
-    """[(hdf5, quality)]: the first `count` accepted episodes (seed folder, then layout order) with distinct layouts."""
+def select(raws, count):
+    """[(hdf5, quality)]: the first `count` accepted episodes (run, seed folder, then layout order) with distinct
+    layouts, grouped by env config in name order (the converter's order)."""
     chosen, keys = [], set()
-    for sidecar in sorted(raw.glob("seed*/episode_*.json")):
+    for sidecar in (p for raw in raws for p in sorted(raw.glob("seed*/episode_*.json"))):
         quality = json.loads(sidecar.read_text())
         if not quality["accepted"]:
             continue
         if not quality["hold_frames"] <= quality["stable_frames"] <= quality["frames"]:
             raise ValueError(f"Inconsistent acceptance evidence: {sidecar}")
-        key = layout_key(quality)
+        key = (quality["env_cfg"], layout_key(quality))
         if key in keys:
             continue
         keys.add(key)
@@ -46,11 +48,11 @@ def select(raw, count):
         if len(chosen) == count:
             break
     else:
-        raise ValueError(f"Only {len(chosen)} accepted episodes with distinct layouts in {raw}; need {count}")
+        raise ValueError(f"Only {len(chosen)} accepted episodes with distinct layouts in {raws}; need {count}")
     mixed = [k for k in SAME if len({json.dumps(q[k]) for _, q in chosen}) > 1]
     if mixed:
         raise ValueError(f"Episodes disagree on {mixed}")
-    return chosen
+    return sorted(chosen, key=lambda c: c[1]["env_cfg"])
 
 
 def convert(pattern, name, episodes, output):
@@ -96,19 +98,28 @@ def verify(dataset_dir, name, chosen):
 def card(name, config, chosen, verification):
     q = chosen[0][1]
     revision = config.get("revision") or {}
-    seeds = sorted({c["layout_seed"] for _, c in chosen})
+    scenes = {}
+    for _, c in chosen:
+        scenes.setdefault((c["env_cfg"], c["config_name"]), set()).add(c["layout_seed"])
+    envs = "; ".join(f"`{e}` ({sum(c['env_cfg'] == e for _, c in chosen)} episodes)" for e, _ in scenes)
+    layouts = "; ".join(f"seed folders {sorted(s)} of `Eval_Layout/RoboDojo/{n}`" for (_, n), s in scenes.items())
+    instructions = sorted({c["instruction"] for _, c in chosen})
+    instruction = (
+        f'"{q["instruction"]}"'
+        if len(instructions) == 1
+        else f'{len(instructions)} distinct, e.g. "{q["instruction"]}"'
+    )
     return f"""# {name}
 
 Unitree G1-D (Dex1-1 grippers) `{q["task"]}` demonstrations generated in simulation by RoboDojo's scripted expert
 (`scripts/datagen`), converted with XPolicyLab's official LeRobot v3.0 converter.
 
 - Episodes / frames / fps: {verification["episodes"]} / {verification["frames"]} / {verification["fps"]}
-- Instruction: "{q["instruction"]}"
-- Simulation: env config `{q["env_cfg"]}` (layouts and results under `{q["config_name"]}`), physics step
-  {q["physics_dt"]:.6f} s. Evaluate policies trained on this data with `--env-cfg {q["env_cfg"]}`.
+- Instruction: {instruction}
+- Simulation: env config {envs}, physics step {q["physics_dt"]:.6f} s. Evaluate policies trained on this data with
+  the same `--env-cfg`.
 - Acceptance: `{q["acceptance_version"]}` (`{q["plugin"]}`), held for {q["hold_frames"]} frames.
-- Layouts: seed folders {seeds} of `Eval_Layout/RoboDojo/{q["config_name"]}`, marked as training layouts; do not
-  evaluate on them.
+- Layouts: {layouts}, marked as training layouts; do not evaluate on them.
 - Code: {revision.get("commit", "unknown")} (uncommitted changes: {revision.get("dirty", "unknown")}).
 
 ## Features
@@ -124,26 +135,32 @@ The full data contract, including the mapping to the real robot, is `scripts/dat
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--run", type=Path, required=True, help="run_batch.py output (raw/ and collection_config.json)")
+    parser.add_argument(
+        "--run", type=Path, action="append", required=True, help="run_batch.py output (raw/, collection_config.json)"
+    )
     parser.add_argument("--episodes", type=int, required=True)
     parser.add_argument("--name", required=True, help="dataset name (LeRobot repo id)")
-    parser.add_argument("--output", type=Path, help="default <run>/lerobot; the dataset goes to <output>/<name>")
+    parser.add_argument("--output", type=Path, help="default <first run>/lerobot; the dataset goes to <output>/<name>")
     args = parser.parse_args()
-    output = (args.output or args.run / "lerobot").resolve()
+    output = (args.output or args.run[0] / "lerobot").resolve()
     dataset_dir = output / args.name
     staging = ROOT / "data" / args.name
     if args.episodes < 1 or dataset_dir.exists() or staging.exists():
         parser.error(f"--episodes must be positive and {dataset_dir}, {staging} must not exist")
-    chosen = select(args.run / "raw", args.episodes)
-    task, env_cfg = chosen[0][1]["task"], chosen[0][1]["env_cfg"]
-    inputs = staging / task / env_cfg / "data"
-    inputs.mkdir(parents=True)
-    for index, (path, _) in enumerate(chosen):
-        (inputs / f"episode_{index:06d}.hdf5").symlink_to(path.resolve())
-    convert(f"{args.name}.{task}.{env_cfg}", args.name, args.episodes, output)
+    configs = [json.loads((run / "collection_config.json").read_text()) for run in args.run]
+    if len({json.dumps(c.get("revision")) for c in configs}) > 1:
+        parser.error("the runs were collected with different code revisions")
+    config = configs[0] if len(configs) == 1 else dict(revision=configs[0].get("revision"), runs=configs)
+    chosen = select([run / "raw" for run in args.run], args.episodes)
+    task, env_cfgs = chosen[0][1]["task"], sorted({q["env_cfg"] for _, q in chosen})
+    for env_cfg in env_cfgs:
+        inputs = staging / task / env_cfg / "data"
+        inputs.mkdir(parents=True)
+        for index, (path, _) in enumerate(c for c in chosen if c[1]["env_cfg"] == env_cfg):
+            (inputs / f"episode_{index:06d}.hdf5").symlink_to(path.resolve())
+    convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
     verification = verify(dataset_dir, args.name, chosen)
     shutil.rmtree(staging)
-    config = json.loads((args.run / "collection_config.json").read_text())
     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")
     provenance = [dict(raw=str(path.resolve()), **quality) for path, quality in chosen]
     (dataset_dir / "collection_quality.json").write_text(json.dumps(provenance, indent=2) + "\n")

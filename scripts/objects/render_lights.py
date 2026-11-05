@@ -103,7 +103,7 @@ def main():
         objs.append(
             RigidObject(
                 prim_path=path,
-                usd_path=str(d / "object.usdz"),
+                usd_path=str(d / "object.usdz") if (d / "object.usdz").is_file() else str(d / "object.usd"),
                 inst_config={"physics": {"mass": meta["physics"]["mass"]}},
                 env_origin=[0.0, 0.0, 0.0],
                 default_pos=(0.0, k * SPACING, size[2] / 2),

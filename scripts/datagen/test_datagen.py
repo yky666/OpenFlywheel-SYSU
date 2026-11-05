@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
-from types import ModuleType, SimpleNamespace
+from types import MappingProxyType, ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -132,12 +132,19 @@ class RecorderTests(unittest.TestCase):
             for i, (xy, accepted) in enumerate(zip(layouts, (True, True, False))):
                 quality = dict(base, accepted=accepted, planned_poses={"cup": [[*xy, 0.7], [1, 0, 0, 0]]})
                 (raw / f"episode_{i:06d}.json").write_text(json.dumps(quality))
-            self.assertEqual([p.name for p, _ in export.select(raw.parent, 1)], ["episode_000000.hdf5"])
+            self.assertEqual([p.name for p, _ in export.select([raw.parent], 1)], ["episode_000000.hdf5"])
             with self.assertRaisesRegex(ValueError, "Only 1 accepted"):
-                export.select(raw.parent, 2)
+                export.select([raw.parent], 2)
+            other = Path(directory) / "b" / "seed200"
+            other.mkdir(parents=True)
+            quality = dict(base, env_cfg="a", planned_poses={"cup": [[0.1, -0.3, 0.7], [1, 0, 0, 0]]})
+            # Same poses in another scene are distinct; duplicates within one scene remain rejected.
+            (other / "episode_000000.json").write_text(json.dumps(quality))
+            chosen = export.select([raw.parent, other.parent], 2)  # second run's scene first: converter order
+            self.assertEqual([(p.parent.name, q["env_cfg"]) for p, q in chosen], [("seed200", "a"), ("seed100", "c")])
             (raw / "episode_000000.json").write_text(json.dumps(dict(base, stable_frames=12, planned_poses={})))
             with self.assertRaisesRegex(ValueError, "Inconsistent"):
-                export.select(raw.parent, 1)
+                export.select([raw.parent], 1)
 
     def test_shards_are_marked_as_training_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -166,6 +173,15 @@ class RecorderTests(unittest.TestCase):
         active = {(0, 0): None, (2, 0): None, (0, 1): None}
         self.assertEqual(run_batch.assign(slots, active, queue, {0}), [((2, 1), 102)])
         self.assertEqual(run_batch.assign(slots, {}, [104, 105], {0, 2}), [])
+
+    def test_startup_retry_does_not_skip_an_unrecorded_layout(self):
+        skipped = []
+        self.assertEqual(run_batch.retry_layouts(100, [0, 1], [0, 1], skipped, -9), [0, 1])
+        self.assertEqual(skipped, [])
+        self.assertEqual(run_batch.retry_layouts(100, [0, 1], [0, 1], skipped, 0), [1])
+        self.assertEqual(skipped, ["100_0"])
+        self.assertEqual(run_batch.retry_layouts(100, [0, 1], [1], skipped, 0), [1])
+        self.assertEqual(skipped, ["100_0"])
 
     def test_a_worker_counts_as_started_after_its_first_step_in_this_run(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -359,6 +375,162 @@ class ContractTests(unittest.TestCase):
         few = dict(privileged, initial_particles=privileged["initial_particles"][:250], particles=beans[:, :250])
         with self.assertRaises(AssertionError):
             plugin.audit(few, dict(quality, initial_counts=dict(total=250)))
+
+    def test_pour_beans_plus_audit_counts_against_the_profiles(self):
+        from scripts.datagen.plugins import g1d_pour_beans_plus as plugin
+        from scripts.objects.test_cup_profile import straight_cup
+
+        cup, hold, n = straight_cup(), plugin.HOLD, 300
+        a, b = np.array([-0.15, -0.33, 0.8]), np.array([0.15, -0.33, 0.8])
+        upright = [1.0, 0.0, 0.0, 0.0]
+        frames = hold + 5
+        cups = np.tile([[*a, *upright], [*b, *upright]], (frames, 1, 1))
+        column = plugin.cup_profile.column(cup, n)
+        distractors = np.tile([[0.4, -0.1, 0.8, *upright]], (frames, 1, 1))
+        privileged = dict(
+            initial_particles=column + a,
+            particles=np.tile(column + b, (frames, 1, 1)),
+            cup_poses=cups,
+            distractor_poses=distractors,
+            distractor_poses_start=distractors[0].copy(),
+        )
+        quality = dict(
+            frames=frames,
+            initial_counts=dict(total=n),
+            cups={label: {"cavity": cup, "scale": 1.0} for label in plugin.LABELS},
+            start_z=[0.8, 0.8],
+        )
+        self.assertEqual(plugin.audit(privileged, quality)["beans"], n)
+        # layout entries arrive as OmegaConf containers: the summary must still serialize
+        view = MappingProxyType({"z": (0.0, 1.0), "axis": range(2), "top": 0.1})
+        self.assertEqual(json.loads(json.dumps(plugin.plain(view))), {"z": [0.0, 1.0], "axis": [0, 1], "top": 0.1})
+
+        def fails(**changes):
+            with self.assertRaises(AssertionError):
+                plugin.audit({k: changes.get(k, v) for k, v in privileged.items()}, quality)
+
+        stray = privileged["particles"].copy()
+        stray[-1, 0] = b + [0.05, 0, 0]  # one bean outside B in the last frame
+        fails(particles=stray)
+        touching = cups.copy()
+        touching[2, 0, :3] = b - [0.069, 0, 0]  # A's wall against B's in one frame
+        fails(cup_poses=touching)
+        lifted = cups.copy()
+        lifted[-1, 1, 2] += 0.02  # B not back on the desk
+        fails(cup_poses=lifted)
+        pushed = distractors.copy()
+        pushed[1, 0, 0] += 0.03
+        fails(distractor_poses=pushed)
+        fails(initial_particles=column + b)  # beans not in A at the start
+
+    def test_pour_beans_plus_grip_avoids_a_cone(self):
+        from scripts.g1d import scripted_demo as demo
+
+        z = np.linspace(-0.045, 0.045, 10)
+        cylinder = {"bottom": -0.045, "top": 0.045, "body": {"z": z.tolist(), "r": [0.03] * 10}}
+        up, pitch = demo.plus_grip(cylinder, 1.0)
+        self.assertAlmostEqual(up, 0.6 * 0.09, delta=0.003)
+        self.assertEqual(pitch, demo.CUP_PITCH)
+        flare = 0.03 + np.clip(z, 0, None) * 0.6  # a 31-deg cone over the upper half
+        cone_top = {**cylinder, "body": {"z": z.tolist(), "r": flare.tolist()}}
+        up, _ = demo.plus_grip(cone_top, 1.0)
+        pads = -0.045 + up + np.r_[-1, 1] * demo.PLUS_PAD / 2
+        slope = np.diff(np.interp(pads, z, flare))[0] / demo.PLUS_PAD
+        self.assertLessEqual(slope, np.tan(np.radians(demo.PLUS_SLOPE)))
+        self.assertLess(-0.045 + up, 0.0)
+        self.assertGreater(up, 0.25 * 0.09)
+
+    def test_layout_imaging_perturbs_only_its_cameras(self):
+        from env.observation_manager import imaging
+
+        rgb = np.full((8, 8, 3), 100, np.uint8)
+        self.assertIs(imaging.perturb(rgb, None, "cam_head", 0), rgb)
+        self.assertIs(imaging.perturb(rgb, {"brightness": 2.0, "cameras": ["cam_head"]}, "cam_left_wrist", 0), rgb)
+        self.assertEqual(int(imaging.perturb(rgb, {"brightness": 1.5}, "cam_head", 0)[0, 0, 0]), 150)
+        noisy = {"noise": 0.05, "seed": 3}
+        first, again = (imaging.perturb(rgb, noisy, "cam_head", 4) for _ in range(2))
+        np.testing.assert_array_equal(first, again)  # the same frame of the same camera: the same noise
+        self.assertFalse(np.array_equal(first, imaging.perturb(rgb, noisy, "cam_head", 5)))
+        gray = imaging.perturb(np.array([[[200, 100, 0]]], np.uint8), {"saturation": 0.0}, "cam_head", 0)
+        self.assertEqual(len(set(gray.reshape(-1).tolist())), 1)
+
+    def test_pour_beans_plus_layouts(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.datagen import pour_beans_plus_layouts as layouts
+
+        cup = {"category": "plastic_cup", "category_idx": 0, "label": "source_cup", "default_pos": [0, 0, 0]}
+        cup |= {"default_ori": [1, 0, 0, 0], "physics": {"mass": 0.03, "friction": 0.5, "type": "rigid"}}
+        fluid = {"label": "beans", "default_pos": [0, 0, 0], "default_ori": [1, 0, 0, 0], "visual": {"scale": [2] * 3}}
+        fluid |= {"physics": {"type": "fluid"}, "scale": [0.5] * 3}
+        room = {"default": "real_scene1", "default_pos": [0.0, -0.3, 0.0], "default_ori": [1.0, 0.0, 0.0, 0.0]}
+        template = {"Rigid": {"plastic_cup": [cup]}, "Fluid": {"wuliangye": [fluid]}, "Room": room}
+        with tempfile.TemporaryDirectory() as tmp:
+            assets = Path(tmp)
+            for scene in layouts.SCENES:
+                path = assets / layouts.TEMPLATE.format(scene=scene)
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps(template))
+            rng = np.random.default_rng(0)
+            n = 4000
+            radius, angle = 0.035 * np.sqrt(rng.random(n)), rng.uniform(0, 2 * np.pi, n)
+            pose = np.c_[radius * np.cos(angle), radius * np.sin(angle), rng.uniform(0.004, 0.17, n)]
+            pose = np.c_[pose, Rotation.random(n, random_state=0).as_quat()]
+            corners = ((-3.5e-3, 3.5e-3), (-2.4e-3, 2.4e-3), (-2.3e-3, 2.3e-3))
+            hull = np.array([[x, y, z] for x in corners[0] for y in corners[1] for z in corners[2]])
+            for kind in layouts.BEANS:
+                path = assets / layouts.BEAN_PACK.format(kind=kind)
+                path.parent.mkdir(parents=True)
+                np.savez(path, pose=pose, scale=np.ones((n, 3)), mass=np.full(n, 1e-4), hull=hull, volume=8.92e-8,
+                         packing=0.55)  # fmt: skip
+            pool = json.loads(layouts.POOL.read_text(encoding="utf-8"))
+            if not pool.get("split"):
+                pool["split"] = {"train": sorted(pool["cups"])[::2], "eval": sorted(pool["cups"])[1::2]}
+            cups = layouts.Cups(pool)
+            gen = layouts.Generator(assets, cups, json.loads(layouts.INSTRUCTIONS.read_text(encoding="utf-8")))
+            seen = {"train": set(), "eval": set()}
+            for i, (name, levels, pair) in enumerate(layouts.sets("bench", 0)[::7] + layouts.sets("train", 30)):
+                split = "train" if name == "train" else "eval"
+                scene, lay, text = gen.layout(f"test/{i}", levels, split, pair)
+                g = lay["Generalization"]
+                self.assertEqual(g["levels"], levels)
+                self.assertEqual(scene == layouts.HELD_SCENE, levels["visual"] == 3)
+                ids = {g["cups"]["source_cup"], g["cups"]["target_cup"], *g["cups"]["distractors"]}
+                seen[split] |= ids
+                if split == "train" or levels["object"] < 3:
+                    self.assertTrue(ids <= set(cups.train), ids)
+                self.assertNotIn("<", text["zh"] + text["en"])
+                self.assertEqual(levels["language"] == 3, g["template"][0] == "heldout")
+                self.assertEqual(levels["language"] >= 2, bool(g["cups"]["distractors"]))
+                src = next(e for es in lay["Rigid"].values() for e in es if e["label"] == "source_cup")
+                beans = lay["Fluid"]["wuliangye"][0]
+                self.assertEqual((beans["physics"]["type"], beans["bean"]["kind"]), ("granular", g["beans"]["kind"]))
+                self.assertTrue(levels["object"] or g["beans"]["kind"] == "red")
+                self.assertIn(beans["bean"]["zh"], text["zh"])
+                physics = beans["physics"]
+                pack = gen.pack(beans["bean"]["kind"])
+                _, centres = layouts.cup_profile.pack_fill(
+                    physics["cavity"], physics["cavity_scale"], pack["pose"][:, :3],
+                    layouts.cup_profile.grain_half(pack), yaw=physics["yaw"], count=physics["count"],
+                )  # fmt: skip
+                w, x, y, z = beans["default_ori"]
+                points = Rotation.from_quat([x, y, z, w]).apply(centres) + beans["default_pos"]
+                inside = layouts.cup_profile.in_cavity(
+                    points, src["default_pos"], src["default_ori"], src["cavity"], src["scale"][0]
+                )
+                self.assertTrue(inside.all() and len(points) == g["beans"]["count"])
+                for cup in (src, next(e for es in lay["Rigid"].values() for e in es if e["label"] == "target_cup")):
+                    out = 1 if cup["default_pos"][0] > 0 else -1
+                    up = layouts.demo.plus_grip(cup["cavity"], cup["scale"][0])[0]
+                    grasp = np.add(
+                        cup["default_pos"],
+                        Rotation.from_quat(np.roll(cup["default_ori"], -1)).apply(
+                            np.multiply([*cup["cavity"]["axis"], cup["cavity"]["bottom"]], cup["scale"][0])
+                        ),
+                    ) + [0, 0, up]
+                    shoulder = np.add(layouts.SHOULDER, [0, 0, gen.lifts[scene]]) * [out, 1, 1]
+                    self.assertLessEqual(np.linalg.norm(grasp - shoulder), layouts.REACH_MAX + 1e-3)
+            self.assertFalse(seen["train"] & set(cups.eval))
 
     def test_registry_entries_are_complete(self):
         registry = json.loads(Path(__file__).with_name("registry.json").read_text())

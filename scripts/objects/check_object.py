@@ -93,7 +93,7 @@ def main():
         category, idx = d.parent.name, int(d.name)
         obj = RigidObject(
             prim_path=f"/World/rigid/{category}/{category}_{idx}_{k}",
-            usd_path=str(d / "object.usdz"),
+            usd_path=str(d / "object.usdz") if (d / "object.usdz").is_file() else str(d / "object.usd"),
             inst_config={"physics": meta["physics"]},
             env_origin=[0.0, 0.0, 0.0],
             default_pos=(0.0, k * spacing, half_h + 0.01),

@@ -3,7 +3,8 @@
 Shards a seed folder of candidate layouts into new seed folders marked as training layouts (split.json; the eval
 client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on chunks of --chunk layouts
 (10) with --per-gpu processes per GPU (4 for a 32 GB 5090, which 8 run out of memory; 8 for a 96 GB H20), and stops
-once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued again.
+once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued again;
+a chunk that recorded nothing skips its first layout (status.json "skipped", retained on --resume).
 Workers on one GPU start one at a time: each next one starts only after the previous one has taken its first sim step.
 Started together on an H20, about half of them hang at the first camera capture; a worker that has not stepped within
 --start-timeout is killed and its chunk queued again, up to 3 times.
@@ -70,7 +71,7 @@ def asset_hashes(layouts, env_cfg):
                 for e in entries:
                     kind = "Clutter" if e.get("type") == "cluttered" else section
                     folder = Path(object_dir(f"{kind}/{e.get('category', key)}/{e.get('category_idx', 0):05d}", assets))
-                    files |= {folder / "object.usdz", folder / "metadata.json"}
+                    files |= {folder / "object.usdz", folder / "object.usd", folder / "metadata.json"}
         room = (layout.get("Room") or {}).get("default")
         if room:
             files.add(assets / "Room" / room / f"{room}.usd")
@@ -109,6 +110,14 @@ def assign(slots, active, queue, starting=()):
             busy.add(slot[0])
             out.append((slot, queue.pop(0)))
     return out
+
+
+def retry_layouts(seed, ids, left, skipped, returncode):
+    """Skip a reset-unstable layout only after a clean exit with no recording; startup timeouts retry it."""
+    left = list(left)
+    if returncode == 0 and len(left) == len(ids):
+        skipped.append(f"{seed}_{left.pop(0)}")
+    return left
 
 
 def stepped(path, offset):
@@ -181,7 +190,10 @@ def main():
     raw, stop = args.output / "raw", args.output / "STOP"
     if stop.exists() and accepted_count(raw) < args.target:
         stop.unlink()
-    queue = [job for s in span(args.shards) for job in chunks(args, s, remaining(args, s))]
+    status_path = args.output / "status.json"
+    skipped = json.loads(status_path.read_text()).get("skipped", []) if args.resume and status_path.exists() else []
+    todo = {s: [i for i in remaining(args, s) if f"{s}_{i}" not in skipped] for s in span(args.shards)}
+    queue = [job for s, ids in todo.items() for job in chunks(args, s, ids)]
     slots = [(gpu, k) for k in range(args.per_gpu) for gpu in span(args.gpus)]  # fill every GPU once, then again
     active, starting, hangs, exits, status = {}, {}, {}, {}, {}
     env = dict(os.environ, PYTHONPATH=".:XPolicyLab", OMNI_KIT_ACCEPT_EULA="YES", **THREADS)
@@ -229,10 +241,12 @@ def main():
                 name = f"{seed}_{ids[0]}"
                 exits.setdefault(name, []).append(proc.returncode)
                 del active[slot]
-                left = [i for i in remaining(args, seed) if i in ids]
+                left = [i for i in remaining(args, seed) if i in ids and f"{seed}_{i}" not in skipped]
                 retry = proc.returncode == 0 or (slot in hung and hangs[name] < START_TRIES)
                 if retry and not stop.exists() and left:
-                    queue.append((seed, left))  # stopped at eval_nums layouts or hung: run the rest
+                    left = retry_layouts(seed, ids, left, skipped, proc.returncode)
+                    if left:
+                        queue.append((seed, left))
         status = dict(
             accepted=accepted,
             attempted=len(list(raw.glob("seed*/episode_*.json"))),
@@ -242,10 +256,11 @@ def main():
             starting=[f"{s}_{ids[0]}" for s, ids, _, _ in (active[slot] for slot in starting)],
             startup_hangs=hangs,
             exit_codes=exits,
+            skipped=skipped,
             state="collecting" if accepted < args.target else "finishing",
             updated_unix=time.time(),
         )
-        write_json(args.output / "status.json", status)
+        write_json(status_path, status)
         if queue or active:
             time.sleep(5)
     accepted = accepted_count(raw)

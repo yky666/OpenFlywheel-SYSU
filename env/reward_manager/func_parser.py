@@ -8,7 +8,7 @@ import transforms3d as t3d
 
 from env.reward_manager import block_checks
 from env.reward_manager.pattern_match import pattern_built
-from scripts.objects import measuring_cup_shape, round_cup_shape
+from scripts.objects import cup_profile, measuring_cup_shape, round_cup_shape
 from utils.transformer import *
 
 if TYPE_CHECKING:
@@ -2040,6 +2040,26 @@ class Func_Parser:
             getattr(fluid, "grain", None),
         )
         return 1.0 if ok else 0.0
+
+    def is_fluid_in_cup_profile(self, args):
+        """At least `share` of fluid `label_A`'s particles inside cup `label_B`'s cavity: its layout entry's
+        "cavity" profile (scripts/objects/cup_profile.py), at the entry's scale."""
+        env_idx, lm = args["env_idx"], self.layout_manager
+        fluid = lm.get_scene_object(
+            inst_name=lm.get_instance_name(label=args["label_A"], env_idx=env_idx), env_idx=env_idx
+        )
+        points = np.asarray(fluid.get_particle_positions()[0], dtype=float)
+        name_B = lm.get_instance_name(label=args["label_B"], env_idx=env_idx)
+        cup = lm.get_scene_object(inst_name=name_B, env_idx=env_idx)
+        profile = cup.instance_config.get("cavity")
+        if not len(points) or not profile:
+            return 0.0
+        points = points @ t3d.quaternions.quat2mat(fluid.init_ori).T + np.asarray(fluid.init_pos, dtype=float)
+        pos, quat = lm.get_instance_pose(inst_name=name_B, env_idx=env_idx)
+        pos, quat = np.asarray(pos, dtype=float).reshape(-1)[:3], np.asarray(quat, dtype=float).reshape(-1)[:4]
+        scale = float(np.asarray(getattr(cup, "scale", (1.0, 1.0, 1.0)), dtype=float).reshape(-1)[0])
+        inside = cup_profile.in_cavity(points, pos, quat, profile, scale)
+        return 1.0 if inside.mean() >= args["share"] else 0.0
 
     def is_A_functional_point_close_to_B_functional_point(self, args):
         env_idx = args["env_idx"]

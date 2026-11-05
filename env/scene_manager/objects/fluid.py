@@ -6,7 +6,7 @@ from isaacsim.core.utils.stage import add_reference_to_stage, get_current_stage
 from isaacsim.core.utils.string import find_unique_string_name
 from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
 import numpy as np
-from omegaconf import DictConfig, ListConfig
+from omegaconf import DictConfig, ListConfig, OmegaConf
 import omni.kit.commands
 from omni.physx.scripts import particleUtils, physicsUtils
 from pxr import Gf, PhysxSchema, Sdf, UsdGeom, Vt
@@ -133,13 +133,21 @@ class FluidObject:
         particleSpacing = 2.0 * particle_radius
         # spawn: "box" fills the mesh's bounding box, not just its hull; "hex" packs the particles hexagonally (0.74
         # of the volume, a simple cubic grid 0.52), so a cup can start as full as a real one
+        # "points": the particle centres themselves (point instancer frame), e.g. an exact bean count in a cup's cavity
         spawn = self.physics_cfg.get("spawn", {})
-        self.init_particle_positions, self.init_particle_velocities = generate_particles_in_convex_mesh(
-            vertices=cloud_points,
-            sphere_diameter=particleSpacing,
-            box=spawn.get("region") == "box",
-            hexagonal=spawn.get("packing") == "hex",
-        )
+        if spawn.get("points") is not None:
+            points = spawn["points"]
+            points = np.asarray(OmegaConf.to_container(points) if isinstance(points, ListConfig) else points, float)
+            points = points.reshape(-1, 3)
+            self.init_particle_positions = [Gf.Vec3f(*(float(v) for v in p)) for p in points]
+            self.init_particle_velocities = [Gf.Vec3f(0.0, 0.0, 0.0) for _ in points]
+        else:
+            self.init_particle_positions, self.init_particle_velocities = generate_particles_in_convex_mesh(
+                vertices=cloud_points,
+                sphere_diameter=particleSpacing,
+                box=spawn.get("region") == "box",
+                hexagonal=spawn.get("packing") == "hex",
+            )
         self.stage.GetPrimAtPath(self.mesh_prim_path).SetActive(False)
 
         self.particle_point_instancer_path = Sdf.Path(self.usd_prim_path).AppendChild("particles")
