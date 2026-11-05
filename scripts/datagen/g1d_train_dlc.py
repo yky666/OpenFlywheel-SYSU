@@ -6,7 +6,7 @@ step 20000, its normalization stats unchanged, lr 1e-4 cosine, global batch 256.
 
 Runs on a DSW host with the ossfs /mnt/data and the aliyun CLI (dsw-share1, dsw-1); every path is on /mnt/data:
     python scripts/datagen/g1d_train_dlc.py submit --name g1d_pour_beans_plus_1000 \
-        --dataset /mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_1000 --nodes 4 --steps 6000
+        --dataset /mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_1000.tar --nodes 4 --steps 6000
 Writes <out-root>/<name>-<stamp>/ (job.json, code.tar, train-rank<N>.log refreshed every few minutes, timing, and
 the run dir with every saved checkpoint under out/), submits the job and polls it until it ends (--no-wait: returns
 after submission). Each pod copies the init model, the OpenWAM code and the datasets to its local disk, converts the
@@ -73,11 +73,27 @@ def worker_argv(a, job_dir, batch):
     return [str(x) for x in argv + ["--job-dir", job_dir, *a.extra]]
 
 
+def dataset_name(path):
+    return Path(path).name.removesuffix(".tar")
+
+
+def fetch_dataset(src, dst):
+    """A dataset dir, or a tar of one (ossfs writes many small files slowly), to dst on the pod; returns GB."""
+    if not src.endswith(".tar"):
+        return fetch(src, dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["tar", "xf", src, "-C", str(dst.parent)], check=True)
+    if not dst.is_dir():
+        sys.exit(f"{src}: has no top-level dir {dst.name}")
+    return Path(src).stat().st_size / 1e9
+
+
 def cmd_submit(a):
     for path in (a.init, a.openwam, *a.dataset):
-        if not path.startswith(MOUNT + "/") or not Path(path).is_dir():
-            sys.exit(f"{path}: not a dir on the OSS mount {MOUNT}")
-    batch = per_gpu_batch(a.global_batch, a.nodes)
+        found = Path(path).is_file() if path.endswith(".tar") else Path(path).is_dir()
+        if not path.startswith(MOUNT + "/") or not found:
+            sys.exit(f"{path}: not a dir (or dataset .tar) on the OSS mount {MOUNT}")
+    batch = per_gpu_batch(a.global_batch, a.nodes, a.gpus_per_node)
     stamp = time.strftime("%Y%m%dT%H%M%S")
     job_dir = Path(a.out_root) / f"{a.name}-{stamp}"
     job_dir.mkdir(parents=True)
@@ -86,11 +102,16 @@ def cmd_submit(a):
             tar.add(Path(__file__).resolve().parent / name, arcname=name)
     command = f"set -e; mkdir -p {POD_DISK}/code; tar xf {job_dir}/code.tar -C {POD_DISK}/code; cd {POD_DISK}/code; "
     command += "exec python -u g1d_train_dlc.py worker " + shlex.join(worker_argv(a, job_dir, batch))
-    body = dlc_job(f"g1d-{a.name}-{a.nodes}n-{stamp.lower()}".replace("_", "-"), command, a.nodes, a)
+    name = f"g1d-{a.name}-{a.nodes}x{a.gpus_per_node}-{stamp.lower()}".replace("_", "-")
+    body = dlc_job(name, command, a.nodes, a)
     (job_dir / "job.json").write_text(json.dumps(body, indent=2) + "\n")
     job_id = aliyun("CreateJob", body=body)["JobId"]
     (job_dir / "job_id").write_text(job_id + "\n")
-    print(f"[g1d_train] {job_id}: {a.nodes} x {GPUS_PER_NODE} GPUs x {batch} x {a.grad_accum}; {job_dir}", flush=True)
+    print(
+        f"[g1d_train] {job_id}: {a.nodes} x {a.gpus_per_node} GPUs x {batch} x {a.grad_accum}, priority "
+        f"{a.priority}; {job_dir}",
+        flush=True,
+    )
     if a.no_wait:
         return
     seen = None
@@ -115,14 +136,14 @@ def cmd_worker(a):
     fetch(a.init, local / "init")
     shutil.copytree(a.openwam, local / "openwam", ignore=shutil.ignore_patterns("__pycache__", "outputs", "wandb"))
     for d in a.dataset:
-        timing[f"{Path(d).name}_gb"] = fetch(d, local / "data" / Path(d).name)
+        timing[f"{dataset_name(d)}_gb"] = fetch_dataset(d, local / "data" / dataset_name(d))
     timing["fetch_s"] = time.time() - t
     sys.path.insert(0, str(local / "openwam"))
     from openwam.dataloader.utils.g1d_self_convert import G1ArmFK, convert_bucket
 
     fk = G1ArmFK()
     for d in a.dataset:
-        name = Path(d).name
+        name = dataset_name(d)
         timing[f"{name}_convert"] = convert_bucket(local / "data" / name, local / "eef" / name, "sim16", fk)
     print(f"[g1d_train] rank {rank}: data ready in {time.time() - timing['start']:.0f} s {timing}", flush=True)
     out = local / "out"
@@ -158,7 +179,7 @@ def main(argv=None):
 
     def recipe(p):
         p.add_argument("--name", required=True, help="run name (job dir, wandb run)")
-        p.add_argument("--dataset", action="append", required=True, help="LeRobot v3 dataset dir (repeatable)")
+        p.add_argument("--dataset", action="append", required=True, help="LeRobot v3 dir or its .tar (repeatable)")
         p.add_argument("--init", default=f"{G1D}/ckpts/step20000", help="G1-Dex1 mid-train step 20000")
         p.add_argument("--openwam", default=f"{G1D}/code/owam_g1dsim", help="OpenWAM with the g1d_self reader")
         p.add_argument("--steps", type=int, default=6000)
@@ -173,8 +194,10 @@ def main(argv=None):
 
     p = sub.add_parser("submit", help="submit the training job")
     recipe(p)
-    p.add_argument("--nodes", type=int, default=4, help="pods of 8 GPUs")
-    p.add_argument("--global-batch", type=int, default=256, help="per-GPU batch = global / (8 x nodes)")
+    p.add_argument("--nodes", type=int, default=4, help="pods of --gpus-per-node GPUs")
+    p.add_argument("--gpus-per-node", type=int, default=GPUS_PER_NODE)
+    p.add_argument("--global-batch", type=int, default=256, help="per-GPU batch = global / (GPUs per node x nodes)")
+    p.add_argument("--priority", type=int, default=9, choices=range(1, 10), help="DLC queue priority (9 highest)")
     p.add_argument("--out-root", default=f"{G1D}/dlc")
     p.add_argument("--no-wait", action="store_true")
     p.add_argument("--image", default="acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam")
