@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.robot_manager.robot_class.g1d import BASE_LEAD, G1DLeft
-from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, LIDAR, lidar_mesh, trim_polygons
+from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, LIDAR, bumper_mesh, lidar_mesh, trim_polygons
 from scripts.g1d.build_asset import V4_URDF, mobile_urdf
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,19 +96,27 @@ class BodyTests(unittest.TestCase):
         self.assertAlmostEqual(hi[2] - lo[2], 0.041)
         column = self.triangles("LZ_ot_Link")[..., 0].max()  # LZ_ot_Link sits on the chassis axis
         self.assertGreater(lo[0], column)
+        self.assertLess(hi[0], 0.24)  # on the flat of the top face, short of its rounded front edge
         self.assertAlmostEqual(lo[1] + hi[1], 0.0)
 
-    def test_chassis_trim_covers_the_front_panel_and_bumper(self):
-        polygons = trim_polygons(self.triangles("AGV_link"))
-        pts = np.concatenate(polygons)
-        panel, bumper = pts[pts[:, 2] > -0.0485], pts[pts[:, 2] < -0.0485]
-        self.assertGreater(panel[:, 0].min(), 0.25)  # the outer front face only
-        np.testing.assert_allclose([panel[:, 1].min(), panel[:, 1].max()], [-0.16, 0.16], atol=1e-3)
-        self.assertGreater(panel[:, 2].min(), -0.039)
-        self.assertLess(bumper[:, 2].max(), -0.058)  # silver band between them
-        for axis in (0, 1):  # the bumper runs round all four sides
-            self.assertLess(bumper[:, axis].min(), -0.25)
-            self.assertGreater(bumper[:, axis].max(), 0.25)
+    def test_bumper_stands_out_of_the_shell_to_the_official_length(self):
+        points, counts, indices, normals = bumper_mesh()
+        self.assertEqual(sum(counts), len(indices))
+        self.assertEqual(set(indices.tolist()), set(range(len(points))))
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.0)
+        lo, hi = points.min(0), points.max(0)
+        self.assertAlmostEqual(hi[0] - lo[0], 0.557, delta=0.005)  # official chassis length
+        self.assertLess(hi[1] - lo[1], 0.525)  # within the official width (the wheel arches)
+        shell = self.triangles("AGV_link")
+        self.assertGreater(hi[0], shell[..., 0].max() + 0.005)
+        self.assertLess(lo[2], shell[..., 2].min())  # down over the shell's lower edge
+        self.assertLess(hi[2], -0.038 - 0.01)  # silver band below the front panel
+
+    def test_chassis_trim_covers_the_front_panel(self):
+        pts = np.concatenate(trim_polygons(self.triangles("AGV_link")))
+        self.assertGreater(pts[:, 0].min(), 0.25)  # the outer front face only
+        np.testing.assert_allclose([pts[:, 1].min(), pts[:, 1].max()], [-0.16, 0.16], atol=1e-3)
+        self.assertGreater(pts[:, 2].min(), -0.039)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import numpy as np
 from pxr import Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, lidar_mesh, trim_polygons
+from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, bumper_mesh, lidar_mesh, trim_polygons
 
 # Real G1-D finish (product photo + head/wrist recordings). URDF colours are diffuse-only, so links matching
 # these names get PBR materials; patterns are disjoint. add_black_trim adds the parts the meshes do not separate.
@@ -85,18 +85,22 @@ def add_black_trim(prim):
     trim.CreateFaceVertexIndicesAttr(list(range(sum(len(poly) for poly in polygons))))
     trim.CreateDoubleSidedAttr(True)
     UsdShade.MaterialBindingAPI.Apply(trim.GetPrim()).Bind(black)
-    points, counts, indices, normals = lidar_mesh()
-    lidar = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild("lidar"))  # visual only, like the trim
-    lidar.CreatePointsAttr(points.tolist())
-    lidar.CreateFaceVertexCountsAttr(counts)
-    lidar.CreateFaceVertexIndicesAttr(indices.tolist())
-    lidar.CreateDoubleSidedAttr(True)
-    lidar.CreateNormalsAttr(normals.tolist())
-    lidar.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
-    lidar.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
     path = prim.GetPath().AppendPath("Looks/lidar_gloss")
     LIDAR_MATERIAL.func(str(path), LIDAR_MATERIAL)
-    UsdShade.MaterialBindingAPI.Apply(lidar.GetPrim()).Bind(UsdShade.Material(stage.GetPrimAtPath(path)))
+    gloss = UsdShade.Material(stage.GetPrimAtPath(path))
+    for name, (points, counts, indices, normals), material in (
+        ("bumper", bumper_mesh(), black),
+        ("lidar", lidar_mesh(), gloss),
+    ):
+        mesh = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild(name))  # visual only, like the trim
+        mesh.CreatePointsAttr(points.tolist())
+        mesh.CreateFaceVertexCountsAttr(counts)
+        mesh.CreateFaceVertexIndicesAttr(indices.tolist())
+        mesh.CreateDoubleSidedAttr(True)
+        mesh.CreateNormalsAttr(normals.tolist())
+        mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+        mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+        UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(material)
 
 
 @sim_utils.clone
