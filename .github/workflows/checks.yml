@@ -14,6 +14,8 @@ jobs:
           fetch-depth: 0
       # The Aurora integration test checks the frozen model bytes, not LFS pointer stubs.
       - run: git lfs pull --include="real2sim/robot/g1d_aurora_lite_ws/**,real2sim/robot/g1d_sharpa_wave/**,real2sim/robot/g1d_wuji_hand2_1/**,real2sim/robot/g1d_wuji_hand2_2/**,real2sim/robot/g1d_inspire_rh56dftp/**"
+      # Chassis and arm trim checks read the original G1-D mesh bytes.
+      - run: git lfs pull --include="real2sim/robot/g1d_v4/**"
       # The trajectory format test reads our HDF5 with the pinned XPolicyLab loader.
       - run: git submodule update --init --depth 1 XPolicyLab
       # The platform's page, gateway and accounts (private repo, read through a deploy key).
