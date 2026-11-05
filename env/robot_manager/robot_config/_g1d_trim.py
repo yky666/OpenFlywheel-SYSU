@@ -36,9 +36,9 @@ def _ring(cx, cy, r, n):
 # motor's oval cap: four holes round the axis in a diamond on the left arm (one towards the gripper, one behind the
 # axis, two beside it); two screws at its gripper end and one at the axis on the right arm.
 SCREWS = [
-    ("wrist_pitch_link", ("left", "right"), _ring(0.046, 0.0, 0.0195, 10), 0.0014),
-    ("wrist_yaw_link", ("left",), _ring(0.0, 0.0, 0.006, 4), 0.0017),
-    ("wrist_yaw_link", ("right",), [(0.028, 0.0063), (0.028, -0.0063), (-0.003, 0.0)], 0.0014),
+    ("wrist_pitch_link", ("left", "right"), _ring(0.046, 0.0, 0.0195, 10), 0.0017),
+    ("wrist_yaw_link", ("left",), _ring(0.0, 0.0, 0.0075, 4), 0.0022),
+    ("wrist_yaw_link", ("right",), [(0.028, 0.0063), (0.028, -0.0063), (-0.003, 0.0)], 0.0016),
 ]
 
 
@@ -154,7 +154,7 @@ def panel_meshes(triangles, samples=65):
 # Socket-head screws sunk in their holes, as stacked fans (fraction of the hole radius, height above the surface in m,
 # corners, how far the normals lean out at the rim): the hole's dark gap, the screw's domed metal head (the lean
 # catches highlights), the dark hex socket in it.
-SCREW_PARTS = {"hole": (1.0, 0.0002, 16, 0.0), "head": (0.78, 0.0004, 16, 0.7), "socket": (0.36, 0.0005, 6, 0.0)}
+SCREW_PARTS = {"hole": (1.0, 0.0002, 16, 0.0), "head": (0.65, 0.0004, 16, 0.7), "socket": (0.3, 0.0005, 6, 0.0)}
 
 
 def screw_mesh(triangles, centres, radius):
