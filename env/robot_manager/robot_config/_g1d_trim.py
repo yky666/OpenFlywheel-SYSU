@@ -33,11 +33,11 @@ def _ring(cx, cy, r, n):
 # none. Placed from real head-camera frames (G1D-PourBeansEps380 ep134, 640x480, so to about 1 mm); faces no frame
 # shows stay plain. (link suffix, sides, centres (x, y) dropped onto the link along -z, radius.) Both arms: ten screws
 # round the wrist pitch link's flange about the yaw axis (x 0.046; the yaw link hides the ones under it). The yaw
-# motor's oval cap: four holes round the axis on the left arm; two screws at its gripper end and one at the axis on the
-# right arm.
+# motor's oval cap: four holes round the axis in a diamond on the left arm (one towards the gripper, one behind the
+# axis, two beside it); two screws at its gripper end and one at the axis on the right arm.
 SCREWS = [
     ("wrist_pitch_link", ("left", "right"), _ring(0.046, 0.0, 0.0195, 10), 0.0014),
-    ("wrist_yaw_link", ("left",), [(sx * 0.00425, sy * 0.00425) for sx in (1, -1) for sy in (1, -1)], 0.0017),
+    ("wrist_yaw_link", ("left",), _ring(0.0, 0.0, 0.006, 4), 0.0017),
     ("wrist_yaw_link", ("right",), [(0.028, 0.0063), (0.028, -0.0063), (-0.003, 0.0)], 0.0014),
 ]
 
