@@ -16,7 +16,7 @@ from env.global_configs import ROBOTS_PATH
 from env.robot_manager.robot_config.g1d import (
     LINK_MATERIALS,
     MATERIALS,
-    add_chassis_trim,
+    add_black_trim,
     get_robot_config as base_config,
 )
 
@@ -59,7 +59,7 @@ def spawn(prim_path, cfg, *args, **kwargs):
         material.func(path, material)
         visuals.SetInstanceable(False)
         sim_utils.bind_visual_material(str(visuals.GetPath()), path)
-    add_chassis_trim(prim)
+    add_black_trim(prim)
     for a, b in contract["collision_exclusions"]:
         UsdPhysics.FilteredPairsAPI.Apply(prim.GetChild(a)).CreateFilteredPairsRel().AddTarget(
             prim.GetChild(b).GetPath()

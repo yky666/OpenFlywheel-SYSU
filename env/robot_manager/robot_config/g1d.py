@@ -9,10 +9,10 @@ import numpy as np
 from pxr import Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.robot_config._g1d_chassis import trim_polygons
+from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, lidar_mesh, trim_polygons
 
 # Real G1-D finish (product photo + head/wrist recordings). URDF colours are diffuse-only, so links matching
-# these names get PBR materials; patterns are disjoint.
+# these names get PBR materials; patterns are disjoint. add_black_trim adds the parts the meshes do not separate.
 MATERIALS = {
     "metal": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.62, 0.63, 0.65), metallic=1.0, roughness=0.5),  # matte
     "black": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.8),
@@ -21,32 +21,46 @@ LINK_MATERIALS = {
     r"torso_link|AGV_link|LZ_.*_Link|.*_(shoulder_.*|elbow|wrist_.*)_link": "metal",
     r".*_dex1_.*|Yaw_Link|Pitching_Link|head_link|logo_link|.*_Wheel_Link": "black",
 }
-# Only the forearm ring at the end of the elbow link (link frame x > 7.5 cm, just below the curved wrist link) is
-# black; the elbow bracket and the ribbed motor section stay metal.
-RING_LINKS, RING_X = r".*_elbow_link", (0.075, 0.2)
 
 
-def _paint_ring(link, material):
-    """Bind `material` to the faces of the link's meshes whose centroid lies in RING_X."""
+def _paint_faces(link, material, select):
+    """Bind `material` to the faces of the link's meshes whose link-frame centroids pass `select`; the other faces
+    keep the material bound to the link's visuals."""
+    visuals = link.GetChild("visuals")
+    visuals.SetInstanceable(False)
+    base = UsdShade.MaterialBindingAPI(visuals).ComputeBoundMaterial()[0]
+    UsdShade.MaterialBindingAPI(visuals).UnbindDirectBinding()  # a stronger-than-descendants binding hides subsets
     xform_cache = UsdGeom.XformCache()
-    for p in Usd.PrimRange(link.GetChild("visuals")):
+    for p in Usd.PrimRange(visuals):
         if not p.IsA(UsdGeom.Mesh):
             continue
         mesh = UsdGeom.Mesh(p)
         to_link = np.array(xform_cache.ComputeRelativeTransform(p, link)[0])
-        pts = np.array(mesh.GetPointsAttr().Get())
-        x = (pts @ to_link[:3, :3] + to_link[3, :3])[:, 0]  # Gf matrices act on row vectors
+        pts = np.array(mesh.GetPointsAttr().Get()) @ to_link[:3, :3] + to_link[3, :3]  # Gf acts on row vectors
         counts = np.array(mesh.GetFaceVertexCountsAttr().Get())
-        face_x = np.add.reduceat(x[np.array(mesh.GetFaceVertexIndicesAttr().Get())], np.r_[0, np.cumsum(counts)[:-1]])
-        face_x /= counts
-        faces = np.nonzero((face_x > RING_X[0]) & (face_x < RING_X[1]))[0].tolist()
+        centroids = np.add.reduceat(
+            pts[np.array(mesh.GetFaceVertexIndicesAttr().Get())], np.r_[0, np.cumsum(counts)[:-1]]
+        )
+        faces = np.nonzero(select(centroids / counts[:, None]))[0].tolist()
         binding = UsdShade.MaterialBindingAPI.Apply(p)
-        subset = binding.CreateMaterialBindSubset("ring", Vt.IntArray(faces), UsdGeom.Tokens.face)
+        if base:
+            binding.Bind(base)
+        subset = binding.CreateMaterialBindSubset("black", Vt.IntArray(faces), UsdGeom.Tokens.face)
         UsdShade.MaterialBindingAPI.Apply(subset.GetPrim()).Bind(material)
 
 
-def add_chassis_trim(prim):
-    """Black front panel and bumper on the chassis shell of the G1-D articulation `prim` (_g1d_chassis.py)."""
+def add_black_trim(prim):
+    """Black parts of the G1-D articulation `prim` that its meshes do not separate (_g1d_trim.py): the arm faces in
+    BLACK_FACES, the chassis front panel and bumper, and the chassis lidar. Call after binding the link materials."""
+    stage = prim.GetStage()
+    path = prim.GetPath().AppendPath("Looks/trim_black")
+    MATERIALS["black"].func(str(path), MATERIALS["black"])
+    black = UsdShade.Material(stage.GetPrimAtPath(path))
+    for side in ("left", "right"):
+        for suffix, select in BLACK_FACES.items():
+            link = prim.GetChild(f"{side}_{suffix}")
+            if link and link.GetChild("visuals"):
+                _paint_faces(link, black, select)
     link = prim.GetChild("AGV_link")
     link.GetChild("visuals").SetInstanceable(False)
     xform_cache = UsdGeom.XformCache()
@@ -69,9 +83,15 @@ def add_chassis_trim(prim):
     trim.CreateFaceVertexCountsAttr([len(poly) for poly in polygons])
     trim.CreateFaceVertexIndicesAttr(list(range(sum(len(poly) for poly in polygons))))
     trim.CreateDoubleSidedAttr(True)
-    black = prim.GetPath().AppendPath("Looks/chassis_black")
-    MATERIALS["black"].func(str(black), MATERIALS["black"])
-    UsdShade.MaterialBindingAPI.Apply(trim.GetPrim()).Bind(UsdShade.Material(prim.GetStage().GetPrimAtPath(black)))
+    points, counts, indices = lidar_mesh()
+    lidar = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild("lidar"))  # visual only, like the trim
+    lidar.CreatePointsAttr(points.tolist())
+    lidar.CreateFaceVertexCountsAttr(counts)
+    lidar.CreateFaceVertexIndicesAttr(indices.tolist())
+    lidar.CreateDoubleSidedAttr(True)
+    lidar.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+    for part in (trim, lidar):
+        UsdShade.MaterialBindingAPI.Apply(part.GetPrim()).Bind(black)
 
 
 @sim_utils.clone
@@ -87,15 +107,8 @@ def _spawn_g1d(prim_path, cfg, *args, **kwargs):
         if not visuals or name is None:
             continue
         visuals.SetInstanceable(False)  # material bindings are skipped on instanced prims
-        if re.fullmatch(RING_LINKS, link.GetName()):
-            # bind per mesh, not stronger-than-descendants on visuals, so the ring subset can override it
-            for p in Usd.PrimRange(visuals):
-                if p.IsA(UsdGeom.Mesh):
-                    UsdShade.MaterialBindingAPI.Apply(p).Bind(materials[name])
-            _paint_ring(link, materials["black"])
-        else:
-            sim_utils.bind_visual_material(str(visuals.GetPath()), str(materials[name].GetPath()))
-    add_chassis_trim(prim)
+        sim_utils.bind_visual_material(str(visuals.GetPath()), str(materials[name].GetPath()))
+    add_black_trim(prim)
     # Dex1-1 rack/carrier hulls overlap inside the gripper housing, and some neighbours are not parent-child:
     # filter the pairs listed with the v4 asset (scripts/g1d/build_asset.py).
     contract = json.loads(open(f"{ROBOTS_PATH}/g1d/physics_contract.json").read())

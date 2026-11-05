@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.robot_manager.robot_class.g1d import BASE_LEAD, G1DLeft
-from env.robot_manager.robot_config._g1d_chassis import trim_polygons
+from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, LIDAR, lidar_mesh, trim_polygons
 from scripts.g1d.build_asset import V4_URDF, mobile_urdf
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,13 +63,40 @@ class BodyTests(unittest.TestCase):
             self.assertIsNone(urdf.find(f"link[@name='{name}']/collision"))
         self.assertIsNotNone(urdf.find("link[@name='AGV_link']/collision"))
 
-    def test_chassis_trim_covers_the_front_panel_and_bumper(self):
-        stl = (ROOT / "real2sim/robot/g1d_v4/meshes/AGV_link.STL").read_bytes()
+    def triangles(self, link):
+        stl = (ROOT / f"real2sim/robot/g1d_v4/meshes/{link}.STL").read_bytes()
         if stl.startswith(b"version https://git-lfs"):
-            self.skipTest("AGV_link.STL is an LFS pointer")
+            self.skipTest(f"{link}.STL is an LFS pointer")
         n = int.from_bytes(stl[80:84], "little")
         rec = np.frombuffer(stl[84 : 84 + 50 * n], np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]))
-        polygons = trim_polygons(rec["v"])
+        return rec["v"].astype(float)
+
+    def test_black_faces_are_the_elbow_cap_and_forearm_ring(self):
+        for side, inner in (("left", -1), ("right", 1)):
+            c = self.triangles(f"{side}_shoulder_yaw_link").mean(1)
+            cap = c[BLACK_FACES["shoulder_yaw_link"](c)]
+            self.assertGreater(len(cap), 1000)
+            self.assertTrue(np.all(inner * cap[:, 1] > 0))  # only the boss facing the torso
+            self.assertGreater(inner * cap[:, 1].mean(), 0.035)  # it stands out of the 2.8 cm side face
+            c = self.triangles(f"{side}_elbow_link").mean(1)
+            ring = c[BLACK_FACES["elbow_link"](c)]
+            self.assertGreater(len(ring), 100)
+            self.assertLess(len(ring), len(c) / 2)
+
+    def test_lidar_sits_on_the_chassis_in_front_of_the_column(self):
+        points, counts, indices = lidar_mesh()
+        self.assertEqual(sum(counts), len(indices))
+        self.assertEqual(set(indices.tolist()), set(range(len(points))))
+        lo, hi = points.min(0), points.max(0)
+        top = self.triangles("AGV_link")[..., 2].max()
+        self.assertAlmostEqual(lo[2], top - 0.0015, delta=1e-3)  # seated in the top face
+        self.assertAlmostEqual(hi[2] - lo[2], LIDAR["height"])
+        column = self.triangles("LZ_ot_Link")[..., 0].max()  # LZ_ot_Link sits on the chassis axis
+        self.assertGreater(lo[0], column)
+        self.assertAlmostEqual(lo[1] + hi[1], 0.0)
+
+    def test_chassis_trim_covers_the_front_panel_and_bumper(self):
+        polygons = trim_polygons(self.triangles("AGV_link"))
         pts = np.concatenate(polygons)
         panel, bumper = pts[pts[:, 2] > -0.0485], pts[pts[:, 2] < -0.0485]
         self.assertGreater(panel[:, 0].min(), 0.25)  # the outer front face only
