@@ -10,6 +10,7 @@ from env.robot_manager.robot_class.g1d import BASE_LEAD, G1DLeft
 from env.robot_manager.robot_config._g1d_trim import (
     BLACK_FACES,
     LIDAR,
+    SCREW_PARTS,
     SCREWS,
     WINDOWS,
     bumper_mesh,
@@ -95,15 +96,23 @@ class BodyTests(unittest.TestCase):
     def test_wrist_screws_sit_on_the_faces_the_head_camera_sees(self):
         for suffix, sides, centres, radius in SCREWS:
             for side in sides:
-                points, counts, indices, normals = screw_mesh(self.triangles(f"{side}_{suffix}"), centres, radius)
-                ring = 16 + 1
-                self.assertEqual(len(points), len(centres) * ring)  # every centre lands on the link
-                self.assertEqual(sum(counts), len(indices))
-                np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.0)
-                self.assertTrue(np.all(normals[:, 2] > 0.9))  # on the +z face, not a side wall
-                np.testing.assert_allclose(np.linalg.norm(points[1:ring] - points[0], axis=1), radius)
-                top = 0.0285 if suffix == "wrist_pitch_link" else 0.0305
-                self.assertTrue(np.all((points[::ring, 2] > 0.02) & (points[::ring, 2] < top)))
+                parts = screw_mesh(self.triangles(f"{side}_{suffix}"), centres, radius)
+                self.assertEqual(set(parts), set(SCREW_PARTS))
+                heights = {}
+                for name, (points, counts, indices, normals) in parts.items():
+                    scale, lift, corners, lean = SCREW_PARTS[name]
+                    ring = corners + 1
+                    self.assertEqual(len(points), len(centres) * ring)  # every centre lands on the link
+                    self.assertEqual(sum(counts), len(indices))
+                    np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.0)
+                    self.assertTrue(np.all(normals[::ring, 2] > 0.9))  # on the +z face, not a side wall
+                    np.testing.assert_allclose(np.linalg.norm(points[1:ring] - points[0], axis=1), scale * radius)
+                    top = 0.0285 if suffix == "wrist_pitch_link" else 0.0305
+                    self.assertTrue(np.all((points[::ring, 2] > 0.02) & (points[::ring, 2] < top + 0.001)))
+                    heights[name] = points[::ring, 2]
+                self.assertTrue(
+                    np.all(heights["hole"] < heights["head"]) and np.all(heights["head"] < heights["socket"])
+                )
 
     def test_lidar_sits_on_the_chassis_in_front_of_the_column(self):
         points, counts, indices, normals = lidar_mesh()

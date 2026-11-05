@@ -1,7 +1,7 @@
 """Black parts of the G1-D that the official URDF meshes do not separate (numpy only; applied by g1d.add_black_trim).
 
-Arms (BLACK_FACES): black faces of the metal arm links, chosen by face centroid in the link frame. SCREWS: dark screw
-heads and holes on the wrists, as visual-only discs.
+Arms (BLACK_FACES): black faces of the metal arm links, chosen by face centroid in the link frame. SCREWS: socket-head
+screws in their holes on the wrists, visual only.
 
 Chassis (AGV_link): the official mesh is one plain silver shell. The real chassis has a black panel over its front face
 with sensor windows (PANEL, WINDOWS), a rubber bumper round its foot (BUMPER) and a lidar puck on its top face (LIDAR);
@@ -29,7 +29,7 @@ def _ring(cx, cy, r, n):
     return [(cx + r * np.cos(t), cy + r * np.sin(t)) for t in np.linspace(0.0, 2 * np.pi, n, endpoint=False)]
 
 
-# Screw heads and holes on the wrists' +z faces (link frames), the side the head camera sees; the official meshes have
+# Screws in holes on the wrists' +z faces (link frames), the side the head camera sees; the official meshes have
 # none. Placed from real head-camera frames (G1D-PourBeansEps380 ep134, 640x480, so to about 1 mm); faces no frame
 # shows stay plain. (link suffix, sides, centres (x, y) dropped onto the link along -z, radius.) Both arms: ten screws
 # round the wrist pitch link's flange about the yaw axis (x 0.046; the yaw link hides the ones under it). The yaw
@@ -151,17 +151,23 @@ def panel_meshes(triangles, samples=65):
     return panel, windows
 
 
-def screw_mesh(triangles, centres, radius, segments=16):
-    """Discs of `radius` 0.2 mm proud of the link `triangles` (n, 3, 3), where rays down -z through `centres` first
-    hit them, tilted to the surface there. Centres that miss the link are skipped."""
+# Socket-head screws sunk in their holes, as stacked fans (fraction of the hole radius, height above the surface in m,
+# corners, how far the normals lean out at the rim): the hole's dark gap, the screw's domed metal head (the lean
+# catches highlights), the dark hex socket in it.
+SCREW_PARTS = {"hole": (1.0, 0.0002, 16, 0.0), "head": (0.78, 0.0004, 16, 0.7), "socket": (0.36, 0.0005, 6, 0.0)}
+
+
+def screw_mesh(triangles, centres, radius):
+    """{part: (points, counts, indices, normals)} of the SCREW_PARTS of screws of hole `radius` on the link `triangles`
+    (n, 3, 3), where rays down -z through `centres` first hit them, tilted to the surface there. Centres that miss the
+    link are skipped."""
     t = np.asarray(triangles, dtype=float)
     v0, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
     face_n = np.cross(e1, e2)
     face_n /= np.maximum(np.linalg.norm(face_n, axis=1, keepdims=True), 1e-12)
     p = np.cross([0.0, 0.0, -1.0], e2)
     det = np.einsum("ij,ij->i", e1, p)
-    a = np.linspace(0.0, 2 * np.pi, segments, endpoint=False)
-    points, normals, faces = [], [], []
+    frames = []
     for x, y in centres:
         s = np.array([x, y, 1.0]) - v0
         q = np.cross(s, e1)
@@ -174,17 +180,23 @@ def screw_mesh(triangles, centres, radius, segments=16):
         n = face_n[k] if face_n[k, 2] > 0 else -face_n[k]
         e = np.cross(n, [1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0])
         e /= np.linalg.norm(e)
-        f = np.cross(n, e)
-        centre = np.array([x, y, 1.0 - dist[k]]) + 0.0002 * n
-        start = len(points) * (segments + 1)
-        points.append(np.concatenate([[centre], centre + radius * (np.outer(np.cos(a), e) + np.outer(np.sin(a), f))]))
-        normals.append(np.tile(n, (segments + 1, 1)))
-        i = np.arange(1, segments + 1)
-        faces.append(np.stack([np.full(segments, start), start + i, start + i % segments + 1], axis=1))
-    if not points:
-        return np.zeros((0, 3)), [], np.zeros(0, dtype=int), np.zeros((0, 3))
-    faces = np.concatenate(faces)
-    return np.concatenate(points), [3] * len(faces), faces.ravel(), np.concatenate(normals)
+        frames.append((np.array([x, y, 1.0 - dist[k]]), n, e, np.cross(n, e)))
+    parts = {}
+    for name, (scale, lift, corners, lean) in SCREW_PARTS.items():
+        a = np.linspace(0.0, 2 * np.pi, corners, endpoint=False)
+        points, normals, faces = [], [], []
+        for centre, n, e, f in frames:
+            radial = np.outer(np.cos(a), e) + np.outer(np.sin(a), f)
+            rim = n + lean * radial
+            start = len(points) * (corners + 1)
+            points.append(np.concatenate([[centre + lift * n], centre + lift * n + scale * radius * radial]))
+            normals.append(np.concatenate([[n], rim / np.linalg.norm(rim, axis=1, keepdims=True)]))
+            i = np.arange(1, corners + 1)
+            faces.append(np.stack([np.full(corners, start), start + i, start + i % corners + 1], axis=1))
+        if points:
+            faces = np.concatenate(faces)
+            parts[name] = np.concatenate(points), [3] * len(faces), faces.ravel(), np.concatenate(normals)
+    return parts
 
 
 def lidar_mesh(segments=96):

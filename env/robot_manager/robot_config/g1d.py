@@ -26,6 +26,7 @@ MATERIALS = {
     "rubber": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.85),
 }
 GLOSS_BLACK = sim_utils.PreviewSurfaceCfg(diffuse_color=(0.008, 0.008, 0.01), roughness=0.12)  # lidar, front panel
+SCREW_STEEL = sim_utils.PreviewSurfaceCfg(diffuse_color=(0.55, 0.56, 0.58), metallic=1.0, roughness=0.2)
 LINK_MATERIALS = {
     r"torso_link|AGV_link|LZ_.*_Link|.*_(shoulder_.*|elbow|wrist_.*)_link": "metal",
     r".*_dex1_.*|Yaw_Link|Pitching_Link|head_link|logo_link": "black",
@@ -103,6 +104,9 @@ def add_black_trim(prim):
     path = prim.GetPath().AppendPath("Looks/trim_rubber")
     MATERIALS["rubber"].func(str(path), MATERIALS["rubber"])
     rubber = UsdShade.Material(stage.GetPrimAtPath(path))
+    path = prim.GetPath().AppendPath("Looks/screw_steel")
+    SCREW_STEEL.func(str(path), SCREW_STEEL)
+    steel = UsdShade.Material(stage.GetPrimAtPath(path))
     for side in ("left", "right"):
         for suffix, select in BLACK_FACES.items():
             link = prim.GetChild(f"{side}_{suffix}")
@@ -111,8 +115,9 @@ def add_black_trim(prim):
         for suffix, sides, centres, radius in SCREWS:
             link = prim.GetChild(f"{side}_{suffix}")
             if side in sides and link and link.GetChild("visuals"):
-                screws = screw_mesh(_link_triangles(link), centres, radius)
-                _add_mesh(stage, link.GetPath().AppendChild("screws"), screws, rubber)
+                for part, mesh_data in screw_mesh(_link_triangles(link), centres, radius).items():
+                    material = steel if part == "head" else rubber
+                    _add_mesh(stage, link.GetPath().AppendChild(f"screw_{part}"), mesh_data, material)
     path = prim.GetPath().AppendPath("Looks/gloss_black")
     GLOSS_BLACK.func(str(path), GLOSS_BLACK)
     gloss = UsdShade.Material(stage.GetPrimAtPath(path))
