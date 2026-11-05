@@ -3,7 +3,7 @@
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
 更新时间：2026-11-05
-本次分支：`chongzheng/robot-g1d-arm-finish`（worktree `../RoboDojo-arm-finish`，从 `origin/main` `0abd2df` 起）：G1-D 手腕补螺丝 / 螺丝孔（只用于显示，按真机头部画面定位），黑色塑料改成光滑有反光（轮子、防撞条另用哑光橡胶）。见「最近任务」第一节。
+本次分支：`chongzheng/robot-g1d-arm-finish`（worktree `../RoboDojo-arm-finish`，从 `origin/main` `0abd2df` 起，[PR #180](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/180)）：G1-D 手腕补螺丝 / 螺丝孔（只用于显示，按真机头部画面定位），黑色塑料改成光滑有反光（轮子、防撞条另用哑光橡胶）。见「最近任务」第一节。
 上一分支：`chongzheng/robot-g1d-chassis-trim`（[PR #177](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/177)，已合并）：G1-D 按实机补黑色件（只用于显示）：底盘前面板、凸出的底部防撞条、激光雷达，肘关节端盖，所有 G1-D 版本都画前臂黑环；封面渲染不再把底盘埋进地板；同一会话 11-04 晚把四只灵巧手版本部署进本体管理（`r2s deploy 231eb87`、登记名称、封面）。见「最近任务」第二节。
 上一分支：`codex/three-way-branches-20261104`：核对三端分支，补齐已落地主线功能的合并历史；新增 RSI 多维组合出题及独立刚体豆变体。旧任务和最新平台子模块 pin 保留；不部署，不改共享资产。本机按用户约定不运行 GPU。验证：完整 CPU 检查 256 passed、4 skipped、82 subtests passed，14 个改动 Python 文件 ruff 和格式通过。刚体豆使用独立变体，豆子包仍未入共享库，来源 GPU 结果只作历史证据。
 上次整合分支：`codex/merge-open-prs-20261104`：审查整合 #145、#167、#169、#144、#168；保留灵巧手有限资格与 pick_bucket 原生 0/1 的研究候选状态。主线原有平台拆分、资产入库和部署记录保留；本次不部署、不改共享资产。DSW 恢复增加 SHA256 校验，拒绝损坏 blob；验证：完整 CPU 检查 252 passed、4 skipped、82 subtests passed（补齐 XPolicyLab 固定版本的 CPU 加载器后复核）；65 个改动 Python 文件 ruff/格式检查；四套 274 个 LFS 网格与安装 SHA256 校验通过；DSW 恢复损坏副本/源 blob 回归通过。未重跑 GPU（本机无 GPU，按用户约定）；未部署。下一入口：scripts/dexhands/FOUR_HAND_VALIDATION.md、real2sim/tasks/pick_bucket/README.md、scripts/dsw/。
@@ -106,7 +106,7 @@
 - **定位**：官方网格（每个手臂连杆 2–8 千个三角形）没有任何孔或螺丝。从 `dsw-1:/mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380` 取 ep134 头部视频第 225 帧和同帧关节状态，仿真用同样的手臂关节、从 `d435_link` 渲染头部视角并给连杆上色，对出用户圈的两处都是**手腕**：腕偏航连杆（`wrist_yaw_link`）的椭圆形电机盖，和腕俯仰连杆（`wrist_pitch_link`）绕偏航轴的圆形法兰（上一圈螺丝）。头部相机在两只手腕连杆坐标系里都在 +z 一侧，所以只做了 +z 面；没拍到的面不加。
 - **改动**：`_g1d_trim.py` 新增 `SCREWS` 和 `screw_mesh`：每个位置沿 −z 射线落到连杆自己的网格上，按该处法线放一个高出表面 0.2 mm 的小圆片（只用于显示，哑光黑）。两只手：俯仰连杆法兰上半径 19.5 mm 一圈 10 颗（被偏航连杆盖住的那几颗自然被挡住）；偏航电机盖：左手绕轴 4 个孔（边长 8.5 mm 的正方形），右手盖子朝夹爪一端 2 颗 + 轴心 1 颗（两只手画面里看到的就不一样）。位置按 640×480 画面估计，误差约 1 mm。`g1d.py`：取连杆三角形抽成 `_link_triangles`，建网格抽成 `_add_mesh`。
 - **材质**：`MATERIALS["black"]` 粗糙度 0.8 → 0.3（夹爪、腰部、头部、前臂黑环、肘端盖）；新增 `rubber`（0.85）给轮子、防撞条、面板窗口和螺丝孔。**改变了 G1-D 所有仿真画面的外观**（已有数据是磨砂黑时采的）。
-- **验证**：`test_g1d_body.py` 新增螺丝一项（真实 STL：每个位置都落在连杆上、在 +z 面而不是侧壁、高度在连杆内），本机 `check.sh` 280 passed、4 skipped。`5090-2` GPU 2 隔离目录 `/data/robodojo-runs/embodiment-render-arm-finish-20261105/`（`headview.py`、`wristview.py` 是运行目录里的临时脚本，没入库：前者按真机状态渲头部视角，后者渲手腕特写和连杆上色）：和真机第 225 帧对比，两只手腕螺丝位置一致；同时重渲 `g1d` 和四只灵巧手的封面。
+- **验证**：`test_g1d_body.py` 新增螺丝一项（真实 STL：每个位置都落在连杆上、在 +z 面而不是侧壁、高度在连杆内），本机 `check.sh` 280 passed、4 skipped。`5090-2` GPU 2 隔离目录 `/data/robodojo-runs/embodiment-render-arm-finish-20261105/`（`headview.py`、`wristview.py` 是运行目录里的临时脚本，没入库：前者按真机状态渲头部视角，后者渲手腕特写和连杆上色）：和真机第 225 帧对比，两只手腕螺丝位置一致；同时重渲 `g1d` 和四只灵巧手的封面，已 `r2s publish …/out real2sim/embodiments`（平台仿真要等合并后 `r2s deploy` 才用上新外观）。
 - **注意**：近距离特写要把相机近裁剪设小（USD 相机默认近裁剪 1 m，0.3 m 外的东西全被裁掉；之前肘部特写一直是空白就是这个原因）。
 - **没做**：肩、肘、前臂上的螺丝（画面里看不清）；手腕 −z 面；镜像副本（`real_scene3_lab/build_scene.py` 等）没同步。
 
