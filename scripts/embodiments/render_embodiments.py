@@ -84,6 +84,7 @@ def main():
 
     sim.reset()
     for robot in robots:
+        robot.write_root_pose_to_sim(robot.data.default_root_state[:, :7])  # reset() leaves it where it spawned
         robot.write_joint_state_to_sim(robot.data.default_joint_pos, robot.data.default_joint_vel)
     for _ in range(60):  # hold the default pose while the scene settles
         for robot in robots:

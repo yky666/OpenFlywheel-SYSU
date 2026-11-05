@@ -13,7 +13,12 @@ from isaaclab.sim.spawners.from_files import from_files
 from pxr import UsdPhysics
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.robot_config.g1d import LINK_MATERIALS, MATERIALS, get_robot_config as base_config
+from env.robot_manager.robot_config.g1d import (
+    LINK_MATERIALS,
+    MATERIALS,
+    add_black_trim,
+    get_robot_config as base_config,
+)
 
 NATIVE_CONTACT_LINKS = {
     side: [side + "_" + finger + "_2" for finger in ("little", "ring", "middle", "index")]
@@ -54,6 +59,7 @@ def spawn(prim_path, cfg, *args, **kwargs):
         material.func(path, material)
         visuals.SetInstanceable(False)
         sim_utils.bind_visual_material(str(visuals.GetPath()), path)
+    add_black_trim(prim)
     for a, b in contract["collision_exclusions"]:
         UsdPhysics.FilteredPairsAPI.Apply(prim.GetChild(a)).CreateFilteredPairsRel().AddTarget(
             prim.GetChild(b).GetPath()

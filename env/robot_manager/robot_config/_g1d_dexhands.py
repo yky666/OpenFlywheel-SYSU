@@ -12,7 +12,12 @@ from isaaclab.sim.spawners.from_files import from_files
 from pxr import Gf, PhysxSchema, Sdf, UsdPhysics
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.robot_config.g1d import LINK_MATERIALS, MATERIALS, get_robot_config as base_config
+from env.robot_manager.robot_config.g1d import (
+    LINK_MATERIALS,
+    MATERIALS,
+    add_black_trim,
+    get_robot_config as base_config,
+)
 
 
 @sim_utils.clone
@@ -54,6 +59,7 @@ def spawn(prim_path, cfg, *args, **kwargs):
             materials[key] = path
         visuals.SetInstanceable(False)
         sim_utils.bind_visual_material(str(visuals.GetPath()), materials[key])
+    add_black_trim(prim)
     for first, second in contract["collision_exclusions"]:
         a, b = prim.GetChild(first), prim.GetChild(second)
         if not a or not b:
