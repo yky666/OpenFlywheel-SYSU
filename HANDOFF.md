@@ -1,5 +1,6 @@
 # Project Handoff
 
+本次分支：`chongzheng/g1d-wuji-cup-grasp`（worktree `../RoboDojo-wuji-grasp`，基于 `origin/main@7474306`）：G1-D · Wuji Hand2.2 在深圳实验室抓杯子的第一次仿真试验。脚本专家 `scripts/dexhands/cup_grasp_demo.py`（侧握：拇指朝上、掌心对杯、四指包住杯子前侧、拇指压杯子靠手腕一侧的杯壁）、env 配置 `g1d_shenzhen_lab_wuji_hand2_2`；复用 `g1d_general_pickup` 的判据（杯子抬起 10 cm）。`5090-6` GPU 1 隔离目录 `/data/robodojo-runs/wuji-cup-grasp-20261105/`：第一次 0/1（手够不到抓握位姿，侧推中把杯子碰倒），升降柱降到 0、腰前倾 0.25 rad 后 6 个布局 6/6。不部署、不动共享库。见「最近任务」第一节。
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
 更新时间：2026-11-05
@@ -89,6 +90,7 @@
   - 壶倒杯：5.6 mm 的豆子会堵住 13 mm 的壶嘴。
   - 移动送杯 `g1d_deliver_cup_to_lounge`（`g1d_counter_mobile`）：10-24 seed 0 前 4 个布局 4/4；10-28 现在的 `main` 上只剩 2/4，布局 0、3 抓杯时杯子没被抬起，旧场景下也一样（见「最近任务」第一节）。
   - 冷水壶倒水再送杯 `g1d_pour_water_deliver_to_lounge`（`g1d_counter_mobile`）：seed 0 布局 0，10-28 带岛台的场景下重跑仍成功。
+  - 灵巧手抓杯 `scripts/dexhands/cup_grasp_demo.py`（Wuji Hand2.2，深圳实验室，`g1d_general_pickup` 判据）：11-05 6 个布局 6/6，布局只在 `5090-6` 运行目录（见「最近任务」第一节）。
 - **数据**：所有数据集登记在 `scripts/datagen/registry.json`。目前有 2 份办公室量杯全量倒豆数据，各 100 条，LeRobot v3.0，都是按旧的 legacy 格式导出的：
   - 固定朝向的一份，已上传 ModelScope 私有仓库；
   - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
@@ -99,6 +101,18 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### G1-D · Wuji Hand2.2 深圳实验室抓杯子（2026-11-05，`chongzheng/g1d-wuji-cup-grasp`）
+
+- **用户要求**：试一下 G1D · Wuji Hand2.2 灵巧手在深圳实验室抓杯子。之前没人做过灵巧手的任务环境试验（四手核验只有夹具和自由物体，见 `scripts/dexhands/FOUR_HAND_VALIDATION.md`），已有脚本专家都是 Dex1 两指夹爪的单开度。
+- **复用**：任务 `g1d_general_pickup`（判据 `is_lift(target, 0.1)`，240 步），场景、站位、布局命名空间都是 `g1d_shenzhen_lab` 的；IK、插值和特权位姿用 `scripts/g1d/scripted_demo.py` 的 `Arm` / `waypoints` / `Robot.object`。`Arm` 加了类属性 `REACH`（末端连杆到抓握点，默认仍是 Dex1 的 `[PAD_REACH, 0, 0]`），Dex1 专家行为不变。
+- **新增**：
+  - `env_cfg/g1d_shenzhen_lab_wuji_hand2_2.yml` + `env_cfg/robot/g1d_shenzhen_lab_wuji_hand2_2.yml`（`robot_name: g1d_wuji_hand2_2`，深圳的升降 0.07 m，相机 `g1d_dexhands_camera`），`_robot_info.json` 一条（7+20 / 7+20）。
+  - `scripts/dexhands/cup_grasp_demo.py`：`layout SRC DST` 把一份倒水布局里的水杯（`Real2Sim/Rigid/water_cup/00000`，73 mm × 118 mm，165 g）单独拿出来、标成 `target`；其余是专家：按杯子在哪侧选手，手 x 轴朝上（拇指在上）、掌心对着杯轴、手指朝前，从外侧 7 cm 处平移进来，四指（mcp 1.2 / pip 1.4 / dip 1.0，超过接触，按 URDF 力矩上限停在杯上）包住杯子前侧，拇指（预先内收 cmc_abd −1.45，滑入时在杯口上方后侧；合拢 mcp 1.35 / ip 1.5）压在靠手腕一侧的杯壁上，抬 15 cm。手的几何来自 `robot.urdf` FK（`l_mount`：手指沿 −z、掌心左手 −y / 右手 +y、拇指在 +x），左右手世界朝向相同，只镜像抓握点。
+- **够不到是第一次失败的原因**：第一次（手放平、升降 0.07）0/1，接近点跟踪差 7–8 cm，侧推时把杯子碰倒。离线 URDF IK（左臂 7 关节，限位内）：0.75 m 桌面上手放平够不到杯子中部（差 5–8 cm、18–30°）；升降降到 0、腰前倾 0.25 rad 后悬停、起点、抓握、抬起四个位姿都 0 mm / 0°。专家在悬停那 60 步里把 `lift_joint_state` 从 0.07 降到 0、`waist_joint_state` 俯仰到 0.25。手指下压 25° 也够得到，但小指尖会进桌面 2 cm，没用。
+- **验证**：`5090-6` GPU 1，隔离目录 `/data/robodojo-runs/wuji-cup-grasp-20261105/`（代码是本分支；`Assets/` 只有 `Room/real_scene5`、`Robots/g1d`、`Object/Real2Sim/Rigid/water_cup/00000` 从 `5090-2` 共享库只读拷来，`Robots/g1d_wuji_hand2_2` 来自 `5090-2:/data/robodojo-runs/embodiment-render-four-hands-20261104/Assets`，sha 和本机准备的四手资产一致；`Material` 等硬链接自 `blocks-expand-20261102-114417`）。布局在 `Assets/Eval_Layout/RoboDojo/g1d_shenzhen_lab/50/g1d_general_pickup_{0..5}.json`，取自共享库 seed 0 倒水布局 0、30、37、5、28、41（左 3、右 3，前后 29–39 cm）。`run_n.sh 1 try3 5 1,2,3,4,5`：seed 50 布局 0（try2）1/1，布局 1–5 5/5，`_result.json` `eval_time` 1 和 5，每回合 3 路视频（`cam_head`、`cam_head_right`、`cam_third`）。日志 `logs/try{1,2,3}.log`，帧拼图 `frames/`。本机 `bash scripts/check.sh`（uv 临时环境，四手资产链为 `./Assets`）279 passed、4 skipped、82 subtests passed。
+- **还不是**：合拢时手指把杯子往机器人方向拉了 4.7–5.2 cm（每个布局都有），抬起时杯子在手里有倾斜；靠身体的布局 4 抬起时跟踪差 4 cm / 7°。没测重杯、装水、别的杯型或带把杯；手和腕的安装、摩擦、力矩上限都是四手核验里的仿真候选值，不是实测；升降降到 0、腰前倾是仿真里的选择，真机站位和安全没核实。布局只在运行目录，没装共享库、没进平台。
+- **下一步**：要做成数据或评测，先在平台登记任务（灵巧手版的抓杯 / 拾取），布局按 `build_asset.py` 生成并走资产库；专家加抬起时按实测杯位修正、换别的杯子；需要 `datagen` 采集时 CONTRACT 还没有 54 维灵巧手动作的格式。
 
 ### G1-D 黑色塑料件（底盘、激光雷达、肘部）、封面不再陷进地板；四只灵巧手进本体管理（2026-11-04 晚 – 11-05，`chongzheng/robot-g1d-chassis-trim`）
 

@@ -223,6 +223,8 @@ def waypoints(p, rot, keys):
 
 
 class Arm:
+    REACH = np.array([PAD_REACH, 0.0, 0.0])  # ee link -> grasp point, ee link frame
+
     def __init__(self, env, robot):
         rm = env.robot_manager
         self.robot, self.key = robot, rm.robot_key[rm.robot_list.index(robot)]
@@ -243,11 +245,11 @@ class Arm:
 
     def grasp_point(self):
         pos, rot = self.pose()
-        return pos + rot.apply([PAD_REACH, 0, 0])
+        return pos + rot.apply(self.REACH)
 
     def ik(self, point, rot_t):
         pos, rot = self.pose()
-        r = rot.apply([PAD_REACH, 0, 0])
+        r = rot.apply(self.REACH)
         err = np.r_[point - (pos + r), 0.3 * (rot_t * rot.inv()).as_rotvec()]
         jac = as_np(self.key.root_physx_view.get_jacobians()[0, self.body - 1][:, self.cols]).reshape(6, -1)
         jac = np.r_[jac[:3] - np.cross(r, jac[3:].T).T, 0.3 * jac[3:]]

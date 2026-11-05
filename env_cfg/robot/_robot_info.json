@@ -99,6 +99,16 @@
             1
         ]
     },
+    "g1d_shenzhen_lab_wuji_hand2_2": {
+        "arm_dim": [
+            7,
+            7
+        ],
+        "ee_dim": [
+            20,
+            20
+        ]
+    },
     "g1d_mobile": {
         "arm_dim": [
             7,
