@@ -9,7 +9,7 @@ import numpy as np
 from pxr import Usd, UsdGeom, UsdPhysics, UsdShade, Vt
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, bumper_mesh, lidar_mesh, trim_polygons
+from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, bumper_mesh, lidar_mesh, panel_meshes
 
 # Real G1-D finish (product photo + head/wrist recordings). URDF colours are diffuse-only, so links matching
 # these names get PBR materials; patterns are disjoint. add_black_trim adds the parts the meshes do not separate.
@@ -17,7 +17,7 @@ MATERIALS = {
     "metal": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.62, 0.63, 0.65), metallic=1.0, roughness=0.5),  # matte
     "black": sim_utils.PreviewSurfaceCfg(diffuse_color=(0.02, 0.02, 0.02), roughness=0.8),
 }
-LIDAR_MATERIAL = sim_utils.PreviewSurfaceCfg(diffuse_color=(0.015, 0.015, 0.018), roughness=0.12)  # glossy plastic
+GLOSS_BLACK = sim_utils.PreviewSurfaceCfg(diffuse_color=(0.008, 0.008, 0.01), roughness=0.12)  # lidar, front panel
 LINK_MATERIALS = {
     r"torso_link|AGV_link|LZ_.*_Link|.*_(shoulder_.*|elbow|wrist_.*)_link": "metal",
     r".*_dex1_.*|Yaw_Link|Pitching_Link|head_link|logo_link|.*_Wheel_Link": "black",
@@ -52,7 +52,7 @@ def _paint_faces(link, material, select):
 
 def add_black_trim(prim):
     """Black parts of the G1-D articulation `prim` that its meshes do not separate (_g1d_trim.py): the arm faces in
-    BLACK_FACES, the chassis front panel and bumper, and the chassis lidar. Call after binding the link materials."""
+    BLACK_FACES, and the chassis front panel with its windows, bumper and lidar. Call after binding the link materials."""
     stage = prim.GetStage()
     path = prim.GetPath().AppendPath("Looks/trim_black")
     MATERIALS["black"].func(str(path), MATERIALS["black"])
@@ -78,21 +78,17 @@ def add_black_trim(prim):
             face = indices[start : start + k]
             tris += [pts[[face[0], face[i], face[i + 1]]] for i in range(1, k - 1)]
             start += k
-    polygons = trim_polygons(tris)
-    trim = UsdGeom.Mesh.Define(prim.GetStage(), link.GetPath().AppendChild("chassis_trim"))
-    trim.CreatePointsAttr(np.concatenate(polygons).tolist())
-    trim.CreateFaceVertexCountsAttr([len(poly) for poly in polygons])
-    trim.CreateFaceVertexIndicesAttr(list(range(sum(len(poly) for poly in polygons))))
-    trim.CreateDoubleSidedAttr(True)
-    UsdShade.MaterialBindingAPI.Apply(trim.GetPrim()).Bind(black)
-    path = prim.GetPath().AppendPath("Looks/lidar_gloss")
-    LIDAR_MATERIAL.func(str(path), LIDAR_MATERIAL)
+    path = prim.GetPath().AppendPath("Looks/gloss_black")
+    GLOSS_BLACK.func(str(path), GLOSS_BLACK)
     gloss = UsdShade.Material(stage.GetPrimAtPath(path))
+    panel, windows = panel_meshes(tris)
     for name, (points, counts, indices, normals), material in (
+        ("front_panel", panel, gloss),
+        ("panel_windows", windows, black),
         ("bumper", bumper_mesh(), black),
         ("lidar", lidar_mesh(), gloss),
     ):
-        mesh = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild(name))  # visual only, like the trim
+        mesh = UsdGeom.Mesh.Define(stage, link.GetPath().AppendChild(name))  # visual only: no collision API
         mesh.CreatePointsAttr(points.tolist())
         mesh.CreateFaceVertexCountsAttr(counts)
         mesh.CreateFaceVertexIndicesAttr(indices.tolist())

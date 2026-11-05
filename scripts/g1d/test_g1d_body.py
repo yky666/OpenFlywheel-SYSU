@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.robot_manager.robot_class.g1d import BASE_LEAD, G1DLeft
-from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, LIDAR, bumper_mesh, lidar_mesh, trim_polygons
+from env.robot_manager.robot_config._g1d_trim import BLACK_FACES, LIDAR, WINDOWS, bumper_mesh, lidar_mesh, panel_meshes
 from scripts.g1d.build_asset import V4_URDF, mobile_urdf
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,11 +112,24 @@ class BodyTests(unittest.TestCase):
         self.assertLess(lo[2], shell[..., 2].min())  # down over the shell's lower edge
         self.assertLess(hi[2], -0.038 - 0.01)  # silver band below the front panel
 
-    def test_chassis_trim_covers_the_front_panel(self):
-        pts = np.concatenate(trim_polygons(self.triangles("AGV_link")))
-        self.assertGreater(pts[:, 0].min(), 0.25)  # the outer front face only
-        np.testing.assert_allclose([pts[:, 1].min(), pts[:, 1].max()], [-0.16, 0.16], atol=1e-3)
-        self.assertGreater(pts[:, 2].min(), -0.039)
+    def test_front_panel_wraps_over_the_top_edge_and_carries_the_windows(self):
+        shell = self.triangles("AGV_link")
+        (points, counts, indices, normals), windows = panel_meshes(shell)
+        self.assertEqual(sum(counts), len(indices))
+        np.testing.assert_allclose(np.linalg.norm(normals, axis=1), 1.0)
+        np.testing.assert_allclose([points[:, 1].min(), points[:, 1].max()], [-0.16, 0.16], atol=1e-3)
+        centre = points[np.abs(points[:, 1]) < 1e-9]
+        front, lip = centre[centre[:, 2] < 0.08], centre[centre[:, 2] > 0.0855]
+        np.testing.assert_allclose(front[:, 0], 0.2725 + 0.0015, atol=5e-4)  # 1.5 mm off the front face
+        self.assertAlmostEqual(front[:, 2].min(), -0.036)  # above the bumper (top at -0.057)
+        self.assertLess(lip[:, 0].min(), 0.255)  # runs onto the top face
+        self.assertLess(lip[:, 2].max(), 0.0855 + 0.002)
+        wp, wc, wi, wn = windows
+        self.assertEqual(len(wc), len(wi) // 3)
+        self.assertEqual(len(wc), 2 * len(WINDOWS) * 4 * 8)  # mirrored, 8 points per rounded corner, fanned
+        self.assertTrue(np.all(np.abs(wp[:, 1]) < 0.16) and np.all((wp[:, 2] > -0.036) & (wp[:, 2] < 0.08)))
+        face = points[:65]  # the panel's lowest row, along its width
+        self.assertTrue(np.all(wp[:, 0] > np.interp(wp[:, 1], face[:, 1], face[:, 0])))  # in front of the panel
 
 
 if __name__ == "__main__":

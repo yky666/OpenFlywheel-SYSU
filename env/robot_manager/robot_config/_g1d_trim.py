@@ -2,11 +2,10 @@
 
 Arms (BLACK_FACES): black faces of the metal arm links, chosen by face centroid in the link frame.
 
-Chassis shell (AGV_link): on the real chassis (product photo, front view) a black panel covers the upper 3/4 of the
-front face, 0.32 m of the 0.525 m width. The wall triangles of the mesh span its full height, so material subsets
-cannot follow its edges: the wall triangles are clipped to the panel and laid 1 mm proud of the shell. The URDF also
-lacks the rubber bumper round the foot (BUMPER) and the lidar puck on the top face (LIDAR). All are visual-only
-geometry. AGV_link frame: x forward, z up; the shell spans z -0.078..0.086.
+Chassis (AGV_link): the official mesh is one plain silver shell. The real chassis has a black panel over its front face
+with sensor windows (PANEL, WINDOWS), a rubber bumper round its foot (BUMPER) and a lidar puck on its top face (LIDAR);
+they are added as visual-only meshes. AGV_link frame: x forward, z up; the shell spans z -0.078..0.086, its top face
+lies at z 0.0855 and its front face at x 0.2725 on the axis, bowing back towards the corners.
 """
 
 import numpy as np
@@ -20,10 +19,6 @@ BLACK_FACES = {
     "shoulder_yaw_link": lambda c: (np.abs(c[:, 1]) > 0.0285) & (np.hypot(c[:, 0] - 0.0158, c[:, 2] + 0.0805) < 0.034),
 }
 
-FRONT_WALL_X = 0.25  # outer face of the front wall (0.258..0.273, bowed); its inner face lies at 0.24
-PANEL = {1: (-0.16, 0.16), 2: (-0.038, 0.09)}  # axis -> (low, high)
-PROUD = 0.001
-
 
 def _arc(cn, cz, r, t0, t1, k=7):
     return [(cn + r * np.cos(t), cz + r * np.sin(t)) for t in np.linspace(t0, t1, k)]
@@ -31,7 +26,17 @@ def _arc(cn, cz, r, t0, t1, k=7):
 
 # Profiles are strips of (n, z): n is the outward offset from a path, z the height; normals are smoothed within a strip
 # and break between strips. Estimated from product photos, not measured.
-# Glossy black puck on the top face (z 0.0855), on the axis between the lift column (x +-0.079) and the front edge (the
+# Panel: a bent black sheet over the front face, 0.32 m of the 0.525 m width, from 2 cm above the bumper up to the
+# top edge (front view), wrapping over the 5 mm rounded edge and running 2 cm onto the top face (front-left view).
+# Swept along the front face's bow.
+PANEL = dict(
+    y=(-0.16, 0.16),
+    strip=[(0.0015, -0.036), *_arc(-0.005, 0.08, 0.0065, 0, np.pi / 2), (-0.02, 0.0865)],
+)
+# Sensor windows in the panel (front view), glossy and darker than it: two small rounded rectangles near its top and
+# two long slots below. (y centre, z centre, width, height, corner radius), mirrored in y.
+WINDOWS = [(0.1025, 0.052, 0.031, 0.019, 0.007), (0.095, 0.0085, 0.094, 0.0255, 0.01275)]
+# Glossy black puck on the top face, on the axis between the lift column (x +-0.079) and the front edge (the
 # front-left product view puts it ~2/3 of the way out); the official 215 mm chassis height leaves it out. A wider foot
 # ring, a slightly bulging body about 9.5 cm across and a rounded top edge, 4 cm tall; turned about its axis.
 LIDAR = dict(
@@ -54,11 +59,11 @@ BUMPER = dict(
 )
 
 
-def _sweep(path, path_normals, strips, z0=0.0):
-    """Points, face vertex counts, indices and vertex normals of the profile `strips` swept along the closed
-    counter-clockwise `path` (m, 2) with outward unit `path_normals` (m, 2), lifted by `z0`."""
+def _sweep(path, path_normals, strips, z0=0.0, closed=True):
+    """Points, face vertex counts, indices and vertex normals of the profile `strips` swept along the counter-clockwise
+    `path` (m, 2) with outward unit `path_normals` (m, 2), lifted by `z0`."""
     m = len(path)
-    i = np.arange(m)
+    i = np.arange(m if closed else m - 1)
     j = (i + 1) % m
     points, normals, faces = [], [], []
     for strip in strips:
@@ -79,6 +84,55 @@ def _sweep(path, path_normals, strips, z0=0.0):
     return np.concatenate(points), [4] * len(faces), faces.ravel(), np.concatenate(normals)
 
 
+def _rounded_rect(x0, x1, y0, y1, r, per_corner=16):
+    """Counter-clockwise outline (m, 2) and outward normals (m, 2) of a rounded rectangle."""
+    path, radial = [], []
+    for k, (cx, cy) in enumerate([(x1 - r, y1 - r), (x0 + r, y1 - r), (x0 + r, y0 + r), (x1 - r, y0 + r)]):
+        t = np.linspace(k * np.pi / 2, (k + 1) * np.pi / 2, per_corner)
+        radial.append(np.stack([np.cos(t), np.sin(t)], axis=1))
+        path.append(np.array([cx, cy]) + r * radial[-1])
+    return np.concatenate(path), np.concatenate(radial)
+
+
+def _front_x(triangles, ys, z):
+    """x where rays from the chassis axis along +x at height z leave the shell `triangles` (n, 3, 3), for each y."""
+    t = np.asarray(triangles, dtype=float)
+    v0, e1, e2 = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    p = np.cross([1.0, 0.0, 0.0], e2)
+    det = np.einsum("ij,ij->i", e1, p)
+    ok = np.abs(det) > 1e-12
+    v0, e1, e2, p, det = v0[ok], e1[ok], e2[ok], p[ok], det[ok]
+    xs = []
+    for y in ys:
+        s = np.array([0.0, y, z]) - v0
+        q = np.cross(s, e1)
+        u, v, dist = np.einsum("ij,ij->i", s, p) / det, q[:, 0] / det, np.einsum("ij,ij->i", e2, q) / det
+        xs.append(dist[(u >= 0) & (v >= 0) & (u + v <= 1) & (dist > 0)].max())
+    return np.array(xs)
+
+
+def panel_meshes(triangles, samples=65):
+    """(panel, windows) as from _sweep on the chassis shell `triangles`: the PANEL swept along the front face's bow,
+    and the WINDOWS as flat fans 1.5 mm proud of it."""
+    ys = np.linspace(*PANEL["y"], samples)
+    xs = _front_x(triangles, ys, 0.0)  # the bow does not change with height (ray-cast)
+    normal = np.stack([np.ones(samples), -np.gradient(xs, ys)], axis=1)
+    normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+    panel = _sweep(np.stack([xs, ys], axis=1), normal, [PANEL["strip"]], closed=False)
+    points, faces = [], []
+    for yc, zc, w, h, r in WINDOWS:
+        for side in (1.0, -1.0):
+            ring, _ = _rounded_rect(side * yc - w / 2, side * yc + w / 2, zc - h / 2, zc + h / 2, r, per_corner=8)
+            ring = np.concatenate([[[side * yc, zc]], ring])  # fan centre first
+            start = sum(len(q) for q in points)
+            points.append(np.stack([np.interp(ring[:, 0], ys, xs) + 0.003, ring[:, 0], ring[:, 1]], axis=1))
+            k = np.arange(1, len(ring))
+            faces.append(np.stack([np.full(len(k), start), start + k, start + k % (len(ring) - 1) + 1], axis=1))
+    points, faces = np.concatenate(points), np.concatenate(faces)
+    windows = points, [3] * len(faces), faces.ravel(), np.tile([1.0, 0.0, 0.0], (len(points), 1))
+    return panel, windows
+
+
 def lidar_mesh(segments=96):
     """_sweep of the LIDAR puck. (UsdGeom.Cylinder renders as a 12-sided prism in RTX.)"""
     a = np.linspace(0.0, 2 * np.pi, segments, endpoint=False)
@@ -87,51 +141,7 @@ def lidar_mesh(segments=96):
     return _sweep(centre, radial, LIDAR["strips"], LIDAR["base"][2])
 
 
-def bumper_mesh(per_corner=16):
+def bumper_mesh():
     """_sweep of the BUMPER along its rounded-rectangle outline."""
-    (x0, x1), (y0, y1), r = BUMPER["outline"]["x"], BUMPER["outline"]["y"], BUMPER["outline"]["r"]
-    path, radial = [], []
-    for k, (cx, cy) in enumerate([(x1 - r, y1 - r), (x0 + r, y1 - r), (x0 + r, y0 + r), (x1 - r, y0 + r)]):
-        t = np.linspace(k * np.pi / 2, (k + 1) * np.pi / 2, per_corner)
-        radial.append(np.stack([np.cos(t), np.sin(t)], axis=1))
-        path.append(np.array([cx, cy]) + r * radial[-1])
-    return _sweep(np.concatenate(path), np.concatenate(radial), [BUMPER["strip"]])
-
-
-def _clip(poly, axis, low, high):
-    """Sutherland-Hodgman: the part of convex polygon `poly` (k, 3) with low <= poly[:, axis] <= high."""
-    for bound, sign in ((low, 1.0), (high, -1.0)):
-        if len(poly) == 0:
-            break
-        d = sign * (poly[:, axis] - bound)
-        out = []
-        for i in range(len(poly)):
-            a, b, da, db = poly[i - 1], poly[i], d[i - 1], d[i]
-            if (da >= 0) != (db >= 0):
-                out.append(a + (b - a) * (da / (da - db)))
-            if db >= 0:
-                out.append(b)
-        poly = np.array(out).reshape(-1, 3)
-    return poly
-
-
-def trim_polygons(triangles):
-    """Polygons (list of (k, 3) arrays, link frame) of the black front panel over the shell `triangles` (n, 3, 3).
-
-    Winding is not trusted: each wall normal is turned to face away from the chassis axis, so the inner skin's
-    pieces move into the wall thickness and stay hidden."""
-    tris = np.asarray(triangles, dtype=float)
-    normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
-    normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-12
-    centre = tris.mean(1)
-    wall = np.abs(normal[:, 2]) < 0.5
-    normal *= np.where(np.einsum("ij,ij->i", normal[:, :2], centre[:, :2]) < 0, -1.0, 1.0)[:, None]
-    front = wall & (np.abs(normal[:, 0]) > 0.5) & (centre[:, 0] > FRONT_WALL_X)
-    polygons = []
-    for tri, n in zip(tris[front], normal[front]):
-        poly = tri
-        for axis, (low, high) in PANEL.items():
-            poly = _clip(poly, axis, low, high)
-        if len(poly) >= 3:
-            polygons.append(poly + PROUD * n)
-    return polygons
+    o = BUMPER["outline"]
+    return _sweep(*_rounded_rect(*o["x"], *o["y"], o["r"]), [BUMPER["strip"]])
