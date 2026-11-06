@@ -43,6 +43,7 @@ class Pinch(NamedTuple):
     # m the thumb's and fingers' pads lie inside their tip points along the closing axis, together (visual meshes
     # within 20 mm of the pinch point, at 30 .. 50 mm): the hand opens to the block's width plus this
     pad: float
+    right: tuple = ()  # rad added to the right hand's targets so that it mirrors the left
 
 
 # Joint poses fitted by FK (least squares): the thumb tip on the middle of the index and middle tips, 18 mm apart, the
@@ -163,6 +164,9 @@ PINCHES = {
         approach=(0.0, -0.97, 0.26),
         low=0.008,
         pad=0.010,
+        # the right thumb's joints are zeroed apart from the left's mirror: its thumb meshes match the mirrored left
+        # ones within 1.3 mm at these offsets of bend and rotation (any pose, mesh FK), 6-13 mm off without (11-06)
+        right=(0.0, 0.0, 0.0, 0.0, -0.125, -0.311),
     ),
 }
 WIDTH = 0.03  # m: every block is gripped across its 30 mm depth (local Y); the pinch point is taken at this aperture
@@ -196,7 +200,7 @@ def geometry(robot, pinch):
     path = Path(robot.robot_file)
     root = ET.parse(path / "robot.urdf").getroot()
     names = json.loads((path / "model_contract.json").read_text())["hands"]["left"]["joints"]
-    closed, opened = pinch_joints(robot, pinch)
+    closed, opened = pinch_joints(robot, pinch, mirror=False)
 
     def tips(g):
         """Thumb, index and middle tips, left ee frame."""
@@ -225,10 +229,12 @@ def geometry(robot, pinch):
     return Geometry(frame, point, gs, aperture)
 
 
-def pinch_joints(robot, pinch):
-    """(closed, open) joint targets within this hand's limits (the right RH56DFTP's thumb bend starts at 0.035)."""
+def pinch_joints(robot, pinch, mirror=True):
+    """(closed, open) joint targets within this hand's limits (the right RH56DFTP's thumb bend starts at 0.035), moved
+    by `pinch.right` on the right hand (mirror=False: the left hand's, for the FK in geometry())."""
     lim = robot.hand_limits()
-    return tuple(np.clip(np.asarray(q, dtype=float), lim[:, 0], lim[:, 1]) for q in (pinch.closed, pinch.open))
+    off = np.asarray(pinch.right) if mirror and pinch.right and robot.config_key != "left" else 0.0
+    return tuple(np.clip(np.asarray(q, dtype=float) + off, lim[:, 0], lim[:, 1]) for q in (pinch.closed, pinch.open))
 
 
 class PinchArm(sd.Arm):
