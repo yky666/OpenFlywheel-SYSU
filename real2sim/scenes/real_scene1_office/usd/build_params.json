@@ -177,20 +177,20 @@
    ],
    "src": "door face from the lower-door handle tops triangulated in v0340+v0400+p2 (y=-1.745, residual <2 cm, handles 3 cm proud); glass unit x 0.28-0.33..1.18-1.33, glass from z 0.83 (v0400, p2); tall wood unit centre seam x 1.55-1.62, -X end x 2.0-2.1 (v0340 floor line and door face); shelf z 1.23 (v0400); top 2.05 est. (above every view)"
   },
-  "bench": {
-   "x0": -0.45,
+  "side_table": {
+   "x0": -0.3,
    "x1": 0.28,
-   "depth": 0.36,
+   "depth": 0.55,
    "height": 0.44,
-   "src": "behind the real robot; top z 0.42-0.44 at x -0.47..0.22 in p2; depth est."
+   "src": "square side table behind the real robot, against the S wall beside the display unit: top z 0.42-0.44 in p2; width from the user's photo of 2026-11-06 (top spans the 0.42 m panel left of the whiteboard plus a third of that again), depth est. (looks square); orange top on a thin aluminium frame, a bromeliad in a beige pot on it"
   },
   "pedestal": {
    "x0": 2.03,
    "x1": 2.53,
    "y0": -1.87,
    "y1": -1.49,
-   "height": 0.6,
-   "src": "white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 and v0340; top z 0.59 (v0340); depth est."
+   "height": 0.735,
+   "src": "white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 and v0340; depth est. It stands under the desk return, three drawers up to its top (user photo 2026-11-06)"
   },
   "sofa": {
    "x0": -1.66,
@@ -212,11 +212,35 @@
   },
   "desk_east": {
    "x0": 0.59,
-   "x1": 2.15,
+   "x1": 2.99,
    "y0": -0.55,
    "y1": 0.33,
    "top": 0.76,
-   "src": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; its +X end is 0.85 m from the E window, where the colleague sits in v0300/v0340"
+   "src": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; it runs from the task table to the E window dado (v0300/v0340, the orchid stands at the window end; confirmed by the user 2026-11-06), 1 cm off the wall"
+  },
+  "desk_return": {
+   "x0": 2.03,
+   "x1": 2.99,
+   "y0": -1.87,
+   "y1": -0.55,
+   "top": 0.76,
+   "src": "L return along the E window from the desk's -Y edge over the drawer pedestal, front flush with the pedestal face (user photo 2026-11-06)"
+  },
+  "desk_props": {
+   "orchid": [
+    2.8,
+    0.18
+   ],
+   "tissue": [
+    2.72,
+    -0.3
+   ],
+   "plant": [
+    2.8,
+    -0.8
+   ],
+   "book": -1.2,
+   "src": "user photo 2026-11-06: orchid in a moss-topped white pot at the window end of the desk, a lavender tissue box beside it, a small rubber plant on the return, a book on the E sill"
   },
   "desk_west": {
    "x0": -1.95,
@@ -241,13 +265,13 @@
    ],
    "door": [
     -2.15,
-    1.64,
+    1.51,
     -150,
     "task"
    ],
    "corner": [
     1.25,
-    0.84,
+    0.8,
     124,
     "exec"
    ],
@@ -257,7 +281,7 @@
     0,
     "task"
    ],
-   "src": "first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras; door, woman and west_b hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); west_a kept (its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"
+   "src": "first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras, then 4 cm toward -Y off the NE corner block; door, woman and west_b hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); the door chair moved 13 cm toward -Y so its back clears the N wall (2026-11-06); west_a kept (its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"
   }
  },
  "sun_direction_to_sun": [

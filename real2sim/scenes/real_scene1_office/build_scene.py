@@ -73,25 +73,38 @@ LAYOUT = dict(
                       "<2 cm, handles 3 cm proud); glass unit x 0.28-0.33..1.18-1.33, glass from z 0.83 (v0400, p2); "
                       "tall wood unit centre seam x 1.55-1.62, -X end x 2.0-2.1 (v0340 floor line and door face); "
                       "shelf z 1.23 (v0400); top 2.05 est. (above every view)"),
-    bench=dict(x0=-0.45, x1=0.28, depth=0.36, height=0.44, src="behind the real robot; top z 0.42-0.44 at x -0.47..0.22 "
-                                                              "in p2; depth est."),
-    pedestal=dict(x0=2.03, x1=2.53, y0=-1.87, y1=-1.49, height=0.60,
+    side_table=dict(x0=-0.30, x1=0.28, depth=0.55, height=0.44,
+                    src="square side table behind the real robot, against the S wall beside the display unit: top z "
+                        "0.42-0.44 in p2; width from the user's photo of 2026-11-06 (top spans the 0.42 m panel left "
+                        "of the whiteboard plus a third of that again), depth est. (looks square); orange top on a "
+                        "thin aluminium frame, a bromeliad in a beige pot on it"),
+    pedestal=dict(x0=2.03, x1=2.53, y0=-1.87, y1=-1.49, height=0.735,
                   src="white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 "
-                      "and v0340; top z 0.59 (v0340); depth est."),
+                      "and v0340; depth est. It stands under the desk return, three drawers up to its top (user photo "
+                      "2026-11-06)"),
     sofa=dict(x0=-1.66, x1=0.62, y0=1.10, y1=1.95, seat_z=0.44, back_z=0.81, arm_z=0.62,
               src="foot + arm back-projection in v0160, leather point extents"),
     plant=dict(x=0.93, y=1.45, pot_r=0.19, pot_h=0.75, top=1.45, src="foliage point centroid + rim triangulation"),
-    desk_east=dict(x0=0.59, x1=2.15, y0=-0.55, y1=0.33, top=0.76,
+    desk_east=dict(x0=0.59, x1=2.99, y0=-0.55, y1=0.33, top=0.76,
                    src="front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; "
-                       "its +X end is 0.85 m from the E window, where the colleague sits in v0300/v0340"),
+                       "it runs from the task table to the E window dado (v0300/v0340, the orchid stands at the "
+                       "window end; confirmed by the user 2026-11-06), 1 cm off the wall"),
+    desk_return=dict(x0=2.03, x1=2.99, y0=-1.87, y1=-0.55, top=0.76,
+                     src="L return along the E window from the desk's -Y edge over the drawer pedestal, front flush "
+                         "with the pedestal face (user photo 2026-11-06)"),
+    desk_props=dict(orchid=(2.80, 0.18), tissue=(2.72, -0.30), plant=(2.80, -0.80), book=-1.20,
+                    src="user photo 2026-11-06: orchid in a moss-topped white pot at the window end of the desk, "
+                        "a lavender tissue box beside it, a small rubber plant on the return, a book on the E sill"),
     desk_west=dict(x0=-1.95, x1=-1.22, y0=-2.10, y1=-0.30, top=0.75, src="legs back-projected (-1.23..-1.34, -0.26..-0.44); near corner (-1.16,-0.32) at z=0.75. "
                    "The coarse second desk at x -2.62..-2.02 was dropped on request (2026-10-29)"),
-    chairs=dict(west_a=(-1.45, -0.84, 90, "task"), west_b=(-1.50, 0.01, -135, "task"), door=(-2.15, 1.64, -150, "task"),
-                corner=(1.25, 0.84, 124, "exec"), woman=(1.23, -0.94, 0, "task"),
+    chairs=dict(west_a=(-1.45, -0.84, 90, "task"), west_b=(-1.50, 0.01, -135, "task"), door=(-2.15, 1.51, -150, "task"),
+                corner=(1.25, 0.80, 124, "exec"), woman=(1.23, -0.94, 0, "task"),
                 src="first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub "
-                    "triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras; door, woman and west_b "
+                    "triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras, then 4 cm toward -Y off the NE "
+                    "corner block; door, woman and west_b "
                     "hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); "
-                    "west_a kept (its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). "
+                    "the door chair moved 13 cm toward -Y so its back clears the N wall (2026-11-06); west_a kept "
+                    "(its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). "
                     "task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded "
                     "high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"),
 )
@@ -156,6 +169,13 @@ MATERIALS = {
     "tv_black": ((0.01, 0.01, 0.012), 0.15, 0.0, 1.0),
     "wood_strip": (lin((84, 56, 38)), 0.45, 0.0, 1.0),  # rail under the TV, p3
     "basket": ((0.80, 0.78, 0.70), 0.7, 0.0, 1.0),
+    "aluminium": ((0.62, 0.62, 0.63), 0.35, 1.0, 1.0),  # side-table frame, user photo 2026-11-06
+    "pot_beige": (lin((196, 188, 172)), 0.5, 0.0, 1.0),
+    "leaf_bright": (lin((78, 118, 44)), 0.35, 0.0, 1.0),  # bromeliad
+    "bract_orange": (lin((222, 104, 48)), 0.5, 0.0, 1.0),
+    "moss": (lin((70, 120, 40)), 1.0, 0.0, 1.0),
+    "orchid_pink": (lin((176, 40, 150)), 0.6, 0.0, 1.0),
+    "book_cover": (lin((150, 120, 80)), 0.6, 0.0, 1.0),
 }
 
 TEXTURED = {"carpet": "carpet_tile.png", "cabinet_wood": "cabinet_wood.png", "leather": "leather.png",
@@ -502,12 +522,12 @@ def add_room(L):
     add_cabinets(L, Y0)
     d = LAYOUT["door"]
     add_west_wall(L, d, X0, Y0, Y1, H)
-    bn, pd = LAYOUT["bench"], LAYOUT["pedestal"]
+    bn, pd = LAYOUT["side_table"], LAYOUT["pedestal"]
     for nm, b in {"wallN": (X0, X1, Y1, Y1 + 0.12, 0.0, H), "wallS": (X0, X1, Y0 - 0.12, Y0, 0.0, H),
                   "wallE": (X1, X1 + 0.12, Y0, Y1, 0.0, H), "wallW": (X0 - 0.05, X0, Y0, Y1, 0.0, H),
                   "ne_block": (ne["x0"], X1, ne["y0"], Y1, 0.0, H),
                   "cabinets": (cb["x0"], cb["x1"], Y0, cb["front_y"], 0.0, cb["height"]),
-                  "bench": (bn["x0"], bn["x1"], Y0, Y0 + bn["depth"], 0.0, bn["height"]),
+                  "side_table": (bn["x0"], bn["x1"], Y0, Y0 + bn["depth"], 0.0, bn["height"]),
                   "pedestal": (pd["x0"], pd["x1"], pd["y0"], pd["y1"], 0.0, pd["height"])}.items():
         L.collider(f"Colliders/{nm}", box_xyz(*b))
 
@@ -548,8 +568,8 @@ def add_west_wall(L, d, X0, Y0, Y1, H):
 
 def add_cabinets(L, Y0):
     """South-wall storage: a display unit (glass upper doors, x0..x_split) and a tall wood unit (x_split..x1), both
-    with wood lower doors and a recessed plinth; the low open bench behind the real robot; the white drawer pedestal
-    past the tall unit's +X end."""
+    with wood lower doors and a recessed plinth; the side table behind the real robot; the white drawer pedestal
+    past the tall unit's +X end, under the desk return."""
     c = LAYOUT["cabinets"]
     yf, yc = c["front_y"], c["front_y"] - 0.02  # door face, carcass front (20 mm doors)
     zp, zm, zt, t, gap = c["plinth"], c["split_z"], c["height"], 0.018, 0.003
@@ -584,19 +604,13 @@ def add_cabinets(L, Y0):
             handles += [handle(m + s * 0.03, yf, *c["handle_low"]), handle(m + s * 0.03, yf, *c["handle_up"])]
     L.mesh("Cabinets/handles", trimesh.util.concatenate(handles), "handle_steel")
 
-    bn = LAYOUT["bench"]
-    y1, h = Y0 + bn["depth"], bn["height"]
-    parts = [box_xyz(bn["x0"], bn["x1"], Y0, y1, h - 0.025, h), box_xyz(bn["x0"], bn["x1"], Y0, y1, 0.03, 0.05),
-             box_xyz(bn["x0"], bn["x1"], Y0, Y0 + t, 0.05, h - 0.025)]
-    parts += [box_xyz(x, x + t, Y0, y1, 0.0, h - 0.025) for x in (bn["x0"], bn["x1"] - t)]
-    L.mesh("Bench/body", trimesh.util.concatenate(parts), "cabinet_wood", **wood)
+    add_side_table(L, Y0)
 
     pd = LAYOUT["pedestal"]
     x0, x1, py0, py1, h = pd["x0"], pd["x1"], pd["y0"], pd["y1"], pd["height"]
     L.mesh("Pedestal/body", box_xyz(x0 + 0.02, x1, py0, py1, 0.03, h - 0.02), "pedestal_white")
-    L.mesh("Pedestal/top", box_xyz(x0, x1, py0, py1, h - 0.02, h), "desk_orange")
     fronts, knobs = [], []
-    for z0, z1 in ((0.03, 0.30), (0.30, 0.45), (0.45, h - 0.02)):
+    for z0, z1 in ((0.03, 0.33), (0.33, 0.58), (0.58, h - 0.02)):
         fronts.append(box_xyz(x0, x0 + 0.02, py0 + gap, py1 - gap, z0 + gap, z1 - gap))
         knobs.append(box_xyz(x0 - 0.02, x0, (py0 + py1) / 2 - 0.01, (py0 + py1) / 2 + 0.01, z1 - 0.06, z1 - 0.04))
     L.mesh("Pedestal/drawers", trimesh.util.concatenate(fronts), "pedestal_white")
@@ -604,6 +618,71 @@ def add_cabinets(L, Y0):
     L.mesh("Pedestal/casters", trimesh.util.concatenate(
         [cyl(x, y, 0.0, 0.02, 0.03, 12) for x in (x0 + 0.05, x1 - 0.05) for y in (py0 + 0.05, py1 - 0.05)]),
         "chair_nylon")
+
+
+def add_side_table(L, Y0):
+    """Square side table: 35 mm orange top on an aluminium frame (25 mm legs, apron under the top), and a bromeliad
+    (strap-leaf rosette with an orange centre) in a small beige pot."""
+    st = LAYOUT["side_table"]
+    x0, x1, y0, y1, h = st["x0"], st["x1"], Y0 + 0.01, Y0 + 0.01 + st["depth"], st["height"]
+    L.mesh("SideTable/top", rbox(x0, x1, y0, y1, h - 0.035, h, 0.004), "desk_orange")
+    a, leg = 0.02, 0.025
+    frame = [box_xyz(x, x + leg, y, y + leg, 0.0, h - 0.035) for x in (x0 + a, x1 - a - leg) for y in (y0 + a, y1 - a - leg)]
+    frame += [box_xyz(x0 + a, x1 - a, y, y + 0.012, h - 0.065, h - 0.035) for y in (y0 + a, y1 - a - 0.012)]
+    frame += [box_xyz(x, x + 0.012, y0 + a, y1 - a, h - 0.065, h - 0.035) for x in (x0 + a, x1 - a - 0.012)]
+    L.mesh("SideTable/frame", trimesh.util.concatenate(frame), "aluminium")
+    cx, cy = (x0 + x1) / 2 + 0.02, (y0 + y1) / 2 + 0.03
+    pot = revolve(np.array([[0, 0], [0.055, 0], [0.068, 0.11], [0.062, 0.11], [0.058, 0.095], [0, 0.095]]), 32)
+    pot.apply_translation([cx, cy, h])
+    L.mesh("SideTable/pot", pot, "pot_beige", smooth=True)
+    rng = np.random.default_rng(7)
+    leaves, zc = [], h + 0.095
+    for k in range(16):
+        a = 2 * math.pi * k / 16 + rng.normal(0, 0.15)
+        out = np.array([math.cos(a), math.sin(a), 0.0])
+        rise = math.radians(rng.uniform(30, 65))
+        lf = leaflet(rng.uniform(0.17, 0.24), 0.035, 9)
+        leaves.append(placed(lf, math.cos(rise) * out + [0, 0, math.sin(rise)], np.array([0, 0, 1.0]) - out,
+                             [cx, cy, zc]))
+    L.mesh("SideTable/bromeliad", trimesh.util.concatenate(leaves), "leaf_bright")
+    L.mesh("SideTable/bract", trimesh.util.concatenate(
+        [ellipsoid([cx + 0.012 * math.cos(a), cy + 0.012 * math.sin(a), zc + 0.035], [0.012, 0.012, 0.03], 1)
+         for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]), "bract_orange")
+
+
+def add_desk_props(L, top):
+    """Window-end desk props from the user's photo; visual only (out of the robot's reach, no colliders)."""
+    dp, ew = LAYOUT["desk_props"], LAYOUT["east_window"]
+    ox, oy = dp["orchid"]
+    pot = revolve(np.array([[0, 0], [0.05, 0], [0.065, 0.10], [0.058, 0.10], [0, 0.09]]), 32)
+    pot.apply_translation([ox, oy, top])
+    L.mesh("DeskProps/orchid_pot", pot, "pot_white", smooth=True)
+    L.mesh("DeskProps/orchid_moss", ellipsoid([ox, oy, top + 0.10], [0.06, 0.06, 0.025], 2), "moss")
+    rng = np.random.default_rng(11)
+    leaves = [placed(leaflet(0.16, 0.05, 9), np.array([math.cos(a), math.sin(a), 0.35]), np.array([0, 0, 1.0]),
+                     [ox, oy, top + 0.11]) for a in np.linspace(0, 2 * math.pi, 5, endpoint=False) + 0.4]
+    L.mesh("DeskProps/orchid_leaves", trimesh.util.concatenate(leaves), "leaf")
+    stem = [np.array([ox, oy, top + 0.11]) + [0.0, -0.03 * u ** 2, 0.24 * u] for u in np.linspace(0, 1, 6)]
+    stem += [stem[-1] + [0.02 * u, -0.10 * u, -0.06 * u ** 2] for u in np.linspace(0.2, 1, 4)]
+    L.mesh("DeskProps/orchid_stem", tube(stem, 0.003, sections=6), "stem")
+    flowers = [ellipsoid(c + rng.normal(0, 0.006, 3), [0.03, 0.03, 0.012], 1) for c in stem[4:]]
+    L.mesh("DeskProps/orchid_flowers", trimesh.util.concatenate(flowers), "orchid_pink")
+    tx, ty = dp["tissue"]
+    L.mesh("DeskProps/tissue_box", rbox(tx - 0.11, tx + 0.11, ty - 0.06, ty + 0.06, top, top + 0.08, 0.02), "tissue_slot")
+    px, py = dp["plant"]
+    pot = revolve(np.array([[0, 0], [0.05, 0], [0.06, 0.10], [0, 0.09]]), 32)
+    pot.apply_translation([px, py, top])
+    L.mesh("DeskProps/plant_pot", pot, "pot_white", smooth=True)
+    leaves = []
+    for k in range(9):
+        a, u = rng.uniform(0, 2 * math.pi), k / 9
+        base = np.array([px, py, top + 0.09 + 0.16 * u])
+        leaves.append(placed(leaflet(0.11, 0.05, 7), np.array([math.cos(a), math.sin(a), 0.9 - u]),
+                             np.array([0, 0, 1.0]), base))
+    L.mesh("DeskProps/plant_leaves", trimesh.util.concatenate(leaves + [tube([[px, py, top + 0.08],
+                                                                               [px, py, top + 0.26]], 0.005)]), "leaf")
+    X1, z = LAYOUT["room"]["x1"], ew["sill_z"]
+    L.mesh("DeskProps/book", box_xyz(X1 - 0.11, X1 - 0.01, dp["book"], dp["book"] + 0.24, z, z + 0.03), "book_cover")
 
 
 def add_desk(L, name, x0, x1, y0, y1, top=0.75):
@@ -786,6 +865,14 @@ def add_furniture(L):
     add_desk(L, "DeskEast", de["x0"], de["x1"], de["y0"], de["y1"], de["top"])
     L.mesh("DeskEast/basket", box(de["x0"] + 0.27, 0.12, de["top"], 0.40, 0.28, 0.12, 8), "basket")
     add_desk(L, "DeskWest", dw["x0"], dw["x1"], dw["y0"], dw["y1"], dw["top"])
+    dr = LAYOUT["desk_return"]
+    L.mesh("DeskEast/return_top", box_xyz(dr["x0"], dr["x1"], dr["y0"], dr["y1"], dr["top"] - 0.025, dr["top"]),
+           "desk_orange")
+    L.mesh("DeskEast/return_leg", box(dr["x0"] + 0.05, dr["y1"] - 0.05, 0.0, 0.05, 0.05, dr["top"] - 0.025),
+           "frame_white")
+    L.collider("Colliders/DeskEast_return", box_xyz(dr["x0"], dr["x1"], dr["y0"], dr["y1"], dr["top"] - 0.025,
+                                                    dr["top"]))
+    add_desk_props(L, de["top"])
     for nm, pose in LAYOUT["chairs"].items():
         if nm != "src":
             add_chair(L, f"Chair_{nm}", *pose)

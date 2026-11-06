@@ -107,8 +107,8 @@
    "name": "mesh validity (finite points, triangle indices, normals count, no degenerate faces)",
    "ok": true,
    "detail": {
-    "meshes": 330,
-    "triangles": 154112,
+    "meshes": 345,
+    "triangles": 159160,
     "bad": []
    }
   },

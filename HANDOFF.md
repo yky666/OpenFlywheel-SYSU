@@ -3,6 +3,7 @@
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
 更新时间：2026-11-06
+2026-11-06 傍晚分支 `chongzheng/scenes-office-desk-window`（同一 worktree `../RoboDojo-office-photo`）：办公室第二版：用户指出任务桌旁的办公桌仍没靠窗、门边椅子穿模，并补拍两张照片：办公桌顶到东窗，加 L 形侧桌、小边几和窗端摆件，椅子挪开；资产库新提交 `20261106-163913-797820` 取代 `…-a3fcfc`。见「最近任务」第一节。
 2026-11-06 分支 `chongzheng/scenes-office-photo-layout`（worktree `../RoboDojo-office-photo`）：办公室 `real_scene1_office` 按照片重新对齐：撤销 10-29 的 `ROOM_SHIFT`，办公桌回到窗边；蓝杯、黑纸杯换成资产库高精度孪生，纸巾包、毛绒玩具细化；新房间已提交资产库 `20261106-152222-a3fcfc` 待审核，批准后 `ssh 5090-2 r2s sync-assets`。见「最近任务」第一节。
 本会话分支：`chongzheng/bench-pour-beans-plus`（worktree `../RoboDojo-bench-beans-plus`，[PR #183](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/183)）：倒豆子 Plus 的分级泛化测试基准（README §三：G0–G3 + 单维诊断，325 个布局，seed 1320–1328）已过滤、冻结，平台建了 9 个测试基准；布局在资产库待审核（「最近任务」第一节）。
 2026-11-06 分支 `chongzheng/platform-watermark`（worktree `../RoboDojo-watermark`；子模块 worktree `../BanzhiFlywheelWeb-watermark`）：用户要求平台全部页面加斜着的「姓名 + 账户名」水印。登录后全屏铺一层平铺的 SVG 水印「`ME.name` `ME.username`」（灰色 16% 透明度，-24°，`z-index: 2000` 盖过抽屉、大图和图表提示，`pointer-events: none` 不挡点击，打印也保留）；退出登录 / 会话过期回登录页时隐藏，改显示名随 `renderNav()` 更新（[BanzhiFlywheelWeb#9](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/9) 合并 `8984e6f`，只改 `index.html`）。**11-06 14:1x `split.sh gateway 8984e6f` 已上线**（之前线上是 `423294c`，即上一个 main），网关返回的页面已含水印代码；本仓只升子模块指针。验证：内联脚本语法、`test_dataset_catalog.cjs`、子模块 CI；本地静态预览模拟 `/api/me`，日间 / 夜间截图核对水印可见不遮挡。本机没 pytest，完整 `scripts/check.sh` 由 CI 跑。用户已打开的页面要刷新才有水印。水印是前端的，能被开发者工具去掉，只起提醒和追溯截图的作用。
@@ -105,7 +106,16 @@
 
 ## 最近任务
 
-### 办公室 `real_scene1_office` 按照片重新对齐、桌面物体换高精度孪生（2026-11-06，`chongzheng/scenes-office-photo-layout`）
+### 办公室 `real_scene1_office` 第二版：办公桌顶到东窗、L 形侧桌、小边几，椅子不再穿模（2026-11-06 傍晚，`chongzheng/scenes-office-desk-window`）
+
+- **用户反馈**：任务桌挨着的办公桌还是没靠窗；门边角落的椅子穿模；补拍了窗端（办公桌窄端顶着窗下墙板，靠窗一段侧桌，下面白色抽屉柜，桌上兰花、纸巾盒、小绿植，窗台一本书）和电视墙下（玻璃柜旁一张方形小边几，橙色木面、铝合金细腿，上面一盆凤梨）两张照片。
+- **原因**：上一版 `desk_east` 用的是 10-24 三角化的 x 0.59–2.15（「+X 端离东窗 0.85 m」），东墙在 x 3.00 是对的；那 0.85 m 是桌子少建了一截。门边椅 (−2.15, 1.64) 椅背插进北墙 11 cm；墙角皮椅插进东北角墙垛（FCL 网格相交，`check_scene.py` 不查椅子）。
+- **改动**（只改 `build_scene.py` 的背景）：`desk_east.x1` 2.15 → 2.99；新增 `desk_return`（x 2.03–2.99、y −1.87–−0.55，前沿和活动柜面齐，带碰撞体）；`pedestal` 高 0.60 → 0.735，去掉自带台面，抽屉 0.03/0.33/0.58；`bench` 换成 `side_table`（x −0.30–0.28、深 0.55、高 0.44，`add_side_table`，凤梨）；`add_desk_props`（兰花、纸巾盒、小绿植、窗台书，只有可见网格）；门边椅 y 1.64 → 1.51，墙角皮椅 y 0.84 → 0.80。任务桌、桌面物体、机器人站位不变；小边几前沿 y −1.56，离机器人底盘中心（y −0.73…−0.93）够远。
+- **叠图说明**：v0300/v0340 里窗端桌面投影比照片高 20–30 px，但把桌端从 x 2.70 挪到 3.00 投影只差几个像素，窗台线同样偏高，是 SfM 相机在远处的误差，不是桌子长度，所以按照片和用户说法顶到墙。
+- **验证**：本机 `check_scene.py` 31/31，椅子与背景网格 FCL 无相交；`scene_parts.py`（`parts.json` 不变）、`export_glb.py`、`make_demo.py`、`make_manifest.py`；`5090-2:/data/robodojo-runs/office-photo-20261106/`（GPU 6）RTX 封面和照片对色重渲（第一次 `get_rgba` 空数组，重跑正常）：L\* 37.8 / 照片 33.3、b\* 2.0 / 4.0（|ΔL\*| 4.5、|Δb\*| 2.0，按整幅中位数重算；上一版原始值 4.2）；`g1d_general_pickup` seed 0 `success_rate` 1.0、`eval_time` 1。
+- **平台和资产库**：`r2s publish` 了 `preview/`、`usd/`、`scene_spec.json`、`check_report.json`、`manifest.json`、`PLAN.md`、`ISAAC_INTEGRATION.md`、`build_scene.py`。资产库新提交 `20261106-163913-797820`（6 新增、9 替换），说明里写了取代 `20261106-152222-a3fcfc`：**审核时批这一版，上一版驳回**；批准后 `ssh 5090-2 r2s sync-assets`。
+- **宣传片**：`scene/scene_data.js`、`office_ov_p0`、`office_render_p0` 换新，对色数字 4.5 / 2.0，`export/scene.mp4` 重导。
+
 
 - **用户要求**：办公桌其实靠窗，重建的场景没有；桌面物体不够细；场景和照片要更对齐、更逼真（宣传片第一节用）。用户定的口径：直接改正式孪生 `real_scene1`（撤销 10-29 的房间平移），之后走资产库审核；桌面物体先用资产库已有的高精度孪生，没有的再在 `build_scene.py` 里细化。
 - **房间**：`build_scene.py` 去掉 `ROOM_SHIFT`，房间坐标就是照片 / SfM 坐标（`fit_table.py` 拟合的任务桌位姿 (−4 mm, −9 mm, −0.53°)，和原点差 1 cm 内）。办公桌、窗户、沙发、盆栽都回到照片位置；`reference/cameras_scene.json` 不再需要先平移。
