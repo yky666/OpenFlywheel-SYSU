@@ -44,6 +44,7 @@ class Pinch(NamedTuple):
     # within 20 mm of the pinch point, at 30 .. 50 mm): the hand opens to the block's width plus this
     pad: float
     right: tuple = ()  # rad added to the right hand's targets so that it mirrors the left
+    shoulder_yaw_in: float = None  # rad the shoulder yaw may turn the arm in (default: its limit)
 
 
 # Joint poses fitted by FK (least squares): the thumb tip on the middle of the index and middle tips, 18 mm apart, the
@@ -79,6 +80,10 @@ WUJI = Pinch(
     approach=(0.34, -0.8, -0.49),  # palm down, the tips under it
     low=0.004,
     pad=0.014,
+    # to cubes 0.46-0.52 m out near the body, the shoulder yaw stopped at 0.39-0.48 rad in, 0.1-0.25 short of its
+    # command, the arm against the body, and the hand never came down (sim, 11-06); within this the IK reaches
+    # every block place and the build site (offline, 11-06)
+    shoulder_yaw_in=0.45,
 )
 PINCHES = {
     "g1d_wuji_hand2_2": WUJI,
@@ -273,6 +278,9 @@ class PinchArm(sd.Arm):
         roll = arm.index(next(n for n in arm if "shoulder_roll" in n))
         inward = -1 if robot.config_key == "left" else 1  # the roll that brings the upper arm in to the torso
         self.lim[roll, (1 + inward) // 2] = inward * SHOULDER_IN
+        yaw_in = PINCHES[robot.asset_name].shoulder_yaw_in
+        if yaw_in is not None:
+            self.lim[arm.index(next(n for n in arm if "shoulder_yaw" in n)), (1 + inward) // 2] = inward * yaw_in
         self.last = None
         x, y, z = NOMINAL
         side = -1 if robot.config_key == "left" else 1
@@ -332,6 +340,21 @@ class PinchArm(sd.Arm):
     def solve(self, err, seed):
         return least_squares(err, np.clip(seed, *self.lim.T), bounds=(self.lim[:, 0], self.lim[:, 1]), xtol=1e-6)
 
+    def reach_error(self, point, rot_t):
+        """How far the pinch frame misses (`point`, `rot_t`) at best, in IK_TOL (position) or 3 deg (rotation)
+        units, from the last command, the nominal pose and a few fixed starts; the arm is not commanded."""
+        err = self.error(point, rot_t)
+        rng = np.random.default_rng(1)
+        last = self.q() if self.last is None else self.last
+        seeds = [last, self.nominal] + [rng.uniform(*self.lim.T) for _ in range(3)]
+        out = np.inf
+        for seed in seeds:
+            f = self.solve(err, seed).fun
+            out = min(out, max(np.linalg.norm(f[:3]) / IK_TOL, np.degrees(np.linalg.norm(f[3:]) / 0.1) / 3))
+            if out <= 1.0:
+                break
+        return out
+
     def ik(self, point, rot_t):
         seed = self.q() if self.last is None else self.last
         err = self.error(point, rot_t)
@@ -367,6 +390,38 @@ class PinchRobot(sd.Robot):
 
     def holding(self, arm, width):
         return self.closing(width)
+
+    def pick(self, label, lift=sd.LIFT, close=False, across=None, prefer=None, period=np.pi, arm=None):
+        """scripted_demo.Robot.pick with the hand yaw `prefer`red among those the arm reaches: of the yaws that grip
+        the block alike, the nearest that the URDF IK reaches at the grip and the lift above it, else the closest
+        miss. Nearest to block_patterns.grip_yaw alone, the RH56DFTP's arm missed cubes near the body by 5-8 cm
+        (y -0.46 .. -0.48) and Wuji's one at y -0.52; with the cube's other quarter turns every cube in the scatter
+        range is reached by every hand (offline IK, |x| 0.10 .. 0.19, y -0.53 .. -0.37, 11-06). A block for a layer
+        above the table is lifted that much higher: lifted HOVER only, the third cube of a tower hung under the top of
+        the two below, the RH56DFTP's hand ran into them on the way over and the cube fell (sim, 11-06)."""
+        pattern = self.env.pattern[0]
+        layer = dict(zip(sd.block_patterns.labels(pattern), (z for _, _, z in pattern["pieces"]))).get(label, 0.0)
+        lift += layer
+        if prefer is not None and across is not None:
+            centre, rot, _, bottom, top = self.object(label)
+            arm = arm or self.arm_for(centre[0])
+            want = prefer[arm.arm_key]
+            axes = rot.as_matrix()
+            yaw = np.arctan2(axes[1, across], axes[0, across])
+            if period:
+                cands = [sd.wrap(yaw + period * k) for k in range(int(round(2 * np.pi / period)))]
+            else:
+                cands = [want + np.radians(d) for d in range(-90, 91, 15)]
+            grip = np.r_[centre[:2], self.grip_z(bottom, top)]
+            scored = []
+            for c in cands:
+                rot_t = Rotation.from_euler("z", c) * sd.TOP_ROT
+                miss = max(arm.reach_error(p, rot_t) for p in (grip, grip + [0, 0, lift]))
+                scored.append((miss > 1.0, abs(sd.wrap(c - want)) if miss <= 1.0 else miss, c))
+            best = min(scored)[2]
+            print(f"[block_pattern] {label} grip yaw {np.degrees(best):.0f} (preferred {np.degrees(want):.0f})")
+            prefer = {arm.arm_key: best}
+        return (yield from super().pick(label, lift, close, across, prefer, period, arm))
 
     def yaw_off(self, arm, label, period):
         """As scripted_demo.place_turned: tips do not square a block, one stayed 21-27 deg turned in the hand and the
