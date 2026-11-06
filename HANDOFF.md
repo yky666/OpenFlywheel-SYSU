@@ -117,7 +117,9 @@
 - **发布**：OSS `/mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_narrow_1000.tar`（sha256 见 `registry.json`，写时算、回读一致）；ModelScope 私有 `ChongZheng/g1d_pour_beans_plus_narrow_1000`；数据质检 1000 回合（`qc_publish.py` 在 `5090-2` 的 `/dev/shm` 编码后 `r2s publish … eval_result`，API 核对 1000 条、轮次 r2）；轮次记录 `real2sim/collections/g1d_pour_beans_plus-r2/`（`round.json`、`result.json`，已 `r2s publish`）。轮次用 `-r2` 而不是单独的名字：页面按目录名去掉 `-r<n>` 认任务。
 - **平台访问**：11-06 16:54 起网关 10081 只放行 WireGuard，5090-2 和本机直连都不通；API 改在 `Aliyun` 上调 `127.0.0.1:10081`（key 从 `5090-2:/root/.r2s_beansplus.key` 经管道读，写进远端 600 临时头文件，用完删）。
 - **训练**：DLC `dlc18mv2mjdjlovc`（从 `dsw-1` 用 `g1d_train_dlc.py submit --no-wait`；job.json 除名称外和 plus_1000 的 `dlcvwcutnj0vpk7o` 完全相同：4 × 8 卡、每卡 batch 8、全局 256、6000 步、每 1000 步存、优先级 9、同一初始权重和镜像），作业目录 `/mnt/data/chongzheng/openwam_g1/dlc/g1d_pour_beans_plus_narrow_1000-20261107T010640/`。
-- **上线**：[PR #192](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/192) 合并后 `r2s deploy`（之前线上是 main 上的 `7465c7f`），之后平台数据集草稿 `beans_plus_narrow@v1`（parts 只有这一份）才能建。
+- **上线**：[PR #192](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/192) squash 合并 `1254cb3`，11-07 01:12 `r2s deploy 1254cb3`（之前线上是 main 上的 `7465c7f`），`/api/info` 的采集数据有 `g1d_pour_beans_plus_narrow_1000`（1000 条）；平台数据集草稿 `beans_plus_narrow@v1`（parts 只有这一份，经 API 建）。
+- **清理**：12 台 5090 的运行目录（含 `/scratch/jobs/…`、`/dev/shm/…` 的目标和 GPUS 记录）、`5090-3:/dev/shm/beans-narrow`、`5090-2:/dev/shm/beans-narrow-qc` 已删；删之前每台的布局（候选和分片 1401–2069）、批次 status / 配置、全部回合 sidecar json（含未通过的）、日志和脚本各打一个 tar 写进 OBS `raw/beans-narrow-20261106-meta/<主机>.tar`（sha256 写前算、回读一致；5090-5 到 OBS 上行只有约 70 KB/s，经 5090-4 写）。`dsw-1:/root/beans-narrow/lerobot/` 留着解包副本（24 GB，根分区 86%），正本以 OSS tar 为准，不需要可删。5090-1 上已冻结基准的残留 worker（`beans-plus-bench-20261105`，pid 2237735）已停，那个运行目录没动。
+- **传输经验**：5090 → dsw-1 公网链路同一时刻有时 27 MB/s、有时单连接 60 KB/s；`narrow_tar.sh` 每轮等所有流结束才重试，最后几个大文件会卡住，补救是按 8 MiB 段 `ssh … dd skip=` 并行拉、拼接后按 `sha256.json` 核对（几分钟拉完 200 MB）。
 - **未做**：开环回放抽查；`5090-2:/root/.r2s_beansplus.key` 对应的写 key 用完应撤销。
 
 ### 办公室 `real_scene1_office` 第三版：两层 L 形办公桌、木纹、库里的篮子、西墙西移（2026-11-06 晚，`chongzheng/scenes-office-desk-wood`）
