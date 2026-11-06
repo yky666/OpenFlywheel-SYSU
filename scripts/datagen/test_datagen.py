@@ -531,6 +531,12 @@ class ContractTests(unittest.TestCase):
                     shoulder = np.add(layouts.SHOULDER, [0, 0, gen.lifts[scene]]) * [out, 1, 1]
                     self.assertLessEqual(np.linalg.norm(grasp - shoulder), layouts.REACH_MAX + 1e-3)
             self.assertFalse(seen["train"] & set(cups.eval))
+        from scripts.datagen import pour_beans_plus_bench as bench
+
+        one, three = layouts.sets("bench", 0), layouts.sets("bench", 0, reps=3)
+        self.assertEqual((len(one), three[: len(one)], three[len(one) :]), (bench.PER_REP, one, one + one))
+        self.assertEqual({bench.group_of(s) for s, _, _ in one}, set(bench.GROUPS))
+        self.assertEqual(sum(bench.target(s) for s in {s for s, _, _ in one}), bench.PER_REP)
 
     def test_registry_entries_are_complete(self):
         registry = json.loads(Path(__file__).with_name("registry.json").read_text())

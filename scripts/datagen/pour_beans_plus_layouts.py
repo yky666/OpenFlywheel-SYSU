@@ -29,7 +29,8 @@ robot pose); the desk height through the scene's table lift (scripts/scenes/appe
 
     train  --count layouts, each dimension at L0 / L1 / L2 with TRAIN_MIX, training cups only, TRAIN_SCENES
     bench  the graded sets G0 (25, all L0) to G3 (50 each) and the single-dimension diagnostics (10 per dimension
-           and level L1-L3, the rest L0): 325 layouts
+           and level L1-L3, the rest L0): 325 layouts; --reps N writes them N times over (layout i is set i mod 325,
+           the first 325 the same as with --reps 1), spares for scripts/datagen/pour_beans_plus_bench.py
 
 Writes <assets>/Eval_Layout/RoboDojo/<scene>/<seed>/g1d_pour_beans_plus_<i>.json and sets.json (file -> set,
 levels) per scene. Train and bench need different --seed folders; their random streams are keyed by mode.
@@ -647,8 +648,9 @@ class Generator:
         return scene, layout, text
 
 
-def sets(mode, count, cups=None):
-    """[(set name, levels, cup pair)]: training draws, the benchmark's graded sets and diagnostics, or the probe: a
+def sets(mode, count, cups=None, reps=1):
+    """[(set name, levels, cup pair)]: training draws, the benchmark's graded sets and diagnostics (`reps` times over,
+    the first time the 325 of the benchmark, then spares for the expert feasibility filter), or the probe: a
     shuffled cycle of the loadable cups, each once the source and once the target at its scale nearest 1 that the
     expert can hold (PROBE_SCALES; cups held at none left out), the rest L0 (a failed pair is retried against the
     twin cup to tell which cup failed), the bean kinds in turn."""
@@ -670,7 +672,7 @@ def sets(mode, count, cups=None):
     for d in DIMS:
         for level in (1, 2, 3):
             out += [(f"diag_{d}_L{level}", {e: level if e == d else 0 for e in DIMS}, None)] * DIAG
-    return out
+    return out * reps
 
 
 def main(argv=None):
@@ -679,6 +681,7 @@ def main(argv=None):
     parser.add_argument("--assets", type=Path, required=True, help="Assets with the scene templates and Clutter")
     parser.add_argument("--seed", type=int, required=True, help="seed folder of the layouts")
     parser.add_argument("--count", type=int, default=1500, help="train: layouts")
+    parser.add_argument("--reps", type=int, default=1, help="bench: times over the 325 layouts")
     parser.add_argument("--lang", choices=["zh", "en"], default="zh", help="language of the layouts' Instruction")
     parser.add_argument("--random-seed", type=int, default=20261103)
     args = parser.parse_args(argv)
@@ -686,7 +689,7 @@ def main(argv=None):
     gen = Generator(args.assets, cups, json.loads(INSTRUCTIONS.read_text(encoding="utf-8")))
     split = "eval" if args.mode == "bench" else "train"
     written, index = {}, {}
-    for i, (set_name, levels, pair) in enumerate(sets(args.mode, args.count, cups)):
+    for i, (set_name, levels, pair) in enumerate(sets(args.mode, args.count, cups, args.reps)):
         scene, layout, text = gen.layout(f"{args.random_seed}/{args.mode}/{i}", levels, split, pair)
         layout["Generalization"]["set"] = set_name
         layout["Instruction"] = text[args.lang]
@@ -696,7 +699,7 @@ def main(argv=None):
             written[scene], index[scene] = 0, []
         name = f"{TASK}_{written[scene]}.json"
         (folder / name).write_text(json.dumps(layout, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        index[scene].append({"file": name, "set": set_name, "levels": levels})
+        index[scene].append({"file": name, "index": i, "set": set_name, "levels": levels})
         written[scene] += 1
     for scene, rows in index.items():
         folder = args.assets / "Eval_Layout" / "RoboDojo" / scene / str(args.seed)

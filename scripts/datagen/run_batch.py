@@ -159,12 +159,14 @@ def main():
     parser.add_argument("--target", type=int, help="accepted episodes to collect")
     parser.add_argument("--python", default=sys.executable, help="Isaac env interpreter for the workers")
     parser.add_argument("--revision", help="code commit to record when this run dir is not a git checkout")
+    parser.add_argument("--no-trajectory", action="store_true", help="sidecars only (expert feasibility filter)")
     args = parser.parse_args()
     config_path = args.output / "collection_config.json"
     if args.resume:
         config = json.loads(config_path.read_text())
         for key in ("task", "env_cfg", "candidates", "shards", "per_shard", "target"):
             setattr(args, key, config[key])
+        args.no_trajectory = config.get("no_trajectory", False)
         config.setdefault("resumed_unix", []).append(time.time())
     else:
         if None in (args.task, args.env_cfg, args.candidates, args.shards, args.target):
@@ -181,6 +183,7 @@ def main():
             shards=args.shards,
             per_shard=args.per_shard,
             target=args.target,
+            no_trajectory=args.no_trajectory,
             revision=code_revision() or (dict(commit=args.revision, dirty=None) if args.revision else None),
             started_unix=time.time(),
         )
@@ -211,6 +214,7 @@ def main():
             cmd = [args.python, "-u", "scripts/datagen/collect.py", "--task", args.task, "--env-cfg", args.env_cfg]
             cmd += ["--seed", str(seed), "--output", str(raw / f"seed{seed}"), "--stop-file", str(stop)]
             cmd += ["--layout-ids", ",".join(map(str, ids)), "--device", "cuda:0", "--device_id", "0"]
+            cmd += ["--no-trajectory"] if args.no_trajectory else []
             # With every GPU visible each worker also keeps a CUDA context on all the others (~250 MB each), which
             # with 4 workers per GPU on 8 GPUs pushes a card past 32 GB.
             run_env = dict(env, CUDA_VISIBLE_DEVICES=str(gpu))
