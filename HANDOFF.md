@@ -3,6 +3,7 @@
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
 更新时间：2026-11-06
+2026-11-06 分支 `chongzheng/scenes-office-photo-layout`（worktree `../RoboDojo-office-photo`）：办公室 `real_scene1_office` 按照片重新对齐：撤销 10-29 的 `ROOM_SHIFT`，办公桌回到窗边；蓝杯、黑纸杯换成资产库高精度孪生，纸巾包、毛绒玩具细化；新房间已提交资产库 `20261106-152222-a3fcfc` 待审核，批准后 `ssh 5090-2 r2s sync-assets`。见「最近任务」第一节。
 本会话分支：`chongzheng/bench-pour-beans-plus`（worktree `../RoboDojo-bench-beans-plus`，[PR #183](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/183)）：倒豆子 Plus 的分级泛化测试基准（README §三：G0–G3 + 单维诊断，325 个布局，seed 1320–1328）已过滤、冻结，平台建了 9 个测试基准；布局在资产库待审核（「最近任务」第一节）。
 2026-11-06 分支 `chongzheng/platform-watermark`（worktree `../RoboDojo-watermark`；子模块 worktree `../BanzhiFlywheelWeb-watermark`）：用户要求平台全部页面加斜着的「姓名 + 账户名」水印。登录后全屏铺一层平铺的 SVG 水印「`ME.name` `ME.username`」（灰色 16% 透明度，-24°，`z-index: 2000` 盖过抽屉、大图和图表提示，`pointer-events: none` 不挡点击，打印也保留）；退出登录 / 会话过期回登录页时隐藏，改显示名随 `renderNav()` 更新（[BanzhiFlywheelWeb#9](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/9) 合并 `8984e6f`，只改 `index.html`）。**11-06 14:1x `split.sh gateway 8984e6f` 已上线**（之前线上是 `423294c`，即上一个 main），网关返回的页面已含水印代码；本仓只升子模块指针。验证：内联脚本语法、`test_dataset_catalog.cjs`、子模块 CI；本地静态预览模拟 `/api/me`，日间 / 夜间截图核对水印可见不遮挡。本机没 pytest，完整 `scripts/check.sh` 由 CI 跑。用户已打开的页面要刷新才有水印。水印是前端的，能被开发者工具去掉，只起提醒和追溯截图的作用。
 同日另一会话分支：`fredrichie/docs-readme-zh`（worktree `../RoboDojo-readme-zh`，变基到 `origin/main@f401203`）：用户要求把 README 改成正式、规范的中文。按现有范围重写结构：项目简介、整体流程（各环节与 SKILL 文档对照）、当前进展（本体含四套灵巧手和极光 Lite、5 个场景、物体资产、20 个 G1-D 任务（含 `g1d_pour_beans_plus`）、数据与评测、RSI）、安装、使用指南、平台（拆分架构、权限、本地开发）、仓库结构、协作规范、研究规划、已知问题、文档索引；原末尾零散的湿巾袋、柔性资产、四手核验小节并入正文。修正过时内容：克隆地址改为 `Zheng-Chong/BanzhiFlywheel`；「小改动直接提交 `main`」改为 CLAUDE.md 的 worktree + 短分支规则；共享资产库以 `dsw-1` 长期资产库为正本、去掉旧的手动拷贝流程；平台旧的「五块页面」表换成现在的仿真平台 / 数据平台板块。只改文档，不涉及代码。验证：README 内相对链接逐个确认存在，`git diff --check`、`task_inventory.py --check` 通过；未跑 GPU。
@@ -103,6 +104,17 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 办公室 `real_scene1_office` 按照片重新对齐、桌面物体换高精度孪生（2026-11-06，`chongzheng/scenes-office-photo-layout`）
+
+- **用户要求**：办公桌其实靠窗，重建的场景没有；桌面物体不够细；场景和照片要更对齐、更逼真（宣传片第一节用）。用户定的口径：直接改正式孪生 `real_scene1`（撤销 10-29 的房间平移），之后走资产库审核；桌面物体先用资产库已有的高精度孪生，没有的再在 `build_scene.py` 里细化。
+- **房间**：`build_scene.py` 去掉 `ROOM_SHIFT`，房间坐标就是照片 / SfM 坐标（`fit_table.py` 拟合的任务桌位姿 (−4 mm, −9 mm, −0.53°)，和原点差 1 cm 内）。办公桌、窗户、沙发、盆栽都回到照片位置；`reference/cameras_scene.json` 不再需要先平移。
+- **桌面物体**：两只蓝杯引用 `Rigid/plastic_cup/00001`（24 g），黑纸杯引用 `Clutter/paper_cup/00000`（22 g），拷进 `usd/objects/lib/<asset>/`（`object.usdz` + `metadata.json`，`.gitattributes` 加了 `real2sim/**/*.usdz` 走 LFS）；库物体根节点自带 xformOp，`scene.usda` 先 `ClearXformOpOrder()`。重建用 `--assets <Assets 根>` 取库文件，找不到时用 `usd/objects/lib/` 里的副本。纸巾包改成圆角盒 + 抽口 + 两张纸、按照片重画印花贴图 `tissue_print.png`；毛绒玩具改成多部件（身体、脸、钥匙圈，绒毛贴图 `plush_fur.png`，凸包碰撞）。去掉旧的手搓杯子材质和 `cup_profile` / `cup_wall_colliders`。
+- **工具修正**：`check_scene.py` 不把 Kit MDL（OmniPBR / OmniSurface / OmniGlass）算未解析，多边形按扇形三角化，纸杯底部判定按高度 15%；`scripts/scenes/render_scenes.py --photos` 的照片相机把裁剪范围设成 (0.01, 1000)（USD 默认近裁剪 1 m，近处桌面被裁掉，之前办公室照片对色图因此不对）；`make_demo.py` 按面角点三角化（法线、UV 跟着索引）。
+- **验证**：本机 `check_scene.py` 31/31；投影叠图 dx = 0，留出视角桌沿 4.3 px（< 5 px）；`5090-2:/data/robodojo-runs/office-photo-20261106/`（GPU 6）RTX 照片对色 p0–p4：|ΔL\*| 4.3、|Δb\*| 2.0（之前 4.2 / 3.0），办公桌靠窗、沙发、盆栽、5 个桌面物体都和照片对上；`g1d_general_pickup` seed 0 `success_rate` 1.0、`eval_time` 1。本机 `ruff`、`git diff --check`、`pytest scripts/scenes`（17 passed）、`task_inventory.py --check` 通过；本机没 pytest venv，完整 `scripts/check.sh` 由 CI 跑。
+- **平台**：`r2s publish` 了 `preview/`（新 RTX 对比图、`scene.glb`）、`usd/`、`scene_spec.json`、`check_report.json`、`manifest.json`、`PLAN.md`、`ISAAC_INTEGRATION.md` 和几个脚本。**资产库**：`Room/real_scene1` 新版提交 `20261106-152222-a3fcfc`（账号 chongzheng，key `/root/.r2s_beansplus.key`）待仿真平台管理员在「资产 · 资产入库」审核；批准后 `ssh 5090-2 r2s sync-assets`（10 分钟定时也会同步）。和共享库现版比：新增 6 个文件、改 9 个、无删除。
+- **风险**：共享库同步后，`g1d` 系列任务看到的房间相对 10-29 版整体沿 +x 移 0.84 m（任务桌在房间里回到西边，任务桌、布局、机器人站位不变）；已发布的办公室数据是在平移后的房间里采的，背景不同。要复现旧画面，用资产库上一版或 `backup-shared-room1-20261029-160726.tgz`。
+- **宣传片**：`BanzhiFlywheel-video/scene/` 换了 `scene_data.js`、叠图、RTX 对比图和头部相机图（旧的在 `scene/assets/_old_20261105/`），对色数字改成 4.3 / 2.0，`export/scene.mp4` 已重导（66 s）。
 
 ### 倒豆子 Plus 分级泛化测试基准（2026-11-05 下午 – 11-06 下午，`chongzheng/bench-pour-beans-plus`，[PR #183](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/183)）
 
@@ -1864,6 +1876,7 @@
 - **学校场景**：桌面高度和底盘偏航都依赖假设（零升降、12 号电机即躯干偏航），要用卷尺和叠图核对；从 sys01 拷真机头部和腕部画面（`outputs/g1d-real2sim`）做叠图。杯盘要在数采平台登记实测后，按 `scripts/objects/SKILL.md` 重建。
 - **共享库的倒豆布局过期**：`g1d`、`g1d_counter`、`g1d_lab` 的倒水、杯对杯布局是旧豆子参数（4 mm，`particle_mass` 6e-5），和当前 `build_asset.py`（5.6 mm）不一致；`g1d_shenzhen_lab` 已是新参数。要统一，就在隔离目录重跑 `build_asset.py`，经同意后替换（先备份）。
 - **深圳实验室**：已合并、部署，10-27 装进共享库（整层房间版）；10-30 RTX 照片对色达标（L\* 63.6 / 66.3），照片叠图 3.7 px；站位卷尺（桌沿到根节点、横向偏移）和机器人相机三视角叠图后，`acceptance.py` 才能通过。
+- **办公室房间位置**（11-06）：撤销 10-29 的 `ROOM_SHIFT`，房间回到照片位置；10-29 到 11-06 采的办公室数据背景是平移后的房间。
 - **办公室灯光**（10-30）：按照片对色调暗、调暖后装进共享库；两批已发布的办公室倒豆数据是旧灯光下采集的，用它们训练的策略在 `g1d` / `g1d_beans_collect` 下评估时，画面会有偏移（头部 L\* 47.5 → 31.4）。要严格复现旧画面，用备份 `backup-shared-room12-relight-20261030-105847.tgz` 里的 `Room/real_scene1`。
 - **吧台照片叠图不通过**（9.1 px，2 个视角）：现有照片修不了（见「最近任务」第一节），要补 3 张以上吧台正面照片或卷尺。办公室 10-30 下午已按照片拟合桌子（4.0 px），尺寸仍是 SfM 尺度，待卷尺核对；平台上办公室待管理员重新审核。
 - **场景**：除深圳实验室外没有卷尺实测，都没有机器人相机叠图；`real_scene1` 和 09-21 那次真机运行时的摆放不一样，那批画面不能用来叠图。下次去现场按 `real2sim/scenes/SKILL.md` 一次采齐。

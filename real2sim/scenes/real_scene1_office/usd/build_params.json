@@ -14,57 +14,39 @@
  "objects": {
   "blue_cup_a": {
    "kind": "cup",
+   "asset": "Rigid/plastic_cup/00001",
    "pos": [
     0.03,
     0.028
    ],
    "yaw": 0.0,
-   "height": 0.166,
-   "r_top": 0.044,
-   "r_bot": 0.031,
-   "wall": 0.0015,
-   "mat": "blue_cup",
-   "mass": 0.022,
-   "friction": [
-    0.45,
-    0.4
-   ]
+   "mass": 0.024,
+   "height": 0.1326,
+   "base_z": 0.06629999727010727
   },
   "blue_cup_b": {
    "kind": "cup",
+   "asset": "Rigid/plastic_cup/00001",
    "pos": [
     -0.158,
     -0.175
    ],
    "yaw": 0.0,
-   "height": 0.166,
-   "r_top": 0.044,
-   "r_bot": 0.031,
-   "wall": 0.0015,
-   "mat": "blue_cup",
-   "mass": 0.022,
-   "friction": [
-    0.45,
-    0.4
-   ]
+   "mass": 0.024,
+   "height": 0.1326,
+   "base_z": 0.06629999727010727
   },
   "paper_cup": {
    "kind": "cup",
+   "asset": "Clutter/paper_cup/00000",
    "pos": [
     0.165,
     -0.168
    ],
    "yaw": 0.0,
-   "height": 0.166,
-   "r_top": 0.045,
-   "r_bot": 0.03,
-   "wall": 0.0012,
-   "mat": "paper_cup",
-   "mass": 0.014,
-   "friction": [
-    0.55,
-    0.5
-   ]
+   "mass": 0.022,
+   "height": 0.136,
+   "base_z": 0.06800569593906403
   },
   "tissue_pack": {
    "kind": "tissue",
@@ -229,12 +211,12 @@
    "src": "foliage point centroid + rim triangulation"
   },
   "desk_east": {
-   "x0": 1.43,
-   "x1": 2.99,
+   "x0": 0.59,
+   "x1": 2.15,
    "y0": -0.55,
    "y1": 0.33,
    "top": 0.76,
-   "src": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75. Moved +0.84 m against the E wall on request (2026-10-29); the basket and the corner and woman chairs moved with it"
+   "src": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; its +X end is 0.85 m from the E window, where the colleague sits in v0300/v0340"
   },
   "desk_west": {
    "x0": -1.95,
@@ -264,13 +246,13 @@
     "task"
    ],
    "corner": [
-    2.09,
+    1.25,
     0.84,
     124,
     "exec"
    ],
    "woman": [
-    2.07,
+    1.23,
     -0.94,
     0,
     "task"
@@ -282,11 +264,6 @@
   -0.166,
   0.732,
   0.66
- ],
- "room_shift_unscaled": [
-  -0.84,
-  0.0,
-  0.0
  ],
  "layers": {
   "scene": "scene.usda",

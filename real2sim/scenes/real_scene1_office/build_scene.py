@@ -21,6 +21,7 @@ from shapely.geometry import box as sbox
 
 HERE = Path(__file__).resolve().parent
 OBS = HERE.parent
+REPO = HERE.parents[2]
 OUT = HERE / "usd"
 TEX = OUT / "textures"
 
@@ -29,19 +30,19 @@ TEX = OUT / "textures"
 TABLE = dict(length=1.186, width=0.590, top_z=0.715, thickness=0.025, corner_r=0.05,
              column_x=0.42, foot_len=0.56)
 
-# Object poses: base center (x, y) on the table top, yaw in degrees about +Z.
+# Object poses: base center (x, y) on the table top, yaw in degrees about +Z. The cups are the measured Real2Sim twins
+# of these cups in the asset library (`asset`, under Assets/Object/Real2Sim; copied into usd/objects/lib so the package
+# stays self-contained); the tissue pack and the plush have no twin there and are modelled here from the photos.
 OBJECTS = {
-    "blue_cup_a": dict(kind="cup", pos=(0.030, 0.028), yaw=0.0, height=0.166, r_top=0.044, r_bot=0.031,
-                       wall=0.0015, mat="blue_cup", mass=0.022, friction=(0.45, 0.40)),
-    "blue_cup_b": dict(kind="cup", pos=(-0.158, -0.175), yaw=0.0, height=0.166, r_top=0.044, r_bot=0.031,
-                       wall=0.0015, mat="blue_cup", mass=0.022, friction=(0.45, 0.40)),
-    "paper_cup": dict(kind="cup", pos=(0.165, -0.168), yaw=0.0, height=0.166, r_top=0.045, r_bot=0.030,
-                      wall=0.0012, mat="paper_cup", mass=0.014, friction=(0.55, 0.50)),
+    "blue_cup_a": dict(kind="cup", asset="Rigid/plastic_cup/00001", pos=(0.030, 0.028), yaw=0.0),
+    "blue_cup_b": dict(kind="cup", asset="Rigid/plastic_cup/00001", pos=(-0.158, -0.175), yaw=0.0),
+    "paper_cup": dict(kind="cup", asset="Clutter/paper_cup/00000", pos=(0.165, -0.168), yaw=0.0),
     "tissue_pack": dict(kind="tissue", pos=(-0.406, -0.086), yaw=130.0, size=(0.140, 0.110, 0.083),
                         mat="tissue", mass=0.090, friction=(0.45, 0.40)),
     "plush_toy": dict(kind="toy", pos=(-0.238, 0.110), yaw=0.0, size=(0.120, 0.080, 0.097),
                       mat="plush", mass=0.035, friction=(0.85, 0.80)),
 }
+LIBRARY = "Object/Real2Sim"
 
 # Room and coarse furniture (meters, scene frame).
 LAYOUT = dict(
@@ -80,14 +81,13 @@ LAYOUT = dict(
     sofa=dict(x0=-1.66, x1=0.62, y0=1.10, y1=1.95, seat_z=0.44, back_z=0.81, arm_z=0.62,
               src="foot + arm back-projection in v0160, leather point extents"),
     plant=dict(x=0.93, y=1.45, pot_r=0.19, pot_h=0.75, top=1.45, src="foliage point centroid + rim triangulation"),
-    desk_east=dict(x0=1.43, x1=2.99, y0=-0.55, y1=0.33, top=0.76,
-                   src="front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75. "
-                       "Moved +0.84 m against the E wall on request (2026-10-29); the basket and the corner and "
-                       "woman chairs moved with it"),
+    desk_east=dict(x0=0.59, x1=2.15, y0=-0.55, y1=0.33, top=0.76,
+                   src="front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; "
+                       "its +X end is 0.85 m from the E window, where the colleague sits in v0300/v0340"),
     desk_west=dict(x0=-1.95, x1=-1.22, y0=-2.10, y1=-0.30, top=0.75, src="legs back-projected (-1.23..-1.34, -0.26..-0.44); near corner (-1.16,-0.32) at z=0.75. "
                    "The coarse second desk at x -2.62..-2.02 was dropped on request (2026-10-29)"),
     chairs=dict(west_a=(-1.45, -0.84, 90, "task"), west_b=(-1.50, 0.01, -135, "task"), door=(-2.15, 1.64, -150, "task"),
-                corner=(2.09, 0.84, 124, "exec"), woman=(2.07, -0.94, 0, "task"),
+                corner=(1.25, 0.84, 124, "exec"), woman=(1.23, -0.94, 0, "task"),
                 src="first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub "
                     "triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras; door, woman and west_b "
                     "hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); "
@@ -95,11 +95,6 @@ LAYOUT = dict(
                     "task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded "
                     "high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"),
 )
-
-# LAYOUT is in the photo-measured room frame; the room (walls, furniture, window fills) is placed at ROOM_SHIFT in the
-# scene frame so the task table, which stays at the origin with the robot and every layout, abuts the east desk that
-# was moved against the E wall (2026-10-29 request).
-ROOM_SHIFT = np.array([-0.84, 0.0, 0.0])
 
 SUN_TO = np.array([-0.166, 0.732, 0.660])
 
@@ -123,12 +118,11 @@ MATERIALS = {
     "table_white": ((0.78, 0.78, 0.76), 0.45, 0.0, 1.0),
     "frame_white": ((0.80, 0.80, 0.79), 0.35, 0.0, 1.0),
     "cap_gray": ((0.35, 0.36, 0.37), 0.5, 0.0, 1.0),
-    "blue_cup": ((0.04, 0.50, 0.72), 0.25, 0.0, 0.55),
-    "paper_cup": ((0.055, 0.053, 0.050), 0.6, 0.0, 1.0),
-    "paper_inner": ((0.72, 0.68, 0.60), 0.7, 0.0, 1.0),
-    "tissue": ((0.66, 0.60, 0.80), 0.5, 0.0, 1.0),
-    "tissue_paper": ((0.88, 0.88, 0.90), 0.9, 0.0, 0.85),
-    "plush": ((0.42, 0.14, 0.045), 1.0, 0.0, 1.0),
+    "tissue": ((0.66, 0.60, 0.80), 0.35, 0.0, 1.0),  # diffuse from textures/tissue_print.png
+    "tissue_slot": (lin((120, 96, 160)), 0.5, 0.0, 1.0),
+    "tissue_paper": ((0.88, 0.88, 0.90), 0.9, 0.0, 0.92),
+    "plush": ((0.42, 0.14, 0.045), 1.0, 0.0, 1.0),  # diffuse from textures/plush_fur.png
+    "plush_dark": (lin((40, 24, 16)), 0.25, 0.0, 1.0),  # eyes and nose
     "steel": ((0.6, 0.6, 0.62), 0.25, 1.0, 1.0),
     "carpet": ((1.0, 1.0, 1.0), 0.95, 0.0, 1.0),
     "wall_beige": (lin((143, 126, 120)), 0.8, 0.0, 1.0),  # window-wall dado, v0160/v0260
@@ -164,7 +158,8 @@ MATERIALS = {
     "basket": ((0.80, 0.78, 0.70), 0.7, 0.0, 1.0),
 }
 
-TEXTURED = {"carpet": "carpet_tile.png", "cabinet_wood": "cabinet_wood.png", "leather": "leather.png"}
+TEXTURED = {"carpet": "carpet_tile.png", "cabinet_wood": "cabinet_wood.png", "leather": "leather.png",
+            "tissue": "tissue_print.png", "plush": "plush_fur.png"}
 WOOD_TILE_M = 0.6  # cabinet_wood.png covers 0.6 x 0.6 m, grain along v
 
 PHYS = {"default": (0.5, 0.45, 0.0), "table_white": (0.5, 0.45, 0.0), "carpet": (0.8, 0.7, 0.0)}
@@ -242,33 +237,14 @@ def tube(points, r, closed=False, sections=8):
                                      for a, b in zip(pts[:-1], pts[1:])])
 
 
-def cup_profile(H, rt, rb, wall, bottom):
-    return np.array([[0, 0], [rb, 0], [rt, H], [rt - wall, H], [rb - wall, bottom], [0, bottom]])
-
-
 def revolve(profile, sections=48):
     return trimesh.creation.revolve(profile, sections=sections)
 
 
-def cup_wall_colliders(H, rt, rb, wall, n=12):
-    parts = []
-    for k in range(n):
-        a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
-        pts = []
-        for a in (a0, a1):
-            for (r, z) in ((rb, 0.0), (rt, H)):
-                for rr in (r, r - max(wall, 0.004)):
-                    pts.append([rr * math.cos(a), rr * math.sin(a), z])
-        parts.append(trimesh.convex.convex_hull(np.array(pts)))
-    parts.append(trimesh.creation.cylinder(radius=rb, height=0.004, sections=24, transform=T(0, 0, 0.002)))
-    return parts
-
-
 # ----------------------------------------------------------------------------- USD helpers
 class Layer:
-    def __init__(self, path, root, offset=(0.0, 0.0, 0.0)):
+    def __init__(self, path, root):
         self.path = path
-        self.offset = np.asarray(offset, float)
         self.stage = Usd.Stage.CreateNew(str(path))
         UsdGeom.SetStageUpAxis(self.stage, UsdGeom.Tokens.z)
         UsdGeom.SetStageMetersPerUnit(self.stage, 1.0)
@@ -331,7 +307,7 @@ class Layer:
         if smooth:
             m.merge_vertices()
         um = UsdGeom.Mesh.Define(self.stage, f"{self.rootpath}/{path}")
-        pts = ((m.vertices + self.offset) * SCALE).astype(np.float32)
+        pts = (m.vertices * SCALE).astype(np.float32)
         um.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(pts))
         um.CreateFaceVertexCountsAttr(Vt.IntArray([3] * len(m.faces)))
         um.CreateFaceVertexIndicesAttr(Vt.IntArray(m.faces.reshape(-1).tolist()))
@@ -402,11 +378,67 @@ def leather_texture(mean_srgb, size=512, seed=11):
     return np.clip(rgb[..., ::-1], 0, 255).astype(np.uint8)
 
 
+TISSUE_LAVENDER_SRGB = (204, 184, 230)  # print medians in p0 / p2 (200-207, 182-186, 225-236)
+TISSUE_LOGO_SRGB = (70, 78, 128)  # the dark oval brand mark, p0 / p2
+PLUSH_SRGB = (172, 110, 64)  # between the shaded (144, 96, 57, p0) and sunlit (214, 139, 80, p2) fur medians
+
+
+def tissue_print_texture(size=512, seed=5):
+    """One side of the soft tissue pack: white film with a lavender floral print rising from the bottom, the dark
+    oval brand mark in the middle; v > 0.85 stays white (the top faces map there, see tissue_uv)."""
+    rng = np.random.default_rng(seed)
+    img = np.full((size, size, 3), 240.0)
+    v = 1 - np.arange(size)[:, None] / size  # image row 0 is v = 1
+    u = np.arange(size)[None, :] / size
+    wave = 0.66 + 0.07 * np.sin(2 * np.pi * (2 * u + 0.1)) + 0.03 * np.sin(2 * np.pi * (5 * u + 0.4))
+    wash = np.clip((wave - v) / 0.10, 0, 1)[..., None] * (0.70 + 0.30 * np.clip((0.35 - v) / 0.35, 0, 1))[..., None]
+    img = img * (1 - wash) + np.array(TISSUE_LAVENDER_SRGB, float) * wash
+    for _ in range(70):
+        cx, cy, r = rng.uniform(0, size), rng.uniform(0.15 * size, size), rng.uniform(6, 18)
+        petal = (236, 214, 250) if rng.uniform() < 0.7 else (214, 176, 236)
+        for k in range(5):
+            a = 2 * np.pi * k / 5 + rng.uniform()
+            cv2.ellipse(img, (int(cx + r * np.cos(a)), int(cy + r * np.sin(a))), (int(r * 0.7), int(r * 0.4)),
+                        np.degrees(a), 0, 360, petal, -1, cv2.LINE_AA)
+        cv2.circle(img, (int(cx), int(cy)), int(r * 0.3), (190, 150, 226), -1, cv2.LINE_AA)
+    c = (int(size * 0.42), int(size * 0.47))
+    cv2.ellipse(img, c, (int(size * 0.12), int(size * 0.085)), 0, 0, 360, TISSUE_LOGO_SRGB, -1, cv2.LINE_AA)
+    cv2.ellipse(img, (c[0] - int(size * 0.03), c[1] - int(size * 0.02)), (int(size * 0.035), int(size * 0.022)), 0, 0,
+                360, (240, 240, 248), -1, cv2.LINE_AA)
+    cv2.line(img, (c[0] - int(size * 0.06), c[1] + int(size * 0.035)), (c[0] + int(size * 0.07), c[1] + int(size * 0.035)),
+             (240, 240, 248), max(2, size // 128), cv2.LINE_AA)
+    m = (int(size * 0.64), int(size * 0.46))
+    cv2.circle(img, m, int(size * 0.075), (226, 196, 238), -1, cv2.LINE_AA)
+    cv2.circle(img, m, int(size * 0.075), (150, 110, 196), max(2, size // 170), cv2.LINE_AA)
+    for dx in (-1, 1):
+        cv2.circle(img, (m[0] + dx * int(size * 0.025), m[1] - int(size * 0.01)), max(2, size // 100), (70, 60, 110), -1,
+                   cv2.LINE_AA)
+    img[: int(0.15 * size)] = 242.0
+    return np.clip(cv2.GaussianBlur(img, (0, 0), 0.8)[..., ::-1], 0, 255).astype(np.uint8)
+
+
+def fur_texture(mean_srgb, size=512, seed=13):
+    """Tileable short pile: fine streaks along v over a soft mottle, sRGB mean = mean_srgb."""
+    rng = np.random.default_rng(seed)
+
+    def wrap_blur(a, sx, sy):
+        return cv2.GaussianBlur(np.pad(a, 48, mode="wrap"), (0, 0), sigmaX=sx, sigmaY=sy)[48:-48, 48:-48]
+
+    pile = wrap_blur(rng.normal(size=(size, size)), 0.8, 3.5)
+    mottle = wrap_blur(rng.normal(size=(size, size)), 20, 20)
+    shade = 1 + 0.16 * pile / pile.std() + 0.06 * mottle / mottle.std()
+    rgb = np.asarray(mean_srgb, float)[None, None, :] * shade[..., None]
+    rgb *= np.asarray(mean_srgb, float) / rgb.reshape(-1, 3).mean(0)
+    return np.clip(rgb[..., ::-1], 0, 255).astype(np.uint8)
+
+
 def build_textures():
     """Copy the packaged texture sources; regenerate them from the observation analysis only if missing."""
     TEX.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(TEX / "cabinet_wood.png"), wood_texture(CABINET_WOOD_SRGB))
     cv2.imwrite(str(TEX / "leather.png"), leather_texture(LEATHER_SRGB))
+    cv2.imwrite(str(TEX / "tissue_print.png"), tissue_print_texture())
+    cv2.imwrite(str(TEX / "plush_fur.png"), fur_texture(PLUSH_SRGB))
     src = HERE / "texture_src"
     if (src / "carpet_tile.png").exists():
         shutil.copy(src / "carpet_tile.png", TEX / "carpet_tile.png")
@@ -780,46 +812,115 @@ def add_table(L):
     L.collider("Colliders/top", box(0, 0, z0, t["length"], t["width"], t["thickness"]), pkey="table_white")
 
 
+def tissue_uv(sx, sy, sz):
+    """UV callback for the tissue pack: each side face covers tissue_print.png once (v up to 0.85), the top and the
+    bottom map to its white band."""
+    def uv(fv):
+        tri = fv.reshape(-1, 3, 3)
+        ax = np.repeat(np.abs(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])).argmax(1), 3)[:, None]
+        x, y, z = (fv[:, 0] + sx / 2) / sx, (fv[:, 1] + sy / 2) / sy, fv[:, 2] / sz
+        return np.where(ax == 0, np.c_[y, 0.85 * z], np.where(ax == 1, np.c_[x, 0.85 * z], np.c_[x, 0.86 + 0.13 * y]))
+    return uv
+
+
+def tissue_sheet(width, height, top, lean, phase):
+    """A pulled-out tissue: a thin crumpled sheet rising from the slot, narrowing and leaning as it goes up."""
+    def f(u, v):
+        w = width * (1 - 0.45 * v)
+        x = (u - 0.5) * w
+        y = v * (0.010 * math.sin(3 * math.pi * u + phase) + lean * v + 0.004 * math.sin(9 * math.pi * u + 2 * phase))
+        z = top + height * v - 0.012 * (2 * (u - 0.5)) ** 2 * v
+        return (x, y, z)
+    return sheet(f, 14, 10, 0.0008)[0]
+
+
+def plush_parts(size):
+    """Lying plush (capybara-like): body, head, snout, ears and paws blended as smooth-min ellipsoids, a short fur
+    displacement, then fitted to the measured box; returns (fur mesh, eye and nose meshes, key ring)."""
+    from skimage import measure
+
+    h = 0.0018
+    xs, ys, zs = np.arange(-0.08, 0.08, h), np.arange(-0.06, 0.06, h), np.arange(-0.01, 0.11, h)
+    X, Y, Z = np.meshgrid(xs, ys, zs, indexing="ij")
+
+    def ell(c, r):
+        return (np.sqrt(((X - c[0]) / r[0]) ** 2 + ((Y - c[1]) / r[1]) ** 2 + ((Z - c[2]) / r[2]) ** 2) - 1) * min(r)
+
+    def smin(a, b, k=0.010):
+        t = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
+        return b * (1 - t) + a * t - k * t * (1 - t)
+
+    parts = [ell((-0.015, 0, 0.033), (0.050, 0.036, 0.032)), ell((0.030, 0, 0.058), (0.030, 0.031, 0.030)),
+             ell((0.054, 0, 0.050), (0.016, 0.019, 0.014))]
+    parts += [ell((0.022, s * 0.019, 0.086), (0.010, 0.008, 0.011)) for s in (-1, 1)]
+    parts += [ell((0.035, s * 0.020, 0.010), (0.016, 0.012, 0.010)) for s in (-1, 1)]
+    parts += [ell((-0.045, s * 0.026, 0.014), (0.022, 0.012, 0.014)) for s in (-1, 1)]
+    d = parts[0]
+    for p in parts[1:]:
+        d = smin(d, p)
+    v, f, _, _ = measure.marching_cubes(d, 0.0, spacing=(h, h, h))
+    fur = trimesh.Trimesh(v + [xs[0], ys[0], zs[0]], f[:, ::-1])
+    fur.fix_normals()
+    rng = np.random.default_rng(17)
+    k = rng.normal(size=(24, 3)) * rng.uniform(250, 700, size=(24, 1))
+    bump = np.sin(fur.vertices @ k.T + rng.uniform(0, 2 * np.pi, 24)).sum(1) / np.sqrt(24)
+    fur.vertices += fur.vertex_normals * (0.0007 * bump)[:, None]
+    lo, hi = fur.bounds
+    fit = np.diag([*(np.asarray(size) / (hi - lo)), 1.0])
+    fit[:3, 3] = -lo * np.diag(fit)[:3] - [np.asarray(size)[0] / 2, np.asarray(size)[1] / 2, 0]
+    fur.apply_transform(fit)
+    face = [ellipsoid((0.051, s * 0.015, 0.066), (0.004, 0.004, 0.004), 2) for s in (-1, 1)]
+    face.append(ellipsoid((0.0695, 0.0, 0.053), (0.004, 0.008, 0.004), 2))
+    face = trimesh.util.concatenate(face)
+    face.apply_transform(fit)
+    ring = trimesh.creation.torus(major_radius=0.012, minor_radius=0.0012, major_sections=24, minor_sections=6)
+    ring.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
+    ring.apply_translation([fur.bounds[0][0] + 0.004, 0.0, 0.013])
+    return fur, face, ring
+
+
+def asset_info(usdz):
+    """(mass, height, base_z) of a library object: base_z lifts its origin (the box centre) onto the table."""
+    meta = json.loads((usdz.parent / "metadata.json").read_text())
+    st, cache, zs = Usd.Stage.Open(str(usdz)), UsdGeom.XformCache(), []
+    for prim in st.Traverse():
+        if prim.IsA(UsdGeom.Mesh) and prim.HasAPI(UsdPhysics.CollisionAPI):
+            pts = np.array(UsdGeom.Mesh(prim).GetPointsAttr().Get(), float)
+            M = np.array(cache.GetLocalToWorldTransform(prim)).T
+            zs.append((pts @ M[:3, :3].T + M[:3, 3])[:, 2].min())
+    return meta["physics"]["mass"], meta["physics"]["size"][2], -float(min(zs))
+
+
 def add_object(name, spec):
     L = Layer(OUT / "objects" / f"{name}.usda", name)
     prim = L.root.GetPrim()
+    if "asset" in spec:
+        prim.GetReferences().AddReference(f"./lib/{spec['asset']}/object.usdz")
+        UsdPhysics.MassAPI.Apply(prim).CreateMassAttr(spec["mass"])
+        L.save()
+        return L.path
     UsdPhysics.RigidBodyAPI.Apply(prim)
     UsdPhysics.MassAPI.Apply(prim).CreateMassAttr(spec["mass"])
     fr = spec["friction"]
-    if spec["kind"] == "cup":
-        H, rt, rb, w = spec["height"], spec["r_top"], spec["r_bot"], spec["wall"]
-        L.mesh("Visual/cup", revolve(cup_profile(H, rt, rb, w, 0.002)), spec["mat"], smooth=True)
-        if name == "paper_cup":
-            inner = revolve(np.array([[0, 0.0021], [rb - w - 0.0002, 0.0021], [rt - w - 0.0002, H - 0.001],
-                                      [rt - w - 0.0003, H - 0.001], [rb - w - 0.0003, 0.0022], [0, 0.0022]]))
-            L.mesh("Visual/inner", inner, "paper_inner", smooth=True)
-            rim = trimesh.creation.torus(major_radius=rt - 0.0005, minor_radius=0.0018, major_sections=48,
-                                         minor_sections=8)
-            rim.apply_translation([0, 0, H - 0.0015])
-            L.mesh("Visual/rim", rim, "paper_inner", smooth=True)
-        for i, part in enumerate(cup_wall_colliders(H, rt, rb, w)):
-            L.collider(f"Collision/part_{i:02d}", part, fr=fr)
-    elif spec["kind"] == "tissue":
+    if spec["kind"] == "tissue":
         sx, sy, sz = spec["size"]
-        L.mesh("Visual/box", box(0, 0, 0, sx, sy, sz), spec["mat"])
-        puffs = [ellipsoid([dx, dy, sz + dz], r, 2) for dx, dy, dz, r in
-                 [(0.0, 0.0, 0.012, [0.035, 0.022, 0.018]), (0.015, 0.006, 0.026, [0.022, 0.018, 0.016]),
-                  (-0.012, -0.004, 0.022, [0.02, 0.016, 0.014])]]
-        L.mesh("Visual/tissue_puff", trimesh.util.concatenate(puffs), "tissue_paper", smooth=True)
+        L.mesh("Visual/pack", rbox(-sx / 2, sx / 2, -sy / 2, sy / 2, 0.0, sz, 0.016), spec["mat"],
+               uv=tissue_uv(sx, sy, sz))
+        slot = trimesh.creation.cylinder(radius=1.0, height=0.0008, sections=32)
+        slot.apply_scale([0.045, 0.011, 1.0])
+        slot.apply_translation([0, 0, sz + 0.0004])
+        L.mesh("Visual/slot", slot, "tissue_slot", smooth=True)
+        sheets = [tissue_sheet(0.085, 0.066, sz, 0.016, 1.3), tissue_sheet(0.070, 0.052, sz, -0.010, 2.4)]
+        sheets[1].apply_transform(T(0.004, 0.003, 0, 9))
+        L.mesh("Visual/tissue", trimesh.util.concatenate(sheets), "tissue_paper", smooth=True)
         L.collider("Collision/box", box(0, 0, 0, sx, sy, sz), fr=fr)
     elif spec["kind"] == "toy":
-        body = ellipsoid([-0.012, 0, 0.036], [0.050, 0.038, 0.036])
-        head = ellipsoid([0.034, 0, 0.060], [0.030, 0.032, 0.030])
-        snout = ellipsoid([0.058, 0, 0.052], [0.014, 0.018, 0.013], 2)
-        ears = [ellipsoid([0.030, s * 0.022, 0.088], [0.009, 0.009, 0.008], 2) for s in (-1, 1)]
-        feet = [ellipsoid([fx, s * 0.025, 0.010], [0.016, 0.012, 0.010], 2) for fx in (-0.04, 0.03) for s in (-1, 1)]
-        L.mesh("Visual/plush", trimesh.util.concatenate([body, head, snout] + ears + feet), spec["mat"], smooth=True)
-        ring = trimesh.creation.torus(major_radius=0.012, minor_radius=0.0012, major_sections=24, minor_sections=6)
-        ring.apply_transform(trimesh.transformations.rotation_matrix(math.pi / 2, [1, 0, 0]))
-        ring.apply_translation([-0.07, 0.0, 0.013])
+        fur, face, ring = plush_parts(spec["size"])
+        L.mesh("Visual/plush", fur, spec["mat"], smooth=True,
+               uv=lambda fv: np.c_[3 * (np.arctan2(fv[:, 1], fv[:, 0]) / (2 * math.pi) + 0.5), 12 * fv[:, 2]])
+        L.mesh("Visual/face", face, "plush_dark", smooth=True)
         L.mesh("Visual/key_ring", ring, "steel", smooth=True)
-        L.collider("Collision/body",
-                   trimesh.convex.convex_hull(np.vstack([body.vertices, head.vertices, snout.vertices])), fr=fr)
+        L.collider("Collision/body", trimesh.convex.convex_hull(fur.vertices[::7]), fr=fr)
     L.save()
     return L.path
 
@@ -852,7 +953,7 @@ def add_lights(L):
         rl.CreateIntensityAttr(inten)
         rl.CreateColorAttr(Gf.Vec3f(1.0, 0.94, 0.86))
         xf = UsdGeom.Xformable(rl)
-        xf.AddTranslateOp().Set(Gf.Vec3d(*(float(v) * SCALE for v in np.add(pos, ROOM_SHIFT))))
+        xf.AddTranslateOp().Set(Gf.Vec3d(*(float(v) * SCALE for v in pos)))
         xf.AddRotateXYZOp().Set(Gf.Vec3f(*rotxyz))
     for i, (cx, cy) in enumerate([(-1.2, 0.0), (1.0, 0.0)]):
         rl = UsdLux.RectLight.Define(L.stage, f"{L.rootpath}/CeilingPanel_{i}")
@@ -885,12 +986,32 @@ def main():
     global SCALE
     ap = argparse.ArgumentParser()
     ap.add_argument("--scale-correction", type=float, default=1.0)
-    SCALE = ap.parse_args().scale_correction
+    ap.add_argument("--assets", type=Path, default=REPO / "Assets",
+                    help="asset library root; the cups are copied from its Object/Real2Sim, else kept from the last build")
+    args = ap.parse_args()
+    SCALE = args.scale_correction
+    lib = {}
+    for s in OBJECTS.values():
+        if "asset" in s and s["asset"] not in lib:
+            for src in (args.assets / LIBRARY / s["asset"], OUT / "objects" / "lib" / s["asset"]):
+                if (src / "object.usdz").is_file():
+                    lib[s["asset"]] = {f: (src / f).read_bytes() for f in ("object.usdz", "metadata.json")}
+                    break
+            else:
+                sys.exit(f"library object {s['asset']} not found under {args.assets / LIBRARY}")
     if OUT.exists():
         shutil.rmtree(OUT)
     (OUT / "objects").mkdir(parents=True)
+    for asset, files in lib.items():
+        d = OUT / "objects" / "lib" / asset
+        d.mkdir(parents=True)
+        for f, data in files.items():
+            (d / f).write_bytes(data)
+    for s in OBJECTS.values():
+        if "asset" in s:
+            s["mass"], s["height"], s["base_z"] = asset_info(OUT / "objects" / "lib" / s["asset"] / "object.usdz")
     build_textures()
-    bg = Layer(OUT / "background.usda", "Background", offset=ROOM_SHIFT)
+    bg = Layer(OUT / "background.usda", "Background")
     add_room(bg)
     add_furniture(bg)
     bg.save()
@@ -917,7 +1038,8 @@ def main():
         p = st.DefinePrim(f"/World/Objects/{n}")
         p.GetReferences().AddReference(f"./objects/{n}.usda")
         xf = UsdGeom.Xformable(p)
-        xf.AddTranslateOp().Set(Gf.Vec3d(s["pos"][0] * SCALE, s["pos"][1] * SCALE, TABLE["top_z"] * SCALE))
+        xf.ClearXformOpOrder()
+        xf.AddTranslateOp().Set(Gf.Vec3d(s["pos"][0] * SCALE, s["pos"][1] * SCALE, TABLE["top_z"] * SCALE + s.get("base_z", 0.0)))
         xf.AddRotateZOp().Set(float(s["yaw"]))
     st.GetRootLayer().Save()
 
@@ -925,7 +1047,6 @@ def main():
         frame="Z-up, meters; origin on floor under task-table center; +X along table length; +Y from robot side toward sofa/window",
         scale_correction=SCALE, meters_per_sfm_unit=0.151 * SCALE,
         table=scaled_params()[0], objects=scaled_params()[1], layout_unscaled=LAYOUT, sun_direction_to_sun=SUN_TO.tolist(),
-        room_shift_unscaled=ROOM_SHIFT.tolist(),  # scene position = layout_unscaled position + room_shift_unscaled
         layers=dict(scene="scene.usda", background="background.usda", table="table.usda", lights="lights.usda",
                     objects={n: f"objects/{n}.usda" for n in OBJECTS}),
     )

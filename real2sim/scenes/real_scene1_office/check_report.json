@@ -85,11 +85,13 @@
    "name": "dependencies resolve",
    "ok": true,
    "detail": {
-    "layers": 9,
+    "layers": 11,
     "assets": [
      "cabinet_wood.png",
      "carpet_tile.png",
-     "leather.png"
+     "leather.png",
+     "plush_fur.png",
+     "tissue_print.png"
     ],
     "unresolved": []
    }
@@ -105,8 +107,8 @@
    "name": "mesh validity (finite points, triangle indices, normals count, no degenerate faces)",
    "ok": true,
    "detail": {
-    "meshes": 200,
-    "triangles": 57686,
+    "meshes": 330,
+    "triangles": 154112,
     "bad": []
    }
   },
@@ -121,8 +123,8 @@
    "name": "object blue_cup_a: rigid body + mass + colliders",
    "ok": true,
    "detail": {
-    "mass_kg": 0.02199999988079071,
-    "collider_parts": 13
+    "mass_kg": 0.024000000208616257,
+    "collider_parts": 41
    }
   },
   {
@@ -137,8 +139,8 @@
    "name": "object blue_cup_b: rigid body + mass + colliders",
    "ok": true,
    "detail": {
-    "mass_kg": 0.02199999988079071,
-    "collider_parts": 13
+    "mass_kg": 0.024000000208616257,
+    "collider_parts": 41
    }
   },
   {
@@ -153,8 +155,8 @@
    "name": "object paper_cup: rigid body + mass + colliders",
    "ok": true,
    "detail": {
-    "mass_kg": 0.014000000432133675,
-    "collider_parts": 13
+    "mass_kg": 0.02199999988079071,
+    "collider_parts": 81
    }
   },
   {
@@ -193,7 +195,7 @@
    "name": "object plush_toy: rests on table top (no gap/penetration) and inside the top",
    "ok": true,
    "detail": {
-    "min_z": 0.715,
+    "min_z": 0.71503,
     "table_top": 0.715
    }
   },
@@ -227,21 +229,21 @@
    "name": "cup blue_cup_a: collision opening is not sealed (center ray first hits the bottom)",
    "ok": true,
    "detail": {
-    "first_hit_height_above_table_m": 0.004
+    "first_hit_height_above_table_m": 0.0025
    }
   },
   {
    "name": "cup blue_cup_b: collision opening is not sealed (center ray first hits the bottom)",
    "ok": true,
    "detail": {
-    "first_hit_height_above_table_m": 0.004
+    "first_hit_height_above_table_m": 0.0025
    }
   },
   {
    "name": "cup paper_cup: collision opening is not sealed (center ray first hits the bottom)",
    "ok": true,
    "detail": {
-    "first_hit_height_above_table_m": 0.004
+    "first_hit_height_above_table_m": 0.01
    }
   },
   {
@@ -296,44 +298,44 @@
  "objects": {
   "blue_cup_a": {
    "rigid_body": true,
-   "mass_kg": 0.02199999988079071,
-   "collider_parts": 13,
+   "mass_kg": 0.024000000208616257,
+   "collider_parts": 41,
    "min_z": 0.715,
    "xy_min": [
-    -0.014,
-    -0.016
+    -0.01,
+    -0.012
    ],
    "xy_max": [
-    0.074,
-    0.072
+    0.07,
+    0.068
    ]
   },
   "blue_cup_b": {
    "rigid_body": true,
-   "mass_kg": 0.02199999988079071,
-   "collider_parts": 13,
+   "mass_kg": 0.024000000208616257,
+   "collider_parts": 41,
    "min_z": 0.715,
    "xy_min": [
-    -0.202,
-    -0.219
+    -0.198,
+    -0.215
    ],
    "xy_max": [
-    -0.114,
-    -0.131
+    -0.118,
+    -0.135
    ]
   },
   "paper_cup": {
    "rigid_body": true,
-   "mass_kg": 0.014000000432133675,
-   "collider_parts": 13,
+   "mass_kg": 0.02199999988079071,
+   "collider_parts": 81,
    "min_z": 0.715,
    "xy_min": [
-    0.12,
-    -0.213
+    0.121,
+    -0.212
    ],
    "xy_max": [
-    0.21,
-    -0.123
+    0.209,
+    -0.124
    ]
   },
   "tissue_pack": {
@@ -354,14 +356,14 @@
    "rigid_body": true,
    "mass_kg": 0.03500000014901161,
    "collider_parts": 1,
-   "min_z": 0.715,
+   "min_z": 0.71503,
    "xy_min": [
-    -0.3,
-    0.072
+    -0.298,
+    0.07
    ],
    "xy_max": [
-    -0.166,
-    0.148
+    -0.178,
+    0.15
    ]
   }
  }

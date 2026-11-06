@@ -184,6 +184,7 @@ def shoot_photos(sim, scene_dir, cameras):
         cam = Camera(prim_path=f"/World/photo_{i}", resolution=size)
         usd_cam = UsdGeom.Camera(sim.stage.GetPrimAtPath(f"/World/photo_{i}"))
         usd_cam.GetFocalLengthAttr().Set(16.0)
+        usd_cam.GetClippingRangeAttr().Set(Gf.Vec2f(0.01, 1000.0))  # USD's default near plane is 1 m: clips the table
         aperture = 2 * 16.0 * np.tan(np.radians(c["hfov_deg"]) / 2)
         usd_cam.GetHorizontalApertureAttr().Set(float(aperture))
         usd_cam.GetVerticalApertureAttr().Set(float(aperture * size[1] / size[0]))

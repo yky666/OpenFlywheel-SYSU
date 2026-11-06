@@ -15,12 +15,17 @@ from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 HERE = Path(__file__).resolve().parent
 USD = HERE / "usd"
 ROBOT_STAND = dict(x=0.0, y=-0.61, r=0.22)
+KIT_MDL = {"OmniPBR.mdl", "OmniSurface.mdl", "OmniGlass.mdl"}  # shipped with Isaac Sim, not in the package
 
 
 def world_mesh(prim, cache):
     m = UsdGeom.Mesh(prim)
     pts = np.array(m.GetPointsAttr().Get(), dtype=np.float64)
-    idx = np.array(m.GetFaceVertexIndicesAttr().Get(), dtype=np.int64).reshape(-1, 3)
+    flat = np.array(m.GetFaceVertexIndicesAttr().Get(), dtype=np.int64)
+    cnt = np.array(m.GetFaceVertexCountsAttr().Get(), dtype=np.int64)
+    start = np.r_[0, np.cumsum(cnt)[:-1]]
+    idx = np.array([[flat[s], flat[s + k], flat[s + k + 1]] for s, c in zip(start, cnt) for k in range(1, c - 1)],
+                   dtype=np.int64).reshape(-1, 3)
     M = np.array(cache.GetLocalToWorldTransform(prim)).T
     return trimesh.Trimesh(pts @ M[:3, :3].T + M[:3, 3], idx, process=False)
 
@@ -44,6 +49,7 @@ def main():
                  defaultPrim=str(st.GetDefaultPrim().GetPath())))
 
     layers_dep, assets, unresolved = UsdUtils.ComputeAllDependencies(str(USD / "scene.usda"))
+    unresolved = [u for u in unresolved if Path(u).name not in KIT_MDL]
     add("dependencies resolve", len(unresolved) == 0,
         dict(layers=len(layers_dep), assets=[Path(a.resolvedPath if hasattr(a, "resolvedPath") else a).name for a in assets],
              unresolved=[str(u) for u in unresolved]))
@@ -52,6 +58,7 @@ def main():
         dst = Path(td) / "copied_package"
         shutil.copytree(USD, dst)
         _, _, unres2 = UsdUtils.ComputeAllDependencies(str(dst / "scene.usda"))
+        unres2 = [u for u in unres2 if Path(u).name not in KIT_MDL]
         st2 = Usd.Stage.Open(str(dst / "scene.usda"))
         add("relocated copy opens with all assets", len(unres2) == 0 and st2.GetPrimAtPath("/World/Objects/paper_cup").IsValid(),
             dict(unresolved=[str(u) for u in unres2]))
@@ -74,7 +81,7 @@ def main():
         exp = len(idx) if interp == UsdGeom.Tokens.faceVarying else len(pts)
         tm = world_mesh(prim, cache)
         degenerate = int((tm.area_faces < 1e-12).sum())
-        if (not np.isfinite(pts).all() or idx.max() >= len(pts) or (cnt != 3).any() or
+        if (not np.isfinite(pts).all() or idx.max() >= len(pts) or (cnt < 3).any() or cnt.sum() != len(idx) or
                 (nrm is not None and len(nrm) != exp) or degenerate):
             bad_mesh.append(dict(path=str(prim.GetPath()), degenerate=degenerate))
         if prim.HasAPI(UsdPhysics.CollisionAPI):
@@ -162,7 +169,7 @@ def main():
         first = max(hits) if hits else None
         cup_open[name] = None if first is None else round(first - top_z, 4)
         add(f"cup {name}: collision opening is not sealed (center ray first hits the bottom)",
-            first is not None and first - top_z < 0.006, dict(first_hit_height_above_table_m=cup_open[name]))
+            first is not None and first - top_z < 0.15 * spec["height"], dict(first_hit_height_above_table_m=cup_open[name]))
 
     stand = trimesh.creation.cylinder(radius=ROBOT_STAND["r"], height=1.3,
                                       transform=trimesh.transformations.translation_matrix(

@@ -8,16 +8,18 @@ USD = HERE / "usd"
 
 CONFIDENCE = {
     "table": "high: outline from multi-view back-projection, height from cup-base layer (scale-dependent)",
-    "blue_cup_a": "position high (+-2 cm), height high (+-1 cm), diameters estimated",
-    "blue_cup_b": "position high (+-2 cm), height high (+-1 cm), diameters estimated",
-    "paper_cup": "position high (+-2 cm), height high (+-1 cm), diameters estimated",
-    "tissue_pack": "position/yaw medium (front edge measured in 3 views), depth estimated, soft pack modeled as box",
-    "plush_toy": "position high, height high, shape approximated by ellipsoids, yaw estimated",
+    "blue_cup_a": "position high (+-2 cm); shape, size and mass from the measured library twin",
+    "blue_cup_b": "position high (+-2 cm); shape, size and mass from the measured library twin",
+    "paper_cup": "position high (+-2 cm); shape, size and mass from the measured library twin",
+    "tissue_pack": "position/yaw medium (front edge measured in 3 views), depth estimated; rounded soft pack with a print "
+                   "and a pulled-out tissue drawn after the photos",
+    "plush_toy": "position high, height high; blended-ellipsoid body with fur displacement after the photos, yaw estimated",
 }
 COLLISION = {
     "cup": "12 convex wall segments + bottom disk (open top)",
     "tissue": "single box (tissue puff not collidable)",
-    "toy": "convex hull of body+head",
+    "toy": "convex hull of the plush body",
+    "library": "the library twin's own convex hulls (open top)",
 }
 
 
@@ -32,10 +34,13 @@ assets = {
                   collision="top box (rounded corners ignored), 2 columns, 2 feet", confidence=CONFIDENCE["table"]),
 }
 for n, s in params["objects"].items():
+    lib = "asset" in s
     assets[n] = dict(file=f"objects/{n}.usda", prim=f"/{n}", type="rigid body", pose_on_table=dict(xy=s["pos"], yaw_deg=s["yaw"]),
-                     mass_kg=s["mass"], friction_static_dynamic=s["friction"], collision=COLLISION[s["kind"]],
-                     mass_and_friction="estimated (not measured)", confidence=CONFIDENCE[n],
-                     dims_m={k: s[k] for k in ("height", "r_top", "r_bot", "wall", "size") if k in s})
+                     mass_kg=s["mass"], friction_static_dynamic=s.get("friction", "library physics material"),
+                     collision=COLLISION["library" if lib else s["kind"]],
+                     mass_and_friction="library twin: mass measured" if lib else "estimated (not measured)",
+                     confidence=CONFIDENCE[n], dims_m={k: s[k] for k in ("height", "size") if k in s},
+                     **({"library_asset": f"Object/Real2Sim/{s['asset']}"} if lib else {}))
 manifest = dict(
     package="real_scene1 office scene", frame=params["frame"], scale=dict(
         meters_per_sfm_unit=params["meters_per_sfm_unit"], correction=params["scale_correction"],

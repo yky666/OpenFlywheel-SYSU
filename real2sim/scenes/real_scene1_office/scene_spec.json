@@ -57,14 +57,14 @@
     "status": "estimated",
     "note": "sun direction from the video; brightness not compared with the head camera",
     "photo_match": {
-      "method": "Isaac RTX from each fitted photo camera (scripts/scenes/render_scenes.py --photos), median CIELAB of photo vs render over the whole frame, averaged over the photos; target |dL*| <= 5, |db*| <= 3; phone auto exposure and white balance make it indicative only. The table stands 0.84 m east of where it was photographed (ROOM_SHIFT), so it sits elsewhere in the renders",
-      "date": "2026-10-30",
+      "method": "Isaac RTX from each fitted photo camera (scripts/scenes/render_scenes.py --photos), median CIELAB of photo vs render over the whole frame, averaged over the photos; target |dL*| <= 5, |db*| <= 3; phone auto exposure and white balance make it indicative only. The photo cameras get a 1 cm near clip (USD's default 1 m hid everything close to them before 2026-11-06)",
+      "date": "2026-11-06",
       "photos": 5,
       "L_photo": 33.3,
-      "L_render": 37.5,
+      "L_render": 37.6,
       "b_photo": 4.0,
-      "b_render": 1.0,
-      "change": "sun 3000 -> 450 and warmer (1, 0.88, 0.74); window fills 400 / 250 -> 60 / 37.5, bluish -> warm white; dome kept at 150 (it is the sky in the windows), bluish -> (1, 0.95, 0.88); L* 52.9, b* 0.2 before. G1-D head camera median L* 47.5 -> 31.4 in g1d"
+      "b_render": 2.0,
+      "change": "sun 3000 -> 450 and warmer (1, 0.88, 0.74); window fills 400 / 250 -> 60 / 37.5, bluish -> warm white; dome kept at 150 (it is the sky in the windows), bluish -> (1, 0.95, 0.88); L* 52.9, b* 0.2 before. G1-D head camera median L* 47.5 -> 31.4 in g1d; 2026-11-06 room back where photographed and library cups: L* 37.6, b* 2.0 (photo 33.3 / 4.0)"
     }
   },
   "notes": "The robot stand is chosen for reach (root y = -0.73), not measured; in the source video the robot stood near room y = -0.95. The 2026-09-21 real run had the desk and sofa elsewhere, so its head frames cannot be used for the overlay. The 5 tabletop objects in usd/objects/ are not loaded by real_scene1.usd."

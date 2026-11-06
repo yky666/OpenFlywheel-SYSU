@@ -16,9 +16,9 @@
    "prim": "/Table",
    "type": "static collider",
    "dims_m": {
-    "length": 1.2,
-    "width": 0.62,
-    "top_z": 0.68,
+    "length": 1.186,
+    "width": 0.59,
+    "top_z": 0.715,
     "thickness": 0.025,
     "corner_r": 0.05,
     "column_x": 0.42,
@@ -38,20 +38,15 @@
     ],
     "yaw_deg": 0.0
    },
-   "mass_kg": 0.022,
-   "friction_static_dynamic": [
-    0.45,
-    0.4
-   ],
-   "collision": "12 convex wall segments + bottom disk (open top)",
-   "mass_and_friction": "estimated (not measured)",
-   "confidence": "position high (+-2 cm), height high (+-1 cm), diameters estimated",
+   "mass_kg": 0.024,
+   "friction_static_dynamic": "library physics material",
+   "collision": "the library twin's own convex hulls (open top)",
+   "mass_and_friction": "library twin: mass measured",
+   "confidence": "position high (+-2 cm); shape, size and mass from the measured library twin",
    "dims_m": {
-    "height": 0.166,
-    "r_top": 0.044,
-    "r_bot": 0.031,
-    "wall": 0.0015
-   }
+    "height": 0.1326
+   },
+   "library_asset": "Object/Real2Sim/Rigid/plastic_cup/00001"
   },
   "blue_cup_b": {
    "file": "objects/blue_cup_b.usda",
@@ -64,20 +59,15 @@
     ],
     "yaw_deg": 0.0
    },
-   "mass_kg": 0.022,
-   "friction_static_dynamic": [
-    0.45,
-    0.4
-   ],
-   "collision": "12 convex wall segments + bottom disk (open top)",
-   "mass_and_friction": "estimated (not measured)",
-   "confidence": "position high (+-2 cm), height high (+-1 cm), diameters estimated",
+   "mass_kg": 0.024,
+   "friction_static_dynamic": "library physics material",
+   "collision": "the library twin's own convex hulls (open top)",
+   "mass_and_friction": "library twin: mass measured",
+   "confidence": "position high (+-2 cm); shape, size and mass from the measured library twin",
    "dims_m": {
-    "height": 0.166,
-    "r_top": 0.044,
-    "r_bot": 0.031,
-    "wall": 0.0015
-   }
+    "height": 0.1326
+   },
+   "library_asset": "Object/Real2Sim/Rigid/plastic_cup/00001"
   },
   "paper_cup": {
    "file": "objects/paper_cup.usda",
@@ -90,20 +80,15 @@
     ],
     "yaw_deg": 0.0
    },
-   "mass_kg": 0.014,
-   "friction_static_dynamic": [
-    0.55,
-    0.5
-   ],
-   "collision": "12 convex wall segments + bottom disk (open top)",
-   "mass_and_friction": "estimated (not measured)",
-   "confidence": "position high (+-2 cm), height high (+-1 cm), diameters estimated",
+   "mass_kg": 0.022,
+   "friction_static_dynamic": "library physics material",
+   "collision": "the library twin's own convex hulls (open top)",
+   "mass_and_friction": "library twin: mass measured",
+   "confidence": "position high (+-2 cm); shape, size and mass from the measured library twin",
    "dims_m": {
-    "height": 0.166,
-    "r_top": 0.045,
-    "r_bot": 0.03,
-    "wall": 0.0012
-   }
+    "height": 0.136
+   },
+   "library_asset": "Object/Real2Sim/Clutter/paper_cup/00000"
   },
   "tissue_pack": {
    "file": "objects/tissue_pack.usda",
@@ -123,7 +108,7 @@
    ],
    "collision": "single box (tissue puff not collidable)",
    "mass_and_friction": "estimated (not measured)",
-   "confidence": "position/yaw medium (front edge measured in 3 views), depth estimated, soft pack modeled as box",
+   "confidence": "position/yaw medium (front edge measured in 3 views), depth estimated; rounded soft pack with a print and a pulled-out tissue drawn after the photos",
    "dims_m": {
     "size": [
      0.14,
@@ -148,9 +133,9 @@
     0.85,
     0.8
    ],
-   "collision": "convex hull of body+head",
+   "collision": "convex hull of the plush body",
    "mass_and_friction": "estimated (not measured)",
-   "confidence": "position high, height high, shape approximated by ellipsoids, yaw estimated",
+   "confidence": "position high, height high; blended-ellipsoid body with fur displacement after the photos, yaw estimated",
    "dims_m": {
     "size": [
      0.12,
@@ -178,7 +163,7 @@
    "pedestal": "white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 and v0340; top z 0.59 (v0340); depth est.",
    "sofa": "foot + arm back-projection in v0160, leather point extents",
    "plant": "foliage point centroid + rim triangulation",
-   "desk_east": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75. Moved +0.84 m against the E wall on request (2026-10-29); the basket and the corner and woman chairs moved with it",
+   "desk_east": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; its +X end is 0.85 m from the E window, where the colleague sits in v0300/v0340",
    "desk_west": "legs back-projected (-1.23..-1.34, -0.26..-0.44); near corner (-1.16,-0.32) at z=0.75. The coarse second desk at x -2.62..-2.02 was dropped on request (2026-10-29)",
    "chairs": "first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras; door, woman and west_b hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); west_a kept (its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"
   }
@@ -194,48 +179,64 @@
  },
  "files": {
   "usd/background.usda": {
-   "bytes": 6141636,
-   "sha256": "70e018ca799bbe7d53008830acd3f420f7e0cd3222345d5ce837dd82ee1edb39"
+   "bytes": 6123723,
+   "sha256": "ec628723d1477f01b92c1324c425c878f68b42a25d0092bd5c91a1e3e3dc3e35"
   },
   "usd/build_params.json": {
-   "bytes": 7091,
-   "sha256": "937efcbb0cb7d7ff4afb567140842c5e227fdd8cd62d19b01d3e788f37a82d35"
+   "bytes": 6868,
+   "sha256": "260beb48768b41563652b6f815a3525592ec59af7d21489aa932d71971bfa991"
   },
   "usd/lights.usda": {
-   "bytes": 1872,
-   "sha256": "bc1e63e44f922f948f8f3d91ad2dd7437cd2e62a2a3af9eba1deed0cfb250c27"
+   "bytes": 1871,
+   "sha256": "b3d91ddb3763d2b684aba902f49c6b48bcf0feeba41e143ef0775a6fa3b1a896"
   },
   "usd/objects/blue_cup_a.usda": {
-   "bytes": 56771,
-   "sha256": "c1114c00b82a43ded4fe569afee1f278a2ee1c3d4efa3989731f372d2488be6b"
+   "bytes": 286,
+   "sha256": "838b6cbf21d836fdc7f55b67f0e33e1f9a325ce6be366da61559632d6fe2c3c2"
   },
   "usd/objects/blue_cup_b.usda": {
-   "bytes": 56771,
-   "sha256": "8c7cc440bd4ae741b6c486fe2b91593fb31368553cd4f1106c208ee9a166ef54"
+   "bytes": 286,
+   "sha256": "1a7efe11338061421623fe682985f61b33f8f20a66296fa668302c59f8b1cafd"
+  },
+  "usd/objects/lib/Clutter/paper_cup/00000/metadata.json": {
+   "bytes": 3883,
+   "sha256": "fc5799803a70386415c86c2e19538134b8afac0a18a48769f0a51ea9ccec53bb"
+  },
+  "usd/objects/lib/Clutter/paper_cup/00000/object.usdz": {
+   "bytes": 410070,
+   "sha256": "ace3cfcd24ffb07d171039372cb7e321dce3ed54d41806109671088fc9605dc8"
+  },
+  "usd/objects/lib/Rigid/plastic_cup/00001/metadata.json": {
+   "bytes": 3938,
+   "sha256": "78637ffd86111802b910397a9e563e24e63d7b4b24db99cdd471d9aeda4b712a"
+  },
+  "usd/objects/lib/Rigid/plastic_cup/00001/object.usdz": {
+   "bytes": 678084,
+   "sha256": "74fdcd8f4bfeba1919c9a7ae5cece11dbf5b5f1f62bb825c3f58904400ce4ca4"
   },
   "usd/objects/paper_cup.usda": {
-   "bytes": 120797,
-   "sha256": "c3b0b3eab47789b0d8761d5669cbad0657926b0ae8d25d433e06a05d514accd9"
+   "bytes": 284,
+   "sha256": "acc883954eec2517aa91f4ad397ecb57cc2567a8fd084d26ed70fe541c6efcdd"
   },
   "usd/objects/plush_toy.usda": {
-   "bytes": 492956,
-   "sha256": "639a58add63aa7a6fedfb317fa4470d305b768df545a919ebeff8ca61a3e721d"
+   "bytes": 4379917,
+   "sha256": "1903ebfc8730394a18abf6e5182ef18f843ade9615886c6c02708ba3a2e51be9"
   },
   "usd/objects/tissue_pack.usda": {
-   "bytes": 58912,
-   "sha256": "be2ae6d7a67fcbfaac0b1600293d4e7b139dfc0465dc6f96c0e9e8e21c3a963b"
+   "bytes": 167541,
+   "sha256": "a04f2c9eefc79b5090b1c97b4f0adc1480fa9457770c739be04c50f5b517b0c8"
   },
   "usd/parts.json": {
-   "bytes": 1994,
-   "sha256": "4fa7b265bf204a4e9e50bdd64ccd69cbb02d42682fdaab81e791c85e60839c34"
+   "bytes": 1993,
+   "sha256": "823506ab8004d5a8b5211849baa416af3b25fd405c807f8213408e9ee591a3c4"
   },
   "usd/scene.usda": {
-   "bytes": 2036,
-   "sha256": "a73f85e8127934c6b1200e72c7c9e57cc49b6a3b7c8069aec15a75630332db21"
+   "bytes": 2079,
+   "sha256": "f2be4a02e80847a572e0efeb98534cf0333009c364928e67df05486cd3a55998"
   },
   "usd/table.usda": {
-   "bytes": 39405,
-   "sha256": "a50e135126f16d1a190927c89ea4e44f2b2616d524ee8459a577672a4e6eb303"
+   "bytes": 39419,
+   "sha256": "ba40e066d4eb89eb3b17c2de13436f8a7bbc424bd9399b7e7be9807806107ae8"
   },
   "usd/textures/cabinet_wood.png": {
    "bytes": 351196,
@@ -248,6 +249,14 @@
   "usd/textures/leather.png": {
    "bytes": 193296,
    "sha256": "343665fe1c3f034135b56004e097ac2b6dad34a1378fd5618bea2fb8635bd82b"
+  },
+  "usd/textures/plush_fur.png": {
+   "bytes": 596880,
+   "sha256": "5a071e15bd06e24248acee9c90fbab83a4d8dac47c30fc4e0fd09330912c47ca"
+  },
+  "usd/textures/tissue_print.png": {
+   "bytes": 96675,
+   "sha256": "6eea7f95dff62e5be35cc399afcf47fb0bd7bc6d3f7783a160ee2a1e5e28f987"
   }
  }
 }

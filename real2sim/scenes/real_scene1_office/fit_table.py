@@ -10,7 +10,7 @@ bright-to-dark step there is the top edge, not the outline). The phone photos p0
 table's length, width and top height, and its pose in the room frame (x, y, yaw), by least squares on the
 point-to-edge distances, re-detecting the edges four times; the video frames are left out and give the out-of-sample
 overlay: per frame the largest median offset of its kept sides. Writes fit_table.json. build_scene.py takes the sizes
-(TABLE); the pose stays here: the room is placed at ROOM_SHIFT by design, not as photographed. Not the robot-camera
+(TABLE); the pose stays here: it is the scene origin within 1 cm, so the room is built as photographed. Not the robot-camera
 overlay of scripts/scenes/overlay.py.
 
 Usage (numpy, scipy, opencv): python fit_table.py
