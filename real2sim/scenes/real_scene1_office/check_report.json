@@ -85,10 +85,11 @@
    "name": "dependencies resolve",
    "ok": true,
    "detail": {
-    "layers": 11,
+    "layers": 12,
     "assets": [
      "cabinet_wood.png",
      "carpet_tile.png",
+     "desk_wood.png",
      "leather.png",
      "plush_fur.png",
      "tissue_print.png"
@@ -107,9 +108,15 @@
    "name": "mesh validity (finite points, triangle indices, normals count, no degenerate faces)",
    "ok": true,
    "detail": {
-    "meshes": 345,
-    "triangles": 159160,
-    "bad": []
+    "meshes": 389,
+    "triangles": 203210,
+    "bad": [],
+    "library_render_degenerate": [
+     {
+      "path": "/World/Background/DeskEast/basket/visual/model",
+      "degenerate": 2
+     }
+    ]
    }
   },
   {

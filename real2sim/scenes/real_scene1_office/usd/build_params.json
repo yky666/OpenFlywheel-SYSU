@@ -89,12 +89,12 @@
  },
  "layout_unscaled": {
   "room": {
-   "x0": -2.65,
+   "x0": -3.05,
    "x1": 3.0,
    "y0": -2.12,
    "y1": 1.98,
    "height": 2.8,
-   "src": "W glass partition from point cloud x~-2.4..-2.7 and door-frame back-projection; E wall from E-window sill start (2.92,1.29) seen in 3 views; N wall from sofa back; S wall from TV corner triangulation (y=-2.11)"
+   "src": "W glass partition: point cloud x~-2.4..-2.7 and the door frame in v0160 gave -2.65, but the user (2026-11-06) says the room is larger and the door far from the sofa; v0100 puts the door frame at -3.0..-3.3, p0 beyond -3.6 (all far from their cameras), so -3.05; E wall from E-window sill start (2.92,1.29) seen in 3 views; N wall from sofa back; S wall from TV corner triangulation (y=-2.11)"
   },
   "north_window": {
    "x1": 1.28,
@@ -189,8 +189,8 @@
    "x1": 2.53,
    "y0": -1.87,
    "y1": -1.49,
-   "height": 0.735,
-   "src": "white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 and v0340; depth est. It stands under the desk return, three drawers up to its top (user photo 2026-11-06)"
+   "height": 0.575,
+   "src": "white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 and v0340; depth est. It is the -Y end of the low credenza along the window, three drawers up to its top (user photo 2026-11-06)"
   },
   "sofa": {
    "x0": -1.66,
@@ -211,20 +211,33 @@
    "src": "foliage point centroid + rim triangulation"
   },
   "desk_east": {
-   "x0": 0.59,
+   "x0": 0.575,
    "x1": 2.99,
    "y0": -0.55,
    "y1": 0.33,
    "top": 0.76,
-   "src": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; it runs from the task table to the E window dado (v0300/v0340, the orchid stands at the window end; confirmed by the user 2026-11-06), 1 cm off the wall"
+   "src": "front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; it runs from the task table to the E window dado (v0300/v0340, the orchid stands at the window end; confirmed by the user 2026-11-06), 1 cm off the wall; near edge 1.5 cm toward the task table, where p0 (taken from above it) puts it"
   },
   "desk_return": {
    "x0": 2.03,
    "x1": 2.99,
    "y0": -1.87,
    "y1": -0.55,
-   "top": 0.76,
-   "src": "L return along the E window from the desk's -Y edge over the drawer pedestal, front flush with the pedestal face (user photo 2026-11-06)"
+   "top": 0.6,
+   "split_y": -1.49,
+   "src": "L return along the E window from the desk's -Y edge: a low credenza, lower than the desk (the user, 2026-11-06; top z 0.59 measured in v0340), a wood cabinet with an open niche next to the desk and the white drawer pedestal at the -Y end, front flush with the pedestal face (user photo 2026-11-06)"
+  },
+  "basket": {
+   "asset": "Rigid/basket/00000",
+   "pos": [
+    0.71,
+    0.12
+   ],
+   "yaw": 92.0,
+   "src": "the desk basket is this library twin (the user, 2026-11-06); long side across the desk, its near rim on the desk edge in p0 (camera above it) and v0340",
+   "mass": 0.266,
+   "height": 0.0974,
+   "base_z": 0.048700001090765
   },
   "desk_props": {
    "orchid": [
@@ -264,7 +277,7 @@
     "task"
    ],
    "door": [
-    -2.15,
+    -2.55,
     1.51,
     -150,
     "task"
@@ -281,7 +294,7 @@
     0,
     "task"
    ],
-   "src": "first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras, then 4 cm toward -Y off the NE corner block; door, woman and west_b hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); the door chair moved 13 cm toward -Y so its back clears the N wall (2026-11-06); west_a kept (its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"
+   "src": "first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras, then 4 cm toward -Y off the NE corner block; door, woman and west_b hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); the door chair moved 13 cm toward -Y so its back clears the N wall and 0.40 m west with the W wall (2026-11-06); west_a kept (its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"
   }
  },
  "sun_direction_to_sun": [

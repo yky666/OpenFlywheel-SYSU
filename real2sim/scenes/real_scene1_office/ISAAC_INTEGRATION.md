@@ -26,7 +26,7 @@ cp sim_scene/isaac/real_scene1_scene_cfg.py unitree_sim_isaaclab/tasks/common_sc
 
 | 文件 / 根 prim | 内容 | 物理 |
 | --- | --- | --- |
-| `background.usda` `/Background` | Floor（地毯纹理）、WallN/E/S/W、NECornerBlock、Sofa、Plant、DeskEast/DeskWest、Chair_*、Cabinets、SideTable（小边几和凤梨）、Pedestal、DeskProps（窗端桌上摆件，无碰撞体）、TV | `/Background/Colliders/*`：guide purpose 的静态碰撞体，用盒体或凸包近似 |
+| `background.usda` `/Background` | Floor（地毯纹理）、WallN/E/S/W、NECornerBlock、Sofa、Plant、DeskEast/DeskWest（木纹贴图；DeskEast/basket 引用 `objects/lib/Rigid/basket/00000`，静态）、DeskEast/return_top + credenza（窗边矮侧柜，台面 0.60）、Chair_*、Cabinets、SideTable（小边几和凤梨）、Pedestal、DeskProps（窗端桌上摆件，无碰撞体）、TV | `/Background/Colliders/*`：guide purpose 的静态碰撞体，用盒体或凸包近似 |
 | `table.usda` `/Table` | Top（圆角桌面）、Frame（升降腿） | `/Table/Colliders/*`：静态碰撞体 |
 | `objects/<name>.usda` `/<name>` | 纸巾包、玩偶：Visual/*；杯子：引用 `lib/<资产>/object.usdz`，可见网格在 visual/* | 根 prim 带 RigidBodyAPI 和 MassAPI；碰撞体在 Collision/*（杯子在 collision/*）；摩擦系数用 physics purpose 绑定的材质给出 |
 | `lights.usda` `/Lights` | Sun、WindowFillNorth、WindowFillEast、CeilingPanel_0/1、AmbientDome | — |

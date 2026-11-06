@@ -3,6 +3,7 @@
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
 更新时间：2026-11-06
+2026-11-06 晚分支 `chongzheng/scenes-office-desk-wood`（同一 worktree `../RoboDojo-office-photo`）：办公室第三版：L 形办公桌分两层（靠窗侧柜台面 0.60、下面是柜子），桌面木纹贴图，桌上篮子换成资产库 `Rigid/basket/00000`，p0 叠图近端桌沿对齐，西墙（门）西移 0.40 m。见「最近任务」第一节。
 2026-11-06 傍晚分支 `chongzheng/scenes-office-desk-window`（同一 worktree `../RoboDojo-office-photo`）：办公室第二版：用户指出任务桌旁的办公桌仍没靠窗、门边椅子穿模，并补拍两张照片：办公桌顶到东窗，加 L 形侧桌、小边几和窗端摆件，椅子挪开；资产库新提交 `20261106-163913-797820` 取代 `…-a3fcfc`。见「最近任务」第一节。
 2026-11-06 分支 `chongzheng/scenes-office-photo-layout`（worktree `../RoboDojo-office-photo`）：办公室 `real_scene1_office` 按照片重新对齐：撤销 10-29 的 `ROOM_SHIFT`，办公桌回到窗边；蓝杯、黑纸杯换成资产库高精度孪生，纸巾包、毛绒玩具细化；新房间已提交资产库 `20261106-152222-a3fcfc` 待审核，批准后 `ssh 5090-2 r2s sync-assets`。见「最近任务」第一节。
 本会话分支：`chongzheng/bench-pour-beans-plus`（worktree `../RoboDojo-bench-beans-plus`，[PR #183](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/183)）：倒豆子 Plus 的分级泛化测试基准（README §三：G0–G3 + 单维诊断，325 个布局，seed 1320–1328）已过滤、冻结，平台建了 9 个测试基准；布局在资产库待审核（「最近任务」第一节）。
@@ -105,6 +106,15 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 办公室 `real_scene1_office` 第三版：两层 L 形办公桌、木纹、库里的篮子、西墙西移（2026-11-06 晚，`chongzheng/scenes-office-desk-wood`）
+
+- **用户反馈**：办公桌要贴图更逼真；桌上的篮子在资产库（`Rigid/basket/00000`）；p0 叠图近端桌沿和篮子明显有误差；门其实离沙发很远（用户选「西墙往西移，房间更大」）；L 形两边不同高，靠窗那段更低、下面有柜子。
+- **改动**（只改 `build_scene.py` 的背景和 `check_scene.py`）：`desk_east.x0` 0.59 → 0.575（p0 叠图）；`desk_return` 改成矮侧柜（台面 0.60，靠办公桌一端到 y −1.49 是放活动柜的空位，其余是木柜和踢脚，碰撞体 0–0.60），活动柜高 0.575、抽屉重新分；`desk_wood` 材质换掉 `desk_orange`，程序生成的木纹贴图 `usd/textures/desk_wood.png`（均值仍是原来的照片色，`wood_uv` 让纹理顺着长边）；篮子 `add_library_prop` 引用 `usd/objects/lib/Rigid/basket/00000`（拷入库副本，刚体关掉当背景），窗端小绿植放到侧柜上；`room.x0` −2.65 → −3.05，门边椅 x −2.15 → −2.55，电视、`DeskWest` 不动。`check_scene.py`：资产库物体的渲染网格（`objects/lib/` 下、没有 `CollisionAPI`）有退化三角形只记进 `library_render_degenerate`，不再算失败（篮子网格有 2 个）。
+- **西墙依据**：四个候选 x0 投到 p0、v0100、v0160、v0040：v0160 门框对 −2.65，v0100 对 −3.0…−3.3，p0 在 −3.6 以外，都是离相机最远的部位、SfM 相机误差大，取 −3.05；p0 里白色门框改后对上。
+- **验证**：本机 `check_scene.py` 31/31，椅子 FCL 无相交；`scene_parts.py`、`export_glb.py`、`make_demo.py`、`make_manifest.py`；p0 / v0100 叠图核对；`5090-2:/data/robodojo-runs/office-photo-20261106/`（GPU 7，GPU 6 被别人占用）RTX 照片对色 L\* 38.0 / 照片 33.3、b\* 2.0 / 4.0（|ΔL\*| 4.7、|Δb\*| 2.0），封面重渲；`g1d_general_pickup` seed 0 `success_rate` 1.0、`eval_time` 1。
+- **平台和资产库**：`r2s publish` 了 `preview/`、`usd/`、`scene_spec.json`、`check_report.json`、`manifest.json`、`PLAN.md`、`ISAAC_INTEGRATION.md`、`build_scene.py`。**资产库新版没提交上**：11-06 16:54 网关主机加了 `aliyun-vpn-fw`（iptables `ALIYUN_VPN_WEB`），10081 只放行 WireGuard（`wg0`、`10.66.81.0/24`、`wg-peers`），`5090-2` 和本机都被 reset。运行目录 `5090-2:/data/robodojo-runs/office-photo-20261106/Assets/Room/real_scene1` 已是这一版，能连网关后在那里重跑 `asset_client.py submit Assets/Room/real_scene1 --root . --key-file /root/.r2s_beansplus.key`，说明写「取代 `20261106-163913-797820`」，再审核、`r2s sync-assets`；在那之前不要批 `…-163913-797820`（它缺篮子、木纹和西墙西移）。
+- **宣传片**：`scene/scene_data.js`、`office_ov_p0`、`office_render_p0` 换新，对色数字 4.7 / 2.0，`export/scene.mp4` 重导（66 s）。
 
 ### 办公室 `real_scene1_office` 第二版：办公桌顶到东窗、L 形侧桌、小边几，椅子不再穿模（2026-11-06 傍晚，`chongzheng/scenes-office-desk-window`）
 

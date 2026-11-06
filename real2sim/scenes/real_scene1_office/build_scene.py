@@ -46,8 +46,10 @@ LIBRARY = "Object/Real2Sim"
 
 # Room and coarse furniture (meters, scene frame).
 LAYOUT = dict(
-    room=dict(x0=-2.65, x1=3.00, y0=-2.12, y1=1.98, height=2.80,
-              src="W glass partition from point cloud x~-2.4..-2.7 and door-frame back-projection; "
+    room=dict(x0=-3.05, x1=3.00, y0=-2.12, y1=1.98, height=2.80,
+              src="W glass partition: point cloud x~-2.4..-2.7 and the door frame in v0160 gave -2.65, but the user "
+                  "(2026-11-06) says the room is larger and the door far from the sofa; v0100 puts the door frame "
+                  "at -3.0..-3.3, p0 beyond -3.6 (all far from their cameras), so -3.05; "
                   "E wall from E-window sill start (2.92,1.29) seen in 3 views; N wall from sofa back; "
                   "S wall from TV corner triangulation (y=-2.11)"),
     north_window=dict(x1=1.28, sill_z=1.09, band_top=1.49, mullion_pitch=1.30, seams=(-1.36, -0.38, 0.61),
@@ -78,32 +80,39 @@ LAYOUT = dict(
                         "0.42-0.44 in p2; width from the user's photo of 2026-11-06 (top spans the 0.42 m panel left "
                         "of the whiteboard plus a third of that again), depth est. (looks square); orange top on a "
                         "thin aluminium frame, a bromeliad in a beige pot on it"),
-    pedestal=dict(x0=2.03, x1=2.53, y0=-1.87, y1=-1.49, height=0.735,
+    pedestal=dict(x0=2.03, x1=2.53, y0=-1.87, y1=-1.49, height=0.575,
                   src="white drawer pedestal, drawer face toward -X: face x=2.03, y -1.87..-1.49 back-projected in p1 "
-                      "and v0340; depth est. It stands under the desk return, three drawers up to its top (user photo "
-                      "2026-11-06)"),
+                      "and v0340; depth est. It is the -Y end of the low credenza along the window, three drawers up to "
+                      "its top (user photo 2026-11-06)"),
     sofa=dict(x0=-1.66, x1=0.62, y0=1.10, y1=1.95, seat_z=0.44, back_z=0.81, arm_z=0.62,
               src="foot + arm back-projection in v0160, leather point extents"),
     plant=dict(x=0.93, y=1.45, pot_r=0.19, pot_h=0.75, top=1.45, src="foliage point centroid + rim triangulation"),
-    desk_east=dict(x0=0.59, x1=2.99, y0=-0.55, y1=0.33, top=0.76,
+    desk_east=dict(x0=0.575, x1=2.99, y0=-0.55, y1=0.33, top=0.76,
                    src="front corners triangulated (0.60,0.33,0.77)/(0.59,-0.52); back edge v0300/v0340 at z=0.75; "
                        "it runs from the task table to the E window dado (v0300/v0340, the orchid stands at the "
-                       "window end; confirmed by the user 2026-11-06), 1 cm off the wall"),
-    desk_return=dict(x0=2.03, x1=2.99, y0=-1.87, y1=-0.55, top=0.76,
-                     src="L return along the E window from the desk's -Y edge over the drawer pedestal, front flush "
-                         "with the pedestal face (user photo 2026-11-06)"),
+                       "window end; confirmed by the user 2026-11-06), 1 cm off the wall; near edge 1.5 cm toward "
+                       "the task table, where p0 (taken from above it) puts it"),
+    desk_return=dict(x0=2.03, x1=2.99, y0=-1.87, y1=-0.55, top=0.60, split_y=-1.49,
+                     src="L return along the E window from the desk's -Y edge: a low credenza, lower than the desk "
+                         "(the user, 2026-11-06; top z 0.59 measured in v0340), a wood cabinet with an open niche "
+                         "next to the desk and the white drawer pedestal at the -Y end, front flush with the "
+                         "pedestal face (user photo 2026-11-06)"),
+    basket=dict(asset="Rigid/basket/00000", pos=(0.71, 0.12), yaw=92.0,
+                src="the desk basket is this library twin (the user, 2026-11-06); long side across the desk, its "
+                    "near rim on the desk edge in p0 (camera above it) and v0340"),
     desk_props=dict(orchid=(2.80, 0.18), tissue=(2.72, -0.30), plant=(2.80, -0.80), book=-1.20,
                     src="user photo 2026-11-06: orchid in a moss-topped white pot at the window end of the desk, "
                         "a lavender tissue box beside it, a small rubber plant on the return, a book on the E sill"),
     desk_west=dict(x0=-1.95, x1=-1.22, y0=-2.10, y1=-0.30, top=0.75, src="legs back-projected (-1.23..-1.34, -0.26..-0.44); near corner (-1.16,-0.32) at z=0.75. "
                    "The coarse second desk at x -2.62..-2.02 was dropped on request (2026-10-29)"),
-    chairs=dict(west_a=(-1.45, -0.84, 90, "task"), west_b=(-1.50, 0.01, -135, "task"), door=(-2.15, 1.51, -150, "task"),
+    chairs=dict(west_a=(-1.45, -0.84, 90, "task"), west_b=(-1.50, 0.01, -135, "task"), door=(-2.55, 1.51, -150, "task"),
                 corner=(1.25, 0.80, 124, "exec"), woman=(1.23, -0.94, 0, "task"),
                 src="first build: star-base centers back-projected to the floor (v0040/v0160/v0480). Rework: corner hub "
                     "triangulated in v0300+p1 (residual 4 mm), facing the v0260/v0300 cameras, then 4 cm toward -Y off the NE "
                     "corner block; door, woman and west_b "
                     "hubs back-projected at z=0.1 in two or three views each (v0160/v0100, v0300/p1, v0100/v0480/v0040); "
-                    "the door chair moved 13 cm toward -Y so its back clears the N wall (2026-11-06); west_a kept "
+                    "the door chair moved 13 cm toward -Y so its back clears the N wall and 0.40 m west with the W wall "
+                    "(2026-11-06); west_a kept "
                     "(its back top triangulates to (-1.07,-0.81) in v0480+p0, as the first build). "
                     "task: mesh-back chair with T arms and a black base (v0040, v0100, v0160, v0480); exec: the padded "
                     "high-back chair with chrome arms and base by the plant (v0260, v0300, p4)"),
@@ -121,7 +130,8 @@ def lin(srgb):
 
 
 # Walls, cabinets and chairs: sRGB medians of the photos (named in the comment), used as albedo.
-CABINET_WOOD_SRGB = (126, 84, 44)  # lower doors, p3 (sunlit) and v0400 (shade)
+CABINET_WOOD_SRGB = (126, 84, 44)
+DESK_WOOD_SRGB = (206, 137, 63)  # the former flat desk colour, kept for the photo colour match; grain from user photo  # lower doors, p3 (sunlit) and v0400 (shade)
 # sofa seat medians v0160 (151, 91, 71), v0260 (145, 86, 66); hue moved ~4 deg toward yellow because the warm sun
 # and RTX tone mapping rendered the plain median visibly redder than the photos
 LEATHER_SRGB = (152, 96, 62)
@@ -159,7 +169,7 @@ MATERIALS = {
     "chair_mesh": (lin((40, 41, 45)), 0.8, 0.0, 0.6),  # task-chair back mesh, lets the room through (v0100)
     "chair_nylon": ((0.02, 0.02, 0.022), 0.4, 0.0, 1.0),
     "chrome": ((0.55, 0.55, 0.57), 0.2, 1.0, 1.0),
-    "desk_orange": ((0.62, 0.25, 0.05), 0.45, 0.0, 1.0),
+    "desk_wood": (lin(DESK_WOOD_SRGB), 0.45, 0.0, 1.0),  # diffuse from textures/desk_wood.png
     "cabinet_wood": (lin(CABINET_WOOD_SRGB), 0.5, 0.0, 1.0),  # diffuse from textures/cabinet_wood.png
     "plinth": (lin((73, 49, 30)), 0.6, 0.0, 1.0),  # p3
     "handle_steel": ((0.55, 0.55, 0.56), 0.3, 1.0, 1.0),
@@ -168,7 +178,6 @@ MATERIALS = {
     "frosted": ((0.78, 0.80, 0.80), 0.6, 0.0, 0.8),  # whole W wall and door: milky film glass (v0160, p0, v0100)
     "tv_black": ((0.01, 0.01, 0.012), 0.15, 0.0, 1.0),
     "wood_strip": (lin((84, 56, 38)), 0.45, 0.0, 1.0),  # rail under the TV, p3
-    "basket": ((0.80, 0.78, 0.70), 0.7, 0.0, 1.0),
     "aluminium": ((0.62, 0.62, 0.63), 0.35, 1.0, 1.0),  # side-table frame, user photo 2026-11-06
     "pot_beige": (lin((196, 188, 172)), 0.5, 0.0, 1.0),
     "leaf_bright": (lin((78, 118, 44)), 0.35, 0.0, 1.0),  # bromeliad
@@ -178,7 +187,7 @@ MATERIALS = {
     "book_cover": (lin((150, 120, 80)), 0.6, 0.0, 1.0),
 }
 
-TEXTURED = {"carpet": "carpet_tile.png", "cabinet_wood": "cabinet_wood.png", "leather": "leather.png",
+TEXTURED = {"carpet": "carpet_tile.png", "cabinet_wood": "cabinet_wood.png", "desk_wood": "desk_wood.png", "leather": "leather.png",
             "tissue": "tissue_print.png", "plush": "plush_fur.png"}
 WOOD_TILE_M = 0.6  # cabinet_wood.png covers 0.6 x 0.6 m, grain along v
 
@@ -366,7 +375,7 @@ class Layer:
 
 
 # ----------------------------------------------------------------------------- textures
-def wood_texture(mean_srgb, size=512, seed=7):
+def wood_texture(mean_srgb, size=512, seed=7, grain_amp=0.035):
     """Tileable straight-grain veneer, sRGB mean = mean_srgb; grain along image rows' normal (v)."""
     rng = np.random.default_rng(seed)
     u = np.arange(size) / size
@@ -377,7 +386,7 @@ def wood_texture(mean_srgb, size=512, seed=7):
     g = (g - g.mean()) / g.std()
     fine = cv2.GaussianBlur(np.pad(rng.normal(size=(size, size)), 32, mode="wrap"), (0, 0), sigmaX=0.7, sigmaY=8)
     fine = fine[32:-32, 32:-32]
-    shade = 1 + 0.035 * g + 0.25 * fine
+    shade = 1 + grain_amp * g + 0.25 * fine
     rgb = np.asarray(mean_srgb, float)[None, None, :] * shade[..., None]
     rgb *= np.asarray(mean_srgb, float) / rgb.reshape(-1, 3).mean(0)
     return np.clip(rgb[..., ::-1], 0, 255).astype(np.uint8)
@@ -456,6 +465,7 @@ def build_textures():
     """Copy the packaged texture sources; regenerate them from the observation analysis only if missing."""
     TEX.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(TEX / "cabinet_wood.png"), wood_texture(CABINET_WOOD_SRGB))
+    cv2.imwrite(str(TEX / "desk_wood.png"), wood_texture(DESK_WOOD_SRGB, seed=3, grain_amp=0.06))
     cv2.imwrite(str(TEX / "leather.png"), leather_texture(LEATHER_SRGB))
     cv2.imwrite(str(TEX / "tissue_print.png"), tissue_print_texture())
     cv2.imwrite(str(TEX / "plush_fur.png"), fur_texture(PLUSH_SRGB))
@@ -610,7 +620,7 @@ def add_cabinets(L, Y0):
     x0, x1, py0, py1, h = pd["x0"], pd["x1"], pd["y0"], pd["y1"], pd["height"]
     L.mesh("Pedestal/body", box_xyz(x0 + 0.02, x1, py0, py1, 0.03, h - 0.02), "pedestal_white")
     fronts, knobs = [], []
-    for z0, z1 in ((0.03, 0.33), (0.33, 0.58), (0.58, h - 0.02)):
+    for z0, z1 in ((0.03, 0.25), (0.25, 0.42), (0.42, h - 0.02)):
         fronts.append(box_xyz(x0, x0 + 0.02, py0 + gap, py1 - gap, z0 + gap, z1 - gap))
         knobs.append(box_xyz(x0 - 0.02, x0, (py0 + py1) / 2 - 0.01, (py0 + py1) / 2 + 0.01, z1 - 0.06, z1 - 0.04))
     L.mesh("Pedestal/drawers", trimesh.util.concatenate(fronts), "pedestal_white")
@@ -625,7 +635,7 @@ def add_side_table(L, Y0):
     (strap-leaf rosette with an orange centre) in a small beige pot."""
     st = LAYOUT["side_table"]
     x0, x1, y0, y1, h = st["x0"], st["x1"], Y0 + 0.01, Y0 + 0.01 + st["depth"], st["height"]
-    L.mesh("SideTable/top", rbox(x0, x1, y0, y1, h - 0.035, h, 0.004), "desk_orange")
+    L.mesh("SideTable/top", rbox(x0, x1, y0, y1, h - 0.035, h, 0.004), "desk_wood", uv=wood_uv(True))
     a, leg = 0.02, 0.025
     frame = [box_xyz(x, x + leg, y, y + leg, 0.0, h - 0.035) for x in (x0 + a, x1 - a - leg) for y in (y0 + a, y1 - a - leg)]
     frame += [box_xyz(x0 + a, x1 - a, y, y + 0.012, h - 0.065, h - 0.035) for y in (y0 + a, y1 - a - 0.012)]
@@ -650,7 +660,7 @@ def add_side_table(L, Y0):
          for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]), "bract_orange")
 
 
-def add_desk_props(L, top):
+def add_desk_props(L, top, low_top):
     """Window-end desk props from the user's photo; visual only (out of the robot's reach, no colliders)."""
     dp, ew = LAYOUT["desk_props"], LAYOUT["east_window"]
     ox, oy = dp["orchid"]
@@ -671,6 +681,7 @@ def add_desk_props(L, top):
     L.mesh("DeskProps/tissue_box", rbox(tx - 0.11, tx + 0.11, ty - 0.06, ty + 0.06, top, top + 0.08, 0.02), "tissue_slot")
     px, py = dp["plant"]
     pot = revolve(np.array([[0, 0], [0.05, 0], [0.06, 0.10], [0, 0.09]]), 32)
+    top = low_top
     pot.apply_translation([px, py, top])
     L.mesh("DeskProps/plant_pot", pot, "pot_white", smooth=True)
     leaves = []
@@ -685,8 +696,41 @@ def add_desk_props(L, top):
     L.mesh("DeskProps/book", box_xyz(X1 - 0.11, X1 - 0.01, dp["book"], dp["book"] + 0.24, z, z + 0.03), "book_cover")
 
 
+def wood_uv(along_x):
+    """planar_uv for the desk veneer, grain along the desk's long side (desk_wood.png's grain runs along v)."""
+    uv = planar_uv(WOOD_TILE_M)
+    return (lambda fv: uv(fv)[:, ::-1]) if along_x else uv
+
+
+def add_credenza(L, dr):
+    """Low credenza along the E window: veneer top, a wood carcass with an open niche from the desk to split_y, the
+    drawer pedestal (add_cabinets) beyond it."""
+    x0, x1, y0, y1, h, ys = dr["x0"], dr["x1"], dr["y0"], dr["y1"], dr["top"], dr["split_y"]
+    L.mesh("DeskEast/return_top", box_xyz(x0, x1, y0, y1, h - 0.025, h), "desk_wood", uv=wood_uv(False))
+    t, hb = 0.018, h - 0.025
+    parts = [box_xyz(x0, x1, ys, y1, 0.03, 0.03 + t), box_xyz(x1 - t, x1, ys, y1, 0.03, hb),
+             box_xyz(x0, x1, y1 - t, y1, 0.0, hb), box_xyz(x0, x1, ys, ys + t, 0.0, hb),
+             box_xyz(x0 + 0.02, x1 - t, ys + t, y1 - t, 0.30, 0.30 + t)]
+    L.mesh("DeskEast/credenza", trimesh.util.concatenate(parts), "cabinet_wood", uv=planar_uv(WOOD_TILE_M))
+    L.mesh("DeskEast/credenza_plinth", box_xyz(x0 + 0.03, x1, ys, y1, 0.0, 0.03), "plinth")
+    L.collider("Colliders/DeskEast_credenza", box_xyz(x0, x1, y0, y1, 0.0, h))
+
+
+def add_library_prop(L, path, spec, top):
+    """A library twin as static decoration: referenced from usd/objects/lib, rigid body switched off, so its own
+    convex hulls collide like the rest of the background."""
+    prim = L.stage.DefinePrim(f"{L.rootpath}/{path}")
+    prim.GetReferences().AddReference(f"./objects/lib/{spec['asset']}/object.usdz")
+    xf = UsdGeom.Xformable(prim)
+    xf.ClearXformOpOrder()
+    x, y = spec["pos"]
+    xf.AddTranslateOp().Set(Gf.Vec3d(x * SCALE, y * SCALE, top * SCALE + spec["base_z"]))
+    xf.AddRotateZOp().Set(spec["yaw"])
+    UsdPhysics.RigidBodyAPI(prim).CreateRigidBodyEnabledAttr(False)
+
+
 def add_desk(L, name, x0, x1, y0, y1, top=0.75):
-    L.mesh(f"{name}/top", box_xyz(x0, x1, y0, y1, top - 0.025, top), "desk_orange")
+    L.mesh(f"{name}/top", box_xyz(x0, x1, y0, y1, top - 0.025, top), "desk_wood", uv=wood_uv(x1 - x0 > y1 - y0))
     for k, (lx, ly) in enumerate([(x0 + 0.05, y0 + 0.05), (x1 - 0.05, y0 + 0.05), (x0 + 0.05, y1 - 0.05),
                                   (x1 - 0.05, y1 - 0.05)]):
         L.mesh(f"{name}/leg_{k}", box(lx, ly, 0.0, 0.05, 0.05, top - 0.025), "frame_white")
@@ -863,16 +907,10 @@ def add_furniture(L):
     add_plant(L)
     de, dw = LAYOUT["desk_east"], LAYOUT["desk_west"]
     add_desk(L, "DeskEast", de["x0"], de["x1"], de["y0"], de["y1"], de["top"])
-    L.mesh("DeskEast/basket", box(de["x0"] + 0.27, 0.12, de["top"], 0.40, 0.28, 0.12, 8), "basket")
+    add_library_prop(L, "DeskEast/basket", LAYOUT["basket"], de["top"])
     add_desk(L, "DeskWest", dw["x0"], dw["x1"], dw["y0"], dw["y1"], dw["top"])
-    dr = LAYOUT["desk_return"]
-    L.mesh("DeskEast/return_top", box_xyz(dr["x0"], dr["x1"], dr["y0"], dr["y1"], dr["top"] - 0.025, dr["top"]),
-           "desk_orange")
-    L.mesh("DeskEast/return_leg", box(dr["x0"] + 0.05, dr["y1"] - 0.05, 0.0, 0.05, 0.05, dr["top"] - 0.025),
-           "frame_white")
-    L.collider("Colliders/DeskEast_return", box_xyz(dr["x0"], dr["x1"], dr["y0"], dr["y1"], dr["top"] - 0.025,
-                                                    dr["top"]))
-    add_desk_props(L, de["top"])
+    add_credenza(L, LAYOUT["desk_return"])
+    add_desk_props(L, de["top"], LAYOUT["desk_return"]["top"])
     for nm, pose in LAYOUT["chairs"].items():
         if nm != "src":
             add_chair(L, f"Chair_{nm}", *pose)
@@ -1078,7 +1116,7 @@ def main():
     args = ap.parse_args()
     SCALE = args.scale_correction
     lib = {}
-    for s in OBJECTS.values():
+    for s in list(OBJECTS.values()) + [LAYOUT["basket"]]:
         if "asset" in s and s["asset"] not in lib:
             for src in (args.assets / LIBRARY / s["asset"], OUT / "objects" / "lib" / s["asset"]):
                 if (src / "object.usdz").is_file():
@@ -1094,7 +1132,7 @@ def main():
         d.mkdir(parents=True)
         for f, data in files.items():
             (d / f).write_bytes(data)
-    for s in OBJECTS.values():
+    for s in list(OBJECTS.values()) + [LAYOUT["basket"]]:
         if "asset" in s:
             s["mass"], s["height"], s["base_z"] = asset_info(OUT / "objects" / "lib" / s["asset"] / "object.usdz")
     build_textures()

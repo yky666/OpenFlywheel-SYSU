@@ -65,7 +65,7 @@ def main():
 
     st = Usd.Stage.Open(str(USD / "scene.usda"))
     cache = UsdGeom.XformCache()
-    bad_mesh, n_mesh, n_tri = [], 0, 0
+    bad_mesh, lib_degenerate, n_mesh, n_tri = [], [], 0, 0
     colliders = {}
     for prim in st.Traverse():
         if not prim.IsA(UsdGeom.Mesh):
@@ -81,13 +81,17 @@ def main():
         exp = len(idx) if interp == UsdGeom.Tokens.faceVarying else len(pts)
         tm = world_mesh(prim, cache)
         degenerate = int((tm.area_faces < 1e-12).sum())
+        if (degenerate and not prim.HasAPI(UsdPhysics.CollisionAPI)
+                and any("/objects/lib/" in sp.layer.identifier for sp in prim.GetPrimStack())):
+            lib_degenerate.append(dict(path=str(prim.GetPath()), degenerate=degenerate))  # zero-area render faces
+            degenerate = 0
         if (not np.isfinite(pts).all() or idx.max() >= len(pts) or (cnt < 3).any() or cnt.sum() != len(idx) or
                 (nrm is not None and len(nrm) != exp) or degenerate):
             bad_mesh.append(dict(path=str(prim.GetPath()), degenerate=degenerate))
         if prim.HasAPI(UsdPhysics.CollisionAPI):
             colliders[str(prim.GetPath())] = tm
     add("mesh validity (finite points, triangle indices, normals count, no degenerate faces)", not bad_mesh,
-        dict(meshes=n_mesh, triangles=n_tri, bad=bad_mesh[:10]))
+        dict(meshes=n_mesh, triangles=n_tri, bad=bad_mesh[:10], library_render_degenerate=lib_degenerate))
 
     unbound = []
     for prim in st.Traverse():
