@@ -1,5 +1,6 @@
 # Project Handoff
 
+本次分支：`chongzheng/g1d-dexhand-blocks`（worktree `../RoboDojo-dexhand-blocks`，叠在 `chongzheng/g1d-wuji-cup-grasp@30b9dd26` 上，PR 的 base 是那个分支）：四只灵巧手跑 `g1d_build_block_pattern`（照图搭积木，办公室场景），专家 `scripts/dexhands/block_pattern_demo.py`（复用 Dex1 的 `block_pattern_actions`，改成指尖精确捏取）。seed 70 下 Wuji 2.2、Wuji 2.1 各 2/6（tower、ell 过任务判据，v2 都不过），Sharpa 0（张到最大也夹不进 30 mm 方块），Inspire 0（左手捏放成功，右手接近时物理发散）。不部署、不动共享库。见「最近任务」第一节。
 本次分支：`chongzheng/g1d-wuji-cup-grasp`（worktree `../RoboDojo-wuji-grasp`，基于 `origin/main@7474306`，PR #181）：G1-D 四只灵巧手（Wuji Hand2.2 / 2.1、Sharpa Wave、Inspire RH56DFTP）在深圳实验室抓杯子的仿真试验。脚本专家 `scripts/dexhands/cup_grasp_demo.py`（侧握：拇指朝上、掌心对杯、四指包住杯子前侧、拇指压杯子靠手腕一侧的杯壁；每只手的坐标轴、抓握点、预张开 / 合拢关节角在 `HANDS`）、env 配置 `g1d_shenzhen_lab_<hand>`；复用 `g1d_general_pickup` 的判据（杯子抬起 10 cm）。`5090-6` 隔离目录 `/data/robodojo-runs/wuji-cup-grasp-20261105/`，最终代码 4 只手 × 6 个布局全部 24/24。不部署、不动共享库。见「最近任务」第一节。
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
@@ -101,6 +102,23 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### G1-D 四只灵巧手照图搭积木（2026-11-06，`chongzheng/g1d-dexhand-blocks`）
+
+- **用户要求**：用 Wuji Hand2.2 / 2.1、Sharpa Wave、Inspire RH56DFTP 跑现有任务 `g1d_build_block_pattern`，把 Dex1 专家（`scripts/g1d/scripted_demo.py` `block_pattern_actions`）改给灵巧手，复用 PR #181；用任务自己的办公室场景；判据是任务自己的 `run_reward`，`pattern_built_v2` 顺带看；指尖精确捏取，**四只手都是厂商尺寸，不缩放**；每只手约 6 回合，每只手最多约 5 轮修改，做不到要说明哪一步失败。
+- **新增 / 改动**：
+  - `env_cfg/g1d_office_<hand>.yml` + `env_cfg/robot/g1d_office_<hand>.yml`（四只手各一对，场景、站位同 Dex1 的 `g1d` 办公室配置，`_robot_info.json` 加四条）。
+  - `scripts/dexhands/block_pattern_demo.py`：`PinchRobot` / `PinchArm` 接到 `scripted_demo` 的钩子（`make_arm`、`opening`、`grip_z`、`closing`、`holding`、`yaw_off`）。每只手在 `PINCH` 里给拇指、食指、中指指尖连杆，合拢 / 张开关节角，接近方向，捏点离桌面高度 `low`，指尖坐标系到指腹的余量 `pad`。`geometry()` 用 URDF FK 在 g（0 合拢、1 张开）上采样：合拢方向、按较近的那根手指算的开口（Wuji/Sharpa 食指比中指近 10–15 mm）、捏点；开度 = 积木宽 + `pad` + `GRASP_CLEAR`。IK 每个动作精确求解（含 URDF 与仿真末端约 35 mm / 2° 的基座修正）、肩滚内收限 `SHOULDER_IN`；从上一条命令求不到（> 3 mm）时再从「名义姿态」拉一次并取残差小的（`IK_TOL`、`IK_PULL`、`NOMINAL`：多起点求放置偏航下 (±0.16, −0.40, 0.835) 处、离初始姿态最近的解）。`yaw_off` 在放置时按积木在手里转了多少（按其对称周期取模）把手转回来。
+  - `scripts/g1d/scripted_demo.py`：`Robot.yaw_off` 钩子（默认 0，Dex1 平夹爪会把积木摆正，行为不变）。
+  - `g1d_dexhands.py`：`hand_limits()` / `hand_openness()`；`validate_hand_position` 改调 `DexHandTargets.hand_limits(self)`（`test_four_hand_targets.py` 用 SimpleNamespace）。`func_parser.py` 的 `is_all_gripper_open` 认灵巧手开度；`plugins/g1d_build_block_pattern.py` 相应改动。
+- **结果**（seed 70，最终代码，每个布局一个进程；`pattern` 号 0 house、1 gate、2 bridge、3 tower、4 ell、6 steps）：
+  - Wuji 2.2：tower ✓（xy 7 mm、yaw 11°）、ell ✓（10 mm、10°）；house、gate、bridge、steps ✗。Wuji 2.1：tower ✓（5 mm、12°）、ell ✓（10 mm、13°），其余 ✗。v2 全部不过（最后一帧 yaw > 10°）；成功回合最后开度 0.81，刚过 0.8。
+  - Wuji 失败原因都是**捏起**，不是放置：15 mm 高的扁积木（plank / short_plank）捏点在桌上 7 mm，捏不起；三棱柱捏不起；60 mm 立柱（gate）捏住了但抬起时滑出（抬起后 z 不变）；steps 里 y −0.521（桌子远边）的方块捏不起。
+  - Sharpa：0（tower 也不过，积木被推开）。指尖连杆坐标系在指甲一侧（`pad` ≈ 40 mm），张到最大时指腹只隔 25 mm，比 30 mm 方块还窄；食指中节悬在捏点上方，先压到积木顶。试过改接近横滚和重拟合张开姿态，都清不开（证据图 `/tmp/dexblk/sharpa_cube.png`，本机）。要做得重新定义一个更宽的张开姿态或改成三指包抓，不是调参数。
+  - Inspire：0。左手 block_0 捏起、放到离计划 13 mm 处；右手接近 block_1 时物理发散（位置到 1e9 m，`Found zero norm quaternions`），没有视频；被杀掉的 house 回合只留下 `_stream` 临时视频（18 s，到第一块抬起）。之前的三轮：只用种子 IK 时折进肩限位；随机重启时抖动、把手甩过桌面；名义姿态拉 + 腕在限位处时解来回翻、物理发散；改接近方向 (0, −0.97, 0.26) 和混合 IK 后左手正常，右手仍发散。Inspire 也很慢（约 16 步/分钟）。
+- **验证**：`5090-6` GPU 1–7（每卡不超过 4 个仿真进程），隔离目录 `/data/robodojo-runs/dexhand-blocks-20261106/`（代码是本分支；`run_b.sh GPU TAG HAND SEED LAYOUT_IDS [N]`，日志 `logs/E_*.log`；`dbg_patch.py` 只在运行目录、只用于调试和最后那次 Inspire 的 `STOP=1000`）。输出 `eval_result/RoboDojo/g1d_build_block_pattern/scripted_demo/g1d/70_scripted/2026-11-06_13-5*`（时间戳按启动顺序：Wuji 2.2 tower/ell/house/gate/bridge/steps 是 13-51-20 … 13-52-10，Wuji 2.1 是 13-52-20 … 13-53-12，Inspire 13-53-22，Sharpa 13-53-32）。本机视频 `/tmp/wuji-grasp/blocks/<hand>/<pattern>_<success|fail>_<view>.mp4`，末帧拼图 `/tmp/wuji-grasp/blocks/mosaic_last_frame.png`。本机 `bash scripts/check.sh`（uv 临时环境，`./Assets` 链到四手资产）279 passed、4 skipped。
+- **还不是**：只有 seed 70 每个图案一回合；Wuji 的扁积木、三棱柱、立柱、远边方块都还捏不起；v2 的 yaw 差 1–3°；Sharpa 和 Inspire 没有成功回合。手的摩擦、力矩上限是四手核验里的仿真候选值。没有登记平台、没进共享库。
+- **下一步**：Wuji 先做扁积木（捏点更低或侧捏）和立柱（捏得更靠下 / 加力）；Sharpa 需要新的宽张开姿态（指腹距离 ≥ 45 mm）；Inspire 先查右手接近 block_1 时哪个关节发散（右手拇指关节名与左手不同，见上节抓杯）。
 
 ### G1-D 四只灵巧手深圳实验室抓杯子（2026-11-05，`chongzheng/g1d-wuji-cup-grasp`，PR #181）
 

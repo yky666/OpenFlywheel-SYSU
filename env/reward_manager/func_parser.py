@@ -1533,6 +1533,10 @@ class Func_Parser:
             if robot.type != "target":
                 continue
             open_val = self.robot_manager.get_end_effector_real_val(robot=robot, env_idx_list=[env_idx])[env_idx]
+            if hasattr(robot, "hand_openness"):  # dexterous hand: radian joints, no scalar aperture
+                if robot.hand_openness(open_val) < open_threshold:
+                    return 0.0
+                continue
             open_val = np.mean(open_val) if isinstance(open_val, list | np.ndarray) else open_val
             lo, hi = robot.gripper_scale
             # 0 closed .. 1 open, as obs_manager._measured_grippers: G1-D's Dex1-1 closes on positive q (sign -1)
