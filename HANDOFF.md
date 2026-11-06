@@ -3,6 +3,7 @@
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
 更新时间：2026-11-06
+2026-11-06 夜分支 `chongzheng/datagen-beans-plus-narrow`（worktree `../RoboDojo-cup-or-mug-control`）：`g1d_pour_beans_plus_1000` 的窄泛化对照组 `g1d_pour_beans_plus_narrow_1000`（采集轮次 `g1d_pour_beans_plus-r2`）采完、导出、审计、发布，`pour_beans_plus_layouts.py` 加 `narrow` 模式。见「最近任务」第一节。
 2026-11-06 晚分支 `chongzheng/scenes-office-desk-wood`（同一 worktree `../RoboDojo-office-photo`）：办公室第三版：L 形办公桌分两层（靠窗侧柜台面 0.60、下面是柜子），桌面木纹贴图，桌上篮子换成资产库 `Rigid/basket/00000`，p0 叠图近端桌沿对齐，西墙（门）西移 0.40 m（[PR #190](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/190)）；资产库提交 `20261106-215349-04078f` 待审核。见「最近任务」第一节。
 2026-11-06 傍晚分支 `chongzheng/scenes-office-desk-window`（同一 worktree `../RoboDojo-office-photo`）：办公室第二版：用户指出任务桌旁的办公桌仍没靠窗、门边椅子穿模，并补拍两张照片：办公桌顶到东窗，加 L 形侧桌、小边几和窗端摆件，椅子挪开；资产库新提交 `20261106-163913-797820` 取代 `…-a3fcfc`。见「最近任务」第一节。
 2026-11-06 分支 `chongzheng/scenes-office-photo-layout`（worktree `../RoboDojo-office-photo`）：办公室 `real_scene1_office` 按照片重新对齐：撤销 10-29 的 `ROOM_SHIFT`，办公桌回到窗边；蓝杯、黑纸杯换成资产库高精度孪生，纸巾包、毛绒玩具细化；新房间已提交资产库 `20261106-152222-a3fcfc` 待审核，批准后 `ssh 5090-2 r2s sync-assets`。见「最近任务」第一节。
@@ -106,6 +107,18 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 倒豆子 Plus 窄泛化对照组 `g1d_pour_beans_plus_narrow_1000`（2026-11-06，`chongzheng/datagen-beans-plus-narrow`）
+
+- **目的**：给 `g1d_pour_beans_plus_1000`（五维 L0–L2、两场景、54 只训练杯）做对照，模仿真机数采只泛化两样：两只杯子的位置（空间 L2 可达范围，源杯左右各半）和桌上 2–4 个训练干扰物；基座、升降、桌高、灯光、材质按场景原样，孪生杯对 `plastic_cup/00000`、红豆 462 颗、相机不扰动、2 句标准指令。只在深圳实验室 `g1d_shenzhen_lab_beans_rigid_collect`，验收 `plus_v1`。
+- **代码**：`pour_beans_plus_layouts.py narrow --scene <场景>`（`NARROW` 档位 + `NARROW_FIXED` 固定基座 / 灯光 / 材质），`test_datagen.py` 覆盖；合并 main 时和 #183 的 `--reps` 合在一起。采集用 `f4d3c1e8`（plus_1000 是 `6733fe1`；中间 main 加了 G1-D 黑色外观件 #177，只影响画面）。
+- **采集**：11-06 在 5090-1…6、5090-10…15 共 12 台机器，运行目录 `/data/robodojo-runs/beans-narrow-20261106/`（批次 `narrow_a`…`narrow_u`，`narrow_l/n/p` 没出数据），候选 seed 1401–1409、1690–1699、2000–2001（各 1500），分片 1410–2069。合格回合一落盘就写进华为 OBS `obs:yw-2030-extern/Employee/chongzheng/raw/beans-narrow-20261106/`（5090 上挂载在 `/obs/Employee/chongzheng/`；OBS 不能删，只写终版文件）。3679 次尝试、1140 合格（31.0%）；目标 1030 后 goal 脚本 STOP。
+- **导出和审计**（5090-3，从 OBS 读原始数据）：按批次 / seed / 布局顺序取前 1000 个不同布局（`narrow_a`…`narrow_r`，布局 seed 1410–1941 共 87 个），1000 回合 / 664785 帧，25.5 GB；`audit.py` 1000/1000 重新判定合格、布局不重复。数据集目录也写进 OBS `datasets/g1d_pour_beans_plus_narrow_1000/`（`rclone check --download` 140 个文件 0 差异）。
+- **发布**：OSS `/mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_narrow_1000.tar`（sha256 见 `registry.json`，写时算、回读一致）；ModelScope 私有 `ChongZheng/g1d_pour_beans_plus_narrow_1000`；数据质检 1000 回合（`qc_publish.py` 在 `5090-2` 的 `/dev/shm` 编码后 `r2s publish … eval_result`，API 核对 1000 条、轮次 r2）；轮次记录 `real2sim/collections/g1d_pour_beans_plus-r2/`（`round.json`、`result.json`，已 `r2s publish`）。轮次用 `-r2` 而不是单独的名字：页面按目录名去掉 `-r<n>` 认任务。
+- **平台访问**：11-06 16:54 起网关 10081 只放行 WireGuard，5090-2 和本机直连都不通；API 改在 `Aliyun` 上调 `127.0.0.1:10081`（key 从 `5090-2:/root/.r2s_beansplus.key` 经管道读，写进远端 600 临时头文件，用完删）。
+- **训练**：DLC `dlc18mv2mjdjlovc`（从 `dsw-1` 用 `g1d_train_dlc.py submit --no-wait`；job.json 除名称外和 plus_1000 的 `dlcvwcutnj0vpk7o` 完全相同：4 × 8 卡、每卡 batch 8、全局 256、6000 步、每 1000 步存、优先级 9、同一初始权重和镜像），作业目录 `/mnt/data/chongzheng/openwam_g1/dlc/g1d_pour_beans_plus_narrow_1000-20261107T010640/`。
+- **上线**：[PR #192](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/192) 合并后 `r2s deploy`（之前线上是 main 上的 `7465c7f`），之后平台数据集草稿 `beans_plus_narrow@v1`（parts 只有这一份）才能建。
+- **未做**：开环回放抽查；`5090-2:/root/.r2s_beansplus.key` 对应的写 key 用完应撤销。
 
 ### 办公室 `real_scene1_office` 第三版：两层 L 形办公桌、木纹、库里的篮子、西墙西移（2026-11-06 晚，`chongzheng/scenes-office-desk-wood`）
 

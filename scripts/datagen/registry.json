@@ -404,6 +404,31 @@
       "validation": "export read-back 1000 / 646001; audit.py (plugin tolerance +0.05 mm on the rest height for sidecars that round start_z to 0.1 mm) recomputed acceptance plus_v1 for 1000/1000, distinct layouts; final_validation.json and sha256.json inside the tar; exported and audited on dsw-1:/root/beans-plus/lerobot/g1d_pour_beans_plus_1000"
     },
     {
+      "name": "g1d_pour_beans_plus_narrow_1000",
+      "status": "released",
+      "created": "2026-11-06",
+      "task": "g1d_pour_beans_plus",
+      "scene": "g1d_shenzhen_lab (ShenZhen lab desk) only",
+      "env_cfg": "g1d_shenzhen_lab_beans_rigid_collect (1000 episodes); rigid beans, physics 1/600 s, actions 30 Hz",
+      "episodes": 1000,
+      "frames": 664785,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter); 2 distinct instructions (the canonical left / right wording)",
+      "purpose": "Narrow-generalization control group of g1d_pour_beans_plus_1000 (collection round g1d_pour_beans_plus-r2): varies only what a real-robot collection varies. Random: the two cups' places (spatial L2 reach, |x| 0.05-0.22 m, y -0.46..-0.28 m, source cup on the left or right half and half, so both hands pour) and 2-4 training distractors on the desk (the clutter part of visual L2). Fixed: one scene, the robot base pose, lift and desk height as built, the scene's lights and materials (no swaps), the twin cup pair Real2Sim/Rigid/plastic_cup/00000 at scale 1, 462 red beans, no camera perturbation, canonical instructions (object, camera, language at L0)",
+      "acceptance": "plus_v1 (same plugin and thresholds as g1d_pour_beans_plus_1000); 1140 of 3679 attempts accepted (31.0%), the first 1000 distinct layouts in batch / seed folder / layout order (batches narrow_a to narrow_r) exported",
+      "assets": "twin cups Real2Sim/Rigid/plastic_cup/00000 only, rigid red beans, training distractors; asset copies dereferenced from the shared library",
+      "code": "f4d3c1e8 (collection, branch chongzheng/datagen-beans-plus-narrow: g1d_pour_beans_plus_1000 was 6733fe1; main added the black G1-D cosmetic parts (chassis, lidar, elbow caps, forearm rings, PR #177) in between (display only, no physics change), so where those parts are in view the robot can look different from the plus_1000 images)",
+      "layouts": "pour_beans_plus_layouts.py narrow --scene g1d_shenzhen_lab --count 1500 in candidate folders 1401-1409, 1690-1699 and 2000-2001 (a distinct --random-seed each), split=train: Eval_Layout/RoboDojo/g1d_shenzhen_lab shard folders 1410-1941 (87 used, in layouts.csv)",
+      "location": {
+        "host": "OSS (DLC data source d-88tn5egxf1zduc4xk1)",
+        "run": "/mnt/data/chongzheng/openwam_g1/data",
+        "path": "g1d_pour_beans_plus_narrow_1000.tar"
+      },
+      "published": "OSS oss://ai-yw2030-oss/2030-EAI/chongzheng/openwam_g1/data/g1d_pour_beans_plus_narrow_1000.tar (25521418240 bytes, sha256 7ec74b6d222e9c15751e9b14036fad1cce06fc53c0c97a99835ee0d46c84da22, read back from OSS); Huawei OBS obs:yw-2030-extern/Employee/chongzheng/datasets/g1d_pour_beans_plus_narrow_1000/ (the dataset folder, 140 files, rclone check --download) and raw/beans-narrow-20261106/ (all 1140 accepted HDF5 + sidecars, per-batch obs_sha256.txt; mounted at /obs/Employee/chongzheng/ on the 5090s); ModelScope dataset ChongZheng/g1d_pour_beans_plus_narrow_1000 (private, anonymous API 404), revision 471fc5d8aa14ac9c15fb9895e19b1662d46216d8, 140 files checked against local size and sha256 (uploaded from dsw-1 on 2026-11-07)",
+      "validation": "export read-back 1000 / 664785; audit.py recomputed acceptance plus_v1 for 1000/1000, distinct layouts (beans 462 every episode, distractors moved <= 1.77 cm, final tilt <= 8.8 deg); final_validation.json and sha256.json inside the tar; exported and audited on 5090-3 from the OBS raw copy; no open-loop replay check",
+      "notes": "Collected 2026-11-06 on 5090-1..6 and 5090-10..15 (run dir /data/robodojo-runs/beans-narrow-20261106/), each accepted episode archived to OBS as it landed; batches narrow_l, narrow_n, narrow_p never produced episodes. 数据质检: 1000 episodes under dataset g1d_pour_beans_plus_narrow_1000, round g1d_pour_beans_plus-r2."
+    },
+    {
       "name": "robodojo_official_arrange_largest_number_100",
       "status": "released",
       "task": "arrange_largest_number",

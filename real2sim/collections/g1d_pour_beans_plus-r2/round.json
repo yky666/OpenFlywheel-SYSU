@@ -1,0 +1,24 @@
+{
+  "round": "g1d_pour_beans_plus-r2",
+  "status": "done",
+  "task": "g1d_pour_beans_plus",
+  "source": "expert",
+  "target": 1000,
+  "notes": "agent 代跑：g1d_pour_beans_plus_1000（r1）的窄泛化对照组，模仿真机数采只泛化两样：两只杯子的位置（空间 L2 的可达范围，源杯左右各半，左右手都用）和桌上 2–4 个训练干扰物（视觉 L2 的干扰物）；机器人基座、升降、桌高、灯光、材质固定为场景原样，其余维度 L0（孪生塑料杯对 plastic_cup/00000、红豆 462 颗、相机不扰动、标准指令按左右称呼，2 句）。只在深圳实验室 g1d_shenzhen_lab_beans_rigid_collect；严格验收 plus_v1，同 r1。候选布局 pour_beans_plus_layouts.py narrow --scene g1d_shenzhen_lab --count 1500（seed 1401–1409、1690–1699、2000–2001，每个 seed 不同的 --random-seed），分片 1410–2069（split=train）；代码 f4d3c1e8；12 台机器（5090-1…6、5090-10…15）",
+  "roles": [
+    {"label": "source_cup", "count": 1, "candidates": ["Real2Sim/Rigid/plastic_cup/00000"]},
+    {"label": "target_cup", "count": 1, "candidates": ["Real2Sim/Rigid/plastic_cup/00000"]}
+  ],
+  "distractors": "2-4 个训练干扰物（视觉 L2 的干扰物部分，不换灯光和材质）",
+  "scenes": ["g1d_shenzhen_lab"],
+  "env_cfg": ["g1d_shenzhen_lab_beans_rigid_collect"],
+  "generalization": {
+    "spatial": {"max": 2, "note": "只有杯子位置；基座、升降、桌高固定"},
+    "scene": {"max": 2, "note": "只有干扰物；灯光、材质固定"},
+    "object": {"max": 0},
+    "camera": {"max": 0},
+    "language": {"max": 0}
+  },
+  "submitter": {"username": "chongzheng", "name": "种政"},
+  "assignee": {"username": "chongzheng", "name": "种政"}
+}

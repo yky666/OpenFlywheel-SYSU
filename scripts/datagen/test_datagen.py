@@ -531,6 +531,31 @@ class ContractTests(unittest.TestCase):
                     shoulder = np.add(layouts.SHOULDER, [0, 0, gen.lifts[scene]]) * [out, 1, 1]
                     self.assertLessEqual(np.linalg.norm(grasp - shoulder), layouts.REACH_MAX + 1e-3)
             self.assertFalse(seen["train"] & set(cups.eval))
+
+            # narrow: only the cups' places and the clutter vary; one scene, the rest as built / L0
+            hands, places = set(), set()
+            for i, (name, levels, pair) in enumerate(layouts.sets("narrow", 12)):
+                scene, lay, text = gen.layout(
+                    f"narrow/{i}", levels, "train", pair, scene="g1d_shenzhen_lab", fixed=layouts.NARROW_FIXED
+                )
+                g = lay["Generalization"]
+                self.assertEqual((scene, g["scene"]), ("g1d_shenzhen_lab", scene))
+                self.assertEqual(g["fixed"], list(layouts.NARROW_FIXED))
+                self.assertEqual((g["cups"]["source_cup"], g["cups"]["target_cup"]), (layouts.TWIN, layouts.TWIN))
+                self.assertEqual((g["scale"]["source_cup"], g["scale"]["target_cup"]), (1.0, 1.0))
+                self.assertEqual(g["beans"]["kind"], "red")
+                self.assertEqual(set(g["base"].values()), {0.0})
+                self.assertEqual((g["materials"], g["lights"], g["cups"]["distractors"]), ({}, [], []))
+                self.assertTrue(2 <= len(g["clutter"]) <= 4 or not gen.clutter_train)
+                self.assertNotIn("Light", lay)
+                self.assertNotIn("Camera", lay)
+                self.assertNotIn("Imaging", lay)
+                self.assertEqual(g["template"], ["train", 0])
+                self.assertIsNone(lay["Room"]["appearance_choice"]["table_top_z"])
+                hands.add(g["hand"])
+                places.add(tuple(e["default_pos"][0] for e in lay["Rigid"]["plastic_cup"]))
+            self.assertEqual(hands, {"left", "right"})
+            self.assertEqual(len(places), 12)
         from scripts.datagen import pour_beans_plus_bench as bench
 
         one, three = layouts.sets("bench", 0), layouts.sets("bench", 0, reps=3)

@@ -31,6 +31,10 @@ robot pose); the desk height through the scene's table lift (scripts/scenes/appe
     bench  the graded sets G0 (25, all L0) to G3 (50 each) and the single-dimension diagnostics (10 per dimension
            and level L1-L3, the rest L0): 325 layouts; --reps N writes them N times over (layout i is set i mod 325,
            the first 325 the same as with --reps 1), spares for scripts/datagen/pour_beans_plus_bench.py
+    narrow --count layouts in one --scene that vary only like a real collection: the cups' places (spatial L2, hand
+           either side) and the 2-4 training distractors (visual L2), with the robot base, desk, lights and
+           materials as built (NARROW_FIXED) and the other dimensions at L0 (twin cups, red beans, camera, canonical
+           instruction): the narrow control group of the train layouts
 
 Writes <assets>/Eval_Layout/RoboDojo/<scene>/<seed>/g1d_pour_beans_plus_<i>.json and sets.json (file -> set,
 levels) per scene. Train and bench need different --seed folders; their random streams are keyed by mode.
@@ -68,6 +72,8 @@ TRAIN_SCENES, HELD_SCENE, TWIN_SCENE = ("g1d", "g1d_shenzhen_lab"), "g1d_lab", "
 TEMPLATE = "Eval_Layout/RoboDojo/{scene}/0/g1d_pour_beans_cup_to_cup_0.json"  # the twin cups on each scene's desk
 TRAIN_MIX = (0.1, 0.3, 0.6)  # chance of L0 / L1 / L2 per dimension in a training layout
 BENCH = {"G0": 25, "G1": 50, "G2": 50, "G3": 50}
+NARROW = {"spatial": 2, "visual": 2, "object": 0, "camera": 0, "language": 0}
+NARROW_FIXED = ("base", "lights", "materials")  # parts of spatial / visual L2 the narrow mode keeps at L0
 DIAG = 10  # per dimension and level
 
 # spatial (m, deg). Cups: |x| and y of the twin cups, the probed reach (prepare_office_beans_layouts), its edge
@@ -471,11 +477,12 @@ class Generator:
         img["seed"] = rng.randrange(2**31)
         return cam, img
 
-    def layout(self, key, levels, split, pair=None):
-        """One layout of `levels`; `pair` (source id, target id, their scales) fixes the cups."""
+    def layout(self, key, levels, split, pair=None, scene=None, fixed=()):
+        """One layout of `levels`; `pair` (source id, target id, their scales) fixes the cups, `scene` the scene;
+        `fixed` (NARROW_FIXED names) keeps those parts at L0 whatever their dimension's level."""
         rng = random.Random(key)
         lv = levels
-        scene = (
+        scene = scene or (
             HELD_SCENE
             if lv["visual"] == 3
             else TWIN_SCENE
@@ -486,11 +493,11 @@ class Generator:
         cups = self.cups
         a, b, sa, sb, *kind = pair if pair else draw_cups(rng, cups, lv["object"], split)
         ca, cb = cups.all[a], cups.all[b]
-        mats = self.materials(rng, scene, lv["visual"])
+        mats = {} if "materials" in fixed else self.materials(rng, scene, lv["visual"])
         loose = dict(parts, scene=None) if lv["visual"] == 3 else parts  # held-out materials are off the profile
         ups = [demo.plus_grip(c["cavity"], s)[0] for c, s in ((ca, sa), (cb, sb))]
         for _ in range(50):  # a base whose cup places are in reach
-            base = draw_base(rng, lv["spatial"])
+            base = draw_base(rng, 0 if "base" in fixed else lv["spatial"])
             # the desk: its own height plus the change, less the lift column's (a taller robot sees a lower desk)
             top = parts["top_z"] + base["table"] - base["lift"]
             choice = {**mats, "table_top_z": round(top, 4) if abs(top - parts["top_z"]) > 1e-6 else None}
@@ -575,7 +582,7 @@ class Generator:
         while beans > 50 and cup_profile.fill_height(cb["cavity"], beans, sb, g) > rim_b:
             beans = int(beans * 0.95)
 
-        lights, light_record = self.lights(rng, lv["visual"])
+        lights, light_record = self.lights(rng, 0 if "lights" in fixed else lv["visual"])
         if lights:
             layout["Light"] = lights
         camera, imaging = self.camera(rng, lv["camera"])
@@ -631,6 +638,7 @@ class Generator:
         layout["Generalization"] = {
             "split": split,
             "levels": dict(lv),
+            "fixed": list(fixed),
             "scene": scene,
             "cups": {"source_cup": a, "target_cup": b, "distractors": record_cups},
             "scale": {"source_cup": round(sa, 3), "target_cup": round(sb, 3)},
@@ -668,6 +676,8 @@ def sets(mode, count, cups=None, reps=1):
     if mode == "train":
         rng = random.Random(f"{TASK}/train-levels")
         return [("train", {d: rng.choices(range(3), TRAIN_MIX)[0] for d in DIMS}, None) for _ in range(count)]
+    if mode == "narrow":
+        return [("narrow", dict(NARROW), None) for _ in range(count)]
     out = [(g, {d: int(g[1]) for d in DIMS}, None) for g, n in BENCH.items() for _ in range(n)]
     for d in DIMS:
         for level in (1, 2, 3):
@@ -677,20 +687,25 @@ def sets(mode, count, cups=None, reps=1):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["train", "bench", "probe"])
+    parser.add_argument("mode", choices=["train", "bench", "probe", "narrow"])
     parser.add_argument("--assets", type=Path, required=True, help="Assets with the scene templates and Clutter")
     parser.add_argument("--seed", type=int, required=True, help="seed folder of the layouts")
-    parser.add_argument("--count", type=int, default=1500, help="train: layouts")
+    parser.add_argument("--count", type=int, default=1500, help="train, narrow: layouts")
     parser.add_argument("--reps", type=int, default=1, help="bench: times over the 325 layouts")
     parser.add_argument("--lang", choices=["zh", "en"], default="zh", help="language of the layouts' Instruction")
     parser.add_argument("--random-seed", type=int, default=20261103)
+    parser.add_argument("--scene", choices=sorted(SCENES), help="narrow: the one scene (required)")
     args = parser.parse_args(argv)
+    if (args.mode == "narrow") != bool(args.scene):
+        parser.error("--scene goes with narrow, and narrow needs it")
     cups = Cups(json.loads(POOL.read_text(encoding="utf-8")))
     gen = Generator(args.assets, cups, json.loads(INSTRUCTIONS.read_text(encoding="utf-8")))
     split = "eval" if args.mode == "bench" else "train"
+    fixed = NARROW_FIXED if args.mode == "narrow" else ()
     written, index = {}, {}
     for i, (set_name, levels, pair) in enumerate(sets(args.mode, args.count, cups, args.reps)):
-        scene, layout, text = gen.layout(f"{args.random_seed}/{args.mode}/{i}", levels, split, pair)
+        key = f"{args.random_seed}/{args.mode}/{i}"
+        scene, layout, text = gen.layout(key, levels, split, pair, scene=args.scene, fixed=fixed)
         layout["Generalization"]["set"] = set_name
         layout["Instruction"] = text[args.lang]
         folder = args.assets / "Eval_Layout" / "RoboDojo" / scene / str(args.seed)
