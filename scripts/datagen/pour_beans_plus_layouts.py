@@ -35,6 +35,10 @@ robot pose); the desk height through the scene's table lift (scripts/scenes/appe
            either side) and the 2-4 training distractors (visual L2), with the robot base, desk, lights and
            materials as built (NARROW_FIXED) and the other dimensions at L0 (twin cups, red beans, camera, canonical
            instruction): the narrow control group of the train layouts
+    recipe the strata of --recipe (a JSON, scripts/datagen/recipes/), stratum k in seed folder --seed + k of each of
+           its scenes, its sets.json with the stratum's share of accepted episodes ("target", for run_batch.py
+           --target): per stratum the candidates' level combos or per-dimension level weights, cup pools, scale
+           ranges and distractor count, training content at L0-L2 only (check_stratum)
 
 Writes <assets>/Eval_Layout/RoboDojo/<scene>/<seed>/g1d_pour_beans_plus_<i>.json and sets.json (file -> set,
 levels) per scene. Train and bench need different --seed folders; their random streams are keyed by mode.
@@ -75,6 +79,7 @@ BENCH = {"G0": 25, "G1": 50, "G2": 50, "G3": 50}
 NARROW = {"spatial": 2, "visual": 2, "object": 0, "camera": 0, "language": 0}
 NARROW_FIXED = ("base", "lights", "materials")  # parts of spatial / visual L2 the narrow mode keeps at L0
 DIAG = 10  # per dimension and level
+RECIPE_KEYS = {"name", "why", "target", "candidates", "combos", "levels", "scenes", "cups", "same", "scale", "clutter"}
 
 # spatial (m, deg). Cups: |x| and y of the twin cups, the probed reach (prepare_office_beans_layouts), its edge
 ROBOT_ROOT = np.array([0.0, -0.73])  # env_cfg/robot/g1d*.yml default_root_pos
@@ -477,9 +482,10 @@ class Generator:
         img["seed"] = rng.randrange(2**31)
         return cam, img
 
-    def layout(self, key, levels, split, pair=None, scene=None, fixed=()):
+    def layout(self, key, levels, split, pair=None, scene=None, fixed=(), clutter=None):
         """One layout of `levels`; `pair` (source id, target id, their scales) fixes the cups, `scene` the scene;
-        `fixed` (NARROW_FIXED names) keeps those parts at L0 whatever their dimension's level."""
+        `fixed` (NARROW_FIXED names) keeps those parts at L0 whatever their dimension's level; `clutter` (low, high)
+        the number of training distractors whatever the visual level."""
         rng = random.Random(key)
         lv = levels
         scene = scene or (
@@ -539,9 +545,9 @@ class Generator:
             others.append(d)
             record_cups.append(d)
             k += 1
-        if lv["visual"] >= 2 and self.clutter:
-            low, high = CLUTTER[lv["visual"]]
-            library_ = self.clutter_train if lv["visual"] == 2 else self.clutter
+        if (lv["visual"] >= 2 or clutter is not None) and self.clutter:
+            low, high = clutter if clutter is not None else CLUTTER[lv["visual"]]
+            library_ = self.clutter_train if lv["visual"] < 3 else self.clutter
             by_category = {}
             for category, index, meta in library_:
                 by_category.setdefault(category, []).append((index, meta))
@@ -685,9 +691,75 @@ def sets(mode, count, cups=None, reps=1):
     return out * reps
 
 
+def check_stratum(st, cups):
+    """A recipe stratum draws training content only (rsi/AGENTS.md): no held-out scene, cup, template or clutter, so
+    no level above L2, scales within the training range and fewer distractors than visual L3 puts out."""
+    problems = [f"unknown keys {sorted(set(st) - RECIPE_KEYS)}"] if set(st) - RECIPE_KEYS else []
+    if not 0 < st["target"] <= st["candidates"]:
+        problems.append("0 < target <= candidates")
+    if any(len(c) != len(DIMS) or not set(c) <= {0, 1, 2} for c in st.get("combos", ())):
+        problems.append(f"combos: one level of 0-2 per dimension {DIMS}")
+    weights = st.get("levels", {})
+    if set(weights) - set(DIMS) or any(len(w) != 3 for w in weights.values()):
+        problems.append(f"levels: weights of L0-L2 per dimension of {DIMS}")
+    if set(st.get("scenes", ())) - set(TRAIN_SCENES):
+        problems.append(f"scenes: {TRAIN_SCENES} only")
+    pools = st.get("cups", {})
+    if set(pools) - {"source", "target"} or any(set(ids) - set(cups.train) for ids in pools.values()):
+        problems.append("cups: source / target pools of training cups")
+    ranges = st.get("scale", {})
+    if set(ranges) - {"source", "target"} or not all(
+        SCALE[2][0] <= lo <= hi <= SCALE[2][1] for lo, hi in ranges.values()
+    ):
+        problems.append(f"scale: source / target ranges within {SCALE[2]}")
+    if st.get("same", False) not in (True, False) or (st.get("same") and "target" in ranges):
+        problems.append("same: true or false, without a target scale range (the target is the source)")
+    low, high = st.get("clutter", (0, 0))
+    if not 0 <= low <= high < CLUTTER[3][0]:
+        problems.append(f"clutter: 0 <= low <= high < {CLUTTER[3][0]}")
+    if problems:
+        raise SystemExit(f"recipe stratum {st.get('name')}: " + "; ".join(problems))
+
+
+def recipe_pair(rng, cups, st):
+    """(source id, target id, source scale, target scale) from the stratum's pools and ranges (object L2 otherwise);
+    `same`: one cup at one scale for both, so only their places tell them apart."""
+    pools, ranges, same = st.get("cups", {}), st.get("scale", {}), st.get("same", False)
+    for _ in range(500):
+        a, b = (rng.choice(pools.get(role, cups.train)) for role in ("source", "target"))
+        sa, sb = (rng.uniform(*ranges[role]) if role in ranges else scale_of(rng, 2) for role in ("source", "target"))
+        if same:
+            b, sb = a, sa
+        if (a == b) == same and cups.fits(a, sa, False) and cups.fits(b, sb, True):
+            return a, b, sa, sb
+    raise RuntimeError(f"no holdable cup pair in recipe stratum {st['name']}")
+
+
+def recipe_sets(recipe, cups, seed):
+    """[(stratum index, name, levels, cup pair, scene, clutter)]: each stratum's `candidates` layouts, the levels its
+    `combos` in turn or drawn with its per-dimension `levels` weights (TRAIN_MIX otherwise), the cups from its `cups`
+    pools or `scale` ranges at object L2, the scene one of its `scenes` (TRAIN_SCENES)."""
+    out = []
+    for k, st in enumerate(recipe["strata"]):
+        check_stratum(st, cups)
+        rng = random.Random(f"{TASK}/recipe/{seed}/{st['name']}")
+        for i in range(st["candidates"]):
+            if st.get("combos"):
+                levels = dict(zip(DIMS, st["combos"][i % len(st["combos"])]))
+            else:
+                levels = {d: rng.choices(range(3), st.get("levels", {}).get(d, TRAIN_MIX))[0] for d in DIMS}
+            pair = None
+            if {"cups", "same", "scale"} & set(st):
+                levels["object"] = 2
+                pair = recipe_pair(rng, cups, st)
+            scene = rng.choice(st.get("scenes", TRAIN_SCENES))
+            out.append((k, st["name"], levels, pair, scene, st.get("clutter")))
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("mode", choices=["train", "bench", "probe", "narrow"])
+    parser.add_argument("mode", choices=["train", "bench", "probe", "narrow", "recipe"])
     parser.add_argument("--assets", type=Path, required=True, help="Assets with the scene templates and Clutter")
     parser.add_argument("--seed", type=int, required=True, help="seed folder of the layouts")
     parser.add_argument("--count", type=int, default=1500, help="train, narrow: layouts")
@@ -695,34 +767,54 @@ def main(argv=None):
     parser.add_argument("--lang", choices=["zh", "en"], default="zh", help="language of the layouts' Instruction")
     parser.add_argument("--random-seed", type=int, default=20261103)
     parser.add_argument("--scene", choices=sorted(SCENES), help="narrow: the one scene (required)")
+    parser.add_argument("--recipe", type=Path, help="recipe: strata JSON (scripts/datagen/recipes/)")
     args = parser.parse_args(argv)
     if (args.mode == "narrow") != bool(args.scene):
         parser.error("--scene goes with narrow, and narrow needs it")
+    if (args.mode == "recipe") != bool(args.recipe):
+        parser.error("--recipe goes with recipe, and recipe needs it")
     cups = Cups(json.loads(POOL.read_text(encoding="utf-8")))
     gen = Generator(args.assets, cups, json.loads(INSTRUCTIONS.read_text(encoding="utf-8")))
     split = "eval" if args.mode == "bench" else "train"
     fixed = NARROW_FIXED if args.mode == "narrow" else ()
+    if args.mode == "recipe":
+        recipe = json.loads(args.recipe.read_text(encoding="utf-8"))
+        rows = recipe_sets(recipe, cups, args.random_seed)
+    else:
+        rows = [
+            (0, n, levels, pair, args.scene, None) for n, levels, pair in sets(args.mode, args.count, cups, args.reps)
+        ]
     written, index = {}, {}
-    for i, (set_name, levels, pair) in enumerate(sets(args.mode, args.count, cups, args.reps)):
+    for i, (k, set_name, levels, pair, scene, clutter) in enumerate(rows):
         key = f"{args.random_seed}/{args.mode}/{i}"
-        scene, layout, text = gen.layout(key, levels, split, pair, scene=args.scene, fixed=fixed)
+        scene, layout, text = gen.layout(key, levels, split, pair, scene=scene, fixed=fixed, clutter=clutter)
         layout["Generalization"]["set"] = set_name
         layout["Instruction"] = text[args.lang]
-        folder = args.assets / "Eval_Layout" / "RoboDojo" / scene / str(args.seed)
-        if scene not in written:
+        where = (scene, args.seed + k)  # recipe: stratum k in seed folder --seed + k
+        folder = args.assets / "Eval_Layout" / "RoboDojo" / scene / str(where[1])
+        if where not in written:
             folder.mkdir(parents=True, exist_ok=False)
-            written[scene], index[scene] = 0, []
-        name = f"{TASK}_{written[scene]}.json"
+            written[where], index[where] = 0, []
+        name = f"{TASK}_{written[where]}.json"
         (folder / name).write_text(json.dumps(layout, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        index[scene].append({"file": name, "index": i, "set": set_name, "levels": levels})
-        written[scene] += 1
-    for scene, rows in index.items():
-        folder = args.assets / "Eval_Layout" / "RoboDojo" / scene / str(args.seed)
-        meta = {"task": TASK, "split": split, "mode": args.mode, "random_seed": args.random_seed, "layouts": rows}
+        index[where].append({"file": name, "index": i, "set": set_name, "levels": levels})
+        written[where] += 1
+    plan = []
+    for (scene, seed), rows_ in index.items():
+        folder = args.assets / "Eval_Layout" / "RoboDojo" / scene / str(seed)
+        meta = {"task": TASK, "split": split, "mode": args.mode, "random_seed": args.random_seed, "layouts": rows_}
+        if args.mode == "recipe":  # the stratum's target shared over its scenes' folders by their candidates
+            st = recipe["strata"][seed - args.seed]
+            target = math.ceil(st["target"] * len(rows_) / st["candidates"])
+            meta |= {"recipe": recipe.get("name"), "plugin": recipe.get("plugin"), "stratum": st["name"]}
+            meta["target"] = target
+            plan.append(
+                {"scene": scene, "seed": seed, "stratum": st["name"], "candidates": len(rows_), "target": target}
+            )
         (folder / "sets.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
         if split == "train":  # the evaluation client refuses a folder marked train
             (folder / "split.json").write_text(json.dumps({"split": "train", "task": TASK}) + "\n")
-    print(", ".join(f"{scene}/{args.seed}: {n}" for scene, n in written.items()))
+    print(json.dumps(plan, indent=1) if plan else ", ".join(f"{s}/{seed}: {n}" for (s, seed), n in written.items()))
 
 
 if __name__ == "__main__":

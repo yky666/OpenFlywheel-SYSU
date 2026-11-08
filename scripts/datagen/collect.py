@@ -10,7 +10,9 @@ Usage (Isaac env, repo root; run_batch.py runs one per GPU):
         --env-cfg g1d_beans_collect --seed 9 --output output/datagen/probe [--layout-ids 0,1] [--stop-file PATH] \
         [--device cuda:1 --device_id 1]
 Layouts already recorded in --output are skipped, so a rerun resumes. --no-trajectory writes only the sidecars (an
-expert feasibility filter of benchmark layouts: no images, no HDF5).
+expert feasibility filter of benchmark layouts: no images, no HDF5). --plugin picks another plugin of the task (e.g.
+g1d_pour_beans_plus_v2); a plugin with RECORD_TO_END records the whole script and its TAIL instead of stopping once
+the acceptance has held for HOLD frames, and accepts when it holds over the last HOLD frames.
 """
 
 import argparse
@@ -158,6 +160,7 @@ def record_episode(env, plugin, output, cfg):
     trajectory = cfg.get("trajectory", True)
     images = {camera: [] for camera in CAMERAS if trajectory}
     stable, last = 0, None
+    to_end = getattr(plugin, "RECORD_TO_END", False)
     for action in itertools.chain(episode.actions(), itertools.repeat(None, plugin.TAIL)):
         if action is None and last is None:
             raise RuntimeError("Expert produced no actions")
@@ -171,7 +174,7 @@ def record_episode(env, plugin, output, cfg):
         obs = env.get_obs()
         stable = stable + 1 if episode.step() else 0
         frames = len(states[keys[0]])
-        if stable >= plugin.HOLD or not env.success[0] or frames >= env.step_lim:
+        if (stable >= plugin.HOLD and not to_end) or not env.success[0] or frames >= env.step_lim:
             break
     if not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
         raise ValueError("Non-finite state or action")
@@ -211,6 +214,7 @@ def main():
     parser.add_argument("--layout-ids", default="", help="comma-separated; default: every layout in the folder")
     parser.add_argument("--stop-file", type=Path, help="finish the current episode, then stop, once this exists")
     parser.add_argument("--no-trajectory", action="store_true", help="write only the sidecars")
+    parser.add_argument("--plugin", help="plugin module under scripts/datagen/plugins (default: the task's)")
     args, remaining = parser.parse_known_args()
     files = layout_files(args.env_cfg, args.seed, args.task)
     wanted = [int(i) for i in args.layout_ids.split(",") if i.strip()] or range(len(files))
@@ -219,7 +223,7 @@ def main():
     if not todo:
         print(f"[datagen] nothing left to record in {args.output}")
         return
-    plugin = importlib.import_module(plugin_name(args.task))
+    plugin = importlib.import_module(plugin_name(args.plugin or args.task))
     env_cfg = load_yaml(ROOT / "env_cfg" / f"{args.env_cfg}.yml")
     cfg = dict(
         plugin=plugin.__name__,

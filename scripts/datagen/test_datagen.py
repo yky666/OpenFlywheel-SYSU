@@ -122,6 +122,31 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(int(data["vision"]["cam_left_wrist"]["colors"][2].mean().round()), 20)
         np.testing.assert_array_equal(data["privileged"]["steps"], np.arange(4))
 
+    @needs_xpolicylab
+    def test_record_to_end_runs_the_whole_script_and_tail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "layout.json").write_text("{}")
+            env, plugin = FakeEnv(root / "layout.json"), Plugin()
+            plugin.RECORD_TO_END = True
+            collect.record_episode(env, plugin, root, dict(env_cfg="cfg", fps=30, revision=None, trajectory=False))
+            quality = json.loads((root / "episode_000003.json").read_text())
+        # two expert actions and the five held: settled from the third step on, so the last five frames hold
+        self.assertEqual((quality["accepted"], quality["frames"], quality["stable_frames"]), (True, 7, 5))
+        self.assertEqual(len(env.actions), 7)
+
+    def test_beans_plus_v2_audit_needs_open_grippers_at_the_end(self):
+        from scripts.datagen.plugins import g1d_pour_beans_plus_v2 as v2
+
+        quality = dict(frames=40)
+        grip = np.full((40, 2), 0.9, np.float32)
+        with patch.object(v2.base, "audit", return_value=dict(beans=10)):
+            self.assertEqual(v2.audit(dict(grip_command=grip), quality), dict(beans=10, tail_frames=v2.TAIL))
+            grip[-5, 1] = 0.0  # the right gripper closed inside the last HOLD frames
+            with self.assertRaises(AssertionError):
+                v2.audit(dict(grip_command=grip), quality)
+        self.assertEqual(v2.gripper_keys(dict.fromkeys(KEYS)), ["left_ee_joint_state", "right_ee_joint_state"])
+
     def test_export_takes_accepted_episodes_with_distinct_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
             raw = Path(directory) / "seed100"
@@ -556,12 +581,63 @@ class ContractTests(unittest.TestCase):
                 places.add(tuple(e["default_pos"][0] for e in lay["Rigid"]["plastic_cup"]))
             self.assertEqual(hands, {"left", "right"})
             self.assertEqual(len(places), 12)
+
+            # recipe: per-stratum combos, cup pools, scale ranges and scenes; training content only
+            small = [c for c in cups.train if cups.fits(c, 0.9, True)][:3]
+            recipe = {"strata": [
+                {"name": "sparse", "target": 2, "candidates": 4, "combos": [[1, 0, 0, 0, 0], [0, 0, 0, 2, 0]]},
+                {"name": "precision", "target": 1, "candidates": 3, "cups": {"target": small},
+                 "scale": {"target": [0.85, 0.95]}, "scenes": ["g1d_shenzhen_lab"], "clutter": [0, 1]},
+            ]}  # fmt: skip
+            rows = layouts.recipe_sets(recipe, cups, 7)
+            self.assertEqual([r[:2] for r in rows], [(0, "sparse")] * 4 + [(1, "precision")] * 3)
+            self.assertEqual([(r[2]["spatial"], r[2]["camera"]) for r in rows[:4]], [(1, 0), (0, 2)] * 2)
+            for k, name, levels, pair, scene, clutter in rows[4:]:
+                self.assertEqual((levels["object"], scene, pair[1] in small), (2, "g1d_shenzhen_lab", True))
+                self.assertTrue(0.85 <= pair[3] <= 0.95)
+                lay = gen.layout(f"recipe/{k}", levels, "train", pair, scene=scene, clutter=clutter)[1]
+                g = lay["Generalization"]
+                self.assertEqual((g["cups"]["target_cup"], g["scale"]["target_cup"]), (pair[1], round(pair[3], 3)))
+                self.assertLessEqual(len(g["clutter"]), 1)
+            same = {"strata": [{"name": "same", "target": 1, "candidates": 3, "same": True}]}
+            for k, name, levels, pair, scene, clutter in layouts.recipe_sets(same, cups, 3):
+                self.assertEqual((pair[0], pair[2]), (pair[1], pair[3]))
+                g = gen.layout(f"same/{k}", levels, "train", pair, scene=scene)[1]["Generalization"]
+                self.assertTrue(g["by_side"])  # look-alike cups are named by their sides
+            for bad in ({"combos": [[3, 0, 0, 0, 0]]}, {"scenes": [layouts.HELD_SCENE]}, {"clutter": [5, 6]},
+                        {"cups": {"source": cups.eval[:1]}}, {"scale": {"target": [0.75, 0.85]}},
+                        {"same": True, "scale": {"target": [0.9, 0.95]}}):  # fmt: skip
+                with self.assertRaises(SystemExit):
+                    layouts.recipe_sets({"strata": [{"name": "bad", "target": 1, "candidates": 1, **bad}]}, cups, 0)
         from scripts.datagen import pour_beans_plus_bench as bench
 
         one, three = layouts.sets("bench", 0), layouts.sets("bench", 0, reps=3)
         self.assertEqual((len(one), three[: len(one)], three[len(one) :]), (bench.PER_REP, one, one + one))
         self.assertEqual({bench.group_of(s) for s, _, _ in one}, set(bench.GROUPS))
         self.assertEqual(sum(bench.target(s) for s in {s for s, _, _ in one}), bench.PER_REP)
+
+    def test_pour_beans_plus_recipe(self):
+        from scripts.datagen import pour_beans_plus_layouts as layouts, pour_beans_plus_recipe as recipe
+
+        pool = json.loads(layouts.POOL.read_text(encoding="utf-8"))
+        if not pool.get("split"):
+            pool["split"] = {"train": sorted(pool["cups"])[::2], "eval": sorted(pool["cups"])[1::2]}
+        cups = layouts.Cups(pool)
+        a, b = [c for c in cups.train if c != layouts.TWIN][:2]
+        zero = dict.fromkeys(layouts.DIMS, 0)
+        train = [{"levels": zero, "cups": {"source_cup": a, "target_cup": layouts.TWIN}}] * recipe.FEW
+        train += [{"levels": dict(zero, camera=2), "cups": {"source_cup": b, "target_cup": layouts.TWIN}}] * recipe.FEW
+        combos = recipe.unseen_combos(train)
+        self.assertEqual((len(combos), (0,) * 5 in combos, (0, 0, 0, 2, 0) in combos), (3**5 - 2, False, False))
+        factors = {"source_cup": {a: {"n": 10, "strict": 1}, b: {"n": 10, "strict": 9}}, "target_cup": {}}
+        hard = recipe.hard_cups(factors, train, cups)
+        self.assertIn(a, hard)  # passed 10% of the time
+        self.assertNotIn(b, hard)  # passed 90%, and enough training episodes
+        self.assertNotIn(layouts.TWIN, hard)
+        self.assertTrue(set(hard) - {a})  # the training cups the data never had
+        built, _ = recipe.build({"factors": factors}, train, cups, "r")
+        self.assertEqual(sum(s["target"] for s in built["strata"]), 500)
+        self.assertGreaterEqual(built["strata"][0]["target"] / 500, 0.3)  # rsi/AGENTS.md marginal exploration
 
     def test_registry_entries_are_complete(self):
         registry = json.loads(Path(__file__).with_name("registry.json").read_text())

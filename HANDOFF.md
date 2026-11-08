@@ -2,7 +2,8 @@
 
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
-更新时间：2026-11-06
+更新时间：2026-11-09
+2026-11-09 凌晨分支 `chongzheng/rsi-beans-plus-failures`（worktree `../RoboDojo-bp-failures`）：两份 OpenWAM 6k（plus / narrow）在倒豆 Plus 九个基准上评测完（各 961 个有效回合），平台 18 条评测记录和头部相机回合视频已发布；Plus 失败归因报告 `docs/pour-beans-plus-failures-20261109.md`，下一轮 500 条配方 `scripts/datagen/recipes/g1d_pour_beans_plus_r1_500.json`（布局生成器 `recipe` 模式、配方生成器、采集插件 `g1d_pour_beans_plus_v2`）。见「最近任务」第一节。
 2026-11-06 夜分支 `chongzheng/datagen-beans-plus-narrow`（worktree `../RoboDojo-cup-or-mug-control`）：`g1d_pour_beans_plus_1000` 的窄泛化对照组 `g1d_pour_beans_plus_narrow_1000`（采集轮次 `g1d_pour_beans_plus-r2`）采完、导出、审计、发布，`pour_beans_plus_layouts.py` 加 `narrow` 模式。见「最近任务」第一节。
 2026-11-06 晚分支 `chongzheng/scenes-office-desk-wood`（同一 worktree `../RoboDojo-office-photo`）：办公室第三版：L 形办公桌分两层（靠窗侧柜台面 0.60、下面是柜子），桌面木纹贴图，桌上篮子换成资产库 `Rigid/basket/00000`，p0 叠图近端桌沿对齐，西墙（门）西移 0.40 m（[PR #190](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/190)）；资产库提交 `20261106-215349-04078f` 待审核。见「最近任务」第一节。
 2026-11-06 傍晚分支 `chongzheng/scenes-office-desk-window`（同一 worktree `../RoboDojo-office-photo`）：办公室第二版：用户指出任务桌旁的办公桌仍没靠窗、门边椅子穿模，并补拍两张照片：办公桌顶到东窗，加 L 形侧桌、小边几和窗端摆件，椅子挪开；资产库新提交 `20261106-163913-797820` 取代 `…-a3fcfc`。见「最近任务」第一节。
@@ -107,6 +108,17 @@
   - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
 
 ## 最近任务
+
+### 倒豆子 Plus：OpenWAM 6k 评测、失败归因、下一轮 500 条配方（2026-11-08 – 11-09，`chongzheng/rsi-beans-plus-failures`）
+
+- **评测**：`openwam-g1d-beans-plus` v1（plus1000-s6000）、v2（narrow1000-s6000）各 975 回合（325 布局 × 3），队列在 5090-12（`/scratch/bp-eval-20261108/run/queue_server.py`，420 个单元，23 个单元因布局开局总被判不稳定没跑满，那些回合不计分母），5090-1/2/4/5/12 的空卡一起跑，11-09 01:20 跑完。严格成功 Plus 294/961 = 31%、Narrow 175/961 = 18%；G0 61% / 67%，G1 40% / 10%，G2 26% / 0%，G3 3% / 0%。
+- **平台**：18 条评测记录 `owam-bp-{plus,narrow}-<g0..g3|d-*>-20261108`（API 建、status done，`result.json` 已 `r2s publish` 到 `real2sim/evals/<id>/`）；回合视频只发布了头部相机（5090-2 `/data` 99%，发布后剩 30 GB），腕部相机留在各机 `<base>/bp-eval-20261108/run/repo/eval_result`。
+- **归因**（报告 `docs/pour-beans-plus-failures-20261109.md`，脚本 `scripts/datagen/pour_beans_plus_failures.py`，输出 `5090-12:/scratch/bp-eval-20261108/rsi/final/`）：≤ L2 内失败最多的是少量洒豆、倒完又倒回去、源杯剩豆；倒回去几乎只在同款杯对上（Plus 16%，不同杯 3%，Narrow 0.2%），视频确认是做完松手后又拿起满杯倒回空杯；plus_1000 只有 69 条同款杯对，基准 45% 是孪生杯对。小目标杯（0.85–0.95）严格 20%。
+- **配方**：`pour_beans_plus_layouts.py recipe --recipe <json>`（分层：档位组合 / 各维权重、场景、杯池、`same` 同款杯对、缩放范围、干扰物数量，`check_stratum` 拒绝任何评测内容；第 k 层写 seed `--seed + k`，`sets.json` 带 `target`）；`pour_beans_plus_recipe.py` 从归因 `summary.json` + 训练记录生成配方（探索 150 = 30%、同款杯对 100、小目标杯 110、难杯 80、原配比 60）。采集插件 `g1d_pour_beans_plus_v2`：通过后录到松手、收臂、两爪张开再 90 帧静止；`collect.py` / `run_batch.py` 加 `--plugin`。
+- **GPU 探针**：每层 50 个候选用 v2 采（不录轨迹）+ 每层 2 个录轨迹，脚本专家在 325 个基准布局上各 1 次（原计划 3 次，2、3 次因 CPU 太慢取消）；结果在报告第四、五节：专家严格 366/417 = 88%（G0 80%、视觉诊断 63%，失败多是洒 1–3 颗，允许洒 ≤ 3 颗时 96%），Plus 的成败和专家在同一布局上的成败无关；探针各层合格率 39–56%，候选数按合格率下界定。Plus 的少量洒豆 102/136 只洒 1–3 颗，和专家一样，是严格判据的噪声底，报告建议下一轮评测加报「洒 ≤ 3 颗」宽容成功率（Plus 现 44%）。汇总的 sidecar 在本机 `/tmp/bprsi/rsi_out/` 和 `5090-12:/scratch/bp-eval-20261108/rsi_out.tgz`。运行目录各机 `<base>/bp-eval-20261108/rsi/`（`runner.sh` + `jobs/`，覆盖 Assets 含 recipe 文件夹 1300–1304；探针用的是按 11-08 22:00 部分数据生成的配方，难杯池和最终版差 5 只）。
+- **踩坑**：评测机的 XPolicyLab 只有 `client_server`，`collect.py` 录制要 `XPolicyLab.utils`；缺了它 `collect.py` 照样退出 0（`Success nums: 0`），`runner.sh` 改为日志里有 `unhandled exception` 就判失败。5090-2 上 `scp` 会断（`Connection closed`），`ssh … cat >` 可以。其他人的 `fill_keep.py` / `hold.py` 会抢刚空出来的卡。
+- **验证**：本机 `bash scripts/check.sh`（`.venv`，按 CI 装了四只手的临时 `Assets`）282 passed、4 skipped；GPU 上 v2 轨迹最后 90 帧静止、两爪张开。
+- **未做 / 下一步**：按配方采 500 条（命令见报告第五节），和 6k / 20k 恒定学习率（DLC `dlc1hatdl7u9d6fq`、`dlc1k2pbez1184uq`，11-09 上午出）的结果比；评测原始数据在 `/dev/shm` 的两台（5090-4/5）重启即失，需要的话先打包；`5090-2:/root/.r2s_beansplus.key` 对应的写 key 用完应撤销。
 
 ### 倒豆子 Plus 窄泛化对照组 `g1d_pour_beans_plus_narrow_1000`（2026-11-06，`chongzheng/datagen-beans-plus-narrow`）
 
