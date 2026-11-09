@@ -1,12 +1,25 @@
 #!/bin/bash
-# Interactive GPUs on the login node, like a DSW instance (installed there as /usr/local/bin/rdev).
-#   rdev [gpus=1] [hours=8] [command ...]
-# Login shells here see no GPU; rdev asks Slurm's debug partition for whole cards (at most 4 per user, 24 h)
-# and opens a shell (or runs the command) with only those cards. The cards return when it exits or times out.
+# Interactive GPUs, like a DSW instance (installed on the login node as /usr/local/bin/rdev).
+#   rdev [--image IMAGE] [gpus=1] [hours=8] [command ...]
+# Login shells see no GPU; rdev asks Slurm's debug partition (every node, debug QOS: at most 4 cards per user, 24 h,
+# ahead of batch jobs in the queue) for whole cards, preferring the login node's own, and opens a shell (or runs the
+# command) with only those cards, inside IMAGE when given (see `rimg`). The cards return when it exits or times out.
 set -euo pipefail
+image=
+if [ "${1:-}" = --image ]; then image=$2; shift 2; fi
 gpus=${1:-1}
 hours=${2:-8}
 shift $(( $# < 2 ? $# : 2 ))
-[[ $gpus =~ ^[1-8]$ && $hours =~ ^[0-9]+$ ]] || { echo "usage: rdev [gpus 1-8] [hours] [command ...]" >&2; exit 2; }
-[ $# -gt 0 ] || set -- bash -l
-exec srun --partition=debug --job-name=rdev --gres=gpu:"$gpus" --time=$((hours * 60)) --pty "$@"
+[[ $gpus =~ ^[1-8]$ && $hours =~ ^[0-9]+$ ]] || { echo "usage: rdev [--image IMAGE] [gpus 1-8] [hours] [command ...]" >&2; exit 2; }
+if [ -n "$image" ]; then
+  set -- rimg exec "$image" "${@:-bash}"
+else
+  [ $# -gt 0 ] || set -- bash -l
+fi
+pty=()
+[ -t 0 ] && pty=(--pty)   # without a terminal (scripts, agents) srun --pty only prints errors
+# shellcheck disable=SC2016
+exec srun --partition=debug --prefer=login --job-name=rdev --gres=gpu:"$gpus" --time=$((hours * 60)) "${pty[@]}" \
+  bash -c '[ "$(hostname)" = "$SLURM_SUBMIT_HOST" ] || echo "[rdev] on $(hostname) ($(hostname -I | cut -d" " -f1));" \
+    "forward ports through the login node to that address, e.g. ssh -p 34152 -L 8888:<address>:8888 ..." >&2
+    exec "$@"' rdev "$@"

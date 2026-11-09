@@ -24,6 +24,8 @@ mkdir -p /scratch/cache /scratch/jobs
 chmod 1777 /scratch/cache /scratch/jobs
 
 apt-get install -y -q munge nfs-common iperf3 jq >/dev/null
+# what users' own environments need: venv/ensurepip, headers and cmake for source wheels, EGL/OSMesa for MuJoCo
+apt-get install -y -q python3-venv python3-dev python3-pip cmake libegl1 libgles2 libosmesa6 vulkan-tools >/dev/null
 
 if [ "$ROLE" = controller ]; then
   apt-get install -y -q nfs-kernel-server >/dev/null

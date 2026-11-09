@@ -1,15 +1,21 @@
-"""/slurm pages of the GPU server panel (dsw-management-panel on the Aliyun host, Python 3.6, Flask 2.0).
+"""Compute platform pages of the GPU server panel (dsw-management-panel on the Aliyun host, Python 3.6, Flask 2.0):
+/slurm and /dlc, next to the panel's own GPU server page.
 
-The page is a read-only board (nodes, running/queued/finished jobs, how to submit from the login node); jobs are
+/dlc shows the PAI-DLC jobs of the workspace; the panel has no Aliyun credentials, so dsw-1 posts the list every
+minute (dlc_push.py, header X-Push-Secret = .dlc_push_secret) and the page shows how old it is.
+The /slurm page is a read-only board (nodes, running/queued/finished jobs, how to submit from the login node); jobs are
 submitted on 5090-10 or with scripts/cluster/slurm.py. The cluster's job gateway is reached through the slurm-tunnel
 SSH forward on 127.0.0.1:16821: the board's overview uses the admin secret, /slurm/api passes the caller's own Slurm
 JWT (X-SLURM-USER-TOKEN) for slurm.py off the cluster.
-Install: copy next to app.py with scripts/cluster/SKILL.md as slurm_skill.md, templates/slurm.html into templates/,
-and in app.py after `db = DatabaseManager()`:
+Install: copy next to app.py with bzf.css, bzf.js (the BanzhiFlywheel look the pages share),
+scripts/cluster/SKILL.md as slurm_skill.md and scripts/cluster/DLC_SKILL.md as dlc_skill.md; slurm.html and dlc.html
+into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py after
+`db = DatabaseManager()`:
     from slurm_panel import slurm_bp
     app.register_blueprint(slurm_bp)
 """
 
+import hmac
 import json
 import os
 import re
@@ -24,6 +30,8 @@ GATEWAY = os.environ.get("SLURM_GATEWAY", "http://127.0.0.1:16821")
 STATUS_URL = "http://127.0.0.1:{}/api/status".format(os.environ.get("PORT", "10100"))  # the panel's own GPU readings
 SECRET_FILE = os.path.join(HERE, ".slurm_admin_secret")
 EFF_FILE = os.path.join(HERE, ".slurm_gpu_eff.json")
+DLC_SECRET_FILE = os.path.join(HERE, ".dlc_push_secret")
+DLC_FILE = os.path.join(HERE, ".dlc_jobs.json")
 SAMPLE_EVERY = 30
 PASS_HEADERS = ("Content-Type", "X-Log-Size", "X-Log-Offset")
 USER_PATHS = re.compile(r"^(gw/v1/(?!admin)|slurm/|slurmdb/|openapi)")
@@ -49,7 +57,15 @@ def slurm_page():
 
 @slurm_bp.route("/slurm/skill.md")
 def slurm_skill():
-    return send_file(os.path.join(HERE, "slurm_skill.md"), mimetype="text/markdown; charset=utf-8")
+    return send_file(os.path.join(HERE, "slurm_skill.md"), mimetype="text/markdown")
+
+
+@slurm_bp.route("/slurm/bzf.<ext>")
+def slurm_style(ext):
+    types = {"css": "text/css", "js": "application/javascript; charset=utf-8"}
+    if ext not in types:
+        return jsonify({"error": "not found"}), 404
+    return send_file(os.path.join(HERE, "bzf." + ext), mimetype=types[ext], max_age=300)
 
 
 def gpu_utilization(status):
@@ -133,3 +149,38 @@ def slurm_api(path):
         if k in r.headers:
             out.headers[k] = r.headers[k]
     return out
+
+
+@slurm_bp.route("/dlc")
+def dlc_page():
+    return render_template("dlc.html")
+
+
+@slurm_bp.route("/dlc/skill.md")
+def dlc_skill():
+    return send_file(os.path.join(HERE, "dlc_skill.md"), mimetype="text/markdown")
+
+
+@slurm_bp.route("/dlc/overview")
+def dlc_overview():
+    if not os.path.exists(DLC_FILE):
+        return jsonify({"error": "dsw-1 尚未推送 PAI-DLC 作业列表"}), 503
+    return send_file(DLC_FILE, mimetype="application/json", max_age=0)
+
+
+@slurm_bp.route("/dlc/push", methods=["POST"])
+def dlc_push():
+    with open(DLC_SECRET_FILE) as f:
+        secret = f.read().strip()
+    if not hmac.compare_digest(request.headers.get("X-Push-Secret", ""), secret):
+        return jsonify({"error": "forbidden"}), 403
+    if (request.content_length or 0) > 8 << 20:
+        return jsonify({"error": "too large"}), 413
+    data = request.get_json(force=True)
+    if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
+        return jsonify({"error": "bad payload"}), 400
+    data["received"] = time.time()
+    with open(DLC_FILE + ".tmp", "w") as f:
+        json.dump(data, f, ensure_ascii=False)
+    os.replace(DLC_FILE + ".tmp", DLC_FILE)
+    return jsonify({"ok": True, "jobs": len(data["jobs"])})

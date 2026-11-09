@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Container images on the 5090 Slurm cluster, run with Apptainer (installed as /usr/local/bin/rimg).
+
+    rimg exec IMAGE [command ...]    run in the image with the job's GPUs (default: bash)
+    rimg pull IMAGE [--refresh]      convert it once and print the node-local SIF path
+    rimg ls                          the shared image cache
+
+IMAGE is a Docker reference or a SIF file:
+    pytorch/pytorch:2.5.1-cuda12.4-cudnn9-devel   Docker Hub, through the cluster's mirror 192.168.0.24:5000
+    nvcr.io/nvidia/pytorch:25.01-py3              any other registry the nodes reach (nvcr.io, ghcr.io, quay.io,
+                                                  registry.cn-beijing.aliyuncs.com) is pulled directly
+    /shared/images/<user>/env.sif                 a SIF you built yourself (apptainer build)
+A reference is converted once into /shared/images/cache/, keyed by the reference (use versioned tags; --refresh
+rebuilds it), then copied to /scratch/images/ on each node. In the image, /shared, /scratch and /obs are the host's,
+as are the home and working directories and the environment (PATH comes from the image).
+"""
+
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import urllib.request
+
+MIRROR = "192.168.0.24:5000"
+# community copy of Docker Hub inside Huawei Cloud: ~30 MB/s against ~2 MB/s on the nodes' internet link; pulled only
+# by the digest the mirror reports for the tag, so it cannot hand out different content
+FAST_HUB = "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io"
+MANIFESTS = ",".join(
+    "application/vnd." + t
+    for t in (
+        "oci.image.index.v1+json",
+        "docker.distribution.manifest.list.v2+json",
+        "oci.image.manifest.v1+json",
+        "docker.distribution.manifest.v2+json",
+    )
+)
+SHARED = Path("/shared/images/cache")
+LOCAL = Path("/scratch/images")
+HUB = {"docker.io", "index.docker.io", "registry-1.docker.io"}
+
+
+def log(msg):
+    print(f"[rimg] {msg}", file=sys.stderr, flush=True)
+
+
+def source(image):
+    """(apptainer pull URI, cache file name) of a Docker reference; Docker Hub goes through the mirror."""
+    ref = image.removeprefix("docker://")
+    host, _, rest = ref.partition("/")
+    if not rest or not ("." in host or ":" in host or host == "localhost"):
+        host, rest = "docker.io", ref
+    if host in HUB:
+        host = MIRROR
+        if "/" not in rest:
+            rest = "library/" + rest
+    if "@" not in rest and ":" not in rest.rsplit("/", 1)[-1]:
+        rest += ":latest"
+    canonical = f"{'docker.io' if host == MIRROR else host}/{rest}"
+    return f"docker://{host}/{rest}", re.sub(r"[^A-Za-z0-9._-]+", "_", canonical) + ".sif"
+
+
+def candidates(uri):
+    """Docker Hub images: the Huawei Cloud copy at the tag's digest first, then the mirror."""
+    prefix = f"docker://{MIRROR}/"
+    if not uri.startswith(prefix):
+        return [uri]
+    repo, _, tag = uri[len(prefix) :].rpartition(":")
+    if "@" in repo:
+        return [uri]
+    req = urllib.request.Request(f"http://{MIRROR}/v2/{repo}/manifests/{tag}", method="HEAD")
+    req.add_header("Accept", MANIFESTS)
+    try:
+        digest = urllib.request.urlopen(req, timeout=60).headers["Docker-Content-Digest"]
+    except (OSError, KeyError):
+        return [uri]
+    return [f"docker://{FAST_HUB}/{repo}@{digest}", uri] if digest else [uri]
+
+
+class Lock:
+    """flock on a file every user can open for writing (NFSv4 turns it into a POSIX lock, which needs write access)."""
+
+    def __init__(self, path):
+        self.fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+        try:
+            os.fchmod(self.fd, 0o666)
+        except PermissionError:
+            pass
+
+    def __enter__(self):
+        fcntl.flock(self.fd, fcntl.LOCK_EX)
+
+    def __exit__(self, *exc):
+        os.close(self.fd)
+
+
+def build(uri, dest, refresh):
+    """Convert uri into dest on /shared once; concurrent jobs on other nodes wait on the lock instead of pulling."""
+    with Lock(dest.parent / f".{dest.name}.lock"):
+        if dest.exists() and not refresh:
+            return
+        user = os.environ.get("USER") or str(os.getuid())
+        env = dict(
+            os.environ,
+            APPTAINER_TMPDIR=f"/scratch/tmp/rimg-{user}",
+            APPTAINER_CACHEDIR=f"/scratch/tmp/rimg-{user}/cache",
+        )
+        os.makedirs(env["APPTAINER_CACHEDIR"], exist_ok=True)
+        tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+        try:
+            sources = candidates(uri)
+            for i, u in enumerate(sources, 1):
+                cmd = ["apptainer", "pull", "--force"] + (["--no-https"] if MIRROR in u else []) + [str(tmp), u]
+                log(f"converting {u} (once for the cluster, large images take minutes)")
+                if subprocess.run(cmd, env=env, stdout=sys.stderr).returncode == 0:
+                    break
+                log("pull failed" + (", trying the next source" if i < len(sources) else ""))
+            else:
+                sys.exit(f"[rimg] could not pull {uri}")
+            tmp.chmod(0o644)
+            os.replace(tmp, dest)
+        except PermissionError:
+            sys.exit(f"[rimg] {dest} belongs to someone else; ask them or an admin to refresh it")
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def local_copy(src):
+    """A node-local copy of src, refreshed when src changes (jobs then read the image from /scratch, not NFS)."""
+    st = src.stat()
+    name = src.name if src.parent == SHARED else hashlib.sha1(str(src).encode()).hexdigest()[:12] + "-" + src.name
+    dest = LOCAL / name
+    with Lock(LOCAL / f".{name}.lock"):
+        if dest.exists() and dest.stat().st_size == st.st_size and dest.stat().st_mtime >= st.st_mtime:
+            return dest
+        tmp = dest.with_name(f".{name}.{os.getpid()}.tmp")
+        log(f"copying {src} to this node ({st.st_size / 2**30:.1f} GB)")
+        shutil.copyfile(src, tmp)
+        tmp.chmod(0o644)
+        os.utime(tmp, (st.st_mtime, st.st_mtime))
+        os.replace(tmp, dest)
+    return dest
+
+
+def resolve(image, refresh=False):
+    if image.startswith("/") or image.endswith(".sif"):
+        src = Path(image).resolve()
+        if not src.is_file():
+            sys.exit(f"[rimg] no such image file: {image}")
+    else:
+        uri, name = source(image)
+        src = SHARED / name
+        if refresh or not src.exists():
+            build(uri, src, refresh)
+    return local_copy(src)
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # scancel: still remove the half-written image
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help") or args[0] not in ("exec", "pull", "ls"):
+        sys.exit(__doc__)
+    if args[0] == "ls":
+        for f in sorted(SHARED.glob("*.sif")):
+            print(f"{f.stat().st_size / 2**30:7.1f} GB  {f.owner():<12} {f.name}")
+        return
+    if len(args) < 2:
+        sys.exit(__doc__)
+    if args[0] == "pull":
+        print(resolve(args[1], refresh="--refresh" in args[2:]))
+        return
+    sif = resolve(args[1])
+    binds = [p for p in ("/shared", "/scratch", "/obs") if os.path.isdir(p)]
+    cmd = args[2:] or ["bash"]
+    os.execvp("apptainer", ["apptainer", "exec", "--nv", "--pwd", os.getcwd(), "-B", ",".join(binds), str(sif), *cmd])
+
+
+if __name__ == "__main__":
+    main()

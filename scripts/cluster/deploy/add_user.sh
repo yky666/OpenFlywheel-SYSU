@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Add a cluster user: the same UID on every node (jobs run as it), home /shared/home/<name> (5090-10's NFS, so the
 # login node and the jobs see the same files), a Slurm association, and a JWT for agents off the cluster.
-#   [PUBKEY=~/.ssh/id_ed25519.pub] bash scripts/cluster/deploy/add_user.sh <name> [account=robodojo] [token-days=30]
+#   [PUBKEY=<file, one key per line>] bash scripts/cluster/deploy/add_user.sh <name> [account=robodojo] [token-days=30]
 # PUBKEY lets the user ssh into the login node 5090-10 (ssh -p 34152 <name>@116.63.180.90), where login sessions get
 # no GPU and a CPU/memory cap; GPUs come from `rdev` (debug partition) or jobs. Prints the token. UIDs start at 20001.
 set -euo pipefail
@@ -10,10 +10,18 @@ ACCOUNT=${2:-robodojo}
 DAYS=${3:-30}
 CTL=5090-10
 LOGIN=5090-10
-NODES=(5090-10 5090-11 5090-12 5090-13 5090-14 5090-15)
+NODES=(5090-10 5090-11 5090-12 5090-13 5090-14)
 HOME_DIR=/shared/home/$NAME
 [[ $NAME =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "bad user name $NAME" >&2; exit 1; }
-on() { local h=$1; shift; ssh -o BatchMode=yes "$h" "$@"; }
+on() {  # retry only failed connections (255): sshd on the public ports drops logins under internet brute force
+  local h=$1 rc i; shift
+  for i in 1 2 3 4 5 6; do
+    ssh -o BatchMode=yes -o ConnectTimeout=10 "$h" "$@" && return 0 || rc=$?
+    [ $rc -eq 255 ] || return $rc
+    sleep $((i * 2))
+  done
+  return $rc
+}
 
 uid=$(for h in "${NODES[@]}"; do on "$h" "id -u $NAME 2>/dev/null" || true; done | sort -u)
 if [ -z "$uid" ]; then
@@ -38,9 +46,10 @@ for h in "${NODES[@]}"; do
     usermod -aG rjob $NAME"
 done
 if [ -n "${PUBKEY:-}" ]; then
+  printf -v keys %q "$(grep -v '^[[:space:]]*$' "$PUBKEY")"
   on $CTL "set -e; d=/scratch/shared/home/$NAME/.ssh; mkdir -p \$d; touch \$d/authorized_keys
-    k=\$(cat); grep -qxF \"\$k\" \$d/authorized_keys || echo \"\$k\" >>\$d/authorized_keys
-    chown -R $uid:$uid \$d; chmod 700 \$d; chmod 600 \$d/authorized_keys" <"$PUBKEY"
+    printf '%s\n' $keys | while IFS= read -r k; do grep -qxF \"\$k\" \$d/authorized_keys || echo \"\$k\" >>\$d/authorized_keys; done
+    chown -R $uid:$uid \$d; chmod 700 \$d; chmod 600 \$d/authorized_keys"
 fi
 # login sessions on the login node: no GPU devices (they come from rdev / jobs), and a share of CPU and memory
 on $LOGIN "d=/etc/systemd/system/user-$uid.slice.d; mkdir -p \$d

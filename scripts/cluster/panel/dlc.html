@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BanzhiFlywheel · 计算平台 · PAI-DLC</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem("panel_theme") || "system";</script>
+<link rel="stylesheet" href="/slurm/bzf.css?v=3">
+<script src="/slurm/bzf.js?v=3" defer></script>
+<style>
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+input, select { min-height: 36px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); }
+input:focus-visible, select:focus-visible { border-color: var(--ring); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 14%, transparent); }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.err { color: var(--bad); }
+.small { font-size: 12px; }
+main { padding: 32px var(--gutter) 72px; display: grid; gap: 20px; }
+:root { --page-w: 1600px; }
+.ph { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.ph h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; }
+.ph p { max-width: 860px; margin: 8px 0 0; color: var(--muted); }
+.ph-actions { display: flex; align-items: center; gap: 10px; }
+.stale { padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); }
+.users { display: flex; flex-wrap: wrap; gap: 8px; }
+.users .tag { font-family: var(--font); }
+.users .tag b { margin-left: 6px; font: 600 12px var(--mono); }
+.util { display: grid; gap: 4px; min-width: 92px; font: 12px var(--mono); }
+.util i { display: block; height: 4px; border-radius: 2px; background: var(--todo-bar); overflow: hidden; }
+.util i b { display: block; height: 100%; background: var(--util); }
+.util i b.low { background: var(--warn); }
+</style>
+</head>
+<body>
+<header class="gbar">
+    <a class="brand" href="/" aria-label="计算平台首页"><span class="wordmark" aria-hidden="true">Banzhi<em>Flywheel</em></span></a>
+    <nav class="products" aria-label="产品"><a class="product" href="http://123.56.183.38:10081/#overview">仿真平台</a><a class="product" href="http://123.56.183.38:10081/#datasets">数据平台</a><a class="product" href="/" aria-current="page">计算平台</a></nav>
+    <div class="gbar-end">
+        <div class="theme" role="group" aria-label="主题">
+            <button type="button" data-theme-set="light" title="日间" aria-label="日间"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+            <button type="button" data-theme-set="dark" title="夜间" aria-label="夜间"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg></button>
+            <button type="button" data-theme-set="system" title="跟随系统" aria-label="跟随系统"><svg viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+        </div>
+    </div>
+</header>
+<nav class="pages" aria-label="计算平台的页面"><a class="nav-item" href="/">服务器监控</a><a class="nav-item" href="/slurm">Slurm 集群</a><a class="nav-item" href="/dlc" aria-current="page">PAI-DLC</a></nav>
+<main>
+    <div class="ph">
+        <div>
+            <h1>PAI-DLC</h1>
+            <p>阿里云 PAI-DLC 工作空间 <span id="ws">419331</span> 的作业运行、排队与近 3 天结束情况，由 dsw-1 每分钟同步。本页只读，提交方法见下方分布式训练指南。</p>
+        </div>
+        <div class="ph-actions"><span class="muted small" id="updated"></span><button class="btn" id="refresh" type="button">刷新</button></div>
+    </div>
+    <div class="stale" id="stale" hidden></div>
+
+    <details class="card" id="guide" open>
+        <summary><svg class="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg><b>分布式训练指南</b><span>在 DSW 上提交、多机 PyTorchJob、数据放 OSS、查看和停止</span></summary>
+        <div class="guide">
+            <div>
+                <h3><i>1</i>在 DSW 实例上提交</h3>
+                <p>DSW 实例（如 dsw-1、dsw-share1）自带 <span class="mono">aliyun</span> 命令行和实例凭证，不用配 AccessKey；也可以在 PAI 控制台的 DLC 页面提交。代码、数据和输出都放 OSS：DSW 上的 <span class="mono">/mnt/data</span> 就是 <span class="mono">oss://ai-yw2030-oss/2030-EAI/</span>，任务里挂同一个数据源（<span class="mono">d-88tn5egxf1zduc4xk1</span>）到同一路径，两边看到的文件一样。</p>
+                <h3><i>2</i>写任务描述并提交（配额 pai-quota-eai，每个实例 8 卡）</h3>
+                <code class="block json">{
+  "WorkspaceId": "419331", "DisplayName": "train-&lt;你&gt;-exp1", "JobType": "PyTorchJob",
+  "ResourceId": "quotajz7caynwy4i", "Priority": 9, "JobMaxRunningTimeMinutes": 1440,
+  "DataSources": [{"DataSourceId": "d-88tn5egxf1zduc4xk1", "MountPath": "/mnt/data", "MountAccess": "RW"}],
+  "JobSpecs": [{"Type": "Worker", "PodCount": 2,
+    "Image": "acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam",
+    "ResourceConfig": {"CPU": "160", "GPU": "8", "Memory": "1600Gi", "SharedMemory": "256Gi"}}],
+  "Settings": {"EnableRDMA": true},
+  "UserCommand": "cd /mnt/data/&lt;你&gt;/code/proj && bash train.sh"
+}</code>
+                <code class="block" style="margin-top:8px">aliyun pai-dlc CreateJob --region cn-beijing \
+  --header Content-Type=application/json --body "$(cat job.json)"    # 返回 JobId</code>
+                <p style="margin-top:8px"><span class="mono">PodCount</span> 是机器数；优先级 1–9，9 最高；<span class="mono">JobMaxRunningTimeMinutes</span> 到点自动停。镜像用 VPC 内的地址（<span class="mono">*-vpc.cn-beijing.cr.aliyuncs.com</span>）。</p>
+            </div>
+            <div>
+                <h3><i>3</i>多机启动（train.sh）</h3>
+                <p>DLC 给每个实例注入 <span class="mono">RANK</span>（机器序号）、<span class="mono">WORLD_SIZE</span>（机器数）、<span class="mono">MASTER_ADDR</span>、<span class="mono">MASTER_PORT</span>，每台机器各起一个 torchrun；全局 batch = 机器数 × 8 × 每卡 batch。</p>
+                <code class="block">torchrun --nnodes=$WORLD_SIZE --node_rank=$RANK --nproc_per_node=8 \
+  --master_addr=$MASTER_ADDR --master_port=$MASTER_PORT train.py --out /mnt/data/&lt;你&gt;/runs/exp1</code>
+                <p style="margin-top:8px">实例的本地盘任务结束就没了，输出和 checkpoint 写回 <span class="mono">/mnt/data</span>。<span class="mono">/mnt/data</span> 是 OSS 挂载：大数据集先多线程拷到本地盘再读，往上写时一次写一个文件（并发写同一目录容易拿到旧内容）。</p>
+                <h3><i>4</i>查看和停止</h3>
+                <code class="block">aliyun pai-dlc GetJob --region cn-beijing --JobId dlc...       # 状态、Pods[].PodId
+aliyun pai-dlc GetPodLogs --region cn-beijing --JobId dlc... --PodId &lt;pod&gt; --MaxLines 200
+aliyun pai-dlc StopJob --region cn-beijing --JobId dlc...</code>
+                <p style="margin-top:8px">排队位次、各人占用看本页；任务是私有的，只有提交人能看详情和日志。</p>
+                <h3><i>A</i>让 agent 在 DSW 上提交作业</h3>
+                <p>把 PAI-DLC 的说明作为 skill 装给 agent（Claude Code、Codex、Cursor 等）：资源与配额、OSS 文件约定、作业描述模板、多机启动、查看和停止，以及仓库里现成的封装（<span class="mono">scripts/datagen/g1d_train_dlc.py</span>、<span class="mono">rsi_train.py --backend dlc</span>）。<a href="/dlc/skill.md" target="_blank">查看 SKILL.md</a></p>
+                <p>在 DSW 实例上运行（agent 要跑在 DSW 上，才能用实例凭证提交）：</p>
+                <code class="block">for d in ~/.claude/skills ~/.codex/skills ~/.cursor/skills; do
+  mkdir -p $d/robodojo-dlc && curl -fsSL http://123.56.183.38:10100/dlc/skill.md -o $d/robodojo-dlc/SKILL.md
+done</code>
+                <p style="margin-top:12px">然后直接对 agent 说「在 DLC 上用 2 台 8 卡跑 xxx」即可。</p>
+            </div>
+        </div>
+    </details>
+
+    <section class="kpis" id="stats"></section>
+
+    <section class="card">
+        <div class="card-h">
+            <h2>作业列表</h2>
+            <div class="segctl" id="tabs" role="group" aria-label="状态"></div>
+            <span class="sp"></span>
+            <select id="user" aria-label="提交人"><option value="">全部提交人</option></select>
+            <input id="q" placeholder="搜索 名称 / ID" style="width:200px" aria-label="搜索">
+        </div>
+        <div class="card-b">
+            <div class="table-wrap"><table>
+                <thead><tr><th>名称 / ID</th><th>提交人</th><th>状态</th><th class="num">优先级</th><th>排队</th><th>类型</th><th class="num">实例数</th><th class="num">GPU</th><th>GPU 利用率</th><th class="num">CPU</th><th class="num">内存（GiB）</th>
+                    <th>资源配额</th><th>创建</th><th>开始</th><th>时长</th><th class="num">重启</th></tr></thead>
+                <tbody id="jobs"></tbody>
+            </table></div>
+            <p class="note">排队位次是 DLC 在资源配额内给出的位置。GPU、CPU、内存是任务申请的总量（所有实例相加）。GPU 利用率是运行中任务所有卡的算力使用率和显存使用率（云监控最新值，约 1 分钟一个点），低于 30% 标为橙色。<span id="util-err" class="err"></span></p>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-h"><h2>按提交人统计</h2><span class="muted small">运行中 / 排队中的 GPU 数</span></div>
+        <div class="card-b"><div class="users" id="users"></div></div>
+    </section>
+</main>
+
+<script>
+const ACTIVE = new Set(["Creating", "Queuing", "Dequeued", "EnvPreparing", "Running", "Restarting", "Stopping"]);
+const WAITING = new Set(["Creating", "Queuing", "Dequeued"]);
+const STATE = {Creating: ["创建中", "warn"], Queuing: ["排队中", "warn"], Dequeued: ["已出队", "warn"], EnvPreparing: ["环境准备中", "info"],
+    Running: ["运行中", "info"], Restarting: ["重启中", "info"], Stopping: ["停止中", "info"], Succeeded: ["成功", "ok"], Failed: ["失败", "bad"],
+    Stopped: ["已停止", ""], SucceededReserving: ["成功（保留中）", "ok"], FailedReserving: ["失败（保留中）", "bad"]};
+const TABS = [["all", "全部"], ["run", "运行中"], ["wait", "排队中"], ["done", "已结束"]];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = (t) => t ? new Date(t * 1000).toLocaleString("zh-CN", {hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}) : "-";
+function dur(sec) {
+    if (sec == null || sec < 0) return "-";
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    return d ? d + "天" + h + "时" : h ? h + "时" + m + "分" : m + "分";
+}
+const st = ([label, cls], title) => '<span class="st ' + cls + '"' + (title ? ' title="' + esc(title) + '"' : "") + ">" + esc(label) + "</span>";
+const kpi = (label, value, meta) => '<div class="card kpi"><div class="k-label">' + label + '</div><div class="k-value">' + value + '</div><div class="k-meta">' + (meta || "&nbsp;") + "</div></div>";
+const small = (s) => '<span class="muted" style="font-size:18px;font-weight:500">' + s + "</span>";
+const tabOf = (j) => WAITING.has(j.status) ? "wait" : ACTIVE.has(j.status) ? "run" : "done";
+const sum = (list, k) => list.reduce((a, j) => a + (j[k] || 0), 0);
+function util(j) {
+    if (j.status !== "Running") return '<span class="muted">-</span>';
+    if (j.gpu_util == null) return '<span class="muted" title="' + esc(data.gpu_util_error ? "云监控读不到：" + data.gpu_util_error : "云监控还没有这个任务的数据") + '">—</span>';
+    const pct = Math.max(0, Math.min(100, j.gpu_util));
+    return '<span class="util"><span>' + Math.round(j.gpu_util) + '%' + (j.gpu_mem == null ? "" : ' <span class="muted">显存 ' + Math.round(j.gpu_mem) + "%</span>") +
+        '</span><i><b class="' + (pct < 30 ? "low" : "") + '" style="width:' + pct + '%"></b></i></span>';
+}
+function avgUtil(run) {
+    const m = run.filter((j) => j.gpu_util != null && j.gpus), g = sum(m, "gpus");
+    return g ? Math.round(m.reduce((a, j) => a + j.gpu_util * j.gpus, 0) / g) : null;
+}
+let data = null, tab = "all";
+
+function render() {
+    if (!data) return;
+    const jobs = data.jobs, now = Date.now() / 1000;
+    const run = jobs.filter((j) => tabOf(j) === "run"), wait = jobs.filter((j) => tabOf(j) === "wait");
+    const day = jobs.filter((j) => j.ended && now - j.ended < 86400);
+    const people = new Set(run.concat(wait).map((j) => j.user));
+    $("stats").innerHTML = [
+        kpi("运行中", run.length, "占用 " + sum(run, "gpus") + " 张 GPU" + (avgUtil(run) == null ? "" : "，平均利用率 " + avgUtil(run) + "%")),
+        kpi("排队中", wait.length, wait.length ? "等待 " + sum(wait, "gpus") + " 张 GPU" : "无需等待"),
+        kpi("24 小时成功 / 失败", day.filter((j) => j.status.startsWith("Succeeded")).length + small(" / " + day.filter((j) => j.status.startsWith("Failed")).length), "不计手动停止的任务"),
+        kpi("在用的人", people.size, "有运行或排队任务"),
+    ].join("");
+
+    const users = [...new Set(jobs.map((j) => j.user))].sort();
+    const sel = $("user"), cur = sel.value;
+    sel.innerHTML = '<option value="">全部提交人</option>' + users.map((u) => '<option' + (u === cur ? " selected" : "") + ">" + esc(u) + "</option>").join("");
+
+    const count = {all: jobs.length, run: run.length, wait: wait.length, done: jobs.length - run.length - wait.length};
+    $("tabs").innerHTML = TABS.map(([k, label]) => '<button type="button" aria-pressed="' + (k === tab) + '" data-tab="' + k + '">' + label + '<span class="n">' + count[k] + "</span></button>").join("");
+
+    const q = $("q").value.trim().toLowerCase();
+    const order = {run: 0, wait: 1, done: 2};
+    const shown = jobs.filter((j) => (tab === "all" || tabOf(j) === tab) && (!sel.value || j.user === sel.value) &&
+        (!q || [j.id, j.name].some((x) => String(x || "").toLowerCase().includes(q))))
+        .sort((a, b) => order[tabOf(a)] - order[tabOf(b)] || (tabOf(a) === "wait" ? (a.position || 1e9) - (b.position || 1e9) : 0) || (b.created || 0) - (a.created || 0));
+    $("jobs").innerHTML = shown.map((j) => {
+        const ran = j.started ? (j.ended || now) - j.started : null;
+        const queue = WAITING.has(j.status) && j.position ? '<span class="queue">第 <b>' + j.position + "</b> 位</span>" : '<span class="muted">-</span>';
+        const cells = [
+            '<span class="t-main" title="' + esc(j.name) + '">' + esc(j.name) + '</span><span class="t-sub">' + esc(j.id) + "</span>",
+            esc(j.user), st(STATE[j.status] || [j.status || "-", ""], j.reason), ["num", j.priority == null ? "-" : j.priority], queue,
+            '<span class="tag">' + esc(j.type || "-") + "</span>", ["num", j.pods || "-"], ["num", j.gpus || 0], util(j), ["num", j.cpus || "-"], ["num", j.mem_gib || "-"],
+            '<span class="muted">' + esc(j.quota || "-") + "</span>", fmt(j.created), fmt(j.started),
+            dur(ran) + (j.limit_min ? ' <span class="muted">/ ' + dur(j.limit_min * 60) + "</span>" : ""), ["num", j.restarts || 0],
+        ];
+        return "<tr>" + cells.map((c) => Array.isArray(c) ? '<td class="' + c[0] + '">' + c[1] + "</td>" : "<td>" + c + "</td>").join("") + "</tr>";
+    }).join("") || '<tr><td colspan="16" class="muted" style="text-align:center;padding:32px">暂无任务</td></tr>';
+
+    const by = {};
+    run.concat(wait).forEach((j) => { const u = by[j.user] = by[j.user] || [0, 0]; u[tabOf(j) === "run" ? 0 : 1] += j.gpus || 0; });
+    $("users").innerHTML = Object.entries(by).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1])
+        .map(([u, [r, w]]) => '<span class="tag">' + esc(u) + "<b>" + r + (w ? " / " + w : "") + "</b></span>").join("") || '<span class="muted">没有运行或排队的任务</span>';
+}
+async function refresh() {
+    try {
+        const r = await fetch("/dlc/overview", {cache: "no-store"}); const d = await r.json();
+        if (!r.ok) throw new Error(d.error || r.status);
+        data = d;
+        if (d.workspace_name) $("ws").textContent = d.workspace_name + "（" + d.workspace + "）";
+        const age = Date.now() / 1000 - (d.time || d.received);
+        $("updated").textContent = "同步于 " + new Date((d.time || d.received) * 1000).toLocaleTimeString("zh-CN", {hour12: false});
+        $("stale").hidden = age < 300;
+        $("util-err").textContent = d.gpu_util_error ? "当前读不到 GPU 利用率：dsw-1 的实例角色缺少云监控读权限（cms:DescribeMetricLast）。" : "";
+        $("stale").textContent = "数据已经 " + dur(age) + " 没有更新：dsw-1 上的同步（/root/dlc-push）可能停了，或 dsw-1 实例已关机。";
+        render();
+    } catch (e) { $("updated").innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; render(); } };
+$("guide").open = localStorage.getItem("dlc_guide_open") !== "0";
+$("guide").ontoggle = () => localStorage.setItem("dlc_guide_open", $("guide").open ? "1" : "0");
+$("user").onchange = render; $("q").oninput = render; $("refresh").onclick = refresh;
+refresh(); setInterval(refresh, 30000);
+</script>
+</body>
+</html>
