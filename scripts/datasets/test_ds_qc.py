@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ds_qc
@@ -90,3 +91,14 @@ def test_interrupted_runs_are_due_again(tmp_path, monkeypatch):
     assert not ds_qc.mounted()  # stats dir missing
     (tmp_path / "stats").mkdir()
     assert ds_qc.mounted()
+
+
+def test_episodes_meta_reads_both_layouts(tmp_path):
+    pa = pytest.importorskip("pyarrow")
+    import pyarrow.parquet as pq
+
+    for root, path in ((tmp_path / "a", "chunk-000/file-000.parquet"), (tmp_path / "b", "chunk-000.parquet")):
+        f = root / "meta" / "episodes" / path
+        f.parent.mkdir(parents=True)
+        pq.write_table(pa.table({"episode_index": [0, 1], "length": [5, 7]}), f)
+        assert {k: v["length"] for k, v in ds_qc.episodes_meta(root).items()} == {0: 5, 1: 7}

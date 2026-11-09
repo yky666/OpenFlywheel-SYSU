@@ -41,7 +41,7 @@
 - **FMB 入库**：提交 `20261109-185704-c7c2f6`（452 件、1356 个文件）等用户在「资产 · 资产入库」批准，之后 `ssh 5090-2 r2s sync-assets`，平台上 FMB 物体的 `in_library` 应变成 true。
 - 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
 - 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.5（11-09 起一天一轮，每轮都做实测缺口和元数据补全）；新建数据集组的名称、链接、来源类型等由管理员补。
-- **`dsw-1` 的 `/mnt/data` 11-09 16:59 又断了**（`ossfs2` 被 OOM 杀掉，数据平台读不到清单和质检）：在 DSW 控制台恢复挂载；能填挂载参数的话给 `data-eai` 加 `total_mem_limit=4294967296`（4 GB，`ossfs2` 所在容器上限 8 GB，不设时它的缓冲可到约 8 GB）。实例重启后按下面「dsw-1 实例重启后恢复数据后端」那段恢复，并把 `main` 的 `scripts/datasets/ds_qc.py` 放回 `/root/`。
+- 确认 DSW 里 `data-eai`（`/mnt/data`）的高级配置是 `{"mountType":"ossfs","fs.ossfs.args":"-ototal_mem_limit=4294967296, -oreaddirplus=false, -oinode_cache_eviction_threshold=300000"}`（11-09 两次 `ossfs2` OOM 断挂载；容器里看不到它是否生效）。
 - 给巡检 agent 加上 `scripts/datasets/QC.md` 的每日一轮（排在巡检之后，和扫描合计 ≤ 3 个 OSS 读进程），并把 `PATROL.md` 新的读进程额度交给它；挂载恢复后 `ds_qc.py next` 会自动重排被中断的 AgiBotWorld-Beta 和 so101。
 - 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
 - H20 旧质检网页停用：新页面确认无误后，用户自己停 `dsw-share1` 上的 18761 服务、quality-public 和 cloudflared，并处理本地 `/mnt/data_quality_check`。以后流水线结果放 NAS 的 `/mnt/workspace/data_quality_check/`。
@@ -71,6 +71,7 @@
 
 ## 最近任务
 
+- **2026-11-09 AtomBench 全拒的修复**（`chongzheng/ds-qc-meta-layout`）：AtomBench-CobotMagic-lerobotv3 的 episodes 元数据放在 `meta/episodes/chunk-000.parquet`（标准是 `chunk-000/file-000.parquet`），`ds_qc.py` 没读到，1500 条全报 10005、视频也没查；现在两种放法都认（`test_ds_qc.py` 新增，需 pyarrow，`dsw-1` 上对 AtomBench 和 anubis 实测各 100 条）。19:38 用户恢复挂载（容器层这次没丢，数据后端、隧道都在），`/root/ds_qc.py` 已按 `main` 放回；看不到 `total_mem_limit` 是否生效（`/etc/dsw/instance/extra-info` 不含高级配置）。
 - **2026-11-09 FMB 插块与装配作为单独资产库导入**（`chongzheng/objects-fmb-library`，页面 [BanzhiFlywheelWeb#17](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/17) `c7d50dc`）：`scripts/objects/fmb.py` 把 FMB 官方 STEP（CC-BY-4.0）转成 452 件 `Assets/Object/FMB/Rigid/`：54 根插块 × 8 色、3 块插孔板（`fmb.holes` 写孔和插块对应、插入端、间隙）、2 个翻转工装、3 套互锁装配（`fmb.assembly`）。碰撞体按截面精确分解，孔只外扩不收紧（碰撞体间隙 1.22–1.65 mm）；质量按 600 kg/m³ 估计，板子超 0.5 kg 运行上限。`OBJECT_LIBRARIES` 加 `FMB`（Blocks 之后），页面 `DIR_LIBS` 加 `FMB: 'fmb'`；名称 452 条进 `object_names.json`（`#660000` 配色表叫 brown、渲染是暗红，名称用深红色）。详细见 `real2sim/ASSETS.md`「FMB」。
   验证：`5090-2:/data/robodojo-runs/fmb-20261109-170208/` 上 `check_object.py` 452/452 落地通过（倾角 ≤ 0.01°、速度 ≤ 0.003 m/s，渲染和 `check.json` 在运行目录 `real2sim/objects/Rigid/`）；新增 `check_fmb_insertion.py`：3 块板 × 9 种插块对准孔下落，短、长两种 54/54 穿到地面，对照组偏 3 mm 时 26/27 卡在板上（大号椭圆偏在长轴尖端，滑回孔心插进，属正常）。CPU：`test_fmb.py`（凸分解铺满、孔不收紧、名称）、`test_server.py` FMB 库扫描；本机按 CI 装四手资产后 `check.sh` 全过。
   上线：[PR #210](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/210) 合并 `16b8383`，`r2s deploy 16b8383`、`split.sh gateway c7d50dc`；管理员临时会话建资产库记录 `fmb`「FMB 插块与装配」，452 件写 `library: fmb`、`twin: false`（378 件是颜色变体），`r2s publish` 了 452 件的 `sim.png` / `check.json`。发布时运行目录里带上了仓库的 47 个登记文件（照片等，45 个内容相同、`paper_knife` 的 `REPORT.md` / `delivery_report.json` 是旧版），已用 `r2s publish` 备份目录 `state/backups/publish-20261109-174012` 原样换回（内容和修改时间都核对过）；以后发布只传 `fmb_*`。

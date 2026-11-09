@@ -244,6 +244,7 @@ def episodes_meta(root):
     import pyarrow.parquet as pq
 
     files = sorted(glob.glob(str(root / "meta" / "episodes" / "chunk-*" / "file-*.parquet")))
+    files = files or sorted(glob.glob(str(root / "meta" / "episodes" / "chunk-*.parquet")))  # AtomBench writes it flat
     rows = []
     for f in files:
         rows += pq.read_table(f).to_pylist()
