@@ -114,7 +114,7 @@ Unitree G1-D · Isaac Sim 5.1 / IsaacLab 2.3 · 基于 <a href="https://github.c
 
 - **实物孪生**（`Assets/Object/Real2Sim/`）：按平台登记的实测尺寸、质量与照片，由 coding agent 编写参数化生成脚本建模，包括量杯、塑料马克杯、冷水壶、水杯、金属杯、陶瓷杯、纸杯、易拉罐、农夫山泉瓶（含可拧盖版本）、收纳篮、收纳盒、耳机充电盒、iPhone、裁纸刀、扶手椅、超细纤维毛巾等，多数带有尺寸、颜色、材质的泛化变体。每件资产的真实对应物与匹配程度登记在 [`real2sim/ASSETS.md`](real2sim/ASSETS.md)。
 - **积木库**（`Assets/Object/Blocks/`，非孪生）：11 种形状 × 8 种颜色共 88 件实木积木，另有图案卡、分拣卡、窄木托盘与标记。
-- **公开物体导入**：AgiBot GenieSim（`scripts/objects/geniesim.py`）、NVIDIA SimReady、ManiTwin、GSO，以及 Sand3D 刚体候选（`scripts/objects/sand3d.py`，尚未装入共享库）。主要用于 RSI 的训练池与考场池。
+- **公开物体导入**：AgiBot GenieSim（`scripts/objects/geniesim.py`）、NVIDIA SimReady、ManiTwin、GSO，以及 Sand3D 刚体候选（`scripts/objects/sand3d.py`，平台「Sand3D」分组）。主要用于 RSI 的训练池与考场池。
 - **颗粒与流体**：红豆采用 PBD 颗粒（直径 5.6 mm，与实测等体积），另有独立的刚体豆变体；开口冷水壶倒水保留率验证为 99.4%，封口对照为 99.98%。
 - **柔性资产**（研究阶段）：布片、软块、湿巾袋等原型位于 `real2sim/prototypes/`，尚未通过基础资产验收，见 [`real2sim/prototypes/README.md`](real2sim/prototypes/README.md)。
 - **指令名称**：每个物体及其变体都有一个大类名称和中英文各 3 个由简到详的名称，统一维护于 `scripts/objects/object_names.json`，已覆盖共享库中全部物体。任务指令模板中的 `<标签>` 从这些名称中取词。
@@ -275,9 +275,10 @@ PYTHONPATH=. python scripts/objects/check_object.py <output>/Object/RoboDojo/Rig
 
 ```bash
 # parquet 只读清单列。不读取、不执行 program，也不下载整个数据集。
-python scripts/objects/sand3d.py select --parquet <train.parquet> --manifest selection.json --limit 20
+python scripts/objects/sand3d.py select --rows <data/*/*.parquet> --manifest selection.json --limit 20
 python scripts/objects/sand3d.py convert --source <含 usda/ 的目录> --manifest selection.json --out <output>
 PYTHONPATH=. python scripts/objects/check_object.py <output>/Object/RoboDojo/Rigid/sand3d_<family>/00000
+python scripts/objects/object_names.py apply <output>/Object/RoboDojo   # 名称已在 object_names.json
 ```
 
 `select` 保留无关节、`license_status` 为 ok、来源许可为 CC-BY-4.0 / CC0 / Apache-2.0，且 F-score 不低于该数据集门槛（SimReady 0.70，Articraft 0.90）的行。`convert` 要求 USDA 为 Z 轴向上、米制、无关节，最长边 3–50 cm、最短边不小于 3 mm。上游 USDA 不含质量、惯量、摩擦和碰撞体；转换写入视觉网格的凸包（多于 64 个顶点时收到 64 个，以符合 PhysX 颗粒碰撞上限）和按凸包体积 × 250 kg/m³ 估计的质量，并在 `metadata.json` 的 `source` 中写明这是估计。摩擦沿用加载器默认值。`runtime_ready` 保持 false。输出目录是 `Object/RoboDojo/Rigid/sand3d_<family>/`，不写入 `Object/Blocks/`。落地检查通过之前不要提交长期资产库。

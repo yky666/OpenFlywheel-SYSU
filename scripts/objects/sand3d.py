@@ -7,7 +7,7 @@ source_license and attribution, and turns a rigid, tabletop-sized USDA into a se
 object.usdz the rigid loader can drop:
 
     python scripts/objects/sand3d.py select --rows metadata.jsonl --manifest selection.json --limit 20
-    python scripts/objects/sand3d.py select --parquet data/train.parquet --manifest selection.json
+    python scripts/objects/sand3d.py select --rows data/*/*.parquet --manifest selection.json
     python scripts/objects/sand3d.py convert --source <dataset checkout> --manifest selection.json --out extra
 
 select reads id, path, joint count, score, family, and licence columns. It does not read the
@@ -517,7 +517,9 @@ def convert_one(source, entry, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("select", "convert"))
-    parser.add_argument("--rows", type=Path, help="select: parquet, jsonl, or json metadata; programs are not read")
+    parser.add_argument(
+        "--rows", type=Path, nargs="+", help="select: parquet, jsonl, or json metadata files; programs are not read"
+    )
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--source", type=Path, help="convert: dataset checkout that contains the usda/ files")
     parser.add_argument("--out", type=Path, help="convert: directory that receives Object/RoboDojo/...")
@@ -526,7 +528,7 @@ def main():
     if args.command == "select":
         if args.rows is None:
             parser.error("select requires --rows")
-        result = select(read_rows(args.rows), args.limit)
+        result = select([row for path in args.rows for row in read_rows(path)], args.limit)
         args.manifest.parent.mkdir(parents=True, exist_ok=True)
         args.manifest.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"selected={len(result['chosen'])}, excluded={len(result['dropped'])}")

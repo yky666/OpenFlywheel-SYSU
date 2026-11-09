@@ -183,4 +183,4 @@
 
 上游 USDA 为 Z 向上、米制，带刚体；官方导出不含质量、惯量、摩擦和碰撞体。`convert` 只收最长边 3–50 cm 的无关节物体，写成 `Assets/Object/RoboDojo/Rigid/sand3d_<family>/<编号>/object.usdz`：凸包碰撞（多于 64 顶点时收到 64），质量为凸包体积 × 250 kg/m³ 的估计值，`metadata.json` 的 `source` 写明估计方法和两级许可，`runtime_ready` 为 false。摩擦用加载器默认 0.6 / 1.5。有关节的行在 `select` 里排除。不写入 `Object/Blocks/`，不替换 88 件 `wood_block_*`。
 
-共享库未装。仓库不包含 USDA 或生成结果。GPU 落地（`check_object.py`）通过之前不要 `asset_client.py submit`。CPU 单测：`scripts/objects/test_sand3d.py`。
+2026-11-08 全量导入：两库共 1970 件无关节候选，转换 1389 件（580 件尺寸不在 3–50 cm，1 件无多边形网格）。`check_object.py` 3 s 落地 + 白底渲染：967 件通过，422 件待复核（412 件落地未静止，多为水果、蛋、球、扁平工具、锅；10 件白色细小物体在白底上渲染判不出）。1389 件都登记在平台「Sand3D」分组（`sand3d`，`twin` false，`asset_origin` public_dataset），带渲染和 `check.json`；只有 967 件通过的提交了资产库，待复核的不提交。中英三级名称在 `scripts/objects/object_names.json`：与 SimReady 同源的 830 件引用 `Rigid/simready_*` 的名称，其余 559 件按渲染图起名（上游只有漫反射色，名称按渲染外观，如上游 brown 纸箱渲染为白色）。运行目录 `5090-1` / `5090-2:/data/robodojo-runs/sand3d-20261108/`。仓库不包含 USDA 或生成结果。CPU 单测：`scripts/objects/test_sand3d.py`。
