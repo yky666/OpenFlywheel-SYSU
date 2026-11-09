@@ -10,7 +10,8 @@
 - 数据集目录只读。只写 `/mnt/data/datasets/_stats/`（扫描结果、日志、巡检状态、登记文件里第 4、5 节的字段）、盘点文件（只按第 2 节第 5 步原子替换），
   以及经平台 API 补元数据（只按第 5 节）。
 - 禁止：在数据集目录里写、移、删；解压落盘；改平台代码、直接改平台数据库（管理员的修改在库里）、`5090-2`；重启 `data_service`；
-  改已有组的 `id`；OSS 并发读写超过 8（所有 `ds_scan.py` 读进程合计 ≤ 6，留 2 个给写结果）。
+  改已有组的 `id`；OSS 并发读写超过 5（所有 `ds_scan.py` 读进程加 `QC.md` 的 `ds_qc.py` 合计 ≤ 3，留 2 个给写结果）：
+  `ossfs2` 跑在 8 GB 内存上限的容器里，读得多就被 OOM 杀掉、整个挂载断开（11-09 两次）。
 
 ## 1. 下载方约定
 - 一个数据集一个目录：`/mnt/data/datasets/<名称>` 或 `/mnt/data/datasets/<机构>/<名称>`。
@@ -38,7 +39,8 @@
 
 ## 2. 每轮巡检（每天一轮）
 1. **加锁**：`mkdir _stats/_patrol/lock`，失败就退出本轮；锁超过 6 小时只报告，不强删。
-2. **预检**：`mountpoint /mnt/data`；数正在跑的 `ds_scan.py` 和它们的 `DS_SCAN_WORKERS`，算剩余读进程额度；
+2. **预检**：`ls /mnt/data/datasets/_stats >/dev/null`（挂载断开后 `mountpoint` 仍然成功）；数正在跑的 `ds_scan.py` 和它们的
+   `DS_SCAN_WORKERS`、`ds_qc.py` 和它的 `DS_QC_WORKERS`，算剩余读进程额度；
    从 `ps` 里 `data_service.py` 的命令行取 `--inventory` 和 `--stats` 的实际路径。
 3. **发现**：只列第一、二层（不递归，不在 ossfs 上 `du`），和 `_incoming/*.json`、盘点各组对比，每个目录定一个状态（第 3 节）。
    没有登记文件的目录只报告，不扫。

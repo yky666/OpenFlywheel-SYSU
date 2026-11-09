@@ -40,7 +40,8 @@
 - **资产库审核**（「资产 · 资产入库」，批准后 `ssh 5090-2 r2s sync-assets`）：办公室第三版 `20261106-215349-04078f` **批准**，`20261106-163913-797820`、`20261106-152222-a3fcfc` **驳回**；倒豆 Plus 基准布局 `20261106-143704-f50ca4` 批准，否则平台评测找不到 seed 1320–1328 的布局。
 - 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
 - 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.5（11-09 起一天一轮，每轮都做实测缺口和元数据补全）；新建数据集组的名称、链接、来源类型等由管理员补。
-- 给巡检 agent 加上 `scripts/datasets/QC.md` 的每日一轮（排在巡检之后，和扫描共用 OSS 读进程额度）；当前批次跑完后先重跑 `python3 /root/ds_qc.py run so101-bimanual-fold-towel-depth-v2`。
+- **`dsw-1` 的 `/mnt/data` 11-09 16:59 又断了**（`ossfs2` 被 OOM 杀掉，数据平台读不到清单和质检）：在 DSW 控制台恢复挂载；能填挂载参数的话给 `data-eai` 加 `total_mem_limit=4294967296`（4 GB，`ossfs2` 所在容器上限 8 GB，不设时它的缓冲可到约 8 GB）。实例重启后按下面「dsw-1 实例重启后恢复数据后端」那段恢复，并把 `main` 的 `scripts/datasets/ds_qc.py` 放回 `/root/`。
+- 给巡检 agent 加上 `scripts/datasets/QC.md` 的每日一轮（排在巡检之后，和扫描合计 ≤ 3 个 OSS 读进程），并把 `PATROL.md` 新的读进程额度交给它；挂载恢复后 `ds_qc.py next` 会自动重排被中断的 AgiBotWorld-Beta 和 so101。
 - 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
 - H20 旧质检网页停用：新页面确认无误后，用户自己停 `dsw-share1` 上的 18761 服务、quality-public 和 cloudflared，并处理本地 `/mnt/data_quality_check`。以后流水线结果放 NAS 的 `/mnt/workspace/data_quality_check/`。
 - G1-D `arm` 执行器 `effort_limit_sim=100` 要改回 URDF 值（肩肘 25、腕 5 N·m），用户已要求，单独开分支并做 GPU 回放验证，在 CONTRACT 记一笔。
@@ -69,6 +70,7 @@
 
 ## 最近任务
 
+- **2026-11-09 OSS 挂载断开的防护**（`chongzheng/ds-oss-guard`）：16:59 清洗 AgiBotWorld-Beta（4 读进程）时 `ossfs2` 被所在容器（8 GB 上限）OOM 杀掉，12:22 那次在批次之前、只有巡检在读。实例临时凭证读不了这个 bucket，只能经挂载读。`ds_qc.py`：默认 2 个读进程；`running` 状态记 `pid`，进程不在了就算中断、`next` 重排；`next` 每个数据集前真读一次目录，挂载断了就停整个队列。`QC.md` / `PATROL.md`：扫描加清洗合计 ≤ 3 个读进程（原 6），预检改为真读目录（断开后 `mountpoint` 仍成功），记录 `dmesg` 里的 `ossfs2` OOM。批次结果：bimanual-assembly 778/800、armnetbench 1216/1219 通过，AtomBench 完成（数字待挂载恢复后读），Beta 和 so101 中断；日志另存 `/mnt/workspace/r2s-data/ds_qc/batch_20261109.log`。验证：`test_ds_qc.py` 4 passed、ruff。
 - **2026-11-09 数据集页默认条目式、加宽「形态 / 本体」**（`chongzheng/ds-list-default`，[BanzhiFlywheelWeb#16](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/16) `7c04ac3`）：默认视图改为列表；「形态 / 本体」列最小 220px（RoboMIND 从 6 行变 2 行），数据集名列允许长 id 断行，表格在 1154px 内容宽度下不再横向溢出。已部署 `split.sh gateway 7c04ac3`。验证：`node test_dataset_catalog.cjs`、页面脚本 `node --check`、本地网关预览截图、Web CI。
 - **2026-11-09 数据集页去掉「盘点与 OSS 扫描进度」卡片**（`chongzheng/ds-drop-scan-card`，[BanzhiFlywheelWeb#15](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/15) `5ec49e8`）：按用户要求删卡片、巡检状态标签和只服务它的函数；`/api/datasets/status` 不变（巡检是否活着看 `patrol.updated`），盘点文件替换后页面照旧自动重读。`PATROL.md`、`DATASET_INVENTORY.md` 相应改写。已部署 `split.sh gateway 5ec49e8`，线上页面确认没有卡片、质检视图还在。验证：`node test_dataset_catalog.cjs`、页面脚本 `node --check`、Web CI。
 - **2026-11-09 质检按数据清单逐个转 LeRobot v3 并清洗**（`chongzheng/datasets-qc-lerobot`，[BanzhiFlywheelWeb#14](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/14)）：协议 `scripts/datasets/QC.md`，脚本 `ds_qc.py`（`convert`：原生 v3 不复制、v2.1 用 lerobot 官方各步转到 OSS `/mnt/data/lerobot_v3/<id>/`、按任务分目录的合集逐子集处理；`clean`：H20 通用规则按 fps 换算，问题码沿用 H20）。和 H20 的差别：短时跳变 10009 只记录，跳变门槛另需超过该维 p99 × 4（只用量程 × 2% 时 anubis 拒 96%）；深度视角不查黑帧；视频总帧数超过 5000 万不解码。页面「数据平台 · 质检」主表改成清单（124 组），点开看问题码、子集、逐条 Episode；AgiBotWorld Alpha 单列一行进原 H20 视图。已部署 `split.sh data|gateway 4ae8ed2`。

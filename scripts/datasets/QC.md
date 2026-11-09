@@ -9,8 +9,10 @@
 - 在 `dsw-1` 上跑（`/mnt/data` 是 OSS，数据后端也在这台）。数据集目录和登记文件（`_stats/_incoming/`）只读。
 - 只写 `/mnt/data/lerobot_v3/`（`DS_QC_ROOT`）和本地暂存 `/root/ds_qc_tmp/`（`DS_QC_TMP`）。
 - 禁止：在数据集目录里写、移、删；解压落盘；改平台代码或数据库；重启 `data_service`。
-- OSS 读进程和 `PATROL.md` 共用 8 个额度：`ds_qc.py` 用 `DS_QC_WORKERS`（默认 4）个读进程，加上在跑的 `ds_scan.py` 合计 ≤ 6。
-  同一时间只跑一个 `ds_qc.py`。
+- OSS 读进程和 `PATROL.md` 共用额度：`ds_qc.py` 用 `DS_QC_WORKERS`（默认 2）个读进程，加上在跑的 `ds_scan.py` 合计 ≤ 3。
+  同一时间只跑一个 `ds_qc.py`。`/mnt/data` 的 `ossfs2` 跑在一个 8 GB 内存上限的容器里，挂载没设 `total_mem_limit`，
+  读得多就被 OOM 杀掉、整个挂载断开（11-09 12:22 巡检扫描时、16:59 清洗 AgiBotWorld-Beta 时各一次）。
+  断开后 `ds_qc.py next` 停下整个队列；没写完的「running」状态（记了 `pid`，进程不在了）下次自动重排。
 
 ## 1. 输出
 ```
@@ -66,7 +68,9 @@
 
 ## 4. 每轮（每天一轮，排在巡检之后）
 1. **加锁**：`mkdir /mnt/data/lerobot_v3/_lock`，失败就退出；锁超过 24 小时只报告，不强删。
-2. **预检**：`mountpoint /mnt/data`；数在跑的 `ds_scan.py` 读进程，算出 `DS_QC_WORKERS`（≤ 6 − 扫描读进程，至少 1，不够就跳过本轮）；
+2. **预检**：`ls /mnt/data/datasets/_stats /mnt/data/lerobot_v3 >/dev/null`（断开后 `mountpoint` 仍然成功，要真读一次）；
+   `dmesg -T | grep 'ossfs2 invoked oom-killer'` 有今天的记录就写进报告；数在跑的 `ds_scan.py` 读进程，
+   算出 `DS_QC_WORKERS`（≤ 3 − 扫描读进程，至少 1，不够就跳过本轮）；
    `/root/ds_qc.py` 和 `main` 的 `scripts/datasets/ds_qc.py` 一致，不一致先停下报告；`df -h /root`，本地剩余 < 250 GB 时不转 v2.1。
 3. **执行**：
 

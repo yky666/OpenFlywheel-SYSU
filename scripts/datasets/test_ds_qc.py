@@ -74,3 +74,19 @@ def test_jumps_extremes_and_structure():
     f["frame_index"] = f["frame_index"].copy()
     f["frame_index"][10] = 11
     assert 10005 in check(f)[0]
+
+
+def test_interrupted_runs_are_due_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(ds_qc, "ROOT", tmp_path / "out")
+    monkeypatch.setattr(ds_qc, "STATS", tmp_path / "stats")
+    reg = {"id": "x", "status": "ready", "path": str(tmp_path / "src")}
+    ds_qc.save_status("x", reg, clean={"state": "running"})
+    assert ds_qc.load_status("x")["clean"]["pid"] == ds_qc.os.getpid()
+    assert not ds_qc.due(reg)  # this process is still running it
+    ds_qc.write_json(ds_qc.status_path("x"), {"clean": {"state": "running", "pid": 2**22 + 1}})
+    assert ds_qc.due(reg)
+    ds_qc.write_json(ds_qc.status_path("x"), {"clean": {"state": "running"}})  # written before pids were kept
+    assert ds_qc.due(reg)
+    assert not ds_qc.mounted()  # stats dir missing
+    (tmp_path / "stats").mkdir()
+    assert ds_qc.mounted()

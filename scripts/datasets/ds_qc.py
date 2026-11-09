@@ -31,7 +31,7 @@ import traceback
 ROOT = Path(os.environ.get("DS_QC_ROOT", "/mnt/data/lerobot_v3"))
 STATS = Path(os.environ.get("DS_STATS", "/mnt/data/datasets/_stats"))
 SCRATCH = Path(os.environ.get("DS_QC_TMP", "/root/ds_qc_tmp"))
-WORKERS = int(os.environ.get("DS_QC_WORKERS", "4"))  # OSS readers; QC.md caps them with ds_scan's
+WORKERS = int(os.environ.get("DS_QC_WORKERS", "2"))  # OSS readers; QC.md caps them with ds_scan's
 SCRATCH_LIMIT = 200e9  # a v2.1 conversion is written to local scratch first: larger sources wait for a bigger disk
 VIDEO_AUTO_FRAMES = (
     50_000_000  # frames × cameras decoded in full by --video auto (~6 h at the measured ~2,200 frames/s)
@@ -114,7 +114,7 @@ def save_status(rid, reg, **stages):
     st = load_status(rid)
     st.update(id=rid, name=reg.get("name"), version=reg.get("version"), source=reg.get("path"), updated=now())
     for k, v in stages.items():
-        st[k] = v
+        st[k] = {**v, "pid": os.getpid()} if isinstance(v, dict) and v.get("state") == "running" else v
     write_json(status_path(rid), st)
     return st
 
@@ -729,13 +729,34 @@ def source_stamp(reg):
     return int(max(times)) if times else None
 
 
+def alive(stage):
+    """A running stage whose process is gone was interrupted: killed, or the mount dropped before it could say so."""
+    try:
+        os.kill(stage["pid"], 0)
+    except PermissionError:
+        return True
+    except (KeyError, TypeError, OSError):
+        return False
+    return True
+
+
+def mounted():
+    """ossfs2 dies when its container runs out of memory; then every path under /mnt/data raises ENOTCONN."""
+    try:
+        os.listdir(STATS)
+        os.listdir(ROOT)
+    except OSError:
+        return False
+    return True
+
+
 def due(reg):
-    """Never done, failed, or its source changed since (QC.md)."""
+    """Never done, failed, interrupted, or its source changed since (QC.md)."""
     if reg.get("status") != "ready" or not reg.get("id"):
         return False
     st = load_status(reg["id"])
     conv, cl = st.get("convert") or {}, st.get("clean") or {}
-    if conv.get("state") == "running" or cl.get("state") == "running":
+    if any(x.get("state") == "running" and alive(x) for x in (conv, cl)):
         return False
     if conv.get("state") == "unsupported" or cl.get("state") == "done":
         return st.get("source_stamp") != source_stamp(reg)
@@ -780,8 +801,16 @@ def main():
         print(json.dumps({k: st.get(k) for k in ("convert", "clean")}, ensure_ascii=False)[:2000])
     elif a.cmd == "next":
         for r in [r for r in registrations() if due(r)][: a.max]:
+            if not mounted():
+                sys.exit(f"ds_qc: {ROOT} or {STATS} is not readable (OSS mount dropped); stopping the queue")
             print(r["id"], flush=True)
-            run(r["id"], a.video)
+            try:
+                run(r["id"], a.video)
+            except OSError:
+                if mounted():
+                    raise
+                traceback.print_exc()
+                sys.exit("ds_qc: the OSS mount dropped during the run; stopping the queue")
     else:
         for r in registrations():
             st = load_status(r.get("id", ""))
