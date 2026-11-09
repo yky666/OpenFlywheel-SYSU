@@ -15,6 +15,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 | 采集轮次 | `real2sim/collections/<任务>-r<n>/`：平台「数据采集」提交的 `request.json`（本轮的候选物体、干扰物、场景、各维度档位和范围、目标合格回合），或 agent 自己跑的轮次写的 `round.json`（同样的字段）；跑完写 `result.json` | 是 |
 | 流水线代码、任务插件 | `scripts/datagen/`、`scripts/datagen/plugins/<任务>.py`；专家动作在 `scripts/g1d/scripted_demo.py` | 是 |
 | 数据集登记 | `scripts/datagen/registry.json` | 是 |
+| 专家版本 | `scripts/datagen/experts.json`（`experts.py`） | 是 |
 | 候选布局、训练分片 | GPU 服务器运行目录的 `Assets/Eval_Layout/RoboDojo/<配置>/<seed>/` | 否 |
 | 原始回合 | 运行目录的 `output/datagen/<批次>/raw/seed<N>/` | 否 |
 | 数据集 | 运行目录的 `output/datagen/<批次>/lerobot/<名称>/`，以及 ModelScope 私有仓库 | 否 |
@@ -78,7 +79,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
    - 颗粒任务的豆子计数会有一两颗的出入，所以 100% 判据偶尔不过，这是正常的。倒的时候豆堆整块滑出的任务（如 `g1d_pour_beans_half_cup`）分叉得多：目标杯里差几十到几百颗，6 回合里 1 回合不再合格（2026-11-01），手臂状态仍在 1e-3 量级。
    - 偏差大，或者计数差很多，说明仿真不可复现，先查原因再发布。
    - 在别的配置下重放失败，说明不能用那个配置评估这份数据训练出的策略。
-8. **发布和登记**：用 `upload.py check`、`upload`、`verify` 三步（在上传环境里，先 `modelscope login`；令牌不要出现在命令行或聊天里）。在 `registry.json` 加一条记录（状态、格式、验收、代码、布局、位置、发布地址、验证结果），更新 `HANDOFF.md`，一起提交。
+8. **发布和登记**：用 `upload.py check`、`upload`、`verify` 三步（在上传环境里，先 `modelscope login`；令牌不要出现在命令行或聊天里）。在 `registry.json` 加一条记录（状态、格式、验收、代码、`expert`（`<任务>@v<N>`，取自 `collection_config.json` 的 `expert`）、布局、位置、发布地址、验证结果），更新 `HANDOFF.md`，一起提交。
 9. **放进平台「数据质检」**：在有原始回合的机器上把导出的数据集转成平台扫描的回合目录（三路相机 H.264，每 100 回合约 150 MB），再在 `5090-2` 上 `r2s publish` 到平台的回合目录 `eval_result`（平台状态目录里，发布后重新扫描）；页面左侧先按数据集（平台「数据」→「数据集」，由多个任务的采集数据组成，草稿 → 已发布，改动新建版本），再按采集数据（`_result.json` 的 `dataset`、`round`；同一任务的多轮，如 RSI 各轮，各是一份采集数据）：
 
    ```bash
@@ -101,6 +102,16 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 - `audit(privileged, quality)`：只用录下来的数据重新计算验收，不通过时抛出 `AssertionError`，返回审计指标。
 - 判据要比任务的 `run_reward` 更严格，并且只用实际几何（参照 `scripts/objects/measuring_cup_shape.py`，任务代码和插件读同一个形状模块）。
 - 在 `scripts/datagen/test_datagen.py` 加一个用合成数据跑 `audit()` 的用例。
+- 插件和专家动作提交以后，登记成这个任务的专家版本（见下一节）。
+
+## 专家版本
+
+一个任务的专家会按实际不断优化，每次优化是一个新版本，旧版本一直能选来采集。版本登记在 `scripts/datagen/experts.json`，只追加：每一版是一个插件（`plugins/<插件>.py`）加上它经 import 用到的全部 `scripts/` 模块（`scripted_demo.py`、`scripts/objects/...`），按某个 commit 的内容记下每个文件的 sha256，再写一句改了什么。
+
+- 登记：专家代码提交后 `python scripts/datagen/experts.py add --task <任务> [--plugin <插件>] --summary "改了什么"`（默认 HEAD，工作区要干净；`--commit` 登记更早的提交），把 `experts.json` 一起提交。同一插件的代码没变时会拒绝。`list` 列出版本，`status` 看当前代码和每个任务最新版本差在哪些文件。
+- 采集：`collect.py` / `run_batch.py` 加 `--expert v<N>`（它决定插件，不用再给 `--plugin`），代码和这一版不一致时直接退出；不加时按插件的最新版本记录，并把不一致的文件写进 `drift`。版本记在每个质检单和 `collection_config.json` 的 `expert`（`task`、`version`、`plugin`、`commit`、`drift`），导出时同一份数据集里必须一致，数据集卡片写出版本。
+- 用旧版本采集：在本机检出里 `python scripts/datagen/experts.py materialize --task <任务> --version v<N> --root <运行目录的本地副本>`，把那一版的源文件（从它的 commit 取）写进运行目录，再传到服务器；流水线其余部分（`collect.py`、env、任务）仍是运行目录自己的。共享文件（如 `scripted_demo.py`）被别的任务改过以后，各任务的旧版本也要这样写入。版本的 commit 不在 `main` 历史里（分支被 squash）时打 tag `experts/<任务>-v<N>` 推到 origin，别的 clone 先 `git fetch origin 'refs/tags/experts/*:refs/tags/experts/*'`。
+- 平台：任务详情「专家版本」列出每一版和用它采的数据（registry 的 `expert`）、轮次；「提交一轮采集」选版本，写进 `request.json` 的 `expert`。采数据不再人工质检：合格按仿真的严格判据（插件验收），平台「数据集」的看板只看分布和视频，判据之外发现问题时标记，被标记的回合不算合格。
 
 ## 上游榜单任务（dual X5）的随机布局
 

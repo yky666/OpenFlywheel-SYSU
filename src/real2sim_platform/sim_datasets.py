@@ -82,9 +82,17 @@ def parts(registry):
                 "env_cfg": e.get("env_cfg"),
                 "location": loc,
                 "published": e.get("published"),
+                "expert": e.get("expert"),  # <task>@v<n> of scripts/datagen/experts.json
             }
         )
     return out
+
+
+def experts(manifest):
+    """{task: [version, ...]} of scripts/datagen/experts.json (`manifest`, a path), without the source hashes."""
+    path = Path(manifest)
+    data = json.loads(path.read_text(encoding="utf-8")).get("experts", {}) if path.is_file() else {}
+    return {task: [{k: v for k, v in e.items() if k != "sources"} for e in entries] for task, entries in data.items()}
 
 
 def error(doc, part_names):

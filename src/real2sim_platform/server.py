@@ -1726,6 +1726,11 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 if not task or not (task.get("locked") or task.get("auto", {}).get("module")):
                     return self.send_json({"error": f"任务 {m[1]} 还没有确认锁定的定义；先登记并确认"}, 400)
                 fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
+            if version := (fields.get("reg") or {}).get("expert"):
+                known = [e["version"] for e in self.info.get("experts", {}).get(m[1], [])]
+                if version not in known:
+                    error = f"任务 {m[1]} 没有专家版本 {version}（已登记：{'、'.join(known) or '无'}）"
+                    return self.send_json({"error": error}, 400)
         if (kind == "task" and not TASK_ID.fullmatch(id_)) or (
             kind == "embodiment" and not EMBODIMENT_ID.fullmatch(id_)
         ):
@@ -2069,6 +2074,7 @@ def main():
         "env_cfgs": sorted(p.stem for p in (ROOT / "env_cfg").glob("g1d*.yml")),  # for the env config pickers
         # what datasets are made of: the exported collected data in registry.json
         "datagen_parts": sim_datasets.parts(ROOT / "scripts" / "datagen" / "registry.json"),
+        "experts": sim_datasets.experts(ROOT / "scripts" / "datagen" / "experts.json"),  # versions per task
     }
     print(f"scanned {scan(store, assets, eval_roots)}", flush=True)
     print(f"Real2Sim platform on http://{args.host}:{args.port}", flush=True)

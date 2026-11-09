@@ -13,6 +13,8 @@ Layouts already recorded in --output are skipped, so a rerun resumes. --no-traje
 expert feasibility filter of benchmark layouts: no images, no HDF5). --plugin picks another plugin of the task (e.g.
 g1d_pour_beans_plus_v2); a plugin with RECORD_TO_END records the whole script and its TAIL instead of stopping once
 the acceptance has held for HOLD frames, and accepts when it holds over the last HOLD frames.
+--expert vN runs version N of the task's expert (scripts/datagen/experts.json, its plugin) and refuses code that is
+not vN's; without it the plugin's newest version is recorded, with the source files that differ from it.
 """
 
 import argparse
@@ -29,6 +31,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.datagen import experts  # noqa: E402
+
 ENV_KEY = "ROBODOJO_DATAGEN"  # JSON config for the in-process policy; survives main.py's os.execv restarts
 CAMERAS = ("cam_head", "cam_left_wrist", "cam_right_wrist")
 SECTIONS = ("Rigid", "Articulation", "Fluid", "Geometry", "Clutter", "Dynamic", "Garment")
@@ -144,6 +148,7 @@ def record_episode(env, plugin, output, cfg):
         layout_sha256=sha256(layout_file),
         planned_poses=planned_poses(env.seed_manager.get_seed_scene_info(layout_id)),
         revision=cfg.get("revision"),
+        expert=cfg.get("expert"),
     )
     episode = plugin.Episode(env)
     obs = env.get_obs()
@@ -215,7 +220,18 @@ def main():
     parser.add_argument("--stop-file", type=Path, help="finish the current episode, then stop, once this exists")
     parser.add_argument("--no-trajectory", action="store_true", help="write only the sidecars")
     parser.add_argument("--plugin", help="plugin module under scripts/datagen/plugins (default: the task's)")
+    parser.add_argument("--expert", help="expert version of the task, e.g. v2 (scripts/datagen/experts.json)")
     args, remaining = parser.parse_known_args()
+    try:
+        if args.expert:
+            args.plugin = experts.resolve(args.task, args.expert, args.plugin)["plugin"]
+        expert = experts.record(args.task, args.expert, args.plugin or args.task)
+    except experts.ExpertError as err:
+        sys.exit(f"[datagen] {err}")
+    if expert is None:
+        print(f"[datagen] {args.task} has no registered expert version (scripts/datagen/experts.py add)", flush=True)
+    elif expert["drift"]:
+        print(f"[datagen] code differs from {args.task} {expert['version']}: {', '.join(expert['drift'])}", flush=True)
     files = layout_files(args.env_cfg, args.seed, args.task)
     wanted = [int(i) for i in args.layout_ids.split(",") if i.strip()] or range(len(files))
     args.output.mkdir(parents=True, exist_ok=True)
@@ -233,6 +249,7 @@ def main():
         stop_file=str(args.stop_file.resolve()) if args.stop_file else None,
         trajectory=not args.no_trajectory,
         revision=json.loads(os.environ.get("ROBODOJO_REVISION", "null")) or code_revision(),
+        expert=expert,
     )
     os.environ[ENV_KEY] = json.dumps(cfg)
     os.environ["EVAL_NUM"] = str(len(todo))

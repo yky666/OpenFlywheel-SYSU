@@ -23,7 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 CONVERTER = ROOT / "XPolicyLab/scripts/transform_lerobot_v30_format.py"
 CAMERAS = {"cam_high": "cam_head", "cam_left_wrist": "cam_left_wrist", "cam_right_wrist": "cam_right_wrist"}
-SAME = ("task", "plugin", "acceptance_version", "physics_dt", "fps", "cameras", "state_keys")
+SAME = ("task", "plugin", "acceptance_version", "physics_dt", "fps", "cameras", "state_keys", "expert")
 
 
 def layout_key(quality):
@@ -49,7 +49,7 @@ def select(raws, count):
             break
     else:
         raise ValueError(f"Only {len(chosen)} accepted episodes with distinct layouts in {raws}; need {count}")
-    mixed = [k for k in SAME if len({json.dumps(q[k]) for _, q in chosen}) > 1]
+    mixed = [k for k in SAME if len({json.dumps(q.get(k)) for _, q in chosen}) > 1]
     if mixed:
         raise ValueError(f"Episodes disagree on {mixed}")
     return sorted(chosen, key=lambda c: c[1]["env_cfg"])
@@ -95,6 +95,13 @@ def verify(dataset_dir, name, chosen):
     return dict(status="verified", episodes=dataset.num_episodes, frames=dataset.num_frames, fps=dataset.fps)
 
 
+def expert_line(expert):
+    if not expert:
+        return "no registered version (collected before scripts/datagen/experts.json)"
+    line = f"`{expert['task']}` {expert['version']} (scripts/datagen/experts.json, code of {expert['commit'][:9]})"
+    return line + (f"; these files differed from it: {', '.join(expert['drift'])}" if expert["drift"] else "")
+
+
 def card(name, config, chosen, verification):
     q = chosen[0][1]
     revision = config.get("revision") or {}
@@ -119,6 +126,7 @@ Unitree G1-D (Dex1-1 grippers) `{q["task"]}` demonstrations generated in simulat
 - Simulation: env config {envs}, physics step {q["physics_dt"]:.6f} s. Evaluate policies trained on this data with
   the same `--env-cfg`.
 - Acceptance: `{q["acceptance_version"]}` (`{q["plugin"]}`), held for {q["hold_frames"]} frames.
+- Expert: {expert_line(q.get("expert"))}.
 - Layouts: {layouts}, marked as training layouts; do not evaluate on them.
 - Code: {revision.get("commit", "unknown")} (uncommitted changes: {revision.get("dirty", "unknown")}).
 

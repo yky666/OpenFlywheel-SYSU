@@ -23,7 +23,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 108571; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 641 layouts 0/1/2: all reaccepted and task success, arm state within 8.2e-4 rad, gripper within 1.3e-3",
-      "notes": "Collection round g1d_sort_blocks_by_color-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-6 (18:04-20:27; 2 GPUs shared with idle EWAM policy servers, then 3 free GPUs from 19:00) because 5090-2 had no free GPU; exported there with a venv of the robodojo-lerobot package versions (lerobot 0.4.4) on the RoboDojo env's torch."
+      "notes": "Collection round g1d_sort_blocks_by_color-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-6 (18:04-20:27; 2 GPUs shared with idle EWAM policy servers, then 3 free GPUs from 19:00) because 5090-2 had no free GPU; exported there with a venv of the robodojo-lerobot package versions (lerobot 0.4.4) on the RoboDojo env's torch.",
+      "expert": "g1d_sort_blocks_by_color@v1"
     },
     {
       "name": "g1d_office_sort_blocks_by_shape_100",
@@ -47,7 +48,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 108909; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 651 layouts 0/1/2: all reaccepted and task success, arm state within 2.8e-4 rad, gripper within 1.7e-4",
-      "notes": "Collection round g1d_sort_blocks_by_shape-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-6 (18:04-20:27; 2 GPUs shared with idle EWAM policy servers, then 3 free GPUs from 19:00) because 5090-2 had no free GPU; exported there with a venv of the robodojo-lerobot package versions (lerobot 0.4.4) on the RoboDojo env's torch."
+      "notes": "Collection round g1d_sort_blocks_by_shape-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-6 (18:04-20:27; 2 GPUs shared with idle EWAM policy servers, then 3 free GPUs from 19:00) because 5090-2 had no free GPU; exported there with a venv of the robodojo-lerobot package versions (lerobot 0.4.4) on the RoboDojo env's torch.",
+      "expert": "g1d_sort_blocks_by_shape@v1"
     },
     {
       "name": "g1d_office_build_block_pattern_100",
@@ -71,7 +73,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 126371; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of 6 episodes (seed 611 layouts 0/1/2, seed 613 layouts 3/4/5): all reaccepted and task success, arm state within 5.4e-5 rad, gripper within 1.7e-3",
-      "notes": "Collection round g1d_build_block_pattern-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-4 (GPU 0, 3 shards x 10 envs, 10:34-13:59) because 5090-2 had no free GPU."
+      "notes": "Collection round g1d_build_block_pattern-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Collected on 5090-4 (GPU 0, 3 shards x 10 envs, 10:34-13:59) because 5090-2 had no free GPU.",
+      "expert": "g1d_build_block_pattern@v1"
     },
     {
       "name": "g1d_lab_pour_half_cup_red_beans_eps380_100",
@@ -95,7 +98,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 55016; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of 6 episodes (seed 611 layouts 0/2/3, seed 617 layouts 4/11/18): arm state within 3.4e-3 rad, gripper within 6e-3, 5 reaccepted, beans in the target differ by 9-533 (seed 611 layout 2 replayed to 15% fill)",
-      "notes": "Collection round g1d_pour_beans_half_cup-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Known twin gaps: half the real bean load, so the expert tilts to ~100 deg with the target cup lifted 12 cm (real ~31 deg, 6 cm). Collected on 5090-4 because 5090-2 had no free GPU."
+      "notes": "Collection round g1d_pour_beans_half_cup-r1 on the platform. Complete and audited, not uploaded (ModelScope / OSS). Known twin gaps: half the real bean load, so the expert tilts to ~100 deg with the target cup lifted 12 cm (real ~31 deg, 6 cm). Collected on 5090-4 because 5090-2 had no free GPU.",
+      "expert": "g1d_pour_beans_half_cup@v1"
     },
     {
       "name": "g1d_aurora_v3_wide_45mm_delivery_sample",
@@ -141,7 +145,8 @@
         "path": "output/datagen/shenzhen-beans-v2/lerobot/g1d_shenzhen_pour_beans_cup_or_mug_500"
       },
       "published": "ModelScope dataset ChongZheng/g1d_shenzhen_pour_beans_cup_or_mug_500 (private), 50 data files checked against local size and sha256",
-      "validation": "export read-back 500 / 199697; audit.py recomputed acceptance for 500/500, distinct layouts; open-loop replay of 8 episodes: arm state within 2e-3 rad, 6 reaccepted, 2 diverged in the granular beans"
+      "validation": "export read-back 500 / 199697; audit.py recomputed acceptance for 500/500, distinct layouts; open-loop replay of 8 episodes: arm state within 2e-3 rad, 6 reaccepted, 2 diverged in the granular beans",
+      "expert": "g1d_pour_beans_cup_or_mug@v1"
     },
     {
       "name": "g1d_office_pour_beans_random_hand_yaw_100",
@@ -234,7 +239,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 28720; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 671 layouts 0/1/2: all reaccepted and task success, arm state within 5.5e-6 rad, gripper within 3.0e-5",
-      "notes": "Collection round g1d_place_block_on_mark-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_place_block_on_mark-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_place_block_on_mark@v1"
     },
     {
       "name": "g1d_office_stack_block_on_block_100",
@@ -258,7 +264,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 28685; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 681 layouts 0/1/2: all reaccepted and task success, arm state within 2.1e-5 rad, gripper within 1.2e-5",
-      "notes": "Collection round g1d_stack_block_on_block-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_stack_block_on_block-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_stack_block_on_block@v1"
     },
     {
       "name": "g1d_office_pick_named_block_100",
@@ -282,7 +289,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 16209; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 691 layouts 0/1/2: all reaccepted and task success, arm state within 2.3e-5 rad, gripper within 4.4e-6",
-      "notes": "Collection round g1d_pick_named_block-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:55-14:25; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_pick_named_block-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:55-14:25; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). An earlier start on 5090-4 (~90 episodes) was dropped when its /data filled up. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_pick_named_block@v1"
     },
     {
       "name": "g1d_office_put_block_in_tray_100",
@@ -306,7 +314,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 28701; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 701 layouts 0/1/2: all reaccepted and task success, arm state within 1.1e-5 rad, gripper within 3.6e-4",
-      "notes": "Collection round g1d_put_block_in_tray-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_put_block_in_tray-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:56-14:41; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_put_block_in_tray@v1"
     },
     {
       "name": "g1d_office_rotate_block_parallel_100",
@@ -330,7 +339,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 28583; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 711 layouts 0/1/2: all reaccepted and task success, arm state within 5.3e-6 rad, gripper within 7.2e-6",
-      "notes": "Collection round g1d_rotate_block_parallel-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (14:44-15:30; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Collected with 8e3fd59 (place_turned lets go with the gripper fully open: at the grip width the fingertips turned a 90 mm plank 6-17 deg as the hand backed off); the run dir is a copy of the main one with that code, Assets linked to it. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_rotate_block_parallel-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (14:44-15:30; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Collected with 8e3fd59 (place_turned lets go with the gripper fully open: at the grip width the fingertips turned a 90 mm plank 6-17 deg as the hand backed off); the run dir is a copy of the main one with that code, Assets linked to it. Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_rotate_block_parallel@v1"
     },
     {
       "name": "g1d_office_line_up_blocks_100",
@@ -354,7 +364,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 85518; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 721 layouts 0/1/2: all reaccepted and task success, arm state within 3.4e-5 rad, gripper within 1.6e-3",
-      "notes": "Collection round g1d_line_up_blocks-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:58-15:56; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_line_up_blocks-r1 on the platform. Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:58-15:56; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_line_up_blocks@v1"
     },
     {
       "name": "g1d_office_build_block_pattern_r2_100",
@@ -378,7 +389,8 @@
       },
       "published": "no",
       "validation": "export read-back 100 / 147423; audit.py recomputed acceptance for 100/100, distinct layouts; open-loop replay of seed 661 layouts 0/1/2: all reaccepted and task success, arm state within 3.2e-5 rad, gripper within 7.6e-4",
-      "notes": "Collection round g1d_build_block_pattern-r2 on the platform: round 2 of the block pattern task, ten patterns (round 1 has the first three). Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:59-17:29; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there."
+      "notes": "Collection round g1d_build_block_pattern-r2 on the platform: round 2 of the block pattern task, ten patterns (round 1 has the first three). Complete and audited, published to 数据质检 (pending review), not uploaded (ModelScope / OSS). Collected on 5090-6 (13:59-17:29; 3 shards on one GPU); exported there with the run dir's lerobot-venv (lerobot 0.4.4). Moved with its raw episodes to the same path on 5090-2 on 11-02 (5090-6 /data was at 99%); the raw paths in collection_quality.json hold there.",
+      "expert": "g1d_build_block_pattern@v2"
     },
     {
       "name": "g1d_pour_beans_plus_1000",
@@ -401,7 +413,8 @@
         "path": "g1d_pour_beans_plus_1000.tar"
       },
       "published": "OSS oss://ai-yw2030-oss/2030-EAI/chongzheng/openwam_g1/data/g1d_pour_beans_plus_1000.tar (35206410240 bytes, sha256 7cea9694c3852d23a55a9fe275909da4f472bd7dd129f2f7fc8e444526146a6c, read back from OSS); ModelScope dataset ChongZheng/g1d_pour_beans_plus_1000 (private), revision 326016a7440a5d77b594f95b3871e36a5b201ee1, 188 files checked against local size and sha256 (uploaded from dsw-1 on 2026-11-05)",
-      "validation": "export read-back 1000 / 646001; audit.py (plugin tolerance +0.05 mm on the rest height for sidecars that round start_z to 0.1 mm) recomputed acceptance plus_v1 for 1000/1000, distinct layouts; final_validation.json and sha256.json inside the tar; exported and audited on dsw-1:/root/beans-plus/lerobot/g1d_pour_beans_plus_1000"
+      "validation": "export read-back 1000 / 646001; audit.py (plugin tolerance +0.05 mm on the rest height for sidecars that round start_z to 0.1 mm) recomputed acceptance plus_v1 for 1000/1000, distinct layouts; final_validation.json and sha256.json inside the tar; exported and audited on dsw-1:/root/beans-plus/lerobot/g1d_pour_beans_plus_1000",
+      "expert": "g1d_pour_beans_plus@v1"
     },
     {
       "name": "g1d_pour_beans_plus_narrow_1000",
@@ -426,7 +439,8 @@
       },
       "published": "OSS oss://ai-yw2030-oss/2030-EAI/chongzheng/openwam_g1/data/g1d_pour_beans_plus_narrow_1000.tar (25521418240 bytes, sha256 7ec74b6d222e9c15751e9b14036fad1cce06fc53c0c97a99835ee0d46c84da22, read back from OSS); Huawei OBS obs:yw-2030-extern/Employee/chongzheng/datasets/g1d_pour_beans_plus_narrow_1000/ (the dataset folder, 140 files, rclone check --download) and raw/beans-narrow-20261106/ (all 1140 accepted HDF5 + sidecars, per-batch obs_sha256.txt; mounted at /obs/Employee/chongzheng/ on the 5090s), raw/beans-narrow-20261106-meta/<host>.tar (per collection host: candidate and shard layouts 1401-2069, batch status and config, every sidecar json including rejected episodes, logs and run scripts); ModelScope dataset ChongZheng/g1d_pour_beans_plus_narrow_1000 (private, anonymous API 404), revision 471fc5d8aa14ac9c15fb9895e19b1662d46216d8, 140 files checked against local size and sha256 (uploaded from dsw-1 on 2026-11-07)",
       "validation": "export read-back 1000 / 664785; audit.py recomputed acceptance plus_v1 for 1000/1000, distinct layouts (beans 462 every episode, distractors moved <= 1.77 cm, final tilt <= 8.8 deg); final_validation.json and sha256.json inside the tar; exported and audited on 5090-3 from the OBS raw copy; no open-loop replay check",
-      "notes": "Collected 2026-11-06 on 5090-1..6 and 5090-10..15 (run dir /data/robodojo-runs/beans-narrow-20261106/), each accepted episode archived to OBS as it landed; batches narrow_l, narrow_n, narrow_p never produced episodes. 数据质检: 1000 episodes under dataset g1d_pour_beans_plus_narrow_1000, round g1d_pour_beans_plus-r2."
+      "notes": "Collected 2026-11-06 on 5090-1..6 and 5090-10..15 (run dir /data/robodojo-runs/beans-narrow-20261106/), each accepted episode archived to OBS as it landed; batches narrow_l, narrow_n, narrow_p never produced episodes. 数据质检: 1000 episodes under dataset g1d_pour_beans_plus_narrow_1000, round g1d_pour_beans_plus-r2.",
+      "expert": "g1d_pour_beans_plus@v2"
     },
     {
       "name": "robodojo_official_arrange_largest_number_100",

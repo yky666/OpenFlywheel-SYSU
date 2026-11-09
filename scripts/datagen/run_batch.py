@@ -31,6 +31,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
+from scripts.datagen import experts  # noqa: E402
 from scripts.datagen.collect import SECTIONS, code_revision, layout_dir, layout_files, load_yaml, sha256  # noqa: E402
 
 SOURCES = ("scripts/datagen", "scripts/g1d", "scripts/objects", "src/eval_client", "env", "task/RoboDojo", "utils")
@@ -139,6 +140,16 @@ def remaining(args, seed):
     return [i for i in range(len(layout_files(args.env_cfg, seed, args.task))) if f"episode_{i:06d}" not in done]
 
 
+def expert_version(args):
+    """experts.record for the workers' code (collect.py checks it again); exits when --expert's code is not here."""
+    try:
+        if args.expert:
+            args.plugin = experts.resolve(args.task, args.expert, args.plugin)["plugin"]
+        return experts.record(args.task, args.expert, args.plugin or args.task)
+    except experts.ExpertError as err:
+        sys.exit(f"[run_batch] {err}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", type=Path, required=True)
@@ -161,6 +172,7 @@ def main():
     parser.add_argument("--revision", help="code commit to record when this run dir is not a git checkout")
     parser.add_argument("--no-trajectory", action="store_true", help="sidecars only (expert feasibility filter)")
     parser.add_argument("--plugin", help="collect.py --plugin: another plugin of the task")
+    parser.add_argument("--expert", help="collect.py --expert: expert version of the task (experts.json), e.g. v2")
     args = parser.parse_args()
     config_path = args.output / "collection_config.json"
     if args.resume:
@@ -169,10 +181,13 @@ def main():
             setattr(args, key, config[key])
         args.no_trajectory = config.get("no_trajectory", False)
         args.plugin = config.get("plugin")
+        args.expert = (config.get("expert") or {}).get("version") if config.get("expert_pinned") else None
         config.setdefault("resumed_unix", []).append(time.time())
+        expert_version(args)
     else:
         if None in (args.task, args.env_cfg, args.candidates, args.shards, args.target):
             parser.error("--task, --env-cfg, --candidates, --shards and --target are required without --resume")
+        expert = expert_version(args)
         args.output.mkdir(parents=True, exist_ok=False)
         env_cfg = load_yaml(ROOT / "env_cfg" / f"{args.env_cfg}.yml")
         config = dict(
@@ -187,11 +202,13 @@ def main():
             target=args.target,
             no_trajectory=args.no_trajectory,
             plugin=args.plugin,
+            expert_pinned=bool(args.expert),
             revision=code_revision() or (dict(commit=args.revision, dirty=None) if args.revision else None),
             started_unix=time.time(),
         )
         layouts = make_shards(args)
         config.update(source_sha256=source_hashes(), asset_sha256=asset_hashes(layouts, env_cfg))
+        config["expert"] = expert
     write_json(config_path, config)
     raw, stop = args.output / "raw", args.output / "STOP"
     if stop.exists() and accepted_count(raw) < args.target:
@@ -219,6 +236,7 @@ def main():
             cmd += ["--layout-ids", ",".join(map(str, ids)), "--device", "cuda:0", "--device_id", "0"]
             cmd += ["--no-trajectory"] if args.no_trajectory else []
             cmd += ["--plugin", args.plugin] if args.plugin else []
+            cmd += ["--expert", args.expert] if args.expert else []
             # With every GPU visible each worker also keeps a CUDA context on all the others (~250 MB each), which
             # with 4 workers per GPU on 8 GPUs pushes a card past 32 GB.
             run_env = dict(env, CUDA_VISIBLE_DEVICES=str(gpu))

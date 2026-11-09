@@ -1233,6 +1233,7 @@ def test_task_lock_and_rounds(tmp_path, monkeypatch):
     store.sync("task", {"g1d_stack_blocks": {"module": "task/RoboDojo/tasks/g1d_stack_blocks.py"}})
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
     server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    monkeypatch.setattr(server.Handler, "info", {"experts": {"g1d_stack_blocks": [{"version": "v1"}]}}, raising=False)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
@@ -1279,7 +1280,12 @@ def test_task_lock_and_rounds(tmp_path, monkeypatch):
         request = json.loads((tmp_path / "collections/g1d_wipe_table-r1/request.json").read_text(encoding="utf-8"))
         assert request["round"] == "g1d_wipe_table-r1" and request["target"] == 100
         code_round = "/api/items?kind=collection&id=g1d_stack_blocks-r1"  # a task defined in code also gets rounds
-        assert call("bob", "PUT", code_round, {"registered": True, "reg": {"task": "g1d_stack_blocks"}})[0] == 200
+        pinned = {"registered": True, "reg": {"task": "g1d_stack_blocks", "expert": "v9"}}
+        assert call("bob", "PUT", code_round, pinned)[0] == 400  # not a registered expert version
+        pinned["reg"]["expert"] = "v1"
+        assert call("bob", "PUT", code_round, pinned)[0] == 200
+        request = json.loads((tmp_path / "collections/g1d_stack_blocks-r1/request.json").read_text(encoding="utf-8"))
+        assert request["expert"] == "v1"
 
         synced = tmp_path / "collections/g1d_stack_blocks-r2"  # an RSI round the agent ran and published itself
         synced.mkdir(parents=True)
