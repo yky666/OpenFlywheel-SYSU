@@ -39,7 +39,7 @@
 
 - **资产库审核**（「资产 · 资产入库」，批准后 `ssh 5090-2 r2s sync-assets`）：办公室第三版 `20261106-215349-04078f` **批准**，`20261106-163913-797820`、`20261106-152222-a3fcfc` **驳回**；倒豆 Plus 基准布局 `20261106-143704-f50ca4` 批准，否则平台评测找不到 seed 1320–1328 的布局。
 - 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
-- 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.4；新建数据集组的名称、链接、来源类型等由管理员补。
+- 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.5（11-09 起一天一轮，每轮都做实测缺口和元数据补全）；新建数据集组的名称、链接、来源类型等由管理员补。
 - 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
 - G1-D `arm` 执行器 `effort_limit_sim=100` 要改回 URDF 值（肩肘 25、腕 5 N·m），用户已要求，单独开分支并做 GPU 回放验证，在 CONTRACT 记一笔。
 
@@ -66,6 +66,7 @@
 
 ## 最近任务
 
+- **2026-11-09 数据集列表改列、巡检改成一天一次**（`chongzheng/platform-simds-columns`，[BanzhiFlywheelWeb#11](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/11)）：仿真平台「数据集」列表去掉「采集数据」列，「回合」改为「Episode」，新增「时长」（registry 的 frames ÷ fps，`sim_datasets.parts()` 带上 `fps`），「平台回合」改为单行的「合格」（合格数 / 发布到平台的 Episode 数）；任务列截断、不换行。组成表和看板同样改。具身数据清单巡检超过 26 小时没报告才标红（原来 1 小时）。验证：内联脚本语法、`test_dataset_catalog.cjs`、`src/real2sim_platform` 32 passed；本地预览列表和看板。
 - **2026-11-09 专家脚本版本和数据看板**（`chongzheng/platform-expert-versions`，[PR #198](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/198)、[BanzhiFlywheelWeb#10](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/10)）：版本登记在 `scripts/datagen/experts.json`，每个版本是插件 + commit + 它 import 到的全部源文件的 sha256；从 git 回填了 14 个任务的 17 个版本。用 `experts.py list|status|add|materialize` 管理，`collect.py` / `run_batch.py --expert vN` 在代码不符时拒绝运行，`quality.json` 和 registry 都写 `expert`。平台：任务详情有「专家版本」，采集向导可选版本（服务端校验）；「数据质检」改成从「数据集」进入的「数据看板」，只留「标记问题」（F），合格 = 严格判据成功且没被标记。3 个不在 `main` 历史里的版本 commit 打了 tag `experts/<task>-vN`。
   - 验证：CI 通过；本地预览了看板、标记、任务详情和向导。没跑 GPU 采集。
   - 遗留：当前 `main` 上多数任务和最新版本有差异（共享的 `scripted_demo.py` 后来又改过），下次正式采集前先 `experts.py status`，确认改动后 `add` 一个新版本。说明在 `scripts/datagen/SKILL.md`「专家版本」。

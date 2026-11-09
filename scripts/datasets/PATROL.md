@@ -1,4 +1,4 @@
-# 公开数据集巡检协议 v1.4（/mnt/data/datasets → 数据平台）
+# 公开数据集巡检协议 v1.5（/mnt/data/datasets → 数据平台）
 
 巡检 agent 定时把 `/mnt/data/datasets` 里新下载的公开数据集扫成统计并写进平台盘点。平台数据后端（`dsw-1` 的
 `BanzhiFlywheelWeb/data_service.py`）每分钟最多读一次 `_stats/*/summary.json` 和 `_stats/_patrol/latest.json`，
@@ -36,7 +36,7 @@
 - `"status": "ignored"`：不是数据集（团队的转换产物、特征缓存、坏副本等），`note` 写原因；巡检不列出、不扫。
 - 机构目录（下面是多个数据集）不登记，只登记它下面的数据集目录。
 
-## 2. 每轮巡检（30 分钟一轮）
+## 2. 每轮巡检（每天一轮）
 1. **加锁**：`mkdir _stats/_patrol/lock`，失败就退出本轮；锁超过 6 小时只报告，不强删。
 2. **预检**：`mountpoint /mnt/data`；数正在跑的 `ds_scan.py` 和它们的 `DS_SCAN_WORKERS`，算剩余读进程额度；
    从 `ps` 里 `data_service.py` 的命令行取 `--inventory` 和 `--stats` 的实际路径。
@@ -66,7 +66,7 @@
      同一数据集已有扫描在跑就不重复起；重跑会跳过已完成的单元。
    - **停掉的扫描重新排队**：`summary.json` 没完成、`ps` 里又没有它的 `ds_scan.py`（机器重启、进程被杀都会这样），就按原命令重新排队，
      优先于新数据集。同一数据集一天最多重排 2 次；第二遍后仍有 `.failed` 单元或进度不动，记 `needs_human` 并写进 `alerts`。
-5. **汇总并写盘点**（有扫描结束、`summary.json` 变了或有新的 `ready` 登记时，最多每小时一次）：
+5. **汇总并写盘点**（有扫描结束、`summary.json` 变了或有新的 `ready` 登记时，每轮最多一次）：
    1. `python3 /root/ds_report.py <name>...`。
    2. `cp <INVENTORY> /root/ds_before.json && python3 /root/ds_apply.py /root/ds_before.json <STATS> /root/ds_new.json /mnt/data/datasets/_stats/_incoming`
       （第 4 个参数让它先给盘点里没有的 `ready` 登记建组和版本，数值留空、`state`「已下载」；不要手改盘点 JSON。
@@ -74,11 +74,11 @@
    3. `node BanzhiFlywheelWeb/test_dataset_catalog.cjs /root/ds_new.json`（`dsw-1` 没有 node 就拷到有 node 的机器上校验）。不通过不替换，报告。
    4. `cp <INVENTORY> <INVENTORY>.bak-$(date +%Y%m%d-%H%M%S) && cp /root/ds_new.json <INVENTORY>.tmp && mv <INVENTORY>.tmp <INVENTORY>`
 6. **报告**：写 `_stats/_patrol/latest.json`（第 3 节；先写 `latest.json.tmp` 再 `mv`），在 `_stats/_patrol/patrol.log` 追加一行摘要。
-   每天第一轮另做第 4 节（实测缺口）和第 5 节（元数据补全）。
+   每轮另做第 4 节（实测缺口）和第 5 节（元数据补全）。
 7. **解锁**：`rmdir _stats/_patrol/lock`。
 
 ## 3. 巡检报告 `_stats/_patrol/latest.json`
-每轮都写，即使没有变化：页面按文件修改时间判断巡检是否还活着，超过一小时没更新就标红「巡检停了」。
+每轮都写，即使没有变化：页面按文件修改时间判断巡检是否还活着，超过 26 小时没更新就标红「巡检停了」。
 
 ```json
 {"schema": 1, "at": "2026-11-04T10:30:00+08:00",
@@ -103,7 +103,7 @@
   | `missing` | 盘点或登记里有，目录不在了 | 逐条列出 |
 
 - `alerts`：要人看的事，一条一句话：第二遍后仍有 `.failed` 单元、扫描 20 分钟没有新输出、盘点校验失败、读进程超额、`/mnt/data` 掉挂载、锁超过 6 小时。
-- `gaps`：缺本地实测的盘点组（第 4 节），每天第一轮重算，其余轮次照抄上一轮。
+- `gaps`：缺本地实测的盘点组（第 4 节），每轮重算。
 - 页面只读 `at`、`datasets`、`alerts`、`gaps` 四个字段，其余字段（预检结果、脚本校验等）可以照写，页面不显示；`note`、`alerts` 里不写服务器名、密钥、内部连接信息（页面对所有登录用户可见）。字符串超过 300 字会被截断，逐条列出的最多 50 条、`alerts` 最多 20 条、`gaps` 最多 200 条。
 
 ## 4. 实测缺口（每天一次）

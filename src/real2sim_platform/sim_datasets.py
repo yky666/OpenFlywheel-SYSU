@@ -79,6 +79,7 @@ def parts(registry):
                 "created": e.get("created"),
                 "episodes": e.get("episodes"),
                 "frames": e.get("frames"),
+                "fps": e.get("fps"),
                 "env_cfg": e.get("env_cfg"),
                 "location": loc,
                 "published": e.get("published"),
