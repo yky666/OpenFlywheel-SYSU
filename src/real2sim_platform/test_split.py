@@ -8,6 +8,7 @@ import http.client
 from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
+import sqlite3
 import sys
 import threading
 
@@ -15,6 +16,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import core
 import data_service
 import gateway
+import qc_lerobot
 import server
 
 
@@ -286,6 +288,50 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         assert Quality.saved == [(1, 2, "rejected", "鲍")]  # signed by the account, not the body
         assert ann("GET", "/api/qc/export?run=r1") == (200, b"task_id,episode_id\n1,2\n")
         assert ann("GET", "/api/qc/runs?run=a&run=b")[0] == 400
+
+        assert ann("GET", "/api/qc/datasets")[0] == 404  # ds_qc.py's output not mounted
+        cleaned = tmp_path / "lerobot_v3"  # what ds_qc.py writes: a status per registration, results per dataset
+        (cleaned / "_status").mkdir(parents=True)
+        (cleaned / "_qc" / "beta").mkdir(parents=True)
+        status = {"id": "beta", "name": "AgiBotWorld-Beta", "version": "lerobotv3", "convert": {"state": "native"}}
+        (cleaned / "_status" / "beta.json").write_text(json.dumps({**status, "clean": {"state": "done"}}))
+        (cleaned / "_status" / "other.json").write_text(json.dumps({"id": "mismatch"}))  # skipped: id is not the name
+        (cleaned / "_qc" / "beta" / "summary.json").write_text(json.dumps({"total": 3, "codes": {"10010": 1}}))
+        db = sqlite3.connect(cleaned / "_qc" / "beta" / "results.sqlite")
+        db.execute(
+            "CREATE TABLE episodes (subset TEXT NOT NULL, episode_index INTEGER NOT NULL, status TEXT NOT NULL,"
+            " codes TEXT NOT NULL, frames INTEGER, task TEXT, metrics TEXT NOT NULL,"
+            " PRIMARY KEY (subset, episode_index))"
+        )
+        db.executemany(
+            "INSERT INTO episodes VALUES (?,?,?,?,?,?,?)",
+            [
+                ("327", 0, "pass", "[10009]", 500, '["pick"]', '{"data": {"jump_rows": 2}}'),
+                ("327", 1, "reject", "[10009, 10010]", 480, None, '{"data": {"jump_rows": 14}}'),
+                ("351", 0, "pass", "[]", 300, None, "{}"),
+            ],
+        )
+        db.commit()
+        db.close()
+        Data.dqc = qc_lerobot.DatasetQC(cleaned)
+        assert [s["id"] for s in ann("GET", "/api/qc/datasets")[1]["items"]] == ["beta"]
+        assert ann("GET", "/api/qc/datasets/beta")[1]["summary"]["codes"] == {"10010": 1}
+        listed = ann("GET", "/api/qc/datasets/beta/episodes?code=10010")[1]
+        assert listed["total"] == 1 and listed["items"][0] == {
+            "subset": "327",
+            "episode": 1,
+            "status": "reject",
+            "codes": [10009, 10010],
+            "frames": 480,
+        }
+        assert ann("GET", "/api/qc/datasets/beta/episodes?subset=351")[1]["total"] == 1
+        assert ann("GET", "/api/qc/datasets/beta/episodes?status=pass&page_size=1")[1]["pages"] == 2
+        detail = ann("GET", "/api/qc/datasets/beta/episodes/0?subset=327")[1]
+        assert detail["task"] == ["pick"] and detail["metrics"]["data"]["jump_rows"] == 2
+        assert ann("GET", "/api/qc/datasets/beta/episodes/0")[0] == 404  # subset "" has no episode 0
+        assert ann("GET", "/api/qc/datasets/Beta")[0] == 400 and ann("GET", "/api/qc/datasets/none")[0] == 404
+        assert ann("GET", "/api/qc/datasets/beta/episodes?status=bad")[0] == 400
+        assert ann("PUT", "/api/qc/datasets/beta", {})[0] == 404  # read only
 
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)  # ranges and keep-alive through the proxy
         for want in (b"2345", b"6789"):
