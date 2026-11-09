@@ -1,0 +1,29 @@
+# Mount of obs://yw-2030-extern/<instance>/ at /obs/<instance> (instances: Public, Employee).
+# Writable: everyone on a host shares one key, so OBS cannot tell who deleted what; Public/ stays create-only only
+# if the key's IAM policy denies deletes there. OBS_RW=--read-only in obs-mount-<instance>.env makes one mount read-only.
+# Defaults fit the Slurm nodes (rjob group, block cache on /scratch); other hosts override them in obs-mount.env.
+[Unit]
+Description=OBS %i mount
+Wants=network-online.target
+After=network-online.target scratch.mount
+ConditionPathExists=/etc/robodojo-cluster/rclone.conf
+
+[Service]
+Type=notify
+Environment=OBS_GID=19999 OBS_UMASK=007 OBS_RW= "OBS_CACHE=--vfs-cache-mode full --cache-dir /scratch/rclone-cache --vfs-cache-max-size 200G --vfs-cache-max-age 72h --vfs-cache-min-free-space 300G"
+EnvironmentFile=-/etc/robodojo-cluster/obs-mount.env
+EnvironmentFile=-/etc/robodojo-cluster/obs-mount-%i.env
+ExecStartPre=/bin/mkdir -p /obs/%i
+ExecStart=/usr/local/bin/rclone mount obs:yw-2030-extern/%i /obs/%i \
+    --config /etc/robodojo-cluster/rclone.conf --allow-other $OBS_RW \
+    --uid 0 --gid ${OBS_GID} --umask ${OBS_UMASK} $OBS_CACHE \
+    --dir-cache-time 5m --vfs-read-chunk-streams 16 --vfs-read-chunk-size 32M --buffer-size 32M \
+    --s3-upload-concurrency 16 --s3-chunk-size 64M \
+    --log-file /var/log/rclone-obs-%i.log --log-level NOTICE
+ExecStop=/bin/fusermount -uz /obs/%i
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

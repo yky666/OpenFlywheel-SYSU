@@ -1,0 +1,15 @@
+[Unit]
+Description=SSH forward 127.0.0.1:16821 -> 5090 Slurm job gateway (5090-10 192.168.0.24:6821)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ssh -N -T -i /root/.ssh/slurm_tunnel_ed25519 -p 34152 \
+    -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+    -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
+    -L 127.0.0.1:16821:192.168.0.24:6821 slurmtunnel@116.63.180.90
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

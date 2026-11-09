@@ -1,0 +1,12 @@
+#!/bin/bash
+# Interactive GPUs on the login node, like a DSW instance (installed there as /usr/local/bin/rdev).
+#   rdev [gpus=1] [hours=8] [command ...]
+# Login shells here see no GPU; rdev asks Slurm's debug partition for whole cards (at most 4 per user, 24 h)
+# and opens a shell (or runs the command) with only those cards. The cards return when it exits or times out.
+set -euo pipefail
+gpus=${1:-1}
+hours=${2:-8}
+shift $(( $# < 2 ? $# : 2 ))
+[[ $gpus =~ ^[1-8]$ && $hours =~ ^[0-9]+$ ]] || { echo "usage: rdev [gpus 1-8] [hours] [command ...]" >&2; exit 2; }
+[ $# -gt 0 ] || set -- bash -l
+exec srun --partition=debug --job-name=rdev --gres=gpu:"$gpus" --time=$((hours * 60)) --pty "$@"

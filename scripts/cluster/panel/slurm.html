@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>Slurm 看板 · 5090</title>
+<script>
+(function () {  /* shared with the server panel (index.html): same key, set before first paint */
+    var KEY = "panel_theme", sys = window.matchMedia("(prefers-color-scheme: light)");
+    function apply() {
+        var pref = localStorage.getItem(KEY) || "system";
+        document.documentElement.dataset.theme = pref === "system" ? (sys.matches ? "light" : "dark") : pref;
+        document.querySelectorAll("[data-theme-set]").forEach(function (b) { b.classList.toggle("on", b.dataset.themeSet === pref); });
+    }
+    sys.addEventListener ? sys.addEventListener("change", apply) : sys.addListener(apply);
+    window.addEventListener("storage", function (e) { if (e.key === KEY) apply(); });
+    document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll("[data-theme-set]").forEach(function (b) { b.onclick = function () { localStorage.setItem(KEY, b.dataset.themeSet); apply(); }; });
+        apply();
+    });
+    apply();
+})();
+</script>
+<style>
+:root {
+    --bg: #0B1120; --surface: #111A2E; --surface-2: #17223A; --surface-3: #1E2A44;
+    --border: #26324B; --border-strong: #34425F; --text: #F1F5F9; --text-2: #CBD5E1; --muted: #94A3B8;
+    --accent: #22C55E; --info: #38BDF8; --warn: #F59E0B; --danger: #F87171;
+    --util: #60A5FA; --radius: 10px; --radius-sm: 6px;
+    --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    --mono: "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    --topbar: rgba(11,17,32,.92); --code-bg: #0A1324;
+    --hl-cmd: #38BDF8; --hl-flag: #FBBF24; --hl-path: #34D399; --hl-var: #C084FC; --hl-ph: #F472B6; --hl-num: #FB923C; --hl-com: #64748B;
+    color-scheme: dark;
+}
+html[data-theme="light"] {
+    --bg: #F4F6FA; --surface: #FFFFFF; --surface-2: #F1F5F9; --surface-3: #E2E8F0;
+    --border: #E2E8F0; --border-strong: #CBD5E1; --text: #0F172A; --text-2: #334155; --muted: #64748B;
+    --accent: #16A34A; --info: #0284C7; --warn: #D97706; --danger: #DC2626; --util: #2563EB;
+    --topbar: rgba(255,255,255,.9); --code-bg: #F8FAFC;
+    --hl-cmd: #0369A1; --hl-flag: #B45309; --hl-path: #047857; --hl-var: #7E22CE; --hl-ph: #BE185D; --hl-num: #C2410C; --hl-com: #94A3B8;
+    color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 14px/1.45 var(--font); font-variant-numeric: tabular-nums; min-height: 100vh; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--info); }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.topbar { position: sticky; top: 0; z-index: 50; background: var(--topbar); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.topbar-inner { max-width: 1600px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand { margin-right: auto; display: flex; align-items: baseline; gap: 10px; }
+.brand h1 { font-size: 16px; margin: 0; }
+main { max-width: 1600px; margin: 0 auto; padding: 16px 20px 40px; display: grid; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.card h2 { font-size: 14px; margin: 0 0 10px; color: var(--text-2); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn { background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 5px 12px; cursor: pointer; text-decoration: none; color: var(--text); }
+.btn:hover { border-color: var(--info); }
+input, select { background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 5px 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--surface-2); border-radius: var(--radius-sm); padding: 10px 12px; }
+.stat b { display: block; font-size: 22px; }
+.nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.node { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; }
+.node .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.gpus { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin: 8px 0 4px; }
+.gpus i { height: 14px; border-radius: 3px; background: var(--surface-3); border: 1px solid var(--border-strong); }
+.gpus i.on { background: var(--util); border-color: var(--util); }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-strong); white-space: nowrap; }
+.s-IDLE, .s-COMPLETED { color: var(--accent); border-color: rgba(34,197,94,.5); }
+.s-MIXED, .s-ALLOCATED, .s-RUNNING, .s-COMPLETING, .s-CONFIGURING { color: var(--info); border-color: rgba(56,189,248,.5); }
+.s-PENDING, .s-DRAIN, .s-DRAINED, .s-DRAINING, .s-REQUEUED, .s-SUSPENDED { color: var(--warn); border-color: rgba(245,158,11,.5); }
+.s-FAILED, .s-DOWN, .s-TIMEOUT, .s-CANCELLED, .s-NODE_FAIL, .s-OUT_OF_MEMORY, .s-BOOT_FAIL, .s-PREEMPTED { color: var(--danger); border-color: rgba(248,113,113,.5); }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tab { background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: 4px 10px; cursor: pointer; color: var(--muted); }
+.tab.on { background: var(--surface-3); border-color: var(--border-strong); color: var(--text); }
+.tab span { font-size: 12px; margin-left: 4px; }
+.filters { margin-left: auto; display: flex; gap: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+td.name { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+td.name b { display: block; font-weight: 500; color: var(--info); overflow: hidden; text-overflow: ellipsis; }
+td.name span { font: 11px var(--mono); color: var(--muted); letter-spacing: .02em; }
+.theme-switch { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.theme-switch button { background: none; border: 0; padding: 4px 10px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.theme-switch button + button { border-left: 1px solid var(--border-strong); }
+.theme-switch button.on { background: var(--surface-3); color: var(--text); font-weight: 600; }
+.queue b { color: var(--warn); }
+#guide { border-color: rgba(34,197,94,.45); border-left: 4px solid var(--accent); }
+#guide summary { cursor: pointer; font-size: 18px; color: var(--accent); font-weight: 700; }
+#guide summary .muted { font-weight: 400; font-size: 13px; margin-left: 8px; }
+#guide[open] summary { margin-bottom: 14px; }
+.guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.guide h3 { font-size: 13px; margin: 0 0 6px; color: var(--text-2); }
+.guide p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+code.block { display: block; white-space: pre; overflow-x: auto; background: var(--code-bg); border: 1px solid var(--border); border-left: 3px solid var(--info); padding: 10px 12px; border-radius: var(--radius-sm); font: 12px/1.65 var(--mono); color: var(--text); }
+.hl-cmd { color: var(--hl-cmd); font-weight: 600; } .hl-flag { color: var(--hl-flag); } .hl-path { color: var(--hl-path); }
+.hl-var { color: var(--hl-var); } .hl-ph { color: var(--hl-ph); font-style: italic; } .hl-num { color: var(--hl-num); } .hl-com { color: var(--hl-com); font-style: italic; }
+.msg.err { color: var(--danger); }
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-inner">
+    <div class="brand"><h1>Slurm 看板</h1><span class="muted">RTX 5090 集群 · 训练池 5090-11～15 · 调试机 5090-10</span></div>
+    <span class="muted" id="updated"></span>
+    <button class="btn" id="refresh" type="button">刷新</button>
+    <a class="btn" href="#guide" id="guideBtn">怎么提交任务</a>
+    <a class="btn" href="/">服务器面板</a>
+    <div class="theme-switch" role="group" aria-label="主题"><button type="button" data-theme-set="light">白天</button><button type="button" data-theme-set="dark">夜间</button><button type="button" data-theme-set="system">跟随系统</button></div>
+</div></header>
+<main>
+    <details class="card" id="guide" open>
+        <summary>怎么提交任务 <span class="muted">登录开发机、调试、排队训练、让 agent 提交</span></summary>
+        <div class="guide">
+            <div>
+                <h3>1. 登录开发机 5090-10</h3>
+                <p>账号由管理员按姓名拼音开通（提交 SSH 公钥）。登录 shell 没有 GPU，GPU 都从 Slurm 拿；家目录 <span class="mono">/shared/home/&lt;你&gt;</span> 在所有节点共享，<span class="mono">/obs/Public</span>、<span class="mono">/obs/Employee</span> 是 OBS 挂载。</p>
+                <code class="block">ssh -p 34152 &lt;拼音&gt;@116.63.180.90</code>
+                <h3 style="margin-top:12px">2. 交互调试（debug 分区，每人 4 卡、24 小时）</h3>
+                <code class="block">rdev 2 8                  # 2 卡、8 小时的 shell，退出即释放
+rdev 1 4 python train.py  # 直接跑一条命令</code>
+                <h3 style="margin-top:12px">3. 排队训练（gpu 分区，每人 16 卡、单任务 7 天）</h3>
+                <code class="block">sbatch -p gpu --gres=gpu:4 -t 2-00:00:00 train.sbatch
+rjob submit --gpus 4 --code ~/code/proj --output obs://yw-2030-extern/Employee/$USER/runs/x/ -- python train.py
+squeue -u $USER    # 我的排队 / 运行
+scancel &lt;id&gt;       # 取消</code>
+            </div>
+            <div>
+                <h3>让 agent 在开发机上提交任务</h3>
+                <p>把集群说明作为 skill 装给 agent（Claude Code、Codex、Cursor 等），它就知道该用 <span class="mono">rdev</span>、<span class="mono">sbatch</span> 还是 <span class="mono">rjob</span>，以及配额、数据和输出该放哪。<a href="/slurm/skill.md" target="_blank">查看 SKILL.md</a></p>
+                <p>agent 跑在 5090-10 上时：新开的账号已经装好（<span class="mono">~/.claude</span>、<span class="mono">~/.codex</span>、<span class="mono">~/.cursor</span> 的 skills 目录都链到共享的最新版）；没有的话运行：</p>
+                <code class="block">for d in ~/.claude/skills ~/.codex/skills ~/.cursor/skills; do
+  mkdir -p $d && ln -sfn /shared/skills/robodojo-slurm $d/robodojo-slurm
+done</code>
+                <p style="margin-top:8px">agent 在自己电脑上、通过 ssh 操作开发机时：</p>
+                <code class="block">mkdir -p ~/.cursor/skills/robodojo-slurm
+curl -fsSL http://123.56.183.38:10100/slurm/skill.md \
+  -o ~/.cursor/skills/robodojo-slurm/SKILL.md</code>
+                <p style="margin-top:8px">然后直接对 agent 说「在 5090 集群上用 4 卡跑 xxx」即可。</p>
+            </div>
+        </div>
+    </details>
+
+    <section class="stats" id="stats"></section>
+
+    <section class="card">
+        <h2>
+            <div class="tabs" id="tabs"></div>
+            <div class="filters">
+                <select id="part"><option value="">全部分区</option><option value="gpu">gpu（训练）</option><option value="debug">debug（调试）</option></select>
+                <input id="q" placeholder="搜索 用户 / 名称 / ID" style="width:200px">
+            </div>
+        </h2>
+        <div style="overflow-x:auto"><table>
+            <thead><tr><th>名称 / ID</th><th>用户</th><th>分区</th><th>状态</th><th>优先级</th><th>排队</th><th>节点数</th><th>GPU</th><th>CPU</th><th>内存（GiB）</th><th title="任务运行期间所占卡的平均利用率（每 30 秒采样；悬停看当前值）。同卡上 Slurm 之外的进程也会算进去">GPU 资源效率</th><th>节点</th><th>提交</th><th>开始</th><th>时长 / 时限</th><th>重启</th><th>退出码</th></tr></thead>
+            <tbody id="jobs"></tbody>
+        </table></div>
+        <p class="muted" style="margin:8px 0 0;font-size:12px">排队位次按分区内优先级计算（同优先级先提交先跑），仅供参考：小任务可能被回填提前开始。已结束的任务显示最近 3 天。</p>
+    </section>
+
+    <section class="card">
+        <h2>节点</h2>
+        <div class="nodes" id="nodes"></div>
+    </section>
+</main>
+
+<script>
+const ACTIVE = new Set(["PENDING", "RUNNING", "CONFIGURING", "COMPLETING", "SUSPENDED", "REQUEUED"]);
+const STATE_CN = {PENDING: "排队中", RUNNING: "运行中", CONFIGURING: "启动中", COMPLETING: "收尾中", SUSPENDED: "已暂停", REQUEUED: "重新排队",
+    COMPLETED: "已完成", FAILED: "失败", CANCELLED: "已取消", TIMEOUT: "超时", OUT_OF_MEMORY: "内存不足", NODE_FAIL: "节点故障",
+    PREEMPTED: "被抢占", BOOT_FAIL: "启动失败", DEADLINE: "超过截止时间"};
+const REASON_CN = {Priority: "等待更高优先级任务", Resources: "等待空闲 GPU", QOSMaxGRESPerUser: "超出每人 GPU 配额",
+    QOSMaxJobsPerUser: "超出每人任务数", QOSMaxCpuPerUserLimit: "超出每人 CPU 配额", ReqNodeNotAvail: "所需节点不可用",
+    Dependency: "等待依赖任务", BeginTime: "未到开始时间", JobHeldUser: "被用户挂起", JobHeldAdmin: "被管理员挂起",
+    PartitionTimeLimit: "超出分区时限", PartitionNodeLimit: "超出分区节点数", None: ""};
+const TABS = [["all", "全部"], ["RUNNING", "运行中"], ["PENDING", "排队中"], ["done", "已结束"]];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fmt = (t) => t ? new Date(t * 1000).toLocaleString("zh-CN", {hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}) : "-";
+function dur(sec) {
+    if (sec == null || sec < 0) return "-";
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    return d ? d + "天" + h + "时" : h ? h + "时" + m + "分" : m + "分";
+}
+let overview = null, tab = "all";
+
+function effOf(j) {
+    if (j.gpu_eff == null) return "-";
+    const color = j.gpu_eff < 10 ? "var(--danger)" : j.gpu_eff < 50 ? "var(--warn)" : "var(--accent)";
+    const now = j.state === "RUNNING" && j.gpu_util != null ? "当前 " + j.gpu_util + "%" : "运行期平均";
+    return '<span style="color:' + color + ';font-weight:600" title="' + now + '">' + j.gpu_eff + " %</span>";
+}
+function highlight(el) {
+    el.innerHTML = el.textContent.split("\n").map((line) => {
+        const ci = line.search(/(^|\s)#\s/);
+        const code = ci >= 0 ? line.slice(0, ci) : line, com = ci >= 0 ? line.slice(ci) : "";
+        let first = true;
+        const out = code.replace(/(\s+)|(<[^>\s]+>)|(\$\{?\w+\}?)|(--?[A-Za-z][\w-]*)|((?:obs|https?):\/\/\S+|~?\/[^\s;]*|~\S*)|(\S+)/g, (t, sp, ph, v, fl, path, word) => {
+            if (sp) return sp;
+            const cls = ph ? "ph" : v ? "var" : fl ? "flag" : path ? "path" : first && !/^[\\&|;]/.test(word) ? "cmd" : /^\d[\d:.-]*$/.test(word) ? "num" : "";
+            first = /^(&&|\|\||\||;|do|then)$/.test(word || "");
+            return cls ? '<span class="hl-' + cls + '">' + esc(t) + "</span>" : esc(t);
+        });
+        return out + (com ? '<span class="hl-com">' + esc(com) + "</span>" : "");
+    }).join("\n");
+}
+
+function chip(s, label) {
+    const m = /DOWN|DRAIN/.exec(s || ""), base = m ? m[0] : String(s || "-").split("+")[0];
+    return '<span class="chip s-' + esc(base) + '">' + esc(label || s || "-") + "</span>";
+}
+function nodeState(s) {
+    const k = ["DOWN", "DRAIN", "ALLOCATED", "MIXED", "IDLE"].find((x) => (s || "").includes(x)) || s;
+    return '<span class="chip s-' + esc(k) + '" title="' + esc(s) + '">' + esc({DOWN: "离线", DRAIN: "维护中", ALLOCATED: "满载", MIXED: "部分占用", IDLE: "空闲"}[k] || s || "-") + "</span>";
+}
+function aliases(list, alias) {
+    if (!list) return "-";
+    const m = /^(.*)\[(.+)\]$/.exec(list);
+    if (!m) return alias[list] || list;
+    return m[2].split(",").flatMap((r) => {
+        const [a, b] = r.split("-"), out = [];
+        for (let i = +a; i <= +(b || a); i++) { const n = m[1] + String(i).padStart(a.length, "0"); out.push(alias[n] || n); }
+        return out;
+    }).join(", ");
+}
+function tabOf(j) { return j.state === "RUNNING" || j.state === "PENDING" ? j.state : ACTIVE.has(j.state) ? "RUNNING" : "done"; }
+
+function render() {
+    if (!overview) return;
+    const nodes = overview.nodes, jobs = overview.jobs, now = overview.time || Date.now() / 1000;
+    const alias = {}; nodes.forEach((n) => (alias[n.name] = n.alias));
+    jobs.forEach((j) => {  // accounting reports jobs cancelled while pending as "None assigned" with a bogus start
+        if (j.nodes === "None assigned") j.nodes = j.start_time = null;
+    });
+    const usable = nodes.filter((n) => !/DRAIN|DOWN/.test(n.state));
+    const train = usable.filter((n) => (n.partitions || []).includes("gpu"));
+    const free = (ns) => ns.reduce((a, n) => a + n.gpus - n.alloc_gpus, 0);
+    const pending = jobs.filter((j) => j.state === "PENDING");
+    const day = jobs.filter((j) => !ACTIVE.has(j.state) && j.end_time && now - j.end_time < 86400);
+    $("stats").innerHTML = [
+        ["运行中", jobs.filter((j) => j.state === "RUNNING").length],
+        ["排队中", pending.length],
+        ["训练池空闲 GPU", free(train) + " / " + train.reduce((a, n) => a + n.gpus, 0)],
+        ["调试机空闲 GPU", free(usable.filter((n) => (n.partitions || []).includes("debug")))],
+        ["24 小时完成 / 失败", day.filter((j) => j.state === "COMPLETED").length + " / " + day.filter((j) => j.state !== "COMPLETED" && j.state !== "CANCELLED").length],
+        ["可调度节点", usable.length + " / " + nodes.length],
+    ].map(([k, v]) => '<div class="stat"><span class="muted">' + k + "</span><b>" + v + "</b></div>").join("");
+
+    const rank = {};
+    const byPart = {};
+    pending.forEach((j) => (byPart[j.partition] = byPart[j.partition] || []).push(j));
+    Object.values(byPart).forEach((list) => {
+        list.sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.submit_time || 0) - (b.submit_time || 0) || a.job_id - b.job_id);
+        list.forEach((j, i) => (rank[j.job_id] = [i + 1, list.length]));
+    });
+
+    const count = {all: jobs.length, RUNNING: 0, PENDING: 0, done: 0};
+    jobs.forEach((j) => count[tabOf(j)]++);
+    $("tabs").innerHTML = TABS.map(([k, label]) => '<button class="tab' + (k === tab ? " on" : "") + '" data-tab="' + k + '">' + label + "<span>" + count[k] + "</span></button>").join("");
+
+    const part = $("part").value, q = $("q").value.trim().toLowerCase();
+    const shown = jobs.filter((j) => (tab === "all" || tabOf(j) === tab) && (!part || j.partition === part) &&
+        (!q || [j.job_id, j.name, j.user].some((x) => String(x || "").toLowerCase().includes(q))));
+    if (tab === "PENDING") shown.sort((a, b) => (rank[a.job_id] || [0])[0] - (rank[b.job_id] || [0])[0]);
+    $("jobs").innerHTML = shown.map((j) => {
+        let queue = "-";
+        if (j.state === "PENDING") {
+            const r = rank[j.job_id], why = REASON_CN[j.reason] !== undefined ? REASON_CN[j.reason] : (j.reason || "");
+            queue = '<span class="queue">' + (r ? "第 <b>" + r[0] + "</b> / " + r[1] + " 位" : "") + (why ? ' <span class="muted">' + esc(why) + "</span>" : "") + "</span>";
+        }
+        const ran = j.start_time ? (ACTIVE.has(j.state) ? now : j.end_time) - j.start_time : null;
+        return '<tr><td class="name"><b title="' + esc(j.name) + '">' + esc(j.name) + '</b><span title="Slurm 作业号 ' + j.job_id + "（squeue / scancel 用）\">" +
+            String(j.job_id).padStart(8, "0") + "</span></td><td>" + esc(j.user) +
+            "</td><td>" + esc(j.partition || "-") + "</td><td>" + chip(j.state, STATE_CN[j.state]) + "</td><td>" + (j.priority == null ? "-" : j.priority) + "</td><td>" + queue +
+            "</td><td>" + (j.node_count || "-") + "</td><td>" + (j.gpus || 0) + "</td><td>" + (j.cpus || "-") + "</td><td>" + (j.mem_mb ? Math.round(j.mem_mb / 1024) : "-") + "</td><td>" + effOf(j) +
+            '</td><td class="mono" title="' + esc(j.nodes) + '">' + esc(aliases(j.nodes, alias)) + "</td><td>" + fmt(j.submit_time) +
+            "</td><td>" + (j.state === "PENDING" ? "-" : fmt(j.start_time)) + "</td><td>" + (j.state === "PENDING" ? "-" : dur(ran)) +
+            ' <span class="muted">/ ' + (j.time_limit_min ? dur(j.time_limit_min * 60) : "-") + "</span></td><td>" + (j.restarts || 0) + "</td><td>" + (j.exit_code == null ? "-" : j.exit_code) + "</td></tr>";
+    }).join("") || '<tr><td colspan="17" class="muted">暂无任务</td></tr>';
+
+    $("nodes").innerHTML = nodes.map((n) => {
+        let g = ""; for (let i = 0; i < n.gpus; i++) g += "<i class=\"" + (i < n.alloc_gpus ? "on" : "") + "\"></i>";
+        const role = (n.partitions || []).includes("debug") ? "调试" : "训练";
+        return '<div class="node"><div class="top"><b>' + esc(n.alias) + ' <span class="muted" style="font-weight:400;font-size:12px">' + role + "</span></b>" + nodeState(n.state) +
+            '</div><div class="gpus">' + g + '</div><div class="muted mono" style="font-size:12px">GPU ' + n.alloc_gpus + "/" + n.gpus +
+            " · CPU " + n.alloc_cpus + "/" + n.cpus + " · 内存 " + Math.round((n.alloc_memory_mb || 0) / 1024) + "/" + Math.round(n.memory_mb / 1024) + " GB</div>" +
+            (n.reason ? '<div class="muted" style="font-size:12px;margin-top:4px">' + esc(n.reason) + "</div>" : "") + "</div>";
+    }).join("");
+}
+async function refresh() {
+    try {
+        const r = await fetch("/slurm/overview"); const d = await r.json();
+        if (!r.ok) throw new Error(d.error || r.status);
+        overview = d; $("updated").textContent = "更新于 " + new Date().toLocaleTimeString("zh-CN", {hour12: false}); render();
+    } catch (e) { $("updated").innerHTML = '<span class="msg err">' + esc(e.message) + "</span>"; }
+}
+$("tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; render(); } };
+$("guide").open = localStorage.getItem("slurm_guide_open") !== "0";
+$("guide").ontoggle = () => localStorage.setItem("slurm_guide_open", $("guide").open ? "1" : "0");
+$("guideBtn").onclick = () => { $("guide").open = true; };
+$("part").onchange = render; $("q").oninput = render; $("refresh").onclick = refresh;
+document.querySelectorAll("code.block").forEach(highlight);
+refresh(); setInterval(refresh, 10000);
+</script>
+</body>
+</html>

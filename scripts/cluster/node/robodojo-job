@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""Job runtime on the 5090 Slurm nodes (installed as /usr/local/bin/robodojo-job).
+
+The gateway submits a batch script that runs `robodojo-job batch` with the job spec in RJOB_SPEC_B64:
+    {"user", "command", "setup"?, "code"?, "inputs"?: [{"name", "src", "refresh"?}], "output"?, "sync_every"?,
+     "env"?, "allow_public"?}
+batch starts one `task` per node (srun). Each task, in /scratch/jobs/<job id>/:
+  1. unpacks the code package /shared/code/<user>/<code>.tar.gz into code/ (the command's cwd),
+  2. links every input to inputs/<name>, fetched once per node into /scratch/cache (obs://... with obsutil, or an
+     absolute path such as /shared/...); a cached version is reused, so OBS paths should carry a version,
+  3. runs `setup` and `command` under bash with DLC-style variables: RANK/NODE_RANK (node index), WORLD_SIZE
+     (number of nodes), NPROC_PER_NODE (GPUs here), MASTER_ADDR, MASTER_PORT, RJOB_OUTPUT_DIR, RJOB_INPUT_<NAME>,
+  4. uploads output/ to `output` every `sync_every` seconds and at the end (node k>0 to <output>/rank<k>/), checks
+     the upload and only then exits 0; a failed upload fails the job and keeps the work dir for 3 days.
+Root-only subcommands used by the prolog/epilog: `gc --min-free-gb N` (drop unleased cache entries, oldest first,
+until N GB are free) and `release --job ID` (drop the job's cache leases).
+
+OBS rules (bucket in /etc/robodojo-cluster/cluster.env): writes go to Employee/<user>/; Public/ only with
+allow_public, only into an empty prefix, and nothing here ever deletes from OBS.
+"""
+
+import atexit
+import base64
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import time
+
+SCRATCH = Path("/scratch")
+CACHE = SCRATCH / "cache"
+JOBS = SCRATCH / "jobs"
+CODE = Path("/shared/code")
+OBSUTIL = "/usr/local/bin/obsutil"
+OBS_CONFIG = "/etc/robodojo-cluster/obsutil.conf"
+CLUSTER_ENV = "/etc/robodojo-cluster/cluster.env"
+KEEP_DAYS = 3
+
+
+def log(msg):
+    print(f"[robodojo-job {time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+def cluster_env():
+    env = {"OBS_BUCKET": "yw-2030-extern"}
+    if os.path.exists(CLUSTER_ENV):
+        for line in Path(CLUSTER_ENV).read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip().strip('"')
+    return env
+
+
+# ---------- storage backends: obs://bucket/key (obsutil) or an absolute local path ----------
+
+
+_obs_dir = None
+
+
+def private_obs_dir():
+    """obsutil writes state next to its config file, so each process works on a private copy of the shared one."""
+    global _obs_dir
+    if _obs_dir is None:
+        if not os.access(OBS_CONFIG, os.R_OK):
+            raise RuntimeError(f"OBS credentials not configured on this node ({OBS_CONFIG} missing or unreadable)")
+        _obs_dir = Path(tempfile.mkdtemp(prefix="rjob-obs-"))
+        atexit.register(shutil.rmtree, _obs_dir, True)
+        shutil.copyfile(OBS_CONFIG, _obs_dir / "obsutil.conf")
+        app_data = Path(OBS_CONFIG).parent / ".obsutilAppData"
+        if app_data.is_dir():
+            shutil.copytree(app_data, _obs_dir / ".obsutilAppData")
+    return _obs_dir
+
+
+def obsutil(*args):
+    d = private_obs_dir()
+    extra = []
+    if args[0] == "cp":
+        # obsutil's default 5-way concurrency gives ~220 MB/s here; 32 reaches ~4.7 GB/s (11-06, 5090-12)
+        extra = [f"-cpd={d / 'checkpoint'}", "-p=32", *(["-j=32"] if "-r" in args else [])]
+    cmd = [OBSUTIL, *args, *extra, f"-config={d / 'obsutil.conf'}"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd[:-1])} failed ({r.returncode}): {(r.stdout + r.stderr)[-2000:]}")
+    return r.stdout
+
+
+def obs_parts(url):
+    m = re.fullmatch(r"obs://([^/]+)/(.*)", url)
+    if not m:
+        raise ValueError(f"{url}: expected obs://<bucket>/<key>")
+    return m.group(1), m.group(2)
+
+
+def check_write(url, user, allow_public):
+    """Where a job may write: Employee/<user>/ of the cluster bucket, or an empty Public/ prefix when asked."""
+    if not url.startswith("obs://"):
+        if not url.startswith("/shared/"):
+            raise ValueError(f"{url}: output must be obs://... or under /shared/")
+        return
+    bucket, key = obs_parts(url)
+    want = cluster_env()["OBS_BUCKET"]
+    if bucket != want:
+        raise ValueError(f"{url}: output must be in bucket {want}")
+    if key.startswith(f"Employee/{user}/"):
+        return
+    if key.startswith("Public/") and allow_public:
+        if remote_files(url):
+            raise ValueError(f"{url}: Public/ is create-only and this prefix already holds objects")
+        return
+    raise ValueError(f"{url}: output must be under obs://{want}/Employee/{user}/ (or Public/ with allow_public)")
+
+
+def remote_files(url):
+    if url.startswith("obs://"):
+        out = obsutil("ls", url.rstrip("/") + "/", "-s", "-limit=-1")
+        m = re.search(r"(?:File|Object) number is:\s*(\d+)", out)
+        return int(m.group(1)) if m else len([ln for ln in out.splitlines() if ln.startswith("obs://")])
+    p = Path(url)
+    return sum(1 for f in p.rglob("*") if f.is_file()) if p.is_dir() else 0
+
+
+def download(src, dst):
+    if src.startswith("obs://"):
+        if src.endswith("/"):
+            dst.mkdir(parents=True)
+            obsutil("cp", src, str(dst), "-r", "-f", "-flat")
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            obsutil("cp", src, str(dst), "-f")
+    else:
+        p = Path(src)
+        if not p.is_absolute() or not p.exists():
+            raise ValueError(f"{src}: input must be obs://... or an existing absolute path")
+        (shutil.copytree if p.is_dir() else shutil.copy2)(p, dst)
+
+
+def upload(src_dir, url, incremental=False):
+    """Copy src_dir's contents to url (never deletes at the destination); returns the number of local files."""
+    n = sum(1 for f in src_dir.rglob("*") if f.is_file())
+    if not n:
+        return 0
+    if url.startswith("obs://"):
+        obsutil("cp", str(src_dir) + "/", url.rstrip("/") + "/", "-r", "-f", "-flat", *(["-u"] if incremental else []))
+    else:
+        shutil.copytree(src_dir, url, dirs_exist_ok=True)
+    return n
+
+
+# ---------- per-node cache with leases ----------
+
+
+def cache_entry(src):
+    return CACHE / hashlib.sha256(src.encode()).hexdigest()[:24]
+
+
+def fetch_cached(src, job_id, refresh=False):
+    entry = cache_entry(src)
+    with open(str(entry) + ".lock", "a+") as lock:
+        if os.fstat(lock.fileno()).st_uid == os.getuid():
+            os.chmod(lock.name, 0o666)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if refresh and (entry / ".complete").exists():
+            if any((entry / "leases").iterdir()):
+                raise RuntimeError(f"{src}: refresh asked but other jobs on this node still use the cached copy")
+            shutil.rmtree(entry)
+        if not (entry / ".complete").exists():
+            if entry.exists():
+                shutil.rmtree(entry)
+            tmp = Path(f"{entry}.tmp{job_id}")
+            shutil.rmtree(tmp, ignore_errors=True)
+            tmp.mkdir()
+            free = shutil.disk_usage(SCRATCH).free / 1e9
+            log(f"fetch {src} ({free:.0f} GB free on /scratch)")
+            t = time.time()
+            download(src, tmp / "data")
+            (tmp / "src").write_text(src + "\n")
+            (tmp / "leases").mkdir()
+            os.chmod(tmp / "leases", 0o1777)
+            (tmp / ".complete").touch()
+            os.chmod(tmp / ".complete", 0o666)
+            tmp.rename(entry)
+            log(f"fetched in {time.time() - t:.0f}s")
+        else:
+            log(f"cache hit {src}")
+        (entry / "leases" / str(job_id)).touch()
+        os.utime(entry / ".complete")
+    return entry / "data"
+
+
+def cmd_gc(a):
+    target = a.min_free_gb
+    entries = sorted(
+        (e for e in CACHE.iterdir() if e.is_dir() and (e / ".complete").exists()),
+        key=lambda e: (e / ".complete").stat().st_mtime,
+    )
+    for tmp in CACHE.glob("*.tmp*"):
+        if time.time() - tmp.stat().st_mtime > 86400:
+            shutil.rmtree(tmp, ignore_errors=True)
+    for d in JOBS.glob("*/.keep"):
+        if time.time() - d.stat().st_mtime > KEEP_DAYS * 86400:
+            shutil.rmtree(d.parent, ignore_errors=True)
+    for e in entries:
+        if shutil.disk_usage(SCRATCH).free / 1e9 >= target:
+            break
+        if any((e / "leases").iterdir()):
+            continue
+        log(f"gc {(e / 'src').read_text().strip()}")
+        shutil.rmtree(e, ignore_errors=True)
+    log(f"gc done, {shutil.disk_usage(SCRATCH).free / 1e9:.0f} GB free")
+
+
+def cmd_release(a):
+    for lease in CACHE.glob(f"*/leases/{a.job}"):
+        lease.unlink(missing_ok=True)
+
+
+# ---------- job steps ----------
+
+
+def spec():
+    return json.loads(base64.b64decode(os.environ["RJOB_SPEC_B64"]))
+
+
+def cmd_batch(_):
+    s = spec()
+    cpus = os.environ.get("SLURM_CPUS_PER_TASK", "1")
+    log(f"job {os.environ['SLURM_JOB_ID']} user {s['user']} on {os.environ['SLURM_JOB_NODELIST']}")
+    argv = ["srun", "--ntasks-per-node=1", f"--cpus-per-task={cpus}", "--kill-on-bad-exit=1", sys.argv[0], "task"]
+    os.execvp("srun", argv)
+
+
+def cmd_task(_):
+    s = spec()
+    job_id = os.environ["SLURM_JOB_ID"]
+    rank = int(os.environ.get("SLURM_NODEID", "0"))
+    nnodes = int(os.environ.get("SLURM_JOB_NUM_NODES", "1"))
+    work = JOBS / job_id
+    out_dir = work / "output"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(work, 0o700)
+    dest = s.get("output")
+    if dest and rank:
+        dest = dest.rstrip("/") + f"/rank{rank}/"
+    if dest and rank == 0:
+        try:
+            check_write(s["output"], s["user"], s.get("allow_public", False))
+        except (ValueError, RuntimeError) as e:
+            log(f"REJECTED OUTPUT: {e}")
+            sys.exit(2)
+
+    env = dict(os.environ)
+    env.pop("RJOB_SPEC_B64", None)
+    cwd = work
+    if s.get("code"):
+        pkg = CODE / s["user"] / f"{s['code']}.tar.gz"
+        cwd = work / "code"
+        cwd.mkdir(exist_ok=True)
+        with tarfile.open(pkg) as tar:
+            tar.extractall(cwd, filter="data")
+        log(f"code {s['code'][:12]} unpacked")
+    (work / "inputs").mkdir(exist_ok=True)
+    for inp in s.get("inputs", []):
+        name = inp["name"]
+        link = work / "inputs" / name
+        link.unlink(missing_ok=True)
+        link.symlink_to(fetch_cached(inp["src"], job_id, inp.get("refresh", False)))
+        env["RJOB_INPUT_" + re.sub(r"\W", "_", name).upper()] = str(link)
+
+    hosts = subprocess.run(
+        ["scontrol", "show", "hostnames", os.environ["SLURM_JOB_NODELIST"]], capture_output=True, text=True
+    ).stdout.split()
+    gpus = [g for g in env.get("CUDA_VISIBLE_DEVICES", "").split(",") if g]
+    env.update(
+        RANK=str(rank),
+        NODE_RANK=str(rank),
+        WORLD_SIZE=str(nnodes),
+        NPROC_PER_NODE=str(len(gpus) or 1),
+        MASTER_ADDR=hosts[0] if hosts else "localhost",
+        MASTER_PORT=str(20000 + int(job_id) % 20000),
+        RJOB_WORKDIR=str(work),
+        RJOB_OUTPUT_DIR=str(out_dir),
+        RJOB_JOB_ID=job_id,
+    )
+    env.update({k: str(v) for k, v in s.get("env", {}).items()})
+
+    stop = threading.Event()
+    lock = threading.Lock()
+
+    def sync_loop(every):
+        while not stop.wait(every):
+            try:
+                with lock:
+                    if n := upload(out_dir, dest, incremental=True):
+                        log(f"synced {n} files to {dest}")
+            except Exception as e:  # keep training; the final upload decides
+                log(f"periodic sync failed: {e}")
+
+    if dest and s.get("sync_every"):
+        threading.Thread(target=sync_loop, args=(int(s["sync_every"]),), daemon=True).start()
+
+    script = (s.get("setup") or "") + "\n" + s["command"]
+    log(f"rank {rank}/{nnodes}, GPUs {','.join(gpus) or '-'}, cwd {cwd}")
+    proc = subprocess.Popen(["bash", "-c", script], cwd=cwd, env=env)
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda n, _f: proc.send_signal(n))
+    rc = proc.wait()
+    stop.set()
+    log(f"command exited {rc}")
+
+    if dest:
+        try:
+            with lock:
+                n = upload(out_dir, dest)
+                if n and rank == 0:
+                    summary = {"job_id": job_id, "user": s["user"], "exit_code": rc, "files": n, "time": time.time()}
+                    (out_dir / "_robodojo_job.json").write_text(json.dumps(summary) + "\n")
+                    upload(out_dir, dest)
+                remote = remote_files(dest) if n else 0
+            if remote < n:
+                raise RuntimeError(f"upload check: {remote} files at {dest}, {n} local")
+            log(f"uploaded {n} files to {dest}" if n else "no output files")
+        except Exception as e:
+            log(f"OUTPUT UPLOAD FAILED: {e}; work dir kept {KEEP_DAYS} days at {work} on {os.uname().nodename}")
+            (work / ".keep").touch()
+            rc = rc or 3
+    sys.exit(rc)
+
+
+def main():
+    import argparse
+
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("batch").set_defaults(fn=cmd_batch)
+    sub.add_parser("task").set_defaults(fn=cmd_task)
+    g = sub.add_parser("gc")
+    g.add_argument("--min-free-gb", type=float, default=300)
+    g.set_defaults(fn=cmd_gc)
+    r = sub.add_parser("release")
+    r.add_argument("--job", required=True)
+    r.set_defaults(fn=cmd_release)
+    a = p.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
