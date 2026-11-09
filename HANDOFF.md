@@ -1,6 +1,6 @@
 # Project Handoff
 
-更新时间：2026-11-09
+更新时间：2026-11-10
 
 本文件只放**当前状态、待办和下一步入口**。每个会话结束时在「最近任务」顶部加一段（5 行以内，写分支 / PR、结果、验证、遗留），并更新受影响的状态和待办；超过一周的任务段落连同细节移到 `docs/history/handoff/<周>.md`（见文末「历史归档」）。和代码、Git、测试结果冲突时以后者为准，并改正本文件。平台运维细节（端口、账号、隧道）在本机 `.agent/ops.local.md`，不入库。
 
@@ -70,6 +70,10 @@
 
 ## 最近任务
 
+- **2026-11-10 子集基准的分析视图**（`chongzheng/platform-bench-analysis`，页面 [BanzhiFlywheelWeb#19](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/19) `85d235b`）：子集基准抽屉加「分析」，切分有泛化等级、诊断维度 × L1–L3（取条目 `by_level`）、场景（env_cfg）、任一维度档位（逐回合，按 `benchmark.json` 的 `levels`，G1–G3 内也能筛），可切严格 / 任务判据。多个模型并排；合并前基准上的部分评测（已停的 Plus 20k）按模型版本合成一列，标覆盖率（234/975），没有逐回合记录。另有专家复跑列。点格子下钻到数据看板，只列那些回合（同一布局的重跑都列出），带严格判据成败；合并评测的「看回合」按 `merged_from` 找回合（之前是 0，现在 975）。评测条目表在有任务判据时加一列，`by_level` 显示在等级下。无子集基准不显示分析。
+  数据：`pour_beans_plus_bench.py score --episodes <sidecar 目录> --expert-episodes <专家 sidecar>` 往 result.json 加 `layouts`（325 个，带 subset / set / levels / expert）、`episodes`（逐回合严格和任务结果）和 `episode_records`。sidecar 只剩 5090-1、5090-4 和 OBS 上 0028/0030 的打包，5090-5 和 5090-2 的丢了：逐回合覆盖 Plus 895/961、Narrow 905/961，专家 316/417。按等级、诊断档位、场景的切分用整组结果，和报告完全一致（G0–G3 Plus 46/75、59/149、38/145、4/143；场景视觉 L1/L2/L3 23/43/23%）；任一维度切分只用有记录的回合（物体 L3 7/162 = 4%，和报告一致）。两条合并评测的 result.json 合并后用 `r2s publish` 重新发布（运行目录 `5090-2:/data/robodojo-runs/bp-bench-analysis-20261110/`，发布前确认 `dsw-1` 快照）；上线方式是 `r2s deploy` 本 PR 的合并提交 + `split.sh gateway 85d235b`。
+  `core.py` 同步时的 `KeyError: 'auto'`：线上不会触发（线上 0 条记录缺 `auto`，`core.update` 总会写 `auto`），只出现在本地预演手插的记录上，没改代码。
+  验证：本地预演服务（线上数据副本）逐个切分截图核对报告、下钻到视频、robodojo@v1 / blocks@v2 不变；`test_datagen.py` 的 `score` 覆盖 `--episodes`；本机 `check.sh` 去掉缺资产的测试后 134 passed，ruff、页面脚本、`test_dataset_catalog.cjs` 通过，完整门由 CI 跑。
 - **2026-11-09 测试基准支持子集，倒豆子 Plus 合并成一个基准**（`chongzheng/platform-bench-subsets`，页面 [BanzhiFlywheelWeb#18](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/18) `d65499f`）：基准可带 `subsets`（`id`、`name`、`scored`、各自 `generalization`，基准自己的是包络），条目带 `subset`；条目唯一键改为任务 + env 配置 + 布局 seed（`benchmarks.py`）。启用后子集和条目一样不能改；已提交的评测在基准弃用后仍可编辑，新评测不能再挂弃用基准；评测申请带 `benchmark_subsets`。页面按子集出分，总分和榜单只算计分子集，榜单按子集分列，回合按 task + env_cfg + seed 匹配，测试 Prompt 列子集、result.json 带 `subset`。没有子集的基准显示不变。脚本：`pour_beans_plus_bench.py score`（从 sidecar 或旧 result.json 出合并结果，计分子集只算 G0–G3），`pour_beans_plus_failures.py` 按 env 配置 + seed 认组。
   上线（[PR #215](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/215) 合并 `cfe1818`）：`r2s deploy cfe1818`、`split.sh gateway d65499f`。迁移前确认 `dsw-1` 23:33 快照；经写 key（`Aliyun` 上 10081 的 SSH 转发）建并启用 `pour_beans_plus@v1`（17 条目、9 子集），弃用 9 个按组基准；每个模型一条合并评测 `owam-bp-{plus,narrow}-20261108`（`merged_from` 记 9 条旧评测，旧记录保留），`result.json` 由 `score --results` 从 18 份线上 result.json（与状态目录逐字节核对）合并，运行目录 `5090-2:/data/robodojo-runs/bp-bench-merge-20261110/`，`r2s publish`。`owam-bp-plus20k-*-20261109` 7 条部分评测（已取消）留在旧基准上不合并，弃用后仍可编辑。线上：Plus 计分子集 147/512（29%）、Narrow 65/514（13%），G0–G3 和失败归因报告一致，诊断子集标「不计分」；robodojo@v1、blocks@v2 等无子集基准新旧页面逐行相同。本机经转发读不动 2.4 MB 的物体列表（约 20 KB/s，网关本机 1 s），页面核对是把线上迁移后的条目载入本地服务（同一代码）看的。
   验证：`test_server.py` 基准子集 / 唯一键 / 弃用后编辑、`test_datagen.py` 的 `score`；本机缺四手资产和 LFS，`check.sh` 里除 `scripts/inspire|dexhands`、`test_aurora_integration` 和 `scripts/g1d|objects` 外的测试 144 passed，ruff、task inventory、`test_dataset_catalog.cjs` 通过，完整门由 CI 跑。

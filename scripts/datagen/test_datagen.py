@@ -619,7 +619,7 @@ class ContractTests(unittest.TestCase):
     def test_pour_beans_plus_score(self):
         from scripts.datagen import pour_beans_plus_bench as bench, pour_beans_plus_failures as failures
 
-        lay = lambda **lv: {"levels": dict(dict.fromkeys(bench.DIMS, 0), **lv)}  # noqa: E731
+        lay = lambda **lv: {"set": "bench", "levels": dict(dict.fromkeys(bench.DIMS, 0), **lv)}  # noqa: E731
         job = lambda cfg, seed, scene, lays: dict(env_cfg=cfg, scene=scene, seed=seed, layouts=lays)  # noqa: E731
         manifest = {"groups": {
             "G0": {"seed": 1320, "jobs": [job("g1d_beans_rigid_collect", 1320, "g1d", [lay(), lay()])]},
@@ -645,6 +645,16 @@ class ContractTests(unittest.TestCase):
             earlier.write_text(json.dumps({"runs": [{**g0, "accepted": 0, "episodes": 2, "subset": None}]}))
             again = bench.score(manifest, "x", [root], [earlier], repeats=1)
             self.assertEqual((again["runs"][0]["episodes"], again["runs"][0]["subset"]), (2, "G0"))  # kept, labelled
+            self.assertNotIn("layouts", again)
+            full = bench.score(manifest, "x", [root], repeats=1, episodes=[root], expert_episodes=[root])
+            self.assertEqual(len(full["layouts"]), 4)
+            self.assertEqual(full["layouts"][3]["levels"]["spatial"], 3)
+            self.assertEqual(
+                (full["layouts"][2]["subset"], full["layouts"][2]["expert"]["accepted"]), ("diag_spatial", 0)
+            )
+            self.assertNotIn("expert", full["layouts"][1])  # rejected at start
+            self.assertEqual(len(full["episodes"]), 3)
+            self.assertEqual(full["episode_records"], dict(recorded=3, episodes=3, expert=3))
             for name in ("owam-bp-plus-20261110", "owam-bp-plus-g1-20261108", "owam-bp-narrow-d-scene-20261108"):
                 self.assertTrue(failures.EVAL_ID.match(name), name)
             path = Path(tmp) / "manifest.json"

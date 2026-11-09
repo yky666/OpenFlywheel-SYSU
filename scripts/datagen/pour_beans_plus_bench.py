@@ -18,7 +18,11 @@ split.json) and writes the manifest of all groups. On the platform the groups ar
 `score` writes one evaluation's result.json for the platform: a run per job (task, env_cfg, seed, subset = group,
 level "<group> · <scene>", strict success = plus_v1 accepted, task_success, Wilson 95% interval, by_level for the
 diagnostics), from the sidecars of scripts/g1d/remote_policy.py (<dir>/<env_cfg>/<seed>/rep<r>/episode_<i>.json;
-starts rejected as unstable are left out) or from earlier per-group result.json files (their runs are kept).
+starts rejected as unstable are left out) or from earlier per-group result.json files (their runs are kept). With
+--episodes / --expert-episodes (sidecar dirs of the policy / of the scripted expert's repeats) it adds "layouts" (per
+layout: subset, set, the five levels, the expert's outcomes), "episodes" (per episode found: layout, rep, strict and
+task outcome) and "episode_records" (how many of the runs' episodes and of the expert's have a record), which the
+platform uses to cut the results by any dimension's level and to list the episodes behind a number.
 
     python scripts/datagen/pour_beans_plus_bench.py round --candidates 1341 --rep 0 --seed 1350 --runs output/datagen/b*
     python scripts/datagen/pour_beans_plus_bench.py status --candidates 1341 --runs output/datagen/b*
@@ -235,21 +239,25 @@ def jobs_of(manifest):
     return [(name, job) for name, g in manifest["groups"].items() for job in g["jobs"]]
 
 
+def episode_files(job, dirs, repeats):
+    """(rep, layout index, sidecar) of one job under `dirs`; the first copy of an episode wins."""
+    for rep in range(repeats):
+        for i in range(len(job["layouts"])):
+            name = Path(job["env_cfg"], str(job["seed"]), f"rep{rep}", f"episode_{i:06d}.json")
+            f = next((d / name for d in dirs if (d / name).exists()), None)
+            if f is not None:
+                yield rep, i, json.loads(f.read_text())
+
+
 def sidecar_run(group, job, dirs, repeats):
     """The run of one job from the sidecars under `dirs` (the first copy of an episode wins), or None."""
     rows, rejected = [], 0
-    for rep in range(repeats):
-        for i, lay in enumerate(job["layouts"]):
-            name = Path(job["env_cfg"], str(job["seed"]), f"rep{rep}", f"episode_{i:06d}.json")
-            f = next((d / name for d in dirs if (d / name).exists()), None)
-            if f is None:
-                continue
-            r = json.loads(f.read_text())
-            if r.get("reason"):  # the start was rejected (objects not settled): not an episode of the policy
-                rejected += 1
-                continue
-            rows.append(dict(layout=i, accepted=bool(r.get("accepted")), task_success=bool(r.get("task_success")),
-                             levels=lay["levels"], chunk_s=r.get("mean_chunk_seconds")))  # fmt: skip
+    for _, i, r in episode_files(job, dirs, repeats):
+        if r.get("reason"):  # the start was rejected (objects not settled): not an episode of the policy
+            rejected += 1
+            continue
+        rows.append(dict(layout=i, accepted=bool(r.get("accepted")), task_success=bool(r.get("task_success")),
+                         levels=job["layouts"][i]["levels"], chunk_s=r.get("mean_chunk_seconds")))  # fmt: skip
     if not rows and not rejected:
         return None
     run = dict(
@@ -268,8 +276,35 @@ def sidecar_run(group, job, dirs, repeats):
     return run
 
 
-def score(manifest, eval_id, sidecars=(), results=(), repeats=3, expert=None):
-    """result.json of one evaluation over the benchmark's jobs (only those with episodes get a run)."""
+def outcomes_of(job, dirs, repeats):
+    """{(rep, layout index): (accepted, task_success)} of one job's sidecars under `dirs`, rejected starts left out."""
+    return {(rep, i): (bool(r.get("accepted")), bool(r.get("task_success")))
+            for rep, i, r in episode_files(job, dirs, repeats) if not r.get("reason")}  # fmt: skip
+
+
+def layout_records(manifest, episodes=(), expert_episodes=(), repeats=3):
+    """Per layout its labels (subset, set, five levels) and the expert's repeats on it; per episode with a sidecar under
+    `episodes` its strict and task outcome. What the platform filters by any dimension's level and drills down with."""
+    layouts, eps = [], []
+    for group, job in jobs_of(manifest):
+        where = dict(env_cfg=job["env_cfg"], seed=job["seed"])
+        expert = outcomes_of(job, [Path(d) for d in expert_episodes], repeats) if expert_episodes else {}
+        for i, lay in enumerate(job["layouts"]):
+            rec = dict(**where, scene=job["scene"], id=i, subset=group, set=lay["set"], levels=lay["levels"])
+            mine = [v for (_, j), v in expert.items() if j == i]
+            if mine:
+                rec["expert"] = dict(
+                    episodes=len(mine), accepted=sum(a for a, _ in mine), task_success=sum(t for _, t in mine)
+                )
+            layouts.append(rec)
+        for (rep, i), (a, t) in sorted(outcomes_of(job, [Path(d) for d in episodes], repeats).items()):
+            eps.append(dict(**where, layout=i, rep=rep, accepted=a, task_success=t))
+    return layouts, eps
+
+
+def score(manifest, eval_id, sidecars=(), results=(), repeats=3, expert=None, episodes=(), expert_episodes=()):
+    """result.json of one evaluation over the benchmark's jobs (only those with episodes get a run); with `episodes`
+    (and `expert_episodes`) sidecar dirs also its per-layout labels and per-episode outcomes (layout_records)."""
     earlier = {}
     for f in results:
         for r in json.loads(Path(f).read_text())["runs"]:
@@ -312,8 +347,16 @@ def score(manifest, eval_id, sidecars=(), results=(), repeats=3, expert=None):
               f"启动时物体不稳定被拒的 {rejected} 个回合不计入。诊断子集不计入总分。")  # fmt: skip
     if done < expected:
         issues += f" 只完成 {done}/{expected} 回合（部分评测）。"
-    return dict(evaluated_at=time.strftime("%Y-%m-%d %H:%M"), summary=summary, runs=runs, issues=issues,
-                rejected_at_start=rejected)  # fmt: skip
+    res = dict(evaluated_at=time.strftime("%Y-%m-%d %H:%M"), summary=summary, runs=runs, issues=issues,
+               rejected_at_start=rejected)  # fmt: skip
+    if episodes or expert_episodes:
+        res["layouts"], res["episodes"] = layout_records(manifest, episodes, expert_episodes, repeats)
+        res["episode_records"] = dict(
+            recorded=len(res["episodes"]),
+            episodes=sum(r["episodes"] for r in runs),
+            expert=sum(lay.get("expert", {}).get("episodes", 0) for lay in res["layouts"]),
+        )
+    return res
 
 
 def cmd_score(argv):
@@ -324,11 +367,13 @@ def cmd_score(argv):
     parser.add_argument("--manifest", type=Path, default=MANIFEST)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--expert", type=float, help="expert_success_rate of every run (1.0: expert-filtered)")
+    parser.add_argument("--episodes", type=Path, nargs="*", default=[], help="sidecar dirs for per-episode records")
+    parser.add_argument("--expert-episodes", type=Path, nargs="*", default=[], help="the expert's sidecar dirs")
     parser.add_argument("--out", type=Path, required=True, help="writes <out>/real2sim/evals/<eval id>/result.json")
     args = parser.parse_args(argv)
-    res = score(
-        json.loads(args.manifest.read_text()), args.eval_id, args.sidecars, args.results, args.repeats, args.expert
-    )
+    manifest = json.loads(args.manifest.read_text())
+    res = score(manifest, args.eval_id, args.sidecars, args.results, args.repeats, args.expert,
+                args.episodes, args.expert_episodes)  # fmt: skip
     dest = args.out / "real2sim" / "evals" / args.eval_id / "result.json"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(json.dumps(res, ensure_ascii=False, indent=1) + "\n")
