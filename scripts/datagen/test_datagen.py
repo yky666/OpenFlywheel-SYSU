@@ -616,6 +616,41 @@ class ContractTests(unittest.TestCase):
         self.assertEqual({bench.group_of(s) for s, _, _ in one}, set(bench.GROUPS))
         self.assertEqual(sum(bench.target(s) for s in {s for s, _, _ in one}), bench.PER_REP)
 
+    def test_pour_beans_plus_score(self):
+        from scripts.datagen import pour_beans_plus_bench as bench, pour_beans_plus_failures as failures
+
+        lay = lambda **lv: {"levels": dict(dict.fromkeys(bench.DIMS, 0), **lv)}  # noqa: E731
+        job = lambda cfg, seed, scene, lays: dict(env_cfg=cfg, scene=scene, seed=seed, layouts=lays)  # noqa: E731
+        manifest = {"groups": {
+            "G0": {"seed": 1320, "jobs": [job("g1d_beans_rigid_collect", 1320, "g1d", [lay(), lay()])]},
+            "diag_spatial": {"seed": 1324, "jobs": [job("g1d_beans_rigid_collect", 1324, "g1d", [lay(spatial=1),
+                                                                                              lay(spatial=3)])]},
+        }}  # fmt: skip
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "owam-bp-plus-20261110"
+            ok, failed = dict(accepted=True, task_success=True), dict(accepted=False, task_success=True)
+            outcomes = {(1320, 0, 0): ok, (1320, 0, 1): dict(reason="unstable"), (1324, 0, 0): failed, (1324, 0, 1): ok}
+            for (seed, rep, i), r in outcomes.items():
+                f = root / "g1d_beans_rigid_collect" / str(seed) / f"rep{rep}" / f"episode_{i:06d}.json"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(json.dumps(r))
+            res = bench.score(manifest, "owam-bp-plus-20261110", [root], repeats=1, expert=1.0)
+            g0, diag = res["runs"]
+            self.assertEqual((g0["subset"], g0["seed"], g0["episodes"], g0["accepted"]), ("G0", 1320, 1, 1))
+            self.assertEqual((g0["rejected_at_start"], g0["level"]), (1, "G0 · 办公室"))
+            self.assertEqual((diag["subset"], diag["success_rate"]), ("diag_spatial", 0.5))
+            self.assertEqual(set(diag["by_level"]), {"L1", "L3"})
+            self.assertIn("计分子集（G0、G1、G2、G3）严格成功 1/1", res["summary"])  # not the diagnostic
+            earlier = Path(tmp) / "g0.json"
+            earlier.write_text(json.dumps({"runs": [{**g0, "accepted": 0, "episodes": 2, "subset": None}]}))
+            again = bench.score(manifest, "x", [root], [earlier], repeats=1)
+            self.assertEqual((again["runs"][0]["episodes"], again["runs"][0]["subset"]), (2, "G0"))  # kept, labelled
+            for name in ("owam-bp-plus-20261110", "owam-bp-plus-g1-20261108", "owam-bp-narrow-d-scene-20261108"):
+                self.assertTrue(failures.EVAL_ID.match(name), name)
+            path = Path(tmp) / "manifest.json"
+            path.write_text(json.dumps(manifest))
+            self.assertEqual(failures.layouts(path)["g1d_beans_rigid_collect", 1324][0], "diag_spatial")
+
     def test_pour_beans_plus_recipe(self):
         from scripts.datagen import pour_beans_plus_layouts as layouts, pour_beans_plus_recipe as recipe
 

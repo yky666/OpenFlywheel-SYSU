@@ -10,14 +10,21 @@ split.json) and status.json "skipped" (unstable at reset). Per set, its candidat
 one without an outcome; the first TARGET accepted are its layouts, so a set fills from replicate 0 first and never
 by which episode finished first.
 
-Groups (one platform benchmark each, one job per scene): G0-G3 and diag_<dimension> (L1-L3, DIAG each). `freeze`
-copies a group's layouts unchanged into <scene>/<--base + group index>/g1d_pour_beans_plus_<j>.json with
-benchmark.json (no split.json) and writes the manifest of all groups.
+Groups: G0-G3 and diag_<dimension> (L1-L3, DIAG each), one seed per group and one job per scene. `freeze` copies a
+group's layouts unchanged into <scene>/<--base + group index>/g1d_pour_beans_plus_<j>.json with benchmark.json (no
+split.json) and writes the manifest of all groups. On the platform the groups are the subsets of one benchmark
+(`pour_beans_plus@v1`: a job per group and scene, `subset` = the group; G0-G3 scored, the diagnostics not).
+
+`score` writes one evaluation's result.json for the platform: a run per job (task, env_cfg, seed, subset = group,
+level "<group> · <scene>", strict success = plus_v1 accepted, task_success, Wilson 95% interval, by_level for the
+diagnostics), from the sidecars of scripts/g1d/remote_policy.py (<dir>/<env_cfg>/<seed>/rep<r>/episode_<i>.json;
+starts rejected as unstable are left out) or from earlier per-group result.json files (their runs are kept).
 
     python scripts/datagen/pour_beans_plus_bench.py round --candidates 1341 --rep 0 --seed 1350 --runs output/datagen/b*
     python scripts/datagen/pour_beans_plus_bench.py status --candidates 1341 --runs output/datagen/b*
     python scripts/datagen/pour_beans_plus_bench.py freeze --candidates 1341 --runs output/datagen/b* --base 1320 \
         --manifest real2sim/tasks/g1d_pour_beans_plus/benchmark.json
+    python scripts/datagen/pour_beans_plus_bench.py score --eval-id <id> --sidecars <eval dir> [...] --out <dir>
 """
 
 import argparse
@@ -27,6 +34,7 @@ import math
 from pathlib import Path
 import shutil
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -203,9 +211,135 @@ def cmd_freeze(args, rows, sel, env_cfgs):
     print(json.dumps({g: {j["scene"]: len(j["layouts"]) for j in v["jobs"]} for g, v in groups.items()}))
 
 
+MANIFEST = ROOT / "real2sim" / "tasks" / TASK / "benchmark.json"
+SCENES = {"g1d": "办公室", "g1d_lab": "实验室", "g1d_shenzhen_lab": "深圳实验室"}
+SCORED = tuple(BENCH)  # the grades count towards the headline; the single-axis diagnostics do not (README §三)
+
+
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return [0.0, 0.0]
+    p, d = k / n, 1 + z * z / n
+    c, h = (p + z * z / (2 * n)) / d, z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(max(0.0, c - h), 3), round(min(1.0, c + h), 3)]
+
+
+def tally(rows):
+    n, a, t = len(rows), sum(r["accepted"] for r in rows), sum(r["task_success"] for r in rows)
+    return dict(episodes=n, accepted=a, task_success=t, success_rate=round(a / n, 4) if n else 0.0,
+                task_success_rate=round(t / n, 4) if n else 0.0, ci95=wilson(a, n))  # fmt: skip
+
+
+def jobs_of(manifest):
+    """[(group, job)] of the frozen benchmark in its order: the platform benchmark's jobs."""
+    return [(name, job) for name, g in manifest["groups"].items() for job in g["jobs"]]
+
+
+def sidecar_run(group, job, dirs, repeats):
+    """The run of one job from the sidecars under `dirs` (the first copy of an episode wins), or None."""
+    rows, rejected = [], 0
+    for rep in range(repeats):
+        for i, lay in enumerate(job["layouts"]):
+            name = Path(job["env_cfg"], str(job["seed"]), f"rep{rep}", f"episode_{i:06d}.json")
+            f = next((d / name for d in dirs if (d / name).exists()), None)
+            if f is None:
+                continue
+            r = json.loads(f.read_text())
+            if r.get("reason"):  # the start was rejected (objects not settled): not an episode of the policy
+                rejected += 1
+                continue
+            rows.append(dict(layout=i, accepted=bool(r.get("accepted")), task_success=bool(r.get("task_success")),
+                             levels=lay["levels"], chunk_s=r.get("mean_chunk_seconds")))  # fmt: skip
+    if not rows and not rejected:
+        return None
+    run = dict(
+        layouts=len(job["layouts"]), repeats=repeats, **tally(rows), expected_episodes=repeats * len(job["layouts"])
+    )
+    if group.startswith("diag_"):
+        axis, by = group.removeprefix("diag_"), collections.defaultdict(list)
+        for r in rows:
+            by[f"L{r['levels'][axis]}"].append(r)
+        run["by_level"] = {k: tally(v) for k, v in sorted(by.items())}
+    run["layouts_solved_any"] = len({r["layout"] for r in rows if r["accepted"]})
+    run["rejected_at_start"] = rejected
+    chunks = [r["chunk_s"] for r in rows if r["chunk_s"]]
+    run["mean_chunk_seconds"] = round(sum(chunks) / len(chunks), 3) if chunks else None
+    run["eval_time"] = len(rows)
+    return run
+
+
+def score(manifest, eval_id, sidecars=(), results=(), repeats=3, expert=None):
+    """result.json of one evaluation over the benchmark's jobs (only those with episodes get a run)."""
+    earlier = {}
+    for f in results:
+        for r in json.loads(Path(f).read_text())["runs"]:
+            earlier.setdefault((r["env_cfg"], r["seed"]), r)
+    runs = []
+    for group, job in jobs_of(manifest):
+        key = (job["env_cfg"], job["seed"])
+        run = dict(earlier[key]) if key in earlier else sidecar_run(group, job, [Path(d) for d in sidecars], repeats)
+        if run is None:
+            continue
+        run.update(task=TASK, env_cfg=job["env_cfg"], seed=job["seed"], subset=group,
+                   level=f"{group} · {SCENES.get(job['scene'], job['scene'])}")  # fmt: skip
+        if expert is not None:
+            run["expert_success_rate"] = expert
+        runs.append(run)
+    if not runs:
+        sys.exit(f"{eval_id}: no episodes")
+    by_group = collections.defaultdict(list)
+    for r in runs:
+        by_group[r["subset"]].append(r)
+
+    def total(rs):
+        n, a = sum(r["episodes"] for r in rs), sum(r["accepted"] for r in rs)
+        return n, a, sum(r["task_success"] for r in rs)
+
+    n, a, t = total([r for g in SCORED for r in by_group.get(g, [])])
+    expected = sum(len(job["layouts"]) * repeats for _, job in jobs_of(manifest))
+    done = sum(r["episodes"] + r.get("rejected_at_start", 0) for r in runs)
+    parts = "；".join(
+        f"{g} {sum(r['accepted'] for r in rs)}/{sum(r['episodes'] for r in rs)}" for g, rs in by_group.items()
+    )
+    lo, hi = wilson(a, n)
+    summary = f"各子集严格成功：{parts}。"
+    if n:
+        summary = (f"计分子集（{'、'.join(SCORED)}）严格成功 {a}/{n}（{a / n:.0%}，95% 区间 {lo:.0%}–{hi:.0%}），"
+                   f"任务判据 {t}/{n}（{t / n:.0%}）。{summary}")  # fmt: skip
+    rejected = sum(r.get("rejected_at_start", 0) for r in runs)
+    issues = ("布局按脚本专家的 plus_v1 严格判据筛过（专家在这些布局上都成功），专家对照为 100%，分数偏乐观、尤其 G3。"
+              "严格判据要求每一颗豆子都在目标杯里、两杯直立放回且全程不相碰，任务判据（task_success）一并给出。"
+              f"启动时物体不稳定被拒的 {rejected} 个回合不计入。诊断子集不计入总分。")  # fmt: skip
+    if done < expected:
+        issues += f" 只完成 {done}/{expected} 回合（部分评测）。"
+    return dict(evaluated_at=time.strftime("%Y-%m-%d %H:%M"), summary=summary, runs=runs, issues=issues,
+                rejected_at_start=rejected)  # fmt: skip
+
+
+def cmd_score(argv):
+    parser = argparse.ArgumentParser(prog="pour_beans_plus_bench.py score")
+    parser.add_argument("--eval-id", required=True)
+    parser.add_argument("--sidecars", type=Path, nargs="*", default=[], help="eval dirs: <env_cfg>/<seed>/rep<r>/")
+    parser.add_argument("--results", type=Path, nargs="*", default=[], help="earlier per-group result.json files")
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
+    parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--expert", type=float, help="expert_success_rate of every run (1.0: expert-filtered)")
+    parser.add_argument("--out", type=Path, required=True, help="writes <out>/real2sim/evals/<eval id>/result.json")
+    args = parser.parse_args(argv)
+    res = score(
+        json.loads(args.manifest.read_text()), args.eval_id, args.sidecars, args.results, args.repeats, args.expert
+    )
+    dest = args.out / "real2sim" / "evals" / args.eval_id / "result.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps(res, ensure_ascii=False, indent=1) + "\n")
+    print(res["summary"])
+
+
 def main():
+    if sys.argv[1:2] == ["score"]:
+        return cmd_score(sys.argv[2:])
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["round", "status", "freeze"])
+    parser.add_argument("command", choices=["round", "status", "freeze", "score"])
     parser.add_argument("--candidates", type=int, required=True, help="seed folder of bench --reps candidates")
     parser.add_argument("--runs", type=Path, nargs="*", default=[], help="run_batch.py --output of the filter")
     parser.add_argument("--rep", type=int, help="round: the (first) replicate to run")

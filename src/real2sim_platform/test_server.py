@@ -984,7 +984,27 @@ def test_benchmarks(tmp_path, monkeypatch):
             and doc["forked_from"] == "blocks@v1"
         )
         assert call("boss", "PUT", v2, {"jobs": [{**jobs[0], "task": "nope"}]})[0] == 400
-        assert call("boss", "PUT", v2, {"jobs": jobs + jobs})[0] == 400  # the same task and env config twice
+        assert call("boss", "PUT", v2, {"jobs": jobs + jobs})[0] == 400  # the same task, env config and seed twice
+        two_seeds = [jobs[0], {**jobs[0], "seed": 1}]
+        assert call("boss", "PUT", v2, {"jobs": two_seeds})[0] == 200  # another seed is another job
+        subsets = [
+            {"id": "G0", "name": "G0", "scored": True, "generalization": gen},
+            {"id": "diag", "name": "诊断", "scored": False},
+        ]
+        tagged = [{**two_seeds[0], "subset": "G0"}, {**two_seeds[1], "subset": "diag"}]
+        assert call("boss", "PUT", v2, {"jobs": tagged})[0] == 400  # a subset needs the benchmark's subsets
+        assert call("boss", "PUT", v2, {"jobs": two_seeds, "subsets": subsets})[0] == 400  # every job names one
+        assert call("boss", "PUT", v2, {"jobs": tagged[:1], "subsets": subsets})[0] == 400  # every subset has jobs
+        for bad in (
+            [{**subsets[0], "scored": False}, subsets[1]],  # nothing counts
+            [subsets[0], {**subsets[1], "id": "G0"}],
+            [{**subsets[0], "generalization": {**gen, "spatial": 5}}, subsets[1]],
+            [{**subsets[0], "extra": 1}, subsets[1]],
+        ):
+            assert call("boss", "PUT", v2, {"jobs": tagged, "subsets": bad})[0] == 400
+        status, doc = call("boss", "PUT", v2, {"jobs": tagged, "subsets": subsets})
+        assert status == 200 and doc["subsets"] == subsets and doc["jobs"][1]["subset"] == "diag"
+        assert call("boss", "PUT", v2, {"jobs": jobs, "subsets": None})[0] == 200  # a draft may drop them
         assert call("boss", "PUT", v2, {"jobs": [{**jobs[0], "layouts": 0}]})[0] == 400
         assert call("boss", "PUT", v2, {"jobs": jobs, "version": 9})[1]["version"] == 2  # the version is fixed
         ev = "/api/items?kind=evaluation&id=m-20261031"
@@ -1006,6 +1026,15 @@ def test_benchmarks(tmp_path, monkeypatch):
         request = json.loads((tmp_path / "evals/m-20261031/request.json").read_text(encoding="utf-8"))
         assert request["benchmark"] == "pour_beans@v1" and request["benchmark_jobs"][0]["layouts"] == 50
         assert request["benchmark_generalization"]["spatial"] == 1
+        store.update("benchmark", "pour_beans@v1", {"status": "deprecated"}, by="x")
+        assert call("bob", "PUT", ev, {"reg": {**reg, "notes": "补充"}})[0] == 200  # filed before: still editable
+        ev2 = "/api/items?kind=evaluation&id=m-20261101"
+        assert call("bob", "PUT", ev2, {"registered": True, "reg": reg})[0] == 400  # a new one needs an active one
+        status, _ = call("boss", "PUT", v2, {"jobs": tagged, "subsets": subsets, "status": "active"})
+        assert status == 200 and call("boss", "PUT", v2, {"subsets": subsets[:1]})[0] == 409  # kept once active
+        status, doc = call("bob", "PUT", ev2, {"registered": True, "reg": {**reg, "benchmark": "blocks@v2"}})
+        assert status == 200 and doc["reg"]["benchmark_subsets"] == subsets
+        assert call("bob", "DELETE", ev2)[0] == 200
         assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
     finally:
         httpd.shutdown()

@@ -32,9 +32,11 @@ episode with the layout's factors, so a level's effect is read with the scene an
     python scripts/datagen/pour_beans_plus_failures.py --sidecars <dir> [<dir> ...] --model plus \
         --benchmark real2sim/tasks/g1d_pour_beans_plus/benchmark.json --train <train generalization json> --out <dir>
 
-<dir> holds <eval_id>/<env_cfg>/<seed>/rep<r>/episode_<i>.json (+ .npz), eval ids owam-bp-<model>-<bench>-<date>
-with bench g0..g3 or d-<dimension> (d-scene is the visual diagnostic). --train: a JSON list of the training layouts'
-"Generalization" records, one per training episode. Writes episodes.jsonl, summary.json and summary.md.
+<dir> holds <eval_id>/<env_cfg>/<seed>/rep<r>/episode_<i>.json (+ .npz), eval ids owam-bp-<model>-<date> (one
+evaluation of the whole benchmark, pour_beans_plus@v1) or, from before, owam-bp-<model>-<bench>-<date> (one per
+group); an episode's group (G0..G3, diag_<dimension>) is the one whose job has its env_cfg and seed. --train: a
+JSON list of the training layouts' "Generalization" records, one per training episode. Writes episodes.jsonl,
+summary.json and summary.md.
 """
 
 import argparse
@@ -50,9 +52,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DIMS = ("spatial", "visual", "object", "camera", "language")
 CLASSES = ("reject", "repoured", "missed", "no_grasp", "no_pour", "big_spill", "leftover", "small_spill", "touched",
            "pushed", "not_placed", "ok")  # fmt: skip
-BENCH = {"g0": "G0", "g1": "G1", "g2": "G2", "g3": "G3", "d-spatial": "diag_spatial", "d-scene": "diag_visual",
-         "d-object": "diag_object", "d-camera": "diag_camera", "d-language": "diag_language"}  # fmt: skip
-EVAL_ID = re.compile(r"owam-bp-(?P<model>[a-z0-9]+)-(?P<bench>g[0-3]|d-[a-z]+)-\d+$")
+EVAL_ID = re.compile(r"owam-bp-(?P<model>[a-z0-9]+)-(?:(?:g[0-3]|d-[a-z]+)-)?\d+$")
 CLOSE_BELOW, OPEN_RAW = 0.96, 5.4  # remote_policy: a gripper row under CLOSE_BELOW * OPEN_RAW closes the gripper
 EMPTY_FINGER = -0.001  # m: fingers past this when closed hold nothing (open -0.02, on a cup about -0.012..-0.004)
 MIN_CLOSE = 10  # frames: a close shorter than this is a twitch
@@ -134,11 +134,11 @@ def classify(r, trace, hand):
 
 
 def layouts(benchmark):
-    """{(env_cfg, seed): [layout record]} of the benchmark."""
+    """{(env_cfg, seed): (group, [layout record])} of the benchmark."""
     out = {}
-    for group in json.loads(Path(benchmark).read_text())["groups"].values():
+    for name, group in json.loads(Path(benchmark).read_text())["groups"].items():
         for job in group["jobs"]:
-            out[job["env_cfg"], job["seed"]] = job["layouts"]
+            out[job["env_cfg"], job["seed"]] = name, job["layouts"]
     return out
 
 
@@ -188,11 +188,12 @@ def collect(dirs, model, table, eval_cups):
             if not m or m["model"] != model:
                 continue
             seed, rep, idx = int(seed_dir.name), int(rep_dir.name[3:]), int(f.stem.split("_")[1])
-            key = (m["bench"], env_dir.name, seed, rep, idx)
+            key = (env_dir.name, seed, rep, idx)
             if key in seen:
                 continue
             seen.add(key)
-            lay = table[env_dir.name, seed][idx]
+            bench, lays = table[env_dir.name, seed]
+            lay = lays[idx]
             r = json.loads(f.read_text())
             npz = f.with_suffix(".npz")
             trace = np.load(npz) if npz.exists() else None
@@ -200,7 +201,7 @@ def collect(dirs, model, table, eval_cups):
             scene = env_dir.name.removesuffix("_beans_rigid_collect")
             c = r.get("final_counts") or {}
             rows.append(dict(
-                bench=BENCH[m["bench"]], env_cfg=env_dir.name, seed=seed, rep=rep, index=idx, set=lay["set"],
+                bench=bench, env_cfg=env_dir.name, seed=seed, rep=rep, index=idx, set=lay["set"],
                 layout=f"{env_dir.name}/{seed}/{idx}", accepted=bool(r["accepted"]),
                 task_success=bool(r.get("task_success")), frames=r.get("frames"), primary=primary, tags=tags,
                 counts=c, touched=r.get("touched"), distractor_moved_m=r.get("distractor_moved_m"),

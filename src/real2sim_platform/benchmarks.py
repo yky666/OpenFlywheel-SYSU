@@ -6,13 +6,16 @@ benchmark, not a generalization. Each layout is repeated `repeats` times (defaul
 experts run on the same layouts as a control. Versions are `<slug>@v<n>`; in-use versions keep jobs and
 generalization fixed (change = new version). Scores come
 from each evaluation's result.json (one run per job), as the success rate weighted by episodes (layouts) and as the
-macro mean over jobs; the page computes both.
+macro mean over jobs; the page computes both. A benchmark may group its jobs into `subsets` (each job names its
+`subset`): every subset is scored on its own, the headline only over those with `scored` true, and each may carry
+its own generalization (the benchmark's is then the envelope).
 """
 
 import re
 
 SLUG = re.compile(r"[a-z][a-z0-9_]{0,47}")
 BENCH_ID = re.compile(r"([a-z][a-z0-9_]{0,47})@v([1-9]\d{0,3})")
+SUBSET = re.compile(r"[A-Za-z][\w-]{0,31}")
 STATUSES = ("draft", "active", "deprecated")
 TWIN_CHECKS = (
     "stand",
@@ -170,10 +173,14 @@ def error(doc, tasks):
     jobs = doc.get("jobs")
     if not isinstance(jobs, list) or not jobs:
         return "至少一个任务条目"
+    subsets = doc.get("subsets")
+    if subsets is not None and (err := subsets_error(subsets)):
+        return err
+    names = {s["id"] for s in subsets or []}
     seen = set()
     for i, job in enumerate(jobs, 1):
-        if not isinstance(job, dict) or set(job) - {"task", "env_cfg", "seed", "layouts", "notes"}:
-            return f"第 {i} 个条目只能有 task、env_cfg、seed、layouts、notes"
+        if not isinstance(job, dict) or set(job) - {"task", "env_cfg", "seed", "layouts", "notes", "subset"}:
+            return f"第 {i} 个条目只能有 task、env_cfg、seed、layouts、notes、subset"
         if job.get("task") not in tasks:
             return f"第 {i} 个条目：没有任务 {job.get('task')}"
         if not re.fullmatch(r"[\w-]+", str(job.get("env_cfg") or "")):
@@ -181,10 +188,16 @@ def error(doc, tasks):
         for key in ("seed", "layouts"):
             if not isinstance(job.get(key), int) or isinstance(job.get(key), bool) or job[key] < (key == "layouts"):
                 return f"第 {i} 个条目：{key} 要是{'正' if key == 'layouts' else '非负'}整数"
-        key = (job["task"], job["env_cfg"])
+        if subsets is not None and job.get("subset") not in names:
+            return f"第 {i} 个条目：subset 要是 subsets 里的一个编号"
+        if subsets is None and "subset" in job:
+            return f"第 {i} 个条目：基准没有定义 subsets，条目不能写 subset"
+        key = (job["task"], job["env_cfg"], job["seed"])
         if key in seen:
-            return f"第 {i} 个条目和前面重复（同一任务、同一 env 配置）"
+            return f"第 {i} 个条目和前面重复（同一任务、env 配置和布局 seed）"
         seen.add(key)
+    if subsets is not None and (empty := names - {j["subset"] for j in jobs}):
+        return f"子集 {'、'.join(sorted(empty))} 没有条目"
     repeats = doc.get("repeats", 3)
     if not isinstance(repeats, int) or isinstance(repeats, bool) or repeats < 1:
         return "每个布局重复次数要是正整数"
@@ -211,6 +224,29 @@ def generalization_error(gen):
         return "泛化每个维度的档位是 0–3 的整数（L0 不变 … L3 分布外）"
     if not isinstance(gen["notes"], str) or not gen["notes"].strip():
         return "泛化说明必填：这个基准的布局在哪些方面和训练不同、怎么生成的"
+    return ""
+
+
+def subsets_error(subsets):
+    """Why a benchmark's subsets are malformed, or "": [{id, name, scored, generalization?}], at least one scored;
+    the headline score counts the scored subsets only (e.g. the G0-G3 grades, not the single-axis diagnostics)."""
+    if not isinstance(subsets, list) or not subsets:
+        return "subsets 要是非空列表"
+    ids = set()
+    for i, s in enumerate(subsets, 1):
+        if not isinstance(s, dict) or set(s) - {"id", "name", "scored", "generalization"}:
+            return f"第 {i} 个子集只能有 id、name、scored、generalization"
+        if not SUBSET.fullmatch(str(s.get("id") or "")) or s["id"] in ids:
+            return f"第 {i} 个子集：id 必填、不重复（字母开头，字母、数字、_、-）"
+        ids.add(s["id"])
+        if not str(s.get("name") or "").strip():
+            return f"第 {i} 个子集：名称必填"
+        if not isinstance(s.get("scored"), bool):
+            return f"第 {i} 个子集：scored（是否计入总分）要是 true 或 false"
+        if "generalization" in s and (err := generalization_error(s["generalization"])):
+            return f"第 {i} 个子集：{err}"
+    if not any(s["scored"] for s in subsets):
+        return "至少一个子集计入总分"
     return ""
 
 

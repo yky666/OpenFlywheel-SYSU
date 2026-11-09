@@ -1613,8 +1613,10 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 if "generalization" not in fields:
                     return self.send_json({"error": "新基准要写泛化：五个维度的档位和泛化说明"}, 400)
                 current = {"id": id_, "version": 1, "status": "draft", "twin": {}}
-            if "jobs" in fields and fields["jobs"] != current.get("jobs") and current.get("status") != "draft":
-                return self.send_json({"error": "已启用或弃用的版本不能改任务条目（保证成绩可比），请新建版本"}, 409)
+            changed = [k for k in ("jobs", "subsets") if k in fields and fields[k] != current.get(k)]
+            if changed and current.get("status") != "draft":
+                error = "已启用或弃用的版本不能改任务条目和子集（保证成绩可比），请新建版本"
+                return self.send_json({"error": error}, 409)
             gen = current.get("generalization")
             if "generalization" in fields and gen and fields["generalization"] != gen and current["status"] != "draft":
                 # a version from before benchmarks carried one may get it once
@@ -1758,11 +1760,15 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 return self.send_json({"error": "评测只能选一个测试基准，不能单独选任务"}, 400)
             if bench_id := reg.get("benchmark"):  # the request carries that version's jobs and generalization
                 bench = self.store.get("benchmark", bench_id)
-                if not bench or bench.get("status") != "active":
+                # an evaluation filed before its benchmark was deprecated may still be edited
+                filed = self.store.get(kind, id_) is not None
+                if not bench or bench.get("status") != "active" and not (filed and bench.get("status") == "deprecated"):
                     return self.send_json({"error": f"测试基准 {bench_id} 不存在或未启用"}, 400)
                 reg = {**reg, "benchmark_jobs": bench["jobs"]}
                 if bench.get("generalization"):
                     reg["benchmark_generalization"] = bench["generalization"]
+                if bench.get("subsets"):
+                    reg["benchmark_subsets"] = bench["subsets"]
                 reg["repeats"] = bench["repeats"] if isinstance(bench.get("repeats"), int) else 3
                 reg["expert"] = bench["expert"] if isinstance(bench.get("expert"), bool) else True
             external = reg.get("train_external")  # data the platform has no dataset of: where it is, what format
