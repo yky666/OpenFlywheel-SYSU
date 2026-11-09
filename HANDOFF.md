@@ -69,6 +69,7 @@
 
 ## 最近任务
 
+- **2026-11-09 数据集页去掉「盘点与 OSS 扫描进度」卡片**（`chongzheng/ds-drop-scan-card`，[BanzhiFlywheelWeb#15](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/15) `5ec49e8`）：按用户要求删卡片、巡检状态标签和只服务它的函数；`/api/datasets/status` 不变（巡检是否活着看 `patrol.updated`），盘点文件替换后页面照旧自动重读。`PATROL.md`、`DATASET_INVENTORY.md` 相应改写。已部署 `split.sh gateway 5ec49e8`，线上页面确认没有卡片、质检视图还在。验证：`node test_dataset_catalog.cjs`、页面脚本 `node --check`、Web CI。
 - **2026-11-09 质检按数据清单逐个转 LeRobot v3 并清洗**（`chongzheng/datasets-qc-lerobot`，[BanzhiFlywheelWeb#14](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/14)）：协议 `scripts/datasets/QC.md`，脚本 `ds_qc.py`（`convert`：原生 v3 不复制、v2.1 用 lerobot 官方各步转到 OSS `/mnt/data/lerobot_v3/<id>/`、按任务分目录的合集逐子集处理；`clean`：H20 通用规则按 fps 换算，问题码沿用 H20）。和 H20 的差别：短时跳变 10009 只记录，跳变门槛另需超过该维 p99 × 4（只用量程 × 2% 时 anubis 拒 96%）；深度视角不查黑帧；视频总帧数超过 5000 万不解码。页面「数据平台 · 质检」主表改成清单（124 组），点开看问题码、子集、逐条 Episode；AgiBotWorld Alpha 单列一行进原 H20 视图。已部署 `split.sh data|gateway 4ae8ed2`。
   结果：anubis_bimanual2 94/100 通过（6 条持续跳变）；t01_piper v2.1 转换 3 分钟，128/128 通过。`dsw-1` 上 `/root/ds_qc_batch.sh` 正在后台依次跑 so101 towel（被中断，要用新代码重跑）、bimanual assembly、armnetbench、AtomBench（15 子集）、AgiBotWorld-Beta-lerobotv3（211 子集，视频不解码），日志 `/root/ds_qc_batch.log`，进度 `python3 /root/ds_qc.py status`。
   验证：`test_ds_qc.py`（采样、跳变、极值、结构）、`test_split.py` 新增经网关的 `/api/qc/datasets*` 测试，6 passed；本地网关 + 真实结果预览主表、详情、筛选、抽屉和两子集合集；线上接口和页面已确认是新版本。

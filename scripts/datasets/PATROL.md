@@ -2,7 +2,7 @@
 
 巡检 agent 定时把 `/mnt/data/datasets` 里新下载的公开数据集扫成统计并写进平台盘点。平台数据后端（`dsw-1` 的
 `BanzhiFlywheelWeb/data_service.py`）每分钟最多读一次 `_stats/*/summary.json` 和 `_stats/_patrol/latest.json`，
-「数据平台 · 数据集」的「盘点与 OSS 扫描进度」显示它们；盘点文件被替换后，开着的页面半分钟内自动重读清单。统计口径以
+经 `/api/datasets/status` 给数据集管理员（页面不再显示扫描进度卡片）；盘点文件被替换后，开着的页面半分钟内自动重读清单。统计口径以
 `BanzhiFlywheelWeb/DATASET_INVENTORY.md` 为准。
 
 ## 0. 角色与边界
@@ -78,7 +78,7 @@
 7. **解锁**：`rmdir _stats/_patrol/lock`。
 
 ## 3. 巡检报告 `_stats/_patrol/latest.json`
-每轮都写，即使没有变化：页面按文件修改时间判断巡检是否还活着，超过 26 小时没更新就标红「巡检停了」。
+每轮都写，即使没有变化：`/api/datasets/status` 的 `patrol.updated` 是它的修改时间，超过 26 小时没更新说明巡检停了。
 
 ```json
 {"schema": 1, "at": "2026-11-04T10:30:00+08:00",
