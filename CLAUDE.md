@@ -31,6 +31,7 @@ This fork adds the Unitree G1-D and a Real2Sim workflow; the rest of this file i
 
 - **Before** editing: read `HANDOFF.md` for current branch, goal, decisions, and open issues.
 - **After** finishing any task that changes files: update `HANDOFF.md` — date, current state, what was done, key decisions, validation actually run (or why not), remaining issues/risks, and the entry point for the next session. Keep its existing sections; trim stale detail instead of only appending.
+- `HANDOFF.md` holds current state only: a task gets a short entry (≤ 5 lines) at the top of 「最近任务」; detail beyond that, and entries older than a week, go to `docs/history/handoff/<week>.md` (newest first).
 - Include the updated `HANDOFF.md` in the same commit as the change. If it conflicts with the code, Git, or test results, those win — fix the file.
 
 ## Repository Layout
