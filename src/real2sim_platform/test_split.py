@@ -263,6 +263,30 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         assert status == 200 and edit["_by"] == "鲍"
         assert Data.store.get("dataset", "droid") and not sim_store.get("dataset", "droid")  # kept on the data side
 
+        assert ann("GET", "/api/qc/runs")[0] == 404  # no quality results mounted on this data backend
+
+        class Quality:  # stands in for qc.QualityStore, whose inputs are the H20 pipeline's SQLite files
+            saved = []
+
+            def runs(self):
+                return {"items": [{"id": "r1"}], "default_run": "r1"}
+
+            def save_review(self, task, episode, body, reviewer):
+                self.saved.append((task, episode, body["status"], reviewer))
+                return {"status": body["status"], "reviewer": reviewer}
+
+            def export(self, query):
+                return b"task_id,episode_id\n1,2\n"
+
+        Data.qc = Quality()
+        assert ann("GET", "/api/qc/runs")[1]["default_run"] == "r1"
+        review = {"run_id": "r1", "status": "rejected", "note": "跳变", "reviewer": "forged"}
+        assert ann("PUT", "/api/qc/reviews/1/2", review)[0] == 403  # only data platform admins review
+        assert bob("PUT", "/api/qc/reviews/1/2", review) == (200, {"status": "rejected", "reviewer": "鲍"})
+        assert Quality.saved == [(1, 2, "rejected", "鲍")]  # signed by the account, not the body
+        assert ann("GET", "/api/qc/export?run=r1") == (200, b"task_id,episode_id\n1,2\n")
+        assert ann("GET", "/api/qc/runs?run=a&run=b")[0] == 400
+
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)  # ranges and keep-alive through the proxy
         for want in (b"2345", b"6789"):
             start = b"0123456789".index(want)
