@@ -1,6 +1,6 @@
 # Project Handoff
 
-本次分支：`chongzheng/g1d-dexhand-blocks`（worktree `../RoboDojo-dexhand-blocks`，叠在 `chongzheng/g1d-wuji-cup-grasp@30b9dd26` 上，PR #187）：四只灵巧手跑 `g1d_build_block_pattern`（照图搭积木，办公室场景），专家 `scripts/dexhands/block_pattern_demo.py`。11-06 晚第二轮（seed 70，六个图案）：Wuji 2.2 run_reward 2/6（tower、ell）、v2 1/6（ell）；Wuji 2.1 run_reward 2/6、v2 2/6（tower、ell）；Sharpa 0/0；Inspire 0/0。这轮改了：按可达性选抓取偏航（Inspire 靠身体的方块现在都能捏起）、Wuji 肩偏航内收上限、上层积木抬高；Sharpa 宽张开姿态拟合没成，保持原姿态。不部署、不动共享库。见「最近任务」第一节。
+本次分支：`chongzheng/g1d-dexhand-blocks`（worktree `../RoboDojo-dexhand-blocks`，叠在 `chongzheng/g1d-wuji-cup-grasp@30b9dd26` 上，PR #187）：四只灵巧手跑 `g1d_build_block_pattern`（照图搭积木，办公室场景），专家 `scripts/dexhands/block_pattern_demo.py`。11-06 晚第二轮（seed 70，六个图案）：Wuji 2.2 run_reward 2/6（tower、ell）、v2 1/6（ell）；Wuji 2.1 run_reward 2/6、v2 2/6（tower、ell）；Sharpa 0/0；Inspire 0/0。这轮改了：按可达性选抓取偏航（Inspire 靠身体的方块现在都能捏起）、Wuji 肩偏航内收上限、上层积木抬高；Sharpa 宽张开姿态拟合没成，保持原姿态。11-09 对照实验（只在运行目录，不改代码）：Dex1 夹爪同场景 6/6，积木放大 1.5 倍后 Dex1 5/6、四只灵巧手 Wuji 各 1/6、Sharpa 和 Inspire 0，各形状捏起率基本不变——卡点是灵巧手的捏法，不是积木尺寸，也不是场景或手臂够不到。不部署、不动共享库。见「最近任务」第一节。
 本次分支：`chongzheng/g1d-wuji-cup-grasp`（worktree `../RoboDojo-wuji-grasp`，基于 `origin/main@7474306`，PR #181）：G1-D 四只灵巧手（Wuji Hand2.2 / 2.1、Sharpa Wave、Inspire RH56DFTP）在深圳实验室抓杯子的仿真试验。脚本专家 `scripts/dexhands/cup_grasp_demo.py`（侧握：拇指朝上、掌心对杯、四指包住杯子前侧、拇指压杯子靠手腕一侧的杯壁；每只手的坐标轴、抓握点、预张开 / 合拢关节角在 `HANDS`）、env 配置 `g1d_shenzhen_lab_<hand>`；复用 `g1d_general_pickup` 的判据（杯子抬起 10 cm）。`5090-6` 隔离目录 `/data/robodojo-runs/wuji-cup-grasp-20261105/`，最终代码 4 只手 × 6 个布局全部 24/24。不部署、不动共享库。见「最近任务」第一节。
 本次整理：`codex/three-way-branches-20261105`，整合 PR #177 外观和 #178 增强倒豆已提交版本；保留其他工作区未提交内容。冲突处理中保留主线 H20 逐个启动/超时重试，同时加入不稳定布局跳过；启动失败不能跳过未录制布局。导出跨场景按 env_cfg 区分重复布局；DLC priority 保持默认 9 的兼容性。只做 CPU 验证，不运行 GPU、训练作业或部署。验证：完整 scripts/check.sh 279 passed、4 skipped、82 subtests passed；37 个 Python 文件 ruff/格式通过；真实 G1-D 网格外观专项 8 passed；采集、导出与 DLC 参数专项 20 passed。新增启动失败重试/成功空录制跳过、跨场景同坐标去重、DLC 任务配方往返和默认 priority 兼容回归。没有重跑来源 GPU 数据或训练。CI 新增原始 g1d_v4 LFS 网格拉取，避免四项外观几何检查在 CI 中因指针文件被跳过；本机六个实际网格已核验并跑通专项。后续入口：PR #178 的任务/采集说明及 dataset registry；开环回放、ModelScope 发布仍按来源状态保留，不宣称本次完成。
 
@@ -125,9 +125,14 @@
   - Wuji 2.1：tower ✓✓、ell ✓✓；steps 六块都捏起，最后 xy 19 mm 不过；house、bridge、gate 同 Wuji 2.2。
   - Sharpa：0，几乎每块都没抬起（手指压在方块顶）。
   - Inspire：0。靠身体的方块能捏起，但第二块起滑落（见上抬高副作用），ell、bridge、steps 一些方块没抬起；gate 立柱没抬起。
+- **对照实验（11-09，用户问「主要是方块太小吗」）**：本分支 `7a16f97d` 代码，`5090-6` GPU 1–4，隔离目录 `/data/robodojo-runs/dexhand-blocks-ctrl-20261109/`（`git archive` 的干净代码，`Assets` 硬链接自 11-06 目录，`XPolicyLab` 软链接；运行目录里的 `scale_patch.py` 给 `block_patterns.py` 加 `BLOCK_SCALE` 环境变量，`SIZES`、`ARCH_OPENING`、图案块的 x / 底高都乘它，不设就和原代码一样；`scale_layouts.py` + `separate.py` 把布局 0 1 2 3 4 6 复制成 12–17：所有积木含干扰块 `scale` 1.5、底面贴桌、xy / 偏航 / 质量不变，旋转矩形间隙 < 5 mm 的推开，只有 bridge 一对真重叠 7.8 mm、各推 7 mm；`queue.sh` / `launch.py` / `launch2.py` 按卡排队，启动加锁隔 10 s 免得运行编号撞秒；`summ2.py` → `logs/summary.txt`、`by_shape.py` → `logs/by_shape.txt`）。seed 70，一图案一回合；原尺寸灵巧手用上面第二轮的结果。
+  - Dex1 夹爪（`scripted_demo.py --env_cfg_type g1d`）：原尺寸 6/6，26 块全部捏起、落点 ≤ 3 mm；1.5 倍 5/6，26/26 捏起，bridge 不过（积木间隙从约 21 mm 缩到 5 mm，拱两侧的方块被挤偏 24–25 mm）。场景、图案、搭建顺序本身没问题；Dex1 能捏到 y −0.48 的方块，所以灵巧手够不到靠身体的积木是手腕 / 手长的问题，不是 G1-D 手臂。
+  - 灵巧手 1.5 倍（任务判据）：Wuji 2.2 1/6（ell，v2 也过）、Wuji 2.1 1/6（ell，v2 也过）、Inspire 0/6、Sharpa 0/6（bridge 写这条时还没跑到步数上限，5 块都没抬起）。tower 两只 Wuji 都是三块落点 ≤ 13 mm、高度 0 误差，但顶上的方块在手里滚了 90°，判据按物体朝上轴算倾斜 90° 判失败（方块外观一样，判据对正方体偏严，没改）。
+  - 捏起率按形状（原尺寸 → 1.5 倍）：Wuji 2.2 方块 15/17 → 16/17、立柱 1/3 → 1/3、扁积木（plank / short_plank）0/3 → 0/3、三棱柱 0/2 → 0/2；Wuji 2.1 方块 17/17 → 15/17、立柱 1/3 → 1/3、扁积木 0/3 → 1/3；Inspire 方块 10/17 → 7/17、立柱 0/3 → 0/3；Sharpa 全部约 0。放大既没让扁积木、三棱柱、立柱变得能捏，也没让 Sharpa 的手指不压方块顶：**主要限制是灵巧手专家的捏法（顶部开环指尖捏、手指先碰顶棱、两点接触扭矩小）和 Sharpa / Inspire 的张开姿态，不是积木尺寸**。
+  - 视频（本机）`/tmp/dexctrl/videos/`：`dex1_1.5x_{tower_success,bridge_fail}_head.mp4`、`wuji2.2_1.5x_{ell_success,house_fail,tower_fail}.mp4`。两次启动失败（`XPolicyLab` 空目录、`PYTHONPATH` 少 `XPolicyLab`、布局号须连续）的日志在 `logs/failed_*`。
 - **验证**：`5090-6` GPU 1–7（每卡 ≤ 4 个仿真进程，先看 `nvidia-smi`、`df -h /data` 39 GB 余量），隔离目录 `/data/robodojo-runs/dexhand-blocks-20261106/`（`Assets` 是只读拷贝；`L.sh TAG GPU HAND LAYOUT`、`wave.sh`；`blow_patch.py`、`dbg_patch.py` 只在运行目录）。本机 `bash scripts/check.sh`。
 - **还不是**：每个图案只有 seed 70 一回合，没跑第二个 seed；手的摩擦、力矩上限是四手核验里的仿真候选值；没登记平台、没进共享库。
-- **下一步**：Wuji 扁积木 / 三棱柱要换抓法（侧捏或先推到桌边），立柱要捏得更低；Wuji 右肩偏航上限更紧或改成按位置的约束；上层抬高只用于第三层以上，Inspire 握紧；Sharpa 要么换三指包抓，要么分开拟合食指 / 中指各自在面内的姿态；Inspire 右拇指零位核对后进资产库。
+- **下一步**（对照实验后不再考虑放大积木）：Wuji 扁积木 / 三棱柱要换抓法（侧捏或先推到桌边），立柱要捏得更低；Wuji 右肩偏航上限更紧或改成按位置的约束；上层抬高只用于第三层以上，Inspire 握紧；Sharpa 要么换三指包抓，要么分开拟合食指 / 中指各自在面内的姿态；Inspire 右拇指零位核对后进资产库。
 
 ### G1-D 四只灵巧手深圳实验室抓杯子（2026-11-05，`chongzheng/g1d-wuji-cup-grasp`，PR #181）
 
