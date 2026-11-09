@@ -114,6 +114,7 @@ Unitree G1-D · Isaac Sim 5.1 / IsaacLab 2.3 · 基于 <a href="https://github.c
 
 - **实物孪生**（`Assets/Object/Real2Sim/`）：按平台登记的实测尺寸、质量与照片，由 coding agent 编写参数化生成脚本建模，包括量杯、塑料马克杯、冷水壶、水杯、金属杯、陶瓷杯、纸杯、易拉罐、农夫山泉瓶（含可拧盖版本）、收纳篮、收纳盒、耳机充电盒、iPhone、裁纸刀、扶手椅、超细纤维毛巾等，多数带有尺寸、颜色、材质的泛化变体。每件资产的真实对应物与匹配程度登记在 [`real2sim/ASSETS.md`](real2sim/ASSETS.md)。
 - **积木库**（`Assets/Object/Blocks/`，非孪生）：11 种形状 × 8 种颜色共 88 件实木积木，另有图案卡、分拣卡、窄木托盘与标记。
+- **FMB 库**（`Assets/Object/FMB/`，非孪生）：由 [FMB](https://functional-manipulation-benchmark.github.io/)（CC-BY-4.0）的 CAD 转换：54 根插块（9 种截面 × 3 种尺寸 × 2 种长度）各 8 色共 432 件、3 块插孔板、2 个翻转工装、3 套互锁装配（底板 + 4 个零件），见 `scripts/objects/fmb.py`。
 - **公开物体导入**：AgiBot GenieSim（`scripts/objects/geniesim.py`）、NVIDIA SimReady、ManiTwin、GSO，以及 Sand3D 刚体候选（`scripts/objects/sand3d.py`，平台「Sand3D」分组）。主要用于 RSI 的训练池与考场池。
 - **颗粒与流体**：红豆采用 PBD 颗粒（直径 5.6 mm，与实测等体积），另有独立的刚体豆变体；开口冷水壶倒水保留率验证为 99.4%，封口对照为 99.98%。
 - **柔性资产**（研究阶段）：布片、软块、湿巾袋等原型位于 `real2sim/prototypes/`，尚未通过基础资产验收，见 [`real2sim/prototypes/README.md`](real2sim/prototypes/README.md)。
@@ -163,8 +164,8 @@ bash scripts/init_assets.sh
 python utils/update_embodiment_config_path.py
 
 # 4. 生成自建物体
-#    实物孪生写入 Assets/Object/Real2Sim/，积木写入 Assets/Object/Blocks/，官方物体位于 Assets/Object/RoboDojo/；
-#    加载器按 Real2Sim、Blocks、RoboDojo 的顺序查找（env/global_configs.py 的 object_dir）。
+#    实物孪生写入 Assets/Object/Real2Sim/，积木写入 Assets/Object/Blocks/，FMB 写入 Assets/Object/FMB/，
+#    官方物体位于 Assets/Object/RoboDojo/；加载器按 Real2Sim、Blocks、FMB、RoboDojo 的顺序查找（env/global_configs.py 的 object_dir）。
 #    注意：不要对 Real2Sim 运行官方库的 Rigid/format.py，否则会重排编号。
 python scripts/objects/make_pitcher.py                # 冷水壶 pitcher
 python scripts/objects/make_water_cup.py              # 水杯 water_cup
@@ -189,7 +190,8 @@ python scripts/objects/make_wood_blocks.py            # 积木 wood_block_*（11
 python scripts/objects/make_pattern_cards.py          # 搭积木任务的图案卡 block_pattern_card
 python scripts/objects/make_sort_cards.py             # 分拣任务的分拣卡 block_sort_card
 python scripts/objects/make_block_tray.py             # 分拣任务的窄木托盘 block_tray
-python scripts/objects/object_names.py apply Assets/Object/Real2Sim Assets/Object/Blocks   # 写入指令名称
+python scripts/objects/fmb.py fetch .cache/fmb && python scripts/objects/fmb.py convert .cache/fmb   # FMB 插块、插孔板、工装、互锁装配（需 cadquery-ocp、trimesh、shapely、usd-core）
+python scripts/objects/object_names.py apply Assets/Object/Real2Sim Assets/Object/Blocks Assets/Object/FMB   # 写入指令名称
 
 # 5. 构建 G1-D 机器人（读 real2sim/robot/g1d_v4，写 Assets/Robots/g1d/）与红豆材质，
 #    将场景安装到 Assets/Room/real_scene*/，并为每个场景生成 G1-D 任务的评测布局。

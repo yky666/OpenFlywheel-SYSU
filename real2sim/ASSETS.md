@@ -184,3 +184,19 @@
 上游 USDA 为 Z 向上、米制，带刚体；官方导出不含质量、惯量、摩擦和碰撞体。`convert` 只收最长边 3–50 cm 的无关节物体，写成 `Assets/Object/RoboDojo/Rigid/sand3d_<family>/<编号>/object.usdz`：凸包碰撞（多于 64 顶点时收到 64），质量为凸包体积 × 250 kg/m³ 的估计值，`metadata.json` 的 `source` 写明估计方法和两级许可，`runtime_ready` 为 false。摩擦用加载器默认 0.6 / 1.5。有关节的行在 `select` 里排除。不写入 `Object/Blocks/`，不替换 88 件 `wood_block_*`。
 
 2026-11-08 全量导入：两库共 1970 件无关节候选，转换 1389 件（580 件尺寸不在 3–50 cm，1 件无多边形网格）。`check_object.py` 3 s 落地 + 白底渲染：967 件通过，422 件待复核（412 件落地未静止，多为水果、蛋、球、扁平工具、锅；10 件白色细小物体在白底上渲染判不出）。1389 件都登记在平台「Sand3D」分组（`sand3d`，`twin` false，`asset_origin` public_dataset），带渲染和 `check.json`；只有 967 件通过的提交了资产库，待复核的不提交。中英三级名称在 `scripts/objects/object_names.json`：与 SimReady 同源的 830 件引用 `Rigid/simready_*` 的名称，其余 559 件按渲染图起名（上游只有漫反射色，名称按渲染外观，如上游 brown 纸箱渲染为白色）。运行目录 `5090-1` / `5090-2:/data/robodojo-runs/sand3d-20261108/`。仓库不包含 USDA 或生成结果。CPU 单测：`scripts/objects/test_sand3d.py`。
+
+## FMB 插块与装配（2026-11-09）
+
+公开 CAD 转换，不是实测孪生，也不是积木库。来源 [Functional Manipulation Benchmark](https://functional-manipulation-benchmark.github.io/)（Luo et al., IJRR 2024）发布的 STEP 文件，CC-BY-4.0，每件 `metadata.json` 的 `source` 写数据集、许可和署名。转换脚本 `scripts/objects/fmb.py`（`fetch` 下 7 个 STEP，`convert` 写 `Assets/Object/FMB/Rigid/`，`names` 写名称表），CPU 单测 `scripts/objects/test_fmb.py`。加载器在 Blocks 之后、RoboDojo 之前找 `Object/FMB/`；平台上单独一个资产库「FMB」（`fmb`，[BanzhiFlywheelWeb#17](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/17) 的 `DIR_LIBS`）。
+
+| 类别 | 内容 | 几何 | 质量 | 颜色 |
+| :-- | :-- | :-- | :-- | :-- |
+| `fmb_peg_<截面>`（9 类 × 48 件） | 截面 rectangle、round、oval、hexagon、arch、square_circle、double_square、three_prong、star；编号 `(尺寸 × 2 + 长度) × 8 + 颜色`，尺寸 large / medium / small，长度 100 / 150 mm；颜色 0 深红色（配色表写 brown，`#660000` 渲染出来是暗红）是基件，1–7 是它的颜色变体（`variant_of`） | 官方 CAD | 估计 16–175 g | 官方配色表：深红、红、浅红、黄、绿、浅蓝、深蓝、紫 |
+| `fmb_peg_board/00000–00002` | 230 × 230 × 50 mm 插孔板，按孔大小排；`fmb.holes` 逐孔写对应插块、孔心（m，板坐标）、插入端、CAD 间隙和碰撞体间隙 | 官方 CAD | 估计 1134–1380 g | 灰 |
+| `fmb_peg_fixture`、`fmb_board_fixture` | V 形插块翻转工装、L 形板翻转工装 | 官方 CAD | 估计 88 g、80 g | 灰 |
+| `fmb_assembly_board/00000–00002` + `fmb_assembly_part/<a × 4 + k>` | 三套互锁装配：底板 + 4 个零件（板、条、销），按装配好的位姿给出；`fmb.assembly` 写每个零件和它在底板坐标里的中心 | 官方 CAD | 估计 | 底板灰，零件红 / 黄 / 绿 / 浅蓝 |
+
+- 质量都是 CAD 体积 × 600 kg/m³ 的估计（FMB 没给材料），摩擦用加载器默认。插孔板和装配底板超过运行时的 0.5 kg 上限，加载时按 0.5 kg；要真实质量就在布局里设 `mass_cap`。
+- 碰撞体按截面精确分解：沿棱柱轴切成截面不变的段，每段截面切成凸片再拉伸成凸包（每个 ≤ 64 点、每面 ≤ 32 点），体积为 CAD 的 0.989–1.004。孔的轮廓只往外放（0.3 mm 简化后外扩同样距离），碰撞体不会把孔变紧：CAD 每边间隙约 1.5 mm（拱形 1.17 mm），碰撞体间隙 1.22–1.65 mm。插孔板 408–441 个凸包，V 形工装 182 个。
+- 多叶插块（square_circle、double_square、three_prong）立在实心握把上，叶片朝上；要绕 X 翻半圈、叶片一端先插（`inserted_end` 为 `top`）。
+- 名称（大类 插块 / 板子 / 工装 / 零件 + 中英各 3 级）在 `scripts/objects/object_names.json`。

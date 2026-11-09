@@ -18994,5 +18994,2265 @@
         "category": {"en": "auto part", "zh": "汽配"},
         "en": ["wheel rim", "white wheel rim", "white wheel rim with spoke holes"],
         "zh": ["轮圈", "白色轮圈", "带辐孔的白色轮圈"]
+    },
+    "Rigid/fmb_peg_rectangle/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large dark red rectangle peg", "large short dark red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深红色大号长方形插块", "FMB套件的深红色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large red rectangle peg", "large short red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "红色大号长方形插块", "FMB套件的红色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large light red rectangle peg", "large short light red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅红色大号长方形插块", "FMB套件的浅红色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large yellow rectangle peg", "large short yellow rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "黄色大号长方形插块", "FMB套件的黄色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large green rectangle peg", "large short green rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "绿色大号长方形插块", "FMB套件的绿色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large light blue rectangle peg", "large short light blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅蓝色大号长方形插块", "FMB套件的浅蓝色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large dark blue rectangle peg", "large short dark blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深蓝色大号长方形插块", "FMB套件的深蓝色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large purple rectangle peg", "large short purple rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "紫色大号长方形插块", "FMB套件的紫色大号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large dark red rectangle peg", "large long dark red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深红色大号长方形插块", "FMB套件的深红色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large red rectangle peg", "large long red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "红色大号长方形插块", "FMB套件的红色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large light red rectangle peg", "large long light red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅红色大号长方形插块", "FMB套件的浅红色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large yellow rectangle peg", "large long yellow rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "黄色大号长方形插块", "FMB套件的黄色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large green rectangle peg", "large long green rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "绿色大号长方形插块", "FMB套件的绿色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large light blue rectangle peg", "large long light blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅蓝色大号长方形插块", "FMB套件的浅蓝色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large dark blue rectangle peg", "large long dark blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深蓝色大号长方形插块", "FMB套件的深蓝色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "large purple rectangle peg", "large long purple rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "紫色大号长方形插块", "FMB套件的紫色大号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium dark red rectangle peg", "medium short dark red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深红色中号长方形插块", "FMB套件的深红色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium red rectangle peg", "medium short red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "红色中号长方形插块", "FMB套件的红色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium light red rectangle peg", "medium short light red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅红色中号长方形插块", "FMB套件的浅红色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium yellow rectangle peg", "medium short yellow rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "黄色中号长方形插块", "FMB套件的黄色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium green rectangle peg", "medium short green rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "绿色中号长方形插块", "FMB套件的绿色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium light blue rectangle peg", "medium short light blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅蓝色中号长方形插块", "FMB套件的浅蓝色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium dark blue rectangle peg", "medium short dark blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深蓝色中号长方形插块", "FMB套件的深蓝色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium purple rectangle peg", "medium short purple rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "紫色中号长方形插块", "FMB套件的紫色中号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium dark red rectangle peg", "medium long dark red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深红色中号长方形插块", "FMB套件的深红色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium red rectangle peg", "medium long red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "红色中号长方形插块", "FMB套件的红色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium light red rectangle peg", "medium long light red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅红色中号长方形插块", "FMB套件的浅红色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium yellow rectangle peg", "medium long yellow rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "黄色中号长方形插块", "FMB套件的黄色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium green rectangle peg", "medium long green rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "绿色中号长方形插块", "FMB套件的绿色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium light blue rectangle peg", "medium long light blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅蓝色中号长方形插块", "FMB套件的浅蓝色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium dark blue rectangle peg", "medium long dark blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深蓝色中号长方形插块", "FMB套件的深蓝色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "medium purple rectangle peg", "medium long purple rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "紫色中号长方形插块", "FMB套件的紫色中号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small dark red rectangle peg", "small short dark red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深红色小号长方形插块", "FMB套件的深红色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small red rectangle peg", "small short red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "红色小号长方形插块", "FMB套件的红色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small light red rectangle peg", "small short light red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅红色小号长方形插块", "FMB套件的浅红色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small yellow rectangle peg", "small short yellow rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "黄色小号长方形插块", "FMB套件的黄色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small green rectangle peg", "small short green rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "绿色小号长方形插块", "FMB套件的绿色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small light blue rectangle peg", "small short light blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅蓝色小号长方形插块", "FMB套件的浅蓝色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small dark blue rectangle peg", "small short dark blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深蓝色小号长方形插块", "FMB套件的深蓝色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small purple rectangle peg", "small short purple rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "紫色小号长方形插块", "FMB套件的紫色小号短款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small dark red rectangle peg", "small long dark red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深红色小号长方形插块", "FMB套件的深红色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small red rectangle peg", "small long red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "红色小号长方形插块", "FMB套件的红色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small light red rectangle peg", "small long light red rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅红色小号长方形插块", "FMB套件的浅红色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small yellow rectangle peg", "small long yellow rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "黄色小号长方形插块", "FMB套件的黄色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small green rectangle peg", "small long green rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "绿色小号长方形插块", "FMB套件的绿色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small light blue rectangle peg", "small long light blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "浅蓝色小号长方形插块", "FMB套件的浅蓝色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small dark blue rectangle peg", "small long dark blue rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "深蓝色小号长方形插块", "FMB套件的深蓝色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_rectangle/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["rectangle peg", "small purple rectangle peg", "small long purple rectangle peg of the fmb set"],
+        "zh": ["长方形插块", "紫色小号长方形插块", "FMB套件的紫色小号长款长方形插块"]
+    },
+    "Rigid/fmb_peg_round/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large dark red round peg", "large short dark red round peg of the fmb set"],
+        "zh": ["圆形插块", "深红色大号圆形插块", "FMB套件的深红色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large red round peg", "large short red round peg of the fmb set"],
+        "zh": ["圆形插块", "红色大号圆形插块", "FMB套件的红色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large light red round peg", "large short light red round peg of the fmb set"],
+        "zh": ["圆形插块", "浅红色大号圆形插块", "FMB套件的浅红色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large yellow round peg", "large short yellow round peg of the fmb set"],
+        "zh": ["圆形插块", "黄色大号圆形插块", "FMB套件的黄色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large green round peg", "large short green round peg of the fmb set"],
+        "zh": ["圆形插块", "绿色大号圆形插块", "FMB套件的绿色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large light blue round peg", "large short light blue round peg of the fmb set"],
+        "zh": ["圆形插块", "浅蓝色大号圆形插块", "FMB套件的浅蓝色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large dark blue round peg", "large short dark blue round peg of the fmb set"],
+        "zh": ["圆形插块", "深蓝色大号圆形插块", "FMB套件的深蓝色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large purple round peg", "large short purple round peg of the fmb set"],
+        "zh": ["圆形插块", "紫色大号圆形插块", "FMB套件的紫色大号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large dark red round peg", "large long dark red round peg of the fmb set"],
+        "zh": ["圆形插块", "深红色大号圆形插块", "FMB套件的深红色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large red round peg", "large long red round peg of the fmb set"],
+        "zh": ["圆形插块", "红色大号圆形插块", "FMB套件的红色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large light red round peg", "large long light red round peg of the fmb set"],
+        "zh": ["圆形插块", "浅红色大号圆形插块", "FMB套件的浅红色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large yellow round peg", "large long yellow round peg of the fmb set"],
+        "zh": ["圆形插块", "黄色大号圆形插块", "FMB套件的黄色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large green round peg", "large long green round peg of the fmb set"],
+        "zh": ["圆形插块", "绿色大号圆形插块", "FMB套件的绿色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large light blue round peg", "large long light blue round peg of the fmb set"],
+        "zh": ["圆形插块", "浅蓝色大号圆形插块", "FMB套件的浅蓝色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large dark blue round peg", "large long dark blue round peg of the fmb set"],
+        "zh": ["圆形插块", "深蓝色大号圆形插块", "FMB套件的深蓝色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "large purple round peg", "large long purple round peg of the fmb set"],
+        "zh": ["圆形插块", "紫色大号圆形插块", "FMB套件的紫色大号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium dark red round peg", "medium short dark red round peg of the fmb set"],
+        "zh": ["圆形插块", "深红色中号圆形插块", "FMB套件的深红色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium red round peg", "medium short red round peg of the fmb set"],
+        "zh": ["圆形插块", "红色中号圆形插块", "FMB套件的红色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium light red round peg", "medium short light red round peg of the fmb set"],
+        "zh": ["圆形插块", "浅红色中号圆形插块", "FMB套件的浅红色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium yellow round peg", "medium short yellow round peg of the fmb set"],
+        "zh": ["圆形插块", "黄色中号圆形插块", "FMB套件的黄色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium green round peg", "medium short green round peg of the fmb set"],
+        "zh": ["圆形插块", "绿色中号圆形插块", "FMB套件的绿色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium light blue round peg", "medium short light blue round peg of the fmb set"],
+        "zh": ["圆形插块", "浅蓝色中号圆形插块", "FMB套件的浅蓝色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium dark blue round peg", "medium short dark blue round peg of the fmb set"],
+        "zh": ["圆形插块", "深蓝色中号圆形插块", "FMB套件的深蓝色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium purple round peg", "medium short purple round peg of the fmb set"],
+        "zh": ["圆形插块", "紫色中号圆形插块", "FMB套件的紫色中号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium dark red round peg", "medium long dark red round peg of the fmb set"],
+        "zh": ["圆形插块", "深红色中号圆形插块", "FMB套件的深红色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium red round peg", "medium long red round peg of the fmb set"],
+        "zh": ["圆形插块", "红色中号圆形插块", "FMB套件的红色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium light red round peg", "medium long light red round peg of the fmb set"],
+        "zh": ["圆形插块", "浅红色中号圆形插块", "FMB套件的浅红色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium yellow round peg", "medium long yellow round peg of the fmb set"],
+        "zh": ["圆形插块", "黄色中号圆形插块", "FMB套件的黄色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium green round peg", "medium long green round peg of the fmb set"],
+        "zh": ["圆形插块", "绿色中号圆形插块", "FMB套件的绿色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium light blue round peg", "medium long light blue round peg of the fmb set"],
+        "zh": ["圆形插块", "浅蓝色中号圆形插块", "FMB套件的浅蓝色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium dark blue round peg", "medium long dark blue round peg of the fmb set"],
+        "zh": ["圆形插块", "深蓝色中号圆形插块", "FMB套件的深蓝色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "medium purple round peg", "medium long purple round peg of the fmb set"],
+        "zh": ["圆形插块", "紫色中号圆形插块", "FMB套件的紫色中号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small dark red round peg", "small short dark red round peg of the fmb set"],
+        "zh": ["圆形插块", "深红色小号圆形插块", "FMB套件的深红色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small red round peg", "small short red round peg of the fmb set"],
+        "zh": ["圆形插块", "红色小号圆形插块", "FMB套件的红色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small light red round peg", "small short light red round peg of the fmb set"],
+        "zh": ["圆形插块", "浅红色小号圆形插块", "FMB套件的浅红色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small yellow round peg", "small short yellow round peg of the fmb set"],
+        "zh": ["圆形插块", "黄色小号圆形插块", "FMB套件的黄色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small green round peg", "small short green round peg of the fmb set"],
+        "zh": ["圆形插块", "绿色小号圆形插块", "FMB套件的绿色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small light blue round peg", "small short light blue round peg of the fmb set"],
+        "zh": ["圆形插块", "浅蓝色小号圆形插块", "FMB套件的浅蓝色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small dark blue round peg", "small short dark blue round peg of the fmb set"],
+        "zh": ["圆形插块", "深蓝色小号圆形插块", "FMB套件的深蓝色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small purple round peg", "small short purple round peg of the fmb set"],
+        "zh": ["圆形插块", "紫色小号圆形插块", "FMB套件的紫色小号短款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small dark red round peg", "small long dark red round peg of the fmb set"],
+        "zh": ["圆形插块", "深红色小号圆形插块", "FMB套件的深红色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small red round peg", "small long red round peg of the fmb set"],
+        "zh": ["圆形插块", "红色小号圆形插块", "FMB套件的红色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small light red round peg", "small long light red round peg of the fmb set"],
+        "zh": ["圆形插块", "浅红色小号圆形插块", "FMB套件的浅红色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small yellow round peg", "small long yellow round peg of the fmb set"],
+        "zh": ["圆形插块", "黄色小号圆形插块", "FMB套件的黄色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small green round peg", "small long green round peg of the fmb set"],
+        "zh": ["圆形插块", "绿色小号圆形插块", "FMB套件的绿色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small light blue round peg", "small long light blue round peg of the fmb set"],
+        "zh": ["圆形插块", "浅蓝色小号圆形插块", "FMB套件的浅蓝色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small dark blue round peg", "small long dark blue round peg of the fmb set"],
+        "zh": ["圆形插块", "深蓝色小号圆形插块", "FMB套件的深蓝色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_round/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["round peg", "small purple round peg", "small long purple round peg of the fmb set"],
+        "zh": ["圆形插块", "紫色小号圆形插块", "FMB套件的紫色小号长款圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large dark red oval peg", "large short dark red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深红色大号椭圆形插块", "FMB套件的深红色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large red oval peg", "large short red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "红色大号椭圆形插块", "FMB套件的红色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large light red oval peg", "large short light red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅红色大号椭圆形插块", "FMB套件的浅红色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large yellow oval peg", "large short yellow oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "黄色大号椭圆形插块", "FMB套件的黄色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large green oval peg", "large short green oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "绿色大号椭圆形插块", "FMB套件的绿色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large light blue oval peg", "large short light blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅蓝色大号椭圆形插块", "FMB套件的浅蓝色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large dark blue oval peg", "large short dark blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深蓝色大号椭圆形插块", "FMB套件的深蓝色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large purple oval peg", "large short purple oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "紫色大号椭圆形插块", "FMB套件的紫色大号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large dark red oval peg", "large long dark red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深红色大号椭圆形插块", "FMB套件的深红色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large red oval peg", "large long red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "红色大号椭圆形插块", "FMB套件的红色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large light red oval peg", "large long light red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅红色大号椭圆形插块", "FMB套件的浅红色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large yellow oval peg", "large long yellow oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "黄色大号椭圆形插块", "FMB套件的黄色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large green oval peg", "large long green oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "绿色大号椭圆形插块", "FMB套件的绿色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large light blue oval peg", "large long light blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅蓝色大号椭圆形插块", "FMB套件的浅蓝色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large dark blue oval peg", "large long dark blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深蓝色大号椭圆形插块", "FMB套件的深蓝色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "large purple oval peg", "large long purple oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "紫色大号椭圆形插块", "FMB套件的紫色大号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium dark red oval peg", "medium short dark red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深红色中号椭圆形插块", "FMB套件的深红色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium red oval peg", "medium short red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "红色中号椭圆形插块", "FMB套件的红色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium light red oval peg", "medium short light red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅红色中号椭圆形插块", "FMB套件的浅红色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium yellow oval peg", "medium short yellow oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "黄色中号椭圆形插块", "FMB套件的黄色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium green oval peg", "medium short green oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "绿色中号椭圆形插块", "FMB套件的绿色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium light blue oval peg", "medium short light blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅蓝色中号椭圆形插块", "FMB套件的浅蓝色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium dark blue oval peg", "medium short dark blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深蓝色中号椭圆形插块", "FMB套件的深蓝色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium purple oval peg", "medium short purple oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "紫色中号椭圆形插块", "FMB套件的紫色中号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium dark red oval peg", "medium long dark red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深红色中号椭圆形插块", "FMB套件的深红色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium red oval peg", "medium long red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "红色中号椭圆形插块", "FMB套件的红色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium light red oval peg", "medium long light red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅红色中号椭圆形插块", "FMB套件的浅红色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium yellow oval peg", "medium long yellow oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "黄色中号椭圆形插块", "FMB套件的黄色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium green oval peg", "medium long green oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "绿色中号椭圆形插块", "FMB套件的绿色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium light blue oval peg", "medium long light blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅蓝色中号椭圆形插块", "FMB套件的浅蓝色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium dark blue oval peg", "medium long dark blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深蓝色中号椭圆形插块", "FMB套件的深蓝色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "medium purple oval peg", "medium long purple oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "紫色中号椭圆形插块", "FMB套件的紫色中号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small dark red oval peg", "small short dark red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深红色小号椭圆形插块", "FMB套件的深红色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small red oval peg", "small short red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "红色小号椭圆形插块", "FMB套件的红色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small light red oval peg", "small short light red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅红色小号椭圆形插块", "FMB套件的浅红色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small yellow oval peg", "small short yellow oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "黄色小号椭圆形插块", "FMB套件的黄色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small green oval peg", "small short green oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "绿色小号椭圆形插块", "FMB套件的绿色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small light blue oval peg", "small short light blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅蓝色小号椭圆形插块", "FMB套件的浅蓝色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small dark blue oval peg", "small short dark blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深蓝色小号椭圆形插块", "FMB套件的深蓝色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small purple oval peg", "small short purple oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "紫色小号椭圆形插块", "FMB套件的紫色小号短款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small dark red oval peg", "small long dark red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深红色小号椭圆形插块", "FMB套件的深红色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small red oval peg", "small long red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "红色小号椭圆形插块", "FMB套件的红色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small light red oval peg", "small long light red oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅红色小号椭圆形插块", "FMB套件的浅红色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small yellow oval peg", "small long yellow oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "黄色小号椭圆形插块", "FMB套件的黄色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small green oval peg", "small long green oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "绿色小号椭圆形插块", "FMB套件的绿色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small light blue oval peg", "small long light blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "浅蓝色小号椭圆形插块", "FMB套件的浅蓝色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small dark blue oval peg", "small long dark blue oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "深蓝色小号椭圆形插块", "FMB套件的深蓝色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_oval/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["oval peg", "small purple oval peg", "small long purple oval peg of the fmb set"],
+        "zh": ["椭圆形插块", "紫色小号椭圆形插块", "FMB套件的紫色小号长款椭圆形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large dark red hexagon peg", "large short dark red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深红色大号六边形插块", "FMB套件的深红色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large red hexagon peg", "large short red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "红色大号六边形插块", "FMB套件的红色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large light red hexagon peg", "large short light red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅红色大号六边形插块", "FMB套件的浅红色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large yellow hexagon peg", "large short yellow hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "黄色大号六边形插块", "FMB套件的黄色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large green hexagon peg", "large short green hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "绿色大号六边形插块", "FMB套件的绿色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large light blue hexagon peg", "large short light blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅蓝色大号六边形插块", "FMB套件的浅蓝色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large dark blue hexagon peg", "large short dark blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深蓝色大号六边形插块", "FMB套件的深蓝色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large purple hexagon peg", "large short purple hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "紫色大号六边形插块", "FMB套件的紫色大号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large dark red hexagon peg", "large long dark red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深红色大号六边形插块", "FMB套件的深红色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large red hexagon peg", "large long red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "红色大号六边形插块", "FMB套件的红色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large light red hexagon peg", "large long light red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅红色大号六边形插块", "FMB套件的浅红色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large yellow hexagon peg", "large long yellow hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "黄色大号六边形插块", "FMB套件的黄色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large green hexagon peg", "large long green hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "绿色大号六边形插块", "FMB套件的绿色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large light blue hexagon peg", "large long light blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅蓝色大号六边形插块", "FMB套件的浅蓝色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large dark blue hexagon peg", "large long dark blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深蓝色大号六边形插块", "FMB套件的深蓝色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "large purple hexagon peg", "large long purple hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "紫色大号六边形插块", "FMB套件的紫色大号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium dark red hexagon peg", "medium short dark red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深红色中号六边形插块", "FMB套件的深红色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium red hexagon peg", "medium short red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "红色中号六边形插块", "FMB套件的红色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium light red hexagon peg", "medium short light red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅红色中号六边形插块", "FMB套件的浅红色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium yellow hexagon peg", "medium short yellow hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "黄色中号六边形插块", "FMB套件的黄色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium green hexagon peg", "medium short green hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "绿色中号六边形插块", "FMB套件的绿色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium light blue hexagon peg", "medium short light blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅蓝色中号六边形插块", "FMB套件的浅蓝色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium dark blue hexagon peg", "medium short dark blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深蓝色中号六边形插块", "FMB套件的深蓝色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium purple hexagon peg", "medium short purple hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "紫色中号六边形插块", "FMB套件的紫色中号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium dark red hexagon peg", "medium long dark red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深红色中号六边形插块", "FMB套件的深红色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium red hexagon peg", "medium long red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "红色中号六边形插块", "FMB套件的红色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium light red hexagon peg", "medium long light red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅红色中号六边形插块", "FMB套件的浅红色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium yellow hexagon peg", "medium long yellow hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "黄色中号六边形插块", "FMB套件的黄色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium green hexagon peg", "medium long green hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "绿色中号六边形插块", "FMB套件的绿色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium light blue hexagon peg", "medium long light blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅蓝色中号六边形插块", "FMB套件的浅蓝色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium dark blue hexagon peg", "medium long dark blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深蓝色中号六边形插块", "FMB套件的深蓝色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "medium purple hexagon peg", "medium long purple hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "紫色中号六边形插块", "FMB套件的紫色中号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small dark red hexagon peg", "small short dark red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深红色小号六边形插块", "FMB套件的深红色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small red hexagon peg", "small short red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "红色小号六边形插块", "FMB套件的红色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small light red hexagon peg", "small short light red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅红色小号六边形插块", "FMB套件的浅红色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small yellow hexagon peg", "small short yellow hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "黄色小号六边形插块", "FMB套件的黄色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small green hexagon peg", "small short green hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "绿色小号六边形插块", "FMB套件的绿色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small light blue hexagon peg", "small short light blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅蓝色小号六边形插块", "FMB套件的浅蓝色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small dark blue hexagon peg", "small short dark blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深蓝色小号六边形插块", "FMB套件的深蓝色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small purple hexagon peg", "small short purple hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "紫色小号六边形插块", "FMB套件的紫色小号短款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small dark red hexagon peg", "small long dark red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深红色小号六边形插块", "FMB套件的深红色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small red hexagon peg", "small long red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "红色小号六边形插块", "FMB套件的红色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small light red hexagon peg", "small long light red hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅红色小号六边形插块", "FMB套件的浅红色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small yellow hexagon peg", "small long yellow hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "黄色小号六边形插块", "FMB套件的黄色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small green hexagon peg", "small long green hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "绿色小号六边形插块", "FMB套件的绿色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small light blue hexagon peg", "small long light blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "浅蓝色小号六边形插块", "FMB套件的浅蓝色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small dark blue hexagon peg", "small long dark blue hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "深蓝色小号六边形插块", "FMB套件的深蓝色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_hexagon/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["hexagon peg", "small purple hexagon peg", "small long purple hexagon peg of the fmb set"],
+        "zh": ["六边形插块", "紫色小号六边形插块", "FMB套件的紫色小号长款六边形插块"]
+    },
+    "Rigid/fmb_peg_arch/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large dark red arch peg", "large short dark red arch peg of the fmb set"],
+        "zh": ["拱形插块", "深红色大号拱形插块", "FMB套件的深红色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large red arch peg", "large short red arch peg of the fmb set"],
+        "zh": ["拱形插块", "红色大号拱形插块", "FMB套件的红色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large light red arch peg", "large short light red arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅红色大号拱形插块", "FMB套件的浅红色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large yellow arch peg", "large short yellow arch peg of the fmb set"],
+        "zh": ["拱形插块", "黄色大号拱形插块", "FMB套件的黄色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large green arch peg", "large short green arch peg of the fmb set"],
+        "zh": ["拱形插块", "绿色大号拱形插块", "FMB套件的绿色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large light blue arch peg", "large short light blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅蓝色大号拱形插块", "FMB套件的浅蓝色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large dark blue arch peg", "large short dark blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "深蓝色大号拱形插块", "FMB套件的深蓝色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large purple arch peg", "large short purple arch peg of the fmb set"],
+        "zh": ["拱形插块", "紫色大号拱形插块", "FMB套件的紫色大号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large dark red arch peg", "large long dark red arch peg of the fmb set"],
+        "zh": ["拱形插块", "深红色大号拱形插块", "FMB套件的深红色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large red arch peg", "large long red arch peg of the fmb set"],
+        "zh": ["拱形插块", "红色大号拱形插块", "FMB套件的红色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large light red arch peg", "large long light red arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅红色大号拱形插块", "FMB套件的浅红色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large yellow arch peg", "large long yellow arch peg of the fmb set"],
+        "zh": ["拱形插块", "黄色大号拱形插块", "FMB套件的黄色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large green arch peg", "large long green arch peg of the fmb set"],
+        "zh": ["拱形插块", "绿色大号拱形插块", "FMB套件的绿色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large light blue arch peg", "large long light blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅蓝色大号拱形插块", "FMB套件的浅蓝色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large dark blue arch peg", "large long dark blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "深蓝色大号拱形插块", "FMB套件的深蓝色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "large purple arch peg", "large long purple arch peg of the fmb set"],
+        "zh": ["拱形插块", "紫色大号拱形插块", "FMB套件的紫色大号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium dark red arch peg", "medium short dark red arch peg of the fmb set"],
+        "zh": ["拱形插块", "深红色中号拱形插块", "FMB套件的深红色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium red arch peg", "medium short red arch peg of the fmb set"],
+        "zh": ["拱形插块", "红色中号拱形插块", "FMB套件的红色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium light red arch peg", "medium short light red arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅红色中号拱形插块", "FMB套件的浅红色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium yellow arch peg", "medium short yellow arch peg of the fmb set"],
+        "zh": ["拱形插块", "黄色中号拱形插块", "FMB套件的黄色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium green arch peg", "medium short green arch peg of the fmb set"],
+        "zh": ["拱形插块", "绿色中号拱形插块", "FMB套件的绿色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium light blue arch peg", "medium short light blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅蓝色中号拱形插块", "FMB套件的浅蓝色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium dark blue arch peg", "medium short dark blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "深蓝色中号拱形插块", "FMB套件的深蓝色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium purple arch peg", "medium short purple arch peg of the fmb set"],
+        "zh": ["拱形插块", "紫色中号拱形插块", "FMB套件的紫色中号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium dark red arch peg", "medium long dark red arch peg of the fmb set"],
+        "zh": ["拱形插块", "深红色中号拱形插块", "FMB套件的深红色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium red arch peg", "medium long red arch peg of the fmb set"],
+        "zh": ["拱形插块", "红色中号拱形插块", "FMB套件的红色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium light red arch peg", "medium long light red arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅红色中号拱形插块", "FMB套件的浅红色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium yellow arch peg", "medium long yellow arch peg of the fmb set"],
+        "zh": ["拱形插块", "黄色中号拱形插块", "FMB套件的黄色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium green arch peg", "medium long green arch peg of the fmb set"],
+        "zh": ["拱形插块", "绿色中号拱形插块", "FMB套件的绿色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium light blue arch peg", "medium long light blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅蓝色中号拱形插块", "FMB套件的浅蓝色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium dark blue arch peg", "medium long dark blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "深蓝色中号拱形插块", "FMB套件的深蓝色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "medium purple arch peg", "medium long purple arch peg of the fmb set"],
+        "zh": ["拱形插块", "紫色中号拱形插块", "FMB套件的紫色中号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small dark red arch peg", "small short dark red arch peg of the fmb set"],
+        "zh": ["拱形插块", "深红色小号拱形插块", "FMB套件的深红色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small red arch peg", "small short red arch peg of the fmb set"],
+        "zh": ["拱形插块", "红色小号拱形插块", "FMB套件的红色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small light red arch peg", "small short light red arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅红色小号拱形插块", "FMB套件的浅红色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small yellow arch peg", "small short yellow arch peg of the fmb set"],
+        "zh": ["拱形插块", "黄色小号拱形插块", "FMB套件的黄色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small green arch peg", "small short green arch peg of the fmb set"],
+        "zh": ["拱形插块", "绿色小号拱形插块", "FMB套件的绿色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small light blue arch peg", "small short light blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅蓝色小号拱形插块", "FMB套件的浅蓝色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small dark blue arch peg", "small short dark blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "深蓝色小号拱形插块", "FMB套件的深蓝色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small purple arch peg", "small short purple arch peg of the fmb set"],
+        "zh": ["拱形插块", "紫色小号拱形插块", "FMB套件的紫色小号短款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small dark red arch peg", "small long dark red arch peg of the fmb set"],
+        "zh": ["拱形插块", "深红色小号拱形插块", "FMB套件的深红色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small red arch peg", "small long red arch peg of the fmb set"],
+        "zh": ["拱形插块", "红色小号拱形插块", "FMB套件的红色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small light red arch peg", "small long light red arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅红色小号拱形插块", "FMB套件的浅红色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small yellow arch peg", "small long yellow arch peg of the fmb set"],
+        "zh": ["拱形插块", "黄色小号拱形插块", "FMB套件的黄色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small green arch peg", "small long green arch peg of the fmb set"],
+        "zh": ["拱形插块", "绿色小号拱形插块", "FMB套件的绿色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small light blue arch peg", "small long light blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "浅蓝色小号拱形插块", "FMB套件的浅蓝色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small dark blue arch peg", "small long dark blue arch peg of the fmb set"],
+        "zh": ["拱形插块", "深蓝色小号拱形插块", "FMB套件的深蓝色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_arch/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["arch peg", "small purple arch peg", "small long purple arch peg of the fmb set"],
+        "zh": ["拱形插块", "紫色小号拱形插块", "FMB套件的紫色小号长款拱形插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large dark red square and circle peg", "large short dark red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深红色大号方圆双柱插块", "FMB套件的深红色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large red square and circle peg", "large short red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "红色大号方圆双柱插块", "FMB套件的红色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large light red square and circle peg", "large short light red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅红色大号方圆双柱插块", "FMB套件的浅红色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large yellow square and circle peg", "large short yellow square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "黄色大号方圆双柱插块", "FMB套件的黄色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large green square and circle peg", "large short green square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "绿色大号方圆双柱插块", "FMB套件的绿色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large light blue square and circle peg", "large short light blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅蓝色大号方圆双柱插块", "FMB套件的浅蓝色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large dark blue square and circle peg", "large short dark blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深蓝色大号方圆双柱插块", "FMB套件的深蓝色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large purple square and circle peg", "large short purple square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "紫色大号方圆双柱插块", "FMB套件的紫色大号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large dark red square and circle peg", "large long dark red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深红色大号方圆双柱插块", "FMB套件的深红色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large red square and circle peg", "large long red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "红色大号方圆双柱插块", "FMB套件的红色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large light red square and circle peg", "large long light red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅红色大号方圆双柱插块", "FMB套件的浅红色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large yellow square and circle peg", "large long yellow square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "黄色大号方圆双柱插块", "FMB套件的黄色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large green square and circle peg", "large long green square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "绿色大号方圆双柱插块", "FMB套件的绿色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large light blue square and circle peg", "large long light blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅蓝色大号方圆双柱插块", "FMB套件的浅蓝色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large dark blue square and circle peg", "large long dark blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深蓝色大号方圆双柱插块", "FMB套件的深蓝色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "large purple square and circle peg", "large long purple square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "紫色大号方圆双柱插块", "FMB套件的紫色大号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium dark red square and circle peg", "medium short dark red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深红色中号方圆双柱插块", "FMB套件的深红色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium red square and circle peg", "medium short red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "红色中号方圆双柱插块", "FMB套件的红色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium light red square and circle peg", "medium short light red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅红色中号方圆双柱插块", "FMB套件的浅红色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium yellow square and circle peg", "medium short yellow square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "黄色中号方圆双柱插块", "FMB套件的黄色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium green square and circle peg", "medium short green square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "绿色中号方圆双柱插块", "FMB套件的绿色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium light blue square and circle peg", "medium short light blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅蓝色中号方圆双柱插块", "FMB套件的浅蓝色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium dark blue square and circle peg", "medium short dark blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深蓝色中号方圆双柱插块", "FMB套件的深蓝色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium purple square and circle peg", "medium short purple square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "紫色中号方圆双柱插块", "FMB套件的紫色中号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium dark red square and circle peg", "medium long dark red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深红色中号方圆双柱插块", "FMB套件的深红色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium red square and circle peg", "medium long red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "红色中号方圆双柱插块", "FMB套件的红色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium light red square and circle peg", "medium long light red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅红色中号方圆双柱插块", "FMB套件的浅红色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium yellow square and circle peg", "medium long yellow square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "黄色中号方圆双柱插块", "FMB套件的黄色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium green square and circle peg", "medium long green square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "绿色中号方圆双柱插块", "FMB套件的绿色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium light blue square and circle peg", "medium long light blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅蓝色中号方圆双柱插块", "FMB套件的浅蓝色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium dark blue square and circle peg", "medium long dark blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深蓝色中号方圆双柱插块", "FMB套件的深蓝色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "medium purple square and circle peg", "medium long purple square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "紫色中号方圆双柱插块", "FMB套件的紫色中号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small dark red square and circle peg", "small short dark red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深红色小号方圆双柱插块", "FMB套件的深红色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small red square and circle peg", "small short red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "红色小号方圆双柱插块", "FMB套件的红色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small light red square and circle peg", "small short light red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅红色小号方圆双柱插块", "FMB套件的浅红色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small yellow square and circle peg", "small short yellow square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "黄色小号方圆双柱插块", "FMB套件的黄色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small green square and circle peg", "small short green square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "绿色小号方圆双柱插块", "FMB套件的绿色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small light blue square and circle peg", "small short light blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅蓝色小号方圆双柱插块", "FMB套件的浅蓝色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small dark blue square and circle peg", "small short dark blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深蓝色小号方圆双柱插块", "FMB套件的深蓝色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small purple square and circle peg", "small short purple square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "紫色小号方圆双柱插块", "FMB套件的紫色小号短款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small dark red square and circle peg", "small long dark red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深红色小号方圆双柱插块", "FMB套件的深红色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small red square and circle peg", "small long red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "红色小号方圆双柱插块", "FMB套件的红色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small light red square and circle peg", "small long light red square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅红色小号方圆双柱插块", "FMB套件的浅红色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small yellow square and circle peg", "small long yellow square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "黄色小号方圆双柱插块", "FMB套件的黄色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small green square and circle peg", "small long green square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "绿色小号方圆双柱插块", "FMB套件的绿色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small light blue square and circle peg", "small long light blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "浅蓝色小号方圆双柱插块", "FMB套件的浅蓝色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small dark blue square and circle peg", "small long dark blue square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "深蓝色小号方圆双柱插块", "FMB套件的深蓝色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_square_circle/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["square and circle peg", "small purple square and circle peg", "small long purple square and circle peg of the fmb set"],
+        "zh": ["方圆双柱插块", "紫色小号方圆双柱插块", "FMB套件的紫色小号长款方圆双柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large dark red double square peg", "large short dark red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深红色大号双方柱插块", "FMB套件的深红色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large red double square peg", "large short red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "红色大号双方柱插块", "FMB套件的红色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large light red double square peg", "large short light red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅红色大号双方柱插块", "FMB套件的浅红色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large yellow double square peg", "large short yellow double square peg of the fmb set"],
+        "zh": ["双方柱插块", "黄色大号双方柱插块", "FMB套件的黄色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large green double square peg", "large short green double square peg of the fmb set"],
+        "zh": ["双方柱插块", "绿色大号双方柱插块", "FMB套件的绿色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large light blue double square peg", "large short light blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅蓝色大号双方柱插块", "FMB套件的浅蓝色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large dark blue double square peg", "large short dark blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深蓝色大号双方柱插块", "FMB套件的深蓝色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large purple double square peg", "large short purple double square peg of the fmb set"],
+        "zh": ["双方柱插块", "紫色大号双方柱插块", "FMB套件的紫色大号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large dark red double square peg", "large long dark red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深红色大号双方柱插块", "FMB套件的深红色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large red double square peg", "large long red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "红色大号双方柱插块", "FMB套件的红色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large light red double square peg", "large long light red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅红色大号双方柱插块", "FMB套件的浅红色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large yellow double square peg", "large long yellow double square peg of the fmb set"],
+        "zh": ["双方柱插块", "黄色大号双方柱插块", "FMB套件的黄色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large green double square peg", "large long green double square peg of the fmb set"],
+        "zh": ["双方柱插块", "绿色大号双方柱插块", "FMB套件的绿色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large light blue double square peg", "large long light blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅蓝色大号双方柱插块", "FMB套件的浅蓝色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large dark blue double square peg", "large long dark blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深蓝色大号双方柱插块", "FMB套件的深蓝色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "large purple double square peg", "large long purple double square peg of the fmb set"],
+        "zh": ["双方柱插块", "紫色大号双方柱插块", "FMB套件的紫色大号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium dark red double square peg", "medium short dark red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深红色中号双方柱插块", "FMB套件的深红色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium red double square peg", "medium short red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "红色中号双方柱插块", "FMB套件的红色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium light red double square peg", "medium short light red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅红色中号双方柱插块", "FMB套件的浅红色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium yellow double square peg", "medium short yellow double square peg of the fmb set"],
+        "zh": ["双方柱插块", "黄色中号双方柱插块", "FMB套件的黄色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium green double square peg", "medium short green double square peg of the fmb set"],
+        "zh": ["双方柱插块", "绿色中号双方柱插块", "FMB套件的绿色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium light blue double square peg", "medium short light blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅蓝色中号双方柱插块", "FMB套件的浅蓝色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium dark blue double square peg", "medium short dark blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深蓝色中号双方柱插块", "FMB套件的深蓝色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium purple double square peg", "medium short purple double square peg of the fmb set"],
+        "zh": ["双方柱插块", "紫色中号双方柱插块", "FMB套件的紫色中号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium dark red double square peg", "medium long dark red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深红色中号双方柱插块", "FMB套件的深红色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium red double square peg", "medium long red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "红色中号双方柱插块", "FMB套件的红色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium light red double square peg", "medium long light red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅红色中号双方柱插块", "FMB套件的浅红色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium yellow double square peg", "medium long yellow double square peg of the fmb set"],
+        "zh": ["双方柱插块", "黄色中号双方柱插块", "FMB套件的黄色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium green double square peg", "medium long green double square peg of the fmb set"],
+        "zh": ["双方柱插块", "绿色中号双方柱插块", "FMB套件的绿色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium light blue double square peg", "medium long light blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅蓝色中号双方柱插块", "FMB套件的浅蓝色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium dark blue double square peg", "medium long dark blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深蓝色中号双方柱插块", "FMB套件的深蓝色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "medium purple double square peg", "medium long purple double square peg of the fmb set"],
+        "zh": ["双方柱插块", "紫色中号双方柱插块", "FMB套件的紫色中号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small dark red double square peg", "small short dark red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深红色小号双方柱插块", "FMB套件的深红色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small red double square peg", "small short red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "红色小号双方柱插块", "FMB套件的红色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small light red double square peg", "small short light red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅红色小号双方柱插块", "FMB套件的浅红色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small yellow double square peg", "small short yellow double square peg of the fmb set"],
+        "zh": ["双方柱插块", "黄色小号双方柱插块", "FMB套件的黄色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small green double square peg", "small short green double square peg of the fmb set"],
+        "zh": ["双方柱插块", "绿色小号双方柱插块", "FMB套件的绿色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small light blue double square peg", "small short light blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅蓝色小号双方柱插块", "FMB套件的浅蓝色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small dark blue double square peg", "small short dark blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深蓝色小号双方柱插块", "FMB套件的深蓝色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small purple double square peg", "small short purple double square peg of the fmb set"],
+        "zh": ["双方柱插块", "紫色小号双方柱插块", "FMB套件的紫色小号短款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small dark red double square peg", "small long dark red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深红色小号双方柱插块", "FMB套件的深红色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small red double square peg", "small long red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "红色小号双方柱插块", "FMB套件的红色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small light red double square peg", "small long light red double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅红色小号双方柱插块", "FMB套件的浅红色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small yellow double square peg", "small long yellow double square peg of the fmb set"],
+        "zh": ["双方柱插块", "黄色小号双方柱插块", "FMB套件的黄色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small green double square peg", "small long green double square peg of the fmb set"],
+        "zh": ["双方柱插块", "绿色小号双方柱插块", "FMB套件的绿色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small light blue double square peg", "small long light blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "浅蓝色小号双方柱插块", "FMB套件的浅蓝色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small dark blue double square peg", "small long dark blue double square peg of the fmb set"],
+        "zh": ["双方柱插块", "深蓝色小号双方柱插块", "FMB套件的深蓝色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_double_square/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["double square peg", "small purple double square peg", "small long purple double square peg of the fmb set"],
+        "zh": ["双方柱插块", "紫色小号双方柱插块", "FMB套件的紫色小号长款双方柱插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large dark red three-prong peg", "large short dark red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深红色大号三叉插块", "FMB套件的深红色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large red three-prong peg", "large short red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "红色大号三叉插块", "FMB套件的红色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large light red three-prong peg", "large short light red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅红色大号三叉插块", "FMB套件的浅红色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large yellow three-prong peg", "large short yellow three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "黄色大号三叉插块", "FMB套件的黄色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large green three-prong peg", "large short green three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "绿色大号三叉插块", "FMB套件的绿色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large light blue three-prong peg", "large short light blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅蓝色大号三叉插块", "FMB套件的浅蓝色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large dark blue three-prong peg", "large short dark blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深蓝色大号三叉插块", "FMB套件的深蓝色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large purple three-prong peg", "large short purple three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "紫色大号三叉插块", "FMB套件的紫色大号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large dark red three-prong peg", "large long dark red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深红色大号三叉插块", "FMB套件的深红色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large red three-prong peg", "large long red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "红色大号三叉插块", "FMB套件的红色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large light red three-prong peg", "large long light red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅红色大号三叉插块", "FMB套件的浅红色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large yellow three-prong peg", "large long yellow three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "黄色大号三叉插块", "FMB套件的黄色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large green three-prong peg", "large long green three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "绿色大号三叉插块", "FMB套件的绿色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large light blue three-prong peg", "large long light blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅蓝色大号三叉插块", "FMB套件的浅蓝色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large dark blue three-prong peg", "large long dark blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深蓝色大号三叉插块", "FMB套件的深蓝色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "large purple three-prong peg", "large long purple three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "紫色大号三叉插块", "FMB套件的紫色大号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium dark red three-prong peg", "medium short dark red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深红色中号三叉插块", "FMB套件的深红色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium red three-prong peg", "medium short red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "红色中号三叉插块", "FMB套件的红色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium light red three-prong peg", "medium short light red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅红色中号三叉插块", "FMB套件的浅红色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium yellow three-prong peg", "medium short yellow three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "黄色中号三叉插块", "FMB套件的黄色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium green three-prong peg", "medium short green three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "绿色中号三叉插块", "FMB套件的绿色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium light blue three-prong peg", "medium short light blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅蓝色中号三叉插块", "FMB套件的浅蓝色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium dark blue three-prong peg", "medium short dark blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深蓝色中号三叉插块", "FMB套件的深蓝色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium purple three-prong peg", "medium short purple three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "紫色中号三叉插块", "FMB套件的紫色中号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium dark red three-prong peg", "medium long dark red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深红色中号三叉插块", "FMB套件的深红色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium red three-prong peg", "medium long red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "红色中号三叉插块", "FMB套件的红色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium light red three-prong peg", "medium long light red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅红色中号三叉插块", "FMB套件的浅红色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium yellow three-prong peg", "medium long yellow three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "黄色中号三叉插块", "FMB套件的黄色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium green three-prong peg", "medium long green three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "绿色中号三叉插块", "FMB套件的绿色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium light blue three-prong peg", "medium long light blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅蓝色中号三叉插块", "FMB套件的浅蓝色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium dark blue three-prong peg", "medium long dark blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深蓝色中号三叉插块", "FMB套件的深蓝色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "medium purple three-prong peg", "medium long purple three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "紫色中号三叉插块", "FMB套件的紫色中号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small dark red three-prong peg", "small short dark red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深红色小号三叉插块", "FMB套件的深红色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small red three-prong peg", "small short red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "红色小号三叉插块", "FMB套件的红色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small light red three-prong peg", "small short light red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅红色小号三叉插块", "FMB套件的浅红色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small yellow three-prong peg", "small short yellow three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "黄色小号三叉插块", "FMB套件的黄色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small green three-prong peg", "small short green three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "绿色小号三叉插块", "FMB套件的绿色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small light blue three-prong peg", "small short light blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅蓝色小号三叉插块", "FMB套件的浅蓝色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small dark blue three-prong peg", "small short dark blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深蓝色小号三叉插块", "FMB套件的深蓝色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small purple three-prong peg", "small short purple three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "紫色小号三叉插块", "FMB套件的紫色小号短款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small dark red three-prong peg", "small long dark red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深红色小号三叉插块", "FMB套件的深红色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small red three-prong peg", "small long red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "红色小号三叉插块", "FMB套件的红色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small light red three-prong peg", "small long light red three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅红色小号三叉插块", "FMB套件的浅红色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small yellow three-prong peg", "small long yellow three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "黄色小号三叉插块", "FMB套件的黄色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small green three-prong peg", "small long green three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "绿色小号三叉插块", "FMB套件的绿色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small light blue three-prong peg", "small long light blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "浅蓝色小号三叉插块", "FMB套件的浅蓝色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small dark blue three-prong peg", "small long dark blue three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "深蓝色小号三叉插块", "FMB套件的深蓝色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_three_prong/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["three-prong peg", "small purple three-prong peg", "small long purple three-prong peg of the fmb set"],
+        "zh": ["三叉插块", "紫色小号三叉插块", "FMB套件的紫色小号长款三叉插块"]
+    },
+    "Rigid/fmb_peg_star/00000": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large dark red star peg", "large short dark red star peg of the fmb set"],
+        "zh": ["五角星形插块", "深红色大号五角星形插块", "FMB套件的深红色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00001": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large red star peg", "large short red star peg of the fmb set"],
+        "zh": ["五角星形插块", "红色大号五角星形插块", "FMB套件的红色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00002": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large light red star peg", "large short light red star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅红色大号五角星形插块", "FMB套件的浅红色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00003": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large yellow star peg", "large short yellow star peg of the fmb set"],
+        "zh": ["五角星形插块", "黄色大号五角星形插块", "FMB套件的黄色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00004": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large green star peg", "large short green star peg of the fmb set"],
+        "zh": ["五角星形插块", "绿色大号五角星形插块", "FMB套件的绿色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00005": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large light blue star peg", "large short light blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅蓝色大号五角星形插块", "FMB套件的浅蓝色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00006": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large dark blue star peg", "large short dark blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "深蓝色大号五角星形插块", "FMB套件的深蓝色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00007": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large purple star peg", "large short purple star peg of the fmb set"],
+        "zh": ["五角星形插块", "紫色大号五角星形插块", "FMB套件的紫色大号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00008": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large dark red star peg", "large long dark red star peg of the fmb set"],
+        "zh": ["五角星形插块", "深红色大号五角星形插块", "FMB套件的深红色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00009": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large red star peg", "large long red star peg of the fmb set"],
+        "zh": ["五角星形插块", "红色大号五角星形插块", "FMB套件的红色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00010": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large light red star peg", "large long light red star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅红色大号五角星形插块", "FMB套件的浅红色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00011": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large yellow star peg", "large long yellow star peg of the fmb set"],
+        "zh": ["五角星形插块", "黄色大号五角星形插块", "FMB套件的黄色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00012": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large green star peg", "large long green star peg of the fmb set"],
+        "zh": ["五角星形插块", "绿色大号五角星形插块", "FMB套件的绿色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00013": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large light blue star peg", "large long light blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅蓝色大号五角星形插块", "FMB套件的浅蓝色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00014": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large dark blue star peg", "large long dark blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "深蓝色大号五角星形插块", "FMB套件的深蓝色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00015": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "large purple star peg", "large long purple star peg of the fmb set"],
+        "zh": ["五角星形插块", "紫色大号五角星形插块", "FMB套件的紫色大号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00016": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium dark red star peg", "medium short dark red star peg of the fmb set"],
+        "zh": ["五角星形插块", "深红色中号五角星形插块", "FMB套件的深红色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00017": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium red star peg", "medium short red star peg of the fmb set"],
+        "zh": ["五角星形插块", "红色中号五角星形插块", "FMB套件的红色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00018": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium light red star peg", "medium short light red star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅红色中号五角星形插块", "FMB套件的浅红色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00019": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium yellow star peg", "medium short yellow star peg of the fmb set"],
+        "zh": ["五角星形插块", "黄色中号五角星形插块", "FMB套件的黄色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00020": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium green star peg", "medium short green star peg of the fmb set"],
+        "zh": ["五角星形插块", "绿色中号五角星形插块", "FMB套件的绿色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00021": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium light blue star peg", "medium short light blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅蓝色中号五角星形插块", "FMB套件的浅蓝色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00022": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium dark blue star peg", "medium short dark blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "深蓝色中号五角星形插块", "FMB套件的深蓝色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00023": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium purple star peg", "medium short purple star peg of the fmb set"],
+        "zh": ["五角星形插块", "紫色中号五角星形插块", "FMB套件的紫色中号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00024": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium dark red star peg", "medium long dark red star peg of the fmb set"],
+        "zh": ["五角星形插块", "深红色中号五角星形插块", "FMB套件的深红色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00025": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium red star peg", "medium long red star peg of the fmb set"],
+        "zh": ["五角星形插块", "红色中号五角星形插块", "FMB套件的红色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00026": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium light red star peg", "medium long light red star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅红色中号五角星形插块", "FMB套件的浅红色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00027": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium yellow star peg", "medium long yellow star peg of the fmb set"],
+        "zh": ["五角星形插块", "黄色中号五角星形插块", "FMB套件的黄色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00028": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium green star peg", "medium long green star peg of the fmb set"],
+        "zh": ["五角星形插块", "绿色中号五角星形插块", "FMB套件的绿色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00029": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium light blue star peg", "medium long light blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅蓝色中号五角星形插块", "FMB套件的浅蓝色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00030": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium dark blue star peg", "medium long dark blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "深蓝色中号五角星形插块", "FMB套件的深蓝色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00031": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "medium purple star peg", "medium long purple star peg of the fmb set"],
+        "zh": ["五角星形插块", "紫色中号五角星形插块", "FMB套件的紫色中号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00032": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small dark red star peg", "small short dark red star peg of the fmb set"],
+        "zh": ["五角星形插块", "深红色小号五角星形插块", "FMB套件的深红色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00033": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small red star peg", "small short red star peg of the fmb set"],
+        "zh": ["五角星形插块", "红色小号五角星形插块", "FMB套件的红色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00034": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small light red star peg", "small short light red star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅红色小号五角星形插块", "FMB套件的浅红色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00035": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small yellow star peg", "small short yellow star peg of the fmb set"],
+        "zh": ["五角星形插块", "黄色小号五角星形插块", "FMB套件的黄色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00036": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small green star peg", "small short green star peg of the fmb set"],
+        "zh": ["五角星形插块", "绿色小号五角星形插块", "FMB套件的绿色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00037": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small light blue star peg", "small short light blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅蓝色小号五角星形插块", "FMB套件的浅蓝色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00038": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small dark blue star peg", "small short dark blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "深蓝色小号五角星形插块", "FMB套件的深蓝色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00039": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small purple star peg", "small short purple star peg of the fmb set"],
+        "zh": ["五角星形插块", "紫色小号五角星形插块", "FMB套件的紫色小号短款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00040": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small dark red star peg", "small long dark red star peg of the fmb set"],
+        "zh": ["五角星形插块", "深红色小号五角星形插块", "FMB套件的深红色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00041": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small red star peg", "small long red star peg of the fmb set"],
+        "zh": ["五角星形插块", "红色小号五角星形插块", "FMB套件的红色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00042": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small light red star peg", "small long light red star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅红色小号五角星形插块", "FMB套件的浅红色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00043": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small yellow star peg", "small long yellow star peg of the fmb set"],
+        "zh": ["五角星形插块", "黄色小号五角星形插块", "FMB套件的黄色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00044": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small green star peg", "small long green star peg of the fmb set"],
+        "zh": ["五角星形插块", "绿色小号五角星形插块", "FMB套件的绿色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00045": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small light blue star peg", "small long light blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "浅蓝色小号五角星形插块", "FMB套件的浅蓝色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00046": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small dark blue star peg", "small long dark blue star peg of the fmb set"],
+        "zh": ["五角星形插块", "深蓝色小号五角星形插块", "FMB套件的深蓝色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_star/00047": {
+        "category": {"en": "peg", "zh": "插块"},
+        "en": ["star peg", "small purple star peg", "small long purple star peg of the fmb set"],
+        "zh": ["五角星形插块", "紫色小号五角星形插块", "FMB套件的紫色小号长款五角星形插块"]
+    },
+    "Rigid/fmb_peg_board/00000": {
+        "category": {"en": "board", "zh": "板子"},
+        "en": ["peg board", "large hole peg board", "fmb peg board with nine large shaped holes"],
+        "zh": ["插孔板", "大号孔插孔板", "FMB套件里带九种大号异形孔的插孔板"]
+    },
+    "Rigid/fmb_peg_board/00001": {
+        "category": {"en": "board", "zh": "板子"},
+        "en": ["peg board", "medium hole peg board", "fmb peg board with nine medium shaped holes"],
+        "zh": ["插孔板", "中号孔插孔板", "FMB套件里带九种中号异形孔的插孔板"]
+    },
+    "Rigid/fmb_peg_board/00002": {
+        "category": {"en": "board", "zh": "板子"},
+        "en": ["peg board", "small hole peg board", "fmb peg board with nine small shaped holes"],
+        "zh": ["插孔板", "小号孔插孔板", "FMB套件里带九种小号异形孔的插孔板"]
+    },
+    "Rigid/fmb_peg_fixture/00000": {
+        "category": {"en": "fixture", "zh": "工装"},
+        "en": ["reorienting fixture", "peg reorienting fixture", "fmb v-shaped fixture for reorienting pegs"],
+        "zh": ["翻转工装", "插块翻转工装", "FMB套件里给插块换向用的V形工装"]
+    },
+    "Rigid/fmb_board_fixture/00000": {
+        "category": {"en": "fixture", "zh": "工装"},
+        "en": ["reorienting fixture", "board reorienting fixture", "fmb l-shaped fixture for reorienting boards"],
+        "zh": ["翻转工装", "板子翻转工装", "FMB套件里给板子换向用的L形工装"]
+    },
+    "Rigid/fmb_assembly_board/00000": {
+        "category": {"en": "board", "zh": "板子"},
+        "en": ["assembly board", "first assembly board", "base board of the first fmb interlocking assembly"],
+        "zh": ["装配底板", "1号装配底板", "FMB第1套互锁装配的底板"]
+    },
+    "Rigid/fmb_assembly_part/00000": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "red plate part", "red plate of the first fmb interlocking assembly"],
+        "zh": ["板件零件", "红色板件零件", "FMB第1套互锁装配里的红色板件"]
+    },
+    "Rigid/fmb_assembly_part/00001": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["bar part", "yellow bar part", "yellow bar of the first fmb interlocking assembly"],
+        "zh": ["长条零件", "黄色长条零件", "FMB第1套互锁装配里的黄色长条"]
+    },
+    "Rigid/fmb_assembly_part/00002": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "green plate part", "green plate of the first fmb interlocking assembly"],
+        "zh": ["板件零件", "绿色板件零件", "FMB第1套互锁装配里的绿色板件"]
+    },
+    "Rigid/fmb_assembly_part/00003": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "dark blue plate part", "dark blue plate of the first fmb interlocking assembly"],
+        "zh": ["板件零件", "深蓝色板件零件", "FMB第1套互锁装配里的深蓝色板件"]
+    },
+    "Rigid/fmb_assembly_board/00001": {
+        "category": {"en": "board", "zh": "板子"},
+        "en": ["assembly board", "second assembly board", "base board of the second fmb interlocking assembly"],
+        "zh": ["装配底板", "2号装配底板", "FMB第2套互锁装配的底板"]
+    },
+    "Rigid/fmb_assembly_part/00004": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "red plate part", "red plate of the second fmb interlocking assembly"],
+        "zh": ["板件零件", "红色板件零件", "FMB第2套互锁装配里的红色板件"]
+    },
+    "Rigid/fmb_assembly_part/00005": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "yellow plate part", "yellow plate of the second fmb interlocking assembly"],
+        "zh": ["板件零件", "黄色板件零件", "FMB第2套互锁装配里的黄色板件"]
+    },
+    "Rigid/fmb_assembly_part/00006": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["pin part", "green pin part", "green pin of the second fmb interlocking assembly"],
+        "zh": ["销钉零件", "绿色销钉零件", "FMB第2套互锁装配里的绿色销钉"]
+    },
+    "Rigid/fmb_assembly_part/00007": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["pin part", "dark blue pin part", "dark blue pin of the second fmb interlocking assembly"],
+        "zh": ["销钉零件", "深蓝色销钉零件", "FMB第2套互锁装配里的深蓝色销钉"]
+    },
+    "Rigid/fmb_assembly_board/00002": {
+        "category": {"en": "board", "zh": "板子"},
+        "en": ["assembly board", "third assembly board", "base board of the third fmb interlocking assembly"],
+        "zh": ["装配底板", "3号装配底板", "FMB第3套互锁装配的底板"]
+    },
+    "Rigid/fmb_assembly_part/00008": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["bar part", "red bar part", "red bar of the third fmb interlocking assembly"],
+        "zh": ["长条零件", "红色长条零件", "FMB第3套互锁装配里的红色长条"]
+    },
+    "Rigid/fmb_assembly_part/00009": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["bar part", "yellow bar part", "yellow bar of the third fmb interlocking assembly"],
+        "zh": ["长条零件", "黄色长条零件", "FMB第3套互锁装配里的黄色长条"]
+    },
+    "Rigid/fmb_assembly_part/00010": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "green plate part", "green plate of the third fmb interlocking assembly"],
+        "zh": ["板件零件", "绿色板件零件", "FMB第3套互锁装配里的绿色板件"]
+    },
+    "Rigid/fmb_assembly_part/00011": {
+        "category": {"en": "part", "zh": "零件"},
+        "en": ["plate part", "dark blue plate part", "dark blue plate of the third fmb interlocking assembly"],
+        "zh": ["板件零件", "深蓝色板件零件", "FMB第3套互锁装配里的深蓝色板件"]
     }
 }

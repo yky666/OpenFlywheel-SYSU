@@ -379,6 +379,10 @@ def test_http():
         found = server.scan_objects(tmp, {}, ["Rigid/wood_block_cube/00000"])["Rigid/wood_block_cube/00000"]
         assert found["in_library"] and found["library"] == "Blocks"
         assert found["generator"] == "scripts/objects/make_wood_blocks.py"
+        (tmp / "Object/FMB/Rigid/fmb_peg_star/00000").mkdir(parents=True)  # from the FMB benchmark's CAD
+        (tmp / "Object/FMB/Rigid/fmb_peg_star/00000/metadata.json").write_text("{}")
+        found = server.scan_objects(tmp, {}, ["Rigid/fmb_peg_star/00000"])["Rigid/fmb_peg_star/00000"]
+        assert found["in_library"] and found["library"] == "FMB" and found["generator"] is None  # a public import
         preview = tmp / "objects/Rigid/cup/00004/preview"  # built and checked, not in the library yet
         preview.mkdir(parents=True)
         check = {"settle": "pass", "mass_kg": 0.038, "size_m": [0.05, 0.04, 0.02], "measurements_mm": {"高": 46.4}}

@@ -218,6 +218,7 @@ CUDA_VISIBLE_DEVICES=<卡> PYTHONPATH=. python scripts/objects/check_object.py o
   5. 用 `check_object.py` 做落地检查。它是按"原点在物体中心"写的，判定的 `z` 和"期望值"对不上，这里要按"原点在底面"来读：`|z| ≤ 5 mm`、倾斜 < 1.5°、速度 < 0.01 m/s 才收。
   6. 再在桌面上做一次密集筛查：每个布局放 18–22 个，跑保持姿态的策略；`layout_manager` 会打印 `Unstable actors`，出现过的物体都剔掉。
   - 10-24 的结果：4259 个里选出 765 个，转换 762 个，地面检查通过 450 个，剔掉倾斜超过 1.5° 的以后剩 390 个；桌面筛查里出问题的只有两个轻微倾斜的物体。
+- **FMB**（`scripts/objects/fmb.py`，CC-BY-4.0）：在本机 `fetch` 下 STEP、`convert` 转 USD（cadquery-ocp、trimesh、shapely、usd-core，不需要 Isaac），结果在 `Assets/Object/FMB/`（单独一个库，`OBJECT_LIBRARIES` 里有它）。碰撞体按截面精确分解，孔只外扩不收紧；改了分解参数要看 `convert` 打印的体积比和凸包数，并跑 `test_fmb.py`。这个库要进共享库：落地检查通过后按第 10 步提交资产库。
 - **Poly Haven HDR**（`scripts/scenes/polyhaven_hdris.py`，CC0）：在本机下载（服务器连不上外网），打包传到服务器。macOS 的 `tar` 会带上 `._*` 文件，解压后要删掉。
 
 ## 重建已有物体

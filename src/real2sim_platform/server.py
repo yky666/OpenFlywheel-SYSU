@@ -5,8 +5,8 @@ Stdlib only (any python3 >= 3.10, no Isaac). On start, and on "从项目同步" 
     env_cfg/scene/<name>.yml              the benchmark's own scenes (robodojo_<name>) and the tasks that load them
     task/RoboDojo/config/<task>.yml       tasks (scripts/internal/task_inventory.py), objects of the G1-D tasks
     <assets>/Object/<library>/<id>/       metadata.json / description.json of those objects; Real2Sim twins built here
-                                          in Object/Real2Sim/, block sets in Object/Blocks/, the benchmark's own in
-                                          Object/RoboDojo/
+                                          in Object/Real2Sim/, block sets in Object/Blocks/, the FMB benchmark's in
+                                          Object/FMB/, the benchmark's own in Object/RoboDojo/
     <assets>/Eval_Layout/RoboDojo/<cfg>/  eval layouts per task and env config
     <eval-root>/**/_result.json           collected episodes and their camera videos (src/eval_client/eval_env.py)
 Scan results go to each record's "auto"; what is entered in the page (measurements, check verdicts, QA) sits next to it
@@ -558,7 +558,7 @@ def scan_objects(assets, tasks, keep):
         flexible_profile = object_spec.get("deformable")
         description = (load_json(d / "description.json") if ok(d / "description.json") else None) or {}
         names = (description.get("caption") or {}).get("name") or [None]
-        # Real2Sim, Blocks, RoboDojo, or None: not built yet, or not in the asset library yet
+        # Real2Sim, Blocks, FMB, RoboDojo, or None: not built yet, or not in the asset library yet
         library = d.parent.parent.parent.name if d.exists() and not unpublished else None
         pattern = re.compile(rf"Rigid/{category}\b|\"{category}\"")
         # the benchmark's own objects have no generator here, however loosely a script names their category

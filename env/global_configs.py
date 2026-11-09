@@ -8,8 +8,9 @@ ROOT_DIR = os.path.join(current_dir, "..")
 BENCHMARK = "RoboDojo"
 ASSETS_PATH = os.path.join(ROOT_DIR, "Assets")
 OBJECTS_PATH = os.path.join(ROOT_DIR, f"Assets/Object/{BENCHMARK}")
-# Real2Sim twins built in this fork, block sets built here that are not twins, then the benchmark's own objects
-OBJECT_LIBRARIES = ("Real2Sim", "Blocks", BENCHMARK)
+# Real2Sim twins built in this fork, block sets built here that are not twins, objects of the FMB benchmark's CAD
+# (scripts/objects/fmb.py), then the benchmark's own objects
+OBJECT_LIBRARIES = ("Real2Sim", "Blocks", "FMB", BENCHMARK)
 ROBOTS_PATH = os.path.join(ROOT_DIR, "Assets/Robots")
 ENV_CONFIG_PATH = os.path.join(ROOT_DIR, "env_cfg")
 
