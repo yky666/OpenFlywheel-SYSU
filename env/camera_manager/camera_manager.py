@@ -13,6 +13,7 @@ from isaacsim.sensors.camera import Camera
 import numpy as np
 from numpy import ndarray
 from omegaconf import DictConfig, OmegaConf
+from scipy.spatial.transform import Rotation
 import torch
 
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
@@ -429,6 +430,15 @@ class CameraManager:
                 else:
                     position = torch.tensor([0, 0, 1])
                 final_position = position + random_pos
+                offsets = getattr(self, "layout_offsets", None) or []
+                offset = (offsets[env_id] or {}).get(camera_name) if env_id < len(offsets) else None
+                if offset:  # the layout's fixed extrinsic offset: pos in the parent frame, ori in the camera's own
+                    final_position = final_position + torch.tensor(offset.get("pos", [0.0, 0.0, 0.0]))
+                    q = np.asarray(orientation.cpu() if hasattr(orientation, "cpu") else orientation, dtype=float)
+                    turned = Rotation.from_quat(np.roll(q, -1)) * Rotation.from_euler(
+                        "xyz", offset.get("ori", [0.0, 0.0, 0.0]), degrees=True
+                    )
+                    orientation = torch.tensor(np.roll(turned.as_quat(), 1))
                 cur_camera_xform.set_local_pose(
                     final_position,
                     orientation,

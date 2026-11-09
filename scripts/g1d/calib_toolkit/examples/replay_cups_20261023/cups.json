@@ -1,0 +1,158 @@
+{
+ "frames": "head_now_1.png,head_now_2.png,head_now_3.png",
+ "thresholds": [
+  95.0,
+  145.0
+ ],
+ "stereo_model": "calib",
+ "table_normal_torso": [
+  -0.0237,
+  -0.0156,
+  0.9996
+ ],
+ "board_plane_offset": -0.1956,
+ "cup_dims_m": {
+  "rim_d": 0.082,
+  "bottom_d": 0.069,
+  "height": 0.142
+ },
+ "cups": {
+  "left_cup": {
+   "bottom_center_torso": [
+    0.3756,
+    0.0953,
+    -0.2108
+   ],
+   "rim_center_torso": [
+    0.3722,
+    0.0931,
+    -0.0689
+   ],
+   "cost": 441.25,
+   "pixels_used": 24548,
+   "rms_dark_residual": 0.134,
+   "bottom_height_above_board_plane": -0.0255,
+   "free_scale_fit": {
+    "bottom_center": [
+     0.358,
+     0.0901,
+     -0.1735
+    ],
+    "scale": 0.9097,
+    "cost": 383.19,
+    "bottom_height_above_board_plane": 0.0123
+   },
+   "single_eye_fixed_z": {
+    "head_left": [
+     0.3751,
+     0.0941,
+     -0.2108
+    ],
+    "head_right": [
+     0.3771,
+     0.0973,
+     -0.2108
+    ]
+   },
+   "plane_fit": {
+    "bottom_center": [
+     0.3641,
+     0.0919,
+     -0.1856
+    ],
+    "scale": 0.9203,
+    "rim_center": [
+     0.361,
+     0.0899,
+     -0.055
+    ],
+    "cost": 386.91,
+    "per_eye": {
+     "head_left": [
+      0.3633,
+      0.0913,
+      -0.1857,
+      0.9271
+     ],
+     "head_right": [
+      0.3654,
+      0.0923,
+      -0.1856,
+      0.9268
+     ]
+    }
+   }
+  },
+  "right_cup": {
+   "bottom_center_torso": [
+    0.3706,
+    -0.0826,
+    -0.2207
+   ],
+   "rim_center_torso": [
+    0.3672,
+    -0.0848,
+    -0.0787
+   ],
+   "cost": 455.76,
+   "pixels_used": 23075,
+   "rms_dark_residual": 0.141,
+   "bottom_height_above_board_plane": -0.0325,
+   "free_scale_fit": {
+    "bottom_center": [
+     0.3545,
+     -0.078,
+     -0.1819
+    ],
+    "scale": 0.8326,
+    "cost": 352.97,
+    "bottom_height_above_board_plane": 0.0066
+   },
+   "single_eye_fixed_z": {
+    "head_left": [
+     0.3696,
+     -0.0849,
+     -0.2207
+    ],
+    "head_right": [
+     0.3702,
+     -0.0806,
+     -0.2207
+    ]
+   },
+   "plane_fit": {
+    "bottom_center": [
+     0.3575,
+     -0.0791,
+     -0.1885
+    ],
+    "scale": 0.8437,
+    "rim_center": [
+     0.3547,
+     -0.0809,
+     -0.0687
+    ],
+    "cost": 350.04,
+    "per_eye": {
+     "head_left": [
+      0.3569,
+      -0.0798,
+      -0.1885,
+      0.8611
+     ],
+     "head_right": [
+      0.3587,
+      -0.0777,
+      -0.1884,
+      0.8074
+     ]
+    }
+   }
+  }
+ },
+ "left_minus_right_plane_fit": [
+  0.0066,
+  0.171,
+  0.0028
+ ]
+}

@@ -1,0 +1,44 @@
+{
+  "evaluation": "scripted-pour-half-v2-20261101",
+  "status": "done",
+  "model_name": "脚本专家基线 · 倒半杯 v2",
+  "framework": "scripted_demo",
+  "checkpoint": "无：scripts/g1d/scripted_demo.py 里各任务的脚本专家",
+  "code": "scripts/g1d/scripted_demo.py（--policy_module 进程内运行）",
+  "embodiment": "g1d",
+  "action_space": "joint16",
+  "cameras": [
+    "head",
+    "left_wrist",
+    "right_wrist"
+  ],
+  "language": "zh",
+  "benchmark": "pour_half@v2",
+  "tasks": [
+    "g1d_pour_beans_half_cup"
+  ],
+  "scenes": [
+    "real_scene3_lab"
+  ],
+  "repeats": 1,
+  "notes": "脚本专家作对照",
+  "benchmark_jobs": [
+    {
+      "task": "g1d_pour_beans_half_cup",
+      "env_cfg": "g1d_lab_beans_eps380",
+      "seed": 951,
+      "layouts": 34,
+      "notes": "一个布局对应一个真机回合（杯位、首帧关节、指令取真机）；v1 的 seed 950 换成满杯新豆子。布局和三只杯子已装 5090-2 共享库（11-01）"
+    }
+  ],
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 15:03:55"
+}

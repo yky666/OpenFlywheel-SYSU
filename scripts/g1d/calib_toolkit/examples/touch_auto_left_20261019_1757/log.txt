@@ -1,0 +1,461 @@
+== B_left_013: home -> hover
+   hover: 18 corners, ray hit [0.168, 0.152] m, D 0.151 m, incidence 10.5 deg
+   offset 0: camera shift (+0.04, +0.00) m parallel to the board
+   roll -15 deg about the ray (joint change [0.17, 0.098, 0.008, -0.487, -0.026, 0.506, 0.136])
+   rolled: 18 corners, ray hit [0.214, 0.157] m, D 0.150 m, incidence 10.2 deg
+   fast approach 20 mm (tip depth guess 0.100 m)
+     A cmd   1.5  meas   1.4  step  1.4  lag  0.1 mm
+     A cmd   3.0  meas   3.1  step  1.6  lag -0.1 mm
+     A cmd   4.5  meas   4.5  step  1.5  lag -0.0 mm
+     A cmd   6.0  meas   5.3  step  0.8  lag  0.7 mm
+     A cmd   7.5  meas   7.3  step  2.0  lag  0.2 mm
+     A cmd   9.0  meas   9.0  step  1.7  lag -0.0 mm
+     A cmd  10.5  meas  11.2  step  2.1  lag -0.7 mm
+     A cmd  12.0  meas  12.3  step  1.1  lag -0.3 mm
+     A cmd  13.5  meas  14.2  step  1.9  lag -0.7 mm
+     A cmd  15.0  meas  15.1  step  0.9  lag -0.1 mm
+     A cmd  16.5  meas  17.5  step  2.4  lag -1.0 mm
+     A cmd  18.0  meas  19.3  step  1.8  lag -1.3 mm
+     A cmd  19.5  meas  21.0  step  1.7  lag -1.5 mm
+     A cmd  21.0  meas  23.0  step  2.0  lag -2.0 mm
+     A cmd  22.5  meas  24.3  step  1.3  lag -1.8 mm
+     A cmd  24.0  meas  25.6  step  1.3  lag -1.6 mm
+     A cmd  25.5  meas  27.8  step  2.1  lag -2.3 mm
+     A cmd  27.0  meas  29.0  step  1.3  lag -2.0 mm
+     A cmd  28.5  meas  30.9  step  1.9  lag -2.4 mm
+     A cmd  30.0  meas  32.9  step  1.9  lag -2.9 mm
+     A cmd  31.5  meas  34.8  step  1.9  lag -3.3 mm
+     A cmd  33.0  meas  36.7  step  1.9  lag -3.7 mm
+     A cmd  34.5  meas  37.9  step  1.1  lag -3.4 mm
+     A cmd  36.0  meas  39.7  step  1.8  lag -3.7 mm
+     A cmd  37.5  meas  40.2  step  0.4  lag -2.7 mm
+     A cmd  39.0  meas  40.4  step  0.2  lag -1.4 mm
+     A cmd  40.5  meas  40.8  step  0.4  lag -0.3 mm
+     A cmd  42.0  meas  41.3  step  0.5  lag  0.7 mm  CONTACT
+   CONTACT 1: lag 0.7 mm, camera travelled 53.9 mm from the rolled view, board point [0.2105, 0.1515] m (6 markers)
+     B cmd   1.5  meas   0.2  step  0.2  lag  1.3 mm
+     B cmd   3.0  meas   2.5  step  2.3  lag  0.5 mm
+     B cmd   4.5  meas   4.6  step  2.1  lag -0.1 mm
+     B cmd   6.0  meas   6.2  step  1.7  lag -0.2 mm
+     B cmd   7.5  meas   7.5  step  1.2  lag  0.0 mm
+     B cmd   9.0  meas   8.0  step  0.5  lag  1.0 mm
+     B cmd  10.5  meas   8.4  step  0.4  lag  2.1 mm
+     B cmd  12.0  meas   8.9  step  0.5  lag  3.1 mm
+     B cmd  13.5  meas   9.2  step  0.2  lag  4.3 mm  CONTACT
+   CONTACT 2: lag 4.3 mm, camera travelled 54.2 mm from the rolled view, board point [0.2086, 0.1525] m (6 markers)
+   repeat: camera at contact 1 vs 2 differs 1.22 mm, board point differs 2.14 mm
+   IK did not converge: 5.0 mm, 0.04 deg
+   offset 1: camera shift (-0.04, +0.00) m parallel to the board
+   IK did not converge: 29.7 mm, 0.80 deg
+   offset 2: camera shift (+0.00, +0.04) m parallel to the board
+   offset 3: camera shift (+0.00, -0.04) m parallel to the board
+   roll -15 deg about the ray (joint change [0.116, 0.031, 0.007, -0.303, -0.015, 0.404, 0.153])
+   rolled: board not detected (0 corners)
+   rolled view not usable -> skip
+   hover -> home
+== B_left_033: home -> hover
+   hover: 16 corners, ray hit [0.288, 0.066] m, D 0.159 m, incidence 17.1 deg
+   offset 0: camera shift (+0.04, +0.00) m parallel to the board
+   roll -15 deg about the ray (joint change [0.037, -0.023, 0.005, -0.119, -0.231, 0.034, 0.357])
+   rolled: 21 corners, ray hit [0.333, 0.069] m, D 0.161 m, incidence 15.9 deg
+   fast approach 35 mm (tip depth guess 0.096 m)
+     A cmd   1.5  meas   1.2  step  1.2  lag  0.3 mm
+     A cmd   3.0  meas   2.5  step  1.2  lag  0.5 mm
+     A cmd   4.5  meas   4.1  step  1.7  lag  0.4 mm
+     A cmd   6.0  meas   5.0  step  0.8  lag  1.0 mm
+     A cmd   7.5  meas   6.2  step  1.3  lag  1.3 mm
+     A cmd   9.0  meas   7.1  step  0.8  lag  1.9 mm
+     A cmd  10.5  meas   8.6  step  1.5  lag  1.9 mm
+     A cmd  12.0  meas   9.4  step  0.8  lag  2.6 mm
+     A cmd  13.5  meas  10.5  step  1.1  lag  3.0 mm
+     A cmd  15.0  meas  13.0  step  2.5  lag  2.0 mm
+     A cmd  16.5  meas  15.6  step  2.6  lag  0.9 mm
+     A cmd  18.0  meas  16.7  step  1.1  lag  1.3 mm
+     A cmd  19.5  meas  17.7  step  1.0  lag  1.8 mm
+     A cmd  21.0  meas  19.1  step  1.4  lag  1.9 mm
+     A cmd  22.5  meas  20.9  step  1.8  lag  1.6 mm
+     A cmd  24.0  meas  22.7  step  1.8  lag  1.3 mm
+     A cmd  25.5  meas  23.9  step  1.3  lag  1.6 mm
+     A cmd  27.0  meas  25.6  step  1.7  lag  1.4 mm
+     A cmd  28.5  meas  26.3  step  0.6  lag  2.2 mm
+     A cmd  30.0  meas  27.2  step  1.0  lag  2.8 mm
+     A cmd  31.5  meas  28.4  step  1.2  lag  3.1 mm
+     A cmd  33.0  meas  29.1  step  0.7  lag  3.9 mm
+     A cmd  34.5  meas  29.6  step  0.5  lag  4.9 mm
+     A cmd  36.0  meas  30.2  step  0.6  lag  5.8 mm
+     A cmd  37.5  meas  30.8  step  0.6  lag  6.7 mm
+     A cmd  39.0  meas  31.6  step  0.8  lag  7.4 mm
+     A cmd  40.5  meas  31.9  step  0.3  lag  8.6 mm
+     A cmd  42.0  meas  32.4  step  0.4  lag  9.6 mm
+     A cmd  43.5  meas  32.8  step  0.4  lag 10.7 mm  CONTACT
+   CONTACT 1: lag 10.7 mm, camera travelled 65.8 mm from the rolled view, board point [0.3235, 0.0767] m (6 markers)
+     B cmd   1.5  meas  -0.0  step -0.0  lag  1.5 mm
+     B cmd   3.0  meas   0.4  step  0.4  lag  2.6 mm
+     B cmd   4.5  meas   1.7  step  1.3  lag  2.8 mm
+     B cmd   6.0  meas   2.7  step  1.0  lag  3.3 mm
+     B cmd   7.5  meas   3.7  step  1.0  lag  3.8 mm
+     B cmd   9.0  meas   4.8  step  1.1  lag  4.2 mm
+     B cmd  10.5  meas   5.7  step  0.9  lag  4.8 mm
+     B cmd  12.0  meas   6.2  step  0.6  lag  5.8 mm
+     B cmd  13.5  meas   6.9  step  0.6  lag  6.6 mm
+     B cmd  15.0  meas   7.5  step  0.6  lag  7.5 mm
+     B cmd  16.5  meas   8.2  step  0.7  lag  8.3 mm
+     B cmd  18.0  meas   8.5  step  0.3  lag  9.5 mm
+     B cmd  19.5  meas   9.0  step  0.5  lag 10.5 mm
+     B cmd  21.0  meas   9.2  step  0.2  lag 11.8 mm  CONTACT
+   CONTACT 2: lag 11.8 mm, camera travelled 65.6 mm from the rolled view, board point [0.3235, 0.0767] m (6 markers)
+   repeat: camera at contact 1 vs 2 differs 0.38 mm, board point differs 0.03 mm
+   offset 1: camera shift (-0.04, +0.00) m parallel to the board
+   roll -15 deg about the ray (joint change [0.046, -0.083, -0.001, -0.055, -0.207, -0.035, 0.387])
+   rolled: 18 corners, ray hit [0.256, 0.07] m, D 0.157 m, incidence 14.1 deg
+   fast approach 32 mm (tip depth guess 0.095 m)
+     A cmd   1.5  meas   0.6  step  0.6  lag  0.9 mm
+     A cmd   3.0  meas   2.5  step  1.9  lag  0.5 mm
+     A cmd   4.5  meas   4.3  step  1.8  lag  0.2 mm
+     A cmd   6.0  meas   5.1  step  0.8  lag  0.9 mm
+     A cmd   7.5  meas   8.2  step  3.0  lag -0.7 mm
+     A cmd   9.0  meas   8.6  step  0.4  lag  0.4 mm
+     A cmd  10.5  meas   9.7  step  1.1  lag  0.8 mm
+     A cmd  12.0  meas  11.6  step  1.9  lag  0.4 mm
+     A cmd  13.5  meas  13.8  step  2.2  lag -0.3 mm
+     A cmd  15.0  meas  15.0  step  1.2  lag -0.0 mm
+     A cmd  16.5  meas  15.8  step  0.7  lag  0.7 mm
+     A cmd  18.0  meas  17.1  step  1.4  lag  0.9 mm
+     A cmd  19.5  meas  19.0  step  1.9  lag  0.5 mm
+     A cmd  21.0  meas  19.7  step  0.6  lag  1.3 mm
+     A cmd  22.5  meas  20.9  step  1.2  lag  1.6 mm
+     A cmd  24.0  meas  21.9  step  1.1  lag  2.1 mm
+     A cmd  25.5  meas  24.2  step  2.2  lag  1.3 mm
+     A cmd  27.0  meas  25.3  step  1.1  lag  1.7 mm
+     A cmd  28.5  meas  26.0  step  0.7  lag  2.5 mm
+     A cmd  30.0  meas  27.6  step  1.6  lag  2.4 mm
+     A cmd  31.5  meas  29.0  step  1.4  lag  2.5 mm
+     A cmd  33.0  meas  30.5  step  1.5  lag  2.5 mm
+     A cmd  34.5  meas  31.6  step  1.1  lag  2.9 mm
+     A cmd  36.0  meas  31.9  step  0.3  lag  4.1 mm
+     A cmd  37.5  meas  32.3  step  0.3  lag  5.2 mm
+     A cmd  39.0  meas  32.6  step  0.3  lag  6.4 mm  CONTACT
+   CONTACT 1: lag 6.4 mm, camera travelled 61.0 mm from the rolled view, board point [0.2516, 0.0714] m (4 markers)
+     B cmd   1.5  meas  -0.0  step -0.0  lag  1.5 mm
+     B cmd   3.0  meas   1.7  step  1.7  lag  1.3 mm
+     B cmd   4.5  meas   2.1  step  0.4  lag  2.4 mm
+     B cmd   6.0  meas   2.8  step  0.7  lag  3.2 mm
+     B cmd   7.5  meas   4.2  step  1.4  lag  3.3 mm
+     B cmd   9.0  meas   5.6  step  1.4  lag  3.4 mm
+     B cmd  10.5  meas   7.1  step  1.5  lag  3.4 mm
+     B cmd  12.0  meas   8.2  step  1.1  lag  3.8 mm
+     B cmd  13.5  meas   8.7  step  0.5  lag  4.8 mm
+     B cmd  15.0  meas   9.0  step  0.3  lag  6.0 mm
+     B cmd  16.5  meas   9.3  step  0.3  lag  7.2 mm
+     B cmd  18.0  meas   9.7  step  0.4  lag  8.3 mm  CONTACT
+   CONTACT 2: lag 8.3 mm, camera travelled 61.3 mm from the rolled view, board point [0.2502, 0.0723] m (4 markers)
+   repeat: camera at contact 1 vs 2 differs 1.00 mm, board point differs 1.69 mm
+   offset 2: camera shift (+0.00, +0.04) m parallel to the board
+   roll -15 deg about the ray (joint change [0.038, -0.045, 0.018, -0.091, -0.261, 0.013, 0.404])
+   rolled: 21 corners, ray hit [0.294, 0.106] m, D 0.155 m, incidence 15.3 deg
+   fast approach 29 mm (tip depth guess 0.096 m)
+     A cmd   1.5  meas   0.3  step  0.3  lag  1.2 mm
+     A cmd   3.0  meas   1.5  step  1.1  lag  1.5 mm
+     A cmd   4.5  meas   3.4  step  1.9  lag  1.1 mm
+     A cmd   6.0  meas   5.4  step  2.0  lag  0.6 mm
+     A cmd   7.5  meas   6.8  step  1.4  lag  0.7 mm
+     A cmd   9.0  meas   8.7  step  1.9  lag  0.3 mm
+     A cmd  10.5  meas   9.5  step  0.9  lag  1.0 mm
+     A cmd  12.0  meas  11.2  step  1.7  lag  0.8 mm
+     A cmd  13.5  meas  13.2  step  2.0  lag  0.3 mm
+     A cmd  15.0  meas  15.1  step  1.8  lag -0.1 mm
+     A cmd  16.5  meas  15.5  step  0.4  lag  1.0 mm
+     A cmd  18.0  meas  18.0  step  2.6  lag -0.0 mm
+     A cmd  19.5  meas  18.6  step  0.6  lag  0.9 mm
+     A cmd  21.0  meas  19.7  step  1.1  lag  1.3 mm
+     A cmd  22.5  meas  20.6  step  0.8  lag  1.9 mm
+     A cmd  24.0  meas  21.8  step  1.2  lag  2.2 mm
+     A cmd  25.5  meas  23.3  step  1.5  lag  2.2 mm
+     A cmd  27.0  meas  25.5  step  2.2  lag  1.5 mm
+     A cmd  28.5  meas  25.7  step  0.2  lag  2.8 mm
+     A cmd  30.0  meas  28.7  step  3.0  lag  1.3 mm
+     A cmd  31.5  meas  29.5  step  0.8  lag  2.0 mm
+     A cmd  33.0  meas  31.6  step  2.1  lag  1.4 mm
+     A cmd  34.5  meas  32.5  step  0.9  lag  2.0 mm
+     A cmd  36.0  meas  32.8  step  0.3  lag  3.2 mm
+     A cmd  37.5  meas  33.3  step  0.5  lag  4.2 mm
+     A cmd  39.0  meas  33.7  step  0.4  lag  5.3 mm  CONTACT
+   CONTACT 1: lag 5.3 mm, camera travelled 58.2 mm from the rolled view, board point [0.2921, 0.1077] m (5 markers)
+     B cmd   1.5  meas   0.0  step  0.0  lag  1.5 mm
+     B cmd   3.0  meas   0.4  step  0.4  lag  2.6 mm
+     B cmd   4.5  meas   1.0  step  0.5  lag  3.5 mm
+     B cmd   6.0  meas   2.2  step  1.2  lag  3.8 mm
+     B cmd   7.5  meas   4.3  step  2.1  lag  3.2 mm
+     B cmd   9.0  meas   5.7  step  1.4  lag  3.3 mm
+     B cmd  10.5  meas   6.6  step  0.9  lag  3.9 mm
+     B cmd  12.0  meas   7.1  step  0.5  lag  4.9 mm
+     B cmd  13.5  meas   7.5  step  0.4  lag  6.0 mm
+     B cmd  15.0  meas   8.1  step  0.6  lag  6.9 mm
+     B cmd  16.5  meas   8.5  step  0.3  lag  8.0 mm  CONTACT
+   CONTACT 2: lag 8.0 mm, camera travelled 58.4 mm from the rolled view, board point [0.2908, 0.1083] m (5 markers)
+   repeat: camera at contact 1 vs 2 differs 1.14 mm, board point differs 1.52 mm
+   offset 3 (+0.00, -0.04) m would leave the board interior -> skip
+   hover -> home
+== B_left_034: home -> hover
+   hover: 26 corners, ray hit [0.247, 0.121] m, D 0.163 m, incidence 14.5 deg
+   offset 0: camera shift (+0.04, +0.00) m parallel to the board
+   roll -15 deg about the ray (joint change [0.041, -0.128, -0.033, 0.005, -0.072, -0.066, 0.265])
+   rolled: 31 corners, ray hit [0.291, 0.128] m, D 0.168 m, incidence 14.9 deg
+   fast approach 41 mm (tip depth guess 0.097 m)
+     A cmd   1.5  meas   1.4  step  1.4  lag  0.1 mm
+     A cmd   3.0  meas   2.9  step  1.5  lag  0.1 mm
+     A cmd   4.5  meas   4.8  step  1.9  lag -0.3 mm
+     A cmd   6.0  meas   5.8  step  1.0  lag  0.2 mm
+     A cmd   7.5  meas   6.3  step  0.6  lag  1.2 mm
+     A cmd   9.0  meas   8.2  step  1.9  lag  0.8 mm
+     A cmd  10.5  meas  10.1  step  1.9  lag  0.4 mm
+     A cmd  12.0  meas  10.7  step  0.7  lag  1.3 mm
+     A cmd  13.5  meas  13.2  step  2.5  lag  0.3 mm
+     A cmd  15.0  meas  14.1  step  0.9  lag  0.9 mm
+     A cmd  16.5  meas  15.2  step  1.1  lag  1.3 mm
+     A cmd  18.0  meas  17.0  step  1.8  lag  1.0 mm
+     A cmd  19.5  meas  18.5  step  1.5  lag  1.0 mm
+     A cmd  21.0  meas  19.7  step  1.2  lag  1.3 mm
+     A cmd  22.5  meas  20.5  step  0.8  lag  2.0 mm
+     A cmd  24.0  meas  23.0  step  2.5  lag  1.0 mm
+     A cmd  25.5  meas  24.3  step  1.3  lag  1.2 mm
+     A cmd  27.0  meas  25.3  step  1.0  lag  1.7 mm
+     A cmd  28.5  meas  26.8  step  1.5  lag  1.7 mm
+     A cmd  30.0  meas  27.2  step  0.4  lag  2.8 mm
+     A cmd  31.5  meas  27.9  step  0.6  lag  3.6 mm
+     A cmd  33.0  meas  28.3  step  0.4  lag  4.7 mm
+     A cmd  34.5  meas  28.9  step  0.6  lag  5.6 mm  CONTACT
+   CONTACT 1: lag 5.6 mm, camera travelled 69.0 mm from the rolled view, board point [0.2877, 0.1269] m (7 markers)
+     B cmd   1.5  meas   0.0  step  0.0  lag  1.5 mm
+     B cmd   3.0  meas   1.7  step  1.7  lag  1.3 mm
+     B cmd   4.5  meas   2.6  step  0.9  lag  1.9 mm
+     B cmd   6.0  meas   5.3  step  2.7  lag  0.7 mm
+     B cmd   7.5  meas   6.5  step  1.2  lag  1.0 mm
+     B cmd   9.0  meas   7.7  step  1.1  lag  1.3 mm
+     B cmd  10.5  meas   9.6  step  1.9  lag  0.9 mm
+     B cmd  12.0  meas  10.0  step  0.5  lag  2.0 mm
+     B cmd  13.5  meas  10.6  step  0.6  lag  2.9 mm
+     B cmd  15.0  meas  11.1  step  0.5  lag  3.9 mm
+     B cmd  16.5  meas  11.7  step  0.6  lag  4.8 mm
+     B cmd  18.0  meas  12.3  step  0.6  lag  5.7 mm
+     B cmd  19.5  meas  13.0  step  0.6  lag  6.5 mm
+     B cmd  21.0  meas  13.4  step  0.5  lag  7.6 mm
+     B cmd  22.5  meas  14.2  step  0.8  lag  8.3 mm
+     B cmd  24.0  meas  14.8  step  0.5  lag  9.2 mm
+     lag grew 8.3 mm without a clean stall -> stop, not a clean contact
+   second touch found no contact -> first contact is suspect
+   offset 1: camera shift (-0.04, +0.00) m parallel to the board
+   roll -15 deg about the ray (joint change [0.061, -0.131, -0.03, 0.074, -0.032, -0.144, 0.233])
+   rolled: 21 corners, ray hit [0.242, 0.166] m, D 0.174 m, incidence 17.5 deg
+   fast approach 45 mm (tip depth guess 0.099 m)
+     A cmd   1.5  meas   1.9  step  1.9  lag -0.4 mm
+     A cmd   3.0  meas   2.8  step  0.9  lag  0.2 mm
+     A cmd   4.5  meas   3.4  step  0.6  lag  1.1 mm
+     A cmd   6.0  meas   5.4  step  2.0  lag  0.6 mm
+     A cmd   7.5  meas   6.8  step  1.4  lag  0.7 mm
+     A cmd   9.0  meas   8.7  step  1.9  lag  0.3 mm
+     A cmd  10.5  meas   9.4  step  0.7  lag  1.1 mm
+     A cmd  12.0  meas  11.5  step  2.2  lag  0.5 mm
+     A cmd  13.5  meas  13.2  step  1.7  lag  0.3 mm
+     A cmd  15.0  meas  13.8  step  0.6  lag  1.2 mm
+     A cmd  16.5  meas  15.3  step  1.5  lag  1.2 mm
+     A cmd  18.0  meas  15.9  step  0.5  lag  2.1 mm
+     A cmd  19.5  meas  17.2  step  1.3  lag  2.3 mm
+     A cmd  21.0  meas  17.8  step  0.6  lag  3.2 mm
+     A cmd  22.5  meas  18.2  step  0.4  lag  4.3 mm
+     A cmd  24.0  meas  18.7  step  0.4  lag  5.3 mm
+     A cmd  25.5  meas  19.1  step  0.4  lag  6.4 mm  CONTACT
+   CONTACT 1: lag 6.4 mm, camera travelled 64.3 mm from the rolled view, board point [0.2245, 0.1326] m (5 markers)
+     B cmd   1.5  meas  -0.1  step -0.1  lag  1.6 mm
+     B cmd   3.0  meas  -0.5  step -0.4  lag  3.5 mm
+     B cmd   4.5  meas  -0.7  step -0.2  lag  5.2 mm
+     B cmd   6.0  meas  -0.8  step -0.1  lag  6.8 mm
+     B cmd   7.5  meas  -0.0  step  0.7  lag  7.5 mm
+     B cmd   9.0  meas  -0.3  step -0.2  lag  9.3 mm
+     lag grew 9.3 mm without a clean stall -> stop, not a clean contact
+   second touch found no contact -> first contact is suspect
+   offset 2: camera shift (+0.00, +0.04) m parallel to the board
+   roll -15 deg about the ray (joint change [0.049, -0.125, -0.021, 0.026, -0.075, -0.097, 0.274])
+   rolled: 27 corners, ray hit [0.251, 0.164] m, D 0.164 m, incidence 14.1 deg
+   fast approach 25 mm (tip depth guess 0.110 m)
+     A cmd   1.5  meas   1.7  step  1.7  lag -0.2 mm
+     A cmd   3.0  meas   3.9  step  2.2  lag -0.9 mm
+     A cmd   4.5  meas   4.4  step  0.5  lag  0.1 mm
+     A cmd   6.0  meas   5.7  step  1.3  lag  0.3 mm
+     A cmd   7.5  meas   8.0  step  2.3  lag -0.5 mm
+     A cmd   9.0  meas   9.3  step  1.3  lag -0.3 mm
+     A cmd  10.5  meas  10.7  step  1.5  lag -0.2 mm
+     A cmd  12.0  meas  12.1  step  1.3  lag -0.1 mm
+     A cmd  13.5  meas  13.9  step  1.8  lag -0.4 mm
+     A cmd  15.0  meas  15.2  step  1.4  lag -0.2 mm
+     A cmd  16.5  meas  16.8  step  1.6  lag -0.3 mm
+     A cmd  18.0  meas  17.1  step  0.3  lag  0.9 mm
+     A cmd  19.5  meas  19.4  step  2.2  lag  0.1 mm
+     A cmd  21.0  meas  21.1  step  1.7  lag -0.1 mm
+     A cmd  22.5  meas  22.1  step  1.0  lag  0.4 mm
+     A cmd  24.0  meas  23.2  step  1.1  lag  0.8 mm
+     A cmd  25.5  meas  23.6  step  0.4  lag  1.9 mm
+     A cmd  27.0  meas  25.7  step  2.1  lag  1.3 mm
+     A cmd  28.5  meas  26.7  step  1.0  lag  1.8 mm
+     A cmd  30.0  meas  29.5  step  2.8  lag  0.5 mm
+     A cmd  31.5  meas  30.3  step  0.7  lag  1.2 mm
+     A cmd  33.0  meas  32.2  step  2.0  lag  0.8 mm
+     A cmd  34.5  meas  34.4  step  2.2  lag  0.1 mm
+     A cmd  36.0  meas  34.8  step  0.4  lag  1.2 mm
+     A cmd  37.5  meas  36.3  step  1.6  lag  1.2 mm
+     A cmd  39.0  meas  36.8  step  0.4  lag  2.2 mm
+     A cmd  40.5  meas  37.4  step  0.6  lag  3.1 mm
+     A cmd  42.0  meas  37.8  step  0.4  lag  4.2 mm
+     A cmd  43.5  meas  38.4  step  0.6  lag  5.1 mm  CONTACT
+   CONTACT 1: lag 5.1 mm, camera travelled 64.2 mm from the rolled view, board point [0.2559, 0.1602] m (5 markers)
+     B cmd   1.5  meas   0.1  step  0.1  lag  1.4 mm
+     B cmd   3.0  meas   1.0  step  1.0  lag  2.0 mm
+     B cmd   4.5  meas   4.0  step  3.0  lag  0.5 mm
+     B cmd   6.0  meas   5.6  step  1.6  lag  0.4 mm
+     B cmd   7.5  meas   6.6  step  1.0  lag  0.9 mm
+     B cmd   9.0  meas   8.6  step  2.0  lag  0.4 mm
+     B cmd  10.5  meas   8.9  step  0.3  lag  1.6 mm
+     B cmd  12.0  meas   9.5  step  0.6  lag  2.5 mm
+     B cmd  13.5  meas   9.9  step  0.5  lag  3.6 mm
+     B cmd  15.0  meas  10.4  step  0.5  lag  4.6 mm  CONTACT
+   CONTACT 2: lag 4.6 mm, camera travelled 63.9 mm from the rolled view, board point [0.2562, 0.1597] m (5 markers)
+   repeat: camera at contact 1 vs 2 differs 0.42 mm, board point differs 0.68 mm
+   offset 3: camera shift (+0.00, -0.04) m parallel to the board
+   roll -15 deg about the ray (joint change [0.055, -0.137, -0.038, 0.058, -0.035, -0.113, 0.229])
+   rolled: 21 corners, ray hit [0.315, 0.139] m, D 0.174 m, incidence 19.5 deg
+   fast approach 44 mm (tip depth guess 0.100 m)
+     A cmd   1.5  meas   2.2  step  2.2  lag -0.7 mm
+     A cmd   3.0  meas   3.5  step  1.3  lag -0.5 mm
+     A cmd   4.5  meas   3.9  step  0.5  lag  0.6 mm
+     A cmd   6.0  meas   5.2  step  1.2  lag  0.8 mm
+     A cmd   7.5  meas   6.6  step  1.4  lag  0.9 mm
+     A cmd   9.0  meas   8.2  step  1.6  lag  0.8 mm
+     A cmd  10.5  meas   8.7  step  0.5  lag  1.8 mm
+     A cmd  12.0  meas  10.5  step  1.8  lag  1.5 mm
+     A cmd  13.5  meas  11.5  step  1.0  lag  2.0 mm
+     A cmd  15.0  meas  12.2  step  0.7  lag  2.8 mm
+     A cmd  16.5  meas  12.6  step  0.4  lag  3.9 mm
+     A cmd  18.0  meas  14.4  step  1.9  lag  3.6 mm
+     A cmd  19.5  meas  15.8  step  1.4  lag  3.7 mm
+     A cmd  21.0  meas  17.0  step  1.2  lag  4.0 mm
+     A cmd  22.5  meas  18.4  step  1.5  lag  4.1 mm
+     A cmd  24.0  meas  19.4  step  1.0  lag  4.6 mm
+     A cmd  25.5  meas  20.0  step  0.6  lag  5.5 mm
+     A cmd  27.0  meas  21.4  step  1.5  lag  5.6 mm
+     A cmd  28.5  meas  23.1  step  1.7  lag  5.4 mm
+     A cmd  30.0  meas  23.5  step  0.4  lag  6.5 mm
+     A cmd  31.5  meas  24.0  step  0.6  lag  7.5 mm
+     A cmd  33.0  meas  24.7  step  0.6  lag  8.3 mm
+     A cmd  34.5  meas  25.4  step  0.7  lag  9.1 mm
+     A cmd  36.0  meas  26.4  step  1.0  lag  9.6 mm
+     A cmd  37.5  meas  26.8  step  0.4  lag 10.7 mm
+     A cmd  39.0  meas  27.9  step  1.1  lag 11.1 mm
+     A cmd  40.5  meas  28.6  step  0.7  lag 11.9 mm
+     A cmd  42.0  meas  29.2  step  0.6  lag 12.8 mm
+     A cmd  43.5  meas  30.4  step  1.1  lag 13.1 mm
+     A cmd  45.0  meas  30.8  step  0.5  lag 14.2 mm
+     A cmd  46.5  meas  31.7  step  0.8  lag 14.8 mm
+     A cmd  48.0  meas  32.2  step  0.5  lag 15.8 mm
+     A cmd  49.5  meas  32.8  step  0.6  lag 16.7 mm
+     A cmd  51.0  meas  33.6  step  0.9  lag 17.4 mm
+     A cmd  52.5  meas  34.7  step  1.1  lag 17.8 mm
+     A cmd  54.0  meas  35.6  step  0.9  lag 18.4 mm
+     A cmd  55.5  meas  36.3  step  0.7  lag 19.2 mm
+     A cmd  57.0  meas  37.4  step  1.1  lag 19.6 mm
+     A cmd  58.5  meas  38.3  step  0.9  lag 20.2 mm
+     A cmd  60.0  meas  38.9  step  0.6  lag 21.1 mm
+     A cmd  61.5  meas  39.4  step  0.5  lag 22.1 mm
+     A cmd  63.0  meas  39.7  step  0.3  lag 23.3 mm
+     A cmd  64.5  meas  40.2  step  0.5  lag 24.3 mm  CONTACT
+   CONTACT 1: lag 24.3 mm, camera travelled 75.1 mm from the rolled view, board point [0.2417, 0.1236] m (5 markers)
+     B cmd   1.5  meas  -0.2  step -0.2  lag  1.7 mm
+     B cmd   3.0  meas   0.2  step  0.5  lag  2.8 mm
+     B cmd   4.5  meas   0.7  step  0.5  lag  3.8 mm
+     B cmd   6.0  meas   1.4  step  0.7  lag  4.6 mm
+     B cmd   7.5  meas   2.1  step  0.7  lag  5.4 mm
+     B cmd   9.0  meas   2.7  step  0.6  lag  6.3 mm
+     B cmd  10.5  meas   3.5  step  0.8  lag  7.0 mm
+     B cmd  12.0  meas   4.5  step  1.0  lag  7.5 mm
+     B cmd  13.5  meas   4.9  step  0.4  lag  8.6 mm
+     B cmd  15.0  meas   6.2  step  1.2  lag  8.8 mm
+     B cmd  16.5  meas   6.8  step  0.7  lag  9.7 mm
+     B cmd  18.0  meas   7.5  step  0.7  lag 10.5 mm
+     B cmd  19.5  meas   8.2  step  0.6  lag 11.3 mm
+     B cmd  21.0  meas   9.0  step  0.8  lag 12.0 mm
+     B cmd  22.5  meas  10.1  step  1.1  lag 12.4 mm
+     B cmd  24.0  meas  10.4  step  0.3  lag 13.6 mm
+     B cmd  25.5  meas  11.8  step  1.4  lag 13.7 mm
+     B cmd  27.0  meas  12.1  step  0.3  lag 14.9 mm
+     B cmd  28.5  meas  13.3  step  1.2  lag 15.2 mm
+     B cmd  30.0  meas  14.2  step  0.9  lag 15.8 mm
+     B cmd  31.5  meas  14.7  step  0.5  lag 16.8 mm
+     B cmd  33.0  meas  15.4  step  0.7  lag 17.6 mm
+     B cmd  34.5  meas  15.9  step  0.5  lag 18.6 mm
+     B cmd  36.0  meas  16.8  step  0.8  lag 19.2 mm
+     B cmd  37.5  meas  17.5  step  0.7  lag 20.0 mm
+     B cmd  39.0  meas  18.0  step  0.5  lag 21.0 mm
+     B cmd  40.5  meas  18.8  step  0.8  lag 21.7 mm
+     B cmd  42.0  meas  19.4  step  0.6  lag 22.6 mm
+     B cmd  43.5  meas  20.1  step  0.8  lag 23.4 mm
+     lag grew 8.2 mm without a clean stall -> stop, not a clean contact
+   second touch found no contact -> first contact is suspect
+   hover -> home
+== B_left_036: home -> hover
+   hover: 13 corners, ray hit [0.242, 0.202] m, D 0.150 m, incidence 22.2 deg
+   offset 0: camera shift (+0.04, +0.00) m parallel to the board
+   roll +15 deg about the ray (joint change [0.049, 0.119, 0.024, -0.059, -0.026, 0.246, -0.209])
+   rolled: 15 corners, ray hit [0.271, 0.2] m, D 0.153 m, incidence 23.7 deg
+   fast approach 25 mm (tip depth guess 0.099 m)
+     A cmd   1.5  meas   0.9  step  0.9  lag  0.6 mm
+     A cmd   3.0  meas   3.5  step  2.6  lag -0.5 mm
+     A cmd   4.5  meas   4.1  step  0.5  lag  0.4 mm
+     A cmd   6.0  meas   6.2  step  2.2  lag -0.2 mm
+     A cmd   7.5  meas   6.4  step  0.2  lag  1.1 mm
+     A cmd   9.0  meas   7.8  step  1.4  lag  1.2 mm
+     A cmd  10.5  meas   9.0  step  1.2  lag  1.5 mm
+     A cmd  12.0  meas  10.3  step  1.3  lag  1.7 mm
+     A cmd  13.5  meas  10.7  step  0.4  lag  2.8 mm
+     A cmd  15.0  meas  14.0  step  3.3  lag  1.0 mm
+     A cmd  16.5  meas  16.0  step  2.0  lag  0.5 mm
+     A cmd  18.0  meas  16.5  step  0.6  lag  1.5 mm
+     A cmd  19.5  meas  17.3  step  0.8  lag  2.2 mm
+     A cmd  21.0  meas  18.9  step  1.6  lag  2.1 mm
+     A cmd  22.5  meas  20.6  step  1.7  lag  1.9 mm
+     A cmd  24.0  meas  22.4  step  1.8  lag  1.6 mm
+     A cmd  25.5  meas  23.7  step  1.3  lag  1.8 mm
+     A cmd  27.0  meas  25.1  step  1.4  lag  1.9 mm
+     A cmd  28.5  meas  26.1  step  0.9  lag  2.4 mm
+     A cmd  30.0  meas  26.9  step  0.8  lag  3.1 mm
+     A cmd  31.5  meas  28.6  step  1.8  lag  2.9 mm
+     A cmd  33.0  meas  30.1  step  1.5  lag  2.9 mm
+     A cmd  34.5  meas  31.0  step  0.9  lag  3.5 mm
+     A cmd  36.0  meas  31.8  step  0.8  lag  4.2 mm
+     A cmd  37.5  meas  33.2  step  1.4  lag  4.3 mm
+     A cmd  39.0  meas  33.8  step  0.6  lag  5.2 mm
+     A cmd  40.5  meas  34.6  step  0.8  lag  5.9 mm
+     A cmd  42.0  meas  35.2  step  0.6  lag  6.8 mm
+     A cmd  43.5  meas  35.7  step  0.5  lag  7.8 mm
+     A cmd  45.0  meas  35.9  step  0.2  lag  9.1 mm
+     A cmd  46.5  meas  36.4  step  0.5  lag 10.1 mm  CONTACT
+   CONTACT 1: lag 10.1 mm, camera travelled 58.6 mm from the rolled view, board point [0.2695, 0.2025] m (3 markers)
+     B cmd   1.5  meas  -0.0  step -0.0  lag  1.5 mm
+     B cmd   3.0  meas  -0.5  step -0.5  lag  3.5 mm
+     B cmd   4.5  meas   0.1  step  0.6  lag  4.4 mm
+     B cmd   6.0  meas   2.1  step  2.0  lag  3.9 mm
+     B cmd   7.5  meas   3.2  step  1.1  lag  4.3 mm
+     B cmd   9.0  meas   4.4  step  1.2  lag  4.6 mm
+     B cmd  10.5  meas   4.7  step  0.3  lag  5.8 mm
+     B cmd  12.0  meas   6.5  step  1.8  lag  5.5 mm
+     B cmd  13.5  meas   6.6  step  0.0  lag  6.9 mm
+     B cmd  15.0  meas   7.5  step  0.9  lag  7.5 mm
+     B cmd  16.5  meas   8.2  step  0.7  lag  8.3 mm
+     B cmd  18.0  meas   8.5  step  0.3  lag  9.5 mm  CONTACT
+   CONTACT 2: lag 9.5 mm, camera travelled 57.9 mm from the rolled view, board point [0.2704, 0.2008] m (4 markers)
+   repeat: camera at contact 1 vs 2 differs 1.83 mm, board point differs 1.94 mm
+   offset 1: camera shift (-0.04, +0.00) m parallel to the board
+   target shoulder pitch -0.562 roll -0.134 rad is too close to the torso -> skip
+   offset 2 (+0.00, +0.04) m would leave the board interior -> skip
+   offset 3: camera shift (+0.00, -0.04) m parallel to the board
+   target shoulder pitch -0.293 roll +0.020 rad is too close to the torso -> skip
+   hover -> home
+DONE 9 touches -> /home/unitree/calib_sessions/touch_auto_left_20261019_1757

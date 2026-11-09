@@ -9,7 +9,12 @@ Usage (Isaac env, repo root; run_batch.py runs one per GPU):
     PYTHONPATH=.:XPolicyLab python scripts/datagen/collect.py --task g1d_pour_beans_measuring_cups \
         --env-cfg g1d_beans_collect --seed 9 --output output/datagen/probe [--layout-ids 0,1] [--stop-file PATH] \
         [--device cuda:1 --device_id 1]
-Layouts already recorded in --output are skipped, so a rerun resumes.
+Layouts already recorded in --output are skipped, so a rerun resumes. --no-trajectory writes only the sidecars (an
+expert feasibility filter of benchmark layouts: no images, no HDF5). --plugin picks another plugin of the task (e.g.
+g1d_pour_beans_plus_v2); a plugin with RECORD_TO_END records the whole script and its TAIL instead of stopping once
+the acceptance has held for HOLD frames, and accepts when it holds over the last HOLD frames.
+--expert vN runs version N of the task's expert (scripts/datagen/experts.json, its plugin) and refuses code that is
+not vN's; without it the plugin's newest version is recorded, with the source files that differ from it.
 """
 
 import argparse
@@ -26,6 +31,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from scripts.datagen import experts  # noqa: E402
+
 ENV_KEY = "ROBODOJO_DATAGEN"  # JSON config for the in-process policy; survives main.py's os.execv restarts
 CAMERAS = ("cam_head", "cam_left_wrist", "cam_right_wrist")
 SECTIONS = ("Rigid", "Articulation", "Fluid", "Geometry", "Clutter", "Dynamic", "Garment")
@@ -141,6 +148,7 @@ def record_episode(env, plugin, output, cfg):
         layout_sha256=sha256(layout_file),
         planned_poses=planned_poses(env.seed_manager.get_seed_scene_info(layout_id)),
         revision=cfg.get("revision"),
+        expert=cfg.get("expert"),
     )
     episode = plugin.Episode(env)
     obs = env.get_obs()
@@ -154,8 +162,10 @@ def record_episode(env, plugin, output, cfg):
     rm = env.robot_manager
     joints = {rm.process_name(r.arm_name): list(r.arm_joints_name) for r in rm.robot_list if r.type == "target"}
     states, actions = {k: [] for k in keys}, {k: [] for k in keys}
-    images = {camera: [] for camera in CAMERAS}
+    trajectory = cfg.get("trajectory", True)
+    images = {camera: [] for camera in CAMERAS if trajectory}
     stable, last = 0, None
+    to_end = getattr(plugin, "RECORD_TO_END", False)
     for action in itertools.chain(episode.actions(), itertools.repeat(None, plugin.TAIL)):
         if action is None and last is None:
             raise RuntimeError("Expert produced no actions")
@@ -163,13 +173,13 @@ def record_episode(env, plugin, output, cfg):
         for key in keys:
             states[key].append(np.asarray(obs["state"][key], dtype=np.float32).reshape(-1))
             actions[key].append(np.asarray(action[key], dtype=np.float32).reshape(-1))
-        for camera in CAMERAS:
+        for camera in images:
             images[camera].append(encode_image_bit(np.asarray(obs["vision"][camera]["color"], dtype=np.uint8)))
         env.take_action(action)
         obs = env.get_obs()
         stable = stable + 1 if episode.step() else 0
         frames = len(states[keys[0]])
-        if stable >= plugin.HOLD or not env.success[0] or frames >= env.step_lim:
+        if (stable >= plugin.HOLD and not to_end) or not env.success[0] or frames >= env.step_lim:
             break
     if not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
         raise ValueError("Non-finite state or action")
@@ -179,13 +189,14 @@ def record_episode(env, plugin, output, cfg):
         frames=frames,
         stable_frames=stable,
         task_success=bool(env.task_success[0]),
-        cameras=list(CAMERAS),
+        cameras=list(images),
         state_keys=keys,
         joint_names=joints,
         **episode.summary(),
     )
-    info = dict(frequency=cfg["fps"], env_cfg=cfg["env_cfg"], physics_dt=env.dt, layout=layout_file.name)
-    write_trajectory(path, instruction, info, states, actions, images, episode.privileged())
+    if trajectory:
+        info = dict(frequency=cfg["fps"], env_cfg=cfg["env_cfg"], physics_dt=env.dt, layout=layout_file.name)
+        write_trajectory(path, instruction, info, states, actions, images, episode.privileged())
     sidecar.write_text(json.dumps(quality, indent=2) + "\n")
     env.success[0], env.end_flag[0] = accepted, True
     print(f"[datagen] {path.name}: accepted={accepted} frames={frames} stable={stable}", flush=True)
@@ -207,7 +218,20 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--layout-ids", default="", help="comma-separated; default: every layout in the folder")
     parser.add_argument("--stop-file", type=Path, help="finish the current episode, then stop, once this exists")
+    parser.add_argument("--no-trajectory", action="store_true", help="write only the sidecars")
+    parser.add_argument("--plugin", help="plugin module under scripts/datagen/plugins (default: the task's)")
+    parser.add_argument("--expert", help="expert version of the task, e.g. v2 (scripts/datagen/experts.json)")
     args, remaining = parser.parse_known_args()
+    try:
+        if args.expert:
+            args.plugin = experts.resolve(args.task, args.expert, args.plugin)["plugin"]
+        expert = experts.record(args.task, args.expert, args.plugin or args.task)
+    except experts.ExpertError as err:
+        sys.exit(f"[datagen] {err}")
+    if expert is None:
+        print(f"[datagen] {args.task} has no registered expert version (scripts/datagen/experts.py add)", flush=True)
+    elif expert["drift"]:
+        print(f"[datagen] code differs from {args.task} {expert['version']}: {', '.join(expert['drift'])}", flush=True)
     files = layout_files(args.env_cfg, args.seed, args.task)
     wanted = [int(i) for i in args.layout_ids.split(",") if i.strip()] or range(len(files))
     args.output.mkdir(parents=True, exist_ok=True)
@@ -215,7 +239,7 @@ def main():
     if not todo:
         print(f"[datagen] nothing left to record in {args.output}")
         return
-    plugin = importlib.import_module(plugin_name(args.task))
+    plugin = importlib.import_module(plugin_name(args.plugin or args.task))
     env_cfg = load_yaml(ROOT / "env_cfg" / f"{args.env_cfg}.yml")
     cfg = dict(
         plugin=plugin.__name__,
@@ -223,7 +247,9 @@ def main():
         env_cfg=args.env_cfg,
         fps=env_cfg["observation"]["collect_freq"],
         stop_file=str(args.stop_file.resolve()) if args.stop_file else None,
+        trajectory=not args.no_trajectory,
         revision=json.loads(os.environ.get("ROBODOJO_REVISION", "null")) or code_revision(),
+        expert=expert,
     )
     os.environ[ENV_KEY] = json.dumps(cfg)
     os.environ["EVAL_NUM"] = str(len(todo))
@@ -231,7 +257,7 @@ def main():
 
     sys.argv = [sys.argv[0], "--env_cfg_type", args.env_cfg, "--task_name", args.task, "--seed", str(args.seed)]
     sys.argv += ["--layout_ids", ",".join(map(str, todo)), "--allow_train_layouts", *remaining]
-    scripted_demo.main(extra_kit_args="--/renderer/multiGpu/enabled=false", policy_module="scripts.datagen.collect")
+    scripted_demo.main(policy_module="scripts.datagen.collect")
 
 
 if __name__ == "__main__":

@@ -5,18 +5,28 @@ Stdlib only (any python3 >= 3.10, no Isaac). On start, and on "从项目同步" 
     env_cfg/scene/<name>.yml              the benchmark's own scenes (robodojo_<name>) and the tasks that load them
     task/RoboDojo/config/<task>.yml       tasks (scripts/internal/task_inventory.py), objects of the G1-D tasks
     <assets>/Object/<library>/<id>/       metadata.json / description.json of those objects; Real2Sim twins built here
-                                          in Object/Real2Sim/, the benchmark's own in Object/RoboDojo/
+                                          in Object/Real2Sim/, block sets in Object/Blocks/, the benchmark's own in
+                                          Object/RoboDojo/
     <assets>/Eval_Layout/RoboDojo/<cfg>/  eval layouts per task and env config
     <eval-root>/**/_result.json           collected episodes and their camera videos (src/eval_client/eval_env.py)
 Scan results go to each record's "auto"; what is entered in the page (measurements, check verdicts, QA) sits next to it
 and survives rescans. A registered real object (twin) is also written to real2sim/objects/<id>/spec.json, next to its
 photos, as the input for modeling it; the built asset reports its size per measured dimension (by name) in
 metadata.json "measurements_mm", which the page checks against the measured values. A registered scene is written the
-same way to real2sim/scenes/<scene>/registration.json, next to its reference/ photos, and a registered task (objects,
-distractors, scenes, generalization levels) to real2sim/tasks/<task>/registration.json; a registered task shows in
-the task list before it is implemented. Records live in one SQLite file
+same way to real2sim/scenes/<scene>/registration.json, next to its reference/ photos, and a registered task definition
+(goal, success check, object roles; locked once entered) to real2sim/tasks/<task>/registration.json; a registered task
+shows in the task list before it is implemented. Data is collected in rounds per task
+(real2sim/collections/<task>-r<n>/, each round with its own objects, scenes and generalization), models are registered
+with their versions (models.py) and scored on test benchmarks (benchmarks.py). Records live in one SQLite file
 (--db), together with the accounts: everyone signs in, and every change is stamped with the signed-in account's name.
-Admins manage accounts in the page (成员管理); the first admin is created on the server with --add-user NAME --admin.
+System admins manage accounts in the page (成员管理) and give each account a role per product: on the simulation
+platform admin, member or guest (read-only), on the datasets admin or viewer. The first system admin is created on the
+server with --add-user NAME --admin. Each account can make API keys in the page for scripts (core.py: read or write,
+never delete, and changes only to its own records). The datasets product is datasets.py.
+
+Alone, this server is the whole platform. With --gateway-secret it is the simulation backend behind gateway.py
+(BanzhiFlywheelWeb/SPLIT.md): the gateway serves the page and holds the accounts and keys, and this server only answers
+requests whose identity the gateway signed. GET /api/sim/status reports this machine's GPUs and the runs on them.
 
 Usage:
     python3 src/real2sim_platform/server.py --add-user alice --name 张三 --admin   # asks for the password
@@ -30,17 +40,14 @@ from collections import Counter
 import getpass
 import gzip
 import hashlib
-import hmac
-from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
 import os
 from pathlib import Path
 import re
-import secrets
 import shutil
-import sqlite3
+import sqlite3  # noqa: F401  (tests build old databases through server.sqlite3)
 import subprocess
 import sys
 import threading
@@ -49,18 +56,40 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path[:0] = [str(HERE)] + [str(ROOT / "scripts" / s) for s in ("internal", "g1d", "scenes", "datagen")]
+WEB = ROOT / "BanzhiFlywheelWeb"  # submodule: the page, core (accounts, signatures) and datasets
+sys.path[:0] = [str(HERE), str(WEB)] + [str(ROOT / "scripts" / s) for s in ("internal", "g1d", "scenes", "datagen")]
 sys.path.append(str(ROOT))
 import appearance  # a scene's surface materials and desk height -> layouts
+import benchmarks
 import build_asset  # SCENES: env config -> real2sim scene
 import catalog_policy
+import core
+from core import COOKIE, USERNAME, Store, hash_password  # noqa: F401  (ops.sh and the tests use server.Store, ...)
+import datasets
+import deformables
+import models
 import object_registration
 import rsi_profile  # an upstream task's randomization profile -> scripts/datagen/x5_layouts.py
+import sim_datasets
 import task_inventory
 
 from env.global_configs import OBJECT_LIBRARIES, object_dir
 
-KINDS = ("scene", "object", "task", "episode", "embodiment", "evaluation", "prototype", "library")
+KINDS = (
+    "scene",
+    "object",
+    "task",
+    "episode",
+    "embodiment",
+    "evaluation",
+    "prototype",
+    "library",
+    "dataset",
+    "benchmark",
+    "collection",
+    "simdataset",
+    "model",
+)
 LIBRARY_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")  # an admin-added public object library, e.g. objaverse
 BUILTIN_LIBRARIES = ("real2sim", "robodojo")  # objects default to these by origin; not docs, cannot be removed
 PROTOTYPES_DIR = ROOT / "real2sim" / "prototypes"
@@ -74,14 +103,22 @@ SCENE_CFG_DIR = ROOT / "env_cfg" / "scene"  # the benchmark's own scenes, shown 
 BENCH_SCENES_DIR = ROOT / "real2sim" / "benchmark_scenes"  # <name>/preview/render/: their card renders
 BENCH_SCENE_NAMES = {"default": "RoboDojo 默认桌面", "conveyor": "RoboDojo 传送带"}
 TASKS_DIR = ROOT / "real2sim" / "tasks"  # <task>/registration.json: a task registered on the platform
-TASK_ID = re.compile(r"[A-Za-z]\w*")  # task module name; new G1-D tasks are g1d_<name>
+TASK_ID = re.compile(r"[A-Za-z]\w*")  # task module name
 EMBODIMENTS_DIR = ROOT / "real2sim" / "embodiments"  # <id>/registration.json and reference/ photos of a robot body
 EMBODIMENT_ID = re.compile(r"[a-z][a-z0-9_]*")  # robot_name, e.g. g1d, g1d_mobile, x5
 EVALS_DIR = ROOT / "real2sim" / "evals"  # <id>/request.json from the platform, <id>/result.json from the coding agent
+COLLECTIONS_DIR = ROOT / "real2sim" / "collections"  # <task>-r<n>/: request.json or round.json, and result.json
+ROUND_ID = re.compile(r"([A-Za-z]\w*)-r([1-9]\d{0,3})")  # collection round <n> of a task, e.g. g1d_stack_blocks-r2
 EVAL_ID = re.compile(r"[a-z0-9][a-z0-9_-]*")  # also the policy name in eval_result/, e.g. openwam-step1000-20261021
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
-SERVED_SUFFIXES = IMAGE_SUFFIXES | {".mp4", ".webm", ".md", ".json", ".glb"}
+SERVED_SUFFIXES = IMAGE_SUFFIXES | {".mp4", ".webm", ".mov", ".md", ".json", ".glb"}
 MAX_UPLOAD = 25 << 20
+# a scene's scan or CAD, optional next to its photos: one self-contained file each (a .gltf with side files goes
+# in a .zip, as does an .obj with its .mtl and textures)
+MESH_SUFFIXES = {".glb", ".usdz", ".usd", ".usdc", ".usda", ".obj", ".fbx", ".ply", ".stl", ".e57", ".zip"}
+MAX_MESH = 2 << 30
+VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".mkv"}  # a task's real-robot example videos, <task>/videos/
+MAX_VIDEO = 2 << 30
 # photos and videos: fresh for a minute, then shown from cache at once while the ETag is rechecked in the background;
 # private, because they are only served to signed-in users
 FILE_CACHE = "private, max-age=60, stale-while-revalidate=604800"
@@ -94,29 +131,7 @@ THUMB_WIDTHS = (320, 640, 1280)
 THUMBS_DIR = ROOT / ".cache" / "thumbs"
 _gzipped = {}  # path -> (etag, gzip bytes) of the last version served
 mimetypes.add_type("image/webp", ".webp")  # missing from Python 3.10's table
-USERNAME = re.compile(r"[\w.-]{1,32}")
-PBKDF2_ROUNDS = 200_000
-COOKIE, SESSION_DAYS = "r2s_session", 14
-LOCK_AFTER, LOCK_SECONDS, FAIL_DELAY = 5, 300, 0.5  # failed logins per username before a lockout; HTTP only, no TLS
-
-
-def hash_password(password, salt=None):
-    salt = salt or secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PBKDF2_ROUNDS)
-    return f"pbkdf2_sha256${PBKDF2_ROUNDS}${salt.hex()}${digest.hex()}"
-
-
-def verify_password(password, stored):
-    _, rounds, salt, digest = stored.split("$")
-    got = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(rounds))
-    return hmac.compare_digest(got.hex(), digest)
-
-
-DUMMY_HASH = hash_password(secrets.token_hex())  # unknown users cost the same time as wrong passwords
-
-
-def token_key(token):
-    return hashlib.sha256(token.encode()).hexdigest()  # the database only holds hashes of session tokens
+GPU_SECONDS = 10  # nvidia-smi answers are reused this long
 
 
 def load_json(path):
@@ -130,141 +145,66 @@ def images(folder):
     return sorted(str(p) for p in Path(folder).glob("*") if p.suffix.lower() in IMAGE_SUFFIXES)
 
 
-class Store:
-    """JSON documents keyed by (kind, id). Scans own doc["auto"]; every other key is user input."""
+RELEASE_MARKER = ".r2s_release.json"  # in a mirror's Assets/: the asset library release it holds (asset_client.py)
+_release = {}  # marker path -> (mtime_ns, doc)
 
-    def __init__(self, path):
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, check_same_thread=False)
-        self.db.execute("CREATE TABLE IF NOT EXISTS items (kind TEXT, id TEXT, doc TEXT, PRIMARY KEY (kind, id))")
-        self.db.execute("CREATE TABLE IF NOT EXISTS users (username TEXT PRIMARY KEY, name TEXT, pw TEXT)")
-        if "admin" not in [col[1] for col in self.db.execute("PRAGMA table_info(users)")]:
-            self.db.execute("ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0")
-        self.db.execute("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, username TEXT, expires REAL)")
-        self.db.commit()
-        self.lock = threading.Lock()
 
-    def add_user(self, username, password, name=None, admin=False):
-        """Create the account; False if the username is taken."""
-        with self.lock, self.db:
-            row = (username, name or username, hash_password(password), int(admin))
-            return self.db.execute("INSERT OR IGNORE INTO users VALUES (?, ?, ?, ?)", row).rowcount == 1
+def library_release(assets):
+    """The release of the long-term asset library (ASSET_STORE.md) that the mirror at `assets` holds, or None for a
+    library that is not a mirror (a local checkout), where everything on disk counts."""
+    path = Path(assets) / RELEASE_MARKER
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    if _release.get(path, (None,))[0] != mtime:
+        _release[path] = (mtime, load_json(path) or {"release": None, "files": {}, "links": {}})
+    return _release[path][1]
 
-    def edit_user(self, username, name=None, password=None, admin=None):
-        """Change the given fields; a new password ends the account's sessions. False if there is no such account."""
-        with self.lock, self.db:
-            found = self.db.execute(
-                "UPDATE users SET name = COALESCE(?, name), pw = COALESCE(?, pw), admin = COALESCE(?, admin) "
-                "WHERE username = ?",
-                (name, hash_password(password) if password else None, None if admin is None else int(admin), username),
-            ).rowcount
-            if password:
-                self.db.execute("DELETE FROM sessions WHERE username = ?", (username,))
-        return found == 1
 
-    def remove_user(self, username):
-        with self.lock, self.db:
-            self.db.execute("DELETE FROM sessions WHERE username = ?", (username,))
-            return self.db.execute("DELETE FROM users WHERE username = ?", (username,)).rowcount
+_hashes = {}  # real path -> (mtime_ns, size, sha256): a rescan hashes only what changed
+_release_dirs = {}  # id(release doc) -> (doc, the folders holding its files)
 
-    def users(self):
-        with self.lock:
-            rows = self.db.execute("SELECT username, name, admin FROM users ORDER BY username").fetchall()
-        return [{"username": u, "name": n or u, "admin": bool(a)} for u, n, a in rows]
 
-    def check(self, username, password):
-        """{username, name, admin} if the password is right, else None."""
-        with self.lock:
-            row = self.db.execute("SELECT name, pw, admin FROM users WHERE username = ?", (username,)).fetchone()
-        right = verify_password(password, row[1] if row else DUMMY_HASH)
-        return {"username": username, "name": row[0] or username, "admin": bool(row[2])} if row and right else None
+def file_sha256(path):
+    st = path.stat()
+    hit = _hashes.get(path)
+    if hit is None or hit[:2] != (st.st_mtime_ns, st.st_size):
+        h = hashlib.sha256()
+        with path.open("rb") as f:
+            while chunk := f.read(1 << 20):
+                h.update(chunk)
+        hit = _hashes[path] = (st.st_mtime_ns, st.st_size, h.hexdigest())
+    return hit[2]
 
-    def open_session(self, username):
-        token, now = secrets.token_urlsafe(32), time.time()
-        with self.lock, self.db:
-            self.db.execute("DELETE FROM sessions WHERE expires < ?", (now,))
-            expires = now + SESSION_DAYS * 86400
-            self.db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (token_key(token), username, expires))
-        return token
 
-    def session_user(self, token):
-        if not token:
-            return None
-        with self.lock:
-            row = self.db.execute(
-                "SELECT u.username, u.name, u.admin FROM sessions s JOIN users u USING (username) "
-                "WHERE s.token = ? AND s.expires > ?",
-                (token_key(token), time.time()),
-            ).fetchone()
-        return {"username": row[0], "name": row[1] or row[0], "admin": bool(row[2])} if row else None
+def published(path, assets, release):
+    """Whether `path` is in the mirror's release: a file unchanged since, or a folder holding some of its files. A file
+    made or edited on this machine, not submitted to the library, is not."""
+    if release is None:
+        return True
+    real = Path(os.path.realpath(path))
+    try:
+        rel = real.relative_to(Path(assets).resolve().parent).as_posix()
+    except ValueError:
+        return False
+    if real.is_dir():
+        if _release_dirs.get(id(release), (None,))[0] is not release:
+            dirs = {p.rsplit("/", n)[0] for p in release["files"] for n in range(1, p.count("/") + 1)}
+            _release_dirs.clear()
+            _release_dirs[id(release)] = (release, dirs)
+        return rel in _release_dirs[id(release)][1]
+    sha = release["files"].get(rel)
+    try:
+        return sha is not None and file_sha256(real) == sha
+    except OSError:
+        return False
 
-    def end_session(self, token):
-        with self.lock, self.db:
-            self.db.execute("DELETE FROM sessions WHERE token = ?", (token_key(token or ""),))
 
-    def close_sessions(self, username, keep=None):
-        """End the given account's sessions, all but `keep` (a token) if given."""
-        with self.lock, self.db:
-            self.db.execute("DELETE FROM sessions WHERE username = ? AND token != ?", (username, token_key(keep or "")))
-
-    def change_password(self, username, password, keep):
-        with self.lock, self.db:
-            self.db.execute("UPDATE users SET pw = ? WHERE username = ?", (hash_password(password), username))
-        self.close_sessions(username, keep)
-
-    def _get(self, kind, id_):
-        row = self.db.execute("SELECT doc FROM items WHERE kind = ? AND id = ?", (kind, id_)).fetchone()
-        return json.loads(row[0]) if row else None
-
-    def _put(self, kind, doc):
-        self.db.execute("INSERT OR REPLACE INTO items VALUES (?, ?, ?)", (kind, doc["id"], json.dumps(doc)))
-
-    def get(self, kind, id_):
-        with self.lock:
-            return self._get(kind, id_)
-
-    def list(self, kind):
-        with self.lock:
-            rows = self.db.execute("SELECT doc FROM items WHERE kind = ?", (kind,)).fetchall()
-        return [json.loads(row[0]) for row in rows]
-
-    def update(self, kind, id_, fields, by):
-        with self.lock, self.db:
-            doc = self._get(kind, id_) or {"id": id_, "auto": {}}
-            doc.update({k: v for k, v in fields.items() if k not in ("id", "auto", "_by", "_at")})
-            doc["_by"] = by
-            doc["_at"] = time.time()
-            self._put(kind, doc)
-        return doc
-
-    def set_auto(self, kind, id_, key, value):
-        """Refresh one scanned field of a doc, for a file the server itself just rewrote."""
-        with self.lock, self.db:
-            doc = self._get(kind, id_) or {"id": id_, "auto": {}}
-            doc.setdefault("auto", {})[key] = value
-            self._put(kind, doc)
-        return doc
-
-    def delete(self, kind, id_):
-        with self.lock, self.db:
-            self.db.execute("DELETE FROM items WHERE kind = ? AND id = ?", (kind, id_))
-
-    def sync(self, kind, found):
-        """Set "auto" of the scanned docs. Docs no longer found are dropped, or flagged missing if they hold input."""
-        with self.lock, self.db:
-            for (doc,) in self.db.execute("SELECT doc FROM items WHERE kind = ?", (kind,)).fetchall():
-                doc = json.loads(doc)
-                if doc["id"] in found:
-                    continue
-                if set(doc) <= {"id", "auto"}:
-                    self.db.execute("DELETE FROM items WHERE kind = ? AND id = ?", (kind, doc["id"]))
-                else:
-                    doc["auto"]["missing"] = True
-                    self._put(kind, doc)
-            for id_, auto in found.items():
-                doc = self._get(kind, id_) or {"id": id_}
-                doc["auto"] = auto
-                self._put(kind, doc)
+def shown(assets):
+    """The check for what of `assets` the platform shows: on a mirror, only what the asset library published."""
+    release = library_release(assets)
+    return lambda path: published(path, assets, release)
 
 
 def scan_scenes():
@@ -299,6 +239,7 @@ def scan_scenes():
                 "configs": [],
                 "rooms": [],
                 "built": entry.is_file(),
+                "model_version": file_version(entry) if entry.is_file() else None,
                 "registered": True,
                 "scripts": [],
                 "docs": sorted(str(p) for p in d.glob("*.md")),
@@ -327,9 +268,15 @@ def scan_scenes():
             "configs": configs.get(d.name, []),
             "rooms": rooms,
             "built": bool(rooms) and (d / "usd" / "scene.usda").exists(),
+            "model_version": scene_model_version(d / "usd" / "scene.usda") if rooms else None,
             "scripts": sorted(p.name for p in d.glob("*.py")),
             "docs": sorted(str(p) for p in d.glob("*.md")),
             "photos": images(d / "reference"),
+            "meshes": [
+                {"path": str(p), "size": p.stat().st_size}
+                for p in sorted((d / "mesh").glob("*"))
+                if p.is_file() and p.suffix.lower() in MESH_SUFFIXES
+            ],
             "registered": (d / "registration.json").is_file(),
             "previews": sorted(str(p) for p in (d / "preview").glob("*.jpg")),
             "renders": images(d / "preview" / "render"),  # scripts/scenes/render_scenes.py
@@ -362,6 +309,10 @@ def material_library():
         thumb = appearance.LIBRARY.parent / "preview" / f"{e['id'].replace('/', '__')}.jpg"
         e["thumb"] = str(thumb) if thumb.is_file() else None
         e["roles"] = [role for role in appearance.ROLES if appearance.fits(e, role)]
+        e["scene_roles"] = {
+            scene: [role for role in appearance.ROLES if appearance.fits(e, role, scene)]
+            for scene in appearance.SURFACE_POOLS["scenes"]
+        }
     return entries
 
 
@@ -380,7 +331,9 @@ def write_appearance(scene, settings):
     picked = [(r, fixed.get(r)) for r in appearance.ROLES] + [
         (r, m) for r in appearance.ROLES for m in pools.get(r) or []
     ]
-    unfit = [f"{m}（{r}）" for r, m in picked if m and m != appearance.ORIGINAL and not appearance.fits(library[m], r)]
+    unfit = [
+        f"{m}（{r}）" for r, m in picked if m and m != appearance.ORIGINAL and not appearance.fits(library[m], r, scene)
+    ]
     if unfit:
         return f"材质不适合这类表面：{'、'.join(unfit)}"
     span = pools.get("table_top_z") or []
@@ -452,7 +405,7 @@ def scan_benchmark_scenes(tasks):
     return found
 
 
-def config_objects(path, sections=("Rigid", "Fluid", "Garment", "Articulation")):
+def config_objects(path, sections=("Rigid", "Fluid", "Garment", "Articulation", "Dynamic")):
     """{asset id: labels} of a task yml's object groups, e.g. {"Rigid/plastic_cup/00000": ["source_cup"]}."""
     # ponytail: line reader for the flat task-config layout (PyYAML only exists in the sim env); yaml.safe_load if
     # configs ever use nested flow lists or anchors
@@ -516,8 +469,14 @@ def write_randomization(task, profile, assets, pools=None):
     pool = profile.get("pool", "train") if isinstance(profile, dict) else "train"
     if pool not in ("train", "exam"):
         return "pool 只能是 train（数据方）或 exam（评测方）"
-    if error := rsi_profile.check(profile, rsi_profile.options(assets, pool, pools)):
+    if error := rsi_profile.check(profile, rsi_profile.options(assets, pool, pools, shown(assets))):
         return error
+    library = {entry["id"]: entry for entry in material_library()}
+    for key, role in (("tables", "tabletop"), ("grounds", "floor"), ("walls", "wall")):
+        for mid in profile.get(key) or []:
+            entry = library.get(f"mdl/{mid}")
+            if not entry or not appearance.fits(entry, role):
+                return f"材质不适合这类表面：{mid}（{role}）"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return None
@@ -525,9 +484,9 @@ def write_randomization(task, profile, assets, pools=None):
 
 def scan_tasks(assets):
     layout_root = assets / "Eval_Layout" / "RoboDojo"
-    layouts = Counter()
+    layouts, keep = Counter(), shown(assets)
     for f in layout_root.glob("*/**/*.json"):
-        if m := re.fullmatch(r"(.+)_\d+", f.stem):
+        if (m := re.fullmatch(r"(.+)_\d+", f.stem)) and keep(f):
             layouts[m[1], f.relative_to(layout_root).parts[0]] += 1
     found = {}
     for t in task_inventory.build_inventory()["tasks"]:
@@ -547,16 +506,27 @@ def scan_tasks(assets):
             "objects": config_objects(ROOT / t["config"]) if t["config"] and t["dimension"] == "custom" else {},
             "layouts": {cfg: n for (task, cfg), n in sorted(layouts.items()) if task == t["name"]},
             "registered": (TASKS_DIR / t["name"] / "registration.json").is_file(),
-            "instructions": load_json(TASKS_DIR / t["name"] / "instructions.json"),  # written by the coding agent
+            **task_files(t["name"]),
         }
     for path in sorted(TASKS_DIR.glob("*/registration.json")):  # registered on the platform, not implemented yet
         found.setdefault(
             path.parent.name,
             {"dimension": "custom", "runnable": False, "module": None, "config": None, "step_lim": None}
             | {"objects": {}, "layouts": {}, "registered": True}
-            | {"instructions": load_json(path.parent / "instructions.json")},
+            | task_files(path.parent.name),
         )
     return found
+
+
+def task_files(task):
+    """What sits next to a task's registration: the instructions and the draft definition the coding agent wrote, and
+    the real-robot example videos uploaded with it."""
+    d = TASKS_DIR / task
+    return {
+        "instructions": load_json(d / "instructions.json"),
+        "definition_draft": load_json(d / "definition.json"),  # drafted from the videos, confirmed when locking
+        "videos": sorted(str(v) for v in (d / "videos").glob("*") if v.suffix.lower() in VIDEO_SUFFIXES),
+    }
 
 
 def scan_objects(assets, tasks, keep):
@@ -568,17 +538,28 @@ def scan_objects(assets, tasks, keep):
             entry["tasks"].append(name)
             entry["labels"] += [label for label in labels if label not in entry["labels"]]
     generators = {p: p.read_text(encoding="utf-8") for p in sorted((ROOT / "scripts" / "objects").glob("make_*.py"))}
-    found = {}
+    # an object not in the asset library yet (registered, failed validation) has no description.json to carry them
+    table = load_json(ROOT / "scripts" / "objects" / "object_names.json") or {}
+    found, ok = {}, shown(assets)
     for oid in sorted(set(used) | {k for k in keep if OBJECT_ID.fullmatch(k)}):
         kind, category, index = oid.split("/")
         d = Path(object_dir(oid, assets))
         meta = load_json(d / "metadata.json")
+        # on a mirror, only what the asset library published shows: a copy put or edited here is ignored
+        unpublished = meta is not None and not ok(d / "metadata.json")
+        if unpublished:
+            meta = None
         physics = (meta or {}).get("physics", {})
         registration = load_json(OBJECTS_DIR / oid / "spec.json") or {}
         # check_object.py --image-dir result, synced with the renders: a built asset, maybe not installed yet
         check = load_json(OBJECTS_DIR / oid / "preview" / "check.json") or {}
-        names = ((load_json(d / "description.json") or {}).get("caption") or {}).get("name") or [None]
-        library = d.parent.parent.parent.name if d.exists() else None  # Real2Sim, RoboDojo, or None: not built yet
+        flexible_check = load_json(OBJECTS_DIR / oid / "preview" / "deformable_check.json") or {}
+        object_spec = load_json(OBJECTS_DIR / oid / "spec.json") or {}
+        flexible_profile = object_spec.get("deformable")
+        description = (load_json(d / "description.json") if ok(d / "description.json") else None) or {}
+        names = (description.get("caption") or {}).get("name") or [None]
+        # Real2Sim, Blocks, RoboDojo, or None: not built yet, or not in the asset library yet
+        library = d.parent.parent.parent.name if d.exists() and not unpublished else None
         pattern = re.compile(rf"Rigid/{category}\b|\"{category}\"")
         # the benchmark's own objects have no generator here, however loosely a script names their category
         generator = next((p for p, text in generators.items() if pattern.search(text)), None)
@@ -595,9 +576,23 @@ def scan_objects(assets, tasks, keep):
             **used.get(oid, {"tasks": [], "labels": []}),
             "generator": generator.relative_to(ROOT).as_posix() if generator else None,
             "in_library": meta is not None,
+            "unpublished": unpublished,  # on disk here, but not (or not this version) in the asset library
             "name": names[0],
+            # instruction names: category + three brief to detailed per language (scripts/objects/object_names.py)
+            "names": description.get("names") or table.get(oid) or {},
             "built": meta is not None or bool(check),
             "check": check,
+            "deformable_check": flexible_check,
+            "deformable_acceptance": deformables.acceptance(
+                flexible_profile,
+                flexible_check,
+                ((meta or {}).get("deformable") or {}).get("mesh_sha256"),
+                object_spec.get("mass_g"),
+                object_spec.get("dimensions_mm"),
+            ),
+            "deformable_mesh_sha256": ((meta or {}).get("deformable") or {}).get("mesh_sha256"),
+            # set only by the flexible-item generators (FEM, particle cloth, D6 rod); rigid assets leave it out
+            "sim_backend": (meta or {}).get("backend") or physics.get("backend"),
             "mass": physics.get("mass", check.get("mass_kg")),
             "size": physics.get("size")
             or ((meta or {}).get("geometry", {}).get("aligned_bbox") or {}).get("extents")
@@ -609,14 +604,31 @@ def scan_objects(assets, tasks, keep):
             # a generalization variant of another object (metadata.json "variant_of"), shown on that object's card
             "variant_of": (meta or {}).get("variant_of") or check.get("variant_of"),
             "photos": images(OBJECTS_DIR / oid / "reference"),
-            "renders": images(OBJECTS_DIR / oid / "preview") + images(d),
+            "renders": images(OBJECTS_DIR / oid / "preview") + [p for p in images(d) if ok(p)],
         }
     return found
 
 
 def model_signature(auto):
-    """Which built model a review verdict is about: a rebuild (new check.json time) asks for a new review."""
+    """Which built model a review verdict is about: a rebuild asks for a new review. Scenes carry the scan's
+    model_version; objects the time of their check.json (or the shared library)."""
+    if auto.get("model_version"):
+        return auto["model_version"]
     return (auto.get("check") or {}).get("checked_at") or ("library" if auto.get("in_library") else "")
+
+
+def scene_model_version(usd):
+    """Content hash of a twin's scene.usda: a stash/pop on the deploy checkout rewrites mtimes, not content."""
+    return "sha1:" + hashlib.sha1(usd.read_bytes()).hexdigest()[:16] if usd.is_file() else None
+
+
+def file_version(path):
+    """Size and mtime of an imported scene's entry file (often a large .usdc kept outside the repo)."""
+    try:
+        st = Path(path).stat()
+    except (OSError, TypeError):
+        return None
+    return f"{st.st_size:x}-{st.st_mtime_ns:x}"
 
 
 def review_state(doc):
@@ -643,6 +655,17 @@ def variant_base(doc, find):
     return find(base_id) if base_id and base_id != doc.get("id") else None
 
 
+def scene_source(doc, find):
+    """The scene a variant (e.g. a benchmark tabletop setup) belongs to (`find(id)` looks it up), or None."""
+    source_id = (doc.get("auto") or {}).get("source_scene")
+    return find(source_id) if source_id and source_id != doc.get("id") else None
+
+
+def public_scene(doc, source=None):
+    """A scene variant is not reviewed on its own: it carries its source scene's review state."""
+    return {**doc, "review_state": review_state(source or doc)}
+
+
 def public_object(doc, base=None):
     """A variant is not reviewed on its own: it carries its base's review state."""
     public = object_registration.public_object(doc)
@@ -658,10 +681,18 @@ def delete_blocker(kind, doc, user):
         return 409, "已接入仿真的本体由代码管理（env/robot_manager、env_cfg/robot），请在仓库里改"
     if kind == "task" and auto.get("module"):
         return 409, "任务已在代码里实现，在仓库里删除；平台里只能撤销登记"
-    if kind == "evaluation" and not (user["admin"] or (doc or {}).get("submitter") == user["username"]):
-        return 403, "只有管理员或提交人可以删除评测"
-    if kind in ("episode", "prototype", "library") and not user["admin"]:
-        return 403, "只有管理员可以删除这类记录"
+    if kind == "evaluation" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
+        return 403, "只有仿真平台管理员或提交人可以删除评测"
+    if kind == "model" and not (user["sim_admin"] or (doc or {}).get("owner") == user["username"]):
+        return 403, "只有仿真平台管理员或登记人可以删除模型"
+    if kind == "collection" and auto.get("round"):
+        return 409, "这一轮是 coding agent 同步来的（round.json），在仓库里删"
+    if kind == "collection" and not (user["sim_admin"] or (doc or {}).get("submitter") == user["username"]):
+        return 403, "只有仿真平台管理员或提交人可以删除采集轮次"
+    if kind == "task" and (doc or {}).get("locked") and not user["sim_admin"]:
+        return 403, "任务定义已锁定，只有仿真平台管理员可以删除登记"
+    if kind in ("episode", "prototype", "library", "benchmark", "simdataset") and not user["sim_admin"]:
+        return 403, "只有仿真平台管理员可以删除这类记录"
     return None
 
 
@@ -682,8 +713,8 @@ def object_delete_blocker(oid, docs):
 def clutter_categories(assets):
     """{category: instances} of the Clutter library (Object/RoboDojo/Clutter/, indexed by its clutter.yml), the pool a
     task config's Clutter section draws distractors from."""
-    root = assets / "Object" / "RoboDojo" / "Clutter"
-    counts = Counter(p.parent.parent.name for p in root.glob("*/*/metadata.json"))
+    root, keep = assets / "Object" / "RoboDojo" / "Clutter", shown(assets)
+    counts = Counter(p.parent.parent.name for p in root.glob("*/*/metadata.json") if keep(p))
     return dict(sorted(counts.items()))
 
 
@@ -703,7 +734,10 @@ def write_spec(doc):
     """A twin's registration as real2sim/objects/<id>/spec.json, next to its photos: the input for modeling it."""
     path = OBJECTS_DIR / doc["id"] / "spec.json"
     if not object_registration.physical_origin(doc):
-        return path.unlink(missing_ok=True)
+        # a generator's hand-written spec.json (no "twin": true) is input the scan reads, not ours to remove
+        if (load_json(path) or {}).get("twin") is True:
+            path.unlink()
+        return None
     spec = {
         "id": doc["id"],
         "twin": True,
@@ -720,6 +754,7 @@ def write_spec(doc):
         "features": doc.get("features"),
         "requirements": doc.get("requirements"),
         "notes": doc.get("notes"),
+        "deformable": doc.get("deformable"),
         # randomized per layout, no new asset: "rt_color" (bool), "rt_scale" (+-percent); variant assets to build next
         # to the twin: {"count", "color"/"material"/"size"/"shape": may vary, "requirements"}
         "generalization": {k: v for k, v in (doc.get("gen") or {}).items() if v not in (None, "", False, 0)},
@@ -843,6 +878,7 @@ def write_task_registration(doc, names=None):
         "target_episodes": r.get("target"),
         "owner": doc.get("owner") and {"username": doc["owner"], "name": (names or {}).get(doc["owner"], doc["owner"])},
         "objects": r.get("roles"),  # [{label, candidates, holdout, count}]; holdout = only in object-axis L3 layouts
+        "object_hints": r.get("objects"),  # objects the user picked without roles; the coding agent assigns them
         # {count, candidates, holdout, clutter_library, clutter_categories: [] = the whole Clutter library}
         "distractors": r.get("distractors"),
         "scenes": scenes,
@@ -855,6 +891,8 @@ def write_task_registration(doc, names=None):
         "expert": r.get("expert"),
         "requirements": r.get("requirements"),
         "notes": r.get("notes"),
+        "locked": doc.get("locked"),  # a confirmed definition; changes only after an admin unlocks it (lock_history)
+        "lock_history": doc.get("lock_history"),
         "updated_by": doc.get("_by"),
         "updated_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(doc["_at"])),
     }
@@ -891,7 +929,11 @@ def scan_episodes(roots):
                     "config": config,
                     "seed": int(seed[1]) if seed else None,
                     "run_id": run_id,
+                    # an exported dataset's episodes (scripts/datagen/qc_publish.py): its name and collection round
+                    "dataset": result.get("dataset"),
+                    "round": result.get("round"),
                     "layout_id": detail.get("layout_id"),
+                    "instruction": detail.get("instruction"),  # what the policy was told; older results lack it
                     "success": bool(detail.get("success")),
                     "score": detail.get("score"),
                     "eval_time": result.get("eval_time"),
@@ -978,6 +1020,56 @@ def scan_evaluations():
     return found
 
 
+DRAFT_FIELDS = ("name_en", "definition", "success", "roles", "hand", "horizon_s")
+
+
+def definition_complete(reg):
+    return bool((reg or {}).get("definition") and (reg or {}).get("success"))
+
+
+def with_draft(reg, draft):
+    """The registration with the coding agent's draft definition (definition.json) filling what the user left empty."""
+    return {**reg, **{k: draft[k] for k in DRAFT_FIELDS if not reg.get(k) and (draft or {}).get(k)}}
+
+
+def scan_collections():
+    """Collection rounds: requested on the platform (request.json), or recorded by a coding agent that ran the round
+    itself, e.g. an RSI round (round.json, same fields); with the result the agent wrote (result.json)."""
+    found = {}
+    for d in sorted(p for p in COLLECTIONS_DIR.glob("*") if p.is_dir() and ROUND_ID.fullmatch(p.name)):
+        files = {name: d / f"{name}.json" for name in ("request", "round", "result")}
+        if not any(f.is_file() for f in files.values()):
+            continue
+        found[d.name] = {
+            "round": load_json(files["round"]),
+            "result": load_json(files["result"]),
+            "result_at": files["result"].stat().st_mtime if files["result"].is_file() else None,
+        }
+    return found
+
+
+def write_round_request(doc, names=None):
+    """A collection round asked for on the platform as real2sim/collections/<task>-r<n>/request.json."""
+    path = COLLECTIONS_DIR / doc["id"] / "request.json"
+    if not doc.get("registered"):
+        return path.unlink(missing_ok=True)
+
+    def account(username):
+        return username and {"username": username, "name": (names or {}).get(username, username)}
+
+    body = {
+        "round": doc["id"],
+        "status": doc.get("status"),
+        **(doc.get("reg") or {}),
+        "submitter": account(doc.get("submitter")),
+        "assignee": account(doc.get("assignee")),
+        "updated_by": doc.get("_by"),
+        "updated_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(doc["_at"])),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(compact(body), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def write_eval_request(doc, names=None):
     """An evaluation request as real2sim/evals/<id>/request.json: the input for deploying and evaluating the model."""
     path = EVALS_DIR / doc["id"] / "request.json"
@@ -1058,6 +1150,7 @@ def scan(store, assets, eval_roots):
         "episode": scan_episodes(eval_roots),
         "embodiment": scan_embodiments(),
         "evaluation": scan_evaluations(),
+        "collection": scan_collections(),
         "prototype": scan_prototypes(),
     }
     for kind, items in found.items():
@@ -1097,10 +1190,71 @@ def thumbnail(path, width):
     return out
 
 
-class Handler(BaseHTTPRequestHandler):
+def nvidia_smi(query, what):
+    cmd = ["nvidia-smi", f"--query-{query}={what}", "--format=csv,noheader,nounits"]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=True).stdout
+    return [[cell.strip() for cell in line.split(",")] for line in out.splitlines() if line.strip()]
+
+
+_gpus = [0.0, None]  # time read, answer
+_gpus_lock = threading.Lock()
+
+
+def gpu_status():
+    """Each GPU of this machine now: use, memory, and the processes on it with their working directory (the run)."""
+
+    def number(x):
+        try:
+            return float(x)
+        except ValueError:
+            return None
+
+    with _gpus_lock:
+        if time.time() - _gpus[0] < GPU_SECONDS:
+            return _gpus[1]
+        try:
+            gpus = nvidia_smi("gpu", "index,uuid,name,utilization.gpu,memory.used,memory.total,temperature.gpu")
+            apps = nvidia_smi("compute-apps", "gpu_uuid,pid,used_memory")
+        except FileNotFoundError:
+            status = {"gpus": [], "error": "这台服务器上没有 nvidia-smi", "at": time.time()}
+        except (OSError, subprocess.SubprocessError) as exc:
+            status = {"gpus": [], "error": f"nvidia-smi 失败：{exc}", "at": time.time()}
+        else:
+            procs = {}
+            for uuid, pid, mem in apps:
+                try:
+                    cwd = os.readlink(f"/proc/{pid}/cwd")
+                    name = Path(f"/proc/{pid}/comm").read_text().strip()
+                except OSError:
+                    cwd = name = None
+                procs.setdefault(uuid, []).append({"pid": int(pid), "name": name, "cwd": cwd, "mem": number(mem)})
+            rows = [
+                {
+                    "index": int(index),
+                    "name": name,
+                    "util": number(util),
+                    "mem": number(used),
+                    "mem_total": number(total),
+                    "temp": number(temp),
+                    "procs": procs.get(uuid, []),
+                }
+                for index, uuid, name, util, used, total, temp in gpus
+            ]
+            status = {"gpus": rows, "error": None, "at": time.time()}
+        _gpus[:] = [time.time(), status]
+        return status
+
+
+class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler):
     store, scan_args, roots, info = None, (), [], {}
     failures = {}  # username -> recent failed login times
+    gateway_secret = None  # bytes: behind gateway.py, which holds the accounts and signs who is asking
     PUBLIC = {"/", "/api/login"}  # the page itself carries no data; it shows the sign-in form until /api/me answers
+    GUEST_WRITES = {
+        "/api/logout",
+        "/api/password",
+        "/api/keys",
+    }  # all a guest may send besides reads: their own session, password and API keys (which act as a guest too)
     protocol_version = "HTTP/1.1"  # keep-alive: a page of images or a video reuses connections through the tunnel
     timeout = 60  # idle keep-alive connections end after a minute
 
@@ -1116,97 +1270,70 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             return False
-        self.user = self.store.session_user(self.cookie())
-        if self.user or urlparse(self.path).path in self.PUBLIC:
+        url = urlparse(self.path)
+        path = url.path
+        if self.gateway_secret:
+            self.user = core.verify_identity(self.gateway_secret, self.headers, self.command, self.path)
+            if not self.user:
+                self.send_json({"error": "只接受网关签名的请求"}, 401, close=True)
+                return False
+            if bool(self.user.get("system")) != (path == "/api/_members"):
+                self.send_json({"error": "网关自身只能推送成员名单"}, 403, close=True)
+                return False
+        else:
+            self.authenticate()
+        if refusal := self.key_refusal():
+            self.send_json({"error": refusal[1]}, refusal[0], close=True)
+            return False
+        # a simulation-platform guest may still be a dataset admin: the dataset handlers check that right themselves
+        dataset = path == "/api/items" and parse_qs(url.query).get("kind") == ["dataset"]
+        write = self.command not in ("GET", "HEAD") and path not in self.GUEST_WRITES
+        if self.user and self.user.get("guest") and write and not dataset:
+            self.send_json({"error": "访客账号只能查看，不能修改"}, 403, close=True)
+            return False
+        if self.user or path in self.PUBLIC:
             return True
         self.send_json({"error": "请先登录"}, 401, close=True)
         return False
 
-    def cookie(self):
-        try:
-            jar = SimpleCookie(self.headers.get("Cookie", ""))
-        except CookieError:
-            return None
-        return jar[COOKIE].value if COOKIE in jar else None
+    def routed(self):
+        """Answered by the account or dataset routes: here only when no gateway holds the accounts."""
+        return (not self.gateway_secret and self.account_route()) or self.dataset_route()
 
-    def body(self):
-        try:
-            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        except ValueError:
-            return None
-        return data if isinstance(data, dict) else None
+    def save(self, kind, id_, fields, replace=False):
+        return self.store.update(
+            kind, id_, fields, by=self.user["name"], replace=replace, creator=self.user["username"]
+        )
 
-    def login(self):
-        data, now = self.body() or {}, time.time()
-        username, password = str(data.get("username", "")).strip(), str(data.get("password", ""))
-        if len(self.failures) > 10_000:
-            self.failures.clear()  # ponytail: in-memory lockout, forgets on restart; enough for a team tool
-        recent = [t for t in self.failures.get(username, []) if now - t < LOCK_SECONDS]
-        if len(recent) >= LOCK_AFTER:
-            return self.send_json({"error": f"连续输错 {LOCK_AFTER} 次，请 {LOCK_SECONDS // 60} 分钟后再试"}, 429)
-        user = self.store.check(username, password) if USERNAME.fullmatch(username) else None
-        if not user:
-            self.failures[username] = [*recent, now]
-            time.sleep(FAIL_DELAY)
-            return self.send_json({"error": "用户名或密码错误"}, 401)
-        self.failures.pop(username, None)
-        token = self.store.open_session(username)
-        self.send_json(user, cookie=f"{COOKIE}={token}; Max-Age={SESSION_DAYS * 86400}")
-
-    def accounts(self, method):
-        """Admins only: GET lists, POST creates, PUT ?username= edits, DELETE ?username= removes; replies the list."""
-
-        def fail(message, status=400):
-            self.send_json({"error": message}, status)
-
-        if not self.user["admin"]:
-            return fail("需要管理员权限", 403)
-        if method == "GET":
-            return self.send_json(self.store.users())
-        data = self.body() if method != "DELETE" else {}
-        if data is None:
-            return fail("请求格式不对")
-        target = parse_qs(urlparse(self.path).query).get("username", [""])[0]
-        username = str(data.get("username", "")).strip() if method == "POST" else target
-        name = str(data.get("name") or "").strip()[:32] or None
-        password = str(data.get("password") or "") or None
-        admin = None if data.get("admin") is None else bool(data["admin"])
-        if (password and len(password) < 8) or (method == "POST" and not password):
-            return fail("密码至少 8 位")
-        if method == "POST":
-            if not USERNAME.fullmatch(username):
-                return fail("用户名为 1–32 位字母、数字或 _ . -")
-            if not self.store.add_user(username, password, name, bool(admin)):
-                return fail(f"用户名 {username} 已存在", 409)
-        elif username == self.user["username"] and (method == "DELETE" or admin is False):
-            return fail("不能删除自己，也不能取消自己的管理员权限")
-        elif method == "PUT":
-            if not self.store.edit_user(username, name, password, admin):
-                return fail(f"没有账号 {username}", 404)
-        elif not self.store.remove_user(username):
-            return fail(f"没有账号 {username}", 404)
-        self.send_json(self.store.users())
+    def key_refuses(self, kind, id_):
+        """Reply and return True when an API key may not change this existing record (core.may_change)."""
+        if core.may_change(self.user, kind, self.store.get(kind, id_)):
+            return False
+        self.send_json({"error": "API key 只能修改本账号登记、负责或提交的记录；其他记录要该板块管理员的 key"}, 403)
+        return True
 
     def do_GET(self):
         url = urlparse(self.path)
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if self.routed():
+            return
         if url.path == "/":
-            self.send_file(HERE / "index.html", cache="no-cache")  # revalidated every load, so a deploy shows at once
-        elif url.path == "/api/me":
-            self.send_json(self.user)
-        elif url.path == "/api/users":
-            self.accounts("GET")
-        elif url.path == "/api/members":  # everyone signed in: who can be picked as an owner
-            self.send_json([{"username": u["username"], "name": u["name"]} for u in self.store.users()])
+            self.send_file(WEB / "index.html", cache="no-cache")  # revalidated every load, so a deploy shows at once
+        elif url.path == "/api/_health":
+            self.send_json({"ok": True, "service": "sim"})
+        elif url.path == "/api/sim/status":
+            self.send_json(gpu_status())
         elif url.path == "/api/info":
-            self.send_json(self.info)
+            release = library_release(self.scan_args[0])
+            mirror = {k: release.get(k) for k in ("release", "at", "synced_at")} if release else None
+            self.send_json({**self.info, "asset_release": mirror})
         elif url.path == "/api/materials":
             self.send_json(material_library())
         elif url.path == "/api/clutter":
             self.send_json(clutter_categories(self.scan_args[0]))
         elif url.path == "/api/rsi-options":  # what an upstream task's randomization profile may pick from
             pool = "exam" if query.get("pool") == "exam" else "train"
-            self.send_json(rsi_profile.options(self.scan_args[0], pool))
+            self.send_json(rsi_profile.options(self.scan_args[0], pool, keep=shown(self.scan_args[0])))
         elif url.path == "/api/object-indices":
             self.send_json(object_indices(self.scan_args[0], self.store))
         elif url.path == "/api/items" and query.get("kind") in KINDS:
@@ -1215,9 +1342,14 @@ class Handler(BaseHTTPRequestHandler):
             if kind == "object":
                 by_id = {d["id"]: d for d in self.store.list(kind)}
                 docs = [public_object(d, variant_base(d, by_id.get)) for d in docs]
+            if kind == "scene":
+                by_id = {d["id"]: d for d in self.store.list(kind)}
+                docs = [public_scene(d, scene_source(d, by_id.get)) for d in docs]
             self.send_json(docs)
         elif url.path == "/file" and servable(query.get("path", ""), self.roots):
-            path = Path(query["path"]).resolve()
+            path, assets = Path(query["path"]).resolve(), self.scan_args[0]
+            if path.is_relative_to(assets.resolve()) and not shown(assets)(path):
+                return self.send_error(404)
             width = int(query["w"]) if query.get("w", "").isdigit() else 0
             if width in THUMB_WIDTHS and path.suffix.lower() in IMAGE_SUFFIXES:
                 cache = PREVIEW_CACHE if path.suffix == ".glb" or "preview" in path.parts else FILE_CACHE
@@ -1229,27 +1361,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlparse(self.path)
-        if url.path == "/api/login":
-            return self.login()
-        if url.path == "/api/users":
-            return self.accounts("POST")
-        if url.path == "/api/logout":
-            self.store.end_session(self.cookie())
-            return self.send_json({"ok": True}, cookie=f"{COOKIE}=; Max-Age=0")
-        if url.path == "/api/password":
-            data = self.body() or {}
-            old, new = str(data.get("old", "")), str(data.get("new", ""))
-            if not self.store.check(self.user["username"], old):
-                return self.send_json({"error": "当前密码不对"}, 400)
-            if len(new) < 8:
-                return self.send_json({"error": "新密码至少 8 位"}, 400)
-            self.store.change_password(self.user["username"], new, keep=self.cookie())
-            return self.send_json({"ok": True})
+        if self.routed():
+            return
         if url.path == "/api/scan":
             return self.send_json(scan(self.store, *self.scan_args))
+        if url.path in ("/api/benchmark-fork", "/api/simdataset-fork"):
+            kind, what = ("benchmark", "基准") if url.path == "/api/benchmark-fork" else ("simdataset", "数据集")
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": f"只有仿真平台管理员可以新建{what}版本"}, 403)
+            doc = benchmarks.fork(self.store, (self.body() or {}).get("id", ""), self.user["name"], kind)
+            return self.send_json(doc) if doc else self.send_json({"error": f"没有这个{what}版本"}, 404)
+        if url.path == "/api/model-version":
+            body = self.body()
+            return self.add_model_version(body) if isinstance(body, dict) else self.send_error(400)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        owner_kind = {"/api/mesh": "scene", "/api/task-video": "task"}.get(url.path) or query.get("kind", "object")
+        if self.key_refuses(owner_kind, query.get("id", "")):
+            return
+        if url.path == "/api/mesh":
+            return self.upload_mesh(query.get("id", ""), Path(query.get("name", "")).name)
+        if url.path == "/api/task-video":
+            return self.upload_task_video(query.get("id", ""), Path(query.get("name", "")).name)
         if url.path != "/api/photo":
             return self.send_error(404)
-        query = {k: v[0] for k, v in parse_qs(url.query).items()}
         oid, name = query.get("id", ""), Path(query.get("name", "")).name
         size, suffix = int(self.headers.get("Content-Length", 0)), Path(name).suffix.lower()
         owner = {"scene": (SCENE_ID, build_asset.SCENES_DIR), "embodiment": (EMBODIMENT_ID, EMBODIMENTS_DIR)}
@@ -1274,27 +1408,329 @@ class Handler(BaseHTTPRequestHandler):
                     write_spec(doc)
         self.send_json({"path": str(path)})
 
+    def add_model_version(self, body):
+        """Append a version to a model (models.py): its admins or whoever registered it. With `imported_from`, the
+        version of an evaluation from before model registration (admins only)."""
+        id_, source, fields = body.pop("id", ""), body.pop("imported_from", None), body
+        current = self.store.get("model", id_) if isinstance(id_, str) else None
+        if not current:
+            return self.send_json({"error": f"没有模型 {id_}"}, 404)
+        if self.key_refuses("model", id_):
+            return
+        if not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+            return self.send_json({"error": "只有仿真平台管理员或模型登记人可以发新版本"}, 403)
+        evaluation = None
+        if source is not None:
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以从已有评测导入版本"}, 403)
+            evaluation = self.store.get("evaluation", source) if isinstance(source, str) else None
+            if not evaluation:
+                return self.send_json({"error": f"没有评测 {source}"}, 404)
+            if done := models.imported(self.store, source):
+                return self.send_json({"error": f"评测 {source} 已导入为 {done[0]} 的 v{done[1]}"}, 409)
+        datasets = {d["id"] for d in self.store.list("simdataset") if d.get("status") != "deprecated"}
+        if error := models.version_error(fields, current.get("versions") or [], evaluation, datasets):
+            return self.send_json({"error": error}, 400)
+        return self.send_json(models.add_version(self.store, id_, fields, self.user["name"], source))
+
+    def patch_model_version(self, body):
+        """Change one model version's metadata (models.py); admins or whoever registered the model."""
+        if not isinstance(body, dict):
+            return self.send_error(400)
+        id_, seq, fields = body.get("id"), body.get("version"), {k: body[k] for k in body if k not in ("id", "version")}
+        if not isinstance(id_, str) or not isinstance(seq, int):
+            return self.send_error(400)
+        current = self.store.get("model", id_)
+        if not current:
+            return self.send_json({"error": f"没有模型 {id_}"}, 404)
+        if self.key_refuses("model", id_):
+            return
+        if not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+            return self.send_json({"error": "只有仿真平台管理员或模型登记人可以改版本"}, 403)
+        prior = models.version(current, seq)
+        if not prior:
+            return self.send_json({"error": f"没有版本 {seq}"}, 404)
+        if set(fields) - models.VERSION_FIELDS:
+            return self.send_json({"error": f"版本只能改 {'、'.join(sorted(models.VERSION_FIELDS))}"}, 400)
+        merged = {k: (prior.get(k) or "") if isinstance(prior.get(k), str) else "" for k in models.VERSION_FIELDS}
+        for k, v in fields.items():
+            if isinstance(v, str):
+                merged[k] = v.strip()
+        if "train_dataset" in fields and merged.get("train_dataset"):
+            merged["train_external"] = ""
+        elif "train_external" in fields and merged.get("train_external"):
+            merged["train_dataset"] = ""
+        datasets = {d["id"] for d in self.store.list("simdataset") if d.get("status") != "deprecated"}
+        if error := models.version_error(
+            merged, current.get("versions") or [], seq=seq, prior=prior, datasets=datasets
+        ):
+            return self.send_json({"error": error}, 400)
+        doc = models.update_version(self.store, id_, seq, fields, self.user["name"])
+        return self.send_json(doc) if doc else self.send_json({"error": f"没有版本 {seq}"}, 404)
+
+    def upload_mesh(self, sid, name):
+        """A scene's scan or CAD into real2sim/scenes/<id>/mesh/, streamed: these run to gigabytes."""
+        size, suffix = int(self.headers.get("Content-Length", 0)), Path(name).suffix.lower()
+        if not SCENE_ID.fullmatch(sid) or not (build_asset.SCENES_DIR / sid).is_dir():
+            return self.send_json({"error": f"没有场景 {sid}"}, 400)
+        if suffix not in MESH_SUFFIXES:
+            allowed = "、".join(sorted(MESH_SUFFIXES))
+            return self.send_json({"error": f"不支持 {suffix or '无扩展名'}，可用 {allowed}"}, 400)
+        if not 0 < size <= MAX_MESH:
+            return self.send_json({"error": f"网格文件要在 {MAX_MESH >> 30} GB 以内"}, 400)
+        self.stream_upload(build_asset.SCENES_DIR / sid / "mesh", name, size, "mesh")
+
+    def upload_task_video(self, task, name):
+        """A real-robot example video of a registered task into real2sim/tasks/<task>/videos/, streamed."""
+        size, suffix = int(self.headers.get("Content-Length", 0)), Path(name).suffix.lower()
+        if not TASK_ID.fullmatch(task) or not (self.store.get("task", task) or {}).get("registered"):
+            return self.send_json({"error": f"没有登记的任务 {task}"}, 400)
+        if suffix not in VIDEO_SUFFIXES:
+            return self.send_json(
+                {"error": f"不支持 {suffix or '无扩展名'}，可用 {'、'.join(sorted(VIDEO_SUFFIXES))}"}, 400
+            )
+        if not 0 < size <= MAX_VIDEO:
+            return self.send_json({"error": f"视频要在 {MAX_VIDEO >> 30} GB 以内"}, 400)
+        self.stream_upload(TASKS_DIR / task / "videos", name, size, "video")
+
+    def stream_upload(self, folder, name, size, default):
+        """Write the request body to `folder`/<name> in chunks, renaming on a clash; replies with the path."""
+        suffix = Path(name).suffix.lower()
+        folder.mkdir(parents=True, exist_ok=True)
+        stem = re.sub(r"[^\w.-]", "_", Path(name).stem)[:80] or default
+        path, n = folder / f"{stem}{suffix}", 1
+        while path.exists():
+            path, n = folder / f"{stem}-{n}{suffix}", n + 1
+        tmp = path.with_name(f".{path.name}.part")
+        try:
+            with tmp.open("wb") as out:
+                left = size
+                while left:
+                    chunk = self.rfile.read(min(left, 1 << 20))
+                    if not chunk:
+                        raise ConnectionError("upload ended early")
+                    out.write(chunk)
+                    left -= len(chunk)
+            tmp.rename(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+        self.send_json({"path": str(path), "size": size})
+
+    def verdict(self, current, fields, follows=None):
+        """Turn review_action/review_note in `fields` into a stored review entry (admins only). Replies and returns
+        True on a refusal; `follows` is the refusal text when the record follows another one's review."""
+        action, note = fields.pop("review_action", None), str(fields.pop("review_note", "") or "").strip()
+        if not action:
+            return False
+        refusal = None
+        if not self.user["sim_admin"]:
+            refusal = ("只有仿真平台管理员可以审核", 403)
+        elif action not in ("approve", "reject", "reopen"):
+            refusal = ("审核结论只能是通过、退回或撤回", 400)
+        elif follows:
+            refusal = (follows, 409)
+        elif action == "reopen" and review_state(current) == "review":
+            refusal = ("已经是待审核", 409)
+        elif action == "reject" and not note:
+            refusal = ("退回重建要写明原因", 400)
+        elif action != "reject" and not current["auto"].get("built"):
+            refusal = ("还没有建好的模型，不能审核", 409)
+        if refusal:
+            self.send_json({"error": refusal[0]}, refusal[1])
+            return True
+        entry = {
+            "state": {"approve": "approved", "reject": "rejected", "reopen": "reopened"}[action],
+            "by": self.user["name"],
+            "at": time.time(),
+            "note": note,
+            "model": model_signature(current["auto"]),
+        }
+        history = (current.get("review") or {}).get("history", []) + [entry]
+        fields["review"] = {**entry, "history": history[-20:]}
+        return False
+
+    def task_lock(self, id_, current, fields):
+        """Confirm (lock) or reopen (unlock) a registered task definition; every action goes to lock_history."""
+        action, note = fields.get("lock_action"), str(fields.get("lock_note") or "").strip()[:500]
+        if set(fields) - {"lock_action", "lock_note"} or action not in ("lock", "unlock"):
+            return self.send_json({"error": "锁定请求只能带 lock_action（lock / unlock）和 lock_note"}, 400)
+        if not current.get("registered"):
+            return self.send_json({"error": "只有平台登记的任务定义可以锁定；代码里的任务改代码"}, 409)
+        if action == "unlock" and not self.user["sim_admin"]:
+            return self.send_json({"error": "只有仿真平台管理员可以解锁任务定义"}, 403)
+        if action == "unlock" and not note:
+            return self.send_json({"error": "解锁要写明为什么改定义"}, 400)
+        if action == "lock" and not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+            return self.send_json({"error": "只有仿真平台管理员或任务负责人可以确认定义"}, 403)
+        update = {"locked": action == "lock"}
+        if action == "lock":
+            reg = with_draft(current.get("reg") or {}, (current.get("auto") or {}).get("definition_draft"))
+            if not definition_complete(reg):
+                return self.send_json(
+                    {"error": "还没有任务定义和成功判据：等 coding agent 看视频写出 definition.json"}, 409
+                )
+            update["reg"] = reg
+        entry = {"action": action, "by": self.user["name"], "at": time.time(), "note": note}
+        update["lock_history"] = [*(current.get("lock_history") or []), entry][-50:]
+        doc = self.save("task", id_, update)
+        write_task_registration(doc, self.store.names())
+        return self.send_json(doc)
+
+    def do_PATCH(self):
+        if self.routed():
+            return
+        url = urlparse(self.path)
+        if url.path == "/api/model-version":
+            body = self.body()
+            return self.patch_model_version(body) if isinstance(body, dict) else self.send_error(400)
+        return self.send_error(404)
+
     def do_PUT(self):
-        if urlparse(self.path).path == "/api/users":
-            return self.accounts("PUT")
+        if self.gateway_secret and urlparse(self.path).path == "/api/_members":  # verified in parse_request
+            members = self.body()
+            if members is None or not isinstance(members.get("members"), list):
+                return self.send_error(400)
+            self.store.set_members(members["members"])
+            return self.send_json({"ok": True})
+        if self.routed():
+            return
         kind, id_ = self.target()
         fields = self.body()
         if not kind or fields is None or (kind == "object" and not OBJECT_ID.fullmatch(id_)):
             return self.send_error(400)
+        if self.key_refuses(kind, id_):
+            return
+        if kind == "benchmark":
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以修改测试基准"}, 403)
+            current = self.store.get(kind, id_)
+            if not current:  # a new benchmark: its first version, as a draft
+                m = benchmarks.BENCH_ID.fullmatch(id_)
+                if not m or m[2] != "1":
+                    return self.send_json({"error": "新基准的编号是 <标识>@v1：小写字母开头，字母、数字、下划线"}, 400)
+                if any(benchmarks.BENCH_ID.fullmatch(d["id"])[1] == m[1] for d in self.store.list(kind)):
+                    return self.send_json({"error": f"已有基准 {m[1]}，要改就新建版本"}, 409)
+                if "generalization" not in fields:
+                    return self.send_json({"error": "新基准要写泛化：五个维度的档位和泛化说明"}, 400)
+                current = {"id": id_, "version": 1, "status": "draft", "twin": {}}
+            if "jobs" in fields and fields["jobs"] != current.get("jobs") and current.get("status") != "draft":
+                return self.send_json({"error": "已启用或弃用的版本不能改任务条目（保证成绩可比），请新建版本"}, 409)
+            gen = current.get("generalization")
+            if "generalization" in fields and gen and fields["generalization"] != gen and current["status"] != "draft":
+                # a version from before benchmarks carried one may get it once
+                return self.send_json({"error": "已启用或弃用的版本不能改泛化，请新建版本"}, 409)
+            fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
+            if error := benchmarks.error({**current, **fields}, {d["id"] for d in self.store.list("task")}):
+                return self.send_json({"error": error}, 400)
+            fields = {
+                **{k: v for k, v in current.items() if k not in ("id", "auto", "_by", "_at", "_creator")},
+                **fields,
+            }
+            return self.send_json(self.save(kind, id_, fields))
+        if kind == "simdataset":
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以修改数据集"}, 403)
+            current = self.store.get(kind, id_)
+            if not current:  # a new dataset: its first version, as a draft
+                m = sim_datasets.DATASET_ID.fullmatch(id_)
+                if not m or m[2] != "1":
+                    return self.send_json(
+                        {"error": "新数据集的编号是 <标识>@v1：小写字母开头，字母、数字、下划线"}, 400
+                    )
+                if any(
+                    (x := sim_datasets.DATASET_ID.fullmatch(d["id"])) and x[1] == m[1] for d in self.store.list(kind)
+                ):
+                    return self.send_json({"error": f"已有数据集 {m[1]}，要改就新建版本"}, 409)
+                current = {"id": id_, "version": 1, "status": "draft"}
+            if "parts" in fields and fields["parts"] != current.get("parts") and current.get("status") != "draft":
+                return self.send_json({"error": "已发布或弃用的版本不能改组成，请新建版本"}, 409)
+            fields = {k: v for k, v in fields.items() if k not in ("version", "forked_from")}
+            names = {p["name"] for p in self.info.get("datagen_parts", [])}
+            if error := sim_datasets.error({**current, **fields}, names):
+                return self.send_json({"error": error}, 400)
+            fields = {
+                **{k: v for k, v in current.items() if k not in ("id", "auto", "_by", "_at", "_creator")},
+                **fields,
+            }
+            return self.send_json(self.save(kind, id_, fields))
+        if kind == "model":
+            if not models.MODEL_ID.fullmatch(id_):
+                return self.send_json({"error": "模型 ID：小写字母开头，字母、数字、- 或 _，最多 48 个字符"}, 400)
+            if set(fields) - models.MODEL_FIELDS - {"owner"}:
+                return self.send_json(
+                    {"error": "这里只改显示名称和模型介绍；版本在详情里点「编辑」改，或用「发新版本」追加"},
+                    400,
+                )
+            if "owner" in fields and not (self.user["sim_admin"] and fields["owner"] in self.store.names()):
+                return self.send_json({"error": "登记人只能由仿真平台管理员改成已有账号"}, 403)
+            current = self.store.get(kind, id_)
+            if current and not (self.user["sim_admin"] or current.get("owner") == self.user["username"]):
+                return self.send_json({"error": "只有仿真平台管理员或模型登记人可以修改"}, 403)
+            if error := models.model_error({**(current or {}), **fields}):
+                return self.send_json({"error": error}, 400)
+            if not current:
+                fields = {"owner": self.user["username"], **fields, "versions": []}
+            return self.send_json(self.save(kind, id_, fields))
         if kind == "scene" and fields.get("registered") and not SCENE_ID.fullmatch(id_):
             return self.send_error(400)
         if kind == "scene" and set(fields) == {"name"}:  # display name only: stored here, no repo files rewritten
             if not isinstance(fields["name"], str) or len(fields["name"].strip()) > 60:
                 return self.send_json({"error": "名称最多 60 个字"}, 400)
-            return self.send_json(self.store.update(kind, id_, {"name": fields["name"].strip()}, by=self.user["name"]))
+            return self.send_json(self.save(kind, id_, {"name": fields["name"].strip()}))
+        if kind == "object" and "hidden" in fields:  # off the platform's lists only: assets and repo files untouched
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以隐藏物体"}, 403)
+            if set(fields) != {"hidden"} or not isinstance(fields["hidden"], bool):
+                return self.send_json({"error": "隐藏请求只能带 hidden（true 或 false）"}, 400)
+            if not self.store.get(kind, id_):
+                return self.send_json({"error": f"没有物体 {id_}"}, 404)
+            doc = self.save(kind, id_, fields)
+            return self.send_json(public_object(doc, variant_base(doc, lambda i: self.store.get("object", i))))
+        if kind == "object" and "deformable" in fields:
+            if error := deformables.validate(fields["deformable"]):
+                return self.send_json({"error": error}, 400)
         if kind == "scene" and "appearance" in fields:
             if not SCENE_ID.fullmatch(id_) or not isinstance(fields["appearance"], dict):
                 return self.send_error(400)
             if error := write_appearance(id_, fields.pop("appearance")):
                 return self.send_json({"error": error}, 400)
-            self.store.update(kind, id_, fields, by=self.user["name"])  # stamps who changed it
+            self.save(kind, id_, fields)  # stamps who changed it
             looks = load_json(build_asset.SCENES_DIR / id_ / "appearance.json")
             return self.send_json(self.store.set_auto(kind, id_, "appearance", looks))
+        if kind == "task":
+            current = self.store.get(kind, id_) or {}
+            if "lock_action" in fields:
+                return self.task_lock(id_, current, fields)
+            fields = {k: v for k, v in fields.items() if k not in ("locked", "lock_history")}  # task_lock() only
+            changed = "reg" in fields and fields["reg"] != current.get("reg")
+            unregister = fields.get("registered") is False and self.user["sim_admin"]
+            if current.get("locked") and changed and not unregister:
+                return self.send_json({"error": "任务定义已锁定；要改先由仿真平台管理员解锁并写明原因"}, 409)
+            if fields.get("registered") and not current.get("registered") and definition_complete(fields.get("reg")):
+                fields["locked"] = (
+                    True  # entered in full: confirmed as entered; else locked once the draft is confirmed
+                )
+                fields["lock_history"] = [
+                    {"action": "lock", "by": self.user["name"], "at": time.time(), "note": "登记"}
+                ]
+            elif changed and current.get("registered") and not unregister:
+                edit = {"action": "edit", "by": self.user["name"], "at": time.time(), "note": ""}
+                fields["lock_history"] = [*(current.get("lock_history") or []), edit][-50:]
+        if kind == "collection":
+            m = ROUND_ID.fullmatch(id_)
+            if not m:
+                return self.send_error(400)
+            fields = {k: v for k, v in fields.items() if k != "submitter"}  # set by the server only
+            if fields.get("registered") and not self.store.get(kind, id_):
+                task = self.store.get("task", m[1])
+                if not task or not (task.get("locked") or task.get("auto", {}).get("module")):
+                    return self.send_json({"error": f"任务 {m[1]} 还没有确认锁定的定义；先登记并确认"}, 400)
+                fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
+            if version := (fields.get("reg") or {}).get("expert"):
+                known = [e["version"] for e in self.info.get("experts", {}).get(m[1], [])]
+                if version not in known:
+                    error = f"任务 {m[1]} 没有专家版本 {version}（已登记：{'、'.join(known) or '无'}）"
+                    return self.send_json({"error": error}, 400)
         if (kind == "task" and not TASK_ID.fullmatch(id_)) or (
             kind == "embodiment" and not EMBODIMENT_ID.fullmatch(id_)
         ):
@@ -1305,18 +1741,75 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json({"error": "随机方案只给 RoboDojo 上游任务用"}, 400)
             if error := write_randomization(id_, fields.pop("randomization"), self.scan_args[0]):
                 return self.send_json({"error": error}, 400)
-            self.store.update(kind, id_, fields, by=self.user["name"])
+            self.save(kind, id_, fields)
             profile = load_json(rsi_profile.PROFILES_DIR / id_ / "randomization.json")
             return self.send_json(self.store.set_auto(kind, id_, "randomization", profile))
         if kind == "library":
-            if not self.user["admin"]:
-                return self.send_json({"error": "只有管理员可以管理资产库"}, 403)
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以管理资产库"}, 403)
             if not LIBRARY_ID.fullmatch(id_) or id_ in BUILTIN_LIBRARIES or not str(fields.get("name", "")).strip():
                 return self.send_json({"error": "编号用小写字母、数字、- 或 _，不能和内置库重名；名称必填"}, 400)
         if kind == "evaluation":
             if not EVAL_ID.fullmatch(id_):
                 return self.send_error(400)
             fields = {k: v for k, v in fields.items() if k != "submitter"}  # set by the server only
+            reg, new = fields.get("reg") or {}, fields.get("registered") and not self.store.get(kind, id_)
+            if new and not reg.get("benchmark"):
+                return self.send_json({"error": "评测只能选一个测试基准，不能单独选任务"}, 400)
+            if bench_id := reg.get("benchmark"):  # the request carries that version's jobs and generalization
+                bench = self.store.get("benchmark", bench_id)
+                if not bench or bench.get("status") != "active":
+                    return self.send_json({"error": f"测试基准 {bench_id} 不存在或未启用"}, 400)
+                reg = {**reg, "benchmark_jobs": bench["jobs"]}
+                if bench.get("generalization"):
+                    reg["benchmark_generalization"] = bench["generalization"]
+                reg["repeats"] = bench["repeats"] if isinstance(bench.get("repeats"), int) else 3
+                reg["expert"] = bench["expert"] if isinstance(bench.get("expert"), bool) else True
+            external = reg.get("train_external")  # data the platform has no dataset of: where it is, what format
+            if external is not None and (not isinstance(external, str) or not external.strip()):
+                return self.send_json({"error": "平台外的数据要写明在哪、什么格式"}, 400)
+            if external and reg.get("train_dataset"):
+                return self.send_json({"error": "训练数据选数据集或写平台外的数据，二选一"}, 400)
+            if new and reg.get("framework") != "scripted_demo" and not (reg.get("train_dataset") or external):
+                return self.send_json({"error": "训练数据从「数据集」里选一个，或写明平台外的数据"}, 400)
+            before = (self.store.get(kind, id_) or {}).get("reg") or {}
+            if (ds_id := reg.get("train_dataset")) and ds_id == before.get("train_dataset"):
+                reg = {**reg, **{k: before[k] for k in ("train_dataset_parts", "train_data") if k in before}}
+            elif ds_id:  # and the parts of that dataset as they are now, so the request stays what was trained on
+                ds = self.store.get("simdataset", ds_id)
+                if not ds:
+                    return self.send_json({"error": f"没有数据集 {ds_id}"}, 400)
+                known = {p["name"]: p for p in self.info.get("datagen_parts", [])}
+                keep = ("name", "task", "env_cfg", "episodes", "location")
+                reg["train_dataset_parts"] = [
+                    {k: v for k, v in known.get(n, {"name": n}).items() if k in keep and v is not None}
+                    for n in ds.get("parts") or []
+                ]
+                reg["train_data"] = f"{ds.get('name') or ds_id}（{ds_id}）"
+            if reg:
+                fields["reg"] = reg
+            if reg.get("model") or (new and reg.get("framework") != "scripted_demo"):
+                # the request carries a copy of that model version, so it stays what was evaluated
+                model = self.store.get("model", reg.get("model") or "")
+                ver = models.version(model, reg.get("model_version"))
+                if not ver:
+                    return self.send_json({"error": "先在「模型管理」登记模型，再选它的一个版本提交评测"}, 400)
+                if ver.get("imported_from") not in (None, id_):
+                    return self.send_json({"error": f"这个版本从评测 {ver['imported_from']} 导入，只对应那一条"}, 409)
+                if ver.get("imported_from") == id_:  # filed under the version imported from it: request unchanged
+                    old = (self.store.get(kind, id_) or {}).get("reg") or {}
+                    fields["reg"] = {**old, "model": model["id"], "model_version": ver["version"]}
+                else:
+                    fields["reg"] = {
+                        **reg,
+                        "model_name": model["name"],
+                        "framework": model.get("framework", ""),
+                        "version": ver.get("name") or f"v{ver['version']}",
+                        "changes": ver.get("changes", ""),
+                        "code": ver["code"],
+                        "checkpoint": ver["weights"],
+                        "train_data": reg.get("train_data") or ver.get("train_data", ""),
+                    }
             if fields.get("registered") and not any(d["id"] == id_ for d in self.store.list(kind)):
                 # a new request: stamped with who submitted it, starting as submitted
                 fields = {**fields, "submitter": self.user["username"], "status": fields.get("status") or "submitted"}
@@ -1333,31 +1826,9 @@ class Handler(BaseHTTPRequestHandler):
             library = fields.get("library")
             if library and library not in BUILTIN_LIBRARIES and not self.store.get("library", library):
                 return self.send_json({"error": f"没有资产库 {library}"}, 400)
-            action, note = fields.pop("review_action", None), str(fields.pop("review_note", "") or "").strip()
-            if action:
-                if not self.user["admin"]:
-                    return self.send_json({"error": "只有管理员可以审核物体"}, 403)
-                if action not in ("approve", "reject", "reopen"):
-                    return self.send_json({"error": "审核结论只能是通过、退回或撤回"}, 400)
-                base = variant_base(current, lambda i: self.store.get("object", i))
-                if base:
-                    return self.send_json({"error": f"变体跟随本体 {base['id']} 审核，请审核本体"}, 409)
-                if action == "reopen" and review_state(current) == "review":
-                    return self.send_json({"error": "已经是待审核"}, 409)
-                if action == "reject" and not note:
-                    return self.send_json({"error": "退回重建要写明原因"}, 400)
-                if action != "reject" and not current["auto"].get("built"):
-                    return self.send_json({"error": "还没有建好的模型，不能审核"}, 409)
-
-                entry = {
-                    "state": {"approve": "approved", "reject": "rejected", "reopen": "reopened"}[action],
-                    "by": self.user["name"],
-                    "at": time.time(),
-                    "note": note,
-                    "model": model_signature(current["auto"]),
-                }
-                history = (current.get("review") or {}).get("history", []) + [entry]
-                fields["review"] = {**entry, "history": history[-20:]}
+            base = variant_base(current, lambda i: self.store.get("object", i))
+            if self.verdict(current, fields, base and f"变体跟随本体 {base['id']} 审核，请审核本体"):
+                return
             if confirming:
                 try:
                     fields["modeling_confirmation"] = object_registration.confirm(
@@ -1365,29 +1836,63 @@ class Handler(BaseHTTPRequestHandler):
                     )
                 except ValueError as exc:
                     return self.send_json({"error": str(exc)}, 400)
-        doc = self.store.update(kind, id_, fields, by=self.user["name"])
+        if kind == "scene":
+            fields.pop("review", None)  # written by verdict(), by admins only
+        if kind == "scene" and "review_action" in fields:  # a verdict lives in the store only: no repo file rewritten
+            if set(fields) - {"review_action", "review_note"}:
+                return self.send_json({"error": "审核请求只能带审核结论和意见"}, 400)
+            current = self.store.get(kind, id_) or {"id": id_, "auto": {}}
+            source = scene_source(current, lambda i: self.store.get("scene", i))
+            if self.verdict(current, fields, source and f"工况变体跟随场景 {source['id']} 审核，请审核源场景"):
+                return
+            doc = self.save(kind, id_, fields)
+            return self.send_json(public_scene(doc, scene_source(doc, lambda i: self.store.get("scene", i))))
+        doc = self.save(kind, id_, fields)
         if kind == "object":
             write_spec(doc)
+            if {"deformable", "real_mass", "dimensions"} & fields.keys():
+                doc = self.store.set_auto(kind, id_, "deformable_acceptance", None)
         elif kind == "scene" and SCENE_ID.fullmatch(id_):
             write_registration(doc)
         elif kind == "task":
-            write_task_registration(doc, {u["username"]: u["name"] for u in self.store.users()})
+            write_task_registration(doc, self.store.names())
         elif kind == "embodiment":
-            write_embodiment_registration(doc, {u["username"]: u["name"] for u in self.store.users()})
+            write_embodiment_registration(doc, self.store.names())
         elif kind == "evaluation":
-            write_eval_request(doc, {u["username"]: u["name"] for u in self.store.users()})
+            write_eval_request(doc, self.store.names())
+        elif kind == "collection":
+            write_round_request(doc, self.store.names())
         if kind == "object":
             doc = public_object(doc, variant_base(doc, lambda i: self.store.get("object", i)))
+        if kind == "scene":
+            doc = public_scene(doc, scene_source(doc, lambda i: self.store.get("scene", i)))
         self.send_json(doc)
 
     def do_DELETE(self):
         url = urlparse(self.path)
-        if url.path == "/api/users":
-            return self.accounts("DELETE")
+        if self.routed():
+            return
         if url.path == "/api/photo":
             path = Path(parse_qs(url.query).get("path", [""])[0]).resolve()
-            photo = path.parent.name == "reference" and path.suffix.lower() in IMAGE_SUFFIXES
-            owners = (OBJECTS_DIR.resolve(), build_asset.SCENES_DIR.resolve(), EMBODIMENTS_DIR.resolve())
+            photo = (
+                (path.parent.name == "reference" and path.suffix.lower() in IMAGE_SUFFIXES)
+                or (
+                    path.parent.name == "mesh"
+                    and path.suffix.lower() in MESH_SUFFIXES
+                    and path.is_relative_to(build_asset.SCENES_DIR.resolve())
+                )
+                or (
+                    path.parent.name == "videos"
+                    and path.suffix.lower() in VIDEO_SUFFIXES
+                    and path.is_relative_to(TASKS_DIR.resolve())
+                )
+            )
+            owners = (
+                OBJECTS_DIR.resolve(),
+                build_asset.SCENES_DIR.resolve(),
+                EMBODIMENTS_DIR.resolve(),
+                TASKS_DIR.resolve(),
+            )
             if not (photo and path.is_file() and any(path.is_relative_to(d) for d in owners)):
                 return self.send_error(400)
             path.unlink()
@@ -1396,8 +1901,8 @@ class Handler(BaseHTTPRequestHandler):
         if not kind:
             return self.send_error(400)
         if kind == "scene":  # admins only; removes the whole scene directory: registration and photos
-            if not self.user["admin"]:
-                return self.send_json({"error": "只有管理员可以删除场景"}, 403)
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以删除场景"}, 403)
             if (SCENE_CFG_DIR / f"{id_.removeprefix('robodojo_')}.yml").is_file() and id_.startswith("robodojo_"):
                 return self.send_json({"error": "RoboDojo 自带场景在 env_cfg/scene/ 里，请在仓库里改"}, 409)
             folder = build_asset.SCENES_DIR / id_
@@ -1408,14 +1913,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": error}, 409)
                 shutil.rmtree(folder)
         if kind == "object" and OBJECT_ID.fullmatch(id_):
-            if not self.user["admin"]:
-                return self.send_json({"error": "只有管理员可以删除物体"}, 403)
+            if not self.user["sim_admin"]:
+                return self.send_json({"error": "只有仿真平台管理员可以删除物体"}, 403)
             error = object_delete_blocker(id_, self.store.list("object"))
             if error:
                 return self.send_json({"error": error}, 409)
         blocked = delete_blocker(kind, self.store.get(kind, id_), self.user)
         if blocked:
             return self.send_json({"error": blocked[1]}, blocked[0])
+        if kind == "model" and any((d.get("reg") or {}).get("model") == id_ for d in self.store.list("evaluation")):
+            return self.send_json({"error": "已有评测用了这个模型，先删那些评测"}, 409)
         if kind == "library" and any(d.get("library") == id_ for d in self.store.list("object")):
             return self.send_json({"error": "库里还有物体，先把它们移到别的库"}, 409)
 
@@ -1429,6 +1936,8 @@ class Handler(BaseHTTPRequestHandler):
             (EMBODIMENTS_DIR / id_ / "registration.json").unlink(missing_ok=True)
         elif kind == "evaluation" and EVAL_ID.fullmatch(id_):
             (EVALS_DIR / id_ / "request.json").unlink(missing_ok=True)
+        elif kind == "collection" and ROUND_ID.fullmatch(id_):
+            (COLLECTIONS_DIR / id_ / "request.json").unlink(missing_ok=True)
         self.send_json({"ok": True})
 
     def target(self):
@@ -1437,44 +1946,6 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/items" and query.get("kind") in KINDS and query.get("id"):
             return query["kind"], query["id"]
         return None, None
-
-    def accepts_gzip(self):
-        return "gzip" in self.headers.get("Accept-Encoding", "")
-
-    def not_modified(self, etag, cache):
-        if etag not in [tag.strip() for tag in self.headers.get("If-None-Match", "").split(",")]:
-            return False
-        self.send_response(304)
-        self.send_header("ETag", etag)
-        self.send_header("Cache-Control", cache)
-        self.end_headers()
-        return True
-
-    def send_json(self, obj, status=200, cookie=None, close=False):
-        body = json.dumps(obj, ensure_ascii=False).encode()
-        # a GET answer the browser may keep and revalidate: unchanged data comes back as a 304 instead of the whole list
-        cacheable = self.command == "GET" and status == 200 and not cookie
-        etag = f'W/"{hashlib.sha1(body).hexdigest()[:20]}"' if cacheable else None
-        if etag and self.not_modified(etag, "private, no-cache"):
-            return
-        gz = len(body) > 1024 and self.accepts_gzip()
-        if gz:
-            body = gzip.compress(body, 6)
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Vary", "Accept-Encoding")
-        if gz:
-            self.send_header("Content-Encoding", "gzip")
-        if etag:
-            self.send_header("ETag", etag)
-        self.send_header("Cache-Control", "private, no-cache" if etag else "no-store")
-        if cookie:  # no Secure flag: the platform is served over plain HTTP
-            self.send_header("Set-Cookie", f"{cookie}; Path=/; HttpOnly; SameSite=Lax")
-        if close:
-            self.send_header("Connection", "close")
-        self.end_headers()
-        self.wfile.write(body)
 
     def send_file(self, path, cache=FILE_CACHE):
         """Serve a file with HTTP Range support, which <video> needs for seeking, and an ETag to revalidate caches."""
@@ -1566,25 +2037,44 @@ def main():
     )
     parser.add_argument("--add-user", metavar="USERNAME", help="create the account or reset its password, then exit")
     parser.add_argument("--name", help="with --add-user: display name stamped on that account's changes")
-    parser.add_argument("--admin", action="store_true", help="with --add-user: admins manage accounts in the page")
+    parser.add_argument("--admin", action="store_true", help="with --add-user: system admin (manages accounts)")
     parser.add_argument("--remove-user", metavar="USERNAME", help="delete the account, then exit")
     parser.add_argument("--list-users", action="store_true", help="list the accounts, then exit")
+    parser.add_argument(
+        "--gateway-secret",
+        type=Path,
+        default=os.environ.get("R2S_GATEWAY_SECRET") or None,
+        help="behind gateway.py: file with the secret it signs identities with; accounts then live in the gateway",
+    )
     args = parser.parse_args()
     store = Store(args.db)
     if args.add_user or args.remove_user or args.list_users:
         return manage_users(parser, store, args)
-    if not any(user["admin"] for user in store.users()):
+    if added := benchmarks.seed_defaults(store):
+        print(f"wrote {added} default benchmark(s)", flush=True)
+    if added := sim_datasets.seed_defaults(store):
+        print(f"wrote {added} default dataset(s)", flush=True)
+    if args.gateway_secret:
+        Handler.gateway_secret = Path(args.gateway_secret).read_bytes().strip()
+        print("behind a gateway: accepting only signed requests", flush=True)
+    elif not any(user["admin"] for user in store.users()):
         print(f"no admin account yet: python3 {Path(__file__).relative_to(ROOT)} --add-user NAME --admin", flush=True)
     assets = args.assets.resolve()
     eval_roots = [p.resolve() for p in args.eval_root or [ROOT / "eval_result"]]
+    Handler.inventory = ROOT / "output" / "dataset_inventory.json"
     Handler.store, Handler.scan_args = store, (assets, eval_roots)
     Handler.roots = [ROOT / "real2sim", ROOT / "output", assets, *eval_roots]
     Handler.info = {
         "root": str(ROOT),
+        "data_root": str((ROOT / "real2sim").resolve().parent),  # the state dir when deployed with ops.sh
         "db": str(args.db.resolve()),
         "assets": str(assets),
         "assets_ok": (assets / "Object").is_dir(),
         "eval_roots": [str(p) for p in eval_roots],
+        "env_cfgs": sorted(p.stem for p in (ROOT / "env_cfg").glob("g1d*.yml")),  # for the env config pickers
+        # what datasets are made of: the exported collected data in registry.json
+        "datagen_parts": sim_datasets.parts(ROOT / "scripts" / "datagen" / "registry.json"),
+        "experts": sim_datasets.experts(ROOT / "scripts" / "datagen" / "experts.json"),  # versions per task
     }
     print(f"scanned {scan(store, assets, eval_roots)}", flush=True)
     print(f"Real2Sim platform on http://{args.host}:{args.port}", flush=True)

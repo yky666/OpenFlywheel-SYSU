@@ -1,0 +1,44 @@
+{
+  "evaluation": "scripted-pour-half-v1-20261101",
+  "status": "submitted",
+  "model_name": "脚本专家基线 · 倒半杯 v1",
+  "framework": "scripted_demo",
+  "checkpoint": "无：scripts/g1d/scripted_demo.py 里各任务的脚本专家",
+  "code": "scripts/g1d/scripted_demo.py（--policy_module 进程内运行）",
+  "embodiment": "g1d",
+  "action_space": "joint16",
+  "cameras": [
+    "head",
+    "left_wrist",
+    "right_wrist"
+  ],
+  "language": "zh",
+  "benchmark": "pour_half@v1",
+  "tasks": [
+    "g1d_pour_beans_half_cup"
+  ],
+  "scenes": [
+    "real_scene3_lab"
+  ],
+  "repeats": 1,
+  "notes": "脚本专家作对照：有专家成绩，模型成绩才知道是布局难还是模型差",
+  "benchmark_jobs": [
+    {
+      "task": "g1d_pour_beans_half_cup",
+      "env_cfg": "g1d_lab_beans_eps380",
+      "seed": 950,
+      "layouts": 34,
+      "notes": "一个布局对应一个真机回合（real2sim/tasks/g1d_pour_beans_half_cup/real_episodes.json）：杯位、首帧关节、指令都取真机；训练布局 seed 600、611–622 不重叠。布局在 5090-4 运行目录 pour-half-20261101 的 Assets，共享库里没有"
+    }
+  ],
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 01:46:04"
+}

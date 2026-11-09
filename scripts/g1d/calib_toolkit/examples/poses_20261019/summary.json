@@ -1,0 +1,176 @@
+{
+ "left": {
+  "A_head_board_on_gripper": {
+   "candidates": 600,
+   "candidate_stats": {
+    "near_task": {
+     "draws": 150000,
+     "visible": 78845,
+     "checked": 10000,
+     "feasible": 300
+    },
+    "uniform": {
+     "draws": 300000,
+     "visible": 11860,
+     "checked": 11860,
+     "feasible": 300
+    }
+   },
+   "selected": 50,
+   "selected_near_task": 10,
+   "logdet_gain": 595.6472182397736,
+   "d_optimal": {
+    "logdet": 231.48563547090913,
+    "joint_block_condition": 10.70880716641252,
+    "predicted_std_joint_rms_deg": 0.012421023865619942
+   },
+   "random_same_size_mean": {
+    "logdet": 194.9912518601205,
+    "joint_block_condition": 15.36365196139027,
+    "predicted_std_joint_rms_deg": 0.024267277820647297
+   },
+   "transitions": {
+    "direct": 48,
+    "via_home": 2,
+    "unverified": 0
+   },
+   "return_home": "direct",
+   "estimated_duration_min": 4.2,
+   "seconds": 9.8
+  },
+  "B_wrist_table_board": {
+   "candidates": 600,
+   "candidate_stats": {
+    "near_task": {
+     "draws": 150000,
+     "visible": 24538,
+     "checked": 10000,
+     "feasible": 300
+    },
+    "uniform": {
+     "draws": 300000,
+     "visible": 22316,
+     "checked": 15000,
+     "feasible": 300
+    }
+   },
+   "selected": 50,
+   "selected_near_task": 7,
+   "logdet_gain": 508.7781340783373,
+   "d_optimal": {
+    "logdet": 206.40553319973372,
+    "joint_block_condition": 4.522967976672033,
+    "predicted_std_joint_rms_deg": 0.002358824536529915
+   },
+   "random_same_size_mean": {
+    "logdet": 188.013204843246,
+    "joint_block_condition": 7.269886008919649,
+    "predicted_std_joint_rms_deg": 0.00403944998558034
+   },
+   "transitions": {
+    "direct": 47,
+    "via_home": 0,
+    "unverified": 3
+   },
+   "return_home": "direct",
+   "estimated_duration_min": 4.8,
+   "seconds": 28.9
+  },
+  "fk_gate": {
+   "min_clear_m": 0.1,
+   "skipped": 3
+  }
+ },
+ "right": {
+  "A_head_board_on_gripper": {
+   "candidates": 600,
+   "candidate_stats": {
+    "near_task": {
+     "draws": 150000,
+     "visible": 79338,
+     "checked": 10000,
+     "feasible": 300
+    },
+    "uniform": {
+     "draws": 300000,
+     "visible": 12255,
+     "checked": 12255,
+     "feasible": 300
+    }
+   },
+   "selected": 50,
+   "selected_near_task": 8,
+   "logdet_gain": 596.5478981317103,
+   "d_optimal": {
+    "logdet": 232.38631536284595,
+    "joint_block_condition": 11.496385131097945,
+    "predicted_std_joint_rms_deg": 0.012822805053194187
+   },
+   "random_same_size_mean": {
+    "logdet": 193.86226859043464,
+    "joint_block_condition": 15.222055060577526,
+    "predicted_std_joint_rms_deg": 0.023902701172698312
+   },
+   "transitions": {
+    "direct": 45,
+    "via_home": 1,
+    "unverified": 4
+   },
+   "return_home": "unverified",
+   "estimated_duration_min": 4.5,
+   "seconds": 9.9
+  },
+  "B_wrist_table_board": {
+   "candidates": 600,
+   "candidate_stats": {
+    "near_task": {
+     "draws": 150000,
+     "visible": 23896,
+     "checked": 10000,
+     "feasible": 300
+    },
+    "uniform": {
+     "draws": 300000,
+     "visible": 21404,
+     "checked": 15000,
+     "feasible": 300
+    }
+   },
+   "selected": 50,
+   "selected_near_task": 4,
+   "logdet_gain": 506.946088381015,
+   "d_optimal": {
+    "logdet": 207.1789913736646,
+    "joint_block_condition": 4.54647105863866,
+    "predicted_std_joint_rms_deg": 0.0023783096993548183
+   },
+   "random_same_size_mean": {
+    "logdet": 189.22378028578675,
+    "joint_block_condition": 7.1404916076882925,
+    "predicted_std_joint_rms_deg": 0.003910946668558078
+   },
+   "transitions": {
+    "direct": 46,
+    "via_home": 1,
+    "unverified": 3
+   },
+   "return_home": "direct",
+   "estimated_duration_min": 4.9,
+   "seconds": 28.8
+  },
+  "fk_gate": {
+   "min_clear_m": 0.1,
+   "skipped": 7
+  }
+ },
+ "layout": {
+  "board_center_torso_m": [
+   0.2679,
+   -0.0288,
+   -0.1708
+  ],
+  "table_z": -0.174,
+  "table_edge_x": 0.1,
+  "table_margin": 0.02
+ }
+}

@@ -8,10 +8,13 @@ import gzip
 import http.client
 from http.server import ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import threading
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import server
@@ -54,7 +57,7 @@ def test_randomization_profile():
     for d in (
         "Room/Simple_Room_red",
         "Room/Simple_Room_teal",
-        "Material/material_0122",
+        "Material/material_0123",
         "Object/RoboDojo/Clutter/pen/00000",
     ):
         (assets / d).mkdir(parents=True)
@@ -63,7 +66,7 @@ def test_randomization_profile():
     (assets / "Background/studio.hdr").write_text("")
     empty = {"rooms": [], "materials": [], "hdrs": [], "distractors": [], "instances": []}
     tiers = {
-        "seen": ["material:material_0122"],
+        "seen": ["material:material_0123"],
         "t0": [],
         "pools": {
             "train": empty | {"rooms": ["Simple_Room_red"], "hdrs": ["studio.hdr"], "distractors": ["clutter:pen/0"]},
@@ -77,7 +80,7 @@ def test_randomization_profile():
 
     try:
         profile = {"position": True, "color": True, "scale": [0.9, 1.1], "rooms": ["Simple_Room_red"]}
-        profile |= {"tables": ["material_0122"], "background": {"hdrs": ["studio.hdr"], "intensity": [600, 1400]}}
+        profile |= {"tables": ["material_0123"], "background": {"hdrs": ["studio.hdr"], "intensity": [600, 1400]}}
         profile |= {
             "clutter": {"count": [2, 5]},
             "lights": {"count": [1, 2], "types": ["Sphere"]},
@@ -106,12 +109,17 @@ def test_appearance_settings():
         (tmp / scene / "usd/parts.json").write_text((scenes_dir / scene / "usd/parts.json").read_text())
     server.build_asset.SCENES_DIR = tmp
     try:
-        lab = {"fixed": {"floor": "mdl/material_0124", "wall": None, "table_top_z": 0.9}}
-        lab["random"] = {"tabletop": ["original", "real_scene1_office/tabletop/table_white"]}
+        lab = {"fixed": {"floor": "mdl/material_0075", "wall": None, "table_top_z": 0.9}}
+        lab["random"] = {"tabletop": ["original", "mdl/material_0053"]}
         lab["random"]["table_top_z"] = [0.7, 0.95]
         assert server.write_appearance("real_scene3_lab", lab) is None
         written = json.loads((tmp / "real_scene3_lab/appearance.json").read_text())
-        assert written == {"fixed": {"floor": "mdl/material_0124", "table_top_z": 0.9}, "random": lab["random"]}
+        assert written == {"fixed": {"floor": "mdl/material_0075", "table_top_z": 0.9}, "random": lab["random"]}
+        assert "不适合" in server.write_appearance("real_scene3_lab", {"fixed": {"floor": "mdl/material_0004"}})
+        assert "不适合" in server.write_appearance("real_scene3_lab", {"random": {"tabletop": ["mdl/material_0123"]}})
+        materials = {m["id"]: m for m in server.material_library()}
+        assert "tabletop" in materials["mdl/material_0473"]["scene_roles"]["real_scene3_lab"]
+        assert "tabletop" not in materials["mdl/material_0473"]["scene_roles"]["real_scene1_office"]
         assert "没有 nope" in server.write_appearance("real_scene3_lab", {"fixed": {"floor": "nope"}})
         unfit = {"random": {"wall": ["real_scene3_lab/floor/carpet"]}}  # a scene's floor stays a floor
         assert "不适合" in server.write_appearance("real_scene3_lab", unfit)
@@ -119,7 +127,7 @@ def test_appearance_settings():
         assert "两个值" in server.write_appearance("real_scene3_lab", {"random": {"table_top_z": [0.9, None]}})
         assert "数字" in server.write_appearance("real_scene3_lab", {"fixed": {"table_top_z": "0.9"}})
         assert "不能升降" in server.write_appearance("real_scene2_counter", {"fixed": {"table_top_z": 0.9}})
-        assert server.write_appearance("real_scene2_counter", {"fixed": {"tabletop": "mdl/material_0083"}}) is None
+        assert server.write_appearance("real_scene2_counter", {"fixed": {"tabletop": "mdl/material_0084"}}) is None
         assert server.write_appearance("real_scene3_lab", {"fixed": {}, "random": {}}) is None
         assert not (tmp / "real_scene3_lab/appearance.json").exists()  # nothing set: the twin as built
         assert "parts.json" in server.write_appearance("real_scene9_x", {})
@@ -161,7 +169,7 @@ def test_embodiments():
     bodies = server.scan_embodiments()  # robot_config modules; per-scene stands of one body count as one
     assert {"g1d", "x5", "franka"} <= set(bodies) and bodies["g1d"]["in_code"]
     lab = next(s for s in bodies["g1d"]["setups"] if s["robot_cfg"] == "g1d_lab")
-    assert lab["env_cfgs"] == ["g1d_lab", "g1d_lab_beans_collect"]
+    assert lab["env_cfgs"] == ["g1d_lab", "g1d_lab_beans_collect", "g1d_lab_beans_rigid_collect"]
     assert lab["scenes"] == ["real_scene3_lab"] and lab["arm_dim"] == [7, 7]
     assert next(s for s in bodies["x5"]["setups"] if s["robot_cfg"] == "dual_x5")["count"] == 2
 
@@ -188,6 +196,25 @@ def test_episodes_and_store():
         3,
     )
     assert ep["missing_cameras"] == ["right_wrist"] and ep["video_tags"] == ["fail"]
+    assert ep["dataset"] is None and ep["instruction"] is None
+    published = tmp / "eval_result/RoboDojo/g1d_stack_blocks/g1d_stack_100/g1d/611_train/datagen"
+    published.mkdir(parents=True)
+    result = {
+        "eval_time": 1,
+        "dataset": "g1d_stack_100",
+        "round": "g1d_stack_blocks-r1",
+        "details": {"4": {"success": True, "instruction": "Stack the red block on the blue one."}},
+    }
+    (published / "_result.json").write_text(json.dumps(result))
+    ep = server.scan_episodes([tmp / "eval_result"])[f"{published}#4"]
+    assert ep["instruction"] == "Stack the red block on the blue one."
+    assert (ep["dataset"], ep["round"], ep["policy"], ep["seed"]) == (
+        "g1d_stack_100",
+        "g1d_stack_blocks-r1",
+        "g1d_stack_100",
+        611,
+    )
+    shutil.rmtree(tmp / "eval_result/RoboDojo/g1d_stack_blocks/g1d_stack_100")
 
     store = server.Store(tmp / "db.sqlite3")
     store.sync("episode", found)
@@ -211,10 +238,19 @@ def test_account_migration():
     old.commit()
     old.close()
     store = server.Store(path)
-    assert store.users() == [{"username": "bob", "name": "Bob", "admin": False}]
-    assert store.check("bob", "password1") == {"username": "bob", "name": "Bob", "admin": False}
-    assert store.edit_user("bob", admin=True) and store.users()[0]["admin"]
+    bob = {"username": "bob", "name": "Bob", "admin": False, "guest": False, "sim_admin": False, "ds_admin": False}
+    bob["approved"] = True
+    assert store.users() == [bob]
+    assert store.check("bob", "password1") == bob
+    everywhere = {"admin": True, "sim_admin": True, "ds_admin": True}
+    assert store.edit_user("bob", admin=True) and store.users()[0] == {**bob, **everywhere}
     assert not store.add_user("bob", "password2") and store.check("bob", "password1")
+    assert store.edit_user("bob", admin=False, guest=True) and store.users()[0] == {**bob, "guest": True}
+    assert store.edit_user("bob", admin=True, guest=True) and not store.users()[0]["guest"]
+    # rights per product: a dataset admin who is only a guest on the simulation platform, and the reverse
+    assert store.edit_user("bob", admin=False, guest=True, ds_admin=True)
+    assert store.users()[0] == {**bob, "guest": True, "ds_admin": True}
+    assert store.edit_user("bob", sim_admin=True, ds_admin=False) and store.users()[0] == {**bob, "sim_admin": True}
 
 
 def test_http():
@@ -224,7 +260,7 @@ def test_http():
     store = server.Store(tmp / "db.sqlite3")
     store.add_user("alice", "password1", "张三", admin=True)
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp, [tmp]), [tmp]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     evals_dir = server.EVALS_DIR
@@ -258,7 +294,10 @@ def test_http():
         assert request("GET", "/api/info")[0] == 401 and request("GET", "/api/me")[0] == 401
         assert login("alice", "wrong-pass")[0] == 401 and login("nobody", "password1")[0] == 401
         status, me, cookie = login("alice", "password1")
-        assert status == 200 and me == {"username": "alice", "name": "张三", "admin": True}
+        alice = dict(
+            username="alice", name="张三", admin=True, guest=False, sim_admin=True, ds_admin=True, approved=True
+        )
+        assert status == 200 and me == alice
         assert cookie.startswith("r2s_session=")
         session["Cookie"] = cookie
         assert json.loads(request("GET", "/api/me")[1])["name"] == "张三"
@@ -315,6 +354,13 @@ def test_http():
         (built / "metadata.json").write_text(json.dumps({"physics": {"mass": 0.05}, "measurements_mm": {"高": 95.5}}))
         assert server.scan_objects(tmp, {}, ["Rigid/cup/00003"])["Rigid/cup/00003"]["measurements"] == {"高": 95.5}
         assert server.scan_objects(tmp, {}, ["Rigid/cup/00003"])["Rigid/cup/00003"]["library"] == "RoboDojo"
+        assert server.scan_objects(tmp, {}, ["Rigid/cup/00003"])["Rigid/cup/00003"]["names"] == {}
+        names = {"category": {"en": "cup", "zh": "杯子"}, "en": ["a", "b", "c"], "zh": ["甲", "乙", "丙"]}
+        (built / "description.json").write_text(json.dumps({"caption": {"name": ["cup"]}, "names": names}))
+        assert server.scan_objects(tmp, {}, ["Rigid/cup/00003"])["Rigid/cup/00003"]["names"] == names
+        table = json.loads((server.ROOT / "scripts/objects/object_names.json").read_text(encoding="utf-8"))
+        registered = "Rigid/plastic_mug/00000"  # registered only: no asset folder, names from the table
+        assert server.scan_objects(tmp, {}, [registered])[registered]["names"] == table[registered]
         twin_dir = tmp / "Object/Real2Sim/Rigid/cup/00005"  # a twin built here: the Real2Sim library, found first
         twin_dir.mkdir(parents=True)
         (twin_dir / "metadata.json").write_text(json.dumps({"physics": {"mass": 0.02}}))
@@ -328,6 +374,11 @@ def test_http():
         assert found["Rigid/pitcher/00007"]["generator"] is None
         assert found["Rigid/pitcher/00008"]["generator"] == "scripts/objects/make_pitcher.py"
         assert found["Rigid/pitcher/00009"]["library"] is None  # registered, not built yet
+        (tmp / "Object/Blocks/Rigid/wood_block_cube/00000").mkdir(parents=True)  # a block set: not a twin
+        (tmp / "Object/Blocks/Rigid/wood_block_cube/00000/metadata.json").write_text("{}")
+        found = server.scan_objects(tmp, {}, ["Rigid/wood_block_cube/00000"])["Rigid/wood_block_cube/00000"]
+        assert found["in_library"] and found["library"] == "Blocks"
+        assert found["generator"] == "scripts/objects/make_wood_blocks.py"
         preview = tmp / "objects/Rigid/cup/00004/preview"  # built and checked, not in the library yet
         preview.mkdir(parents=True)
         check = {"settle": "pass", "mass_kg": 0.038, "size_m": [0.05, 0.04, 0.02], "measurements_mm": {"高": 46.4}}
@@ -404,6 +455,14 @@ def test_http():
         front = tmp / "scenes/real_scene9_kitchen/reference/front.webp"
         assert status == 200 and json.loads(body)["path"] == str(front)
         assert request("POST", "/api/photo?kind=scene&id=Rigid/cup/00000&name=a.jpg", b"jpg")[0] == 400
+        status, body, _ = request("POST", f"/api/mesh?id=real_scene9_kitchen&name={quote('../扫描 1.GLB')}", b"glTF")
+        mesh = tmp / "scenes/real_scene9_kitchen/mesh/扫描_1.glb"
+        assert status == 200 and json.loads(body)["path"] == str(mesh) and mesh.read_bytes() == b"glTF"
+        assert request("POST", "/api/mesh?id=real_scene9_kitchen&name=room.gltf", b"{}")[0] == 400  # needs side files
+        assert request("POST", "/api/mesh?id=real_scene7_nowhere&name=a.glb", b"glTF")[0] == 400
+        assert request("POST", "/api/photo?kind=scene&id=real_scene9_kitchen&name=a.glb", b"glTF")[0] == 400
+        assert server.scan_scenes()["real_scene9_kitchen"]["meshes"] == [{"path": str(mesh), "size": 4}]
+        assert request("DELETE", f"/api/photo?path={quote(str(mesh))}")[0] == 200 and not mesh.exists()
         found = server.scan_scenes()["real_scene9_kitchen"]
         assert found["registered"] and not found["built"] and len(found["photos"]) == 1
         assert found["renders"] == [] and found["model"] is None
@@ -466,28 +525,67 @@ def test_http():
         server.EVALS_DIR = tmp / "evals"
         ev = "/api/items?kind=evaluation&id=openwam-1000-20261021"
         assert request("PUT", "/api/items?kind=evaluation&id=Bad/../x", json.dumps({"registered": True}))[0] == 400
-        reg = {
-            "model_name": "OpenWAM step1000",
-            "checkpoint": "5090-2:/data/ckpt",
-            "tasks": ["g1d_stack_blocks"],
-            "env": "",
-        }
+        jobs = [{"task": "g1d_stack_blocks", "env_cfg": "g1d_lab", "seed": 0, "layouts": 4}]
+        gen = {"spatial": 1, "scene": 0, "object": 0, "camera": 0, "language": 0, "notes": "杯位随机"}
+        store.update(
+            "benchmark", "blocks@v1", {"name": "积木", "status": "active", "jobs": jobs, "generalization": gen}, by="x"
+        )
+        store.update(
+            "simdataset", "blocks@v1", {"name": "积木", "status": "published", "parts": ["blocks_100"]}, by="x"
+        )
+        part = {"name": "blocks_100", "task": "g1d_stack_blocks", "env_cfg": "g1d_lab", "status": "released"}
+        server.Handler.info = {"datagen_parts": [part]}
+        reg = {"model": "openwam", "model_version": 1, "tasks": ["g1d_stack_blocks"]}
+        assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # a benchmark only
+        reg = {"model": "openwam", "model_version": 1, "benchmark": "blocks@v1"}
+        assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # and a training dataset
+        reg["train_dataset"] = "nope@v1"
+        assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400
+        for bad in ({"train_external": " "}, {"train_external": "oss://b/real", "train_dataset": "blocks@v1"}):
+            assert request("PUT", ev, json.dumps({"registered": True, "reg": {**reg, **bad}}))[0] == 400
+        reg["train_dataset"] = "blocks@v1"
+        assert request("PUT", ev, json.dumps({"registered": True, "reg": reg}))[0] == 400  # not registered yet
+        request("PUT", "/api/items?kind=model&id=openwam", json.dumps({"name": "OpenWAM step1000"}))
+        version = {"id": "openwam", "name": "1.0", "code": "repo@abc", "weights": "/mnt/data/ckpt/step1000"}
+        version["train_dataset"] = "blocks@v1"
+        assert request("POST", "/api/model-version", json.dumps(version))[0] == 200
+        patch = {"id": "openwam", "version": 1, "label": "step2000", "code": "repo@def"}
+        assert request("PATCH", "/api/model-version", json.dumps(patch))[0] == 200
+        assert store.get("model", "openwam")["versions"][0]["label"] == "step2000"
+        assert store.get("model", "openwam")["versions"][0]["code"] == "repo@def"
         assert request("PUT", ev, json.dumps({"registered": True, "reg": reg, "submitter": "forged"}))[0] == 200
+        external = {k: v for k, v in reg.items() if k != "train_dataset"} | {"train_external": "真机 380 条"}
+        assert request("PUT", ev.replace("1000", "real"), json.dumps({"registered": True, "reg": external}))[0] == 200
+        written = json.loads((tmp / "evals/openwam-real-20261021/request.json").read_text(encoding="utf-8"))
+        assert written["train_external"] == external["train_external"] and "train_dataset_parts" not in written
         written = json.loads((tmp / "evals/openwam-1000-20261021/request.json").read_text(encoding="utf-8"))
         assert written.pop(
             "updated_at"
         ) and written == {  # submitter is the signed-in account, new requests start submitted
             "evaluation": "openwam-1000-20261021",
             "status": "submitted",
+            "model": "openwam",
+            "model_version": 1,
             "model_name": "OpenWAM step1000",
-            "checkpoint": "5090-2:/data/ckpt",
-            "tasks": ["g1d_stack_blocks"],
+            "version": "1.0",
+            "code": "repo@def",
+            "checkpoint": "/mnt/data/ckpt/step1000",
+            "benchmark": "blocks@v1",
+            "benchmark_jobs": jobs,
+            "benchmark_generalization": gen,  # fixed by the benchmark, not picked per evaluation
+            "repeats": 3,
+            "expert": True,
+            "train_dataset": "blocks@v1",
+            "train_dataset_parts": [{k: part[k] for k in ("name", "task", "env_cfg")}],
+            "train_data": "积木（blocks@v1）",
             "submitter": {"username": "alice", "name": "张三"},
             "updated_by": "张三",
         }
-        request("PUT", ev, json.dumps({"status": "evaluating", "assignee": "alice", "submitter": "forged"}))
+        store.update("simdataset", "blocks@v1", {"parts": ["blocks_100", "other_100"]}, by="x")
+        request("PUT", ev, json.dumps({"status": "evaluating", "reg": {**reg, "notes": "n"}, "submitter": "forged"}))
         written = json.loads((tmp / "evals/openwam-1000-20261021/request.json").read_text(encoding="utf-8"))
-        assert written["status"] == "evaluating" and written["assignee"]["name"] == "张三"
+        assert written["status"] == "evaluating" and written["notes"] == "n"
+        assert len(written["train_dataset_parts"]) == 1  # the dataset as it was when submitted
         assert written["submitter"]["username"] == "alice"  # a later update cannot change who submitted
         result = {"summary": "ok", "runs": [{"task": "g1d_stack_blocks", "episodes": 6, "success_rate": 0.5}]}
         (tmp / "evals/openwam-1000-20261021/result.json").write_text(json.dumps(result))
@@ -545,27 +643,87 @@ def test_http():
             return status, json.loads(data)
 
         carol = {"username": "carol", "name": "李四", "password": "password1"}
+        member = {"admin": False, "guest": False, "sim_admin": False, "ds_admin": False, "approved": True}
         assert users("POST", body={**carol, "password": "short"})[0] == 400
         assert users("POST", body={**carol, "username": "a b"})[0] == 400
         status, listed = users("POST", body=carol)
-        assert status == 200 and {"username": "carol", "name": "李四", "admin": False} in listed
+        assert status == 200 and {"username": "carol", "name": "李四", **member} in listed
         assert users("POST", body=carol)[0] == 409
         carol_cookie = login("carol", "password1")[2]
         for method in ("GET", "POST", "PUT", "DELETE"):  # members cannot manage accounts
-            assert users(method, "/api/users?username=alice", {"admin": False}, carol_cookie)[0] == 403
+            assert users(method, "/api/users?username=alice", {"admin": False, "guest": False}, carol_cookie)[0] == 403
         status, members = users("GET", "/api/members", cookie=carol_cookie)  # but see who can own a task
         assert status == 200 and {"username": "alice", "name": "张三"} in members and "admin" not in members[0]
-        assert users("PUT", "/api/users?username=alice", {"admin": False})[0] == 400  # admins cannot demote themselves
+        assert (
+            users("PUT", "/api/users?username=alice", {"admin": False, "guest": False})[0] == 400
+        )  # admins cannot demote themselves
         assert users("DELETE", "/api/users?username=alice")[0] == 400
         assert users("PUT", "/api/users?username=nobody", {"name": "x"})[0] == 404
         status, listed = users("PUT", "/api/users?username=carol", {"name": "王五", "password": "password9"})
-        assert status == 200 and {"username": "carol", "name": "王五", "admin": False} in listed
+        assert status == 200 and {"username": "carol", "name": "王五", **member} in listed
         assert request("GET", "/api/me", headers={"Cookie": carol_cookie})[0] == 401  # reset password ends sessions
         carol_cookie = login("carol", "password9")[2]
+        # a simulation-platform admin reviews and deletes there, but neither manages accounts nor edits datasets
+        assert users("PUT", "/api/users?username=carol", {"sim": "admin"})[1][1] == {
+            "username": "carol",
+            "name": "王五",
+            **member,
+            "sim_admin": True,
+        }
+        assert users("GET", cookie=carol_cookie)[0] == 403
+        put_ds = json.dumps({"name": "改名"})
+        assert request("PUT", "/api/items?kind=dataset&id=droid", put_ds, {"Cookie": carol_cookie})[0] == 403
+        assert users("PUT", "/api/users?username=carol", {"sim": "owner"})[0] == 400
+        assert users("PUT", "/api/users?username=carol", {"datasets": "editor"})[0] == 400
         assert users("PUT", "/api/users?username=carol", {"admin": True})[1][1]["admin"]
         assert users("GET", cookie=carol_cookie)[0] == 200
-        assert users("DELETE", "/api/users?username=carol")[1] == [{"username": "alice", "name": "张三", "admin": True}]
+        assert users("DELETE", "/api/users?username=carol")[1] == [alice]
         assert request("GET", "/api/me", headers={"Cookie": carol_cookie})[0] == 401
+
+        # dataset edits: whole edit replaced each time, checked fields only, dataset admins only
+        ds = "/api/items?kind=dataset&id=droid"
+        edit = {"name": "DROID 改", "f": {"source": ["real", "mixed"]}, "episodes": 10, "hours": None}
+        status, doc = users("PUT", ds, edit)
+        assert status == 200 and doc["name"] == "DROID 改" and doc["_by"] == "张三" and doc["hours"] is None
+        status, doc = users("PUT", ds, {"desc": "只改简介"})
+        assert status == 200 and "name" not in doc and doc["desc"] == "只改简介"  # name follows the inventory again
+        for bad in (
+            {"url": "javascript:alert(1)"},
+            {"episodes": -1},
+            {"episodes": True},
+            {"f": {"source": "real"}},
+            {"f": {"source": ["<b>"]}},
+            {"secret": 1},
+            {"name": "x" * 81},
+            {"custom": True, "name": " "},
+        ):
+            assert users("PUT", ds, bad)[0] == 400, bad
+        assert request("PUT", "/api/items?kind=dataset&id=Bad_ID", json.dumps({"desc": "x"}))[0] == 400
+        assert [d["id"] for d in users("GET", "/api/items?kind=dataset")[1]] == ["droid"]
+        assert users("DELETE", ds)[1] == {"ok": True} and users("GET", "/api/items?kind=dataset")[1] == []
+
+        dave = {"username": "dave", "name": "访客", "password": "password1", "sim": "guest", "datasets": "admin"}
+        assert users("POST", body={**dave, "sim": "owner"})[0] == 400
+        assert {"username": "dave", "name": "访客", **member, "guest": True, "ds_admin": True} in users(
+            "POST", body=dave
+        )[1]
+        as_dave = {"Cookie": login("dave", "password1")[2]}
+        added = json.dumps({"custom": True, "name": "自采数据", "f": {"source": ["sim"]}})
+        assert request("PUT", "/api/items?kind=dataset&id=ds-own", added, as_dave)[0] == 200  # datasets: admin
+        assert request("DELETE", "/api/items?kind=dataset&id=ds-own", headers=as_dave)[0] == 200
+        assert json.loads(request("GET", "/api/me", headers=as_dave)[1])["guest"]
+        assert request("GET", "/api/items?kind=task", headers=as_dave)[0] == 200  # a guest reads everything
+        status, _, resp = request("PUT", "/api/items?kind=task&id=g1d_stack_blocks", b'{"target": 1}', as_dave)
+        assert (status, resp.getheader("Connection")) == (403, "close")  # and writes nothing
+        assert request("POST", "/api/scan", headers=as_dave)[0] == 403
+        assert request("DELETE", "/api/photo?path=x", headers=as_dave)[0] == 403
+        assert request("POST", "/api/users", json.dumps(carol), as_dave)[0] == 403
+        new_pw = json.dumps({"old": "password1", "new": "password3"})  # but keeps their own password and session
+        assert request("POST", "/api/password", new_pw, as_dave)[0] == 200
+        assert {**alice, "username": "dave", "name": "访客"} in users(
+            "PUT", "/api/users?username=dave", {"admin": True}
+        )[1]
+        assert users("DELETE", "/api/users?username=dave")[0] == 200
 
         other = login("alice", "password1")[2]  # a second browser
         change = json.dumps({"old": "password1", "new": "password2"})
@@ -629,9 +787,10 @@ def test_registration_confirmation_and_stale_prompt(tmp_path):
     assert not registration.state(doc)["confirmed"]
     doc["modeling_confirmation"] = registration.confirm(doc, "杨开元")
     result = registration.state(doc)
-    assert result["confirmed"] and "real-object-v2" in result["prompt"] and "保留未知" in result["prompt"]
+    assert result["confirmed"] and "real-object-v3" in result["prompt"] and "保留未知" in result["prompt"]
     assert "照片贴图" in result["prompt"] and "不得用程序绘制" in result["prompt"]
-    stale = {**doc, "modeling_confirmation": {**doc["modeling_confirmation"], "version": "real-object-v1"}}
+    assert "指令名称" in result["prompt"] and "object_names.py apply" in result["prompt"]
+    stale = {**doc, "modeling_confirmation": {**doc["modeling_confirmation"], "version": "real-object-v2"}}
     assert not registration.state(stale)["confirmed"]
     assert "0.1" in result["prompt"] and doc.get("real_mass") is None
     assert not registration.state({**doc, "color": "红色"})["confirmed"]
@@ -639,6 +798,41 @@ def test_registration_confirmation_and_stale_prompt(tmp_path):
     assert not registration.state(doc)["confirmed"]
     measured = {**doc, "mass_policy": "measured"}
     assert "实测质量" in registration.missing(measured)
+
+
+def test_generalization_section_only_when_registered():
+    import object_registration as registration
+
+    doc = {
+        "id": "Clutter/plastic_bottle/00006",
+        "twin": True,
+        "name": "东方树叶",
+        "name_en": "plastic bottle",
+        "material": "PP 塑料",
+        "color": "透明",
+        "features": "带标签",
+        "requirements": "带盖",
+        "reference_source": "实物照片",
+        "physics_requirements": "刚体",
+        "dimension_policy": "existing",
+        "mass_policy": "unknown",
+        "auto": {},
+    }
+    plain = registration.prompt(doc)
+    assert "## 泛化" not in plain and registration.version(doc) == registration.VERSION
+    assert registration.version({**doc, "gen": {"count": 0, "color": True}}) == registration.VERSION
+
+    gen = {"count": "6", "color": True, "shape": True, "requirements": "标签允许泛化", "rt_scale": 10}
+    varied = {**doc, "gen": gen}
+    text = registration.prompt(varied)
+    assert registration.version(varied).endswith("-gen-v1")
+    assert "另建 6 个泛化变体" in text and '"variant_of": "Clutter/plastic_bottle/00006"' in text
+    assert "允许变化：颜色、形状；必须与本体一致：材质、尺寸" in text and "标签允许泛化" in text
+    assert "整体缩放 ±10%" in text and "换色默认作用于整件" not in text
+
+    confirmed = {**doc, "modeling_confirmation": registration.confirm(doc, "种政")}
+    assert registration.state(confirmed)["confirmed"]
+    assert not registration.state({**confirmed, "gen": {"rt_color": True}})["confirmed"]
 
 
 def test_physical_source_does_not_require_measurements(tmp_path, monkeypatch):
@@ -666,6 +860,495 @@ def test_physical_source_does_not_require_measurements(tmp_path, monkeypatch):
     assert saved["estimated_dimensions_mm"] == {"X": 356} and saved["estimated_mass_g"] == 450
     assert "mass_g" not in saved and "dimensions_mm" not in saved
     assert not registration.physical_origin({**doc, "twin": False})
+    server.write_spec({**doc, "twin": False})
+    assert not (folder / "spec.json").exists()  # no longer a twin: the spec it wrote goes
+    generic = tmp_path / "registrations/Dynamic/soft_block/00000/spec.json"
+    generic.parent.mkdir(parents=True)
+    generic.write_text(json.dumps({"id": "Dynamic/soft_block/00000", "name": "FEM 软块"}))
+    server.write_spec({"id": "Dynamic/soft_block/00000", "twin": False, "auto": {}})
+    assert generic.exists()  # a generator wrote it: saving a non-twin leaves it alone
+
+
+def test_scene_review(tmp_path, monkeypatch):
+    monkeypatch.setattr(server.build_asset, "SCENES_DIR", tmp_path / "scenes")
+    usd = tmp_path / "scene.usda"
+    usd.write_text("#usda 1.0\n")
+    version = server.scene_model_version(usd)
+    os.utime(usd, (1, 1))  # a stash/pop on the deploy checkout only touches mtimes: not a rebuild
+    assert server.scene_model_version(usd) == version and server.scene_model_version(tmp_path / "none") is None
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    sid, var = "real_scene9_test", "g1d_bench_test"
+    store.sync("scene", {sid: {"built": False}, var: {"built": True, "source_scene": sid, "model_version": "v"}})
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    scene = f"/api/items?kind=scene&id={sid}"
+    try:
+        assert call("boss", "PUT", scene, {"review_action": "approve"})[0] == 409  # no model yet
+        store.sync("scene", {sid: {"built": True, "model_version": version}, var: store.get("scene", var)["auto"]})
+        assert call("bob", "PUT", scene, {"review_action": "approve"})[0] == 403  # admins only
+        assert call("bob", "PUT", scene, {"review": {"state": "approved"}})[1]["review_state"] == "review"  # ignored
+        assert call("boss", "PUT", scene, {"review_action": "reject"})[0] == 400  # a reason is required
+        assert call("boss", "PUT", scene, {"review_action": "approve", "reg": {}})[0] == 400  # review fields only
+        status, doc = call("boss", "PUT", scene, {"review_action": "reject", "review_note": "桌沿偏 3 cm"})
+        assert status == 200 and doc["review_state"] == "rebuild" and doc["review"]["by"] == "管理员"
+        assert call("boss", "PUT", scene, {"review_action": "reopen"})[1]["review_state"] == "review"
+        assert call("boss", "PUT", f"/api/items?kind=scene&id={var}", {"review_action": "approve"})[0] == 409
+        assert call("boss", "PUT", scene, {"review_action": "approve"})[1]["review_state"] == "done"
+        listed = {d["id"]: d["review_state"] for d in call("bob", "GET", "/api/items?kind=scene")[1]}
+        assert listed == {sid: "done", var: "done"}  # the variant follows its source scene
+        store.sync("scene", {sid: {"built": True, "model_version": "sha1:other"}, var: store.get("scene", var)["auto"]})
+        assert server.review_state(store.get("scene", sid)) == "review"  # rebuilt: review again
+        assert not (tmp_path / "scenes").exists()  # verdicts never touch the scene folder (registration.json)
+    finally:
+        httpd.shutdown()
+
+
+def test_benchmarks(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "EVALS_DIR", tmp_path / "evals")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    tasks = (
+        "g1d_pour_beans_cup_or_mug",
+        "g1d_stack_blocks",
+        "g1d_general_pickup",
+        "g1d_build_block_pattern",
+        "g1d_sort_blocks_by_color",
+        "g1d_sort_blocks_by_shape",
+        *server.benchmarks.ROBODOJO_TASKS,
+    )
+    store.sync("task", {t: {} for t in tasks})
+    assert server.benchmarks.seed_defaults(store) == 3 and server.benchmarks.seed_defaults(store) == 0
+    for doc in store.list("benchmark"):
+        assert server.benchmarks.error(doc, {d["id"] for d in store.list("task")}) == ""
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    v1, v2 = "/api/items?kind=benchmark&id=blocks@v1", "/api/items?kind=benchmark&id=blocks@v2"
+    jobs = [{"task": "g1d_stack_blocks", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 10}]
+    try:
+        assert call("bob", "PUT", v1, {"name": "x"})[0] == 403  # sim admins only
+        assert call("boss", "PUT", v1, {"jobs": jobs})[0] == 409  # an active version keeps its jobs
+        assert call("boss", "PUT", v1, {"twin": {"stand": True}})[1]["twin"] == {"stand": True}
+        new = "/api/items?kind=benchmark&id=pour_half@v1"
+        gen = {"spatial": 0, "scene": 0, "object": 0, "camera": 0, "language": 0, "notes": "孪生布局"}
+        assert (
+            call("boss", "PUT", new, {"name": "x", "generalization": gen})[0] == 400
+        )  # a new benchmark needs its jobs
+        assert call("boss", "PUT", new, {"name": "x", "jobs": jobs})[0] == 400  # and its generalization
+        for bad in ({**gen, "notes": " "}, {**gen, "spatial": 4}, {**gen, "scene": True}, {"spatial": 0, "notes": "x"}):
+            assert call("boss", "PUT", new, {"name": "x", "jobs": jobs, "generalization": bad})[0] == 400
+        two = "/api/items?kind=benchmark&id=pour_half@v2"
+        assert call("boss", "PUT", two, {"name": "x", "jobs": jobs, "generalization": gen})[0] == 400
+        assert call("bob", "PUT", new, {"name": "倒半杯", "jobs": jobs, "generalization": gen})[0] == 403
+        status, doc = call("boss", "PUT", new, {"name": "倒半杯", "level": "L0", "jobs": jobs, "generalization": gen})
+        assert status == 200 and doc["version"] == 1 and doc["status"] == "draft" and doc["generalization"] == gen
+        assert call("boss", "PUT", new, {"generalization": {**gen, "spatial": 1}})[0] == 200  # a draft may change
+        assert call("boss", "PUT", new, {"status": "active"})[0] == 200
+        assert call("boss", "PUT", new, {"generalization": gen})[0] == 409  # an active version keeps it
+        store.update("benchmark", "old@v1", {"name": "旧", "status": "active", "jobs": jobs}, by="x")  # from before
+        old = "/api/items?kind=benchmark&id=old@v1"
+        assert call("boss", "PUT", old, {"generalization": gen})[1]["generalization"] == gen  # filled in once
+        assert call("boss", "PUT", old, {"generalization": {**gen, "notes": "改"}})[0] == 409
+        assert call("bob", "POST", "/api/benchmark-fork", {"id": "blocks@v1"})[0] == 403
+        status, doc = call("boss", "POST", "/api/benchmark-fork", {"id": "blocks@v1"})
+        assert (
+            status == 200
+            and doc["id"] == "blocks@v2"
+            and doc["status"] == "draft"
+            and doc["forked_from"] == "blocks@v1"
+        )
+        assert call("boss", "PUT", v2, {"jobs": [{**jobs[0], "task": "nope"}]})[0] == 400
+        assert call("boss", "PUT", v2, {"jobs": jobs + jobs})[0] == 400  # the same task and env config twice
+        assert call("boss", "PUT", v2, {"jobs": [{**jobs[0], "layouts": 0}]})[0] == 400
+        assert call("boss", "PUT", v2, {"jobs": jobs, "version": 9})[1]["version"] == 2  # the version is fixed
+        ev = "/api/items?kind=evaluation&id=m-20261031"
+        assert call("bob", "PUT", ev, {"registered": True, "reg": {"benchmark": "blocks@v2"}})[0] == 400  # a draft
+        call("bob", "PUT", "/api/items?kind=model&id=m", {"name": "m"})
+        store.update("simdataset", "beans@v1", {"name": "倒豆", "status": "draft", "parts": []}, by="x")
+        version = {
+            "id": "m",
+            "name": "1",
+            "code": "repo@abc",
+            "weights": "/mnt/workspace/m/ckpt",
+            "train_dataset": "beans@v1",
+        }
+        assert call("bob", "POST", "/api/model-version", version)[0] == 200
+        reg = {"model": "m", "model_version": 1, "benchmark": "pour_beans@v1", "train_dataset": "beans@v1"}
+        status, doc = call("bob", "PUT", ev, {"registered": True, "reg": reg})
+        assert status == 200 and doc["reg"]["benchmark_jobs"][0]["seed"] == 900
+        assert doc["reg"]["repeats"] == 3 and doc["reg"]["expert"] is True
+        request = json.loads((tmp_path / "evals/m-20261031/request.json").read_text(encoding="utf-8"))
+        assert request["benchmark"] == "pour_beans@v1" and request["benchmark_jobs"][0]["layouts"] == 50
+        assert request["benchmark_generalization"]["spatial"] == 1
+        assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
+    finally:
+        httpd.shutdown()
+
+
+def test_consolidate_block_benchmarks(tmp_path):
+    store = server.Store(tmp_path / "db.sqlite3")
+    tasks = (
+        "g1d_stack_blocks",
+        "g1d_general_pickup",
+        "g1d_build_block_pattern",
+        "g1d_sort_blocks_by_color",
+        "g1d_sort_blocks_by_shape",
+    )
+    store.sync("task", {t: {} for t in tasks})
+    pat_job = [{"task": "g1d_build_block_pattern", "env_cfg": "g1d", "seed": 900, "layouts": 30}]
+    sort_jobs = [
+        {"task": "g1d_sort_blocks_by_color", "env_cfg": "g1d", "seed": 900, "layouts": 30},
+        {"task": "g1d_sort_blocks_by_shape", "env_cfg": "g1d", "seed": 900, "layouts": 30},
+    ]
+    base_jobs = [
+        {"task": "g1d_stack_blocks", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 55},
+        {"task": "g1d_general_pickup", "env_cfg": "g1d_shenzhen_lab", "seed": 0, "layouts": 34},
+    ]
+    gen = {"spatial": 2, "scene": 0, "object": 0, "camera": 0, "language": 0, "notes": "深圳"}
+    store.update(
+        "benchmark",
+        "blocks@v1",
+        {"name": "积木", "status": "active", "version": 1, "jobs": base_jobs, "generalization": gen},
+        by="x",
+    )
+    store.update(
+        "benchmark",
+        "block_pattern@v1",
+        {
+            "name": "照图搭积木",
+            "status": "active",
+            "version": 1,
+            "jobs": pat_job,
+            "generalization": {**gen, "scene": 1},
+        },
+        by="x",
+    )
+    store.update(
+        "benchmark",
+        "block_sort@v1",
+        {
+            "name": "按卡片分拣积木",
+            "status": "active",
+            "version": 1,
+            "jobs": sort_jobs,
+            "generalization": {**gen, "object": 2},
+        },
+        by="x",
+    )
+    assert server.benchmarks.consolidate_block_benchmarks(store)
+    assert not server.benchmarks.consolidate_block_benchmarks(store)
+    v2 = store.get("benchmark", "blocks@v2")
+    assert v2["status"] == "active" and len(v2["jobs"]) == 5
+    assert store.get("benchmark", "blocks@v1")["status"] == "deprecated"
+    assert store.get("benchmark", "block_pattern@v1")["status"] == "deprecated"
+    assert store.get("benchmark", "block_sort@v1")["status"] == "deprecated"
+
+
+def test_models(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "EVALS_DIR", tmp_path / "evals")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    store.add_user("carl", "password1", "旁人")
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    model, add = "/api/items?kind=model&id=openwam", "/api/model-version"
+    v1 = {"name": "1.1.0", "code": "github.com/x/owam@abc serve_g1d.py", "weights": "/mnt/data/ckpt/step1000"}
+    v1["train_dataset"] = "d@v1"
+    store.update("simdataset", "d@v1", {"name": "d", "status": "published", "parts": []}, by="x")
+    try:
+        assert call("bob", "PUT", "/api/items?kind=model&id=Bad", {"name": "x"})[0] == 400
+        assert call("bob", "PUT", model, {"name": " "})[0] == 400
+        assert call("bob", "PUT", model, {"name": "x", "versions": [v1]})[0] == 400  # versions only via add
+        status, doc = call("bob", "PUT", model, {"name": "OpenWAM", "framework": "OpenWAM"})
+        assert status == 200 and doc["owner"] == "bob" and doc["versions"] == []
+        assert call("carl", "PUT", model, {"name": "y"})[0] == 403  # admins or whoever registered it
+        assert call("carl", "POST", add, {"id": "openwam", **v1})[0] == 403
+        assert call("bob", "POST", add, {"id": "nope", **v1})[0] == 404
+        oss = "oss://ai-yw2030-oss/2030-EAI/ckpt/step1000"
+        status, doc = call("bob", "POST", add, {"id": "openwam", **v1, "weights": oss})
+        assert status == 400 and "/mnt/data/ckpt/step1000" in doc["error"]  # paths on the DSW hosts only
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "weights": "5090-2:/data/ckpt"})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "name": ""})[0] == 400  # a version name
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "name": "1 .1"})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "train_dataset": ""})[0] == 400  # training data
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "train_dataset": "nope@v1"})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "train_external": "真机 380 条"})[0] == 400  # not both
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "code": ""})[0] == 400
+        assert call("bob", "POST", add, {"id": "openwam", **v1, "extra": "x"})[0] == 400
+        status, doc = call("bob", "POST", add, {"id": "openwam", **v1})  # v1 needs no changes
+        assert status == 200 and doc["versions"][0]["version"] == 1 and doc["versions"][0]["by"] == "成员"
+        assert call("bob", "POST", add, {"id": "openwam", **v1})[0] == 400  # v2 says what changed
+        assert call("boss", "POST", add, {"id": "openwam", **v1, "changes": "多训 1000 步"})[0] == 400  # same name
+        v2 = {"id": "openwam", **v1, "name": "1.1.0.post", "changes": "多训 1000 步"}
+        status, doc = call("boss", "POST", add, v2)
+        assert status == 200 and [v["version"] for v in doc["versions"]] == [1, 2]
+        assert doc["versions"][1]["name"] == "1.1.0.post"
+        ev = "/api/items?kind=evaluation&id=openwam-v2-20261102"
+        jobs = [{"task": "t", "env_cfg": "g1d", "seed": 0, "layouts": 1}]
+        store.update("benchmark", "b@v1", {"name": "b", "status": "active", "jobs": jobs}, by="x")
+        scope = {"benchmark": "b@v1", "train_dataset": "d@v1"}
+        assert call("bob", "PUT", ev, {"registered": True, "reg": {"model_name": "free text", **scope}})[0] == 400
+        bad = {"model": "openwam", "model_version": 3, **scope}
+        assert call("bob", "PUT", ev, {"registered": True, "reg": bad})[0] == 400
+        status, doc = call(
+            "bob", "PUT", ev, {"registered": True, "reg": {"model": "openwam", "model_version": 2, **scope}}
+        )
+        assert status == 200 and doc["reg"]["checkpoint"] == v1["weights"] and doc["reg"]["changes"] == "多训 1000 步"
+        request = json.loads((tmp_path / "evals/openwam-v2-20261102/request.json").read_text(encoding="utf-8"))
+        assert (
+            request["version"] == "1.1.0.post" and request["model_name"] == "OpenWAM" and request["code"] == v1["code"]
+        )
+        baseline = {
+            "registered": True,
+            "reg": {"model_name": "脚本专家", "framework": "scripted_demo", "benchmark": "b@v1"},
+        }
+        assert call("bob", "PUT", "/api/items?kind=evaluation&id=scripted-x", baseline)[0] == 200  # no model
+        old = {"registered": True, "reg": {"model_name": "OpenWAM", "checkpoint": "5090-2:/data/s3000", "version": "x"}}
+        store.update("evaluation", "old-run", old, by="x")  # from before model registration
+        imp = {
+            "id": "openwam",
+            **v1,
+            "name": "s3000",
+            "weights": "5090-2:/data/s3000",
+            "changes": "多训",
+            "imported_from": "old-run",
+        }
+        assert call("bob", "POST", add, imp)[0] == 403  # admins only
+        assert call("boss", "POST", add, {**imp, "weights": "5090-2:/data/other"})[0] == 400  # what it ran
+        assert call("boss", "POST", add, {**imp, "label": "x" * 41})[0] == 400
+        status, doc = call("boss", "POST", add, {**imp, "label": "step3000"})
+        assert status == 200 and doc["versions"][2]["imported_from"] == "old-run" and doc["versions"][2]["label"]
+        assert call("boss", "POST", add, imp)[0] == 409  # one version per evaluation
+        link = {"registered": True, "reg": {"model": "openwam", "model_version": 3}}
+        assert call("bob", "PUT", ev, link)[0] == 409  # that version belongs to old-run only
+        status, doc = call("boss", "PUT", "/api/items?kind=evaluation&id=old-run", link)
+        assert status == 200 and doc["reg"] == {**old["reg"], "model": "openwam", "model_version": 3}
+        assert call("bob", "PUT", model, {"owner": "carl"})[0] == 403  # admins hand a model over
+        assert call("boss", "PUT", model, {"owner": "nobody"})[0] == 403
+        assert call("boss", "PUT", model, {"owner": "carl"})[1]["owner"] == "carl"
+        assert call("boss", "PUT", "/api/items?kind=model&id=m2", {"name": "M", "owner": "bob"})[1]["owner"] == "bob"
+        assert call("boss", "PUT", "/api/items?kind=evaluation&id=old-run", {"reg": old["reg"]})[0] == 200
+        assert call("boss", "PUT", model, {"owner": "bob"})[0] == 200
+        assert call("carl", "DELETE", model)[0] == 403
+        assert call("bob", "DELETE", model)[0] == 409  # an evaluation uses it
+        assert call("bob", "DELETE", ev)[0] == 200 and call("bob", "DELETE", model)[0] == 200
+    finally:
+        httpd.shutdown()
+
+
+def test_sim_datasets(tmp_path, monkeypatch):
+    registry = tmp_path / "registry.json"
+    names = [p for d in server.sim_datasets.DEFAULTS for p in d["parts"]] + ["g1d_extra_100"]
+    location = {"host": "5090-6", "run": "/data/run", "path": "out"}
+    registry.write_text(
+        json.dumps({"datasets": [{"name": n, "task": "t", "episodes": 100, "location": location} for n in names]})
+    )
+    parts = server.sim_datasets.parts(registry)
+    assert len(parts) == len(names) and parts[0]["location"] == "5090-6:/data/run/out"
+    monkeypatch.setattr(server.Handler, "info", {"datagen_parts": parts}, raising=False)
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    assert server.sim_datasets.seed_defaults(store) == 3 and server.sim_datasets.seed_defaults(store) == 0
+    for doc in store.list("simdataset"):
+        assert server.sim_datasets.error(doc, set(names)) == ""
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    v1, v2 = "/api/items?kind=simdataset&id=blocks@v1", "/api/items?kind=simdataset&id=blocks@v2"
+    try:
+        assert call("bob", "PUT", v1, {"name": "x"})[0] == 403  # sim admins only
+        assert call("boss", "PUT", v1, {"parts": ["g1d_extra_100"]})[1]["parts"] == ["g1d_extra_100"]  # a draft
+        assert call("boss", "PUT", v1, {"status": "published"})[1]["status"] == "published"
+        assert call("boss", "PUT", v1, {"parts": names[:1]})[0] == 409  # a published version keeps its parts
+        new = "/api/items?kind=simdataset&id=mix@v1"
+        assert call("boss", "PUT", new, {"name": "x", "parts": ["nope"]})[0] == 400  # not in registry.json
+        assert call("boss", "PUT", new, {"name": "x", "parts": names[:1] * 2})[0] == 400
+        assert call("boss", "PUT", "/api/items?kind=simdataset&id=mix@v2", {"name": "x", "parts": names[:1]})[0] == 400
+        status, doc = call("boss", "PUT", new, {"name": "混合", "parts": names[:2]})
+        assert status == 200 and doc["version"] == 1 and doc["status"] == "draft"
+        assert call("bob", "POST", "/api/simdataset-fork", {"id": "blocks@v1"})[0] == 403
+        status, doc = call("boss", "POST", "/api/simdataset-fork", {"id": "blocks@v1"})
+        assert (
+            status == 200
+            and doc["id"] == "blocks@v2"
+            and doc["status"] == "draft"
+            and doc["forked_from"] == "blocks@v1"
+        )
+        assert call("boss", "PUT", v2, {"parts": names[:3], "version": 9})[1]["version"] == 2  # the version is fixed
+        assert call("bob", "DELETE", v2)[0] == 403 and call("boss", "DELETE", v2)[0] == 200
+    finally:
+        httpd.shutdown()
+
+
+def test_task_lock_and_rounds(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "TASKS_DIR", tmp_path / "tasks")
+    monkeypatch.setattr(server, "COLLECTIONS_DIR", tmp_path / "collections")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.add_user("bob", "password1", "成员")
+    store.add_user("carl", "password1", "负责人")
+    store.sync("task", {"g1d_stack_blocks": {"module": "task/RoboDojo/tasks/g1d_stack_blocks.py"}})
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    monkeypatch.setattr(server.Handler, "info", {"experts": {"g1d_stack_blocks": [{"version": "v1"}]}}, raising=False)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def call(user, method, path, body=None):
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session(user)}"}
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, json.dumps(body) if body is not None else None, cookie)
+        resp = conn.getresponse()
+        body = resp.read()
+        try:
+            return resp.status, json.loads(body or "null")
+        except ValueError:  # send_error() answers HTML
+            return resp.status, None
+
+    task = "/api/items?kind=task&id=g1d_wipe_table"
+    reg = {"name": "擦桌子", "definition": "用海绵擦掉污渍", "success": "污渍清除", "roles": []}
+    try:
+        status, doc = call("bob", "PUT", task, {"registered": True, "reg": reg, "owner": "carl", "locked": False})
+        assert status == 200 and doc["locked"] and doc["lock_history"][0]["note"] == "登记"  # locked as entered
+        written = json.loads((tmp_path / "tasks/g1d_wipe_table/registration.json").read_text(encoding="utf-8"))
+        assert written["locked"] is True
+        assert call("bob", "PUT", task, {"reg": {**reg, "success": "x"}})[0] == 409
+        assert call("bob", "PUT", task, {"notes": "备注不在定义里"})[0] == 200
+        assert call("bob", "PUT", task, {"lock_action": "unlock", "lock_note": "改判据"})[0] == 403
+        assert call("boss", "PUT", task, {"lock_action": "unlock"})[0] == 400  # a reason is required
+        assert call("boss", "PUT", task, {"lock_action": "unlock", "reg": {}})[0] == 400
+        assert not call("boss", "PUT", task, {"lock_action": "unlock", "lock_note": "改判据"})[1]["locked"]
+        status, doc = call("bob", "PUT", task, {"reg": {**reg, "success": "污渍面积 < 5%"}})
+        assert status == 200 and doc["lock_history"][-1]["action"] == "edit"
+        assert call("bob", "PUT", task, {"lock_action": "lock"})[0] == 403  # admins or the owner confirm
+        status, doc = call("carl", "PUT", task, {"lock_action": "lock"})
+        assert status == 200 and [e["action"] for e in doc["lock_history"]] == ["lock", "unlock", "edit", "lock"]
+        assert call("boss", "PUT", "/api/items?kind=task&id=g1d_stack_blocks", {"lock_action": "lock"})[0] == 409
+        assert call("bob", "DELETE", task)[0] == 403  # a locked definition: admins only
+
+        r1 = "/api/items?kind=collection&id=g1d_wipe_table-r1"
+        plan = {"task": "g1d_wipe_table", "source": "expert", "target": 100, "scenes": ["real_scene3_lab"]}
+        assert call("bob", "PUT", "/api/items?kind=collection&id=g1d_wipe_table", {"registered": True})[0] == 400
+        assert (
+            call("bob", "PUT", "/api/items?kind=collection&id=g1d_nope-r1", {"registered": True, "reg": plan})[0] == 400
+        )
+        status, doc = call("bob", "PUT", r1, {"registered": True, "reg": plan, "submitter": "forged"})
+        assert status == 200 and doc["submitter"] == "bob" and doc["status"] == "submitted"
+        request = json.loads((tmp_path / "collections/g1d_wipe_table-r1/request.json").read_text(encoding="utf-8"))
+        assert request["round"] == "g1d_wipe_table-r1" and request["target"] == 100
+        code_round = "/api/items?kind=collection&id=g1d_stack_blocks-r1"  # a task defined in code also gets rounds
+        pinned = {"registered": True, "reg": {"task": "g1d_stack_blocks", "expert": "v9"}}
+        assert call("bob", "PUT", code_round, pinned)[0] == 400  # not a registered expert version
+        pinned["reg"]["expert"] = "v1"
+        assert call("bob", "PUT", code_round, pinned)[0] == 200
+        request = json.loads((tmp_path / "collections/g1d_stack_blocks-r1/request.json").read_text(encoding="utf-8"))
+        assert request["expert"] == "v1"
+
+        synced = tmp_path / "collections/g1d_stack_blocks-r2"  # an RSI round the agent ran and published itself
+        synced.mkdir(parents=True)
+        (synced / "round.json").write_text(json.dumps({"task": "g1d_stack_blocks", "source": "rsi", "target": 300}))
+        (synced / "result.json").write_text(json.dumps({"accepted": 280, "attempts": 400, "dataset": "d"}))
+        (tmp_path / "collections/bad name").mkdir()
+        found = server.scan_collections()
+        assert set(found) == {"g1d_wipe_table-r1", "g1d_stack_blocks-r1", "g1d_stack_blocks-r2"}
+        assert found["g1d_stack_blocks-r2"]["round"]["source"] == "rsi" and found["g1d_stack_blocks-r2"]["result"]
+        store.sync("collection", found)
+        assert call("boss", "DELETE", "/api/items?kind=collection&id=g1d_stack_blocks-r2")[0] == 409
+        store.add_user("dave", "password1")
+        assert call("dave", "DELETE", r1)[0] == 403 and call("bob", "DELETE", r1)[0] == 200
+        assert not (tmp_path / "collections/g1d_wipe_table-r1/request.json").exists()
+    finally:
+        httpd.shutdown()
+
+
+def test_task_videos_and_draft(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "TASKS_DIR", tmp_path / "tasks")
+    monkeypatch.setattr(server, "COLLECTIONS_DIR", tmp_path / "collections")
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("bob", "password1", "成员")
+    server.Handler.store, server.Handler.scan_args = store, (tmp_path, [tmp_path])
+    server.Handler.roots, server.Handler.failures, server.core.FAIL_DELAY = [tmp_path], {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    cookie = {"Cookie": f"{server.COOKIE}={store.open_session('bob')}"}
+
+    def call(method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+        conn.request(method, path, body if isinstance(body, bytes) or body is None else json.dumps(body), cookie)
+        resp = conn.getresponse()
+        return resp.status, json.loads(resp.read() or "null")
+
+    task = "/api/items?kind=task&id=g1d_pour_two"
+    try:
+        assert call("POST", "/api/task-video?id=g1d_pour_two&name=a.mp4", b"x")[0] == 400  # not registered yet
+        status, doc = call(
+            "PUT", task, {"registered": True, "reg": {"name": "倒豆", "definition": "倒豆子"}, "owner": "bob"}
+        )
+        assert status == 200 and not doc.get("locked")  # no success check yet: the coding agent drafts it
+        assert call("POST", "/api/task-video?id=g1d_pour_two&name=a.exe", b"x")[0] == 400
+        status, body = call("POST", "/api/task-video?id=g1d_pour_two&name=../ep%201.MP4", b"0123")
+        assert status == 200 and body["path"] == str(tmp_path / "tasks/g1d_pour_two/videos/ep_1.mp4")
+        assert server.task_files("g1d_pour_two")["videos"] == [body["path"]]
+        assert call("PUT", task, {"lock_action": "lock"})[0] == 409  # nothing to confirm yet
+        draft = {"name_en": "Pour Two", "definition": "左手倒进右杯", "success": "豆子全在右杯"}
+        draft["roles"] = [{"label": "cup", "count": 1, "candidates": ["Rigid/cup/00000"]}]
+        (tmp_path / "tasks/g1d_pour_two/definition.json").write_text(json.dumps(draft, ensure_ascii=False))
+        store.set_auto(
+            "task", "g1d_pour_two", "definition_draft", server.task_files("g1d_pour_two")["definition_draft"]
+        )
+        assert call("PUT", "/api/items?kind=collection&id=g1d_pour_two-r1", {"registered": True, "reg": {}})[0] == 400
+        status, doc = call("PUT", task, {"lock_action": "lock"})
+        assert status == 200 and doc["locked"]
+        assert doc["reg"]["definition"] == "倒豆子" and doc["reg"]["success"] == "豆子全在右杯"  # the user's text wins
+        assert doc["reg"]["roles"] == draft["roles"] and doc["reg"]["name_en"] == "Pour Two"
+        assert call("PUT", "/api/items?kind=collection&id=g1d_pour_two-r1", {"registered": True, "reg": {}})[0] == 200
+        assert call("DELETE", f"/api/photo?path={quote(body['path'])}")[0] == 200
+        assert not Path(body["path"]).exists()
+    finally:
+        httpd.shutdown()
 
 
 def test_object_review_and_libraries(tmp_path, monkeypatch):
@@ -676,7 +1359,7 @@ def test_object_review_and_libraries(tmp_path, monkeypatch):
     oid = "Rigid/cup/00000"
     store.sync("object", {oid: {"built": False}})
     server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
-    server.Handler.failures, server.FAIL_DELAY = {}, 0
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
@@ -715,6 +1398,13 @@ def test_object_review_and_libraries(tmp_path, monkeypatch):
         assert call("bob", "PUT", obj, {"photo_order": "c.jpg"})[0] == 400
         doc = call("bob", "PUT", obj, {"photo_order": ["c.jpg", "a.jpg"]})[1]
         assert doc["auto"]["photos"] == ["/r/c.jpg", "/r/a.jpg", "/r/b.jpg"]  # unlisted ones stay at the end
+
+        assert call("bob", "PUT", obj, {"hidden": True})[0] == 403  # hiding is for admins
+        assert call("boss", "PUT", obj, {"hidden": "yes"})[0] == 400
+        assert call("boss", "PUT", obj, {"hidden": True, "name": "x"})[0] == 400  # a hide request carries nothing else
+        assert call("boss", "PUT", "/api/items?kind=object&id=Rigid/none/00000", {"hidden": True})[0] == 404
+        assert call("boss", "PUT", obj, {"hidden": True})[1]["hidden"] is True
+        assert call("boss", "PUT", obj, {"hidden": False})[1]["hidden"] is False
 
         store.sync("object", {oid: {"built": True, "check": {"checked_at": "t2"}}})  # rebuilt: review again
         assert server.review_state(store.get("object", oid)) == "review"

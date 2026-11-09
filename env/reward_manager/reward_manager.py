@@ -966,6 +966,27 @@ class RewardManager:
         args = {"label_A": label_A, "label_B": label_B, "x_threshold": x_threshold}
         return ("is_A_on_B_right", args)
 
+    # the atomic block tasks (scripts/objects/block_atomic.py; geometry in block_checks.py)
+    def is_block_placed_on(self, label, mark, size, table_z, radius=0.02):
+        args = {"label": label, "mark": mark, "size": list(size), "table_z": table_z, "radius": radius}
+        return ("is_block_placed_on", args)
+
+    def is_block_stacked_on(self, top, base, top_size, base_size, xy_tol=0.015, z_tol=0.008):
+        args = {"top": top, "base": base, "top_size": list(top_size), "base_size": list(base_size)}
+        return ("is_block_stacked_on", {**args, "xy_tol": xy_tol, "z_tol": z_tol})
+
+    def is_block_lifted(self, label, size, table_z, height=0.05):
+        return ("is_block_lifted", {"label": label, "size": list(size), "table_z": table_z, "height": height})
+
+    def is_block_yaw_aligned(self, label, axis_deg=0.0, period=180, tol=10.0):
+        return ("is_block_yaw_aligned", {"label": label, "axis_deg": axis_deg, "period": period, "tol": tol})
+
+    def is_blocks_in_row(self, labels, gap_range=(0.035, 0.07), y_tol=0.015):
+        return ("is_blocks_in_row", {"labels": list(labels), "gap_range": list(gap_range), "y_tol": y_tol})
+
+    def is_block_near(self, label, xy, tol=0.03):
+        return ("is_block_near", {"label": label, "xy": list(xy), "tol": tol})
+
     def is_all_gripper_open(self, open_threshold=0.6):
         args = {"open_threshold": open_threshold}
         return ("is_all_gripper_open", args)
@@ -1011,6 +1032,39 @@ class RewardManager:
     def is_joint_position_below_ratio(self, label, percentage=0.3, tag=None):
         args = {"label": label, "percentage": percentage, "tag": tag}
         return ("is_joint_position_below_ratio", args)
+
+    def is_pattern_built(
+        self,
+        label_list,
+        target,
+        yaw_period,
+        anchor=0,
+        xy_threshold=0.015,
+        z_threshold=0.01,
+        tilt_threshold=10,
+        yaw_threshold=15,
+        groups=None,
+    ):
+        args = {
+            "label_list": label_list,
+            "target": target,
+            "yaw_period": yaw_period,
+            "anchor": anchor,
+            "xy_threshold": xy_threshold,
+            "z_threshold": z_threshold,
+            "tilt_threshold": tilt_threshold,
+            "yaw_threshold": yaw_threshold,
+            "groups": groups,
+        }
+        return ("is_pattern_built", args)
+
+    def is_fluid_fill_in_range(self, label_A, label_B, fill=(0.3, 0.75), label_C=None, spill_max=0.05):
+        args = {"label_A": label_A, "label_B": label_B, "fill": list(fill), "label_C": label_C, "spill_max": spill_max}
+        return ("is_fluid_fill_in_range", args)
+
+    def is_fluid_in_cup_profile(self, label_A, label_B, share=0.95):
+        args = {"label_A": label_A, "label_B": label_B, "share": share}
+        return ("is_fluid_in_cup_profile", args)
 
     def is_A_xy_distance_close_to_pos(self, label, pos, dis_threshold=0.03):
         args = {"label": label, "pos": pos, "dis_threshold": dis_threshold}

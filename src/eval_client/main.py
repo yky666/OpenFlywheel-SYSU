@@ -143,6 +143,22 @@ from env.camera_manager.capture.render_sync import add_zero_delay_kit_args
 
 add_zero_delay_kit_args(args_cli)
 
+
+def add_single_gpu_kit_args(args):
+    """Render on one GPU: multi-GPU rendering makes every client allocate memory on all GPUs.
+
+    CUDA_VISIBLE_DEVICES does not hide GPUs from Vulkan, so with one GPU visible the renderer is pointed at it
+    explicitly (it would default to GPU 0); with all visible, AppLauncher renders on --device's GPU.
+    """
+    kit = [args.kit_args or "", "--/renderer/multiGpu/enabled=false"]
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "")
+    if visible.isdigit() and "--/renderer/activeGpu=" not in kit[0]:
+        kit += [f"--/renderer/activeGpu={visible}", "--/physics/cudaDevice=0"]
+    args.kit_args = " ".join(kit).strip()
+
+
+add_single_gpu_kit_args(args_cli)
+
 # launch omniverse app
 app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app

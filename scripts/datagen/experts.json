@@ -1,0 +1,353 @@
+{
+  "about": "Versions of the scripted experts per task (scripts/datagen/experts.py). Append only: an improved expert is a new version; registry.json entries name theirs in `expert`.",
+  "experts": {
+    "g1d_sort_blocks_by_color": [
+      {
+        "version": "v1",
+        "plugin": "g1d_sort_blocks_by_color",
+        "acceptance": "sorted_v1",
+        "commit": "ce0b87a13233174596fb3e5a96848539ead334db",
+        "created": "2026-11-01",
+        "summary": "第一版：block_sort_actions 经 Limiter 限速，按卡片颜色把积木放进对应托盘",
+        "sources": {
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "1e68ab7bf6e723a868e1a8515dfe950430b76757328e1b2b0855569780d03ae0",
+          "scripts/datagen/plugins/g1d_sort_blocks_by_color.py": "37ae29f3b17f368a1d1cb2bcae9a3e5475bc4d88c8a39bfdc6a67c3deeddcde0",
+          "scripts/g1d/scripted_demo.py": "e40fcc0f11c922e9498ccb7053b9bcbe4c2ab4814d1ea7c0412119d8c69b0169",
+          "scripts/objects/block_patterns.py": "13b53bac8634482e34e4ad1c4de32f248119bd7cfb5222f2fd8643f5344d6276",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_sort_blocks_by_shape": [
+      {
+        "version": "v1",
+        "plugin": "g1d_sort_blocks_by_shape",
+        "acceptance": "sorted_v1",
+        "commit": "ce0b87a13233174596fb3e5a96848539ead334db",
+        "created": "2026-11-01",
+        "summary": "第一版：block_sort_actions 经 Limiter 限速，按卡片形状把积木放进对应托盘",
+        "sources": {
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "1e68ab7bf6e723a868e1a8515dfe950430b76757328e1b2b0855569780d03ae0",
+          "scripts/datagen/plugins/g1d_sort_blocks_by_color.py": "37ae29f3b17f368a1d1cb2bcae9a3e5475bc4d88c8a39bfdc6a67c3deeddcde0",
+          "scripts/datagen/plugins/g1d_sort_blocks_by_shape.py": "3e1189eacb5bbec87ec2c7d2334cb65f6b621479eec57a37940a01af30e1f136",
+          "scripts/g1d/scripted_demo.py": "e40fcc0f11c922e9498ccb7053b9bcbe4c2ab4814d1ea7c0412119d8c69b0169",
+          "scripts/objects/block_patterns.py": "13b53bac8634482e34e4ad1c4de32f248119bd7cfb5222f2fd8643f5344d6276",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_build_block_pattern": [
+      {
+        "version": "v1",
+        "plugin": "g1d_build_block_pattern",
+        "acceptance": "pattern_built_v1",
+        "commit": "1afa53c1896cc04db07807a9d1f35c30c7febb9c",
+        "created": "2026-11-01",
+        "summary": "第一版：照卡片摆图案；同一只手连续抓取，空闲的手在后台让开",
+        "sources": {
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "1e68ab7bf6e723a868e1a8515dfe950430b76757328e1b2b0855569780d03ae0",
+          "scripts/g1d/scripted_demo.py": "a43d7620848b37f298d79f64625a7ecdacd33a1951d44af878223afc9ac58bdb",
+          "scripts/objects/block_patterns.py": "13b53bac8634482e34e4ad1c4de32f248119bd7cfb5222f2fd8643f5344d6276",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2"
+        }
+      },
+      {
+        "version": "v2",
+        "plugin": "g1d_build_block_pattern",
+        "acceptance": "pattern_built_v2",
+        "commit": "dd43de7d03fd4d502f3b23b25d07d880378d7b73",
+        "created": "2026-11-02",
+        "summary": "十种图案带颜色和干扰物，与六个原子积木任务共用积木动作",
+        "sources": {
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/g1d/scripted_demo.py": "557521080e1a192d1b8068358a42801eb29b721ea2076ba4455019e1df24d99c",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_pour_beans_half_cup": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pour_beans_half_cup",
+        "acceptance": "half_cup_v1",
+        "commit": "0f8bb2efe20c43089bfc3ea05d5981bdead500d6",
+        "created": "2026-11-01",
+        "summary": "第一版：按真机 Eps380 数据倒半杯红豆（PR #78）",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_half_cup.py": "4e93a20f63e2b1846b12469604ba2470ca5d42cfd58de2fb532595cd1515f4e5",
+          "scripts/datagen/plugins/g1d_pour_beans_measuring_cups.py": "bebdfcb68e5ec0ea0811456859e16a950aff241a09c35097c4b57e4db31bd373",
+          "scripts/g1d/collect_office_beans.py": "d90d6e7c49631f725a6eacab0ad5199f5b4bd06e3e920f8af2aa1ab04351bd58",
+          "scripts/g1d/scripted_demo.py": "83f502ff873601212b23d25abde367dd0b5789094871eb9f32269e4ee122455d",
+          "scripts/objects/block_patterns.py": "13b53bac8634482e34e4ad1c4de32f248119bd7cfb5222f2fd8643f5344d6276",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2"
+        }
+      }
+    ],
+    "g1d_pour_beans_cup_or_mug": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pour_beans_cup_or_mug",
+        "acceptance": "all_beans_retained_any_target_v2",
+        "commit": "1d39c9d0a33fbd080d389d370281299c623d9034",
+        "created": "2026-10-21",
+        "summary": "第一版：倒进量杯或马克杯（任一目标），深圳场景",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_cup_or_mug.py": "18d1b0fb90b8dd985e6fa537f97f8582f3c40a1abb44be9ce25bfe35769337e9",
+          "scripts/datagen/plugins/g1d_pour_beans_measuring_cups.py": "58ab082abaa45ae77c61452ecd2ef61d75c35f815055f743a4485c05c20979e3",
+          "scripts/g1d/collect_office_beans.py": "ebd3036ec12d24fbf4e26cbdcdde7d43a3e3f91e4a684264f3cd7179300da292",
+          "scripts/g1d/scripted_demo.py": "56e469292cf7c3759ca691d9a5aca53a9555189ace10006ad2b20523c01311fe",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2"
+        }
+      }
+    ],
+    "g1d_pour_beans_measuring_cups": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pour_beans_measuring_cups",
+        "acceptance": "all_beans_retained_v2",
+        "commit": "c4b40e85eecb2ccdc08d5028a95fe6eb866c313a",
+        "created": "2026-10-19",
+        "summary": "第一版插件：标准 G1-D 采集流水线里的杯对杯倒豆（cup_to_cup_actions）；登记的三份量杯数据都早于插件，没有版本",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_measuring_cups.py": "58ab082abaa45ae77c61452ecd2ef61d75c35f815055f743a4485c05c20979e3",
+          "scripts/g1d/collect_office_beans.py": "ebd3036ec12d24fbf4e26cbdcdde7d43a3e3f91e4a684264f3cd7179300da292",
+          "scripts/g1d/scripted_demo.py": "a199b7a3c8d677e2f910e9a0dd814c631dfec85427d86a7ec82af51322d306f1",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e"
+        }
+      }
+    ],
+    "g1d_place_block_on_mark": [
+      {
+        "version": "v1",
+        "plugin": "g1d_place_block_on_mark",
+        "acceptance": "block_atomic_v1",
+        "commit": "dd43de7d03fd4d502f3b23b25d07d880378d7b73",
+        "created": "2026-11-02",
+        "summary": "第一版：原子积木动作（_block_atomic）经 Limiter",
+        "sources": {
+          "scripts/datagen/plugins/_block_atomic.py": "89ffc96aaf577ab5b055a3358a92bf166bd69c679a09e0b87a7ee983b31e7eca",
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/datagen/plugins/g1d_place_block_on_mark.py": "51d8945138b338e474e053777b40b2386a9d3ab711beb7a303f9862db857d57b",
+          "scripts/g1d/scripted_demo.py": "557521080e1a192d1b8068358a42801eb29b721ea2076ba4455019e1df24d99c",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_stack_block_on_block": [
+      {
+        "version": "v1",
+        "plugin": "g1d_stack_block_on_block",
+        "acceptance": "block_atomic_v1",
+        "commit": "dd43de7d03fd4d502f3b23b25d07d880378d7b73",
+        "created": "2026-11-02",
+        "summary": "第一版：原子积木动作（_block_atomic）经 Limiter",
+        "sources": {
+          "scripts/datagen/plugins/_block_atomic.py": "89ffc96aaf577ab5b055a3358a92bf166bd69c679a09e0b87a7ee983b31e7eca",
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/datagen/plugins/g1d_stack_block_on_block.py": "fa1d1f1dd78ddfedc368f034a1895c184f4078616b1e8bc646fb762cca49fe32",
+          "scripts/g1d/scripted_demo.py": "557521080e1a192d1b8068358a42801eb29b721ea2076ba4455019e1df24d99c",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_pick_named_block": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pick_named_block",
+        "acceptance": "block_atomic_v1",
+        "commit": "dd43de7d03fd4d502f3b23b25d07d880378d7b73",
+        "created": "2026-11-02",
+        "summary": "第一版：原子积木动作（_block_atomic）经 Limiter",
+        "sources": {
+          "scripts/datagen/plugins/_block_atomic.py": "89ffc96aaf577ab5b055a3358a92bf166bd69c679a09e0b87a7ee983b31e7eca",
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/datagen/plugins/g1d_pick_named_block.py": "a42e865f2d54c37aaf8b31f1a71b548dcede4015e020e019496742c54f15dfe1",
+          "scripts/g1d/scripted_demo.py": "557521080e1a192d1b8068358a42801eb29b721ea2076ba4455019e1df24d99c",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_put_block_in_tray": [
+      {
+        "version": "v1",
+        "plugin": "g1d_put_block_in_tray",
+        "acceptance": "block_atomic_v1",
+        "commit": "dd43de7d03fd4d502f3b23b25d07d880378d7b73",
+        "created": "2026-11-02",
+        "summary": "第一版：原子积木动作（_block_atomic）经 Limiter",
+        "sources": {
+          "scripts/datagen/plugins/_block_atomic.py": "89ffc96aaf577ab5b055a3358a92bf166bd69c679a09e0b87a7ee983b31e7eca",
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/datagen/plugins/g1d_put_block_in_tray.py": "625287958c5d6cb7c4a772f44f89a3c9c6ee6f4cda028692eacdbef846ad872b",
+          "scripts/g1d/scripted_demo.py": "557521080e1a192d1b8068358a42801eb29b721ea2076ba4455019e1df24d99c",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_line_up_blocks": [
+      {
+        "version": "v1",
+        "plugin": "g1d_line_up_blocks",
+        "acceptance": "block_atomic_v1",
+        "commit": "dd43de7d03fd4d502f3b23b25d07d880378d7b73",
+        "created": "2026-11-02",
+        "summary": "第一版：原子积木动作（_block_atomic）经 Limiter",
+        "sources": {
+          "scripts/datagen/plugins/_block_atomic.py": "89ffc96aaf577ab5b055a3358a92bf166bd69c679a09e0b87a7ee983b31e7eca",
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/datagen/plugins/g1d_line_up_blocks.py": "f4d3b5e715235cbf1de09943bd7fd8a8ea45290368f008b3f14c086788a8096c",
+          "scripts/g1d/scripted_demo.py": "557521080e1a192d1b8068358a42801eb29b721ea2076ba4455019e1df24d99c",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_rotate_block_parallel": [
+      {
+        "version": "v1",
+        "plugin": "g1d_rotate_block_parallel",
+        "acceptance": "block_atomic_v1",
+        "commit": "8e3fd591b30af703afe5f2b35e76eb8b51dc2f2e",
+        "created": "2026-11-02",
+        "summary": "转积木后夹爪完全张开再松手",
+        "sources": {
+          "scripts/datagen/plugins/_block_atomic.py": "89ffc96aaf577ab5b055a3358a92bf166bd69c679a09e0b87a7ee983b31e7eca",
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "c7b60be1862ba0db32e504ca8924a4900416fd4f0a244d186402e8ce2d8285d2",
+          "scripts/datagen/plugins/g1d_rotate_block_parallel.py": "1f19177861fcfe73375f8a293aa0c22db2f92cbe1112cc3c006bf5f2fad0dee8",
+          "scripts/g1d/scripted_demo.py": "983cce75d7a688c61ff03bef3a339b4f08140709ed59269721bd348cdd02b632",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "b34af4c0b58c1734c2feaba9457907ddd991ca08b5d35f0dbe28aec66050ece5"
+        }
+      }
+    ],
+    "g1d_pour_beans_plus": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pour_beans_plus",
+        "acceptance": "plus_v1",
+        "commit": "6733fe1711849803ccb855befeb3209cf1327385",
+        "created": "2026-11-05",
+        "summary": "每杯一套倒豆参数，带特权洒豆反馈和卡住时抖动；验收 plus_v1（杯子放稳 HOLD 帧即停录）",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_plus.py": "05fb62a7e340bc6100c38f2e4867188d1596e584a32e2c6e0099a5d01451fbc7",
+          "scripts/g1d/scripted_demo.py": "8f84123aa1c4aa997d03352d6827b24586e3575430027280a5419ee36872d810",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
+      },
+      {
+        "version": "v2",
+        "plugin": "g1d_pour_beans_plus",
+        "acceptance": "plus_v1",
+        "commit": "f4d3c1e8fb72811955512c6a0b606e9f454f8bc4",
+        "created": "2026-11-06",
+        "summary": "窄口杯池版本（分支 datagen-beans-plus-narrow）",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_plus.py": "45baa7793702660ffcdd82dda080fb37161b91ad4ee36ced1cc41431416e8b19",
+          "scripts/g1d/pick_bucket_demo.py": "6eed5d7e56e126bb162f1e7d5b1db527c84db3626ff7be147950f4e54a4270b3",
+          "scripts/g1d/scripted_demo.py": "ac154bcddd7be4a28f81791501a84682060a69e2ce9254fa2980f111122468dc",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
+      },
+      {
+        "version": "v3",
+        "plugin": "g1d_pour_beans_plus_v2",
+        "acceptance": "plus_v2",
+        "commit": "ad0ae5b1e85f2a200fb5f7f4ade200504d930571",
+        "created": "2026-11-09",
+        "summary": "录到脚本结束：两只杯子放下、松手、手退开，再保持 90 帧静止；验收 plus_v2（PR #197）",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_plus.py": "45baa7793702660ffcdd82dda080fb37161b91ad4ee36ced1cc41431416e8b19",
+          "scripts/datagen/plugins/g1d_pour_beans_plus_v2.py": "f2cccf6991440898ece4f1022147dd220f5e8fb0b2e455e4915c4bc774b8c19c",
+          "scripts/g1d/pick_bucket_demo.py": "6eed5d7e56e126bb162f1e7d5b1db527c84db3626ff7be147950f4e54a4270b3",
+          "scripts/g1d/scripted_demo.py": "ac154bcddd7be4a28f81791501a84682060a69e2ce9254fa2980f111122468dc",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
+      }
+    ],
+    "g1d_pour_beans_half_cup_rigid": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pour_beans_half_cup_rigid",
+        "acceptance": "half_cup_v1",
+        "commit": "ad0ae5b1e85f2a200fb5f7f4ade200504d930571",
+        "created": "2026-11-09",
+        "summary": "第一版：刚体豆变体，专家同半杯倒豆；还没有采过数据",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_half_cup.py": "ea4cd9f80e6bb9bd28c9d228d7ed141bbc126b44e4d5ea9ff983b2142a1cb597",
+          "scripts/datagen/plugins/g1d_pour_beans_half_cup_rigid.py": "05ae3a77dc620afda213a4be4f76fcf0785a353191affb4ea281dbc3f1070980",
+          "scripts/datagen/plugins/g1d_pour_beans_measuring_cups.py": "ce5917482c1f2210d778ae1b31c1761df8454a9e5902ff2c6ab7387887973c81",
+          "scripts/g1d/collect_office_beans.py": "06ce6eae58d31cddbfa2c37680f12f8df12fa2d9a89ef9ee1803207848b7e85f",
+          "scripts/g1d/pick_bucket_demo.py": "6eed5d7e56e126bb162f1e7d5b1db527c84db3626ff7be147950f4e54a4270b3",
+          "scripts/g1d/scripted_demo.py": "ac154bcddd7be4a28f81791501a84682060a69e2ce9254fa2980f111122468dc",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
+      }
+    ]
+  }
+}

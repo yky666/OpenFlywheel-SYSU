@@ -78,7 +78,12 @@ def main():
             continue
         m = UsdGeom.Mesh(prim)
         pts = np.array(m.GetPointsAttr().Get(), dtype=np.float64)
-        idx = np.array(m.GetFaceVertexIndicesAttr().Get(), dtype=np.int64)
+        flat = np.array(m.GetFaceVertexIndicesAttr().Get(), dtype=np.int64)
+        cnt = np.array(m.GetFaceVertexCountsAttr().Get(), dtype=np.int64)
+        start = np.r_[0, np.cumsum(cnt)[:-1]]
+        corner = np.array([[s, s + k, s + k + 1] for s, c in zip(start, cnt) for k in range(1, c - 1)],
+                          dtype=np.int64).ravel()  # fan triangles as face-corner indices (library meshes have quads)
+        idx = flat[corner]
         M = np.array(cache.GetLocalToWorldTransform(prim)).T
         P = (pts @ M[:3, :3].T + M[:3, 3])[idx]
         g = dict(path=str(prim.GetPath()), owner=owner_of(str(prim.GetPath())), collider=collider,
@@ -87,12 +92,13 @@ def main():
             nrm = m.GetNormalsAttr().Get()
             if nrm is not None and len(nrm):
                 N = np.array(nrm, dtype=np.float64) @ M[:3, :3].T
-                N = N[idx] if m.GetNormalsInterpolation() == UsdGeom.Tokens.vertex else N
+                N = N[idx] if m.GetNormalsInterpolation() == UsdGeom.Tokens.vertex else N[corner]
                 N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
                 g["normal"] = b64(N)
             pv = UsdGeom.PrimvarsAPI(prim).GetPrimvar("st")
             if pv and pv.HasValue():
-                g["uv"] = b64(np.array(pv.Get(), dtype=np.float64))
+                uv = np.array(pv.ComputeFlattened(), dtype=np.float64)
+                g["uv"] = b64(uv[idx] if pv.GetInterpolation() == UsdGeom.Tokens.vertex else uv[corner])
             mat, _ = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()
             g["material"] = material_info(mat)
             g["material_path"] = str(mat.GetPath()) if mat else ""

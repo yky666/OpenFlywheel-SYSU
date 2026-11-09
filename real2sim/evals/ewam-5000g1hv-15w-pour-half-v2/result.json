@@ -1,0 +1,29 @@
+{
+  "evaluated_at": "2026-11-01 19:00",
+  "summary": "零样本 0/33：严格验收 half_cup_v1 和任务判据都是 0。看过的回合（布局 0）里两只手停在起始位置附近的桌沿下方、没有伸向杯子，夹爪在空中合上（查过的 6 个回合手臂关节最多转 0.2–1.5 rad）；平均 0.7% 的豆子离开高杯（碰洒），没有一颗进目标杯。",
+  "runs": [
+    {
+      "task": "g1d_pour_beans_half_cup",
+      "env_cfg": "g1d_lab_beans_eps380",
+      "seed": 951,
+      "level": "L0",
+      "layouts": 34,
+      "repeats": 1,
+      "episodes": 33,
+      "success_rate": 0.0,
+      "ci95": [
+        0.0,
+        0.104
+      ],
+      "task_success_rate": 0.0,
+      "expert_success_rate": 0.647,
+      "rejected_at_start": 1,
+      "mean_out_of_tall_cup": 0.0066,
+      "episodes_with_beans_in_target": 0,
+      "mean_chunk_seconds": 1.796,
+      "eval_time": 34,
+      "result_dir": "5090-6:/data/robodojo-runs/ewam-pour-half-20261101/output/policy_eval/ewam_5000g1hv_15w"
+    }
+  ],
+  "issues": "布局 31 开局就有豆子不在高杯（脚本专家也遇到，疑似首帧右手离杯太近），算拒绝。这两个是预训练底座、没在 G1-D 倒豆数据上微调，0 是预期；降采样倍率（4）是从 G1-D eef30 微调配置推断的，权重自己的训练配置没找到。"
+}

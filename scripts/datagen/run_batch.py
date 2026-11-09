@@ -1,16 +1,21 @@
 """Collect a batch of accepted expert episodes on several GPUs.
 
 Shards a seed folder of candidate layouts into new seed folders marked as training layouts (split.json; the eval
-client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on each shard, one process per
-GPU (--per-gpu N for N per GPU), and stops once --target episodes are accepted. A shard whose process exits before
-every layout is recorded is queued again (a process records at most the task's eval_nums layouts, 50 by default).
+client then refuses them without --allow_train_layouts), runs scripts/datagen/collect.py on chunks of --chunk layouts
+(10) with --per-gpu processes per GPU (4 for a 32 GB 5090, which 8 run out of memory; 8 for a 96 GB H20), and stops
+once --target episodes are accepted. A chunk whose process exits 0 before every layout is recorded is queued again;
+a chunk that recorded nothing skips its first layout (status.json "skipped", retained on --resume).
+Workers on one GPU start one at a time: each next one starts only after the previous one has taken its first sim step.
+Started together on an H20, about half of them hang at the first camera capture; a worker that has not stepped within
+--start-timeout is killed and its chunk queued again, up to 3 times.
 
 Usage (Isaac env python, repo root):
     python scripts/datagen/run_batch.py --task g1d_pour_beans_measuring_cups --env-cfg g1d_beans_collect \
         --candidates 9 --shards 100-107 --gpus 0-7 --target 100 --output output/datagen/office-beans-v3
     python scripts/datagen/run_batch.py --output output/datagen/office-beans-v3 --resume
 Writes <output>/collection_config.json (code revision, source and asset hashes, layouts), raw/seed<N>/ episodes,
-worker_<N>.log and status.json. Then export with scripts/datagen/export.py and audit with scripts/datagen/audit.py.
+worker_<seed>_<first layout>.log and status.json. Then export with scripts/datagen/export.py and audit with
+scripts/datagen/audit.py.
 """
 
 import argparse
@@ -18,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -25,10 +31,13 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
+from scripts.datagen import experts  # noqa: E402
 from scripts.datagen.collect import SECTIONS, code_revision, layout_dir, layout_files, load_yaml, sha256  # noqa: E402
 
 SOURCES = ("scripts/datagen", "scripts/g1d", "scripts/objects", "src/eval_client", "env", "task/RoboDojo", "utils")
 THREADS = {k: "4" for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")}  # 8 Kit processes per box
+STEPPED = b"env0 step: "  # src/eval_client/eval_env.py, once the scene and cameras are up
+START_TRIES = 3
 
 
 def span(text):
@@ -63,7 +72,7 @@ def asset_hashes(layouts, env_cfg):
                 for e in entries:
                     kind = "Clutter" if e.get("type") == "cluttered" else section
                     folder = Path(object_dir(f"{kind}/{e.get('category', key)}/{e.get('category_idx', 0):05d}", assets))
-                    files |= {folder / "object.usdz", folder / "metadata.json"}
+                    files |= {folder / "object.usdz", folder / "object.usd", folder / "metadata.json"}
         room = (layout.get("Room") or {}).get("default")
         if room:
             files.add(assets / "Room" / room / f"{room}.usd")
@@ -93,9 +102,33 @@ def make_shards(args):
     return files[: len(shards) * per]
 
 
-def assign(slots, active, queue):
-    """[(slot, seed)] for free (gpu, k) slots in order, popping seeds off the queue until it runs out."""
-    return [(slot, queue.pop(0)) for slot in slots if slot not in active and queue]
+def assign(slots, active, queue, starting=()):
+    """[(slot, job)] for free (gpu, k) slots in order, popping jobs off the queue until it runs out; at most one per
+    GPU, and none on a GPU in starting."""
+    busy, out = set(starting), []
+    for slot in slots:
+        if slot not in active and slot[0] not in busy and queue:
+            busy.add(slot[0])
+            out.append((slot, queue.pop(0)))
+    return out
+
+
+def retry_layouts(seed, ids, left, skipped, returncode):
+    """Skip a reset-unstable layout only after a clean exit with no recording; startup timeouts retry it."""
+    left = list(left)
+    if returncode == 0 and len(left) == len(ids):
+        skipped.append(f"{seed}_{left.pop(0)}")
+    return left
+
+
+def stepped(path, offset):
+    with path.open("rb") as f:
+        f.seek(offset)
+        return STEPPED in f.read()
+
+
+def chunks(args, seed, ids):
+    return [(seed, ids[i : i + args.chunk]) for i in range(0, len(ids), args.chunk)]
 
 
 def accepted_count(raw):
@@ -105,6 +138,16 @@ def accepted_count(raw):
 def remaining(args, seed):
     done = {p.stem for p in (args.output / "raw" / f"seed{seed}").glob("episode_*.json")}
     return [i for i in range(len(layout_files(args.env_cfg, seed, args.task))) if f"episode_{i:06d}" not in done]
+
+
+def expert_version(args):
+    """experts.record for the workers' code (collect.py checks it again); exits when --expert's code is not here."""
+    try:
+        if args.expert:
+            args.plugin = experts.resolve(args.task, args.expert, args.plugin)["plugin"]
+        return experts.record(args.task, args.expert, args.plugin or args.task)
+    except experts.ExpertError as err:
+        sys.exit(f"[run_batch] {err}")
 
 
 def main():
@@ -117,20 +160,34 @@ def main():
     parser.add_argument("--shards", help="new seed folders for the shards, e.g. 100-107")
     parser.add_argument("--per-shard", type=int, default=50)
     parser.add_argument("--gpus", default="0", help="e.g. 0-7")
-    parser.add_argument("--per-gpu", type=int, default=1, help="worker processes per GPU")
+    parser.add_argument(
+        "--per-gpu", type=int, default=4, help="worker processes per GPU (4 on a 32 GB 5090, 8 on a 96 GB H20)"
+    )
+    parser.add_argument(
+        "--start-timeout", type=int, default=300, help="seconds for a worker to take its first sim step"
+    )
+    parser.add_argument("--chunk", type=int, default=10, help="layouts per worker process")
     parser.add_argument("--target", type=int, help="accepted episodes to collect")
     parser.add_argument("--python", default=sys.executable, help="Isaac env interpreter for the workers")
     parser.add_argument("--revision", help="code commit to record when this run dir is not a git checkout")
+    parser.add_argument("--no-trajectory", action="store_true", help="sidecars only (expert feasibility filter)")
+    parser.add_argument("--plugin", help="collect.py --plugin: another plugin of the task")
+    parser.add_argument("--expert", help="collect.py --expert: expert version of the task (experts.json), e.g. v2")
     args = parser.parse_args()
     config_path = args.output / "collection_config.json"
     if args.resume:
         config = json.loads(config_path.read_text())
         for key in ("task", "env_cfg", "candidates", "shards", "per_shard", "target"):
             setattr(args, key, config[key])
+        args.no_trajectory = config.get("no_trajectory", False)
+        args.plugin = config.get("plugin")
+        args.expert = (config.get("expert") or {}).get("version") if config.get("expert_pinned") else None
         config.setdefault("resumed_unix", []).append(time.time())
+        expert_version(args)
     else:
         if None in (args.task, args.env_cfg, args.candidates, args.shards, args.target):
             parser.error("--task, --env-cfg, --candidates, --shards and --target are required without --resume")
+        expert = expert_version(args)
         args.output.mkdir(parents=True, exist_ok=False)
         env_cfg = load_yaml(ROOT / "env_cfg" / f"{args.env_cfg}.yml")
         config = dict(
@@ -143,18 +200,25 @@ def main():
             shards=args.shards,
             per_shard=args.per_shard,
             target=args.target,
+            no_trajectory=args.no_trajectory,
+            plugin=args.plugin,
+            expert_pinned=bool(args.expert),
             revision=code_revision() or (dict(commit=args.revision, dirty=None) if args.revision else None),
             started_unix=time.time(),
         )
         layouts = make_shards(args)
         config.update(source_sha256=source_hashes(), asset_sha256=asset_hashes(layouts, env_cfg))
+        config["expert"] = expert
     write_json(config_path, config)
     raw, stop = args.output / "raw", args.output / "STOP"
     if stop.exists() and accepted_count(raw) < args.target:
         stop.unlink()
-    queue = [s for s in span(args.shards) if remaining(args, s)]
+    status_path = args.output / "status.json"
+    skipped = json.loads(status_path.read_text()).get("skipped", []) if args.resume and status_path.exists() else []
+    todo = {s: [i for i in remaining(args, s) if f"{s}_{i}" not in skipped] for s in span(args.shards)}
+    queue = [job for s, ids in todo.items() for job in chunks(args, s, ids)]
     slots = [(gpu, k) for k in range(args.per_gpu) for gpu in span(args.gpus)]  # fill every GPU once, then again
-    active, exits, status = {}, {}, {}
+    active, starting, hangs, exits, status = {}, {}, {}, {}, {}
     env = dict(os.environ, PYTHONPATH=".:XPolicyLab", OMNI_KIT_ACCEPT_EULA="YES", **THREADS)
     env["ROBODOJO_REVISION"] = json.dumps(config["revision"])
     while queue or active:
@@ -162,36 +226,67 @@ def main():
         if accepted >= args.target:
             stop.touch()
             queue.clear()
-        for slot, seed in assign(slots, active, queue):
-            gpu = slot[0]
-            log = (args.output / f"worker_{seed}.log").open("a")
+        for slot, (seed, ids) in assign(slots, active, queue, {gpu for gpu, _ in starting}):
+            gpu, name = slot[0], f"{seed}_{ids[0]}"
+            log_path = args.output / f"worker_{name}.log"
+            log = log_path.open("a")
+            offset = log_path.stat().st_size
             cmd = [args.python, "-u", "scripts/datagen/collect.py", "--task", args.task, "--env-cfg", args.env_cfg]
             cmd += ["--seed", str(seed), "--output", str(raw / f"seed{seed}"), "--stop-file", str(stop)]
-            cmd += ["--device", f"cuda:{gpu}", "--device_id", str(gpu)]
-            run_env = dict(env, ROBODOJO_RUN_ID=f"{args.output.name}-seed{seed}-{int(time.time())}")
+            cmd += ["--layout-ids", ",".join(map(str, ids)), "--device", "cuda:0", "--device_id", "0"]
+            cmd += ["--no-trajectory"] if args.no_trajectory else []
+            cmd += ["--plugin", args.plugin] if args.plugin else []
+            cmd += ["--expert", args.expert] if args.expert else []
+            # With every GPU visible each worker also keeps a CUDA context on all the others (~250 MB each), which
+            # with 4 workers per GPU on 8 GPUs pushes a card past 32 GB.
+            run_env = dict(env, CUDA_VISIBLE_DEVICES=str(gpu))
+            run_env["ROBODOJO_RUN_ID"] = f"{args.output.name}-seed{name}-{int(time.time())}"
             proc = subprocess.Popen(
                 cmd, cwd=ROOT, env=run_env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True
             )
-            active[slot] = (seed, proc, log)
-            print(f"[run_batch] seed {seed} on GPU {gpu}, pid {proc.pid}", flush=True)
-        for slot, (seed, proc, log) in list(active.items()):
+            active[slot] = (seed, ids, proc, log)
+            starting[slot] = (time.time(), log_path, offset)
+            print(f"[run_batch] seed {seed} layouts {ids[0]}-{ids[-1]} on GPU {gpu}, pid {proc.pid}", flush=True)
+        hung = set()
+        for slot, (t0, log_path, offset) in list(starting.items()):
+            seed, ids, proc, _ = active[slot]
+            if proc.poll() is not None or stepped(log_path, offset):
+                del starting[slot]
+            elif time.time() - t0 > args.start_timeout:
+                # Kit ignores SIGTERM while it hangs.
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                del starting[slot]
+                hung.add(slot)
+                name = f"{seed}_{ids[0]}"
+                hangs[name] = hangs.get(name, 0) + 1
+                print(f"[run_batch] seed {seed} layouts {ids[0]}-{ids[-1]} hung at startup, killed", flush=True)
+        for slot, (seed, ids, proc, log) in list(active.items()):
             if proc.poll() is not None:
                 log.close()
-                exits.setdefault(str(seed), []).append(proc.returncode)
+                name = f"{seed}_{ids[0]}"
+                exits.setdefault(name, []).append(proc.returncode)
                 del active[slot]
-                if proc.returncode == 0 and not stop.exists() and remaining(args, seed):
-                    queue.append(seed)  # stopped at eval_nums layouts: run the rest
+                left = [i for i in remaining(args, seed) if i in ids and f"{seed}_{i}" not in skipped]
+                retry = proc.returncode == 0 or (slot in hung and hangs[name] < START_TRIES)
+                if retry and not stop.exists() and left:
+                    left = retry_layouts(seed, ids, left, skipped, proc.returncode)
+                    if left:
+                        queue.append((seed, left))
         status = dict(
             accepted=accepted,
             attempted=len(list(raw.glob("seed*/episode_*.json"))),
             target=args.target,
-            active={str(s): p.pid for s, p, _ in active.values()},
-            queued=queue,
+            active={f"{s}_{ids[0]}": p.pid for s, ids, p, _ in active.values()},
+            queued=[f"{s}_{ids[0]}" for s, ids in queue],
+            starting=[f"{s}_{ids[0]}" for s, ids, _, _ in (active[slot] for slot in starting)],
+            startup_hangs=hangs,
             exit_codes=exits,
+            skipped=skipped,
             state="collecting" if accepted < args.target else "finishing",
             updated_unix=time.time(),
         )
-        write_json(args.output / "status.json", status)
+        write_json(status_path, status)
         if queue or active:
             time.sleep(5)
     accepted = accepted_count(raw)

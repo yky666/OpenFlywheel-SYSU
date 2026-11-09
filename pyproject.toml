@@ -17,8 +17,10 @@ extend-exclude = [
     "eval_result",
     "third_party",
     "XPolicyLab",
+    "BanzhiFlywheelWeb",  # submodule with its own lint config
     "Assets",
     "real2sim",
+    "scripts/g1d/calib_toolkit",  # colleague's toolkit, kept byte-identical to its SHA256SUMS.txt
     "logs",
     "scripts/logs",
 ]

@@ -178,6 +178,8 @@ dsw-6:<data_root>/rsi-<名>/   训练数据（历轮通过审计的生成数据 
 - 官方数据和生成数据按帧数比例混合（官方占比 = 官方总帧数 ÷（官方总帧数 + 选中的生成帧数）），不再各占一半：这样 3 倍上限才等于"每个任务的样本里生成数据不超过 75%"。各占一半时，生成那一半只分给少数几个任务，第 3 轮干跑里它们的生成占比仍有 93%。显式传 `--mix-official` 时以它为准；用的比例记进 `selection.json` 和 `rsi_train.json`。
 - 工具：`rsi_train.py train` 按规则算出回合名单交给 OpenWAM 的读取器（不复制数据），名单和逐（轮次, 任务）的保留、剔除原因、帧数报告写进训练作业目录；`rsi_train.py select` 只出报告不训练。
 
+审计（步骤 6）后，裁判把数据方这一轮同步到数采平台的「数据采集」：每个任务一条 `real2sim/collections/<任务>-r<轮>/`，`round.json` 只写 `task`、`source: "rsi"`、`target`、`status`，`result.json` 只写 `attempts`、`accepted`、`dataset`、`collected_at`，用 `r2s publish` 发布（格式见 `scripts/datagen/SKILL.md`「数据采集轮次」）。平台对评测方也可见，所以**不发**计划、维度组合、级别、随机方案、场景和布局（规则 3）。
+
 ### 5.4 检查门
 
 | 门 | 位置 | 通过条件 | 不通过怎么办 |
@@ -262,7 +264,7 @@ dsw-6:<data_root>/rsi-<名>/   训练数据（历轮通过审计的生成数据 
 2. **P0 裁判脚本**：成绩单（第五节 5.8 步骤 3）、按考卷 / 计划批量生成和下发作业、`ledger.jsonl`、位姿复用和探索占比的审计。
 3. **P0 训练配方**：生成数据和官方数据混合训练 OpenWAM 的命令和比例，在第 0 轮冻结前要先跑通一次。
 4. **P1 新资产**（已做：ManiTwin 干扰物 390 个、Poly Haven HDR 40 张、Poly Haven 材质 469 种、房间变体、ManiTwin 碗 7 个和杯子 19 个、GSO 鞋 77 只）。还缺装箱的车、牙刷、锤子（要给每个新实例定义 `checkpoint`，分出车头、刷头、锤头）和倒水的白酒瓶（液体初始位置是按官方瓶子写死在布局里的）。
-   - 公开库选择（10-24 调研）：ManiTwin-100K（Apache-2.0，已放出 4259 个）、Google Scanned Objects（CC-BY 4.0，1030 个扫描件，要署名）、Poly Haven（CC0，521 个模型、997 张 HDR、几百种贴图）、OmniObject3D（CC-BY 4.0）、Objaverse-LVIS（逐个物体标许可证）。不能用：BEHAVIOR-1K（加密、只限非商业研究）、Lightwheel 和 Amazon ABO（都是 CC BY-NC）。
+   - 公开库选择（10-24 调研）：ManiTwin-100K（Apache-2.0，已放出 4259 个）、Google Scanned Objects（CC-BY 4.0，1030 个扫描件，要署名）、Poly Haven（CC0，521 个模型、997 张 HDR、几百种贴图）、OmniObject3D（CC-BY 4.0）、Objaverse-LVIS（逐个物体标许可证）。不能用：BEHAVIOR-1K（加密、只限非商业研究）、Lightwheel 和 Amazon ABO（都是 CC BY-NC）。Sand3D（`scripts/objects/sand3d.py`，2026-11-08）只提供刚体桌面候选：清单不执行 `program`，关节物体不收；质量和凸包是转换时补的估计，还没进 T1/T2，落地检查通过前也不能当训练池资产。
    - RoboDojo 的杂物库就是在 ManiTwin 工作目录里做出来的（`clutter.yml` 里的 `source_root`），所以从 ManiTwin 导入时必须去重：干扰物按尺寸，尺寸和任何 RoboDojo 物体相近的一律不收（`manitwin.py select`）。任务物体实例不能按尺寸去重（碗、杯子彼此本来就很像，形状距离也分不开），改成按网格：面数和任何 RoboDojo 物体相同的不收（`manitwin.py instances`、`gso.py`），再比贴图、并排渲染人工确认。
    - 新实例的元数据里写了验证过的任务（`source.tasks`），`x5_layouts.py` 只在这些任务里换入。验证方法是"摆成已完成的状态"，用任务自己的判定函数逐项检查（`scripts/objects/instance_fit.py`：叠碗、挂杯要 6 个挂钩都挂住、装箱的鞋、倒水的杯子要装住任务那团液体）。
 5. **P1 隔离的落实**：服务器上的 Unix 用户和目录权限；三个 agent 的启动提示词（各自只读本文件和本方目录）；裁判运维 Agent 的作业清单格式、`ops.jsonl` 和运维手册。

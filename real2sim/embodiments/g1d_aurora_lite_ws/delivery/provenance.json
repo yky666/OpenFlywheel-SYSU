@@ -12,7 +12,7 @@
   "original_evidence_local": ".cache/aurora-v3-delivery/g1d_aurora_fusion_v3_20261024/evidence",
   "runtime_retest": "not requested after user clarification; delivery evidence retained",
   "vendor_runtime_included": false,
-  "remote_archive_path": "real2sim/embodiments/g1d_aurora_lite_ws/delivery/g1d_aurora_fusion_v3_20261024.zip",
-  "archive_tracking": "Git LFS; explicitly authorized complete archive upload on 2026-10-25",
+  "remote_archive_path": "github-release:g1d-aurora-fusion-v3-20261024/g1d_aurora_fusion_v3_20261024.zip",
+  "archive_tracking": "Git LFS from 2026-10-25 (explicitly authorized complete archive upload, f5a86f7); GitHub Release since 2026-10-31, see real2sim/ARCHIVES.md",
   "merged_main": "961a9f5"
 }

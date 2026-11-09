@@ -9,8 +9,8 @@ the Dex1-1 fingers in the clips.
 Usage:
     python scripts/objects/make_water_cup.py [OUT_DIR]    # default Assets/Object/Real2Sim/Rigid/water_cup
     python scripts/objects/make_water_cup.py --plastic [OUT_DIR]    # default .../Rigid/plastic_cup
-    python scripts/objects/make_water_cup.py --gray [OUT_DIR]       # smoke-grey tumbler, .../Rigid/plastic_cup/00001
-    python scripts/objects/make_water_cup.py --blue [OUT_DIR]       # opaque blue cup, .../Rigid/plastic_cup/00002
+    python scripts/objects/make_water_cup.py --gray [OUT_DIR]       # smoke-grey tumbler, .../Rigid/plastic_cup/00009
+    python scripts/objects/make_water_cup.py --blue [OUT_DIR]       # opaque blue cup, .../Rigid/plastic_cup/00008
     python scripts/objects/check_object.py Assets/Object/Real2Sim/Rigid/water_cup/00000
 Writes OUT_DIR/00000/{object.usdz, metadata.json, description.json}. Needs what make_pitcher.py needs.
 
@@ -45,14 +45,17 @@ ENAMEL, STEEL = (0.84, 0.85, 0.81), (0.56, 0.58, 0.60)
 PLASTIC = dict(H=0.095, R0=0.026, R1=0.036, T_WALL=0.002, T_BOTTOM=0.003, MASS=0.03)
 CLEAR = (0.97, 0.98, 0.98)
 # --gray: the smoke-grey clear tumbler the real G1D-PourBeansEps380 left hand holds ("灰色的粗口杯"), straight-sided;
-# 66 mm across and 89 mm tall from its head-camera frames (episode 0, fitted stand); wall, bottom and mass estimated
+# 66 mm across and 89 mm tall from its head-camera frames (episode 0, fitted stand); wall, bottom and mass estimated.
+# Platform object Rigid/plastic_cup/00009 (registered from that frame, not tape-measured).
 GRAY = dict(H=0.089, R0=0.032, R1=0.033, T_WALL=0.002, T_BOTTOM=0.004, MASS=0.06, CLEAR=(0.52, 0.53, 0.55))
 GRAY_CUP = False
-# --blue: the opaque blue tapered plastic cup of the same data ("蓝色杯子"), 72 mm at the rim, ~48 mm at the bottom,
-# 99 mm tall (episode 200's head frame); wall, bottom and mass estimated
+# --blue: the opaque blue tapered plastic cup of the same data ("蓝色杯子"), platform object Rigid/plastic_cup/00008:
+# measured 68.4 mm across the rim, 50.2 mm at the bottom, 101.3 mm tall (outer); wall, bottom and mass estimated
 BLUE_RGB = (0.04, 0.22, 0.72)
-BLUE = dict(H=0.099, R0=0.024, R1=0.036, T_WALL=0.0015, T_BOTTOM=0.003, MASS=0.02, ENAMEL=BLUE_RGB, STEEL=BLUE_RGB)
+BLUE = dict(H=0.1013, R0=0.0251, R1=0.0342, T_WALL=0.0015, T_BOTTOM=0.003, MASS=0.02, ENAMEL=BLUE_RGB, STEEL=BLUE_RGB)
 BLUE_CUP = False
+# the platform's registered dimension names, written to metadata.json measurements_mm for its size check
+MEASUREMENTS = {"gray": ("开口直径", "高"), "blue": ("开口直径", "底部直径", "高度")}
 
 
 def lathe(profile):
@@ -210,7 +213,13 @@ def metadata(uid, pts, n_faces):
             "functional": {},
         },
         "passive": {"functional": {}, "support": {}},
+        **({"measurements_mm": measurements()} if GRAY_CUP or BLUE_CUP else {}),
     }
+
+
+def measurements():
+    sizes = {"开口直径": 2 * R1 * 1000, "底部直径": 2 * R0 * 1000, "高": H * 1000, "高度": H * 1000}
+    return {name: round(sizes[name], 1) for name in MEASUREMENTS["blue" if BLUE_CUP else "gray"]}
 
 
 def description(uid, ml):
@@ -290,7 +299,7 @@ def main(out_dir):
     visual = [(p + shift, f, m) for p, f, m in visual]
     hulls = [h + shift for h in hulls]
     all_pts = np.concatenate([p for p, _, _ in visual])
-    index = 2 if BLUE_CUP else 1 if GRAY_CUP else 0
+    index = 8 if BLUE_CUP else 9 if GRAY_CUP else 0
     d = Path(out_dir) / f"{index:05d}"
     d.mkdir(parents=True, exist_ok=True)
     category = "plastic_cup" if PLASTIC_CUP or BLUE_CUP else "water_cup"

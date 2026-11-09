@@ -10,3 +10,7 @@
 	path = XPolicyLab
 	url = https://github.com/XPolicyLab/XPolicyLab.git
 	branch = main
+[submodule "BanzhiFlywheelWeb"]
+	path = BanzhiFlywheelWeb
+	url = https://github.com/Zheng-Chong/BanzhiFlywheelWeb.git
+	branch = main

@@ -1,0 +1,52 @@
+{
+  "evaluation": "scripted-block-sort-v1-20261101",
+  "status": "done",
+  "model_name": "脚本专家基线 · 按卡片分拣积木 v1",
+  "framework": "scripted_demo",
+  "checkpoint": "无：scripts/g1d/scripted_demo.py 里各任务的脚本专家",
+  "code": "scripts/g1d/scripted_demo.py（--policy_module 进程内运行），代码 ce0b87a，与第 1 轮采集同一版",
+  "embodiment": "g1d",
+  "action_space": "joint16",
+  "cameras": [
+    "head",
+    "left_wrist",
+    "right_wrist"
+  ],
+  "language": "zh",
+  "benchmark": "block_sort@v1",
+  "tasks": [
+    "g1d_sort_blocks_by_color",
+    "g1d_sort_blocks_by_shape"
+  ],
+  "scenes": [
+    "real_scene1_office"
+  ],
+  "repeats": 1,
+  "notes": "脚本专家作对照：有专家成绩，模型成绩才知道是布局难还是模型差",
+  "benchmark_jobs": [
+    {
+      "task": "g1d_sort_blocks_by_color",
+      "env_cfg": "g1d",
+      "seed": 900,
+      "layouts": 30,
+      "notes": "scripts/g1d/prepare_block_pattern_layouts.py --task g1d_sort_blocks_by_color --seed 900 --count 30 生成（build_asset.PATTERN_TASKS，随机数按任务、seed、编号取）；训练轮次用 seed 640 / 641–643，评测 seed 0–2 不重叠。布局已装共享库。"
+    },
+    {
+      "task": "g1d_sort_blocks_by_shape",
+      "env_cfg": "g1d",
+      "seed": 900,
+      "layouts": 30,
+      "notes": "scripts/g1d/prepare_block_pattern_layouts.py --task g1d_sort_blocks_by_shape --seed 900 --count 30 生成；训练轮次用 seed 650 / 651–653，评测 seed 0–2 不重叠。布局已装共享库。"
+    }
+  ],
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "updated_by": "种政",
+  "updated_at": "2026-11-01 19:08:46"
+}

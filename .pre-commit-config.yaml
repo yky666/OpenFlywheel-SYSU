@@ -1,3 +1,5 @@
+# Unpacked Windows archives must stay byte-identical to their SHA256SUMS.txt.
+exclude: '^(scripts/g1d/calib_toolkit|real2sim/robot/g1d_calibrated_colored)/'
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0

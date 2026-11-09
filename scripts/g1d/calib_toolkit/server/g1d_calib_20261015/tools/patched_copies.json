@@ -1,0 +1,66 @@
+{
+  "convert_prepare_finalize_calib.py": {
+    "original": "/root/unitree_sim_isaaclab/real2sim_g1d_20261015/tools/convert_prepare_finalize_r2s.py",
+    "original_sha256": "4e5a64fe74c55b02b4f5779415fca97b46271a0ed1a25d11f16b6bf545673e7f",
+    "replacements": [
+      [
+        "args = parser.parse_args()",
+        "parser.add_argument('--asset-dir', required=True)\nargs = parser.parse_args()"
+      ],
+      [
+        "directory = Path('/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled')",
+        "directory = Path(args.asset_dir)"
+      ]
+    ]
+  },
+  "build_camera_contract_calib.py": {
+    "original": "/root/unitree_sim_isaaclab/real2sim_g1d_20261015/tools/build_camera_contract_v5_r2s.py",
+    "original_sha256": "bab698472178ab724f01913a9bd27dd834d849281c3f0a3087365011c94fee3d",
+    "replacements": [
+      [
+        "folder=Path('/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled')\nurdf=folder/'g1_d_full_dex1_v4.urdf'",
+        "folder=Path(sys.argv[1])\nurdf=folder/'g1_d_full_dex1_v4.urdf'"
+      ],
+      [
+        "kin=G1Kinematics(urdf); frames=kin.fk({})",
+        "kin=G1Kinematics('/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled/g1_d_full_dex1_v4.urdf'); frames=kin.fk({})"
+      ]
+    ]
+  },
+  "compare_usd_calib.py": {
+    "original": "/root/unitree_sim_isaaclab/real2sim_g1d_20261015/tools/compare_usd_r2s.py",
+    "original_sha256": "9472e84d5a8f8b5dd9d6bd5b47528b6d828b099b875062280f7de4f328bca7de",
+    "replacements": [
+      [
+        "args = parser.parse_args()",
+        "parser.add_argument('--asset-dir', required=True); args = parser.parse_args()"
+      ],
+      [
+        "NEW = Path('/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled')",
+        "NEW = Path(args.asset_dir)"
+      ],
+      [
+        "OLD = Path('/root/unitree_sim_isaaclab/codex_pour/g1d_probe/assembled_v4_coupled')",
+        "OLD = Path('/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled')"
+      ],
+      [
+        "(NEW / 'usd_compare_vs_v4.json')",
+        "(NEW / 'usd_compare_vs_nominal.json')"
+      ]
+    ]
+  },
+  "validate_sources_calib.py": {
+    "original": "/root/unitree_sim_isaaclab/real2sim_g1d_20261015/tools/validate_dex1_v4_sources_r2s.py",
+    "original_sha256": "d93e7b96cf28f36204ab56eeab9c39f950d7d78b5bed5b98992b14ae15faa16d",
+    "replacements": [
+      [
+        "out=Path('/root/unitree_sim_isaaclab/real2sim_g1d_20261015/assembled')",
+        "out=Path(sys.argv[1])"
+      ],
+      [
+        "assert report['passed']",
+        "assert {k for k, v in checks.items() if not v} <= {'body/' + j for j in json.loads((out/'calibration_provenance.json').read_text())['joints']}"
+      ]
+    ]
+  }
+}

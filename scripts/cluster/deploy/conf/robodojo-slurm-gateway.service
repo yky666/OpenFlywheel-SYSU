@@ -1,0 +1,13 @@
+[Unit]
+Description=RoboDojo Slurm job gateway (DLC-style API in front of slurmrestd)
+After=network-online.target slurmrestd.service
+
+[Service]
+User=slurm
+EnvironmentFile=/etc/robodojo-cluster/gateway.env
+ExecStart=/usr/bin/python3 /opt/robodojo-cluster/slurm_gateway.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -255,6 +255,7 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
                     self.current_env_seed_map[idx] = seed[idx]
 
             super().reset(seed=self.env_seeds, options=options)
+            self.obs_manager.desc_manager.refresh_templates()
             self.obs_manager.reset()  # Reset observation manager for the next episode
             self.setup_scene()
             self.robot_manager.set_origin_endpose()
@@ -298,7 +299,14 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
             for env_idx in env_idx_list:
                 if not self.end_flag[env_idx] or last_frame:
                     self._stream_vision(env_idx, data[env_idx])
-                env_data = deepcopy(data[env_idx])
+                # Frames are fresh arrays every call; only the rest of the obs may alias manager state.
+                frames = {
+                    id(v): v
+                    for cam in data[env_idx]["vision"].values()
+                    for v in cam.values()
+                    if isinstance(v, np.ndarray)
+                }
+                env_data = deepcopy(data[env_idx], frames)
                 env_data["env_idx"] = env_idx
                 data_list.append(env_data)
             return data_list
@@ -852,6 +860,7 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
                     "layout_id": int(self.env_seeds[env_idx]),
                     "success": bool(self.success[env_idx]),
                     "score": episode_score,
+                    "instruction": str(self.obs_manager.instruction[env_idx]),  # as given to the policy this episode
                 }
                 video_path = os.path.join(self.save_dir, f"episode_{index:07d}.mp4")
                 self.save_video(env_idx, video_path, tag)

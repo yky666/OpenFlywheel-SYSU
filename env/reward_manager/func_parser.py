@@ -6,6 +6,9 @@ from shapely.geometry import Point, Polygon
 import torch
 import transforms3d as t3d
 
+from env.reward_manager import block_checks
+from env.reward_manager.pattern_match import pattern_built
+from scripts.objects import cup_profile, measuring_cup_shape, round_cup_shape
 from utils.transformer import *
 
 if TYPE_CHECKING:
@@ -1520,6 +1523,9 @@ class Func_Parser:
         pos_B = np.asarray(pos_B, dtype=float).reshape(-1)[:3]
         return 1.0 if (pos_A[0] - pos_B[0] > x_threshold) else 0.0
 
+    def is_pick_bucket_complete(self, args):
+        return float(self.env.pick_bucket_complete(args["env_idx"]))
+
     def is_all_gripper_open(self, args):
         env_idx = args["env_idx"]
         open_threshold = args["open_threshold"]
@@ -1927,6 +1933,133 @@ class Func_Parser:
         if xy_dis < dis_threshold:
             return 1.0
         return 0.0
+
+    def is_pattern_built(self, args):
+        """The objects `label_list` stand in the pattern `target` (per object: centre x, y, z and yaw in deg, in a
+        pattern frame fixed by object `anchor`), within the tolerances, objects of the same `groups` id taking each
+        other's places; see pattern_match."""
+        env_idx = args["env_idx"]
+        positions, rotations = [], []
+        for label in args["label_list"]:
+            inst_name = self.layout_manager.get_instance_name(label=label, env_idx=env_idx)
+            pos, quat = self.layout_manager.get_instance_pose(inst_name=inst_name, env_idx=env_idx)
+            positions.append(np.asarray(pos, dtype=float))
+            rotations.append(quat_to_mat(quat))
+        built = pattern_built(
+            positions,
+            rotations,
+            args["target"],
+            args["yaw_period"],
+            args["anchor"],
+            args["xy_threshold"],
+            args["z_threshold"],
+            args["tilt_threshold"],
+            args["yaw_threshold"],
+            args.get("groups"),
+        )
+        return 1.0 if built else 0.0
+
+    def _block_pose(self, env_idx, label):
+        inst = self.layout_manager.get_instance_name(label=label, env_idx=env_idx)
+        pos, quat = self.layout_manager.get_instance_pose(inst_name=inst, env_idx=env_idx)
+        return np.asarray(pos, dtype=float), quat_to_mat(quat)
+
+    def is_block_placed_on(self, args):
+        """Block `label` (extents `size`) resting upright on the table (`table_z`) within `radius` of `mark`'s centre."""
+        pos, rot = self._block_pose(args["env_idx"], args["label"])
+        mark, _ = self._block_pose(args["env_idx"], args["mark"])
+        return float(block_checks.placed_on(pos, rot, args["size"], mark, args["table_z"], args["radius"]))
+
+    def is_block_stacked_on(self, args):
+        """Block `top` resting upright on block `base` (extents `top_size`, `base_size`); see block_checks."""
+        top, top_rot = self._block_pose(args["env_idx"], args["top"])
+        base, _ = self._block_pose(args["env_idx"], args["base"])
+        ok = block_checks.stacked_on(
+            top, top_rot, args["top_size"], base, args["base_size"], args["xy_tol"], args["z_tol"]
+        )
+        return float(ok)
+
+    def is_block_lifted(self, args):
+        """Block `label`'s bottom more than `height` above the table (`table_z`)."""
+        pos, _ = self._block_pose(args["env_idx"], args["label"])
+        return float(block_checks.lifted(pos, args["size"], args["table_z"], args["height"]))
+
+    def is_block_yaw_aligned(self, args):
+        """Block `label`'s long side within `tol` deg of world yaw `axis_deg` (mod `period`)."""
+        _, rot = self._block_pose(args["env_idx"], args["label"])
+        return float(block_checks.yaw_aligned(rot, args["axis_deg"], args["period"], args["tol"]))
+
+    def is_blocks_in_row(self, args):
+        """Blocks `labels` in a row along world X in that order; see block_checks.in_row."""
+        poses = [self._block_pose(args["env_idx"], label) for label in args["labels"]]
+        ok = block_checks.in_row([p for p, _ in poses], [r for _, r in poses], args["gap_range"], args["y_tol"])
+        return float(ok)
+
+    def is_block_near(self, args):
+        """Object `label`'s centre within `tol` of `xy` horizontally (e.g. where it started: not pushed away)."""
+        pos, _ = self._block_pose(args["env_idx"], args["label"])
+        return float(np.linalg.norm(pos[:2] - np.asarray(args["xy"], dtype=float)) < args["tol"])
+
+    def is_fluid_fill_in_range(self, args):
+        """Fluid `label_A` fills round cup `label_B` (its layout entry's "cavity", round_cup_shape) to a share of the
+        cup's capacity within `fill`, with at most `spill_max` of what left measuring cup `label_C` outside both."""
+        env_idx, lm = args["env_idx"], self.layout_manager
+
+        def pose(label):
+            pos, quat = lm.get_instance_pose(
+                inst_name=lm.get_instance_name(label=label, env_idx=env_idx), env_idx=env_idx
+            )
+            return np.asarray(pos, dtype=float).reshape(-1)[:3], np.asarray(quat, dtype=float).reshape(-1)[:4]
+
+        fluid = lm.get_scene_object(
+            inst_name=lm.get_instance_name(label=args["label_A"], env_idx=env_idx), env_idx=env_idx
+        )
+        points = np.asarray(fluid.get_particle_positions()[0], dtype=float)
+        if not len(points):
+            return 0.0
+        points = points @ t3d.quaternions.quat2mat(fluid.init_ori).T + np.asarray(fluid.init_pos, dtype=float)
+        name_B = lm.get_instance_name(label=args["label_B"], env_idx=env_idx)
+        cup = lm.get_scene_object(inst_name=name_B, env_idx=env_idx).instance_config.get("cavity")
+        if not cup:
+            return 0.0
+        in_B = round_cup_shape.in_cavity(points, *pose(args["label_B"]), cup)
+        in_C = np.zeros(len(points), dtype=bool)
+        if args.get("label_C"):
+            name_C = lm.get_instance_name(label=args["label_C"], env_idx=env_idx)
+            height = float(np.ptp(np.asarray(lm.get_instance_bbox_vertices(inst_name=name_C, env_idx=env_idx))[:, 2]))
+            pos, quat = pose(args["label_C"])
+            local = (points - pos) @ t3d.quaternions.quat2mat(quat)
+            in_C = measuring_cup_shape.in_cavity(local - measuring_cup_shape.origin_shift(height), height) & ~in_B
+        ok = round_cup_shape.fill_ok(
+            int(in_B.sum()),
+            int(in_C.sum()),
+            len(points),
+            cup,
+            args["fill"],
+            args["spill_max"],
+            getattr(fluid, "grain", None),
+        )
+        return 1.0 if ok else 0.0
+
+    def is_fluid_in_cup_profile(self, args):
+        """At least `share` of fluid `label_A`'s particles inside cup `label_B`'s cavity: its layout entry's
+        "cavity" profile (scripts/objects/cup_profile.py), at the entry's scale."""
+        env_idx, lm = args["env_idx"], self.layout_manager
+        fluid = lm.get_scene_object(
+            inst_name=lm.get_instance_name(label=args["label_A"], env_idx=env_idx), env_idx=env_idx
+        )
+        points = np.asarray(fluid.get_particle_positions()[0], dtype=float)
+        name_B = lm.get_instance_name(label=args["label_B"], env_idx=env_idx)
+        cup = lm.get_scene_object(inst_name=name_B, env_idx=env_idx)
+        profile = cup.instance_config.get("cavity")
+        if not len(points) or not profile:
+            return 0.0
+        points = points @ t3d.quaternions.quat2mat(fluid.init_ori).T + np.asarray(fluid.init_pos, dtype=float)
+        pos, quat = lm.get_instance_pose(inst_name=name_B, env_idx=env_idx)
+        pos, quat = np.asarray(pos, dtype=float).reshape(-1)[:3], np.asarray(quat, dtype=float).reshape(-1)[:4]
+        scale = float(np.asarray(getattr(cup, "scale", (1.0, 1.0, 1.0)), dtype=float).reshape(-1)[0])
+        inside = cup_profile.in_cavity(points, pos, quat, profile, scale)
+        return 1.0 if inside.mean() >= args["share"] else 0.0
 
     def is_A_functional_point_close_to_B_functional_point(self, args):
         env_idx = args["env_idx"]

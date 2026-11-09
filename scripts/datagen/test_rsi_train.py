@@ -113,6 +113,7 @@ def test_dlc_job_spec(monkeypatch):
     ]
     (spec,) = job["JobSpecs"]
     assert spec["Type"] == "Worker" and spec["PodCount"] == 4 and spec["ResourceConfig"]["GPU"] == "8"
+    assert job["Priority"] == 9
     assert spec["Image"].endswith("sglang:jepa-wam") and job["Settings"]["EnableRDMA"] is True
     assert json.loads(json.dumps(job)) == job
 

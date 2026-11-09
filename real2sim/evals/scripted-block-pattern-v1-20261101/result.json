@@ -1,0 +1,24 @@
+{
+  "evaluated_at": "2026-11-01 14:50",
+  "summary": "脚本专家在照图搭积木基准 block_pattern@v1（办公室 g1d，seed 900，30 个布局，小房子 / 牌坊 / 拱桥各 10 个）上 30/30 成功（100%）。",
+  "runs": [
+    {
+      "task": "g1d_build_block_pattern",
+      "env_cfg": "g1d",
+      "seed": 900,
+      "level": "L1",
+      "layouts": 30,
+      "repeats": 1,
+      "episodes": 30,
+      "success_rate": 1.0,
+      "ci95": [
+        0.886,
+        1.0
+      ],
+      "expert_success_rate": 1.0,
+      "eval_time": 30,
+      "result_dir": "5090-4:/data/robodojo-runs/block-pattern-r1-20261101-102406/eval_result/RoboDojo/g1d_build_block_pattern/scripted_demo/g1d/900_scripted/2026-11-01_14-11-{35,40,45}"
+    }
+  ],
+  "issues": "3 张卡并行（布局 0–9、10–19、20–29 各一个进程，间隔 5 s 启动），每份 _result.json 的 eval_time 都是 10，进程退出码都是 0。代码 1afa53c（与第 1 轮采集同一版），布局由该版 prepare_block_pattern_layouts.py 生成，与新版生成器逐个文件哈希一致。第一次跑（13:02）两个进程同一秒启动，写进同一个结果目录互相覆盖，已改名 _clobbered_2026-11-01_13-02-04 留档，不计入。指令是同一句英文「Use the blocks to build the shape on the card.」（见第 1 轮 issues）。95% 区间是 Wilson 区间。5090-2 当时 8 卡都被占满，在 5090-4 跑。"
+}

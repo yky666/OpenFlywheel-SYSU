@@ -18,7 +18,7 @@
 
 物体的尺寸和颜色泛化写在布局里（`scripts/g1d/build_asset.py` 的 `RANDOMIZE`，按任务和标签打开，现有任务都没开）：刚体条目的 `scale` 是等比缩放（质量已按体积换算，`physics.mass`），`visual.color` 是线性 RGB 纯色（`visual.color_parts` 只给列出的网格换色）。它们随 `additional_info/layout` 进每个回合，按回合统计泛化范围时读这里。
 
-质检单字段：`accepted`、`acceptance_version`、`hold_frames`、`stable_frames`、`task_success`、`env_cfg`、`physics_dt`、`layout_seed`、`layout_id`、`layout_sha256`、`planned_poses`、`state_keys`、`joint_names`、`revision`，以及插件附加的字段。
+质检单字段：`accepted`、`acceptance_version`、`hold_frames`、`stable_frames`、`task_success`、`env_cfg`、`physics_dt`、`layout_seed`、`layout_id`、`layout_sha256`、`planned_poses`、`state_keys`、`joint_names`、`revision`、`expert`（专家版本：`task`、`version`、`plugin`、`commit`、`drift`，见 `scripts/datagen/experts.json`；没有登记版本时为 null），以及插件附加的字段。
 
 **发布格式**：LeRobot v3.0，只能由 XPolicyLab 官方转换器 `XPolicyLab/scripts/transform_lerobot_v30_format.py` 生成（`export.py` 负责调用它）。键名：`observation.state`、`action`、`observation.images.cam_high`（对应 `cam_head`）、`observation.images.cam_left_wrist`、`observation.images.cam_right_wrist`；`robot_type` 是 `unified_robot`，电机名为 `left_joint_0..7`、`right_joint_0..7`；视频为 AV1。
 
@@ -43,6 +43,7 @@
 
 - 每个回合都把 env 配置名写在 `additional_info/env_cfg`、质检单和数据集卡片里。**用这份数据训练出的策略，评估时必须用同一个 env 配置**。XPolicyLab 的 checkpoint 目录名里带 `env_cfg_type`，配置用错时会找不到 checkpoint。
 - 物理步长：`g1d`、`g1d_counter`、`g1d_lab`、`g1d_school`、`g1d_shenzhen_lab` 是 1/300 s；`g1d_beans_collect`（办公室）和 `g1d_shenzhen_lab_beans_collect`（深圳实验室，布局和结果目录同 `g1d_shenzhen_lab`）是 1/600 s，专门给颗粒任务用。颗粒任务不要在 1/300 s 下评估：每步最大位移 8.3 mm，已经超过“豆径 + 杯底厚”的 7.6 mm（判据见 `env_cfg/sim/g1d_beans_collect_sim.yml` 的注释）。
+  - 红豆是 5.6 mm、0.1 g 的 PBD 颗粒（`scripts/g1d/build_asset.py` 的 `RED_BEAN_PHYSICS`）。摩擦 2026-11-01 起是 0.3（按真机 G1D-PourBeansEps380 的倒豆标定，见 `real2sim/ASSETS.md`），此前的数据集（办公室 2 份、深圳 500 条、倒半杯 r1）都是 0.2；布局里的 `Fluid` 条目写着各自用的值。倒半杯的高杯从 11-01 起按真机装满（约 3100 颗、131 mm），r1 数据是约 850 颗。
   - 2026-10-19 用 `replay.py` 实测：在 `g1d_beans_collect` 下重放两条录制的量杯回合，机械臂 state 的最大偏差 ≤ 1e-4 rad；同一组动作放到 `g1d` 下，两条各洒出 57–59 颗豆子（约 9%），连任务自身的判据都不通过。
 - 场景外观和桌高也属于环境：布局 Room 里的 `appearance_choice`（地板、墙面、桌面材质 id 和 `table_top_z`）和 `table_height` 随布局进回合记录。换了材质或桌高的数据，评估时要用同样设置生成的布局（`scripts/scenes/appearance.py`，见 `real2sim/scenes/SKILL.md`「换材质和升降桌」）。
 - 环境是否一致，用 `replay.py` 检查：把录下的动作在目标 env 配置里原样重放，对比 state 偏差和验收结果。

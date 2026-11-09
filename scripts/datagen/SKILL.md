@@ -11,14 +11,18 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 | 层 | 位置 | 入库 |
 | :-- | :-- | :-- |
-| 任务登记 | `real2sim/tasks/<任务>/registration.json`：数采平台「登记任务」写的中文任务定义、指令转写要求（每种语言 N 条，中文 / 英文）、成功判据、物体角色和候选物体、干扰物、训练 / 保留场景、五个泛化维度的最高档和各档范围、各综合等级和单维度诊断的评测布局数；任务抽屉里有给 coding agent 的实现任务文本。coding agent 从任务定义总结指令并转写，写进同目录的 `instructions.json`（`{"zh": [...], "en": [...]}`），`gen_instruction` 返回这些句子 | 是 |
+| 任务定义 | `real2sim/tasks/<任务>/registration.json`：数采平台「任务定义」登记的名称、可选的一句话说明和成功判据、用户指的物体（`object_hints`）、指令转写要求（每种语言 N 条，中文 / 英文）；同目录 `videos/` 是真机数采的示例视频（只在平台状态目录，不入库）。用户没写全定义时，coding agent 看视频写 `definition.json`（`name_en`、`definition`、`success`、`roles`、`hand`、`horizon_s`、`notes`），`r2s publish` 到平台，用户确认后合进登记并 `locked: true`；之后改定义要平台管理员解锁并写原因（`lock_history`），coding agent 不改 `registration.json`。（2026-10-31 之前的登记还带候选物体、干扰物、场景和泛化档位。）任务抽屉里有给 coding agent 的实现任务文本。coding agent 从任务定义总结指令并转写，写进同目录的 `instructions.json`（`{"zh": [...], "en": [...]}`），`gen_instruction` 返回这些句子。句子里的物体写成角色标签占位符（如 `<source_cup>`），每回合按句子语言从该物体 `description.json` 的 `names`（大类名称加 3 个从简到详的名称，见 `scripts/objects/SKILL.md`「指令名称」）里取一个填入，两个物体共有的名称不用 | 是 |
+| 采集轮次 | `real2sim/collections/<任务>-r<n>/`：平台「数据采集」提交的 `request.json`（本轮的候选物体、干扰物、场景、各维度档位和范围、目标合格回合），或 agent 自己跑的轮次写的 `round.json`（同样的字段）；跑完写 `result.json` | 是 |
 | 流水线代码、任务插件 | `scripts/datagen/`、`scripts/datagen/plugins/<任务>.py`；专家动作在 `scripts/g1d/scripted_demo.py` | 是 |
 | 数据集登记 | `scripts/datagen/registry.json` | 是 |
+| 专家版本 | `scripts/datagen/experts.json`（`experts.py`） | 是 |
 | 候选布局、训练分片 | GPU 服务器运行目录的 `Assets/Eval_Layout/RoboDojo/<配置>/<seed>/` | 否 |
 | 原始回合 | 运行目录的 `output/datagen/<批次>/raw/seed<N>/` | 否 |
 | 数据集 | 运行目录的 `output/datagen/<批次>/lerobot/<名称>/`，以及 ModelScope 私有仓库 | 否 |
 
 服务器、环境和运行目录根路径以 `HANDOFF.md` 为准：采集一直在 `5090-2`，运行目录 `/data/robodojo-runs/<批次>/`；仿真环境 `/root/miniconda3/envs/RoboDojo`，导出环境 `/root/miniconda3/envs/robodojo-lerobot`（lerobot 0.4.4、h5py），上传环境 `/data/robodojo-runs/ms-venv`。
+
+`dsw-share1`、`dsw-share2`（各 8 张 96 GB H20）也能跑仿真，`dsw-1` 没有 GPU。环境从 NAS 备份恢复（`bash /mnt/workspace/robodojo-env/current/restore_env.sh`，见 `scripts/dsw/`），代码在 `/root/RoboDojo`，资产恢复到 `/data/robodojo-assets`。g1d 积木分拣在 H20 上的实测（11-04）：每卡 1 个进程 1.7 帧/秒，8 个 6.6–8.8 帧/秒（GPU 利用率约 90–100%，显存约 35 GB），8 卡 × 8 进程整机约 70 帧/秒、每小时约 230 回合；同一张卡上逐个启动时，第 8 个进程要约 160 秒才走出第一步。
 
 ## 采集一批数据
 
@@ -54,7 +58,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
        > output/datagen/<批次>.log 2>&1 &
    ```
 
-   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>.log`。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
+   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；5090 每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死；96 GB 的 H20 用 `--per-gpu 8`。卡上已有别人的进程时相应减少。同一张卡上的 worker 逐个启动，前一个走出第一步后才起下一个；`--start-timeout`（默认 300 秒）内没走出第一步的 worker 会被杀掉并重排，同一块最多 3 次，次数记在 `status.json` 的 `startup_hangs`。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
 6. **导出和审计**：
 
    ```bash
@@ -72,10 +76,17 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
    报告里记录了每个 state 键的最大偏差、`accepted`（插件判据）和 `task_success`（任务判据）。
    - 在采集配置下，state 偏差应该在 1e-3 以内（10-19 实测 ≤ 1e-4 rad）。
-   - 颗粒任务的豆子计数会有一两颗的出入，所以 100% 判据偶尔不过，这是正常的。
+   - 颗粒任务的豆子计数会有一两颗的出入，所以 100% 判据偶尔不过，这是正常的。倒的时候豆堆整块滑出的任务（如 `g1d_pour_beans_half_cup`）分叉得多：目标杯里差几十到几百颗，6 回合里 1 回合不再合格（2026-11-01），手臂状态仍在 1e-3 量级。
    - 偏差大，或者计数差很多，说明仿真不可复现，先查原因再发布。
    - 在别的配置下重放失败，说明不能用那个配置评估这份数据训练出的策略。
-8. **发布和登记**：用 `upload.py check`、`upload`、`verify` 三步（在上传环境里，先 `modelscope login`；令牌不要出现在命令行或聊天里）。在 `registry.json` 加一条记录（状态、格式、验收、代码、布局、位置、发布地址、验证结果），更新 `HANDOFF.md`，一起提交。
+8. **发布和登记**：用 `upload.py check`、`upload`、`verify` 三步（在上传环境里，先 `modelscope login`；令牌不要出现在命令行或聊天里）。在 `registry.json` 加一条记录（状态、格式、验收、代码、`expert`（`<任务>@v<N>`，取自 `collection_config.json` 的 `expert`）、布局、位置、发布地址、验证结果），更新 `HANDOFF.md`，一起提交。
+9. **放进平台「数据质检」**：在有原始回合的机器上把导出的数据集转成平台扫描的回合目录（三路相机 H.264，每 100 回合约 150 MB），再在 `5090-2` 上 `r2s publish` 到平台的回合目录 `eval_result`（平台状态目录里，发布后重新扫描）；页面左侧先按数据集（平台「数据」→「数据集」，由多个任务的采集数据组成，草稿 → 已发布，改动新建版本），再按采集数据（`_result.json` 的 `dataset`、`round`；同一任务的多轮，如 RSI 各轮，各是一份采集数据）：
+
+   ```bash
+   python scripts/datagen/qc_publish.py --dataset output/datagen/<批次>/lerobot/<名称> --out qc_eval_result --round <任务>-r<n>
+   rsync -a qc_eval_result/ 5090-2:/data/robodojo-runs/<运行目录>/qc_eval_result/
+   ssh 5090-2 r2s publish /data/robodojo-runs/<运行目录>/qc_eval_result eval_result
+   ```
 
 ## 给新任务接采集
 
@@ -91,6 +102,16 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 - `audit(privileged, quality)`：只用录下来的数据重新计算验收，不通过时抛出 `AssertionError`，返回审计指标。
 - 判据要比任务的 `run_reward` 更严格，并且只用实际几何（参照 `scripts/objects/measuring_cup_shape.py`，任务代码和插件读同一个形状模块）。
 - 在 `scripts/datagen/test_datagen.py` 加一个用合成数据跑 `audit()` 的用例。
+- 插件和专家动作提交以后，登记成这个任务的专家版本（见下一节）。
+
+## 专家版本
+
+一个任务的专家会按实际不断优化，每次优化是一个新版本，旧版本一直能选来采集。版本登记在 `scripts/datagen/experts.json`，只追加：每一版是一个插件（`plugins/<插件>.py`）加上它经 import 用到的全部 `scripts/` 模块（`scripted_demo.py`、`scripts/objects/...`），按某个 commit 的内容记下每个文件的 sha256，再写一句改了什么。
+
+- 登记：专家代码提交后 `python scripts/datagen/experts.py add --task <任务> [--plugin <插件>] --summary "改了什么"`（默认 HEAD，工作区要干净；`--commit` 登记更早的提交），把 `experts.json` 一起提交。同一插件的代码没变时会拒绝。`list` 列出版本，`status` 看当前代码和每个任务最新版本差在哪些文件。
+- 采集：`collect.py` / `run_batch.py` 加 `--expert v<N>`（它决定插件，不用再给 `--plugin`），代码和这一版不一致时直接退出；不加时按插件的最新版本记录，并把不一致的文件写进 `drift`。版本记在每个质检单和 `collection_config.json` 的 `expert`（`task`、`version`、`plugin`、`commit`、`drift`），导出时同一份数据集里必须一致，数据集卡片写出版本。
+- 用旧版本采集：在本机检出里 `python scripts/datagen/experts.py materialize --task <任务> --version v<N> --root <运行目录的本地副本>`，把那一版的源文件（从它的 commit 取）写进运行目录，再传到服务器；流水线其余部分（`collect.py`、env、任务）仍是运行目录自己的。共享文件（如 `scripted_demo.py`）被别的任务改过以后，各任务的旧版本也要这样写入。版本的 commit 不在 `main` 历史里（分支被 squash）时打 tag `experts/<任务>-v<N>` 推到 origin，别的 clone 先 `git fetch origin 'refs/tags/experts/*:refs/tags/experts/*'`。
+- 平台：任务详情「专家版本」列出每一版和用它采的数据（registry 的 `expert`）、轮次；「提交一轮采集」选版本，写进 `request.json` 的 `expert`。采数据不再人工质检：合格按仿真的严格判据（插件验收），平台「数据集」的看板只看分布和视频，判据之外发现问题时标记，被标记的回合不算合格。
 
 ## 上游榜单任务（dual X5）的随机布局
 
@@ -113,9 +134,19 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
   - 拷到训练用的 OSS：在 DSW 上跑 `scripts/datagen/rsi_oss_copy.sh <5090 的 SSH 端口> <数据集目录> /mnt/data/chongzheng/rsi-dlc/<运行名>/lerobot/round<NN>[_rejected]`。公网入口对每个连接限速，脚本用多路 tar 拉到本地盘、再单流写进 ossfs（不支持并发写和 truncate，rsync `--inplace` 会失败），最后按 `sha256.json` 核对。入口总带宽 10-31 只有 15–30 MB/s，ModelScope 上传和它抢出口，先拷 OSS。
   - 规模和耗时（10-31）：AV1 约每帧 75 KB（第 1 轮通过 65 GB），32 分片转换第 1 轮约 30 分钟、第 2 轮约 50 分钟。
 
+## 数据采集轮次
+
+一个任务的数据按轮次采，每轮一个编号 `<任务>-r<n>`（n 从 1 递增）。任务定义不随轮次变；每轮自己定候选物体、干扰物、场景和泛化档位（训练只到 L2）。
+
+- **平台提交的轮次**：输入是 `real2sim/collections/<编号>/request.json`，抽屉里有给 coding agent 的采集任务文本。按上面「采集一批数据」做，seed 段不要和评测布局、测试基准用到的 seed 重叠；过程中在平台改状态（生成布局、采集中、导出与审计、已完成 / 失败）。
+- **agent 自己跑的轮次**（RSI 的轮次由裁判在审计后同步，而且只发轮次、来源、目标和合格数，见 `rsi/AGENTS.md` 5.3）：开跑时在运行目录写 `real2sim/collections/<编号>/round.json`（`task`、`source`: `rsi` / `expert` / `teleop` / `other`、`target`、`status`、`roles`、`distractors`、`scenes`、`generalization`、`notes`，字段同 `request.json`），用 `r2s publish` 发布，平台就会列出这一轮；跑完再发布 `result.json`。这种轮次在平台上只读，改动以文件为准，删除也在仓库里删。
+- `result.json`：`{"collected_at", "summary", "attempts", "accepted", "expert_success_rate", "dataset"（registry.json 里的名称）, "location", "layouts": {"<env_cfg>": [seed, ...]}, "issues"}`。平台按 `accepted` 累计任务的合格回合。两个文件都要提交入库。
+
 ## 用本仓库评估外部训练的 checkpoint
 
-- 评测申请走数采平台「模型评测」：提交人填 checkpoint、部署代码、接口（本体、动作空间、图像、指令）、任务、场景、泛化等级和回合数，写到 `real2sim/evals/<编号>/request.json`；评测抽屉里有给 coding agent 的部署与评测任务。策略名用评测编号；跑完把运行目录的 `eval_result/` 同步到部署机的 `eval_result/`，并写 `real2sim/evals/<编号>/result.json`（`summary`、`runs`：每个任务 × env 配置 × 等级的回合数、成功率、95% 区间、专家对照，`issues`），平台据此显示结果。凭据不要写进这两个文件。
+- 模型评测只能按「测试基准」跑和打分：基准（平台数据库，`<slug>@v<n>`）是一组任务 × env 配置 × 布局 seed，加上创建时定下的泛化（`generalization`：空间关系、场景视觉、物体属性、视角成像、语言对齐五个维度各 L0–L3，和必填的说明；启用后和条目一样不改，改动新建版本；之前建的基准由管理员补写一次）。提交评测时只选基准，不另选任务或泛化，`request.json` 的 `benchmark_jobs` 就是要跑的条目，`benchmark_generalization` 是布局已有的泛化（评测时不另加随机），`result.json` 的 `runs` 每个条目一条（task、env_cfg 和条目一致，带 seed），平台按回合数加权和按条目平均两种算法出成绩。
+- 模型先在数采平台「评测 · 模型管理」登记（平台数据库，kind `model`，`models.py`）：登记只填显示名称、模型 ID 和模型介绍，版本登记后在模型详情里发。每个模型有只追加的版本列表：内部序号 `version`（1、2、…，评测的 `model_version` 指它），提交人自己定的版本号 `name`（如 `1.1`、`1.1.0`、`1.1.0.post`，同一模型内不重复；早先的版本没有，显示为 `v<序号>`），可选的版本标题 `label`（如 `step3000 · 夹爪 0.96`，成功率折线图和版本下拉跟在版本号后面），较上一版本的差异（第一个版本除外）、推理代码（代码仓 + 分支或 commit，或 DSW 上的路径）、权重和训练数据。权重填 DSW 上的路径：`/mnt/data/<路径>` 是 PAI OSS 的 ossfs 挂载（就是 `oss://ai-yw2030-oss/2030-EAI/<路径>`），`/mnt/workspace/<路径>` 是 NAS；不再收 `oss://`（早先的版本有）。`5090-2` 磁盘有限，也没有 OSS 工具和凭据，评测时从 `dsw-share1` 读、经本机中转只拷进这次评测的运行目录，评测完删掉。训练数据从「数据集」里选一个（`train_dataset`），平台上没有的写明「平台外的数据」（`train_external`），二选一必填；提交评测时按它预选。模型登记之前的评测，仿真平台管理员用 `POST /api/model-version` 带 `imported_from: <评测编号>` 导入成版本（权重必须等于那条评测的 `checkpoint`，可以是服务器路径），再把评测的 `reg` 改成 `{"model", "model_version"}` 挂上；挂上时申请的其他内容不变。
+- 评测申请走数采平台「模型评测」：提交人选已登记的模型和版本（服务器把这个版本的 `model_name`、`version`、`changes`、`code`、`checkpoint`（即权重路径）抄进申请；`version` 是版本号，之后改模型不影响这条评测；脚本专家基线 `framework: scripted_demo` 不用登记模型），再从「数据集」里选训练数据（服务器把数据集的组成抄进 `train_dataset_parts`；本体、动作、相机、指令按这些数据对齐，不另填接口和推理环境，推理环境写在版本的推理代码里；页面按版本登记的训练数据预选（早先只写了采集数据名的版本，选含这份采集数据、份数最少的数据集）；真机或 OSS 上平台没有的数据选「平台外的数据」，写明在哪、什么格式，存为 `train_external`），选一个已启用的测试基准和每个布局的重复次数，写到 `real2sim/evals/<编号>/request.json`。没有分派和评测负责人：评测抽屉里的「测试 Prompt」由提交人交给自己电脑上的 coding agent 运行，第 0 步先确认那台电脑能 `ssh 5090-2`（仿真）和 `ssh dsw-share1`（从 `/mnt/data`（OSS）或 `/mnt/workspace`（NAS）读权重），两台之间经这台电脑中转模型数据；过程中提交人在「进度」里改状态。策略名用评测编号；跑完在 `5090-2` 上 `r2s publish <运行目录>/eval_result eval_result`，发布到平台扫描的回合目录（页面「数据来源」里列出，当前是 `5090-2:/data/r2s-platform/state/eval_result/`），并写 `real2sim/evals/<编号>/result.json`，用 `r2s publish` 发布到平台（`summary`、`runs`：每个任务 × env 配置 × 等级的回合数、成功率、95% 区间、专家对照，`issues`），平台据此显示结果。凭据不要写进这两个文件。
 - 策略适配代码属于 XPolicyLab（子模块，不在本仓库里改）。LeRobot 格式的策略（ACT、SmolVLA、Pi0 等）读的是官方转换器的键名，只有按本契约导出的数据集能直接用。
 - G1-D 目前只注册在本仓库的 `env_cfg/robot/_robot_info.json` 里。XPolicyLab 的 `utils/robot/_robot_info.json` 还没有 `g1d*`，走 XPolicyLab 的 `train.sh` 会拿不到动作维度，需要给 XPolicyLab 提 PR。
 - 命令：`bash scripts/robodojo.sh eval --policy-dir XPolicyLab/policy/<策略> --task <任务> --ckpt <名称> --policy-env <环境> --env-cfg <数据集的配置> --action-type joint --eval-num <N>`。
@@ -125,12 +156,15 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 
 ## 常见坑
 
-- 选卡：`collect.py` 和 `replay.py` 都要用 `--device cuda:N --device_id N`，并且让 0 到 N 号卡都可见（`main.py` 已经禁止参数缩写，避免 AppLauncher 预解析时把两个参数混淆）。不要只设 `CUDA_VISIBLE_DEVICES=N`：这两个入口关闭了多卡渲染，渲染会落在 Vulkan 的 0 号卡上，而物理计算在 N 号卡，取相机数据时 replicator 会返回 None（10-19 回放时遇到过）。别人的卡显存快满时，用 `CUDA_VISIBLE_DEVICES=0,...,N` 把可见范围限制在自己用的卡上。
+- 同一台机器上多路仿真并行时，每个进程只让它看见自己的卡：`CUDA_VISIBLE_DEVICES=N` 加 `--device cuda:0 --device_id 0`（`run_batch.py` 已经这样起 worker）。`src/eval_client/main.py` 总是关掉多卡渲染，只看见一张卡时再补上 `--/renderer/activeGpu=N --/physics/cudaDevice=0`：Vulkan 不受 `CUDA_VISIBLE_DEVICES` 限制，不指定时渲染默认在 0 号卡上（10-30 在 5090-4 上 6 路同时跑，0 号卡被占到 32 GB，报 `vkAllocateMemory failed`，进程卡死不退出）。所有卡都可见、用 `--device cuda:N` 也能在 N 号卡上渲染，但每个进程会在其余每张卡上各留约 250 MB 的 CUDA 上下文，8 卡各跑 4 路时每张卡要多背约 7 GB（11-02 实测）。
+- H20 上同一张卡同时启动多个仿真进程，约一半会永久卡在第一次取相机画面（`ObsManager.get_obs` → `CameraView.get_data` 里的 warp launch）：GPU 利用率 0、进程 CPU 100%、日志刷 `zenity: not found`，不响应 SIGTERM，只能 `kill -9`（11-04 在 `dsw-share2` 上 8 卡 × 8 路每秒起一个，64 个卡死 35 个）。`run_batch.py` 已经逐个启动并超时重启；自己写脚本并行起 `collect.py` 或评估客户端时，也要等前一个日志出现 `env0 step:` 再起同一张卡上的下一个。根因在 Isaac Sim 内部，没有查清。
+- 在 ssh 命令里 `pkill -f <模式>` 会匹配到这条 ssh 命令自己的 shell，把连接一起杀掉；模式要锚定，如 `pkill -9 -f "^python -u scripts/datagen/collect.py"`。
+- G1-D 的 env 配置（`g1d_aurora_lite_ws` 除外）用 `observation.vision.cameras` 只渲染数据集和策略用的 3 路相机，第三人称 `cam_third` 和双目右眼 `cam_head_right` 不创建，单进程每步快约 7%。要看第三人称视频时，在运行目录里临时去掉这一行。
 - 每个 worker 的 `ROBODOJO_RUN_ID` 要唯一（`run_batch.py` 已经处理了）。否则同一秒启动的评测会写进同一个 `eval_result` 时间戳目录，互相删掉对方的临时视频。
 - 一个采集进程最多跑任务的 `eval_nums` 个布局（默认 50），剩下的由 `run_batch.py` 自动续跑。
 - 官方转换器会把输入目录里的所有 `.hdf5` 都转换进去，并且会先删掉同名的输出目录。所以只能通过 `export.py` 调用它：它只暂存选中的回合，输出目录已存在时直接拒绝。
 - 官方转换器按自己 `__file__` 解析后的路径来定 `data/` 和 `env_cfg/` 的根目录。服务器运行目录里的 `XPolicyLab` 通常是软链接，解析后会指到另一个检出，结果去那边找数据（报 No matching targets）、读那边的 `env_cfg`。`export.py` 已经把这两个根目录固定为本仓库。
-- 服务器访问 PyPI 要走镜像：`pip install -i https://pypi.tuna.tsinghua.edu.cn/simple ...`。
+- 服务器访问 PyPI 要走镜像：`pip install -i https://pypi.tuna.tsinghua.edu.cn/simple ...`。DSW 上用阿里云内网镜像 `https://mirrors.cloud.aliyuncs.com/pypi/simple/`（约 20 MB/s）；Isaac Sim 的 wheel 只在 `pypi.nvidia.cn`，单连接 1–2 MB/s，NAS 备份里已有 `wheels/`，别再重下。
 - 颗粒任务用 `g1d_beans_collect`（1/600 s）。
 - 向服务器同步代码时，`rsync` 要加 `--checksum`：只改了数字时，文件大小和修改时间可能都没变，会被漏传。
 - 服务器上的 `ffmpeg` 如果不带 libx264，录评估视频时会报 BrokenPipe；仿真环境的 `bin` 里要链接系统的 `ffmpeg`。

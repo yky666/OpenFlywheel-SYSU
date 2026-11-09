@@ -1,0 +1,24 @@
+{
+  "round": "g1d_pour_beans_plus-r1",
+  "status": "done",
+  "task": "g1d_pour_beans_plus",
+  "source": "expert",
+  "target": 1000,
+  "notes": "agent 代跑：脚本专家，只用训练杯（real2sim/tasks/g1d_pour_beans_plus/cups.json 的 train 部分，可行性过滤后 54 只），严格验收 plus_v1；训练布局 pour_beans_plus_layouts.py train --seed 1200 --count 4000，每个维度按 L0 / L1 / L2 = 0.1 / 0.3 / 0.6 抽档；办公室 g1d 与深圳 g1d_shenzhen_lab 两个场景，四台机器（5090-4、5090-3、5090-1、5090-6）",
+  "roles": [
+    {"label": "source_cup", "count": 1, "candidates": ["real2sim/tasks/g1d_pour_beans_plus/cups.json"]},
+    {"label": "target_cup", "count": 1, "candidates": ["real2sim/tasks/g1d_pour_beans_plus/cups.json"]}
+  ],
+  "distractors": "L2 视觉档 2-4 个训练干扰物",
+  "scenes": ["g1d", "g1d_shenzhen_lab"],
+  "env_cfg": ["g1d_beans_rigid_collect", "g1d_shenzhen_lab_beans_rigid_collect"],
+  "generalization": {
+    "spatial": {"max": 2},
+    "scene": {"max": 2},
+    "object": {"max": 2},
+    "camera": {"max": 2},
+    "language": {"max": 2}
+  },
+  "submitter": {"username": "chongzheng", "name": "种政"},
+  "assignee": {"username": "chongzheng", "name": "种政"}
+}

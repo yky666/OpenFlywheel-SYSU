@@ -48,23 +48,24 @@ def object_dir(assets, asset_id):
     return Path(library_dir(f"{section}/{category}/{int(index):05d}", assets))
 
 
-def options(assets, pool="train", pools=None):
-    """What a profile of `pool` may pick from in `assets` (the Assets/ root)."""
-    assets, pools = Path(assets), pools or rsi_assets.load()
+def options(assets, pool="train", pools=None, keep=None):
+    """What a profile of `pool` may pick from in `assets` (the Assets/ root); `keep(path)`, if given, drops what else
+    is on disk (the platform's mirror check)."""
+    assets, pools, keep = Path(assets), pools or rsi_assets.load(), keep or (lambda _: True)
     ok = rsi_assets.allowed(pools, pool)
 
     def names(kind, found):
-        return sorted(n for n in found if f"{kind}:{n}" in ok)
+        return sorted(p.name for p in found if f"{kind}:{p.name}" in ok and keep(p))
 
     def objects(ids):
-        return sorted(i for i in ids if (object_dir(assets, i) / "metadata.json").is_file())
+        return sorted(i for i in ids if (m := object_dir(assets, i) / "metadata.json").is_file() and keep(m))
 
     distractors = objects(pools["pools"][pool]["distractors"])
     return {
         "pool": pool,
-        "rooms": names("room", (p.name for p in (assets / "Room").glob("*") if p.is_dir())),
-        "materials": names("material", (p.name for p in (assets / "Material").glob("material*") if p.is_dir())),
-        "hdrs": names("hdr", (p.name for p in (assets / "Background").glob("*.hdr"))),
+        "rooms": names("room", (p for p in (assets / "Room").glob("*") if p.is_dir())),
+        "materials": names("material", (p for p in (assets / "Material").glob("material*") if p.is_dir())),
+        "hdrs": names("hdr", (assets / "Background").glob("*.hdr")),
         "distractors": distractors,
         "clutter": sorted({i.partition(":")[2].split("/")[0] for i in distractors}),
         "instances": objects(pools["pools"][pool]["instances"]),

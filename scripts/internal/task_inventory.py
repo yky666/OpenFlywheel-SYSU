@@ -76,14 +76,27 @@ DIMENSION_TASKS: dict[str, tuple[str, ...]] = {
     ),
     # Our own tasks (not part of the RoboDojo benchmark), e.g. for the Unitree G1-D.
     "custom": (
+        "pick_bucket",
         "g1d_pour_water_into_cup",
         "g1d_pour_beans_cup_to_cup",
         "g1d_pour_beans_measuring_cups",
         "g1d_pour_beans_cup_or_mug",
+        "g1d_pour_beans_half_cup",
+        "g1d_pour_beans_plus",
+        "g1d_pour_beans_half_cup_rigid",
         "g1d_general_pickup",
         "g1d_stack_blocks",
         "g1d_deliver_cup_to_lounge",
         "g1d_pour_water_deliver_to_lounge",
+        "g1d_build_block_pattern",
+        "g1d_sort_blocks_by_color",
+        "g1d_sort_blocks_by_shape",
+        "g1d_place_block_on_mark",
+        "g1d_stack_block_on_block",
+        "g1d_pick_named_block",
+        "g1d_put_block_in_tray",
+        "g1d_rotate_block_parallel",
+        "g1d_line_up_blocks",
     ),
 }
 

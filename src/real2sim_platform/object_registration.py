@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import time
 
-VERSION = "real-object-v2"
+VERSION = "real-object-v3"
 FIELDS = (
     "asset_origin",
     "photo_reference",
@@ -36,6 +36,32 @@ LABELS = {
 }
 
 
+GEN_ATTRS = {"color": "颜色", "material": "材质", "size": "尺寸", "shape": "形状"}
+
+
+def generalization(doc):
+    """(variant asset count, runtime color, runtime scale percent) from the registration's gen block."""
+    gen = doc.get("gen") or {}
+
+    def number(key):
+        try:
+            return max(int(float(gen.get(key) or 0)), 0)
+        except (TypeError, ValueError):
+            return 0
+
+    return number("count"), bool(gen.get("rt_color")), number("rt_scale")
+
+
+def version(doc):
+    """Changing the flexible or generalization protocol invalidates only the confirmations that use it."""
+    v = VERSION
+    if (doc.get("deformable") or {}).get("family"):
+        v += "-deformable-v2"
+    if any(generalization(doc)):
+        v += "-gen-v1"
+    return v
+
+
 def physical_origin(doc):
     """Physical provenance is independent of measurement or simulation validation."""
     if doc.get("twin") is not None:
@@ -49,6 +75,8 @@ def public_object(doc):
 
 def inputs(doc):
     data = {key: doc.get(key) for key in FIELDS}
+    if (doc.get("deformable") or {}).get("family"):
+        data["deformable"] = doc["deformable"]
     data["id"] = doc["id"]
     photos = []
     for path in sorted(doc.get("auto", {}).get("photos", [])):
@@ -68,7 +96,7 @@ def inputs(doc):
 
 
 def revision(doc):
-    raw = json.dumps({"version": VERSION, "inputs": inputs(doc)}, sort_keys=True, ensure_ascii=False)
+    raw = json.dumps({"version": version(doc), "inputs": inputs(doc)}, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -100,21 +128,61 @@ def confirm(doc, by):
     todo = missing(doc)
     if todo:
         raise ValueError("请先核对登记字段：" + "、".join(todo))
-    return {"version": VERSION, "revision": revision(doc), "by": by, "at": time.time()}
+    return {"version": version(doc), "revision": revision(doc), "by": by, "at": time.time()}
 
 
 def state(doc):
     confirmation = doc.get("modeling_confirmation") or {}
     valid = (
-        not missing(doc) and confirmation.get("revision") == revision(doc) and confirmation.get("version") == VERSION
+        not missing(doc)
+        and confirmation.get("revision") == revision(doc)
+        and confirmation.get("version") == version(doc)
     )
     return {
         "confirmed": valid,
         "missing": missing(doc),
-        "version": VERSION,
+        "version": version(doc),
         "confirmed_by": confirmation.get("by"),
         "prompt": prompt(doc) if valid else None,
     }
+
+
+def generalization_section(doc):
+    count, rt_color, rt_scale = generalization(doc)
+    if not (count or rt_color or rt_scale):
+        return []
+    gen = doc.get("gen") or {}
+    free = "、".join(t for k, t in GEN_ATTRS.items() if gen.get(k)) or "无"
+    fixed = "、".join(t for k, t in GEN_ATTRS.items() if not gen.get(k)) or "无"
+    lines = ["## 泛化"]
+    if count:
+        lines += [
+            f"- 本体按上文建成实物孪生；另建 {count} 个泛化变体资产，编号取同类别后续空号"
+            "（先查共享库和 real2sim/objects，不覆盖已有编号），和本体放同一个生成脚本的参数表里，"
+            f'metadata.json 顶层写 "variant_of": "{doc["id"]}"，ASSETS.md 标为泛化变体。',
+            f"- 允许变化：{free}；必须与本体一致：{fixed}。"
+            f"泛化要求逐条落实：{str(gen.get('requirements') or '').strip() or '无'}。",
+            "- 变体之间、变体与本体之间要一眼能区分，不能只差一点色相或几毫米；但仍是同一类物体、同一任务能用："
+            "可抓部位、开口等任务相关结构保留，和本体共用的部件（瓶口与瓶盖、杯口与杯盖）保持能互换，"
+            "改尺寸后窄边仍 ≤ 80 mm（Dex1-1 能夹住）。",
+            "- 变体没有实物：尺寸、质量、摩擦都是估计，写明依据（如质量按容积或体积从本体换算），不写成实测。"
+            "标签用虚构品牌绘制（不用真实商标），位置和覆盖范围沿用本体；名称按「指令名称」每个变体各写一套。",
+            "- 每个变体单独跑和本体相同的类型检查、单独出渲染图，另交一张本体加全部变体的并排总览图；"
+            "未通过的变体单独列出，不标通过，也不影响本体入库。",
+        ]
+    if rt_color or rt_scale:
+        modes = "、".join(m for m in ("换色" if rt_color else "", f"整体缩放 ±{rt_scale}%" if rt_scale else "") if m)
+        lines.append(
+            f"- 运行时随机（{modes}）只建本体一份，不建资产。"
+            + (
+                '换色默认作用于整件；要保留标签、透明件时在 metadata.json 的 visual 写 color_parts（如 ["model"]）。'
+                if rt_color
+                else ""
+            )
+            + (f"放大到 +{rt_scale}% 后窄边仍 ≤ 80 mm。" if rt_scale else "")
+            + "在任务里打开随机（build_asset.py 的 RANDOMIZE）会改任务布局，先问用户。"
+        )
+    return lines + [""]
 
 
 def prompt(doc):
@@ -122,7 +190,7 @@ def prompt(doc):
     data = inputs(doc)
     return "\n".join(
         [
-            f"# RoboDojo 实物资产建模任务 · {VERSION}",
+            f"# RoboDojo 实物资产建模任务 · {version(doc)}",
             f"资产：{doc['id']}；登记版本：{revision(doc)}。",
             "先读取 scripts/objects/SKILL.md 和该资产 spec.json；核对确认版本与当前字段/照片一致。"
             "过期时停止使用旧 prompt 并重新确认。",
@@ -147,12 +215,48 @@ def prompt(doc):
             "泛化变体可换虚构品牌的绘制标签，但位置和覆盖范围沿用本体。",
             "- 按参考照片的视角各渲染一张，与照片并排做成对照图；标签缺失、位置或颜色与照片不符，都不算完成。",
             "",
+            *generalization_section(doc),
+            "## 指令名称",
+            "- 训练指令里的 <标签> 由物体名称填入。本体和每个泛化变体各写一个大类名称（category，即泛化名称，"
+            "如 cup / 杯子），再写英文（en）、中文（zh）各 3 个名称，从简到详："
+            "类别名（measuring cup / 量杯）→ 加上在同族里区分它的一两个属性"
+            "（tall clear measuring cup / 高的透明量杯）→ 在所有物体里唯一指认它的完整短语（大小、形状、材质、标签）。"
+            "大类名称不和 3 个名称重复，也不比第一个长。",
+            "- 写名词短语，不带冠词、数量词和句末标点，能直接填进「pick up the <x>」「拿起<x>」；"
+            "英文小写（品牌等专名除外）。",
+            "- 只写模型上看得见的固有属性：不写位置、左右、比较级和任务角色。颜色和标签以生成的模型为准；"
+            "变体写它自己的属性，大类和第一级通常和本体一致。登记开了运行时换色（rt_color）时，"
+            "不写会被换色的部件的颜色（metadata.json 的 visual.color_parts，没写就是整件）。",
+            "- 写进 scripts/objects/object_names.json（键是资产 id）。每次生成后运行 "
+            "`python scripts/objects/object_names.py apply <物体根目录>`，写入 description.json 的 names；"
+            "`object_names.py check` 不通过不算完成。交付说明列出全部名称。",
+            "",
+            *(
+                [
+                    "## 柔性专用验收",
+                    "按 real2sim/prototypes/deformable_assets/README.md 建模；"
+                    "布/衣/袋保留裁片、开口和接缝，绳单独验证弯曲和扭转；"
+                    "薄壳（纸杯、纸盒）保留壁厚和卷边，实心软体（毛绒、海绵）用体网格，两者单独验证压缩和回弹。"
+                    "另用 scripts/objects/render_model.py 渲染单件模型图 preview/00_model.png，"
+                    "测试图文件名写明测试项（drop、suspend、squeeze 等）。",
+                    "另写 preview/deformable_check.json，包含 mesh_sha256、registration_sha256、"
+                    "material_calibrated 和各项 checks 的状态及证据。",
+                    "刚体落地检查不能替代柔性验收。实测材料未标定、初始状态恢复失败或证据过期时不得标通过。",
+                    "reset_state 验证初始位置/速度；diagnostics.replay 单独报告重放偏差，无通用 1 mm 门槛。",
+                    "",
+                ]
+                if (doc.get("deformable") or {}).get("family")
+                else []
+            ),
             "## 物理与复用",
             "按登记选择刚体、关节体、布料、绳索或体积软体后端；分开记录显示网格与碰撞网格。关节必须有轴、原点、限位、驱动；柔性物体必须有实际变形求解，材料未辨识时写明假设。",
             "从项目实际工厂加载，验证落地/静置、碰撞通道与实体阻挡、复位/再次加载；按物体类型补开合、悬垂、压缩、卸载恢复或夹持测试。仅报告实际运行项目，保留失败；独立模型/静态渲染不能证明任务可用或实物标定。",
             "",
             "## 交付与入库",
-            f"代码及输入：real2sim/objects/{doc['id']}/spec.json、reference/、生成脚本、参数来源；生成结果（Real2Sim物体库Assets/Object/Real2Sim/{doc['id']}/）：object.usdz、metadata.json、description.json、runtime_config.json（适用时）。",
+            f"代码及输入：real2sim/objects/{doc['id']}/spec.json、reference/、生成脚本、参数来源、"
+            "object_names.json 条目；"
+            f"生成结果（Real2Sim物体库Assets/Object/Real2Sim/{doc['id']}/）：object.usdz、metadata.json、"
+            "description.json（含 names）、runtime_config.json（适用时）。",
             "用同名 measurements_mm 对照已实测尺寸；估计值独立保存。"
             "交付原生报告、模型SHA、多视角渲染和同视角照片对照图。",
             "通过对应类型复用与物理检查后加入基础资产；未通过项留研究资产。统一名称/ID/单位/字段格式。"

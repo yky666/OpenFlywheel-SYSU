@@ -1,5 +1,7 @@
 from typing import Any, List
 
+from omegaconf import DictConfig, OmegaConf, open_dict
+
 from env.camera_manager.camera_manager import CameraManager
 from env.environment.base_env import BaseEnv
 from env.robot_manager.control_manager import ControlSeq
@@ -43,6 +45,7 @@ class TaskEnv(BaseEnv):
         )
 
         self.robot_manager._load_camera_cfg(config.camera)
+        self._keep_only_cameras(config)
         self.capture_config = config.camera
         self.camera_config = config.camera
         self.camera_manager = CameraManager(
@@ -59,6 +62,21 @@ class TaskEnv(BaseEnv):
             self.camera_manager,
             self.device,
         )
+
+    @staticmethod
+    def _keep_only_cameras(config):
+        """Drop cameras not listed in eval_cfg.observation.vision.cameras (all are kept when unset)."""
+        keep = OmegaConf.select(config, "eval_cfg.observation.vision.cameras")
+        if not keep:
+            return
+        cameras = [k for k, v in config.camera.items() if isinstance(v, DictConfig) and "camera" in v]
+        missing = set(keep) - set(cameras)
+        if missing:
+            raise ValueError(f"observation.vision.cameras lists unknown cameras {sorted(missing)}; have {cameras}")
+        with open_dict(config.camera):
+            for name in cameras:
+                if name not in keep:
+                    config.camera.pop(name)
 
     def _setup_scene(self, sim):
         self.robot_manager.initialize(sim)
@@ -83,11 +101,21 @@ class TaskEnv(BaseEnv):
     def reset(self, seed: Any | None = None, options: dict[str, Any] | None = None):
         super().reset(seed=seed, options=options)
         self.scene_manager.reload_scene()
-        self.robot_manager.reset()
+        self.robot_manager.reset(init_joints=self.layout_init_joints())
         for _ in range(300):
             self.sim_step(render=False)
+        self.camera_manager.layout_offsets = self.layout_entries("Camera")
         self.camera_manager.reset()
         self.capture_manager.reset()
+
+    def layout_entries(self, key):
+        """Per env, its layout's top-level `key` entry, or None."""
+        saved = getattr(self.scene_manager.layout_manager, "saved_layouts", None) or [None] * self.num_envs
+        return [(lay or {}).get(key) for lay in saved]
+
+    def layout_init_joints(self):
+        """Per env, the arm joints its layout starts from (Robot.init_joint_pos), or None."""
+        return [(robot or {}).get("init_joint_pos") for robot in self.layout_entries("Robot")]
 
     def step(self, meta_control_list: List[ControlSeq]):
         self.robot_manager.control_robot(meta_control_list=meta_control_list)

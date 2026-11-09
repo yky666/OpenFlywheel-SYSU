@@ -13,6 +13,9 @@ under policy name "scripted_demo".
     g1d_pour_beans_measuring_cups  the same with the 500 ml (source) and 400 ml measuring cups
     g1d_general_pickup        top-down grasp across the target's narrow side, lift 15 cm
     g1d_stack_blocks          stack the two outer blocks on the middle one, each with the arm on its side; arms back
+    g1d_build_block_pattern   the card's block pattern (scripts/objects/block_patterns.py) about its build space,
+                              bottom-up: each block picked top-down by the arm on its side, turned to its place with the
+                              fingers closing along the pattern's depth, set down, that arm home before the next
     g1d_deliver_cup_to_lounge (g1d_counter_mobile) pick the cup from the counter, back off, drive to a gap between the
                               chairs at the lounge's round table, face it and set the cup down
     g1d_pour_water_deliver_to_lounge (g1d_counter_mobile) the jug pour above with water, the jug set back down, then
@@ -33,9 +36,15 @@ from scipy.spatial.transform import Rotation, Slerp
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from env.reward_manager.pattern_match import pattern_error, yaw_of  # noqa: E402
 from scripts.objects import (
+    block_atomic,  # noqa: E402
+    block_patterns,  # noqa: E402
+    block_sorting,  # noqa: E402
+    cup_profile,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
+    round_cup_shape,  # noqa: E402
 )
 
 POLICY = "scripted_demo"
@@ -103,6 +112,68 @@ C2C_TILT, C2C_DRY = np.deg2rad(150), np.deg2rad(60)  # most tilt; nothing leaves
 C2C_DRY_RATE, C2C_TILT_RATE = np.deg2rad(2.0), np.deg2rad(1.0)  # per action; faster and the arm lags, the cup slips
 C2C_SETTLE, C2C_SETTLE_ERR = 40, 0.01  # most actions held in mid-air until both grasp points are this close
 C2C_POUR, C2C_FLOW = 0.85, 0.004  # of the beans out of the source cup; tilt further while less leaves per action
+# g1d_pour_beans_half_cup: the tall cup is full as the real one (~3100 beans) and sheds beans from ~88 deg; stop
+# rolling once HALF_FILL of the target cup's capacity has left it (more follows while it rolls back), then put both
+# cups back where they stood and let go
+HALF_FILL = 0.4
+# the first, empty roll at the real ~35 deg/s (eps380 FK: 0 to 70 deg in ~2 s); at C2C_DRY_RATE (60 deg/s) a hand
+# still catching up with the meet point jerks the full cup and throws beans over the rim
+HALF_DRY_RATE = np.deg2rad(1.0)  # per action
+# where the real hands meet (eps380_episodes.py FK at the frame the right wrist rolls most): the target cup 40.7 cm
+# ahead of the robot base and 3.3 cm left of it. The real cup is lifted 6 cm; the real tall cup rolls to 87-99 deg
+# (median 96, eps380 FK) as here. Rolled to ~100 deg over a cup that low, the tall cup's body knocked the target hand
+# (0-80% in the cup), so lift it 12 cm as the other cup-to-cup pours and hold it 3.5 cm under the rim: the hand then
+# stays under the tall cup's sweep (4/4 episodes, no bean spilled; 2 cm under: the hands met, 2026-11-01). 40.7 cm
+# also keeps the tall cup in reach: at 33-37 cm its hand fell 6-9 cm short of the meet and the jerk threw out 10-22%
+HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.035}
+# g1d_pour_beans_plus: cups of any shape, by their profile (scripts/objects/cup_profile.py) instead of their kind.
+# Pads PLUS_RIM_DOWN (share of the height + m, clipped) below the rim; fingers PLUS_PITCH deg down (the tall cups
+# need the measuring cups' shallower pitch to roll far enough); the target's rim held PLUS_MOUTH above the desk
+# (the twin plastic cup, 9.5 cm: C2C_LIFT). Pads PLUS_RIM_DOWN (share of the height) under the rim, at least
+# PLUS_RIM_MIN, not in the lowest share PLUS_RIM_DOWN[1]: 2 cm under the rim, as C2C_RIM_DOWN, put the rolled source
+# hand on the target hand at ~95 deg (2026-11-03). Pads PLUS_PAD tall hold a wall within PLUS_SLOPE deg of vertical
+# (friction 0.5: a cone steeper than ~27 deg slides out). At most tilt, the pour stops after PLUS_STALL actions
+# without a bean leaving (some always stick in the corners); it rolls back while more than PLUS_SURGE of the beans
+# leave per action
+PLUS_RIM_DOWN, PLUS_RIM_MIN, PLUS_PAD, PLUS_SLOPE = (0.4, 0.25), 0.02, 0.02, 10
+PLUS_PITCH, PLUS_TALL = (CUP_PITCH, 20), 0.14
+PLUS_MOUTH, PLUS_LIFT, PLUS_STALL, PLUS_SURGE = 0.215, (0.05, 0.12), 60, 0.015
+# The source cup's tilt from its cavity: a bean at any height leaves once the wall from there to the rim slopes down,
+# tilt > 90 deg - the least wall flare over >= PLUS_CHORD of height + atan(grain friction 0.3, the "min" combine of
+# pour_beans_plus_layouts.GRAIN_COMBINE) + PLUS_TILT_MARGIN (heaps in the corners), within PLUS_NEED. The fingers
+# take the steepest pitch of PLUS_PITCHES (deg; the grasp's reach) that gets there within PLUS_ROLL_NEED of roll;
+# the roll stops PLUS_ROLL_SPARE past it, at most PLUS_ROLL_MAX (B probe 2026-11-04: 170 deg rolled cleanly; at 30
+# deg the loaded cups slid in the hand or fell out of it, C probe; the cups tilt 10-25 deg short of the planned roll
+# under load, E probe: 147 deg of roll tipped a cup to 94 deg and the pour ran dry at the step limit)
+PLUS_CHORD, PLUS_TILT_MARGIN, PLUS_NEED = 0.015, 8.0, (100.0, 135.0)
+PLUS_PITCHES, PLUS_ROLL_NEED, PLUS_ROLL_SPARE, PLUS_ROLL_MAX = (25, 20), 160.0, 30.0, 170.0
+# The stream the target mouth takes: a surge is PLUS_SURGE_MOUTH of its area in grain sections (volume-equivalent
+# diameter) per action (the twin cup, red beans: ~7), a weak stream a PLUS_WEAK share of that; past PLUS_SLOW deg of
+# tilt (the last heap slides all at once, B probe: 7/16 spills went over the far rim at 103-112 deg) the roll is
+# PLUS_SLOW_RATE of C2C_TILT_RATE
+PLUS_SURGE_MOUTH, PLUS_SURGE_GRAINS, PLUS_WEAK = 0.045, (1.5, 12.0), 0.25
+PLUS_SLOW, PLUS_SLOW_RATE = np.deg2rad(95), 0.5
+# Spills (privileged: a grain out of both cavities, PLUS_SPILL_DROP under the target rim, off its mouth): each new one
+# rolls the cup back PLUS_SPILL_BACK and holds the tilt PLUS_SPILL_CALM actions, lowers the lip PLUS_SPILL_LOWER (to
+# PLUS_CLEAR_MIN over the rim) and moves the lip target PLUS_AIM_GAIN of the spill's offset along the pour back toward
+# the mouth centre (over the far rim: back; short of the near rim: further in), at most PLUS_AIM_STEP at a time,
+# within PLUS_AIM. Under PLUS_SPILL_FROM of tilt no bean runs over the rim: beans out then fell in the grasp or the
+# lift and neither steer the lip nor end the dry roll (C probe 2026-11-04: such a bean pushed the lip 1.5 cm in, and
+# the full cup's slide at 85 deg then went over the far rim)
+PLUS_SPILL_DROP, PLUS_SPILL_BACK, PLUS_SPILL_CALM, PLUS_SPILL_FROM = 0.01, np.deg2rad(2.0), 15, np.deg2rad(30)
+# The dry roll also ends once the highest bean is PLUS_LIP_NEAR under the lowest rim point: a full cup's heap then
+# slides out at once (C probe: 15% at 54 deg, over the far rim)
+PLUS_LIP_NEAR = 0.01
+PLUS_SPILL_LOWER, PLUS_CLEAR_MIN, PLUS_AIM_GAIN, PLUS_AIM_STEP, PLUS_AIM = 0.003, 0.015, 0.3, 0.005, (-0.02, 0.015)
+# At most tilt the arm runs out of roll (cups stop at 105-108 deg) with 1-3% wedged in the corners: a stall first
+# jolts the cup PLUS_SHAKE along the pour and back, PLUS_SHAKE_ACTS actions, up to PLUS_SHAKES times (office
+# feasibility 2026-11-04: beans left in the source 1.6 -> 0.7 an episode)
+PLUS_SHAKES, PLUS_SHAKE, PLUS_SHAKE_ACTS = 3, 0.008, 12
+PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
+PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
+# g1d_pour_beans_plus: the poured cup first rises clear of the target's mouth (E probe 2026-11-04: turned 15 deg in the
+# hand, it swept the full target cup over on the way back)
+PLACE_RISE = 0.04
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
 DAMPING = 0.05
 GRASP_ROT = Rotation.from_euler("z", 90, degrees=True)  # fingers forward (+y), wrist camera up: the G1-D zero pose
@@ -125,7 +196,7 @@ BACK_OFF = 0.5
 # Lounge table: root this far outside its rim; the cup set down this far ahead of the root; approach from this far out
 TABLE_STAND, PLACE_AHEAD, APPROACH = 0.20, 0.38, 0.5
 CHAIR_GAP = np.deg2rad(70)  # narrowest gap between the chairs round the table to stand in
-LOUNGE_LIFT = 0.07  # lift column at the 0.75 m table: 0.07 m above the office desk, as the counter's 0.153
+LOUNGE_LIFT = 0.07  # lift column at the 0.75 m table: 0.07 m above 0.68 m, as the counter's 0.153
 CARRY_UP = 0.08  # m the side-grasped cup is lifted off the counter for the drive (clears the chair backs, 0.8 m)
 
 
@@ -162,6 +233,9 @@ class Arm:
 
     def q(self):
         return as_np(self.key.data.joint_pos[0, self.cols])
+
+    def root(self):
+        return as_np(self.key.data.root_pos_w[0])[:3] - self.origin
 
     def pose(self):
         link = as_np(self.key.data.body_link_pose_w[0, self.body])
@@ -214,6 +288,58 @@ def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0
     grip = np.r_[axis[:2], pos[2] + lo[2] + up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
     return grip, hand, rim, radius, pad_open(2 * (foot + (radius - foot) * up / (hi[2] - lo[2])))
+
+
+def plus_grip(profile, scale):
+    """g1d_pour_beans_plus: (pads above the cup's underside, fingers' pitch in deg) for a cup by its profile: where
+    its wall is within PLUS_SLOPE of vertical (the pads squeeze a cone out of the grip), nearest PLUS_RIM_DOWN, at
+    least PLUS_RIM_MIN under the rim; the least sloped height when it is a cone throughout."""
+    bottom, top = profile["bottom"] * scale, profile["top"] * scale
+    height = top - bottom
+    share, low = PLUS_RIM_DOWN
+    z = np.linspace(bottom + low * height, top - PLUS_RIM_MIN, 40)
+    span = np.r_[-1, 1] * PLUS_PAD / 2
+    radius = np.array([[cup_profile.body_radius(profile, zi + d, scale) for d in span] for zi in z])
+    slope = np.abs(radius[:, 1] - radius[:, 0]) / PLUS_PAD
+    want = top - share * height
+    ok = slope <= np.tan(np.radians(PLUS_SLOPE))
+    pick = z[ok][np.argmin(np.abs(z[ok] - want))] if ok.any() else z[np.argmin(slope)]
+    return float(pick - bottom), PLUS_PITCH[height > PLUS_TALL]
+
+
+def plus_tilt(profile, tall=False):
+    """g1d_pour_beans_plus source cup: (tilt it needs, fingers' pitch, most roll), deg, from its cavity (PLUS_CHORD)."""
+    z, r = np.asarray(profile["z"])[1:], np.asarray(profile["r"])[1:]  # the floor sample reads the fillet
+    dz, dr = z[None, :] - z[:, None], r[None, :] - r[:, None]
+    flare = np.degrees(np.arctan2(dr, dz))[dz >= PLUS_CHORD].min() if (dz >= PLUS_CHORD).any() else 0.0
+    need = float(np.clip(90.0 - flare + np.degrees(np.arctan(0.3)) + PLUS_TILT_MARGIN, *PLUS_NEED))
+    for pitch in [p for p in PLUS_PITCHES if not tall or p <= PLUS_PITCH[1]]:
+        p = np.radians(pitch)
+        cos_roll = (np.cos(np.radians(need)) - np.sin(p) ** 2) / np.cos(p) ** 2
+        if cos_roll >= -1 and (roll := np.degrees(np.arccos(cos_roll))) <= PLUS_ROLL_NEED:
+            return need, pitch, min(roll + PLUS_ROLL_SPARE, PLUS_ROLL_MAX)
+    return need, PLUS_PITCHES[-1], PLUS_ROLL_MAX
+
+
+def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
+    """cup_grasp of a cup by its profile (scripts/objects/cup_profile.py, at `scale`): pads `grip_up` above its
+    underside on the body axis, opened to the widest body (handle left out) they pass sliding in along the pitched
+    fingers. Same returns."""
+    pos, quat = lm.get_instance_pose(0, label=label)
+    pos, rot = as_np(pos), from_wxyz(as_np(quat))
+    axis = pos + rot.apply(np.r_[np.asarray(profile["axis"]) * scale, 0.0])
+    bottom, top = profile["bottom"] * scale, profile["top"] * scale
+    grip = np.r_[axis[:2], pos[2] + bottom + grip_up]
+    hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
+    width = plus_pad_width(profile, scale, grip_up, pitch)
+    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), pad_open(width)
+
+
+def plus_pad_width(profile, scale, grip_up, pitch):
+    """Widest body (m, handle left out) the pads pass sliding in along the pitched fingers to `grip_up`."""
+    bottom, top = profile["bottom"] * scale, profile["top"] * scale
+    path = bottom + grip_up + np.linspace(-PLUS_PAD / 2, CUP_SLIDE * np.sin(np.radians(pitch)) + PLUS_PAD / 2, 8)
+    return 2 * max(cup_profile.body_radius(profile, min(zi, top), scale) for zi in path)
 
 
 def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET, hold_cup=True, rate=1.0):
@@ -367,11 +493,30 @@ def pour_actions(env, fluid_label="wine", dry=TILT_DRY, pour_target=POUR_TARGET,
         yield steer(0.0)
 
 
-def cup_to_cup_actions(env, pour_share=None):
+def cup_to_cup_actions(
+    env,
+    pour_share=None,
+    place=False,
+    meet=None,
+    lift=None,
+    rim_down=None,
+    dry_rate=C2C_DRY_RATE,
+    carry_speed=CUP_SPEED,
+    arrive_above=0.0,
+    profiles=None,
+):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
-    gone over; back upright."""
+    gone over; back upright. With `place`, both cups then go back down where they stood and the hands open and back
+    off. `meet` (x to the target's side, y ahead; m) puts the target cup's mid-air axis relative to the robot base
+    instead of at the world C2C_MEET point; `lift` (m) replaces the target kind's C2C_LIFT; `rim_down` overrides
+    C2C_RIM_DOWN entries; `dry_rate` (rad per action) is the first roll's rate, up to C2C_DRY; `carry_speed` (m per
+    action) the cups' carry speed; `arrive_above` (m): the source cup comes in this far above its pour start and then
+    goes straight down to it. `profiles` ({label: (cup profile, scale)}, scripts/objects/cup_profile.py) takes each
+    cup's grip, pitch, lift and cavity from its profile instead of its kind (cups of any shape); the cup frame is then
+    the cup's root, its centre at axes[label]."""
     pour_share = C2C_POUR if pour_share is None else pour_share
+    rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
     lm = env.scene_manager.layout_manager
     fluid = lm.get_scene_object(0, lm.get_instance_name(0, "beans"))
     src0 = as_np(lm.get_instance_pose(0, label="source_cup")[0])
@@ -379,50 +524,72 @@ def cup_to_cup_actions(env, pour_share=None):
     arms = [Arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
     src_arm = min(arms, key=lambda a: abs(a.grasp_point()[0] - src0[0]))
     tgt_arm = next(a for a in arms if a is not src_arm)
-    heights, kinds, turns, axes = {}, {}, {}, {}
-    for label, out in (("source_cup", side), ("target_cup", -side)):
+    heights, kinds, turns, axes, pitches = {}, {}, {}, {}, {}
+    for label, out in (("source_cup", side), ("target_cup", -side)) if profiles else ():
+        cavity, scale = profiles[label]
+        heights[label] = (cavity["top"] - cavity["bottom"]) * scale
+        heights[label + "_grip"], pitches[label] = plus_grip(cavity, scale)
+        kinds[label], turns[label] = None, 0.0
+        axes[label] = np.r_[np.asarray(cavity["axis"]) * scale, (cavity["bottom"] + cavity["top"]) / 2 * scale]
+    if profiles:
+        need, pitches["source_cup"], most = plus_tilt(profiles["source_cup"][0], heights["source_cup"] > PLUS_TALL)
+        print(f"[scripted_demo] source needs {need:.0f} deg of tilt: pitch {pitches['source_cup']}, roll to {most:.0f}")
+        most = np.radians(most)
+    for label, out in (("source_cup", side), ("target_cup", -side)) if not profiles else ():
         name = lm.get_instance_name(0, label)
         bbox = lm.get_instance_bbox_vertices(name, 0)
         heights[label] = bbox[:, 2].max() - bbox[:, 2].min()
-        kinds[label] = kind = next(c for c in C2C_RIM_DOWN if name.startswith(c))
-        heights[label + "_grip"] = heights[label] - C2C_RIM_DOWN[kind]
+        kinds[label] = kind = next(c for c in rim_down if name.startswith(c))
+        heights[label + "_grip"] = heights[label] - rim_down[kind]
         rot = from_wxyz(as_np(lm.get_instance_pose(0, label=label)[1]))
         turns[label] = flat_turn(rot, out) if kind == "measuring_cup" else 0.0
         circle = (lm.get_instance_metadata(0, label=label) or {}).get("active", {}).get("place", {}).get("up", {})
         center = circle.get("contact_circle", {}).get("center", (0.0, 0.0))  # cup axis in the cup (bbox centre) frame
         axes[label] = np.r_[center[0], center[1], 0.0]
-    lift = C2C_LIFT[kinds["target_cup"]]
-    s_grip, s_hand, s_rim, s_r, s_open = cup_grasp(
-        lm, side, "source_cup", heights["source_cup_grip"], C2C_PITCH[kinds["source_cup"]], turns["source_cup"]
-    )
-    t_grip, t_hand, t_rim, t_r, t_open = cup_grasp(
-        lm, -side, "target_cup", heights["target_cup_grip"], C2C_PITCH[kinds["target_cup"]], turns["target_cup"]
-    )
+    if profiles:
+        lift = float(np.clip(PLUS_MOUTH - heights["target_cup"], *PLUS_LIFT)) if lift is None else lift
+        grasps = [
+            profile_grasp(lm, out, label, *profiles[label], heights[label + "_grip"], pitches[label])
+            for label, out in (("source_cup", side), ("target_cup", -side))
+        ]
+    else:
+        lift = C2C_LIFT[kinds["target_cup"]] if lift is None else lift
+        grasps = [
+            cup_grasp(lm, out, label, heights[label + "_grip"], C2C_PITCH[kinds[label]], turns[label])
+            for label, out in (("source_cup", side), ("target_cup", -side))
+        ]
+    (s_grip, s_hand, s_rim, s_r, s_open), (t_grip, t_hand, t_rim, t_r, t_open) = grasps
     height, t_height = heights["source_cup"], heights["target_cup"]
     up = heights["source_cup_grip"]  # pads above the cup bottom
+    centre = axes["source_cup"] if profiles else np.zeros(3)  # of the source cup in its frame
 
     # the cup rolls about the fingers (the wrist roll); about world y the 35-deg-down hand runs the arm into its joint
     # limits within 15 deg, and fingers forward leave too little roll to empty the cup
     roll_axis = s_hand.apply([1.0, 0.0, 0.0])
     pour_dir = -side * np.cross(roll_axis, [0.0, 0.0, 1.0])  # the way the mouth tips: toward the target, slanted
     pour_dir /= np.linalg.norm(pour_dir)
-    t_air = np.array([-side * C2C_MEET_X, C2C_MEET_Y, t_grip[2] + lift])
+    if meet is None:
+        t_air = np.array([-side * C2C_MEET_X, C2C_MEET_Y, t_grip[2] + lift])
+    else:
+        root = src_arm.root()
+        t_air = np.array([root[0] - side * meet[0], root[1] + meet[1], t_grip[2] + lift])
     # source cup frame (origin at the bbox centre): its rim point that tips lowest, its bbox corners; the grasp point
     # and hand rotation in it, as planned until measured in mid-air (the cup sits lower or turned in the soft grip)
-    lip_c = np.r_[s_r * pour_dir[:2], height / 2]
-    corners_c = np.array(list(itertools.product((-s_r, s_r), (-s_r, s_r), (-height / 2, height / 2))))
-    cup_rot, grasp_c, hand_rot = Rotation.identity(), np.array([0.0, 0.0, up - height / 2]), s_hand
+    lip_c = centre + np.r_[s_r * pour_dir[:2], height / 2]
+    corners_c = centre + np.array(list(itertools.product((-s_r, s_r), (-s_r, s_r), (-height / 2, height / 2))))
+    cup_rot, grasp_c, hand_rot = Rotation.identity(), centre + np.array([0.0, 0.0, up - height / 2]), s_hand
+    aim, clear = 0.0, LIP_CLEAR  # lip target moved along the pour, height over the rim (the spill feedback)
 
     def pour(theta, mouth, rim):
         """Source grasp point and hand rotation rolling the cup about its lip over the target mouth; the lip target."""
         tilt = Rotation.from_rotvec(-side * theta * roll_axis)
         rot = tilt * cup_rot
         low = rot.apply(corners_c - lip_c)[:, 2].min()
-        lip = np.r_[mouth - (t_r - LIP_IN) * pour_dir[:2], rim + max(LIP_CLEAR, BODY_CLEAR - low)]
+        lip = np.r_[mouth - (t_r - LIP_IN - aim) * pour_dir[:2], rim + max(clear, BODY_CLEAR - low)]
         return lip + rot.apply(grasp_c - lip_c), tilt * hand_rot, lip
 
     def carry(a, b):
-        return max(int(np.ceil(np.linalg.norm(b - a) / CUP_SPEED)), 12)
+        return max(int(np.ceil(np.linalg.norm(b - a) / carry_speed)), 12)
 
     s_start = pour(0.0, t_air[:2], t_rim + lift)[0]
     keys = []
@@ -432,7 +599,8 @@ def cup_to_cup_actions(env, pour_share=None):
         # the source first rises to its pour height over its own place, then moves across: its bottom is then above
         # the target's rim (pour() keeps BODY_CLEAR), where a straight carry brushed the target cup in ~40% of the
         # ShenZhen episodes (2026-10-21)
-        high = np.r_[raised[:2], max(raised[2], air[2])] if grip is s_grip else raised
+        over = air + [0, 0, arrive_above if grip is s_grip else 0.0]
+        high = np.r_[raised[:2], max(raised[2], over[2])] if grip is s_grip else raised
         keys.append(
             [
                 (approach + [0, 0, HOVER], hand, opening, 54),
@@ -441,7 +609,8 @@ def cup_to_cup_actions(env, pour_share=None):
                 (grip, hand, 0, 15),  # close
                 (raised, hand, 0, carry(grip, raised)),  # straight up first
                 (high, hand, 0, carry(raised, high)),
-                (air, hand, 0, carry(high, air)),
+                (over, hand, 0, carry(high, over)),
+                *([(air, hand, 0, carry(over, air))] if arrive_above else []),
             ]
         )
 
@@ -457,6 +626,8 @@ def cup_to_cup_actions(env, pour_share=None):
         cavity (measuring-cup corners reach past the rim cylinder: beans left there read as poured), else the rim
         cylinder."""
         pos, rot = cup(label)
+        if profiles:
+            return cup_profile.in_cavity(beans(), pos, np.roll(rot.as_quat(), 1), *profiles[label])
         local = rot.inv().apply(beans() - pos)
         r, h = (s_r, height) if label == "source_cup" else (t_r, t_height)
         if kinds[label] == "measuring_cup":
@@ -503,14 +674,14 @@ def cup_to_cup_actions(env, pour_share=None):
     hold = (t_air, t_hand, 0)
     fix = np.zeros(3)  # the cup keeps slipping a little: steer the actual lip over the actual target mouth
 
-    def steer(theta):
+    def steer(theta, jolt=0.0):
         nonlocal fix
         t_pos, t_rot = cup("target_cup")
         mouth = t_pos + t_rot.apply(axes["target_cup"] + [0.0, 0.0, t_height / 2])  # on the cup axis, not the bbox
         hand, hand_rot, lip_target = pour(theta, mouth[:2], mouth[2])
         s_pos, s_rot = cup("source_cup")
         fix = np.clip(fix + LIP_GAIN * (lip_target - s_pos - s_rot.apply(lip_c)), -LIP_SLACK, LIP_SLACK)
-        return act((hand + fix, hand_rot, 0), hold)
+        return act((hand + fix + jolt * np.r_[pour_dir[:2], 0.0], hand_rot, 0), hold)
 
     s_air = (s_path[-1][0], s_hand, 0)
     for _ in range(C2C_SETTLE):
@@ -521,27 +692,137 @@ def cup_to_cup_actions(env, pour_share=None):
     grasp_c = cup_rot.inv().apply(src_arm.grasp_point() - pos)
     hand_rot = src_arm.pose()[1]
     toward = cup_rot.inv().apply(np.r_[pour_dir[:2], 0.0])[:2]  # the cup may have turned about its axis
-    lip_c = np.r_[s_r * toward / np.linalg.norm(toward), height / 2]
-    print(f"[scripted_demo] source grasp point in the cup {grasp_c.round(3)}, planned z {up - height / 2:.3f}")
-    returning = int(np.ceil(C2C_TILT / RETURN_RATE)) + STEP_MARGIN
-    theta, prev = 0.0, 0.0
+    lip_c = centre + np.r_[s_r * toward / np.linalg.norm(toward), height / 2]
+    print(
+        f"[scripted_demo] source grasp point in the cup {grasp_c.round(3)}, planned z {centre[2] + up - height / 2:.3f}"
+    )
+    most = most if profiles else C2C_TILT
+    returning = int(np.ceil(most / RETURN_RATE)) + STEP_MARGIN
+    total = len(inside("source_cup"))
+    if profiles:  # the stream the target mouth takes, in grains per action
+        grain = getattr(fluid, "grain", None) or cup_profile.PBD_GRAIN
+        t_cavity, t_scale = profiles["target_cup"]
+        sections = (2 * t_cavity["r"][-1] * t_scale / (6 * grain["volume"] / np.pi) ** (1 / 3)) ** 2
+        surge_grains = float(np.clip(PLUS_SURGE_MOUTH * sections, *PLUS_SURGE_GRAINS))
+        flow, surge = PLUS_WEAK * surge_grains / total, surge_grains / total
+        print(f"[scripted_demo] target mouth takes {surge_grains:.1f} grains an action")
+    else:  # a few large grains: a weak stream is no grain an action, a surge three
+        flow, surge = max(C2C_FLOW, 0.5 / total), max(PLUS_SURGE, 2.5 / total)
+
+    def fallen():
+        """Per bean: spilled (out of both cups, under the target rim, off its mouth); its offset along the pour from
+        the mouth centre."""
+        pts = beans()
+        t_pos, t_rot = cup("target_cup")
+        mouth = t_pos + t_rot.apply(axes["target_cup"] + [0.0, 0.0, t_height / 2])
+        off = pts[:, :2] - mouth[:2]
+        out = ~inside("source_cup") & ~inside("target_cup") & (pts[:, 2] < mouth[2] - PLUS_SPILL_DROP)
+        return out & (np.hypot(off[:, 0], off[:, 1]) > t_r), off @ pour_dir[:2]
+
+    theta, prev, best, stall, shakes = 0.0, 0.0, 0.0, 0, 0
+    leaked = 1 - inside("source_cup").mean()
     while theta < C2C_DRY:
-        theta = min(theta + C2C_DRY_RATE, C2C_DRY)
+        theta = min(theta + dry_rate, C2C_DRY)
         yield steer(theta)
+        prev = 1 - inside("source_cup").mean()
+        if not profiles:
+            continue
+        s_pos, s_rot = cup("source_cup")
+        if beans()[:, 2].max() > (s_pos + s_rot.apply(lip_c))[2] - PLUS_LIP_NEAR:  # a full cup runs early
+            break
+        if theta < PLUS_SPILL_FROM:
+            leaked = prev
+        elif prev - leaked > flow:
+            break
+    lowest = theta
+    spilled, calm = (fallen()[0] if profiles else None), 0
     while (now := 1 - inside("source_cup").mean()) < pour_share and step < env.step_lim - returning:
-        if now - prev < C2C_FLOW:  # tilt further only while the stream is weak
-            theta = min(theta + C2C_TILT_RATE, C2C_TILT)
+        if profiles:
+            new = (fell := fallen())[0] & ~spilled
+            spilled |= new
+        if profiles and new.any() and theta >= PLUS_SPILL_FROM:
+            theta, calm = max(theta - PLUS_SPILL_BACK, lowest), PLUS_SPILL_CALM
+            clear = max(clear - PLUS_SPILL_LOWER, PLUS_CLEAR_MIN)
+            step_aim = np.clip(PLUS_AIM_GAIN * fell[1][new].mean(), -PLUS_AIM_STEP, PLUS_AIM_STEP)
+            aim = float(np.clip(aim - step_aim, *PLUS_AIM))
+            print(
+                f"[scripted_demo] {step:3d} {new.sum()} spilled {fell[1][new].mean():+.3f} along the pour:"
+                f" tilt back to {np.degrees(theta):.0f}, lip {aim:+.3f} in, {clear:.3f} over the rim"
+            )
+        rate = C2C_TILT_RATE * (PLUS_SLOW_RATE if profiles and theta > PLUS_SLOW else 1.0)
+        if calm:
+            calm -= 1
+        elif now - prev < flow:  # tilt further only while the stream is weak
+            theta = min(theta + rate, most)
+        elif profiles and now - prev > surge:  # and back while it surges: a slug splashes off the target mouth
+            theta = max(theta - rate, lowest)
         prev = now
+        best, stall = (now, 0) if now > best or theta < most else (best, stall + 1)
+        if profiles and stall > PLUS_STALL:
+            if shakes == PLUS_SHAKES:
+                break
+            shakes, stall = shakes + 1, 0
+            for k in range(PLUS_SHAKE_ACTS):
+                yield steer(theta, PLUS_SHAKE if k % 4 < 2 else -PLUS_SHAKE)
         yield steer(theta)
     while theta > 0:
         theta = max(theta - RETURN_RATE, 0.0)
         yield steer(theta)
     for _ in range(STEP_MARGIN):
         yield steer(0.0)
+    if not place:
+        return
+    paths = []
+    for arm, grip, hand, opening in ((src_arm, s_grip, s_hand, s_open), (tgt_arm, t_grip, t_hand, t_open)):
+        now = arm.grasp_point()
+        up = now + [0.0, 0.0, PLACE_RISE if arm is src_arm and profiles else 0.0]
+        over = np.r_[grip[:2], max(up[2], grip[2] + C2C_RAISE)]  # back over its place at the carry height, then down
+        down = grip + [0.0, 0.0, PLACE_CLEAR]
+        back = down - hand.apply([PLACE_BACK, 0.0, 0.0]) + [0.0, 0.0, PLACE_BACK]
+        keys = [
+            (up, hand, 0, carry(now, up)),
+            (over, hand, 0, carry(up, over)),
+            (down, hand, 0, carry(over, down) + 10),
+            (down, hand, opening, PLACE_OPEN),
+            (back, hand, opening, carry(down, back)),
+        ]
+        paths.append(list(waypoints(now, arm.pose()[1], keys)))
+    for s, t in itertools.zip_longest(*paths):
+        yield act(s or paths[0][-1], t or paths[1][-1])
+
+
+def plus_actions(env):
+    """g1d_pour_beans_plus: the cup-to-cup pour of all the beans between cups of any shape, by their layout "cavity"
+    profiles; both cups put back on the desk."""
+    lm = env.scene_manager.layout_manager
+    profiles = {}
+    for label in ("source_cup", "target_cup"):
+        cup = lm.get_scene_object(0, lm.get_instance_name(0, label))
+        scale = float(np.asarray(getattr(cup, "scale", (1.0, 1.0, 1.0)), float).reshape(-1)[0])
+        profiles[label] = (cup.instance_config["cavity"], scale)
+    return cup_to_cup_actions(env, pour_share=1.0, place=True, profiles=profiles)
+
+
+def half_cup_actions(env):
+    """g1d_pour_beans_half_cup(_rigid): the cup-to-cup pour of about half a cup, both cups put back on the desk."""
+    lm = env.scene_manager.layout_manager
+    fluid = lm.get_scene_object(0, lm.get_instance_name(0, "beans"))
+    beans = len(fluid.get_particle_positions()[0])
+    cavity = lm.get_scene_object(0, lm.get_instance_name(0, "target_cup")).instance_config["cavity"]
+    return cup_to_cup_actions(
+        env,
+        pour_share=HALF_FILL * round_cup_shape.capacity(cavity, getattr(fluid, "grain", None)) / beans,
+        place=True,
+        meet=HALF_MEET,
+        lift=HALF_LIFT,
+        rim_down=HALF_RIM_DOWN,
+        dry_rate=HALF_DRY_RATE,
+    )
 
 
 class Robot:
-    """Both arms: one moves to Cartesian targets, the other holds its last command."""
+    """Both arms: one moves to Cartesian targets; the other holds its last command, or follows its own Cartesian path
+    in the background (send_aside), one step per action of the first."""
 
     def __init__(self, env):
         self.env, self.lm = env, env.scene_manager.layout_manager
@@ -549,21 +830,38 @@ class Robot:
         self.hold = {a.arm_key: a.q() for a in self.arms}
         self.grip = {a.grip_key: [1.0] for a in self.arms}
         self.home = {a.arm_key: (a.grasp_point(), a.pose()[1]) for a in self.arms}
+        self.home_q = {a.arm_key: a.q() for a in self.arms}
+        self.background = {}  # arm key -> iterator of joint targets, advanced while another arm moves
+        self.settle = (
+            None  # (m, actions): after each key hold its target until the arm is this close, at most this long
+        )
         self.step = 0
 
     def arm_for(self, x):
         return min(self.arms, key=lambda a: abs(self.home[a.arm_key][0][0] - x))
 
     def move(self, arm, keys):
-        """Follow `keys` [(grip point, hand rotation, gripper, actions)] with `arm`."""
-        for point, rot, grip in waypoints(arm.grasp_point(), arm.pose()[1], keys):
-            self.hold[arm.arm_key] = arm.ik(point, rot)
-            self.grip[arm.grip_key] = [float(grip)]
-            if self.step % 20 == 0:
-                err = np.linalg.norm(arm.grasp_point() - point)
-                print(f"[scripted_demo] {self.step:3d} {arm.arm_key} err {err:.3f}", flush=True)
-            self.step += 1
-            yield dict(self.hold) | self.grip
+        """Follow `keys` [(grip point, hand rotation, gripper, actions)] with `arm`; with `settle`, wait at each."""
+        for path in [keys] if self.settle is None else [[key] for key in keys]:
+            for point, rot, grip in waypoints(arm.grasp_point(), arm.pose()[1], path):
+                yield self._command(arm, point, rot, grip)
+            if self.settle is not None:
+                point, rot, grip, _ = path[-1]
+                tol, most = self.settle
+                for _ in range(most):
+                    if np.linalg.norm(arm.grasp_point() - point) < tol:
+                        break
+                    yield self._command(arm, point, rot, grip)
+
+    def _command(self, arm, point, rot, grip):
+        self.hold[arm.arm_key] = arm.ik(point, rot)
+        self.grip[arm.grip_key] = [float(grip)]
+        self._advance(arm.arm_key)
+        if self.step % 20 == 0:
+            err = np.linalg.norm(arm.grasp_point() - point)
+            print(f"[scripted_demo] {self.step:3d} {arm.arm_key} err {err:.3f}", flush=True)
+        self.step += 1
+        return dict(self.hold) | self.grip
 
     def object(self, label):
         """World centre, rotation, local bbox extents and world z bounds of an object."""
@@ -574,20 +872,27 @@ class Robot:
         z = (as_np(pos) + rot.apply(bbox))[:, 2]
         return as_np(pos) + rot.apply((lo + hi) / 2), rot, hi - lo, z.min(), z.max()
 
-    def pick(self, label, lift=LIFT, close=False):
-        """Top-down grasp across the narrow side, lifted; returns (arm, hand, offset, grip_z, open_cmd, close_cmd)."""
+    def pick(self, label, lift=LIFT, close=False, across=None, prefer=None, period=np.pi, arm=None):
+        """Top-down grasp across the narrow side (or the local axis `across`), lifted; returns (arm, hand, offset,
+        grip_z, open_cmd, close_cmd). With `prefer` (rad, per arm key): of the hand yaws that grasp the object alike
+        (every `period`: pi for the symmetric jaw, less for a symmetric object, 0 for a round one), the one nearest
+        it. `arm`: this arm, else the one on the object's side."""
         centre, rot, ext, bottom, top = self.object(label)
         axes = rot.as_matrix()  # columns are the object's local axes in world frame
         up = int(np.argmax(np.abs(axes[2])))
-        narrow = min((a for a in range(3) if a != up), key=lambda a: ext[a])
+        narrow = across if across is not None else min((a for a in range(3) if a != up), key=lambda a: ext[a])
         yaw = np.arctan2(axes[1, narrow], axes[0, narrow])  # close along the narrow horizontal local axis
         yaw = (yaw + np.pi / 2) % np.pi - np.pi / 2  # the jaw is symmetric: keep the wrist camera facing forward
         open_cmd = pad_open(ext[narrow])
         grip = np.r_[centre[:2], max(top - 0.03, bottom + FINGER_TIPS + TABLE_CLEAR)]
-        arm = self.arm_for(centre[0])
-        if abs(yaw) > np.deg2rad(60):  # sideways grasp: point the wrist toward the shoulder so it stays in reach
-            if (arm.arm_key.startswith("right") and yaw > 0) or (arm.arm_key.startswith("left") and yaw < 0):
-                yaw += -np.pi if yaw > 0 else np.pi
+        arm = arm or self.arm_for(centre[0])
+        if prefer is None:
+            if abs(yaw) > np.deg2rad(60):  # sideways grasp: point the wrist toward the shoulder so it stays in reach
+                if (arm.arm_key.startswith("right") and yaw > 0) or (arm.arm_key.startswith("left") and yaw < 0):
+                    yaw += -np.pi if yaw > 0 else np.pi
+        else:
+            want = prefer[arm.arm_key]
+            yaw = want if not period else yaw + period * round((want - yaw) / period)
         hand = Rotation.from_euler("z", yaw) * TOP_ROT
         print(
             f"[scripted_demo] pick {label} at {centre.round(3)} size {ext.round(3)}"
@@ -601,32 +906,68 @@ class Robot:
                 (grip, hand, 0, 18),  # close on the table so both fingers stop against the object
             ],
         )
+        tilt_err = np.degrees((hand * arm.pose()[1].inv()).magnitude())
         fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
         close_cmd = 0.0 if close else float(np.clip((0.023 - fingers.mean()) / 0.0445, 0.0, 1.0))  # 1.5 mm linear PD
         yield from self.move(arm, [(grip + [0, 0, lift], hand, close_cmd, 30)])
         centre, _, _, _, _ = self.object(label)
         fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
-        print(f"[scripted_demo] lifted {label} to {centre.round(3)} (grip {grip.round(3)}), fingers {fingers.round(4)}")
+        print(
+            f"[scripted_demo] lifted {label} to {centre.round(3)} (grip {grip.round(3)}), fingers {fingers.round(4)},"
+            f" hand {tilt_err:.1f} deg off at the grasp"
+        )
         return arm, hand, arm.pose()[1].inv().apply(centre - arm.grasp_point()), grip[2] - bottom, open_cmd, close_cmd
 
-    def place(self, arm, hand, offset_local, grip_height, open_cmd, close_cmd, xy, surface):
-        """Lower the held object onto `surface` (z) at `xy`, release to `open_cmd` and back off upward."""
+    def place(
+        self, arm, hand, offset_local, grip_height, open_cmd, close_cmd, xy, surface, carry=48, label=None, hover=HOVER
+    ):
+        """Lower the held object onto `surface` (z) at `xy`, release to `open_cmd` and back off upward; `carry`
+        actions to above the spot. With the held object's `label`, the hand is moved over the spot by where the
+        object actually is once there (it may have slipped in the hand on the way)."""
         point = np.r_[np.asarray(xy) - hand.apply(offset_local)[:2], surface + grip_height + PLACE_GAP]
         print(f"[scripted_demo] place at {point.round(3)} on surface {surface:.3f}")
-        yield from self.move(
-            arm,
-            [
-                (point + [0, 0, HOVER], hand, close_cmd, 48),
-                (point, hand, close_cmd, 30),
-                (point, hand, open_cmd, 12),  # release
-                (point + [0, 0, HOVER], hand, open_cmd, 24),
-            ],
-        )
+        keys = [
+            (point + [0, 0, hover], hand, close_cmd, carry),
+            (point, hand, close_cmd, 30),
+            (point, hand, open_cmd, 12),  # release
+            (point + [0, 0, hover], hand, open_cmd, 24),
+        ]
+        if label is None:
+            yield from self.move(arm, keys)
+            return
+        yield from self.move(arm, keys[:1])
+        fix = np.asarray(xy) - self.object(label)[0][:2]
+        print(f"[scripted_demo] {label} {np.linalg.norm(fix) * 1000:.0f} mm off over the spot, corrected")
+        yield from self.move(arm, [(p + [*fix, 0.0], r, g, n) for p, r, g, n in keys[1:]])
 
     def go_home(self):
         for arm in self.arms:
             point, rot = self.home[arm.arm_key]
             yield from self.move(arm, [(point, rot, 1, 54), (point, rot, 1, 12)])
+
+    def send_aside(self, arm, point, n):
+        """Move `arm` to `point`, hand turned as it is, in the background: one step per action while another arm moves;
+        finish() runs it out."""
+        path = waypoints(arm.grasp_point(), arm.pose()[1], [(point, arm.pose()[1], 1.0, n)])
+        self.grip[arm.grip_key] = [1.0]
+        self.background[arm.arm_key] = (arm.ik(p, rot) for p, rot, _ in path)
+
+    def _advance(self, busy):
+        """One step of every background path but `busy`'s."""
+        for key, path in list(self.background.items()):
+            if key != busy:
+                q = next(path, None)
+                if q is None:
+                    del self.background[key]
+                else:
+                    self.hold[key] = q
+
+    def finish(self):
+        """Run the background paths out."""
+        while self.background:
+            self._advance(None)
+            self.step += 1
+            yield dict(self.hold) | self.grip
 
     def chassis(self):
         """Chassis (AGV_link) position (x, y) and heading of its +X axis, env frame."""
@@ -806,17 +1147,298 @@ def stack_actions(env):
     yield from robot.go_home()
 
 
+# Block patterns: the hand yaw every block is set down with, fingers closing along the pattern's depth. Probed from the
+# start pose: each hand reaches its side's scattered blocks within 75 deg of fingers forward, and the build space
+# with the fingers pointing across at it (left -90, right +90 deg) from 3 cm up at y -0.40 .. -0.44 (2 cm short at
+# y -0.36); turned the other way neither reaches the midline. Blocks are gripped at block_patterns.grip_yaw, the
+# layouts turn them to within 20 deg of it (build_asset.GRASP_YAW): the hand turns at most ~95 deg on the way, at
+# PATTERN_TURN_RATE per action under Limiter.
+PATTERN_PLACE_YAW = {"left_arm_joint_state": -np.pi / 2, "right_arm_joint_state": np.pi / 2}
+PATTERN_TURN_RATE = 0.4 / 30  # rad per action, half of REAL_ARM_VMAX
+# Limiter slows the long first moves from the start pose: the arm fell 9 cm behind on the way to a block and swept it
+# away low down. Every key is held until the arm is this close (m), for at most this many actions.
+PATTERN_SETTLE = (0.005, 60)
+# |x|, y, height above the table (m) a hand waits at while the other one works, and the actions to get there. Its way
+# back to the start pose in joint space first swung it in front of the chest, into the other hand reaching for a block
+PATTERN_ASIDE, PATTERN_ASIDE_ACTIONS = (0.16, -0.40, 0.12), 45
+LANDED_TOL = 0.03  # m: a block set down further than this from plan does not steer the next places
+
+
+def block_pattern_actions(env):
+    """Build the card's pattern about block_patterns.BUILD_XY, bottom-up in its piece order. Every block is gripped
+    across its local Y (its 30 mm depth; a half-cylinder then holds its dome to the front) and set down with the hand
+    at PATTERN_PLACE_YAW, the fingers closing along the pattern's depth: they pass in front of and behind it, not into
+    the gap to a neighbour, and the block gets its pattern yaw. Each place is corrected by how far the blocks already
+    set down landed from plan, set onto the measured top of the blocks under it. A hand that picks the next block too
+    goes straight on to it; one that does not moves aside, above its own side of the table (PATTERN_ASIDE), while the
+    other hand starts on the next block, and picks its next block from there."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    pattern = env.pattern[0]
+    labels = block_patterns.labels(pattern)
+    table = min(robot.object(label)[3] for label in labels)
+    site = np.asarray(block_patterns.BUILD_XY, dtype=float)
+    planned, landed = {}, {}
+    print(f"[scripted_demo] pattern {pattern['name']} ({pattern['zh']}), {len(labels)} blocks, table {table:.3f}")
+    for i, (cat, x, z) in enumerate(pattern["pieces"]):
+        label = labels[i]
+        period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
+        prefer = np.radians(block_patterns.grip_yaw(*robot.object(label)[0][:2]))
+        arm, hand, offset, grip_height, open_cmd, close_cmd = yield from robot.pick(
+            label,
+            lift=HOVER,
+            across=1,
+            prefer=dict.fromkeys(robot.home, prefer),
+            period=period,
+        )
+        width = block_patterns.SIZES[cat][0]
+        under = [
+            labels[j]
+            for j, (c, xb, zb) in enumerate(pattern["pieces"][:i])
+            if abs(zb + block_patterns.SIZES[c][2] - z) < 0.0015
+            and min(x + width / 2, xb + block_patterns.SIZES[c][0] / 2)
+            > max(x - width / 2, xb - block_patterns.SIZES[c][0] / 2)
+        ]
+        surface = max((robot.object(b)[4] for b in under), default=table + z)
+        good = [landed[b] - planned[b] for b in landed if np.linalg.norm(landed[b] - planned[b]) < LANDED_TOL]
+        shift = np.mean(good, axis=0) if good else np.zeros(2)
+        planned[label] = site + [x, 0.0]
+        yaw = (hand * TOP_ROT.inv()).as_euler("zyx")[0]  # pick() turned TOP_ROT this much about z
+        turn = wrap(PATTERN_PLACE_YAW[arm.arm_key] - yaw)
+        target = planned[label] + shift
+        print(f"[scripted_demo] {label} {cat} to {target.round(3)} on {surface:.3f}, turn {np.degrees(turn):.0f}")
+        carry = max(48, int(np.ceil(abs(turn) / PATTERN_TURN_RATE)))
+        held = Rotation.from_euler("z", turn) * hand
+        yield from robot.place(
+            arm, held, offset, grip_height, open_cmd, close_cmd, target, surface, carry=carry, label=label
+        )
+        landed[label] = robot.object(label)[0][:2]
+        print(f"[scripted_demo] {label} landed at {landed[label].round(3)} (planned {planned[label].round(3)})")
+        following = labels[i + 1] if i + 1 < len(labels) else None
+        if following is None or robot.arm_for(robot.object(following)[0][0]) is not arm:
+            x, y, up = PATTERN_ASIDE
+            side = np.sign(robot.home[arm.arm_key][0][0])
+            robot.send_aside(arm, np.array([side * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+    poses = [robot.lm.get_instance_pose(0, label=label) for label in labels]
+    xy, z, tilt, yaw = pattern_error(
+        [as_np(p) for p, _ in poses],
+        [from_wxyz(as_np(q)).as_matrix() for _, q in poses],
+        block_patterns.targets(pattern),
+        [block_patterns.YAW_PERIOD[cat] for cat, _, _ in pattern["pieces"]],
+        pattern["anchor"],
+        block_patterns.groups(pattern),
+    )
+    built = env.reward_manager.call_func_parser(env.built_check(0), 0)
+    print(
+        f"[scripted_demo] pattern built {built:.0f}: worst xy {xy * 1000:.0f} mm, z {z * 1000:.0f} mm,"
+        f" tilt {tilt:.0f} deg, yaw {yaw:.0f} deg"
+    )
+
+
+def layout_entry(env, label):
+    """The layout entry (category, category_idx, ...) of the object `label` in env 0."""
+    rigid = env.scene_manager.config["env0"]["Rigid"]
+    return next(e for es in rigid.values() for e in es if e.get("label") == label)
+
+
+# m above the drop point (itself above the tray walls): HOVER there, 2.5 cm higher than on the table, left the hands
+# 12-60 cm off when reaching across the midline (2 of 13 short cylinders)
+SORT_HOVER = 0.03
+
+
+def block_sort_actions(env):
+    """Sort the blocks into the trays by their cards (block_sorting.py). Each block is picked by the hand on its side
+    (the hands neither pick nor reach far across the midline), gripped from above across its local Y, carried over its
+    tray and dropped into the tray's next free slot from just above the walls (open fingers inside the 6 cm tray
+    caught its walls); the trays stand in the middle, in both hands' reach.
+    The left hand's blocks first, one after the other, then the right hand's, the left hand moving aside meanwhile
+    (PATTERN_ASIDE: above its own side, where its blocks lay)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    groups = env.groups[0]
+    order = sorted(robot.arms, key=lambda a: robot.home[a.arm_key][0][0])  # left hand first
+    plan = [(robot.arm_for(robot.object(b)[0][0]), box, b) for box in env.BOXES for b in groups[box]]
+    plan.sort(key=lambda p: order.index(p[0]))
+    free = {box: [0, 1] for box in env.BOXES}
+    table = min(robot.object(label)[3] for *_, label in plan)
+    print(f"[scripted_demo] sort by {env.BY}: {groups}")
+    for n, (arm, box, label) in enumerate(plan):
+        cat = layout_entry(env, label)["category"]
+        centre = robot.object(label)[0]
+        period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
+        prefer = np.radians(block_patterns.grip_yaw(centre[0], centre[1]))
+        arm, hand, offset, grip_height, open_cmd, close_cmd = yield from robot.pick(
+            label, lift=HOVER, across=1, prefer=dict.fromkeys(robot.home, prefer), period=period, arm=arm
+        )
+        slot = free[box].pop(0)
+        target = np.asarray(block_sorting.slot_xy(env.BOXES.index(box), slot))
+        rim = robot.object(box)[4]
+        print(f"[scripted_demo] {label} {cat} into {box} slot {slot} at {target.round(3)}")
+        yield from robot.place(
+            arm, hand, offset, grip_height, open_cmd, close_cmd, target, rim, label=label, hover=SORT_HOVER
+        )
+        print(f"[scripted_demo] {label} landed at {robot.object(label)[0].round(3)}")
+        if n + 1 == len(plan) or plan[n + 1][0] is not arm:
+            x, y, up = PATTERN_ASIDE
+            out = np.sign(robot.home[arm.arm_key][0][0])
+            robot.send_aside(arm, np.array([out * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+    checks = [env.reward_manager.call_func_parser(c, 0) for c in env.sorted_checks(0)]
+    print(f"[scripted_demo] sorted checks {checks}")
+
+
+def atomic_pick(robot, label, lift=HOVER):
+    """Top grasp of block `label` across its local Y by the hand on its side, at that hand's best grip yaw."""
+    cat = layout_entry(robot.env, label)["category"]
+    centre = robot.object(label)[0]
+    period = np.radians(min(block_patterns.YAW_PERIOD[cat], 180))  # the jaw repeats every 180 deg anyway
+    prefer = np.radians(block_patterns.grip_yaw(centre[0], centre[1]))
+    return (yield from robot.pick(label, lift=lift, across=1, prefer=dict.fromkeys(robot.home, prefer), period=period))
+
+
+def place_turned(robot, grasp, target, surface, label):
+    """Set the held block down at `target` on `surface` with the hand at about PATTERN_PLACE_YAW: the block's long side
+    ends along world X (its pattern yaw 0) and the fingers close along Y, not into a gap beside it. The hand's final
+    yaw takes up how far the block sits turned in it as lifted (a grip a few degrees off, or slipped on the way up)."""
+    arm, hand, offset, grip_height, open_cmd, close_cmd = grasp
+    yaw = (hand * TOP_ROT.inv()).as_euler("zyx")[0]  # pick() turned TOP_ROT this much about z
+    period = np.radians(min(block_patterns.YAW_PERIOD[layout_entry(robot.env, label)["category"]], 180))
+    in_hand = yaw_of(robot.object(label)[1].as_matrix()) - (arm.pose()[1] * TOP_ROT.inv()).as_euler("zyx")[0]
+    final, off = PATTERN_PLACE_YAW[arm.arm_key], 0.0
+    if period:
+        off = (final + in_hand + period / 2) % period - period / 2
+        final -= off
+    turn = wrap(final - yaw)
+    print(f"[scripted_demo] {label} sits {np.degrees(off):.1f} deg off in the hand, hand to {np.degrees(final):.1f}")
+    carry = max(48, int(np.ceil(abs(turn) / PATTERN_TURN_RATE)))
+    held = Rotation.from_euler("z", turn) * hand
+    yield from robot.place(
+        arm, held, offset, grip_height, TURNED_RELEASE, close_cmd, target, surface, carry=carry, label=label
+    )
+
+
+# Gripper command a block set down by place_turned() is let go with: opened only to its grip width, the fingertips
+# caught a 90 mm plank as the hand backed off and turned it 6-17 deg, dragging it 1 cm toward the robot.
+TURNED_RELEASE = 1.0
+
+
+def atomic_done(robot, arm, table):
+    """The hand moves aside (PATTERN_ASIDE, above the table top `table`) and both arms settle."""
+    x, y, up = PATTERN_ASIDE
+    robot.send_aside(arm, np.array([np.sign(robot.home[arm.arm_key][0][0]) * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+
+
+def place_on_mark_actions(env):
+    """g1d_place_block_on_mark: the block onto the mark's centre."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    table = robot.object("block")[3]
+    grasp = yield from atomic_pick(robot, "block")
+    mark = robot.object("mark")
+    yield from robot.place(*grasp, mark[0][:2], mark[4], label="block")
+    yield from atomic_done(robot, grasp[0], table)
+
+
+def stack_on_block_actions(env):
+    """g1d_stack_block_on_block: the top block onto the base block's top (both on the same side)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    base = robot.object("base_block")
+    grasp = yield from atomic_pick(robot, "top_block")
+    yield from robot.place(*grasp, base[0][:2], base[4], label="top_block")
+    yield from atomic_done(robot, grasp[0], base[3])
+
+
+def pick_named_actions(env):
+    """g1d_pick_named_block: the named block up PICK_LIFT and held there."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    arm, hand, _, _, _, close_cmd = yield from atomic_pick(robot, "target_block", lift=PICK_LIFT)
+    yield from robot.move(arm, [(arm.grasp_point(), hand, close_cmd, PICK_HOLD)])
+
+
+def put_in_tray_actions(env):
+    """g1d_put_block_in_tray: the named block dropped into the tray from just above its walls (block_sort_actions)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    table = robot.object("target_block")[3]
+    grasp = yield from atomic_pick(robot, "target_block")
+    tray = robot.object("tray")
+    yield from robot.place(*grasp, tray[0][:2], tray[4], label="target_block", hover=SORT_HOVER)
+    yield from atomic_done(robot, grasp[0], table)
+
+
+def rotate_parallel_actions(env):
+    """g1d_rotate_block_parallel: the block set down where it lay, long side along X (place_turned)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    start, _, _, bottom, _ = robot.object("block")
+    grasp = yield from atomic_pick(robot, "block")
+    yield from place_turned(robot, grasp, start[:2], bottom, "block")
+    yield from atomic_done(robot, grasp[0], bottom)
+    end, rot, _, _, _ = robot.object("block")
+    off, moved = (np.degrees(yaw_of(rot.as_matrix())) + 90) % 180 - 90, np.linalg.norm(end[:2] - start[:2])
+    print(f"[scripted_demo] block long side {off:.1f} deg off X, moved {moved * 100:.1f} cm")
+
+
+def line_up_actions(env):
+    """g1d_line_up_blocks: block_<i> to block_atomic.row_slots()[i], the left hand's blocks first (place_turned: the
+    fingers pass in front of and behind a block, not into the 15 mm gap to its neighbour)."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    labels = ["block_0", "block_1", "block_2"]
+    table = min(robot.object(label)[3] for label in labels)
+    order = sorted(robot.arms, key=lambda a: robot.home[a.arm_key][0][0])
+    plan = sorted(enumerate(labels), key=lambda p: order.index(robot.arm_for(robot.object(p[1])[0][0])))
+    slots = block_atomic.row_slots()
+    for n, (i, label) in enumerate(plan):
+        grasp = yield from atomic_pick(robot, label)
+        yield from place_turned(robot, grasp, np.asarray(slots[i]), table, label)
+        following = plan[n + 1][1] if n + 1 < len(plan) else None
+        if following is None or robot.arm_for(robot.object(following)[0][0]) is not grasp[0]:
+            x, y, up = PATTERN_ASIDE
+            side = np.sign(robot.home[grasp[0].arm_key][0][0])
+            robot.send_aside(grasp[0], np.array([side * x, y, table + up]), PATTERN_ASIDE_ACTIONS)
+    yield from robot.finish()
+
+
+PICK_LIFT, PICK_HOLD = 0.10, 60  # m above the grasp, actions held there
+
+
 # experts whose commands go through Limiter (the others predate it; their datasets were made without it)
-LIMITED = {"g1d_pour_water_deliver_to_lounge"}
+LIMITED = {
+    "pick_bucket",
+    "g1d_pour_water_deliver_to_lounge",
+    "g1d_build_block_pattern",
+    "g1d_sort_blocks_by_color",
+    "g1d_sort_blocks_by_shape",
+    "g1d_pour_beans_plus",
+    *block_atomic.TASKS,
+}
 
 DEMOS = {
     "g1d_pour_water_into_cup": pour_actions,
     "g1d_pour_beans_cup_to_cup": cup_to_cup_actions,
     "g1d_pour_beans_measuring_cups": cup_to_cup_actions,
+    "g1d_pour_beans_half_cup": half_cup_actions,
+    "g1d_pour_beans_plus": plus_actions,
+    "g1d_pour_beans_half_cup_rigid": half_cup_actions,
     "g1d_general_pickup": pickup_actions,
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
     "g1d_pour_water_deliver_to_lounge": pour_deliver_actions,
+    "g1d_build_block_pattern": block_pattern_actions,
+    "g1d_sort_blocks_by_color": block_sort_actions,
+    "g1d_sort_blocks_by_shape": block_sort_actions,
+    "g1d_place_block_on_mark": place_on_mark_actions,
+    "g1d_stack_block_on_block": stack_on_block_actions,
+    "g1d_pick_named_block": pick_named_actions,
+    "g1d_put_block_in_tray": put_in_tray_actions,
+    "pick_bucket": lambda env: __import__("scripts.g1d.pick_bucket_demo", fromlist=["actions"]).actions(env),
+    "g1d_rotate_block_parallel": rotate_parallel_actions,
+    "g1d_line_up_blocks": line_up_actions,
 }
 
 
@@ -863,6 +1485,15 @@ def eval_one_episode(TASK_ENV, model_client):
         if TASK_ENV.is_episode_end():
             break
         TASK_ENV.get_obs()  # streams the camera frames into the episode videos
+    if TASK_ENV.task_name == "pick_bucket":
+        import json
+        import os
+
+        trace_path = ROOT / "output" / (os.environ.get("ROBODOJO_RUN_ID", "pick_bucket") + "_trace.json")
+        trace_path.parent.mkdir(parents=True, exist_ok=True)
+        trace_path.write_text(
+            json.dumps({"trace": TASK_ENV.trace[0], "history": TASK_ENV.progress[0].history}, indent=2)
+        )
     if limiter:
         print(
             f"[scripted_demo] limiter: fastest requested arm step {limiter.asked:.3f} rad"

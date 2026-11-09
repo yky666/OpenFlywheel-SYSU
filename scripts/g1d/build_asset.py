@@ -37,6 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
+from scripts.objects import block_atomic  # noqa: E402  (stdlib only at import)
 
 UNITREE_RAW = "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/"
 V4_URDF = "g1_d_full_dex1_v4.urdf"
@@ -48,9 +49,9 @@ G1_DEX1_URDF = "robots/g1_description/g1_29dof_mode_15_with_dex1_1.urdf"
 # (env_cfg/robot/<config>.yml) and the objects move with the robot by `shift`, so its reach is the same everywhere.
 SCENES_DIR = ROOT / "real2sim" / "scenes"
 SCENES = {  # env config: (scene dir, Room category, Room position, object (x, y) shift)
-    "g1d": ("real_scene1_office", "real_scene1", [0.0, -0.29, 0.0], (0.0, 0.0)),
-    "g1d_aurora_lite_ws": ("real_scene1_office", "real_scene1", [0.0, -0.29, 0.0], (0.0, 0.0)),
-    "g1d_mobile": ("real_scene1_office", "real_scene1", [0.0, -0.29, 0.0], (0.0, 0.0)),  # same start pose as g1d
+    "g1d": ("real_scene1_office", "real_scene1", [0.0, -0.305, 0.0], (0.0, 0.0)),
+    "g1d_aurora_lite_ws": ("real_scene1_office", "real_scene1", [0.0, -0.305, 0.0], (0.0, 0.0)),
+    "g1d_mobile": ("real_scene1_office", "real_scene1", [0.0, -0.305, 0.0], (0.0, 0.0)),  # same start pose as g1d
     # floor cabinet: the chassis cannot go under it, so the robot stands 7 cm further back (root y=-0.80)
     "g1d_counter": ("real_scene2_counter", "real_scene2", [-0.35, -0.32, 0.0], (0.0, -0.07)),
     "g1d_counter_mobile": ("real_scene2_counter", "real_scene2", [-0.35, -0.32, 0.0], (0.0, -0.07)),  # + its lounge
@@ -58,6 +59,7 @@ SCENES = {  # env config: (scene dir, Room category, Room position, object (x, y
     # school green-screen table: robot 0.19 m behind the edge (root y=-0.79), 0.083 m left of the table centre, lift at
     # zero (the torso keeps its fitted height over this table, see env_cfg/robot/g1d_school.yml)
     "g1d_school": ("real_scene4_school", "real_scene4", [0.0828, -0.302, 0.0], (0.0, -0.06)),
+    "g1d_pick_bucket": ("real_scene4_school", "real_scene4", [0.0835832937, -0.3648223366, 0.0], (0.0, 0.0)),
     # ShenZhen lab desk (tape-measured 1.2 x 0.6 x 0.75 m): front edge at y=-0.60 like the office, stand not measured
     "g1d_shenzhen_lab": ("real_scene5_shenzhen_lab", "real_scene5", [0.0, -0.30, 0.0], (0.0, 0.0)),
 }
@@ -66,8 +68,12 @@ SCENES = {  # env config: (scene dir, Room category, Room position, object (x, y
 RED_BEAN_COLOR = "color(0.15, 0.008, 0.01)"
 RED_BEAN_MDL = "$Robodojo_ASSETS/Material/Fluid/RedBean.mdl"
 # Beans are PBD solid (granular) particles: 5.6 mm spheres of 0.1 g, the volume and mass of a real 7 x 5 x 5 mm bean,
-# smooth (friction 0.2), no cohesion. The 13 mm pitcher pour opening jams beans above ~5 mm, so the pitcher task no
-# longer pours (4 mm spheres did; check_pitcher_fluid.py --red-beans).
+# no cohesion. Friction 0.3 is fitted to the real G1D-PourBeansEps380 pours (scripts/g1d/bean_tilt_probe.py, 2026-11-01:
+# the tall cup filled to the real 131 mm, rolled at the real ~2 deg/s, sheds 5% at 88 deg and 25% at 98 deg; the real
+# cups first catch beans at 86-90 deg and are about half full, a quarter of the tall cup, by the 93-99 deg peak).
+# At 0.2 the same cup sheds at 82 / 92 deg and a poured pile stands at 13 deg (atan 0.2), at 0.3 at 18 deg; real
+# beans stand at ~25-30 deg. Bean size hardly matters (4.5 mm: within 1 deg). The 13 mm pitcher pour opening jams
+# beans above ~5 mm, so the pitcher task no longer pours (4 mm spheres did; check_pitcher_fluid.py --red-beans).
 RED_BEAN_PHYSICS = {
     "granular": True,
     "particle_mass": 1e-4,
@@ -83,7 +89,7 @@ RED_BEAN_PHYSICS = {
         "isosurface": False,  # render the particles as beans, not a liquid surface
     },
     "particle_material": {
-        "friction": 0.2,
+        "friction": 0.3,
         "particle_friction_scale": 1.0,
         "damping": 0.0,
         "adhesion": 0.0,
@@ -637,6 +643,245 @@ def build_lounge_layouts(assets, config, room, room_pos, dst):
         print(f"wrote {len(LOUNGE_SEEDS) * LOUNGE_LAYOUTS} {task} layouts to {dst}")
 
 
+# Block patterns (scripts/objects/block_patterns.py), drawn per layout from a seeded RNG: env config: {task: generator};
+# PATTERN_LAYOUTS layouts in each seed folder, the patterns in turn. The card lies flat beyond the build space (the
+# robot builds about block_patterns.BUILD_XY), its picture upright to the robot; the pattern's blocks
+# (unpainted, index 0) lie to the side of their place in it, each footprint clear of the others and of the build
+# space, turned so the hand on their side can grip them across.
+PATTERN_SEEDS, PATTERN_LAYOUTS = (0, 1, 2), 12
+# |x|, y of a scattered block's centre: further out than |x| 0.19 or nearer than y -0.37 the hands grip at the edge of
+# their reach (blocks at y -0.34 .. -0.35 and a cube at x -0.20, y -0.45 were missed)
+SCATTER_X, SCATTER_Y = (0.10, 0.19), (-0.53, -0.37)
+# blocks under 2 cm high (planks, tile, half-cylinder), gripped near the fingertips, only in this band: a grasp probe
+# held all three kinds at y -0.40 .. -0.43 (60 deg fingers, tips 5-6 mm up); nearer the robot is not probed
+FLAT_Y = (-0.45, -0.37)
+BUILD_CLEAR, SCATTER_GAP = 0.09, 0.015  # m: footprints this far out from the midline, this far apart
+GRASP_YAW = 20.0  # deg: a block's grip yaw (its local Y, mod its symmetry) this close to block_patterns.grip_yaw
+SIDE_X = 0.005  # m: a piece whose target is further off the midline is bound to that side
+# blocks that are no piece of the pattern, scattered with its pieces: up to DISTRACTORS of these shapes and paints (a
+# distractor never looks like a piece, which would make it the piece the check expects)
+DISTRACTORS = 2
+DISTRACTOR_SHAPES = tuple(f"wood_block_{s}" for s in ("cube", "short_cylinder", "half_cylinder", "small_prism", "tile"))
+DISTRACTOR_PAINTS = (0, 1, 2, 4, 5, 7)  # natural, blue, red, green, yellow, pink
+
+
+def table_entry(assets, top, cat, idx, label, xy, yaw):
+    """A labelled rigid object standing on the tabletop (z `top`) at `xy`, turned `yaw` deg."""
+    meta = object_meta(assets, f"Rigid/{cat}/{idx:05d}")
+    return {
+        "category": cat,
+        "category_idx": idx,
+        "label": label,
+        "default_pos": [*map(float, xy), top + meta["physics"]["size"][2] / 2 + 1e-3],
+        "default_ori": _yaw_quat(yaw),
+        "scale": [1.0, 1.0, 1.0],
+        "physics": dict(meta["physics"], type="rigid"),
+        "visual": {},
+        "relative_plane": "Table",
+        "need_check_stable": True,
+    }
+
+
+def block_pattern_layout(assets, room, room_pos, params, rng, index):
+    """Pattern `index` (mod the patterns): its card, its blocks in their paints and 0 to DISTRACTORS other blocks
+    (labelled distractor_<j>) scattered as PATTERN_TASKS says."""
+    from scripts.objects import block_patterns  # numpy: not at import, the platform (stdlib only) imports this
+
+    top = params["table"]["top_z"]
+    pattern_idx = index % len(block_patterns.PATTERNS)
+    pattern = block_patterns.PATTERNS[pattern_idx]
+
+    def entry(cat, idx, label, xy, yaw):
+        return table_entry(assets, top, cat, idx, label, xy, yaw)
+
+    rigid = {"block_pattern_card": [entry("block_pattern_card", pattern_idx, "card", block_patterns.CARD_XY, 0.0)]}
+
+    def placing_order(piece):
+        """Flat blocks first (their band is narrow), then those bound to a side, then the larger ones."""
+        cat, x, _ = piece[1]
+        w, d, h = block_patterns.SIZES[cat]
+        return h >= 0.02, abs(x) <= SIDE_X, -math.hypot(w, d)
+
+    keys = set(zip((c for c, _, _ in pattern["pieces"]), block_patterns.paints(pattern)))
+    others = [(c, p) for c in DISTRACTOR_SHAPES for p in DISTRACTOR_PAINTS if (c, p) not in keys]
+    extra = [rng.choice(others) for _ in range(rng.randint(0, DISTRACTORS))]
+    n = len(pattern["pieces"])
+
+    def scatter(k):
+        """{block index: xy} or None, the pieces then `k` distractors (index n + j, at x 0: either side). A piece off
+        the midline lies on its target's side, so the hand that picks it does not reach across (a cube carried over to
+        x 0.07 landed 1-2 cm off and the bridge's top fell); a centred piece goes to the side with less taken so far.
+        A side-bound piece with no room on its side: None."""
+        placed, taken, out = [], {-1: 0.0, 1: 0.0}, {}
+        first = rng.choice((-1, 1))
+        blocks = sorted(enumerate(pattern["pieces"]), key=placing_order) + [
+            (n + j, (cat, 0.0, 0.0)) for j, (cat, _) in enumerate(extra[:k])
+        ]
+        for i, (cat, x, _) in blocks:
+            w, d, h = block_patterns.SIZES[cat]
+            radius = math.hypot(w, d) / 2
+            ys = FLAT_Y if h < 0.02 else SCATTER_Y
+            bound = abs(x) > SIDE_X
+            side = (1 if x > 0 else -1) if bound else min((first, -first), key=lambda s: taken[s])
+            xy = None
+            for s in (side,) if bound else (side, -side):
+                for _ in range(1000):
+                    xy = (s * rng.uniform(*SCATTER_X), rng.uniform(*ys))
+                    if abs(xy[0]) - radius >= BUILD_CLEAR and all(
+                        math.dist(xy, q) >= radius + r + SCATTER_GAP for q, r in placed
+                    ):
+                        break
+                    xy = None
+                if xy:
+                    side = s
+                    break
+            if xy is None:
+                return None
+            placed.append((xy, radius))
+            taken[side] += w * d
+            out[i] = xy
+        return out
+
+    spots = next((s for k in range(len(extra), -1, -1) for _ in range(50) if (s := scatter(k))), None)
+    if spots is None:
+        raise RuntimeError(f"no room for the blocks of {pattern['name']}")
+    paints = block_patterns.paints(pattern)
+    pieces = {}  # labels keep the pattern's piece order
+    for i, xy in spots.items():
+        cat, paint = (pattern["pieces"][i][0], paints[i]) if i < n else extra[i - n]
+        label = f"block_{i}" if i < n else f"distractor_{i - n}"
+        # turned so the top grasp across the block's depth (local Y, at its yaw + 90, or every 90 deg for a square
+        # block) is one the hand on its side reaches well; round blocks are gripped so at any yaw
+        period = block_patterns.YAW_PERIOD[cat]
+        if period:
+            yaw = (
+                block_patterns.grip_yaw(*xy)
+                - 90.0
+                + rng.uniform(-GRASP_YAW, GRASP_YAW)
+                + period * rng.randrange(360 // period)
+            )
+        else:
+            yaw = rng.uniform(0.0, 360.0)
+        pieces[i] = (cat, entry(cat, paint, label, xy, yaw))
+    for i in sorted(pieces):
+        rigid.setdefault(pieces[i][0], []).append(pieces[i][1])
+    return {"Rigid": rigid, "Room": room_entry(room, room_pos, top)}
+
+
+def block_sort_layout(by):
+    """Layout generator of the sorting task by `by` ("color" / "shape"), block_sorting.py: two classes drawn at random
+    (two paints, or two shapes), one per tray; the left tray (box_0) and the right one (box_1) with the card of their
+    class behind them (card_0, card_1); PER_CLASS blocks of each class (by colour: any sorting shape in that paint;
+    by shape: that shape in any sorting paint) out to both sides, block_sorting.ACROSS of each class or none on the
+    side away from its tray, labels shuffled, each turned so the hand on its side grips it best."""
+
+    def make(assets, room, room_pos, params, rng, index):
+        # numpy: not at import (the platform imports this)
+        from scripts.objects import block_patterns, block_sorting as bs
+
+        top = params["table"]["top_z"]
+        classes = rng.sample(bs.COLORS if by == "color" else bs.SHAPES, 2)
+        rigid = {bs.BOX[0]: [], "block_sort_card": []}
+        for box, key in enumerate(classes):
+            rigid[bs.BOX[0]].append(table_entry(assets, top, bs.BOX[0], bs.BOX[1], f"box_{box}", bs.box_xy(box), 0.0))
+            card = table_entry(
+                assets, top, "block_sort_card", bs.card_index(by, key), f"card_{box}", bs.card_xy(box), 0.0
+            )
+            rigid["block_sort_card"].append(card)
+        # the same number of each class across from its box (ACROSS or none), so each side holds PER_CLASS blocks
+        across = rng.choice([0] + [bs.ACROSS] * 3)
+        blocks = []
+        for box, key in enumerate(classes):
+            for n in range(bs.PER_CLASS):
+                if by == "color":
+                    cat, paint = rng.choice(bs.SHAPES), key
+                else:
+                    cat, paint = key, rng.choice(bs.COLORS)
+                lies = -bs.side(box) if n < across else bs.side(box)  # the side of the midline it lies on
+                blocks.append((lies, cat, bs.PAINTS.index(paint)))
+        rng.shuffle(blocks)
+        for _ in range(1000):
+            placed = []
+            for lies, cat, _ in blocks:
+                w, d, h = block_patterns.SIZES[cat]
+                radius = math.hypot(w, d) / 2
+                for _ in range(200):
+                    xy = (lies * rng.uniform(*bs.SCATTER_X), rng.uniform(*(bs.FLAT_Y if h < 0.02 else bs.SCATTER_Y)))
+                    if all(math.dist(xy, q) >= radius + r + bs.SCATTER_GAP for q, r in placed):
+                        placed.append((xy, radius))
+                        break
+                else:
+                    break
+            if len(placed) == len(blocks):
+                break
+        else:
+            raise RuntimeError(f"no room for the blocks of sort layout {index}")
+        for i, ((lies, cat, paint), (xy, _)) in enumerate(zip(blocks, placed)):
+            period = block_patterns.YAW_PERIOD[cat]
+            if period:  # turned for the hand on its side, which picks it
+                grip = block_patterns.grip_yaw(lies, xy[1])
+                yaw = grip - 90.0 + rng.uniform(-GRASP_YAW, GRASP_YAW) + period * rng.randrange(360 // period)
+            else:
+                yaw = rng.uniform(0.0, 360.0)
+            rigid.setdefault(cat, []).append(table_entry(assets, top, cat, paint, f"block_{i}", xy, yaw))
+        return {"Rigid": rigid, "Room": room_entry(room, room_pos, top)}
+
+    return make
+
+
+def block_atomic_layout(task):
+    """Layout generator of an atomic block task (scripts/objects/block_atomic.py LAYOUTS)."""
+
+    def make(assets, room, room_pos, params, rng, index):
+        top = params["table"]["top_z"]
+
+        def entry(cat, idx, label, xy, yaw):
+            return table_entry(assets, top, cat, idx, label, xy, yaw)
+
+        return {"Rigid": block_atomic.LAYOUTS[task](rng, entry), "Room": room_entry(room, room_pos, top)}
+
+    return make
+
+
+def pick_bucket_layout(assets, room, room_pos, params, rng, index):
+    from scripts.g1d.pick_bucket_alignment import layout
+
+    return layout(assets, table_entry, room_entry)
+
+
+# the layout generators above, per env config; build_pattern_layouts writes PATTERN_LAYOUTS of each per seed
+PATTERN_TASKS = {
+    "g1d_school": {"pick_bucket": pick_bucket_layout},
+    "g1d_pick_bucket": {"pick_bucket": pick_bucket_layout},
+    "g1d": {
+        "g1d_build_block_pattern": block_pattern_layout,
+        "g1d_sort_blocks_by_color": block_sort_layout("color"),
+        "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
+        **{task: block_atomic_layout(task) for task in block_atomic.TASKS},
+    },
+}
+
+
+def write_pattern_layouts(assets, config, task, folder, seed, count):
+    """`count` layouts of PATTERN_TASKS[config][task] into `folder`, layout i drawn from its own RNG keyed by task,
+    seed and i (so no two seeds share a layout)."""
+    _, room, room_pos, _ = SCENES[config]
+    params = json.loads((assets / "Room" / room / "usd" / "build_params.json").read_text())
+    make = PATTERN_TASKS[config][task]
+    folder.mkdir(parents=True, exist_ok=True)
+    for i in range(count):
+        layout = make(assets, room, room_pos, params, random.Random(f"{task}/{seed}/{i}"), i)
+        (folder / f"{task}_{i}.json").write_text(json.dumps(layout, indent=4))
+
+
+def build_pattern_layouts(assets, config, room, room_pos, dst):
+    for task in PATTERN_TASKS.get(config, {}):
+        seeds, count = ([0], 1) if task == "pick_bucket" else (PATTERN_SEEDS, PATTERN_LAYOUTS)
+        for seed in seeds:
+            write_pattern_layouts(assets, config, task, dst / str(seed), seed, count)
+        print(f"wrote {len(seeds) * count} {task} layouts to {dst}")
+
+
 def _layout_sort_key(path):
     tail = path.stem.rpartition("_")[2]
     return str(path.parent), int(tail) if tail.isdigit() else -1, path.stem
@@ -688,6 +933,7 @@ def build_layouts(assets):
                         counts[key] = seq + 1
         print(f"wrote {sum(counts.values())} G1-D task layouts to {dst}")
         build_lounge_layouts(assets, config, room, room_pos, dst)
+        build_pattern_layouts(assets, config, room, room_pos, dst)
 
 
 def main():

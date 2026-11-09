@@ -6,7 +6,7 @@ from isaacsim.core.utils.stage import add_reference_to_stage, get_current_stage
 from isaacsim.core.utils.string import find_unique_string_name
 from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
 import numpy as np
-from omegaconf import DictConfig, ListConfig
+from omegaconf import DictConfig, ListConfig, OmegaConf
 import omni.kit.commands
 from omni.physx.scripts import particleUtils, physicsUtils
 from pxr import Gf, PhysxSchema, Sdf, UsdGeom, Vt
@@ -118,7 +118,7 @@ class FluidObject:
             )
             if isinstance(
                 self.instance_config.get("visual", {}).get("scale", [1.0, 1.0, 1.0]),
-                (list, tuple, np.ndarray, ListConfig),
+                list | tuple | np.ndarray | ListConfig,
             )
             else np.array([1.0, 1.0, 1.0], dtype=np.float32)
         )
@@ -131,9 +131,23 @@ class FluidObject:
         else:
             particle_radius = inst_particle_system_cfg.get("fluid_rest_offset", 0.0135)
         particleSpacing = 2.0 * particle_radius
-        self.init_particle_positions, self.init_particle_velocities = generate_particles_in_convex_mesh(
-            vertices=cloud_points, sphere_diameter=particleSpacing
-        )
+        # spawn: "box" fills the mesh's bounding box, not just its hull; "hex" packs the particles hexagonally (0.74
+        # of the volume, a simple cubic grid 0.52), so a cup can start as full as a real one
+        # "points": the particle centres themselves (point instancer frame), e.g. an exact bean count in a cup's cavity
+        spawn = self.physics_cfg.get("spawn", {})
+        if spawn.get("points") is not None:
+            points = spawn["points"]
+            points = np.asarray(OmegaConf.to_container(points) if isinstance(points, ListConfig) else points, float)
+            points = points.reshape(-1, 3)
+            self.init_particle_positions = [Gf.Vec3f(*(float(v) for v in p)) for p in points]
+            self.init_particle_velocities = [Gf.Vec3f(0.0, 0.0, 0.0) for _ in points]
+        else:
+            self.init_particle_positions, self.init_particle_velocities = generate_particles_in_convex_mesh(
+                vertices=cloud_points,
+                sphere_diameter=particleSpacing,
+                box=spawn.get("region") == "box",
+                hexagonal=spawn.get("packing") == "hex",
+            )
         self.stage.GetPrimAtPath(self.mesh_prim_path).SetActive(False)
 
         self.particle_point_instancer_path = Sdf.Path(self.usd_prim_path).AppendChild("particles")
@@ -321,13 +335,17 @@ class FluidObject:
         return None
 
 
-def generate_particles_in_convex_mesh(vertices: np.ndarray, sphere_diameter: float):
+def generate_particles_in_convex_mesh(
+    vertices: np.ndarray, sphere_diameter: float, box: bool = False, hexagonal: bool = False
+):
     """
     Generate particles within a convex mesh using Delaunay triangulation.
 
     Args:
         vertices: Vertices of the convex mesh
         sphere_diameter: Diameter of particles to generate
+        box: fill the mesh's bounding box instead of the mesh
+        hexagonal: hexagonal close packing (spheres touching their neighbours) instead of a cubic grid
 
     Returns:
         List of particle positions and velocities (zero-initialized)
@@ -360,10 +378,18 @@ def generate_particles_in_convex_mesh(vertices: np.ndarray, sphere_diameter: flo
         print("Warning: Empty dimension range for particle grid. Returning empty.")
         return [], []
 
+    if hexagonal:
+        y_vals = np.arange(min_bound[1], max_bound[1] + epsilon, sphere_diameter * np.sqrt(3) / 2)
+        z_vals = np.arange(min_bound[2], max_bound[2] + epsilon, sphere_diameter * np.sqrt(2 / 3))
     samples = np.stack(np.meshgrid(x_vals, y_vals, z_vals, indexing="ij"), axis=-1).reshape(-1, 3)
+    if hexagonal:  # rows shift half a diameter, layers sit in the hollows of the layer below
+        row = np.rint((samples[:, 1] - min_bound[1]) / (sphere_diameter * np.sqrt(3) / 2)).astype(int)
+        layer = np.rint((samples[:, 2] - min_bound[2]) / (sphere_diameter * np.sqrt(2 / 3))).astype(int)
+        samples[:, 0] += sphere_diameter / 2 * ((row + layer) % 2)
+        samples[:, 1] += sphere_diameter * np.sqrt(3) / 6 * (layer % 2)
+        samples = samples[(samples[:, 0] <= max_bound[0] + epsilon) & (samples[:, 1] <= max_bound[1] + epsilon)]
 
-    inside_mask = hull.find_simplex(samples, tol=1e-6) >= 0
-    inside_points = samples[inside_mask]
+    inside_points = samples if box else samples[hull.find_simplex(samples, tol=1e-6) >= 0]
 
     velocity = np.zeros_like(inside_points)
 

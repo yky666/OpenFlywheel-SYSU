@@ -1,849 +1,105 @@
 # Project Handoff
 
-更新时间：2026-11-03
-本会话分支：`chongzheng/rsi-openwam-start`（worktree `../RoboDojo-rsi-openwam-start`，裁判运维：RSI 终评）。下行保留主线历史。
-主线历史：G1-D 桌面版 / 移动版（[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17)）已于 2026-10-21 合并进 `main`。深圳实验室场景（[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22)）已于 2026-10-21 合并（`2975b4a`）并部署到数采平台。更早：流水线规范化（[PR #1](https://github.com/Zheng-Chong/RoboRSR/pull/1)）和学校场景接入（[PR #2](https://github.com/Zheng-Chong/RoboRSR/pull/2)）都已于 2026-10-20 合并，短分支已删除。
-当前目标：
-- **榜单冲分（2026-10-22 起，20 天）**：用本平台做多轮 Coding Agent 仿真数据 → 评测 → 对抗式（找失败、补难例和恢复数据）迭代，提高 OpenWAM、pi0.5 在上游 RoboDojo 榜单（54 个 dual X5 任务）上的成功率。用户确认：榜单允许用自生成数据训练；训练在 dsw-4（一轮 ≤ 1 天）。见「最近任务」第一节。
-- 把 G1-D 的三条流水线规范化：Real2Sim 采集（物体、场景）、仿真数据生成，以及本仓库内的仿真评估。训练在仓库外。
+更新时间：2026-11-09
 
-本文件只记录当前状态。逐次实验的细节（相机拟合、抓取调参、倒豆参数扫描、各次服务器验证）见 `git show 4fb9290:HANDOFF.md`。数采平台的运维细节（端口、账号、隧道、重启方法）已移到本机 `.agent/ops.local.md`，不入库，因为仓库是公开的。
+本文件只放**当前状态、待办和下一步入口**。每个会话结束时在「最近任务」顶部加一段（5 行以内，写分支 / PR、结果、验证、遗留），并更新受影响的状态和待办；超过一周的任务段落连同细节移到 `docs/history/handoff/<周>.md`（见文末「历史归档」）。和代码、Git、测试结果冲突时以后者为准，并改正本文件。平台运维细节（端口、账号、隧道）在本机 `.agent/ops.local.md`，不入库。
+
+## 当前目标
+
+- **G1-D Real2Sim 三条流水线**：物体 / 场景孪生 → 仿真数据生成 → 外部训练的 checkpoint 回到本仓库做仿真评测（训练在仓库外：DLC / `dsw-*`）。
+- **倒豆子 Plus**：五维泛化 `g1d_pour_beans_plus_1000` 和窄泛化对照组 `g1d_pour_beans_plus_narrow_1000` 各训了 OpenWAM 6k，在 9 个分级基准上严格成功 31% 和 18%（G0 61% / 67%，G3 3% / 0%）。失败归因在 `docs/pour-beans-plus-failures-20261109.md`；下一轮按配方 `scripts/datagen/recipes/g1d_pour_beans_plus_r1_500.json` 采 500 条，再和 DLC 上 6k / 20k 恒定学习率的两个作业（`dlc1hatdl7u9d6fq`、`dlc1k2pbez1184uq`）比较。
+- **榜单冲分**（10-22 起）：上游 54 个 dual X5 任务的 OpenWAM / pi0.5 基线 10-22 16:35 停在 6/54，是否续跑等用户决定；RSI 协议见 `rsi/AGENTS.md`。
 
 ## 项目状态
 
-- **机器人** G1-D + Dex1-1（带相机版夹爪）：两条 7 自由度手臂加两指夹爪，关节角控制，30 Hz。分两个版本（对应官方标准版 / 旗舰版）：桌面版 `g1d` 底盘固定，腰（`waist_joint_state`）和升降（`lift_joint_state`）是可选动作键，不发就保持；移动版 `g1d_mobile` 再加差速底盘 `base_velocity` [vx, vyaw]，不发就停车。已有数据和策略都只用 16 维手臂 + 夹爪，不受影响。细节见 README「机器人本体」和 CONTRACT「观测与动作」。
-  - 头部用双目的左眼 `cam_head`（棋盘格标定 fx≈279.5，宇树合同外参），两个腕部相机 fx≈314；投影到真机画面核对过（误差 0.4–3.6 px）。
-  - 关节驱动参数（刚度 4400、阻尼 40）和夹爪力是拍定的，没做系统辨识。同事把"相机+动作标定工具包"作为 `g1d_calib_toolkit_20261019.zip` 传到了仓库根目录，还没接入。
-  - 构建：`python scripts/g1d/build_asset.py`（读 `real2sim/robot/g1d_v4`）。下载官方资产后先跑一次 `utils/update_embodiment_config_path.py`。
-- **场景**（`real2sim/scenes/`）：env 配置 `g1d` 是办公室，`g1d_counter` 是吧台（移动版 `g1d_counter_mobile` 加了左侧客区，见「最近任务」第一节），`g1d_lab` 是公司实验室，`g1d_school` 是学校实验室绿幕桌，`g1d_shenzhen_lab` 是深圳实验室办公桌。前三个从照片拟合，尺度靠先验；学校的来自同事用真机相机画面拟合的 MuJoCo 孪生；深圳实验室是第一个按平台登记、用卷尺定尺度的场景（卷尺三项通过，站位和叠图待做）。其余都没有卷尺实测，都没有叠图验收。状态汇总：`python scripts/scenes/acceptance.py`（目前全部 pending）。新场景先在数采平台登记（≥ 5 张照片 + 卷尺实测，写 `registration.json`），再按 `real2sim/scenes/SKILL.md` 交给 coding agent 建模。新场景先在数采平台「登记场景」（至少 5 张照片 + 卷尺实测，写 `real2sim/scenes/<场景>/registration.json`），再按 `real2sim/scenes/SKILL.md` 建模。
-- **物体**：每件资产的来源和匹配程度看 `real2sim/ASSETS.md`。按数采平台的登记（`real2sim/objects/<id>/spec.json` + 照片）给实物建模，交给 coding agent 时按 `scripts/objects/SKILL.md`；平台物体页生成的「建模任务」文本第一行就指向它。
-  - 量杯、塑料马克杯、红豆有实测尺寸和质量。
-  - 共享资产库缺 `measuring_cup`、`plastic_mug`，以及量杯任务的布局。
-  - 学校的纸杯 `paper_cup/0000{0,1}`、纸盘 `paper_plate/0000{0,1,2}` 是孪生的拟合几何，没在平台登记，没有实测，未装共享库。平台上能看到它们（10-20 部署，见下面「数采平台」）。
-  - 耳机充电盒 `airpods/00000`：第一件按 `scripts/objects/SKILL.md` 从平台登记建的物体，实测尺寸和质量，已装共享库。
-  - 自建物体写的 `friction` 不生效：运行时只读 `physics.static_friction` 和 `dynamic_friction`。
-- **任务和脚本专家**（`scripts/g1d/scripted_demo.py`）：
-  - 拾取、叠块：三个场景 seed 0 都成功。
-  - 杯对杯倒豆、量杯对倒：部分 seed 成功。
-  - 壶倒杯：5.6 mm 的豆子会堵住 13 mm 的壶嘴。
-  - 移动送杯 `g1d_deliver_cup_to_lounge`（`g1d_counter_mobile`）：seed 0 前 4 个布局 4/4。
-- **数据**：所有数据集登记在 `scripts/datagen/registry.json`。目前有 2 份办公室量杯全量倒豆数据，各 100 条，LeRobot v3.0，都是按旧的 legacy 格式导出的：
-  - 固定朝向的一份，已上传 ModelScope 私有仓库；
-  - 随机左右手、随机朝向、大范围位置的一份，也已上传 ModelScope 私有仓库（单独的仓库）。
-- **数采平台** `src/real2sim_platform/`：部署在 `5090-2`，经阿里云反向隧道对外访问。场景卡片封面是 RTX 渲染图，抽屉里有 3D 预览（见「最近历史」10-21）。
-- **服务器**：只用 `5090-2`（8×5090）。
-  - 共享资产库：`/data/robodojo-assets/Assets`（10-20 整体迁来，39 GB）。改它要先征得同意，备份放 `/data/robodojo-assets/backups/`。运行目录的 `Assets/` 覆盖目录里，不改的部分直接从它软链接或拷贝。数采平台现在读的还是手动刷新的元数据镜像 `/root/RoboDojo_assets/Assets`，不是这个库。
-  - 仿真环境 `/root/miniconda3/envs/RoboDojo`；导出环境 `robodojo-lerobot`（lerobot 0.4.4，10-19 补装了 h5py 3.16，`pip -i` 用清华镜像）；上传环境 `/data/robodojo-runs/ms-venv`；运行目录在 `/data/robodojo-runs/`。
-
-## 最近任务
-
-### RSI 终评：M_4 对 M_0 在官方 seed 0、1、2 上（2026-11-02，裁判运维 subagent，`chongzheng/rsi-openwam-start`）
-
-- 用户 11-02 定：第 4 轮后早停（M_4 封存探针 22.6 对 M_0 20.0，配对 +2.6 [-2.4, +7.7]）。终评：M_4 在 `rsi/start_eval_tasks.txt` 20 个任务 × 官方 seed 0/1/2 × 布局 0–9（600 回合）；M_0 补考 seed 1/2，seed 0 沿用起始评测（R0.5），按回合配对。
-- 起始评测和裁判考试机的差异（逐目录 diff）：`env_cfg/`（arx_x5、sim_config、camera_config）、任务配置和代码（`step_lim`）、`robodojo.sh`、XPolicyLab（裁判目录软链到 leaderboard-baseline 那份）都一样；`env/` 的改动只碰 G1-D（机身维度、Dex1 相机、夹爪 sign，X5 的 sign 是 1）和 `scale` ≠ 1 的物体（这 600 个布局全是 1）。不同的是：(1) 布料起始评测用 10 个并行环境，所以 M_0 seed 0 的 `fold_clothes`、`fold_clothes_random` 用 1 个环境重考；(2) **裁判 `referee/run/Assets` 缺官方 T0 资产**（考场池拷贝，没有 12 个彩色房间、316 种材质、192 个干扰物、57 个任务物体），8 个 `_random` 任务 3 个 seed 共 240 个布局要用到；起始评测用的是完整资产，没受影响。`referee/final/sync_assets.sh` 从 `leaderboard-baseline-20261022/Assets`（布局 md5 与共享库一致）只增不改地补到 5090-3 和三台镜像（577 项约 22 GB，两棵树没有内容不同的文件），并同步 seed 1/2 布局。之后考考场题前要知道裁判目录已含 T0 资产。
-- `scripts/datagen/rsi_final.py`（+ `test_rsi_final.py`）：`check`（布局、任务配置、资产 id 是否齐、非 1 缩放、场景 `random`；`--episodes 0` 查全部布局）、`manifest`、`score`（按 (任务, seed, 布局 0–9) 配对，引擎补的布局 ≥ 10 不计，任务内重采样回合的 bootstrap，总分 = 任务均值的均值）。M_4、M_0 的 sha256 四台一致（M_4 = `rsi_train.json`）。
-- 运行（`referee/final/final_run.sh`、`final_retry_m0.sh`）：M_4 `final_m4` 11:04–14:40（14 路），M_0 `final_m0` 14:40–16:54（10 路）。M_0 有 4 个作业崩在引擎补的布局 ≥ 10 上（只补了布局 0–9 的资产），补齐全部官方布局用到的资产（再加 165 项）后同 run id 补考 16:59–18:05。所有作业退出码 0、`eval_time` = 10；runner 公式判 3 个作业不过，都是 PhysX 放弃后用布局 ≥ 10 补满。
-- **结果（11-03，官方口径，RSI 到此结束）**：基础版 12 个任务用 `final_m4` / `final_m0`（M_0 seed 0 用起始评测，布料单环境重考），8 个 `_random` 任务用官方 Assets 上的 `final_m4_off` / `final_m0_off`（`referee/run_official`），`rsi_final.py score --random-from <run_official eval_result>:final_m4_off:final_m0_off`。总分 M_4 21.9、M_0 21.1，配对 +0.8 [-1.9, +3.5]，不显著（榜单 24.8）；显著提升只有 `stack_bowls_random` +36.2 [+18.8, +53.5]，显著下降只有 `pour_liquid_into_cup` -26.7 [-46.7, -10.0]。make_toast / make_toast_random 有 1 / 4 个配对回合因 PhysX 未计分。总报告 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/referee/final/final_report.md`（表 `final_official_table.md`、数据 `final_official.json`；本机副本 `output/rsi_final_20261102/`，git 忽略）。之前用裁判库材质算的 `_random` 行（`final.json`、`final_table.md`）作废。
-- 终评期间的运维：15:12 起辅助 runner 用同 run id 跑主 runner 队尾作业加速（`final_helper.sh`、`final_m4_off_helper.sh`）；两个 runner 同时建 `arx_x5_env1` 软链会 FileExistsError（`final_m4_off` 第一次因此没起来）；辅助 runner 在 5090-5 上有 2 个作业结果没拉回，由主 runner 重跑。runner 的 G2 会把“不稳定后又补考计分”的布局重复算，报假失败，以 `rsi_final.py` 的 unscored / refill 为准。
-
-### RSI 第 4 轮（最后一轮）：审计、发布、M_4 训练链（2026-11-02，发布 subagent，分支 `chongzheng/rsi-release`）
-
-- 审计 G3：`referee/code` 更新到 `9ba06a3`，做法同第 3 轮（`referee/rounds/r4/{sidecars,submission_audit.json,ref_dirs.txt}`，11045 个参照布局，`--whole-layout --official`）。通过：36 批无拒，1480 条全收（叠块 349、排数字 361、叠碗 452、倒水 318），无超长、无整布局复用，探索占比 0.600。`audit.json` 在 5090-2、5090-3（md5 一致）。
-- 发布（5090-4，代码 `9ba06a3`，转换器 fork `d0d316c`）：round04 1480 条 560908 帧 42 GB；round04_rejected 745 条 267583 帧 21 GB（另 130 次没有录像的尝试只记名）。逐条核对通过（视频帧数 = 行数 = HDF5 长度、状态动作逐位一致、5 个位置抽查帧平均像素差 ≤ 3.48）；读取器对照两个数据集全量都无问题（round04 EEF20 最大差 2.1e-6，PSNR 43.9 dB）。
-- ModelScope：`upload.py` / `rsi_release.py upload` 新加 `--token-file`，只在建仓时用 `5090-4:/root/.config/rsi/modelscope_token`（不改保存的登录）。`ChongZheng/rsi_openwam_x5_r6_round04`（275 个文件）、`_round04_rejected`（151 个）已建（私有，未登录 404）、上传、逐文件核对通过；registry 两条 `released`。
-- OSS：`lerobot/round04`（274 个文件）、`lerobot/round04_rejected`（150 个），sha256 全对。
-- 训练：DLC `dlc1ywphxnwxp6z1`（4 节点，3000 步，从 M_3 接着训，06:19–08:0x），M_4 08:19 推到 5090-3 核对通过。挑选：第 1–3 轮的生成数据全被 3 倍上限挤掉（另有原来的整组剔除和超长剔除），四个任务都只用第 4 轮（叠块 271 条、排数字 299 条、叠碗 361 条、倒水 294 条），生成帧都是官方的 3.00 倍、占比 0.75，整体 `mix_official` 0.8011。
-- 考试链 `dsw-1:/mnt/workspace/rsi-train/chain_r4.sh` 已跑完（`CHAIN_DONE 08:19`）：5090-3 tmux `eval-m4` 只考封存探针（`eval_model_mh.sh 4`），之后 `close_round.sh 4`（预期停在 r5 的 G2 那一步）和 `rsi_ledger.py report` 重写 `../report.md`；08:26 开了 9 路。
-- HDF5：两个数据集在 ModelScope 和 OSS 都核对后删了第 4 轮全部 HDF5：5090-4 `data/rounds/r4/{episodes,rejected}` 2225 个 251.0 GB（`rsi_release.py --round 4 delete --delete-hdf5`）；5090-3（348 个 39.0 GB）、5090-6（930 个 104.5 GB）上的采集副本先按批次 / 文件名 / 大小逐个确认都在 5090-4 的发布源里再删。5090-6 `/data` 原来只剩 32 GB，删后 130 GB。质检 json 都留着。第 3 轮在 5090-3、5090-6 上的副本归数据方删。
-
-### RSI 第 3 轮：审计、发布、M_3 训练链（2026-11-01，发布 subagent，分支 `chongzheng/rsi-release`）
-
-- 审计 G3（代裁判做）：`5090-2:/data/robodojo-runs/rsi-openwam-x5-r6/referee/code` 更新到 `7c8f751`（只覆盖 `scripts/ rsi/ task/ env_cfg/`，`REVISION` 已改）；5090-4 上 28 批的质检 json 拷到 `referee/rounds/r3/sidecars/`，`submission_audit.json` 指向它们；参照目录列在 `referee/rounds/r3/ref_dirs.txt`（官方 0/1/2、`exam/rounds/r1..r4` 下所有布局目录含 r1 topup、r2 candidates、`referee/sealed/layouts`，共 11045 个参照布局），`rsi_audit.py --whole-layout --official <官方 0 1 2>`。结论：通过，28 批无拒，提交 1645 条中超长剔除 197 条（叠块 149、排数字 48），收 1448 条（叠块 439、排数字 510、叠碗 499），无整布局复用，探索占比 0.394。`audit.json` 在 5090-2 和 5090-3 的 `referee/rounds/r3/`（md5 一致）。
-- 发布（`5090-4:/data/robodojo-runs/rsi-release-20261031`，代码 `7c8f751`，转换器 fork `d0d316c`，32 分片）：round03 1448 条 691042 帧 55 GB；round03_rejected 900 条 486516 帧 40 GB（验收失败 703 + 超长 197，另 233 次没有录像的尝试只记名）。两个都逐条核对通过（视频帧数 = 行数 = HDF5 长度、状态动作逐位一致、5 个位置抽查帧平均像素差 ≤ 3.66）；读取器对照 round03 全部 1448 条无问题（EEF20 最大差 2.2e-6，PSNR 44.0 dB）。为腾空间删了 5090-4 上第 1 轮两个数据集的副本（5090-2 原件、OSS、ModelScope 都在）。
-- ModelScope：`ChongZheng/rsi_openwam_x5_r6_round03`（346 个文件）、`..._round03_rejected`（268 个）已上传并逐文件核对（无缺失、无大小或 sha256 差异，远端多一个 `.gitattributes`），私有（未登录 404），registry 两条已改为 `released`。读取器对照 round03_rejected 900 条也无问题。
-- OSS：`/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/round03`（345 个文件 sha256 全对）；`round03_rejected`（267 个文件 sha256 全对，12:31，由训练链的后台分支拷）。
-- 训练链 `dsw-1:/mnt/workspace/rsi-train/chain_r3.sh`（setsid nohup，日志 `logs/chain_r3.log`、`logs/round3.log`）：等 round03 在 5090-4 核对通过 → `rsi_oss_copy.sh` 拷 OSS 并核对 → `round_dlc.sh 3`（DLC 作业 `dlc1c55xjfuzpc92`，4 节点，3000 步，从 M_2 接着训，11:14 开始跑）→ finalize → push 到 5090-3 → 5090-3 起 tmux `eval-m3`（`eval_model_mh.sh 3 ../rounds/r4/manifest_referee.json` 后接 `close_round.sh 3`）。挑选报告：r01 叠块 / 排数字、r02 倒水整组剔除，超长剔除，3 倍上限下三个任务的生成数据全部来自第 3 轮（叠块 228 条、排数字 254 条、叠碗 359 条），生成帧占比都是 0.75，整体 `mix_official` 0.8272。
-- HDF5：ModelScope 和 OSS 都核对后，`rsi_release.py --round 3 delete --delete-hdf5 --confirm rsi_openwam_x5_r6_round03` 删了 `5090-4:/data/robodojo-runs/rsi-openwam-x5-r6/data/rounds/r3/{episodes,rejected}/` 下全部 2348 个 HDF5（1645 + 703，等于 LeRobot 的 1448 + 900），370.8 GB，5090-4 `/data` 空闲 125 GB → 470 GB；质检 json（1645 + 936）留着。5090-2、5090-3、5090-5、5090-6 的数据方目录里没有第 3 轮 HDF5。还剩第 2 轮的 `data/rounds/r2/from_5090-3/discarded/` 下各一个丢弃回合（5090-3、5090-6 各 1 个，5090-4 的 71 MB 那个），不在任何发布里，等数据方确认。
-- 公网入口这次单连接约 1–5 MB/s、多路合计最高约 60 MB/s，拷 55 GB 用了约 55 分钟，最后几个大文件只剩一两路在跑。
-
-### 训练数据挑选和超长回合审计（2026-11-01，协议 v0.12，`chongzheng/rsi-datafilter` 已合进本分支）
-
-- 裁判诊断：M_2 倒水 0 分（之前 30–40）是第 2 轮 416 条倒水演示教了错误倒法、占倒水训练样本 84%；第 1 轮叠块、排数字的演示大多超过考试步数上限（550、1050），这两个任务 93–95% 的样本是生成数据。
-- 规则（`rsi/train_selection.json`，`from_round: 3`）：整组剔除 r02 倒水、r01 叠块、r01 排数字；所有轮次剔除长度 > 0.8 × `step_lim` 的回合；每个任务生成帧数 ≤ 3 × 官方帧数（`rsi/official_frames.json`，从 dsw-1 的官方 HDF5 数出：35 个目录含 `dlc`，共 1859602 帧），超出时最新一轮优先、轮内按种子 0 随机。
-- 实现：`rsi_train.py train`（local 和 dlc）在 round ≥ from_round 时算出 `episode_allowlist.json`（数据集目录名 → episode_index）连同 `selection.json`、`selection.txt` 写进作业目录（dlc：OSS 上的 job dir，`*.json` 也会拷进 `--work/r<RR>/dlc-<job>/`），以 `++dataloader.datasets.generated.episode_allowlist=` 交给读取器，dlc pod 经 `--episode-allowlist` 拿到；`finalize` 按名单统计 `generated_episodes`。`rsi_train.py select` 只出报告；`rsi_train.py official-frames` 重数官方帧数。读取器改动在 XPolicyLab fork 分支 `chongzheng/openwam-robodojo-lerobot@38c0308`（[PR #217](https://github.com/XPolicyLab/XPolicyLab/pull/217) 跟着更新）：`episode_allowlist` 参数、`from_config` 透传；没有这个改动时旧读取器会**静默忽略**名单，所以 `train` 先检查读取器源码，不支持就退出。子模块指针没动（仍是上游 `53c5da5`，dsw-1 用 fork 分支检出）。
-- 审计 G3（`rsi_audit.py`）：通过验收但长度 > 0.8 × `step_lim` 的回合逐条剔除，列在每批的 `too_long`，`episodes`、`by_task`、探索占比都不再算它们；`audit.json` 顶层加 `too_long_episodes`。`step_lim` 用正则从 `task/RoboDojo/tasks/<任务>.py` 读（`rsi_audit.step_limits()`）。
-- 干跑（dsw-1，CPU，第 3 轮规则作用在 round01 + round02 上）：保留 843 条（r01 0 条、r02 843 条）：叠块 230 条 79628 帧、排数字 252 条 174860 帧、叠碗 361 条 134566 帧，三个都正好卡在 3 倍上限；倒水 0 条。r01 叠碗被上限挤掉（r02 已占满）。用真实读取器加名单读 OSS 上的两个数据集，逐任务回合数、帧数和报告一致。报告在 `dsw-1:/mnt/workspace/rsi-train/datafilter-scratch/select_r3/`。
-- 裁判 11-01 定（回答上面的疑问）：从 `from_round` 起官方 / 生成按帧数比例混合，`train` 不传 `--mix-official` 时自动取官方总帧数 ÷（官方 + 选中生成帧数），记进 `selection.json`、`selection.txt`（`mix_source: frames | explicit`）和 `rsi_train.json`（`mix_official`，取自运行配置）；显式 `--mix-official` 仍优先，挑选轮次之前默认 0.5。第 3 轮干跑：`mix_official=0.8270`，叠块、排数字、叠碗的生成样本占比都是 0.75（之前 0.5/0.5 时是 0.93）。上限下最新一轮优先、无官方数据的任务不设上限、`dlc` 计入官方帧数，都按现状接受。
-- 发布（裁判 11-01 定，`chongzheng/rsi-release` 合进本分支）：`rsi_release.py export` 认 `audit.json` 的 `too_long`：核对回合数时扣掉它们，把它们放进本轮的 `_rejected` 数据集，`rsi_episodes.json` 里带 `referee_reject: too_long` 和 `reject_reason`（帧数、上限、0.8 × step_lim），`export_verification.json` 记 `too_long` 条数。只对第 3 轮起的发布生效；第 1、2 轮已发布的数据集不改，靠训练挑选的长度规则挡住。
-- 验证：`scripts/check.sh origin/chongzheng/rsi-openwam-start`（123 passed，1 skipped）；XPolicyLab `tests/dataloader/test_robodojo_lerobot.py` 在 dsw-1 7 passed（含新的名单测试）。没有提交训练作业。
-- dsw-1 的 `/mnt/workspace/rsi-train/RoboDojo` 已从 `chongzheng/rsi-lerobot` 切到 `chongzheng/rsi-openwam-start`（`d37fdf9`），`XPolicyLab/` 拉到 fork 的 `38c0308`（当时没有作业在跑）；在这个检出上重跑 `select` 结果和干跑一致，读取器检查通过。`round_dlc.sh 3` 会把 round03 一起纳入挑选（最新一轮优先占上限）。
-
-### 第 2 轮收尾、第 3 轮开始（2026-11-01 早）
-
-- 封存探针（82 作业）01:5x 考完，G2 通过；ledger 第 2 行已写，G4 不退步（成绩只在裁判目录）。
-- exam_r3：5090-4 上 13 个作业的策略服务加载时 CUDA OOM（00:56–01:11，那张卡上有别的用户的一组进程，事后查不到），`rc=no_server`；`close_round.sh` 当时在 G2 失败后照样发了缺 123 回合的成绩单。05:12 用 `referee/run/retry_r3.sh`（同 run id 补跑这 13 个，122 回合）补考，`rounds/r3/g2.json` 是合并后的 G2（378 计划、377 计分、1 个不稳定），原始的留在 `g2_first.json`、补考的在 `g2_retry.json`；06:39 重算并重发了第 3 轮成绩单（数据方 `out/data/scorecard_r3.json`，评测方 `out/exam/levels_3.json`、`results_r3`）。
-- `close_round.sh` 改成 G2 失败就退出、不发成绩单（旧版 `close_round.sh.bak`）。注意 `rsi_exam_run.py --regate` 只沿用原记录里的 rc，不认补考结果，补考后要按上面的办法合并。
-- exam_r4 已出（评测方分支 `chongzheng/rsi-exam-r4`，G1 通过，378 回合含能力集合 20，5 个 Distant 灯作业要单并行环境），已同步到 5090-3 `referee/rounds/r4/manifest_referee.json`（92 作业，布局和 17 个 env 配置都核对在）。裁判确认：单维度组合考完后，新组合按两个维度同时变的科目算（`axis: "camera+surfaces"`, `level: "L3+L1"`），占考题 30.2%；组合科目不改变任何维度的级别，`rsi_scorecard.py` 给数据方的成绩单保留组合级别字符串。判断 GPU 是否有人用按单个进程 > 300 MiB 算（别人留的空上下文约 250 MiB）。
-- **终评资产口径（11-02 16:10 发现）**：终评 `final_m4` / `final_m0` 跑在 `referee/run`，它的 `Assets` 是裁判库（材质 459 种，缺官方 184 种、多出 RSI 的 134 种），`_random` 任务运行时按官方名单随机挑材质，挑到缺的就 `[Eval] unhandled exception during reset`，挑到裁判库独有的就不是官方分布（且可能是训练池材质）。基础版任务不受影响（房间、默认桌面材质、背景文件和官方一致，物体文件同名同大小，没有缺文件报错）。用户定：基础版沿用，8 个 `_random` 任务在 `referee/run_official`（同代码，`Assets` → `leaderboard-baseline-20261022/Assets` 官方库；5090-5/6 已拷官方库）上重考，M_4、M_0 各 seed 0/1/2，run id `final_m4_off` / `final_m0_off`（`referee/final/final_random_off.sh`，tmux `final-off`）。以后任何官方评测都要在官方 Assets 上跑。
-- 终评期间 5090-4 的 `leaderboard-baseline-20261022/{XPolicyLab,src,task,third_party,utils}` 在 15:09 被别人删掉（同时 `openwam-eval-20261020` 也被动过），15:2x 从 5090-3 补回；这期间 5090-4 上新起的作业都失败，靠重跑补。
-- 第 3 轮收尾（11-02 02:02）：exam_r4 用 5 路（5090-4 四路、5090-5 一路）17:43–02:00 考完，G2 通过（92 作业，4 个 make_toast 回合不稳定）；`store_laptop_and_headphones` 锚点 5400 两次卡在第 1 步被 stall_kill，第三次正常。ledger 第 3 行已写，`scorecard_r4` / `levels_4` 已发；组合科目 n 15–17 不到发布门槛，没发给数据方。数据方在造第 4 轮（最后一轮，除非 M_4 提升）。M_4 只考封存探针：链要跑 `eval_model_mh.sh 4`（不带下一轮 manifest），收尾只写 ledger 第 4 行和 report，不跑 `close_round.sh` 里的 r5 G2 和成绩单。
-- **早停（用户 11-01 18:00 定）**：封存探针 M_0–M_3 持平（ledger 里的总分），按 5.5 节已满足早停。用户定再跑第 4 轮（倒水恢复、提速专家），M_4 的封存探针仍不超出区间地提升就早停：历史最好模型在官方 seed 0、1、2 上终评一次，写总报告。所以 M_4 只考封存探针，不出 exam_r5。
-- 倒水暂停从第 4 轮起解除（11-01 16:50 裁判决定）：数据方 `edadb62` 的新专家风格对上官方（高度、转腕速度、结尾、滑脱），R0.3 12/19（另 100 布局 61/94），叠块、排数字提速版 `0b6588c`。没做诊断建议的小规模试训：3 倍上限把倒水生成样本压在 75% 以内，M_4 的封存探针兜底。
-- M_3 考试（11-01 下午）：5 台 5090 都被别的用户占着，`eval_model_mh.sh` 改为凑够 2 路就开考，考封存探针和下一轮考卷前各挑一次路；`MIRRORS="5090-6 5090-4 5090-5"`。改正在跑的脚本要写新文件再 `mv` 替换（bash 边执行边读文件）。
-- `5090-5` 成了第四台考试机：裁判镜像同路径；`leaderboard-baseline-20261022` 下要有 XPolicyLab、`ckpt/`、`env_cfg/`（XPolicyLab 读 `../../env_cfg/arx_x5.yml`）和 `Assets/Robots`（`curobo.yml` 把 URDF 写死在那里）；`openwam-bench` 环境从 5090-4 拷。5090-3 的 ssh 别名 `5090-5` → 192.168.0.37。
-- 5090-5 上 wuruihan 的 `openwam_v7` 是占卡程序（infra4 `gpu_reservation`，配置 `codex_v3/infra4/pool_tiers.json`）：`soft` 档的卡见到别的进程 2 秒内退出、冷却 10 分钟、空闲 90 秒后逐步抢回；`hard` 档不让卡、占 88–92% 显存。用户定：soft 档的卡数据和考试谁需要谁用。`referee/run/soft_evict.sh` 在挑路前让 soft 档退出（`pick` 里自动调用）。
-- `rsi_exam_run.py`：策略服务加载时退出或超时会重启（最多 `--retries` 次），不再整任务判 `no_server`。sealed_m3 在 5090-5 上的套娃作业因缺 env_cfg 失败过，`5090-5:referee/run/sealed5_retry.sh` 同 run id 补跑，`5090-3` 的 tmux `pull-m3`（`retry_pull_m3.sh`）在两边都结束后拉回结果并重算 `sealed/m3_scores.json`。
-- ModelScope 建仓：用户给的能建仓的 token 存在 `5090-4:/root/.config/rsi/modelscope_token`（root 600，不入库）；用户定每轮的 `rsi_openwam_x5_r6_round<NN>` 和 `_rejected` 由发布 subagent 用它自己建（私有）。round03 两个仓 11-01 10:0x 已建。
-- 第 3 轮：数据方按 scorecard_r3 造第 3 轮数据（5090-3、5090-4 GPU 0–5、5090-5、5090-6 GPU 0–5），倒水暂停，等裁判复核第 2 轮倒水演示的数据质量。
-
-### M_2 考试改成三台机器按空闲卡开路（2026-10-31 22:49）
-
-- M_2 在 DLC 上训满 3000 步（20:35，sha256 `b7335a82e7c6`，OSS 已归档），22:29 推到 5090-3，链路 `chain_r2.sh` 完成。
-- 5090-3、5090-6 都和别人（wuruihan）共用，原来"等两台 16 卡全空"的条件等不到。`5090-3:.../referee/run/eval_model_mh.sh` 改为：M_r 同步到 `MIRRORS="5090-6 5090-4"` 并逐台核对 sha256，然后把三台上显存 < 1.5 GB 的卡两两配成路，凑够 4 路就开考（路在开考时定死，中途空出的卡加不进来）。旧版留在 `eval_model_mh.sh.bak`。
-- `5090-4` 成了第三台考试机：`/data/robodojo-runs/rsi-openwam-x5-r6/referee/run` 与 5090-3 同路径镜像（代码、Assets、封存布局、M_2；XPolicyLab 和基座在 5090-4 自己的 `leaderboard-baseline-20261022`，已按 5090-3 同步），环境用它自带的 `/root/miniconda3/envs/{RoboDojo,openwam-bench}`。5090-3 的 ssh 别名 `5090-4` → 192.168.0.95，5090-3 的公钥已加进 5090-4。
-- 本次 8 路：5090-3 `2:4`，5090-6 四路，5090-4 GPU 0–5 三路。封存探针 + exam_r3（378 回合）预计 11-01 凌晨 4 点前后结束，之后自动 `close_round.sh 2`。停考试用按 cwd 匹配的脚本（`/tmp/rsi_stop_exam.sh` 的写法），不碰别人的进程。
-- 5090-2 的卡被别人的采集和推理服务占着显存；5090-5 有空卡但没有环境和资产，数据方在搭成采集机。
-
-### 第 1、2 轮 LeRobot 发布和 M_2 训练链（2026-10-31 晚）
-
-- 四个数据集用修好的转换器重导并逐条核对通过（视频帧数 = 行数 = HDF5 长度，状态动作逐帧一致，5 个位置抽查帧平均像素差 ≤ 3.44/255）：round01 1048 条 / round01_rejected 567 条 / round02 1825 条 / round02_rejected 907 条（另有 203 次只有验收 json 的规划失败）。新读取器在两轮通过集上完整读过（归一化最大差约 2e-6）。LeRobot 压缩比只有约 4 倍（第 1 轮 242 GB → 65 GB）。
-- ModelScope（11-01 前全部核对通过）：`ChongZheng/rsi_openwam_x5_r6_round01`、`_round01_rejected`、`_round02`、`_round02_rejected`，私有（未登录访问 API 404）。`upload.py` 原来把本地 SDK 缓存 `.ms_upload_cache` 算成缺失文件、误判核对失败，已改为跳过 SDK 缓存目录（`.ms_upload_cache`、`.cache`）；`rsi_release.py --verify-only upload` 只重核不重传：四个仓 405 / 211 / 379 / 191 个文件全部在远端（远端多一个 `.gitattributes`），大小和 sha256 无差异，`<名称>.release.json` 在 `5090-4:/data/robodojo-runs/rsi-openwam-x5-r6/lerobot/`。四条已登记 `scripts/datagen/registry.json`（代码记 92a18bb；数据集里 `final_validation.json` 写的 edbc699 / d4ff148 来自没更新的 `REVISION` 文件）。
-- OSS（sha256 全对）：`/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/lerobot/{round01,round01_rejected,round02,round02_rejected}`，每个目录旁边有 `<名称>.oss_check.json`。round02_rejected 带进去的 `.ms_upload_cache` 已删；`scripts/datagen/rsi_oss_copy.sh` 现在不拷 SDK 缓存。
-- HDF5（第 1、2 轮已全部删除）：`5090-2`、`5090-4` 的 `data/rounds/r{1,2}/{episodes,rejected}/` 在 10-31 23:02 已被删掉（不是发布 subagent 删的，删之前 HDF5 和 LeRobot 已逐条核对：1048 / 567、1825 / 907），各回合的验收 json 也随目录删了，只保留在发布的 `rsi_episodes.json` 里；5090-3、5090-6 的副本数据方 15:20 已删。发布 subagent 11-01 删了 OSS 上训练用的第 1 轮 HDF5：`/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/generated/{arrange_largest_number,stack_blocks,stack_bowls}/arx_x5/data/*.hdf5`，1048 个（364 / 415 / 269，和 round01 一致），259.3 GB，清单在 `dsw-1:/root/rsi-release/generated_hdf5_deleted.txt`，`manifest.jsonl` 留着。还剩一个 `5090-4:.../data/rounds/r2/from_5090-3/discarded/episode_000000.hdf5`（71 MB，数据方丢弃的、不在任何发布里），没删，等数据方确认。`data*/experts/` 下是专家调试数据，不属于轮次数据，没动。
-- 训练链在 dsw-1 上自动接力（`/mnt/workspace/rsi-train/chain_r2.sh`，日志 `/mnt/workspace/rsi-train/logs/`）：round02 拷完且 sha256 干净 → `bash -l round_dlc.sh 2`（登记 round02 → DLC 4 节点 3000 步 → finalize → push 5090-3）→ ssh 5090-3 起 tmux `eval-m2`（`eval_model_mh.sh 2 ../rounds/r3/manifest_referee.json` 后接 `close_round.sh 2`）。dsw-1 的 key 已加到 5090-4。
-- 教训：在远端用 `pkill -f <脚本名>` 会连带杀掉自己的 ssh 会话（命令行里有同样的字符串），停进程要写成脚本文件再执行。
-
-### OpenWAM 的 RoboDojo LeRobot v3 读取器（2026-10-31，`chongzheng/rsi-lerobot` 已合进本分支）
-
-- 读取器 `robodojo_lerobot`（XPolicyLab fork 分支 `chongzheng/openwam-robodojo-lerobot`，[PR #217](https://github.com/XPolicyLab/XPolicyLab/pull/217)）：官方转换器只存关节角和夹爪，读取器用 `X5A.urdf` 正运动学重建 link6 位姿（要照搬 Isaac 放机械臂根部时 w=0.707 只归一化向量部分的细节），再交给 HDF5 读取器原有的标定、归一化、窗口流程。8 个第 1 轮回合上和 HDF5 读取器比：窗口索引完全一致，位置最大差 4.5e-7 m，拼图 PSNR 44 dB（`scripts/datagen/rsi_lerobot_check.py`）。
-- `rsi_train.py`：`stage --lerobot <OSS 目录 | modelscope:<仓库>>`，`train --generated lerobot`（默认，`rsi_mix_lerobot.yaml` = 官方 HDF5 + 第 1..r 轮 LeRobot），`--generated hdf5` 保留过渡用；`finalize` 修了误选 DLC 日志目录的 bug。DLC 2 节点冒烟（作业 `dlc49xk3vkbb29jt`，30 步）成功。
-- dsw-1 持久工作目录：`/mnt/workspace/rsi-train/RoboDojo`（`chongzheng/rsi-lerobot` 检出，`XPolicyLab/` 是 fork 分支检出），驱动 `/mnt/workspace/rsi-train/round_dlc.sh <r>`（逻辑在 `scripts/datagen/rsi_round_dlc.sh`）。驱动不能接管已提交的 DLC 作业：dsw-1 重启的话要手动 finalize。
-- **LeRobot 0.4.4 的流式视频编码器在队列满 0.1 秒时会丢帧**（只打警告），丢一帧后面全部错开；首末帧比对查不出（结尾是静止段）。第 1 轮第一版导出已有 15/480 条中招，已叫停，用 fork 分支里修好的转换器（等待不丢帧、仍丢就判失败）重导，校验改为逐条核对视频帧数 = 行数并抽查中间帧。
-
-### 长期规则：RSI 数据只存 LeRobot v3 + ModelScope 私有仓（2026-10-31，协议 v0.10）
-
-- 用户定：每轮数据转成 LeRobot v3，上传 ModelScope 私有仓（每轮一个：`rsi_openwam_x5_r6_round<NN>`；没通过验收的另放 `..._round<NN>_rejected`），之后删掉所有主机上的 HDF5。顺序：审计（要 HDF5 里的物体位姿）→ `export.py` 转换并逐条核对 → `upload.py` 上传并逐文件核对 → `registry.json` → 删 HDF5。
-- 训练改为直接读 LeRobot v3：给 OpenWAM 加 RoboDojo 的 LeRobot v3 读取器（XPolicyLab 分支 `chongzheng/openwam-robodojo-lerobot`，能推就提 PR），和 HDF5 读取器逐条比对后接进 `rsi_train.py`（裁判运维 subagent，分支 `chongzheng/rsi-lerobot`）。读取器验证通过前，第 1 轮的 HDF5 不删（第 2 轮训练要用）。
-- 第 1 轮的发布由另一个裁判运维 subagent 做（分支 `chongzheng/rsi-release`，可复用的 `rsi_release.py --round N`）。
-- `dsw-1` 10-31 中午重启过，`/root` 下的东西全没了（只剩 `~/.ssh`）：DSW 系统盘不持久，训练工作目录改放 NAS `/mnt/workspace/rsi-train/`。
-
-### RSI 多机考试（2026-10-31，`chongzheng/rsi-evalspeed` 已合进本分支）
-
-- `5090-6` 是第二台裁判考试机：`/data/robodojo-runs/rsi-openwam-x5-r6/referee/run` 与 5090-3 同路径镜像（M_0、M_1 sha256 已核对，仿真环境用 5090-6 自带的 `/root/miniconda3/envs/RoboDojo`，策略环境整拷）；5090-3 的 ssh 别名 `5090-6` → 192.168.0.228。
-- `rsi_exam_run.py --lanes 0:4,...,5090-6:0:4,...`：远端路在远端起 runner，ops 实时写回主机，结束后按 run id 拉回结果，G2 在主机统一做；长任务按负载拆块。实测每路每小时约 14–16 回合；8 路时 exam_r3（约 450 回合）约 4 小时、封存探针约 1 小时。
-- 一个 OpenWAM 策略服务不能接两个仿真客户端：`update_obs_batch` 和 `get_action_batch` 是两次调用，客户端会拿到对方观测算出的动作（不报错）。要共享得在 XPolicyLab 给 OpenWAM 加原子的 `infer_batch`。两路共用一张仿真卡也会显存不足。现有考试每路独占策略服务，不受影响。
-- 新脚本 `5090-3:.../referee/run/eval_model_mh.sh <r> [下一轮 manifest]`：校验并链接 M_r（两台）、把考卷布局 / env_cfg / 封存布局同步到 5090-6、等两台 GPU 全空（最多 3 小时）、8 路封存探针并计分、8 路下一轮考卷。`close_round.sh` 推送到 5090-2 加了重试。`rounds/r3/manifest_referee.json` 已生成（exam_r3 + 能力集合，378 回合）。
-- 用户定：裁判机在两次考试之间借给数据方采集（10-31 起数据方在 5090-3、5090-6 上各 8 卡），M_r 要考试前通知数据方让出。
-
-### RSI 训练改到 PAI-DLC（2026-10-31，`chongzheng/rsi-dlc` 已合进本分支）
-
-- `rsi_train.py train --backend dlc --nodes N`：镜像用 dsw-6 的 `acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam`（缺的 9 个 wheel 在 OSS `chongzheng/rsi-dlc/wheels` 启动时装），PyTorchJob、灵骏配额 `quotajz7caynwy4i`、数据源 `d-88tn5egxf1zduc4xk1` 挂 `/mnt/data`（= `oss://ai-yw2030-oss/2030-EAI/`）；pod 先把 M_{r-1}、生成数据、官方数据拷到本地盘（每 pod 808 GB 约 7.5 分钟）再训。全局 batch 保持 128（4 节点每卡 4）。
-- 实测：dsw-6 5.5 s/步；DLC 2 节点 3.19 s/步、4 节点约 1.62 s/步（扩展效率约 85%）。一轮 3000 步含开销：4 节点约 2 小时，dsw-6 约 4.6 小时。用户看到的 3.82% GPU 利用率是 80 步测试任务里启动占了 11 分钟、训练只有 2.5 分钟。
-- 修了已有 bug：OpenWAM 在 `save_steps=0` 时不存权重，现在 0 改成按总步数存最终一次（第 1 轮传的 1000，没受影响）。
-- 第 2 轮起从 `dsw-1` 发起：`dsw-1:/root/rsi-train/round_dlc.sh <r> <M_prev> 3000 <5090-3 上的数据目录>…`（stage 从 5090-3 拉 → DLC 4 节点 → finalize → push 到 5090-3）。代码在 `dsw-1:/root/rsi-train/RoboDojo`（OpenWAM 从 5090-3 的 leaderboard-baseline XPolicyLab 拉的），累计清单在 `/root/rsi-train/rsi-openwam-x5-r6/generated/manifest.jsonl`，OSS 上的累计生成数据在 `/mnt/data/chongzheng/rsi-dlc/rsi-openwam-x5-r6/generated`（只增不删）。dsw-6 的反向隧道 10-31 断了，连不上。dsw-1 没有 tmux。
-- 风险：看不到配额余量（GetQuota 无权限），排队可能很长；实例角色的 OSS API 403，只能走 ossfs 单流写（约 215 MB/s）。从 5090 来的公网入口 116.63.180.90 并发多时会重置 SSH 连接。
-
-### RSI exam_r3 和裁判判定（2026-10-31）
-
-- 评测方出了 exam_r3（358 个布局：考题 258、锚点 100，每个维度前沿 36，G1 通过；分支 `chongzheng/rsi-exam-r1` 0a38dbe）。考 M_2，等第 2 轮训练完再考。
-- 裁判判定：本轮没放"上一级"、非前沿的 78 个回合全放在唯一没考过的 surfaces L3，接受。"≥ 30% 新组合"是硬规则（规则 2），"约 25% 上一级"是分配指导，两者冲突时前者优先。第 4 轮起新组合按协议的科目定义（任务族 × 维度 × 级别）算，否则单维度的组合到第 4 轮就用完了；出第 4 轮卷时要告诉评测方。
-- surfaces L3 带 HDR 背景（整个舞台共用），这 8 个作业、78 个回合要单并行环境跑，很慢；考的时候分到多台机器的多路上。
-- 封存探针 M_1 对 M_0 按任务看：造了数据的叠块、叠碗、排数字都没变好，其他任务有升有降、总分持平（逐任务成绩只在裁判目录）。
-
-### RSI 第 1 轮结束、第 2 轮开始（2026-10-31）
-
-- M_1 的封存探针和 exam_r2 由 `eval-m1` 跑完（exam_r2 08:33 结束，单机 4 路约 7.5 小时，G2 通过）；`close_round.sh 1` 写了 ledger 第 1 行、算出第 2 轮成绩单，但推送到 `5090-2` 时被 sshd 拒绝而中止，已手动补发并生成 `referee/report.md`。封存探针结论只在 ledger（裁判）里：G4 不退步。
-- 第 2 轮成绩单剔除新判出的能力缺口（`stack_blocks`）后各维度前沿只剩 28–29 回合，按 30 的门槛发不出科目、级别不变。用户定（v0.9）：本轮发布门槛 25（`rsi_scorecard.py --min-publish 25`，升降级仍要 30），从第 3 轮起考卷每个维度前沿 ≥ 36 回合。
-- 用户要求加速：训练改用 PAI-DLC 多机多卡（从 `dsw-1` 提交，灵骏配额 `quotajz7caynwy4i`，工作空间 419331；裁判运维 subagent，分支 `chongzheng/rsi-dlc`）。2 机 16 卡的测试任务已跑通（排队约 4 分钟）；生成数据经 ossutil 传到 `/mnt/data/chongzheng/rsi-dlc/`（259 GB，20 分钟）。评测加速：`5090-6` 配成第二台考试机，测一个策略服务带两路仿真（分支 `chongzheng/rsi-evalspeed`）。DLC 的 H20 不能跑 Isaac 渲染，考试仍在 5090 上。
-- `rsi_ledger.py` 在 `e84315e` 被 `git commit -am` 带回旧版，`8b6b14c` 已恢复：提交前看清 `git status`。
-- 进行中：数据方造第 2 轮数据（叠块、排数字、叠碗、倒水，先按当前提交复核 R0.3）；评测方出 exam_r3。
-
-### RSI 第 1 轮收尾（2026-10-30 夜）
-
-- M_1 训完（3000 步，14:02–18:44，sha256 `339ab4a7ec41`），18:57 推到 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/models/M_1`。本机的等待任务随会话丢了，评测 22:41 才手动启动：tmux `eval-m1` 跑 `referee/run/eval_model.sh 1 ../rounds/r2/manifest_referee.json`（校验 sha256 → 删 `train_in/r1` → 链接 checkpoint → 封存探针 → exam_r2）。
-- 之后的步骤都放服务器上：tmux `close-r1` 等 `eval-m1` 结束后跑 `referee/run/close_round.sh 1`（封存成绩和训练信息 → ledger 第 1 行 → exam_r2 的 G2 重判 → 第 2 轮成绩单 → 发到 `5090-2` 的 `referee/out/` → `referee/report.md`）。为此把 `5090-3` 的 root 公钥加进了 `5090-2` 的 `authorized_keys`。不要再把等待逻辑挂在本机。
-- `rounds/r2/manifest_referee.json`：评测方的 exam_r2 加上能力集合（`push_T` seed 5000，`sweep_blocks` seed 5001）。
-- 数据方：第 2 轮可生产清单预计是叠块、排数字、叠碗（16/20、15/20）、倒水（帮手分支，15/20）；专家提速到接近官方（每条 89–191 MB）；IK 失败查明是专家选的朝向不可达，正在做可达朝向表。帮手在写收纳和烤面包。
-
-### RSI 第 2 轮考卷和生成器朝向错误（2026-10-30）
-
-- 评测方出了 exam_r2（340 个布局：考题 240、锚点 100；G1 通过），并查出 `x5_layouts.yaw_base` 的错误：放置面本身转过的物体，偏航绕错了底座抽，`pack_objects_into_box` 的箱子和 `sweep_blocks` 的扫把都转错 90°（修复 `b54c07a`，在 `chongzheng/rsi-exam-r1`）。第 1 轮考卷里这两个任务的分数作废，不跨轮比。
-- 裁判决定：能力集合里的 `sweep_blocks` 从第 2 轮起换成修正的 seed 5001；探索占比按考题（不含锚点）算；带 Distant 灯（照亮整个舞台的所有并行环境）的作业用 1 个并行环境跑（`rsi_exam_run.py` 读 manifest 的 `stage_wide_light`）。
-- 材质 `material_ph_wooden_floor_01`（考场池）当桌面时整张桌子渲染成黑镜面，需要资产方查。数据方第 1 轮没用到；第 1 轮考卷和补考有 52 个布局用到（成绩已进第 1 轮成绩单，不追溯）；封存探针没用到（之前的搜索误命中了 `material_ph_old_wooden_floor_01`）。
-- 封存探针修复（裁判 subagent，`chongzheng/rsi-sealed` 已合进本分支）：`pack_objects_into_box`、`sweep_blocks` 的 20 个布局原地重抽，M_0 复考（run id `sealed_m0_fix`），`m0_scores.json` 总分 18.0 → 20.0 [15.0, 25.2]（旧的留作 `m0_scores_v1.json`），ledger 第 0 行已按此修订。G4 只在同一个布局文件（`layout_sha`）上配对。
-- 数据方的回合比官方长 3 倍多（如叠块 870 帧对官方 273 帧，每条约 230 MB），第 2 轮要让专家提速。
-
-### RSI 第 1 轮审计、训练（2026-10-30，协议 v0.8）
-
-- 封存探针（R0.4，裁判 subagent，分支 `chongzheng/rsi-sealed`）：12 个任务 × 10 个布局，seed 9000 起，考场池；M_0 已考（G2 通过），写进 ledger 第 0 行（`5090-3:.../referee/ledger.jsonl`）。逐任务成绩只给裁判。
-- 数据方第 1 轮：叠块、排数字、叠碗 3 个任务，32 批 1048 条（约 85 万帧、242 GB），探索占比 0.68。
-- 裁判审计 `scripts/datagen/rsi_audit.py`：按单个物体判位姿复用时 32 批全拒（参照布局上千个，小范围、固定朝向的物体随机一摆总会撞上一个）；用户定为按整个布局判（v0.8 规则 2），按此 32 批全过。`referee/rounds/r1/audit.json` 是正式结论，`audit_per_object.json` 留档。
-- 训练配方（分支 `chongzheng/rsi-train`，已合进本分支）：`scripts/datagen/rsi_train.py` stage / train / finalize / push；官方数据本地副本 `dsw-6:/root/rsi-train/data/official`（488 GB），生成数据累计在 `/mnt/data/chongzheng/rsi/rsi-openwam-x5-r6/generated`；每卡 batch 16，约 620 步/小时。用户定：每轮 3000 步（约 5 小时）、接着上一轮训。
-- 第 1 轮训练 10-30 09:21 在 `dsw-6` 启动（`/root/rsi-train/round.sh`，nohup，日志 `/root/rsi-train/logs/round1.log`）：数据从 `5090-3:.../referee/train_in/r1/` 拉（约 25 MB/s，约 2.7 小时），训完推到 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/models/M_1`。为此把 `dsw-6` 的 root 公钥加进了 `5090-3` 的 `authorized_keys`（去重前备份 `authorized_keys.bak-20261030`）。`dsw-6` 没有 tmux。
-- 评测方在出 exam_r2（考 M_1），并查 `pack_objects_into_box` 箱子朝向。
-
-### RSI 第 1 轮成绩单已发（2026-10-30 01:20）
-
-- 考试 + 补考共 359 个布局，353 个计分（6 个 `make_toast` 布局在策略操作时 PhysX 发散、引擎放弃，记不稳定；`make_toast` 锚点因此 9 个，重跑也会发散，作为例外记录）。两次 G2 都通过。
-- 成绩单（分档）在 `referee/out/data/scorecard_r1.json`，逐回合结果和 `levels_1.json` 在 `referee/out/exam/`；裁判的完整数字在 `5090-3:.../referee/rounds/r1/scores.json`。这里不写具体分数：本文件两方都读，写了就绕过了分档。
-- 待评测方第 2 轮查：`pack_objects_into_box` 生成布局的箱子朝向可能和判据要求不一致（数据方报告长边沿 y、判据要沿 x），导致这道题比官方难。
-- 进行中：数据方造第 1 轮数据（叠块、排数字、叠碗）；训练配方在 `dsw-6` 测速；封存探针在建。新增 `scripts/datagen/rsi_ledger.py`（ledger 行和运行报告）。
-
-### RSI 协议 v0.7：锚点和保留率（2026-10-29，用户确认）
-
-- 第 1 轮考完（270 回合，10-29 11:44–18:12，三路约 6.5 小时，比估计慢；G2 通过，`make_toast` 有 5 个布局 PhysX 判为损坏环境，记为不稳定、不计分）。按 v0.6 出的成绩单发不出科目：每个任务只有 4 个 L0 锚点，ρ 被放大到 1 以上、区间宽到 0.4–3.2；剔除按单轮锚点判出的 3 个能力缺口后，各维度前沿只剩 22–27 回合。
-- 用户选了补考，并改协议：每个任务 ≥ 10 个 L0 锚点（不再按 15%）；ρ 用均值之比，两层 bootstrap；能力缺口按本轮加上一轮锚点合并判定（第 1 轮的上一轮是 R0.5）；剔除缺口后每个维度前沿 ≥ 30 回合。改在 `rsi/AGENTS.md`、`rsi.example.yaml`（`l0_anchors_per_task`）、`rsi_scorecard.py`（多个 manifest / run id、`--prev-anchors`、结果目录按 `<run id>_<任务>_` 严格匹配：原来的通配会把冒烟测试的结果算进去）。
-- `rsi_exam_run.py` 的 G2：引擎因 PhysX 放弃、之后也没拿到分数的布局算不稳定、不计分，不算作业失败；`--regate` 只重判不重跑。
-- 补考由评测方出（约 89 回合：L1 前沿补到 30、锚点补到每任务 10），之后裁判补跑、合并出第 1 轮成绩单。
-
-### RSI 第 1 轮进行中（2026-10-29，裁判在 `chongzheng/rsi-openwam-start`）
-
-- 运行根目录 `rsi-openwam-x5-r6`（协议 5.1）：`5090-2` 上有 `exam/`（评测方）、`data/`（数据方）、`referee/`；考试在 `5090-3:/data/robodojo-runs/rsi-openwam-x5-r6/referee/run/` 跑（裁判自己的代码副本 + 考卷资产的实体拷贝）。
-- 两方各一个 subagent、各自 worktree：评测方 `chongzheng/rsi-exam-r1`（已出 exam_r1，G1 裁判复核通过：28 个 seed 目录 `audit --pool exam` 全过、split 全为 val），数据方 `chongzheng/rsi-data-experts`（X5 专家就绪，R0.3）。两方互不读对方的分支和目录；隔离目前只靠提示词，Unix 用户和权限还没落实。
-- 新增 `scripts/datagen/rsi_exam_run.py`（+ 测试）：按 manifest 分路跑考试，每个任务每路一个策略服务；某作业 30 分钟无新文件就 `kill -9` 后同 run id 续跑（最多 3 次），每次派发、卡死、重跑写 `referee/ops/ops.jsonl`；结束时做 G2（退出码 0 且 `eval_time` = 计划回合数）。`--env1` 的任务（`fold_clothes`）改用 1 个并行环境（生成 `<env cfg>_env1` 和 `sim_config_env1`，不动共用的 `sim_config.yml`）：布料在 10 个并行环境下结果偏低。
-- 考试 10-29 11:44 启动（tmux `exam-r1`，三路 GPU 0/3、1/4、2/5，270 回合），结果和 G2 写 `referee/rounds/r1/`。考完跑 `scripts/datagen/rsi_scorecard.py`（+ 测试，确定性判定）：每个任务的 L0 锚点均值归一，按维度 × 级别算 ρ；区间是两层 bootstrap（考题回合和每个任务的锚点一起重采样，重采样的锚点均值不低于 10）。每个任务只有 4 个锚点，只对考题重采样的区间偏窄，会误升级。前沿级别 ρ 下界 ≥ 0.7 升、上界 < 0.3 降（L1–L3），合并各族的结论用到该维度的所有族。输出 `referee/rounds/r<N>/scores.json`（裁判）、`out/data/scorecard_r<N>.json`（分档，n ≥ 30 才发布）、`out/exam/results_r<N>/` 和 `levels_<N>.json`。数据方第一版专家（分支 `chongzheng/rsi-data-experts`）：20 个 L0 训练布局上 stack_blocks 20/20、arrange_largest_number 14/20、stack_bowls 13/20 进入可生产清单，其余 9 个任务本运行暂为无专家。审计时要查 arrange 的垫子位姿（配置固定 x、y 只抽 5 cm，可能触到规则 2 的复用阈值）。
-
-### RSI 协议 v0.6：基模定为 OpenWAM-α 开源权重，起始评测 = 官方评测集 0 的简化版（2026-10-27，`chongzheng/rsi-openwam-start`）
-
-- **用户要求**：用 OpenWAM 在 RoboDojo 上微调的开源权重作后训练基模，以 RoboDojo 官方评测为起点，但评测要简化。
-- **改动**：
-  - `rsi/AGENTS.md` v0.6：基模 = HF `OpenWAM/OpenWAM-Alpha-Sim-RoboDojo` `checkpoint_step_60000`（ee；榜单视频里的 ckpt 名是 `New_OpenWAM_RoboDojo_SFT_60k`，就是这份）。R0.5 原来是"5 任务校准 + 24 任务起点"两件事，合成一件：官方评测集 0 上 `rsi/start_eval_tasks.txt` 的 20 个任务各考布局 0–9（`--eval-num 10` 按布局编号取前 10 个，固定），共 200 个回合，同时当起点和校准。去掉的 4 个是能力缺口任务的 `_random`（`push_T`、`sweep_blocks`、`sort_nesting_dolls_by_size`、`arrange_largest_number`，榜单 0–2 分）。封存探针等 R0.4 建好后单独补考。
-  - `rsi/rsi.example.yaml`：`models` 只留 OpenWAM（Pi-05 拿掉），`budget.start_eval` 改成任务文件 + 官方 seed 0 + 判定参数，删掉 `calibration`。
-  - `rsi/baseline/openwam_alpha_leaderboard.json`：从榜单页面的前端代码（`assets/index-CjJl8yvH.js` 里内嵌的逐任务表）抓出的 OpenWAM-α 54 个任务的 Score 和成功率，加各维度汇总。之前记录"榜单是 JS 渲染、抓不到分数"，其实数据就嵌在 JS 里。
-  - `scripts/datagen/rsi_start.py`（+ `test_rsi_start.py`）：读 `<run_id>_<任务>/_result.json` 的逐回合分，和榜单逐任务比较：榜单分落在我们 10 回合均值的 bootstrap 95% 区间 ±5 分内算通过，最多允许 2 个任务不通过；输出 JSON 作 ledger 第 0 行的输入。
-- **验证**：本机 `pytest scripts/datagen/test_rsi_start.py` 通过，ruff 0.11.7 检查和格式化通过，YAML 能解析。没跑完整的 `check.sh`（本机 base 环境没有 pytest 和依赖），也没上 GPU 跑起始评测。
-- **起始评测结果（10-27，`5090-3`）**：200 回合全部完成，`rsi_start.py` 判定通过（对不上的任务数在上限内），评测链路和榜单对得上。逐任务成绩属于官方评测集（T0），按规则 1 只给裁判：报告在 `5090-3:/data/robodojo-runs/leaderboard-baseline-20261022/smoke_results/rsi_start_openwam_20261027.start.json` 和本机 `output/rsi_start_20261027/`（git 忽略），数据方、评测方 agent 不读。有一个任务和榜单差距远超抽样误差，裁判在查（10-29 起在 `5090-3` 用 1 个并行环境复测）。运行中 `store_laptop_and_headphones_random` 在第 5 回合卡死（仿真卡 100%、约 3 小时无输出），`kill -9` 客户端后用同一 run id 续跑（`resume filter: excluded=5`）补齐；运维手册要写：长时间没有新回合就杀掉续跑。`5090-4` 运行目录里拷了一份权重没用上。
-
-### RSI 协议 v0.5：起始评测和每轮考卷压缩（2026-10-26）
-
-- **用户要求**：用 RoboDojo 完整评测作起点太慢，要简化；选了"官方起点用榜单数 + 校准、起始评测 24 任务各 10 回合 + 封存探针、每轮考卷约 400 回合、成绩单按维度汇总"。
-- **依据**（10-22 基线，`5090-2:/data/robodojo-runs/leaderboard-baseline-20261022/`）：已经是每卡 10 个并行环境、OpenWAM 批推理，慢在 OpenWAM 推理本身，一路（策略卡 + 仿真卡）每小时约 30 个回合；54 任务原生回合数约 1900 回合，3 路约 21 小时（脚本估每路 15.6 小时）。OpenWAM 25 GB 权重放不下和 Isaac 同卡，`5090-2` 最多 4 路。
-- **改动**：`rsi/AGENTS.md` v0.5：R0.5 官方起点不重跑（用榜单逐任务成绩，抽 5 任务 × 10 回合校准），RSI 起点 = 24 任务 × 10 回合（固定布局）+ 封存探针，约 4–5 小时；封存探针改成每任务 10 个布局（L0 2、单维 L2 各 1、全 L2 3），每轮同一组成对比较；成绩单按维度 × 级别汇总（各任务族合并，保留率先在任务内按 L0 归一再合并），考卷要求改成每个维度前沿 ≥ 30 回合且各族大致平均；能力缺口任务每轮 10 个 L0 回合；考试一轮约 430 回合、3.5–4 小时。`rsi.example.yaml` 预算随之改（考卷 250、封存 120、起始评测和校准字段）；`subjects.yaml` 注释改为成绩单合并各族。
-- **补充**：第 0 轮加 R0.6，按 R0.5 的作业记录实测每个模型的吞吐 v 和路数 w，考试时长 ≈ 回合数 ÷（v × w），每轮考试控制在 4 小时内（`exam_hours_max`），超出就减考卷，但每个维度前沿不少于 30 回合；两个模型并行时按慢的定节奏。
-- **验证**：纯文档，`check.sh`。
-
-### RSI 协议 v0.4：裁判拆成判定层和运维 Agent（2026-10-26）
-
-- **用户要求**：问裁判能不能用 Agent；同意"判定用脚本、运维用 Agent"的方案后要求写进协议。
-- **`rsi/AGENTS.md` v0.4**：规则 3 说明裁判分两层和判定不用 agent 的四个原因（看得到一切会漏信息、会被提交里的文字操纵、不可复现、可能和两方同源）；角色表加"裁判运维 Agent"一列（只派发和盯作业、处理故障、两次运行之间维护裁判脚本；不写成绩单、`levels_r`、审计结论、不挑回合、不读两方提交的自由文本、不和两方通信；同一作业最多重跑 3 次；`referee/ops/` 唯一可写，`ops.jsonl` 记每次动作；判定问题交给人）；隔离加第三个 Unix 用户；第五节目录、七步表、G2 门和现状表跟着改；第六节审计加第 7 条（运维日志核对没有挑选回合）；第八节待办加运维 Agent 的作业清单格式、日志格式和运维手册（这几轮手工排查过的故障）。
-- **验证**：纯文档改动，`check.sh`。
-
-### RSI 协议 v0.3：标准化的递归迭代流程（2026-10-26）
-
-- **用户要求**：更新 RSI 的 md，定一个标准化的 Recursive 迭代流程。
-- **`rsi/AGENTS.md` v0.3**：第五节重写成标准流程：固定的运行目录结构（`rsi-<名>/{config.yaml, referee/, exam/, data/}`）；第 0 轮五步（冻结配置、分池、专家就绪统计（验收率 ≥ 50% 才能给该任务造演示）、封存探针每任务 25 个、基线）；每轮七步（出卷 → 考试 → 发成绩 → 定计划 → 造数据 → 审计 → 训练），每步写明谁做、输入、输出、工具；四道检查门（考卷、考试、数据、退步回退）；停止条件（跑满轮数、连续两轮封存探针没有显著提升、预算用完）；资产、级别、专家的准入只在下一轮开始生效；每轮约 1.5–2 天；每一步现在能不能跑的对照表。第八节待办按现状更新。
-- **`rsi/subjects.yaml`**（新）：7 个任务族（12 个 `_random` 基础任务）、5 个维度（实例、干扰物、表面、灯光、相机）各 L0–L3，每一级是一段随机方案；`rsi_profile.py` 加 `compose()` 和命令行（`--pool --levels axis=Lk,... --out`），写作 `pool` 的字段展开成本池全部可用资产。
-- **修正**：`x5_layouts.SEED_RANGES` 的考场段原来是 5000–9999，会写进裁判的封存探针号段，改成 5000–8999（协议和 `rsi.example.yaml` 本来就是这样写的）；平台页面同步。`rsi.example.yaml` 加训练起点（`init: previous`）、数据累积、考卷预算 1800（7 族 × 5 维度 × 30 回合是前沿的 60%）、检查门和早停字段。
-- **验证**：本机 `check.sh`（`test_subject_levels_compose`：每一级都能合成并通过 `check()`）；`5090-2:/data/robodojo-runs/rsi-gso-20261026/` 上五个维度全 L3 的训练池、考场池方案各生成 3 个 `stack_bowls_random` 布局，`audit` 都通过；考场方案写 seed 9001 被拒。
-- **没做**：5.8 表里的裁判脚本（成绩单、批量出卷 / 出数据、ledger、位姿复用审计）、混合训练配方、两方隔离。
-
-### RSI 新实例：GSO 鞋 77 只（装箱），11 个马克杯验证能装液体（倒水）（2026-10-26，`chongzheng/rsi-rooms`）
-
-- **用户要求**：随机化下一步做装箱、倒水的物体实例。
-- **约定**：官方 18 只鞋全是鞋跟（高的一端）在 +x，装箱判定要鞋的 +x 朝世界 +x；官方鞋长 0.151–0.189 m。车、牙刷、锤子要逐个定义 `checkpoint`（−x 指车头 / 刷头 / 锤头），白酒瓶的液体初始位置写死在布局里相对瓶子，这两类没做。
-- **代码**：`scripts/objects/gso.py`（GSO 模型 zip → RoboDojo 物体：水平主轴转到 x、鞋跟转到 +x、长度缩到 0.15–0.175 m、高度 0.045–0.095 m 之外的不收（拖鞋、靴子），带贴图的 USD + 减面凸分解碰撞体，元数据记 CC-BY 署名和 `source.tasks`）；`test_gso.py`。`instance_fit.py` 加装箱（鞋丢进箱子中间，逐项算任务的 `_shoe_checks`）和倒水（任务那团 0.06 × 0.07 m 的液体直接放在杯底，算任务的 `is_A_fluid_in_B` 97%）。`rsi/assets/imported.json` 加 `gso_shoes`、11 个杯子的任务加 `pour_liquid_into_cup`；`pools.json` 重扫（只多了鞋：训练池 53、考场池 24）。
-- **结果**：GSO 1033 个模型里按名字 99 个鞋类，下完 99 个（服务器到 Fuel 约 50 KB/s，8 路并行约 2 小时）→ 转出 77（19 个高度不合格、2 个不是 Shoe 类别、1 个面数碰巧等于一件衣服）。鞋长 0.19 m 时扫描件会卡在箱壁里把箱子弹下桌，改成上限 0.175 m 后 77/77 过装箱检查（官方 3 号鞋作对照）。落定倾角 13 只在 1.8–3.7°（鞋底前翘），放宽到 4°。去重：没有和官方鞋面数相同的；贴图缩略图和 18 只官方鞋的相关最高 0.27（复制件应接近 1）；渲染出来鞋口都朝 +x。杯子：19 个里 11 个装得下（官方 15、16 号作对照都过），细的装不下。
-- **验证**（`5090-2:/data/robodojo-runs/rsi-gso-20261026/`，资产 = `rsi-merged-20261025/Assets` + `rsi-assets-20261024/extra_gso`；杯子元数据改在 `extra_inst`）：训练池方案生成 `pack_objects_into_box_random`、`pour_liquid_into_cup_random` 各 12 个布局，新鞋占 10/12、新杯占 7/9 个马克杯，`audit` 通过；保持姿态跑完退出码 0，倒水 `eval_time` 12、无不稳定；装箱 1 个布局判为不稳定，是官方电动牙刷（站着的，被重摆位后倒了），不是新鞋。液体场景并行 21 个环境会 CUDA 非法内存访问，3 个可以。
-- **没做**：车、牙刷、锤子、白酒瓶的新实例；新鞋没进共享库；装箱随机布局里站立牙刷不稳的问题。
-
-### RSI 房间变体：换 `Simple_Room` 墙面材质（2026-10-26，短分支 `chongzheng/rsi-rooms`）
-
-- **用户要求**：继续解决随机化（X5 专家暂停，进度在 `chongzheng/x5-experts`）。
-- **做法**：不造新房间目录。布局的 `Room` 条目本来就支持 `appearance`（`env/scene_manager/objects/room_overrides.py`，给 Real2Sim 场景换面用的：运行时把指定 mesh 重新绑定到 MDL，世界坐标投影）。`Simple_Room` 的面分组：墙面（`WhitePlastic`：背墙、侧墙、墙角）、木墙板（`WoodWall`）；榜单 12 种彩色房间也只是改了这几种材质的颜色。
-- **代码**：随机方案加 `walls`（材质目录列表，只能选本池的，`rsi_profile.check`）；`x5_layouts.py` 对 `Simple_Room*` 每个布局给墙面、木墙板各抽一种写进 `Room.appearance`（`SIMPLE_ROOM_SURFACES`，每米一个贴图重复）；`rsi_assets.layout_assets` 把 `appearance` 里的材质也算进资产，审计覆盖到墙面。平台随机方案抽屉加「墙面材质池」。`real2sim/materials/library.json` 用合并资产重建（`scene_parts.py --library`）：多了 469 种 Poly Haven 材质（原条目一个没变），之前平台上选不到新材质。
-- **验证**：本机 `check.sh` 通过（`test_x5_layouts` 加了墙面断言），页面脚本 `node --check`。`5090-2:/data/robodojo-runs/rsi-merged-20261025/`（材质 + 新实例合并的资产）：训练池方案（`walls` = 336 种 Poly Haven 材质）生成 `stack_bowls_random` seed 1201 的 6 个布局，`audit` 通过，保持姿态跑完退出码 0、无不稳定、无 MDL 报错；头部相机最后一帧上角能看到不同的墙面（砖墙等）。
-- **没做**：平台没部署、没在浏览器点过；地面踢脚线（`WhitePlastic2`）、窗户、灯没换；新材质的预览缩略图只在服务器的 `real2sim/materials/preview/`（不入库）。
-
-### Aurora 分支本机复测（2026-10-25，尚未提交）
-
-以下为用户提供的 Linux 工作站复测记录，标题及“尚未提交”等措辞保留该次复测结束时的状态；不是本 Windows 会话执行的仿真结果。用户随后已授权本会话将测试修复与记录提交、推送到本分支并提出 PR，提交状态见下方补记。
-
-- 按用户要求检出并更新 `komari/feat-g1d-aurora-tactile@f5a86f7`，独立 worktree 为 `/mnt/data2/Codex-RoboRSR-grippers-20261022/branch_validation_20261025`。原 `integration` 的 `codex/g1d-grippers-local`、未提交文件与本地服务完整保留；等用户提出 PR 请求后再返回原工作区。本次不提交、不推送、不创建 PR。
-- 首次 CPU 检查实际为 75 passed / 1 failed：`test_live_bridge_waits_and_rejects_stale` 的模拟生产者直接写最终 NPZ，读线程偶尔读到未写完的文件。正式 `tactile_worker.py` 已原子发布；仅修正测试夹具为临时文件写完再重命名，不放宽消费者完整性检查。修复后 `bash scripts/check.sh 961a9f5`：76 tests / 82 subtests、36 个 Python 文件 lint/format、任务清单、diff 检查通过；该竞态用例另连续 100 次通过。此测试修复与本条记录仍为本地未提交改动，远端原提交不能称为已含修复。
-- 冻结模型审计及两套模型三个开度的真实指垫表面对齐通过；47 links、46 joints、75 meshes。远端 LFS 完整 ZIP SHA256 与原交付一致，1,345 个清单成员逐项校验通过。从 ZIP 取出六组原始轨迹，用本分支重新审计，均与记录一致；07/08 仍失败，06 仍不接受为完整触觉任务。
-- 复用已有隔离 Isaac Sim 5.1 / IsaacLab 运行环境，在私有 Assets 副本执行本分支默认 30 mm / 20 g 的完整双手任务；154 帧、双侧约 120 mm 实际抬升、搬运、竖直放稳、释放与撤离的严格审计通过。原生轨迹 SHA256 为 `392b653760191e9e20c557bc5cf072030a028510e8e56837671b256968980dc6`。现有厂家 Python 3.10 仿真进程完成四路 Simple/FEM 154 帧，源摘要一致，9,351 个私有运行资源校验通过。没有连接真机、DDS、真实相机，没有修改共享环境或共享资产库。
-- 本次重新导出无损 HDF5 与 LeRobot v3，独立读回通过：154 帧、16 维状态/动作、四路视频完整解码，抽取 5 帧的实际 Dataset 输入核对通过。另生成三路原始视角与四触觉同帧合成视频。私有数据库的本体登记/扫描通过，未动旧平台数据库和服务。
-- 复测证据、失败原始日志、运行快照、媒体和分支保留凭据位于同级 `validation_20261025/`，不入 Git。当前工作站有非致命文件监听及相机插值告警，原始日志保留；回合完成凭据、严格状态审计和数据/媒体解码均通过。真机安装/TCP、当前硬件标定、双向软体耦合和触觉策略权重仍未验收。本次只新增默认回合，不把它扩大为宽块重跑或 54 项榜单全测。
-
-提交补记（本 Windows 会话，2026-10-25）：按用户后续授权，将上述测试夹具修复与记录提交到 `komari/feat-g1d-aurora-tactile`，随后推送并向 `main` 提出 PR。本会话仅更改此测试的生产者写法，不修改消费者、业务逻辑或断言；Linux 工作站的原工作区、服务与未提交文件不由本会话操作。
-
-本会话实际检查：`bash scripts/check.sh 961a9f5` 通过（76 tests / 82 subtests，36 个 Python 文件 lint/format、任务清单、diff 均通过）。额外在 Windows 系统临时目录连续调用该用例时出现一次读 NPZ 的 `PermissionError`，因此不能称本 Windows 会话的 100 次压力复跑通过；未扩大修改消费者或放宽断言。上文 Linux 100 次通过及仿真/导出结果均来自用户提供的工作站记录。
-
-### Aurora 分支同步主线与完整资料上传（2026-10-25）
-
-- 用户要求先同步远端更新，再上传本分支；明确确认包括完整原始 v3 ZIP（907,275,550 bytes）。已合并 `origin/main@961a9f5` 的 28 个新增提交，三处文本冲突保留双方内容。
-- 原 ZIP 放在 `real2sim/embodiments/g1d_aurora_lite_ws/delivery/g1d_aurora_fusion_v3_20261024.zip`，通过专用 Git LFS 规则上传；SHA256 `4193982fd25d8ed307213938f6b8b8de09c4bc4b418fb09efc43f3813c1dd339`，含全部原始视频、轨迹、HDF5/LeRobot 样例、预览和原覆盖文件。此为用户明确授权的归档例外，解压输出和私有厂家运行包仍不直接入库。恢复命令见 `scripts/g1d/xense_gripper/INTEGRATION.md`。
-- 合并发现主线新增 Dex1 `finger_coupling` 会被 Aurora 继承，但其开闭方向相反；在 Aurora mixin 中显式设为 None，保持交付控制目标。新增回归用例先复现继承 0.002 的失败，再验证修复，Dex1 原逻辑保留。
-- 只做 CPU 合并检查，不安装或复测 Isaac/XENSE。`bash scripts/check.sh origin/main` 通过：76 tests / 82 subtests，lint、format、任务清单及 diff 均通过；结果见本体的 `delivery/sync_validation_20261025.json`。下一步沿用该分支，不修改主 worktree 的 `main`。
-
-### G1-D + Aurora Lite / 四路 G1-WS v3 交付接入（2026-10-24）
-
-- 用户确认采用 `g1d_aurora_fusion_v3_20261024.zip`，新增本体 ID 沿用 `g1d_aurora_lite_ws`。模型、CAD/夹爪参考、登记与校准边界、控制适配、完整任务/触觉/数据工具按覆盖包的目录归位。
-- 对已有文件只合并 Aurora 增量；保留当前 `build_asset.py` 的场景外观设置，以及 README、数据契约、平台测试与本文件的后续更新。旧 `g1d` / `g1d_mobile` 保留。
-- 新增 CPU 接入检查并纳入 `scripts/check.sh`；CI 只拉取新模型所需 LFS。补全 STEP/STP 大小写规则及冻结文件的 LF 规则，避免 Windows 检出改变 SHA。平台相对路径统一 POSIX，修复 Windows 下物体索引与生成器路径序列化失败。
-- 来源、文件取舍和交付检查记录见 `scripts/g1d/xense_gripper/INTEGRATION.md` 及 `real2sim/embodiments/g1d_aurora_lite_ws/delivery/`。完整 evidence、HDF5/LeRobot 样例在本 worktree 的 `.cache/aurora-v3-delivery/g1d_aurora_fusion_v3_20261024/`，不入库；预览按项目规则忽略。
-- 用户明确要求不再安装/复测 Isaac、XENSE 和整机仿真，按交付方已有证据交付。本机只做代码接入与交付检查；本地隔离 CPU 依赖在收到该指示前已启动准备，未部署共享资产、平台数据库或远程服务。
-- 实际检查：`bash scripts/check.sh main` 通过（62 tests / 82 subtests，ruff lint/format、任务清单及 diff 检查通过）；215 文件输入摘要匹配，5 项新增接入检查通过。依赖审计发现隔离 venv 自带 pip 25.0.1 的已知问题，其他扫描包无已知问题；遵用户不再安装要求未升级 pip，原报告保存在 `.cache/aurora-dependency-audit.json`。
-- 下一步入口为 `scripts/g1d/xense_gripper/INTEGRATION.md`；本体仍是候选装配，安装/TCP、当前机器零位/相机、材料/动力学和真实 SN 标定保持 pending。厂家专有运行包未包含，未将其加入 Git。
-
-### RSI 任务物体新实例：ManiTwin 碗 7 个、带把马克杯 19 个（2026-10-25，`chongzheng/rsi-instances`，已合并进 `main`）
-
-- **用户要求**：物体实例还没解决，和材质并行做（材质交给另一个会话，分支 `chongzheng/rsi-materials`）。
-- **去重改了判据**：10-24 按尺寸去重，把 ManiTwin 的碗、杯几乎全当成"疑似原物"丢了。碗、杯彼此太像，尺寸和形状距离都分不开（同一模型两次采样的倒角距离 0.011–0.019，官方不同碗之间 0.013–0.024），改成按网格面数：和任何 RoboDojo 物体相同就不收。已下载的 938 个 ManiTwin 模型没有一个面数相同，GLB 里的贴图字节也没有相同的；新旧实例并排渲染能区分（红色马克杯放大比过）。
-- **代码**：
-  - `manitwin.py instances`：碗要求圆、敞口、碗心低，缩放到官方尺寸（直径 0.11–0.18 m、高 ≤ 0.08 m）；马克杯按把手外伸 / 杯口半径 1.4–2.3 认把手，转到把手朝 +x，缩放到高 0.069–0.082 m，在把手外缘往里 3 mm 处写官方同款的两个 `handle` 坐标系；元数据 `source.tasks` 记验证过的任务。`convert` 支持缩放和转向。
-  - `x5_layouts.py`：新实例写了 `source.tasks` 的，只换进这些任务（马克杯也用于倒水，没验证装液体）。
-  - `scripts/objects/instance_fit.py`：把实例摆成已完成状态（碗叠好、杯挂上），再作为 `--policy_module` 保持 60 步，用任务自己的判定逐项打印 `TASKFIT`。
-  - 测试：`test_manitwin.py` 加碗、杯的合成点云；`test_x5_layouts.py` 加 `test_instance_tasks`。
-  - `rsi/assets/imported.json` 加 `instances`（来源、缩放、转角、任务、池子、9 个剔除及原因）；`pools.json` 重扫。
-- **结果**：碗 15 → 筛出 8 → 7 个（剔除带勺子的）；杯 85 → 筛出 27 → 19 个（剔除落桌倾斜 2.6° 的 1 个、挂不住的 2 个、只在部分挂钩上挂得住的 5 个）。分池：训练池碗 6、杯 15，考场池碗 1、杯 4。
-- **验证**（`5090-2:/data/robodojo-runs/rsi-inst-20261025/`，资产 = `rsi-pool-20261024/Assets` 加 `rsi-assets-20261024/extra_inst`，剔除的在 `extra_rejected_inst/`）：落桌检查 35 个（底部原点，34 个 z≈0、倾斜 ≤ 1.5°）；叠碗 `stacked` 和竖直全为 1（含官方对照）；挂杯先用官方杯扫抬高 6–18 mm、6 个挂钩，8 组全 3/3（不抬高时官方杯也只挂住 1/3：挂钩插进了把手），再按 10 mm 让每个杯子轮流上 6 个挂钩，官方杯 0/4/8 都 6/6，新杯 19 个 6/6；用训练池方案生成 `stack_bowls_random`、`hang_mugs_random` 各 12 个布局，新实例占 12/36、23/36，`audit` 通过，保持姿态策略跑完退出码 0、`eval_time` 12、无不稳定。本机 `check.sh` 通过。
-- **合并**：和材质分支一起合进 `main`；两边的新资产合在 `5090-2:/data/robodojo-runs/rsi-merged-20261025/Assets`（`rsi-inst-20261025/Assets` 加 `extra_mat`），`pools.json` 在这里重扫，结果正好是材质分支的材质加本分支的实例。之后生成 RSI 数据用这个目录。
-- **坑**：评测客户端的回合数取 `EVAL_NUM` 和任务自带数的较小值，一个 seed 文件夹只会用到前 25 个布局，多出的环境重复跑 0 号；同一个 `ROBODOJO_RUN_ID` 会接着旧结果续跑。
-- **没做**：装箱的车、牙刷、锤子、鞋（ManiTwin 没有锤子、牙刷，鞋只有 1 只拖鞋，要从 GSO 导；车的 `checkpoint` 要分出车头）；倒水的杯和白酒瓶（要验证装液体）；新实例没进共享库，也没部署平台。
-
-### RSI 新资产：Poly Haven 材质 469 种（2026-10-25，`chongzheng/rsi-materials`，已合并进 `main`）
-
-- **用户要求**：三套评测集用掉官方 504 种材质里的 494 种，训练池只剩 6 种、考场池 2 种；把 Poly Haven 的 CC0 PBR 贴图做成 MDL 材质补上。
-- **代码**：`scripts/scenes/polyhaven_materials.py`（标准库，复用 `polyhaven_hdris.get`）：选 `surface_use` 为 floor / wall / object、非航拍、不属于 terrain / road / asphalt / bark / roofing 的贴图，去掉名字（去掉末尾编号后）和官方材质同名的（Stone_Wall、Plywood、Marble、Fabric_Pattern 共 9 个；官方是 NVIDIA vMaterials，145 种没有颜色贴图，没法按图像去重）；下载 1k jpg 的 Diffuse、arm（= ORM 通道顺序）、nor_gl，按官方 `material_0001/Ceiling_Tiles.mdl` 的 OmniPBR 参数写 `material_ph_<id>/ph_<id>.mdl`，写 `polyhaven_materials.json` 记来源；已有的目录跳过，可续跑。单测 `scripts/scenes/test_polyhaven_materials.py`（`check.sh` 跑整个 `scripts/scenes`）。`rsi/assets/imported.json` 加 `materials`，`pools.json` 重新生成。
-- **结果**：候选 474 → 下载 469（5 个缺贴图：`book_pattern`、`church_bricks_02`、`leather_red_02`、`leather_red_03` 缺 Diffuse，`gravel_concrete` 缺 arm）→ 渲染检查剔除 0。分池：材质训练池 342 种、考场池 135 种（原来 6 / 2）；T0 仍 937 项，其余池子不变。
-- **服务器**：材质在 `5090-2:/data/robodojo-runs/rsi-assets-20261024/extra_mat/Material/`（921 MB），下载缺图的记录在 `extra_rejected_mat/rejected.json`，脚本副本在 `mat_tools/`。共享库没动。
-- **验证**：`5090-2` 隔离目录 `rsi-mat-20261025/`（`Assets/` = `rsi-pool-20261024/Assets` 加 `extra_mat` 的软链接合并；GPU 2）：一个 Isaac 进程里依次把每种材质绑到默认桌面和一块 4 m 地板上渲染（`render_materials.py`，只在运行目录），再按 Kit 日志里的 MDL 编译 / 贴图错误和画面亮度筛（`check_renders.py`）。另放两个故意做坏的对照（MDL 语法错、贴图路径错），日志都抓到了（画面分别是红色报错材质和纯白）；469 种都没有报错，联系表 `mat_check/sheet_*.jpg` 看过，纹理正常。偏白的 4 种（`polystyrene`、`white_stucco` 等）原图本来就是浅色。本机 `check.sh` 56 passed 1 skipped。
-- **没做**：没用新材质生成 X5 布局、没跑任务；贴图尺度没按 Poly Haven 的实际尺寸（`dimensions_mm`）调 `texture_scale`，和官方材质一样用 1；房间变体（换墙面）。
-
-### RSI 新资产：ManiTwin 干扰物 390 个、Poly Haven HDR 40 张（2026-10-24，直接推 `main`）
-
-- **用户要求**：新的干扰物和实例最重要，去网上找现成的模型库；按"先 ManiTwin 补干扰物、Poly Haven 补 HDR、GSO 第二批"的顺序做。
-- **调研**（细节见 `rsi/AGENTS.md` 第八节）：ManiTwin-100K（Apache-2.0，已放出 4259 个、484 类，GLB / USDZ 加抓取、功能点标注）；GSO（CC-BY 4.0，1030 个扫描件，鞋 254 个、玩具 147 个）；Poly Haven（CC0，521 个模型、997 张 HDR）；OmniObject3D、Objaverse-LVIS、Infinigen 可以补充。BEHAVIOR-1K、Lightwheel、ABO 的许可证不能用。**RoboDojo 的杂物库是在 ManiTwin 的工作目录里做的**（`Clutter/clutter.yml` 的 `source_root: /home/pc/ManiTwin/...`），所以导入 ManiTwin 必须去重。
-- **代码**：
-  - `scripts/objects/manitwin.py`：`select` 按尺寸筛、尺寸去重、规范类别名；`convert` 引用 ManiTwin 模型、关掉它自带的穹顶灯、落到 z = 0、生成减面的凸分解碰撞体、写元数据和描述。
-  - `scripts/scenes/polyhaven_hdris.py`：按下载量取室内 HDR。
-  - `rsi_assets.py`：`link` 用软链接合并资产目录；`scan` 改为统计**三套**官方评测集（`arx_x5/{0,1,2}`，各 54 个任务、2690 个布局；之前只算了 seed 0）。
-  - `layout_manager.py`：不稳定时多打印一行 `Unstable actors`。
-  - 测试：`scripts/objects/test_manitwin.py`（已加进 `check.sh`）、`test_link`。
-  - `rsi/assets/imported.json`：记录 390 个物体、40 张 HDR 的来源和许可证。
-- **结果**：ManiTwin 选出 765 个（尺寸不合适 1032 个、疑似 RoboDojo 原物 647 个，主要是球、瓶、杯、酒瓶、花瓶、眼镜、笔、碗）→ 转换 762 个 → 地面检查通过 450 个（多半失败是生成资产的"朝上"方向不是自然摆放姿态）→ 剔掉倾斜超过 1.5° 的剩 390 个。分池（官方资产加新资产）：T0 937 项；干扰物训练池 280 个、考场池 115 个；HDR 训练池 24 张、考场池 16 张。**材质成了新缺口**：三套评测集用掉了官方 504 种里的 494 种，训练池只剩 6 种。
-- **服务器**：资产在 `5090-2:/data/robodojo-runs/rsi-assets-20261024/`（`extra_obj/`、`extra_hdr/`、`extra_rejected/`，ManiTwin 标注的 git 克隆 `mt_git/`）；运行目录 `rsi-pool-20261024/` 的 `Assets/` 是官方资产加这两个目录的软链接合并。共享库没动。
-- **验证**：本机 `check.sh` 51 passed 1 skipped。`5090-2`：在桌面上做密集筛查（`stack_bowls_random` 80 个布局，每个 18–22 个干扰物，共 1597 次摆放），不稳定的只有 `correction_tape/00901`（6 次）和 `cutting_board/00900`（2 次），两者地面检查都有 1.7–2° 倾斜，据此加上 1.5° 门槛；剔除后重新做最终验证（25 个布局）：`eval_time` 25，没有不稳定的，没有报错，画面里新物体的贴图正常。
-- **没做**：GSO（鞋、玩具）；材质（10-25 已补，见上一节）；房间变体；任务物体的新实例（还要补任务需要的元数据）；生成资产的稳定姿态自动修正（能救回一部分不稳定物体）。
-
-### RSI 资产分池（规则 1 严格口径）+ 干扰物池、新实例、换色缩放接入 X5 布局生成器（2026-10-24，直接推 `main`）
-
-- **用户要求**：先确定干扰物能用多少；房间不单独做，换桌面和墙面；HDR 和物体实例怎么补；然后按计划实现（先做分池和 T0 过滤，再接干扰物池、新实例、换色缩放；房间变体之后再做）。规则 1 的口径由用户选了**严格**：评测布局里用过的，加上没有官方数据的任务（`_random`、开放任务）配置里能抽到的编号，都算榜单保留资产。
-- **代码**：
-  - 新增 `scripts/datagen/rsi_assets.py`：`scan` 写 `rsi/assets/pools.json`（入库），包含 T0、官方训练见过的、训练池 / 考场池（按资产 id 哈希 7:3 切分，新资产加入不会改变已有资产的归属）；`audit` 检查一个布局目录有没有用到不该用的资产。只有 `scan` 用到 PyYAML，平台只读 json。
-  - `rsi_profile.py`：方案加 `pool`（train / exam）、`color`、`scale`；可选项只列出所选池子里的资产和官方训练见过的。
-  - `x5_layouts.py`：换实例时把池子里的新实例加进候选，并跳过所有 T0 编号；干扰物来自池子，杂物库的写成 cluttered 条目，其他类别的物体写成不带标签的普通 `Rigid` 条目；`RESTYLE` 白名单按任务、按物体类别打开换色和缩放（缩放后修正落桌高度、质量按 s³ 换算；有东西压在上面的、或压在别的物体上的不缩放）；训练池只能写 seed 1000–4999、考场池只能写 5000–9999；写每个布局前用 `rsi_assets` 检查一遍。
-  - 平台：随机方案加池子切换、换色、缩放范围、本池新实例展示；`/api/rsi-options?pool=`。
-- **严格口径下现成能用的**（官方资产 `5090-2` 扫描，T0 813 项）：房间只有基础的 2 个；材质两方都能用的 2 种，另有训练池 88 种、考场池 43 种；干扰物训练池 3 个、考场池 2 个（全是字母牌 b / d / j / o / r）；新实例训练池 4 个、考场池 1 个（全是 `Geometry` 的照片、垫块、显示器）；HDR 1 张。宽松口径（只算布局）时原本有 33 个干扰物、16 个新实例，几乎都被 `general_pickup` 配置的 85 个候选（另有 `pack_objects_into_box_random` 的锤子 07、鞋 12）占住。
-- **查明的**：14 个房间是同一个 `Simple_Room` 的 12 种纯色加 2 个基础款，所以房间变体可以靠换墙面生成；HDR 在画面里基本看不到，引擎只支持换贴图和调亮度；刚体的 `visual` 只支持纯色（`visual_mdl_path` 只在流体里生效），纯色会盖掉物体原来的贴图；Hunyuan3D 试点（另一个人的运行目录）只做出 3 个没有纹理的形状，10-22 被叫停。
-- **验证**：本机 `check.sh` 48 passed 1 skipped（新增 `test_rsi_assets.py`、`test_restyle_scale`，`test_x5_layouts` 和 `test_server` 改成合成分池），页面脚本 `node --check`。`5090-2` 隔离目录 `rsi-layouts-20261023`：严格分池、训练池方案生成 `hang_mugs_random` seed 1001 的 10 个布局（换实例、换色、缩放 0.85–1.15、3 个字母牌干扰物、88 种材质里抽的桌面和地面、灯光、相机角度）→ `rsi_assets.py audit` 通过 → 保持姿态的策略在 Isaac 里跑 10 个布局：退出码 0、`eval_time` 10、没有 PhysX 报错，最后一帧黑色像素占 4–10%（机器人底座）。画面里杯子是纯色、大小不一，字母牌在桌边。
-- **没做**：房间变体（换墙面）；新干扰物和新实例；HDR 旋转和颜色；页面没在浏览器里点过；平台没部署。
-
-### 办公室 `real_scene1_office`：墙面、柜子、椅子按照片返工（2026-10-24，`a13ddea` 快进进 `main`，短分支已删除）
-
-- **用户要求**：把墙壁、各种柜子、椅子的建模和材质和真实拍摄对齐。
-- **做法**：在 `reference/` 的照片上读像素，用 `cameras_scene.json` 的 SfM 相机反投影到已知平面或多视角三角化；颜色取照片 sRGB 中值当反照率（同实验室 10-23 的墙面做法）。逐项数值和依据在 `build_scene.py` 的 `LAYOUT[...]["src"]`，改前改后对照表在 `PLAN.md`「墙面、柜子、椅子」。
-- **改了什么**（只动 `build_scene.py` 的背景部分，桌子、物体、灯光位置不变）：
-  - 南墙：墙脚 y=−2.13；电视下深胡桃色腰线 0.83–0.935 m（原 0.95–1.01）、上方玻璃白板、下方带竖缝的墙板和踢脚线，x > −0.12 是通高墙板。
-  - 窗台顶 1.09 m、窗槛墙 1.09–1.49 m（原 1.00 / 1.45，投影到 v0260、p4 落在窗台下方），北墙窗下墙板竖缝；东北角包柱改成浅米色。
-  - 柜子：门面 y=−1.775（深 0.355，原 0.40）；x 0.30–1.28 玻璃展示柜（白框玻璃门从 0.835 m 起、隔板、下木门），x 1.28–2.00 木门高柜（原整柜止于 1.60），竖条拉手、内缩踢脚、程序生成的木纹贴图 `usd/textures/cabinet_wood.png`。机器人身后矮柜改成敞口木架；新增白色活动柜（x 2.03–2.53，p1、v0340）。
-  - 椅子：两种参数化模型，网背办公椅 4 把、墙角的高背皮椅 1 把；墙角椅按三角化的五星脚移到 (1.25, 0.84)（原 (0.90, 0.65)），门边、女同事、西侧 b 三把按脚中心反投影微调。
-  - 南墙主墙面厚度 0.12 → 0.10 m，`scene_parts.py` 现在把它识别为墙面（原来因浮点误差被排除）；`parts.json` 墙面 2 块，`library.json` 里办公室 `wall_light` 的颜色和 `tile_m` 跟着更新。
-- **验证**：本机 `check_scene.py` 31/31；15 个真实相机用 `render_all.py`（Open3D）重渲染并和照片叠加核对，六个视角的对比图在本机 `real2sim/scenes/real_scene1_office/preview/rework_furniture_sheet.jpg`（不入库）；`scene_parts.py` 重新生成 `parts.json`；`make_manifest.py`；`check.sh`。本机环境：`uv` + Python 3.11，Open3D 需要 arm64 的 libusb（命令见 `REPORT.md`「复现」）。
-- **Isaac 验证和部署**（10-24 下午，用户要求"提交更新并部署"）：`5090-2` 隔离目录 `/data/robodojo-runs/office-furniture-20261024-1605/`（GPU 0；`Assets/` 硬链接自 `lab-walls-20261024-1314`，只换 `Room/real_scene1/`）：`render_scenes.py` 正常（RTX 下网背半透明、木纹正常）；`g1d` seed 0 的拾取、叠块、量杯倒豆都是 `success_rate` 1.0、`eval_time` 1，头部相机画面看过。经用户同意装进共享库 `5090-2:/data/robodojo-assets/Assets/Room/real_scene1/`（和隔离目录 `diff -r` 一致；布局没动，`g1d`、`g1d_mobile` 的布局不引用背景路径），旧版备份 `/data/robodojo-assets/backups/backup-shared-room1-20261024-161130.tgz`。平台：部署机检出**没快进**（`server.py`、`index.html`、`HANDOFF.md`、`ASSETS.md` 上有别的会话没提交的改动，和要快进的提交重叠），只把 `main` 版本的 `real2sim/scenes/real_scene1_office/` 改动文件和 `real2sim/materials/library.json` 拷了过去，`preview/` 整个换成新版（15 视角对比图、5 个自由视角、返工对比表、RTX 封面、`scene.glb`）；旧的备份在 `/root/RoboDojo/.cache/office-before-furniture-20261024-161217/`。重启平台后扫描：办公室检查 31/0、51 张预览、封面和 3D 模型都是新的，未登录 `/api/info` 401。
-- **部署机更新到 `main`**（16:58，用户同意）：`/root/RoboDojo` 从 `db77167` 快进到 `c1b601c`。别的会话的 28 个未提交文件先 `git stash`（备份 `.cache/ff-main-20261024-165752/local.patch`、`status.txt`），快进后 `stash pop` 无冲突（`server.py`、`index.html` 各一行本地改动保留）；办公室那 12 个文件先还原再快进，木纹 LFS 文件补实际内容。部署机 `test_server.py` 9 项通过，重启后扫描正常。
-- **沙发、盆栽返工**（10-24 下午，用户："沙发和盆栽还是有点假"）：沙发外轮廓不变，改成圆角部件、一体靠背垫、带拉扣和滚边的长坐垫、细金属腿、斜靠的圆角抱枕，皮革贴图 `usd/textures/leather.png`；盆栽改成金钱树（34 根直立茎、成对双面小叶）和釉面锥形花盆。依据和数值见 `PLAN.md` 对照表最后两行。验证：`check_scene.py` 31/31；Open3D 叠图（v0160、v0260、p4）轮廓重合；隔离目录里 RTX 封面渲染两轮（第一轮皮革偏红、斑驳，调了色相、斑驳度和粗糙度），`g1d` 拾取 seed 0 `success_rate` 1.0、`eval_time` 1，头部相机画面看过。
-- **西墙改磨砂玻璃**（2026-10-25，用户："办公室有门的那个墙面其实是磨砂玻璃"，短分支 `chongzheng/scene-office-furniture`，已快进进 `main`，`a6bb5b5`）：西墙隔断、门上亮窗、门芯原来是几乎全透明的 `glass`，渲染里西墙隐形；改成磨砂膜玻璃（`frosted`，不透明度 0.8）。门改成白框（边梃 5 cm、上下横档）、框内磨砂玻璃、下横档上方 14 cm 透明带、北边梃上不锈钢执手和刷卡器；门北侧的玻璃条改成米色墙板。代码在 `build_scene.py` 的 `add_west_wall`，数值和依据在 `LAYOUT["door"]`、`PLAN.md` 对照表「西墙和门」。验证：`check_scene.py` 31/31；`scene_parts.py` 重新生成 `parts.json`（墙面 2 → 3 块，多了门北侧米色墙板）；`make_manifest.py`；Open3D 重渲染 v0040、v0100、v0160、p0 和照片叠图，v0160 里门框、执手、刷卡器、透明带位置重合。`5090-2` 隔离目录 `/data/robodojo-runs/office-frosted-20261025-1018`（GPU 0）：`render_scenes.py` 封面渲染正常，另用临时改机位的副本（不入库）正对门和隔断拍了两张，RTX 下乳白半透明、白框、执手、刷卡器、透明带都对；没重跑 `g1d` 脚本演示（碰撞体没变，只改了可见网格和材质）。**装库和部署**（10:18，用户同意）：共享库 `Room/real_scene1` 换成这版（含 10-24 的沙发、盆栽，之前库里还是 16:12 的版本），旧版备份 `/data/robodojo-assets/backups/backup-shared-room1-20261025-101800.tgz`，与隔离目录 `diff -rq` 一致；部署机 `/root/RoboDojo` 从 `c3571f3` 快进到 `a6bb5b5`（别的会话 112 个未提交文件先 `git stash`，备份 `.cache/ff-main-20261025-101828/`，`stash pop` 无冲突），平台预览（`scene.glb`、RTX 封面 `render/sim.jpg`、15 张叠图和 5 张自由视角）已换，旧预览备份 `.cache/office-preview-before-frosted-20261025`，平台重启后 `test_server.py` 通过。不确定：p0 里门和隔断之间那一段能看到走廊地面，可能是反光或透明窗，按用户说法整面都做了磨砂；执手、刷卡器、透明带高度和门宽是估计值。`build_scene.py` 在本机重建时 `usd/objects/*.usda` 会因 trimesh 版本不同而面序变化（几何不变），提交前用 `git checkout -- usd/objects` 还原。
-- **没做**：柜高 2.05 m、白板顶 2.40 m 在所有照片之外，是估计值；没对机器人头部相机调色。
-
-### 吧台客区 + 第一个移动操作任务（2026-10-23/24，`chongzheng/scene-counter-lounge-mobile`）
-
-- **用户要求**：把吧台旁边的客区（3 张照片：墙纸凹龛、圆桌、蓝色扶手椅）加进吧台场景，做成支持移动操作的场景。用户选定：从移动版分支开（已在 `main` 里）、加一个跨区任务并带脚本专家、椅子做成可推动的刚体、暂时没有卷尺，尺度按先验。
-- **场景**（`real2sim/scenes/real_scene2_counter/`，细节见其 `PLAN.md`「左侧客区」）：新增 `fit_lounge.py`，三张照片 `reference/lounge{1,2,3}.jpg` 联合拟合三台相机、凹龛和圆桌（31 个像素约束，最大 12.7 px），尺度只来自「圆桌高 0.75 m」。凹龛宽 5.07 m，在吧台左木柱左侧；吧台左木柱宽从假设的 0.45 m 改为 1.0 m（两组照片的下限）。新增 `usd/lounge.usda`（墙纸和灯带贴图从照片透视校正、两张圆桌、垃圾桶、静态碰撞体），房间扩到 x = −9.84、y = −5.5，客区上方加两块顶灯（未标定）。椅子不在场景 USD 里，摆位写在 `usd/build_params.json` 的 `lounge.chairs`。
-- **椅子** `Rigid/lounge_chair/00000`（蓝）、`00001`（白，只换颜色）：`scripts/objects/make_lounge_chair.py`，尺寸按照片估计，7 kg。`RigidObject` 新增布局键 `physics.mass_cap`（默认仍截到 0.5 kg，只有椅子放开），否则椅子 0.5 kg 一碰就飞。
-- **env 配置** `g1d_counter_mobile`（`env_cfg/g1d_counter_mobile.yml`、`env_cfg/robot/g1d_counter_mobile.yml`）：移动版 G1-D，起点和升降柱同 `g1d_counter`，`body_states` 打开。`build_asset.py` 的 `SCENES` 加了它，`LOUNGE_TASKS` 给它生成客区任务布局（seed 0–2 各 10 个，按 `任务/seed/序号` 定种子）。
-- **任务** `g1d_deliver_cup_to_lounge`：从台面拿塑料杯（`plastic_cup/00000`，\(|x|\) 0.06–0.16 m 随机左右、y −0.46 ~ −0.38），送到客区圆桌放下。判据（`delivered_checks()`）：杯心在桌心半径 −4 cm 内、高度没掉到地上、杯口朝上 15° 内、两个夹爪都张开。1500 步。
-- **脚本专家**（`scripted_demo.deliver_cup_actions`）：侧抓（同倒豆的 `cup_grasp`；俯抓会把 30 g 塑料杯夹滑，第一次 GPU 运行就是空手开过去的），抬 8 cm，后退 0.7 m，挑椅子之间最朝向出发点的空档，开过去时把升降柱降到 0.07 m，转向圆桌，按到桌后实测的手–杯偏移放下，张开后沿手指退出再抬手。`Robot.drive` 是 `base_velocity` 的转向 + 直行控制器。
-- **框架修复**：`func_parser.is_all_gripper_open` 归一化时没看 `gripper_move.sign`，G1-D 的 Dex1-1（sign −1，正向闭合）全开时算成 0，永远判不过；改成和 `obs_manager._to_gripper_scale` 一致。X5、Franka 的 sign 都是 1，结果不变。之前没有 G1-D 任务用到它。
-- **验证**：
-  - 本机：`check.sh`（ruff 0.11.7、41 passed 1 skipped、任务清单）；`build_scene.py` + `check_scene.py` 19/20（唯一 FAIL 是吧台站位的固定提醒）；`scene_parts.py` 重新生成 `parts.json`。
-  - `5090-2` 隔离目录 `/data/robodojo-runs/counter-lounge-20261023-163001`（1 号卡，和 `owam-server` 共用；其余 7 张卡被另一位同事的 `gpu_hold.py` 占着）：两把椅子 `check_object.py` OK；脚本专家 `--env_cfg_type g1d_counter_mobile --seed 0` 前 4 个布局 4/4 成功（左手 1 个、右手 3 个），`_result.json` `success_rate` 1.0、`eval_time` 4。头部相机截图在本机 `output/deliver_head.jpg`（不入库）。
-  - 没跑：完整 `build_asset.py`（服务器缺 `g1d_v4`/`unitree_ros`，布局用 `build_lounge_layouts` 单独生成），seed 1、2，`body_probe.py`，椅子被推开的专门测试。
-- **10-24 下午补**（用户：顶部太假、3D 预览没更新）：房间加 3.20 m 穿孔木天花板、客区木吊顶做实并用自发光底面、白色石膏带和筒灯灯槽，木柱和木柜墙顶到天花板，顶灯挪到天花板（吧台画面会略暗一点）；改完隔离目录里送杯 seed 0 布局 0 仍然成功。平台 `/file` 对 `.glb` 和 `preview/` 下的渲染图改为 `no-cache`（原来的 `stale-while-revalidate` 让重建后的第一次打开总是旧模型），实拍照片和视频不变。
-- **椅子进预览**：椅子在仿真里是布局刚体，不在 Room 里，所以场景渲染和平台 3D 预览原来没有椅子。`build_scene.py` 另写 `usd/chairs.usda`（和资产同一份几何，`make_lounge_chair.build()`，按 `build_params.json` 的标称摆位）和 `usd/preview.usda`（= `scene.usda` + 椅子）；`export_glb.py`、`render_scenes.py` 有 `preview.usda` 时用它。仿真用的 `real_scene2.usd`、`scene.usda` 不变。
-- **椅子按照片重建结构**（10-24 傍晚，用户：结构和照片不一样）：原来是一条后背带加两段分开的矮扶手、下面一块平座板；改成平面 U 形、一圈软包底座托内嵌坐垫、一片连续弧形壳（顶边后高前低，两侧前段落到底座，后面一道圆角镂空）。各面组顶点分开，硬边不再被平滑法线抹掉；`build_scene.py` 的 `mesh()` 加 `normals=` 让预览椅子用资产的法线。隔离目录里重新生成资产，`check_object.py` 两把 OK。
-- **共享资产库没动**：`lounge_chair`、新的 `Room/real_scene2`（带客区）、`Eval_Layout/RoboDojo/g1d_counter_mobile/` 都只在隔离目录里。装库要先征得用户同意；新 `real_scene2` 也会改变 `g1d_counter` 的画面左侧（原来是一面刷漆墙加挂画），吧台本身几何不变。
-### RSI 协议初版 `rsi/AGENTS.md`（2026-10-24，直接推 `main`，只有文档）
-
-- **用户要求**：① RoboDojo 评测用到的随机资产，生产数据时必须保留（第一规则；用户原话里的"拼车"按语音误识别理解为"评测"）；② 给 coding agent 能做泛化的操作（探索边际），避免押题、抄答案；③ 多 agent：一个改进数据、一个改进评测，二者对抗、不能互相通信；④ 写成类似 AGENT.md 的东西，给定模型、训练资源、评测平台就能跑 RSI。
-- **内容**：三条硬规则；资产分三层（T0 官方保留、T1 考场池、T2 训练池，剩余资产 7:3 分 T2 / T1）；数据方、评测方、裁判（确定性脚本 + 人工）的权限和 seed 段；泛化算子表；成绩单只给分档的科目成绩（信息流唯一通道）；每轮流程、封存探针（画"轮数 → 泛化"曲线）、固定训练配方；裁判审计清单；`rsi/rsi.example.yaml` 输入配置；v0.1 缺口清单。
-- **规则 1 的实测依据**（`5090-2` 上统计官方 `arx_x5/0` 全部 54 个任务）：房间 14 个全被评测用掉（基础任务 2 个，`_random` 12 个）；材质 504 种里评测用了 374 种，没用过的 130 种；杂物 193 个实例里评测用了 192 个（`_random` 191，`general_pickup` 145），官方训练数据里没有杂物；`_random` 独有物体实例 95 个；HDR 只有 1 张（基础任务也用）。所以房间和干扰物只能靠新资产做随机。
-- **和现有代码的冲突**：10-23 提交的 `x5_layouts.py` 和平台随机方案能选到 T0 资产，违反规则 1，要先做裁判的 T0 统计和池子过滤（协议第八节 P0）。
-- **验证**：只有文档；`check.sh`。
-- **v0.2（同日，用户觉得 80% / 20% 不合适）**：看了官方仿真榜单（2026-10-24 版，61 个模型）后，难度调整改为用 Score（0–100 部分完成分）和相对本任务 L0 的保留率 ρ：ρ 的置信下界 ≥ 0.7 升级、上界 < 0.3 降级，每个科目、每个级别至少 30 回合，15% 回合留作 L0 锚点；L0 Score < 10 的任务算能力缺口，不调难度。依据（Gen-Std → Gen-Rand，按 Score）：OpenWAM-α 33.16 → 8.26（ρ 0.25，成功率 25.56% → 4.11%），Pi-05 20.93 → 5.82（0.28，14.89% → 1.44%），VPP2 0.40，Simate-beta 0.73，WorldScape-R²SI 0.84，HexaShell-Preview 0.81。总分：OpenWAM-α 17.18 / 11.92%（第 14），Pi-05 11.44 / 6.93%（第 22）。
-
-### 上海实验室 `real_scene3_lab`：墙面去掉照片贴图，角落放一台 G1-D（2026-10-23，`chongzheng/scene-lab-walls`）
-
-- **用户要求**：墙面不要用贴图；角落里那台 G1-D 直接放一个 G1-D 模型过去。
-- **墙面**（`build_scene.py` 的 `WALL_SPANS`、`MULLIONS`、`DOOR`、`BOARDS`、`TV`）：四张墙面照片贴图和抠图补色的代码都删了。墙改成纯色饰面，颜色取照片中值：南墙是玻璃隔断（不透明绿灰色，带竖框）、白墙和一扇白门；北墙是白墙，挂一块黑边白板和一块黑屏；东西两面是深灰吸音板加踢脚线，挂黑边白板；西墙 y > 2.5 是白墙。位置由照片像素反投影得到，表格见 `PLAN.md`「墙面（v3）」。墙面网格带米制 UV，平台换材质可以用；材质库里实验室的 4 个照片墙条目换成 `paint`、`acoustic` 两个（`library.json` 只动了这几条，`test_server.py` 跟着改）。
-- **G1-D**：用 `real2sim/robot/g1d_v4/g1_d_full_dex1_v4.urdf` 做正运动学（两肘 1.2 rad，手臂下垂和 p3 一致；其余关节为 0），材质和仿真里的 G1-D 一致（机身、手臂、底盘、升降柱哑光金属，夹爪、头、腰、轮子和前臂一圈黑色，规则抄自 `env/robot_manager/robot_config/g1d.py`；URDF 里的蓝白色是 CAD 默认色，仿真不用），每个网格单独抽稀，共约 5.5 万面，写成二进制层 `usd/g1d.usdc`（1.2 MB，走 LFS），由 `/Background/Furniture/g1d_0` 引用，位置 (−2.22, 2.92)、面朝 −Y。碰撞体是底盘、上身两个盒子；它不是 articulation，不会动。位置取 p3（p2 偏 0.4–0.7 m）。构建要多装 `fast-simplification`（`PLAN.md` 里的命令已更新）。
-- **验证**：`check_scene.py` 24/24；`preview.py` 的四张照片对比里墙面分段和照片对得上，p3 视角下 G1-D 和照片里的机器人重合；`parts.json` 的墙面识别为 6 块（玻璃、门、竖框按名字排除）；本机 `check.sh` 46 passed、1 skipped。10-24 在 `5090-2` 隔离目录 `/data/robodojo-runs/lab-walls-20261024-1314/`（GPU 0；`Assets/` 拷自 `lab-furniture-install-20261022-085858`，只换了 `Room/real_scene3/`）验证：`render_scenes.py` 正常；`g1d_lab` seed 0 的拾取、叠块、量杯倒豆都是 1.0、`eval_time` 1。之后（用户指出夹爪不是黑的）改了 G1-D 的材质，重跑 `render_scenes.py` 和拾取 seed 0（1.0），头部相机里角落那台和工作的那台外观一致。10-24 经用户同意装进共享库 `5090-2:/data/robodojo-assets/Assets/Room/real_scene3/`（和隔离目录 `diff -r` 一致，布局没动、也没有布局引用旧墙面路径），旧版备份 `/data/robodojo-assets/backups/backup-shared-20261024-135419.tgz`；平台部署机只替换了这个场景 `preview/` 下的五个展示文件（旧的在 `/root/RoboDojo/.cache/lab-preview-before-walls-20261024-135438/`），部署机检出没快进（上面有别的会话没提交的改动），所以平台抽屉里的检查数和材质库条目还是旧的。
-- **坑**：其他卡满载时，只给 `--device cuda:N` 不够，RTX 会用所有卡渲染，Vulkan 报显存不足后进程卡死（要 `kill -9`）。要加 Kit 参数 `--/renderer/multiGpu/enabled=false --/renderer/multiGpu/maxGpuCount=1 --/renderer/activeGpu=N`；`scripted_demo` 通过 `main(extra_kit_args=...)` 传。
-
-### 数采平台：上游榜单任务的泛化随机方案 + X5 布局生成器（2026-10-23，直接推 `main`）
-
-- **用户要求**：把上游引擎已经支持的随机项都在数采平台上实现（RSI 的"课程"要覆盖 RoboDojo `_random` 测的泛化）。实现是另一个会话（不在 Cursor 里，可能是 Codex / Claude 桌面端）在 `../RoboDojo-wt-leaderboard` 里写好、没提交的；用户让本会话接手，本会话审查、修了相机扰动、补测试和 GPU 验证后提交。
-- **RoboDojo `_random` 测的**（统计官方 `arx_x5/0` 全部 12 对布局）：没见过的实例（编号和训练分开）、7–20 个干扰物、11–12 种房间、每 30 个布局 22–30 种桌面 / 地面材质；所有任务都随机位置，部分随机朝向。官方训练数据（34 个基础任务）全是同一房间、同一桌面、无干扰物，所以只用官方数据就是 clean-to-random。榜单不测的：灯光、HDR、相机扰动、指令改写、尺寸、颜色。
-- **代码**：
-  - `scripts/datagen/rsi_profile.py`：方案格式和校验（只用标准库，平台服务端直接导入）。方案写 `real2sim/benchmark_tasks/<任务>/randomization.json`，入库。
-  - `scripts/datagen/x5_layouts.py`：上游引擎只回放布局、没有生成器，这个脚本以官方评测布局为结构模板重抽：位置 / 朝向只在任务配置自己的范围里（配置写死位置的物体不动，从不照抄评测布局）、实例只抽基础任务的训练侧编号（`_random` 独有编号不抽）、干扰物（杂物库、稳定面、±30°）、房间、桌面 / 地面 MDL 材质、HDR 和亮度、额外灯光（类型、数量、亮度、色温）、头部相机角度扰动（生成 git 忽略的 `env_cfg/arx_x5_rsi_<任务>.yml`、`env_cfg/camera/rsi_<任务>.yml`）。写 `split.json`（默认 train）和 `report_<任务>.json`；seed 0 拒绝。
-  - 平台：任务抽屉新增「泛化随机方案」（只对上游任务显示）：物体（位置、朝向、实例，列出训练侧和留出编号）、干扰物、房间与表面（房间、MDL 材质搜索选择）、背景 HDR、灯光、相机扰动；`PUT /api/items?kind=task` 的 `randomization` 字段经校验后写文件；`GET /api/rsi-options` 给选项。`datagen/SKILL.md` 新增「上游榜单任务（dual X5）的随机布局」。CI / `check.sh` 加 `shapely rtree transforms3d`。
-- **本会话改的**：相机扰动去掉平移，只留角度；方案里写 `pos_m` 会被校验拒绝。原因：`stack_bowls_random` 10 个布局开 ±2 cm / ±2° 时第 2、4、6 号并行环境头部相机最后一帧 45–98% 全黑（两次都是这三个）；同样布局不开相机扰动、或只开角度，10/10 正常。没查清平移撞到了什么（相机在 z = 1.308，`camera_stand` 顶部约同高，"只往上抬"也照样黑）。另外：ruff 格式、`.gitignore` 两条、`test_camera_configs`、页面文案。
-- **验证**：本机 `check.sh` 46 passed 1 skipped（含 `test_x5_layouts.py` 4 项、`test_randomization_profile`），页面脚本 `node --check`。`5090-2` 隔离目录 `/data/robodojo-runs/rsi-layouts-20261023/`（另一会话 13:55 建的，本会话沿用；`Assets` 软链接到 `leaderboard-baseline-20261022` 的官方资产，`Eval_Layout` 单独）：
-  - 另一会话已在 seed 901 给 54 个任务各生成 5 个布局；本会话用它的 `rsi_check.py` 复查：留出实例 0 次，干扰物 8–15 个；"和评测布局同位置"的都是配置里写死位置的物体（相机支架、棋盘棋子、麻将槽位等），"超出范围"都是锚点不在原点的槽位物体（检查脚本判得粗，官方布局本身也报）。`play_stacking_toy` 有 2 处足迹重叠没细查。
-  - 端到端：全部随机项（14 个房间中的 Simple_Room、20 种桌面 + 20 种地面材质、HDR 亮度 600–1400、1–3 盏灯含平行光、8–15 个干扰物、相机 ±2°）→ `x5_layouts.py --seed 905 --count 10 --split val` → 保持姿态的策略（`rsi_hold.py`，不带 `--allow_train_layouts`）跑 10 个布局：退出码 0、`eval_time` 10、10/10 无黑块，画面各不相同。
-- **没做**：页面没在浏览器里点过（只有服务端单测和语法检查）；没部署到 `5090-2:/root/RoboDojo`。
-### 真机 Motus eps380 倒豆模型：按真机数采对齐后的仿真评测，夹爪两指联动（2026-10-23/24）
-
-- **用户要求**：只测 ModelScope `Vincia/WanVlmMask-G1DPourBeansAbsQpos64Eps380-38500`（64 步动作块），并把仿真对齐到真机数采：杯子放正、按真机摆放、高度 / 站位 / 手臂起始对齐、左杯换成真机的杯子、豆子数和指令都和真机一致；夹爪闭合要和真机一样居中。
-- **模型和数据**：权重在 `rtx5090-180:/home/work/wenjj/ckpt/`（sha256 与 ModelScope 一致 `6570e7f0…`），训练配置 `/home/work/wenjj/MotusV2/configs/g1d_pour_beans_wan_vlm_mask.yaml`（stitch aspect、qpos、gdr 1、ratio 8）。训练数据 `dsw-4:/mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380`（OSS 挂载，380 条，5 种中文指令，原文在 `meta/tasks_zh_backup.jsonl`，`t5_cache/` 里有每句的嵌入；`tasks.parquet` 已被改成纯编号，缓存里另有 "0"–"4" 的嵌入是后来生成的，不是训练用的）。右手拿方口高杯倒，左手拿目标杯；160 条灰色粗口杯、160 条蓝色杯子。
-- **推理和仿真都在 `5090-6`**（`rtx5090-180`、`5090-2` 的卡被 `wuruihan` 的 `gpu_hold` 占满）：模型、`wallx` 环境、`/root/miniconda3`（只有 base + `RoboDojo`）、Isaac 缓存（`~/.cache/ov`、`~/.local/share/ov`、`~/.nv`）、可编辑安装的 `office-beans-100-20261019/third_party` 及其 `.git/modules` 都经 `rtx5090-180` 走内网拷到同路径（`/home/work`、`/root/miniconda3` 是指向 `/data/motus-eval-20261023/` 的软链接）；运行目录 `5090-6:/data/robodojo-runs/motus-lab-beans-20261023/`。服务端 tmux `motus380-8111`（GPU 2，`127.0.0.1:8111`，`run_server380.sh`），一个服务端可供多路仿真（锁只包推理），请求里的 `prompt` 切换指令；仿真 `run_policy3.sh`（GPU 3、GPU 2）。
-- **对齐**（脚本和中间结果在本机 `output/motus_lab_eval_20261023/eps380_align/`，不入库）：
-  - 站位：头部画面桌子轮廓拟合（`fit_stand.py`，1.3 px）→ 机器人比 `g1d_lab` 后退 20.1 cm、左移 5.8 cm，升降柱 0（真机读数约 0）；新机器人配置 `g1d_lab_eps380`，env 配置 `g1d_lab_beans_eps380`。380 条里只有 37 条是这个站位（`stand_cluster.py` 按首帧桌子轮廓分），只从这些里取布局。
-  - 桌高：头部拟合说 0.865 m，但真机手最低到 0.845 m、腕部相机桌沿说 0.775 m、左手抓灰杯要落在杯身上约 0.80–0.85 m，互相矛盾（单视角尺度不可测；头部相机外参和标定包 `g1d_calib_toolkit` 一致，关节零位偏差 < 0.6°）。取 0.83 m（布局里 `table_lift`）；0.865 时仿真手在 2.5 s 被桌面挡住（`compare_tcp.py`）。**要准需要现场卷尺量桌高、底座到桌沿距离、桌子尺寸。**
-  - 杯位：各真机回合左右夹爪开始闭合那一帧的 FK 夹持点，两杯偏航 0；起始姿态：各回合自己的首帧（`remote_policy.py --init-joints`，`--settle-steps 45` 让豆子落稳）。
-  - 杯子：目标杯按对应回合换成灰杯 `plastic_cup/00001`（Ø66×89 mm，烟灰透明）或蓝杯 `plastic_cup/00002`（杯口 72、杯底约 48、高 99 mm，不透明锥形），都按真机头部画面量（`measure_cups.py`），`make_water_cup.py --gray/--blue` 生成，只装在 5090-6 运行目录的资产覆盖层，**未装共享库**。高杯豆子 1740 颗（真机 ep0 装到 131 mm、85%；672 颗只到 50 mm），椭球顶部必须低于杯口，否则会弹出几颗、开局检查不过。
-  - 判据：目标杯是圆杯时，插件按圆柱 / 锥形杯腔计数（`collect_office_beans.in_round_cavity`，布局可写 `cavity`）。
-- **夹爪两指联动（G1-D 默认行为改变）**：真机 Dex1 两指同一电机对称开合，仿真里 URDF 的 mimic 导入时丢了（两指独立 PD），夹偏的杯子会停在先接触的一侧。试过 `PhysxMimicJointAPI`（API 挂上了但在 GPU 管线不生效，已撤回）；改为控制层联动：`robot_class/g1d.py` 的 `finger_coupling = 2 mm`，`robot_manager.control_robot` 每个物理步把闭合方向的两指目标限制在较慢那根 + 2 mm 以内（20 N 推力）。验证：空夹两指差 < 0.001 mm、闭合 10 步；回合中夹杯两指差中位数 < 0.1 mm（`remote_policy` 轨迹新增 `fingers`）。**已有的 G1-D 仿真数据是两指独立时采的。**
-- **结果**（seed 14：12 条灰杯回合 + 8 条蓝杯回合，各用自己的指令，平滑 σ2 / 块间 4，64 步块）：任务判据、严格判据都是 0/20；3 个回合开局豆子已洒（起始手离高杯太近）。灰杯 10 个有效回合里 6 个有豆子进杯，共 1523 颗（最多 575），洒 6924；蓝杯 7 个有效回合只有 1 个进杯（53 颗），其余基本不倒。两句指令都是"倒半杯"，而任务判据和严格判据要求全倒，判据和指令不一致。之前几轮（标准布局、eps222、未对齐）都是 0 颗进杯。
-- **验证**：本机 `check.sh` 52 passed 1 skipped（新增圆杯 / 锥形杯腔单测）；GPU 上只在 `5090-6` 跑了夹爪空夹探针（`scripts/g1d/gripper_probe.py` 只在运行目录）和上面的评测，没有重跑脚本专家或采集。
-- **腕部相机"穿模"（10-25）**：原因是 `DEX1_RGB` 的近裁剪 3 cm，拿着的杯壁离镜头约 2 cm 被裁掉，看起来像镜头钻进杯里（物理上没有：镜头在杯口外上方，外壳有 70 个碰撞网格）。3 cm 是为了挡住镜头前 10–12 mm 的实心镜头罩（`housing_visual`，真机上是开孔的；1 cm 近裁剪时整块黑盘挡在画面中央）。改为：`robot_config/g1d.py` 生成时把两手 `housing_visual` 设为不渲染（碰撞保留），近裁剪 1 cm；画面底边仍露出一点相机机身（19–22 mm），没隐藏，因为头部相机要看到它。中间试过把灰杯换成不折射材质（v2），用户觉得不如原来真实，已恢复原来的折射玻璃。
-- **三轮 seed 14**（灰杯回合，进杯 / 洒出合计）：v1 玻璃 + 近裁剪 3 cm：1523 / 6924；v2 不折射：958 / 9877；v3 玻璃 + 近裁剪 1 cm（`eps380_seed14_v3`）：1119 / 6067（9 个有效回合）。蓝杯三轮都基本不倒。同一布局轮间差别很大（单次运行）。目前最干净的一回合是 v3 布局 7（真机 ep134）：进杯 410、洒 23。
-- **没做**：每布局只跑 1 次（方差大，比较要重复）；"倒半杯"的判据还没写进插件；共享库没装新杯子和布局；`remote_policy.py` 的初始化路径没有单测；夹爪联动后没回归其他 G1-D 任务。
-
-### 真机 Motus 倒豆模型在上海实验室的仿真评测（2026-10-23，`chongzheng/eval-motus-lab-beans`）
-
-- **用户要求**：测 ModelScope `Vincia/WanVlmMask-G1DPourBeansGenEps222-AbsQpos16-30000` 在上海实验室（`g1d_lab`）仿真里倒豆子的成功率，只用量杯，不加干扰物。推理代码在 `rtx5090-180`（端口 34134，内网 `192.168.0.180`）的 `/home/work/wenjj/InferenceMotusV2`。
-- **模型**：Motus（Wan2.2-TI2V-5B + Qwen3-VL-2B），从 380 条的 checkpoint 出发，用 222 条**真机**"倒豆子"数据后训练 3 万步；16 维绝对关节位置 qpos（内部顺序 [L7, LG, R7, RG]），每块 16 步、30 Hz；头部左眼加两个腕部相机拼成 T 形 384×320；指令只有"倒豆子"（带 T5 缓存）。权重已在服务器 `/home/work/wenjj/ckpt/` 下，预训练模型在 `/home/work/cache/wx1469573/pretrained_models/`；eps222 训练集在服务器上已经不存在。`/home/work` 盘 100% 满，自己的文件放根分区。
-- **做法**（不改 InferenceMotusV2）：
-  - 服务端 `rtx5090-180:/root/motus-sim-eval-20261023/serve_motus_sim.py`（本机副本在 `output/motus_lab_eval_20261023/`）：包装 `MotusV2PolicyAdapter`，按真机 `inference_motusv2_PourBeans.sh` 的串行路径调用（5 步去噪、插值 1、不开 RTC），协议同 OpenWAM 的 `serve_g1d.py`；Python 用 `/home/work/wenjj/envs/wallx`，要加 `PYTHONNOUSERSITE=1`（否则 `/root/.local` 的 torchvision 冲突）。每个实例 20 GB，加载约 2 分钟，单次推理约 0.63 s。`run_server.sh <gpu> <port>`，tmux `motus-sim-<port>`，已全部停掉。
-  - 仿真端 `5090-2:/data/robodojo-runs/motus-lab-beans-20261023/`：入库 `scripts/g1d/remote_policy.py`（原来只在 OpenWAM 运行目录，原样收入）和 `env_cfg/g1d_lab_beans_collect.yml`（实验室 + 1/600 s）；`Assets/` 是 `lab-furniture-install-20261022-085858` 的硬链接副本（那份机器人 USD 按当前代码重建、在 `g1d_lab` 用脚本专家验证过；共享库的 `Robots/g1d` 和它不同），`Eval_Layout` 单独复制。两台机器内网直连。
-  - 核对过的对齐：真机图像是 RGB（`process_images_and_observations` 做了 BGR→RGB），仿真也是；真机夹爪 0 闭合到 5.4 全开，夹住量杯读约 4.1–4.5，仿真夹住量杯实测开度约 0.75（≈4.05），线性换算一致；真机数据里腕部相机没有左右互换。没对齐的：真机起始姿态是双臂下垂（例如肘部约 −0.3），仿真默认肘部 −1.0、夹爪贴近头部相机。
-- **结果**（seed 0 的 20 个布局各 1 次；`build_asset.py` 的标准布局：左手倒、两杯 45° 偏航、672 颗豆子、无干扰物；步数上限 1200）：任务判据 0/20，严格判据 0/20，矮杯里 0 颗。7 个回合碰洒了豆子（共 178 颗，最多 98 颗，是高杯被碰倒）。失败模式每个回合都一样：左手伸向高杯后夹爪闭合在空处（开度 < 0.5 持续 537–1098 帧），从来没有夹住过杯子；右手从不闭合。`_result.json` 三份，`eval_time` 合计 20。逐回合 JSON、轨迹 npz 和截图在本机 `output/motus_lab_eval_20261023/`。
-- **验证**：本机 `check.sh` 41 passed 1 skipped（`test_server.py` 的 `g1d_lab` 现在对应两个 env 配置）；单回合探针后再跑全量，三路并行（服务端 GPU 1/4/5，仿真 5090-2 的 GPU 2 两路、GPU 7 一路），约 85 分钟。
-- **没做**：每个布局只跑了 1 次（SKILL 要求 3 次；结果是 0 颗入杯，重复意义不大）；没试真机起始姿态、10 步去噪、夹爪阈值等变体；没有和脚本专家在同一批 20 个布局上对照（10-22 只验证过布局 0）。
-
-### 场景中文名（2026-10-23，直接推 `main`）
-
-- 用户要求所有场景都显示中文名。五个重建场景的 `scene_spec.json` 加 `name`：办公室升降桌、茶水间吧台、上海实验室（10-23 由公司实验室改名）、学校实验室绿幕桌、深圳实验室（同登记名）；平台扫描读它，卡片标题用中文名、下面一行小字是目录名。显示优先级：登记名 > `scene_spec.json` / 导入场景 `platform.json` / RoboDojo 自带场景的名字 > 目录名。给 coding agent 的建模任务文本和 SKILL 都要求新场景在 `scene_spec.json` 写 `name`。验证：`check.sh` 42 passed（`test_repo_scan` 断言五个场景都有名字）。
-
-### 研究资产入库 + 界面按 UI UX Pro Max 优化（2026-10-22，直接推 `main`）
-
-- **用户要求**：用 UI UX Pro Max skill 优化「研究资产」页；用户选定先把这块入库再改（它原来只在部署机上，是杨开元会话未提交的改动，见下一节）。
-- **入库**：部署机工作区的平台改动（`prototype` 类型和扫描、研究资产页，以及同批的"导入的仿真场景"卡片和任务 `implementation` 进展显示，数据不存在时不显示）、`real2sim/prototypes/` 的元数据 / 文档 / 校验 JSON、`scripts/prototypes/`；`preview/`（图、视频、15 MB GLB）照 `.gitignore` 不入库，部署机上原样保留。
-- **界面**（skill 推荐的模式：画面优先 + 按类别筛选，避免"层级弱、无筛选"；它推荐的衬线字体和学术配色没用，保持平台统一风格）：顶部搜索 + 分类分段按钮（带数量）；按「官方外形参考 / 柔性数值原型 / 待建模实物」分段，每段一句说明这类是什么、缺什么；卡片统一封面底色，封面角标 3D / 视频数，状态用图标 + 短标签（不只靠颜色）再附完整状态句，摘要限三行，底部「已核对 N · 待完成 N · 记录 N」；没图的卡片封面压成一条"还没有模型或图片"。抽屉：顶部状态、摘要、3D、预览图、视频网格（带文件名）、能力核对拆成「已核对」和「未完成 / 待核对」两组（按结论里有没有"未 / 待 / 无 / 候选 / 不同 / 非实测"分）、接下来要做、来源、检查记录按钮。导航图标改成和物体资产不同的 `layers`。
-- **部署**（21:57）：入库时发现部署机上 5 个研究资产文件 21:51 又被那边的会话更新（软块 Isaac FEM 检查等），另补提交 `e02c2e6` 收进最新版再部署。部署机快进到 `e02c2e6`：已入库且内容逐字节一致的未跟踪文件先删再快进，`preview/` 不动；平台两文件不再是未提交改动；HANDOFF 合并时保留了部署机新增的两节绿桌任务笔记（刘小凡），删掉了重复的研究资产原文。备份 `.cache/deploy-ra-20261022-215710/`（含未提交改动 patch 和研究资产目录打包）。部署机上还有别的会话未入库的 `real2sim/scenes/g1d_green_table*`、`real2sim/tasks/g1d_green_table_five_stage`、`real2sim/tasks/g1d_behavior_pick_place_20261022`，没动。重启后部署机 `test_server.py` 8 项通过。
-- **验证**：本机 `check.sh` 42 passed（新增 `test_prototypes`：七项都在、都不进任务、检查记录不能越出资产目录）；`scripts/prototypes/test_assets.py` 3 passed 2 skipped；本机浏览器看了列表、筛选、搜索、无结果、抽屉。
-
-### 极光 Lite、通用法兰与柔性研究资产同步（2026-10-22，杨开元会话；原文取自部署机 HANDOFF，10-22 晚入库）
-
-- 用户授权先核对官方模型、传感器及法兰，再同步到平台。定向部署本机独立分支提交 `ac31ff5`：平台新增 `prototype` / "研究资产"页，7项：极光Lite、通用法兰、布片、软块、长条拉链布袋、塑料包装袋、线缆；不进入任务对象/机器人候选。最近操作署名"杨开元（agent 代更新）"。
-- 当前官方Aurora STEP与本地原件逐字节同源；USD/MJCF为静态整体几何，无运动/碰撞指垫或视触觉。CAD内G1-WS与当前单独WS模型版本名不同；无实机序列/SDK/逐设备标定。小面缺失和CAD包围盒/官网标称差异保留待核。
-- 用户kaiyuan2提供的通用法兰与官网字节不同，但BRep双向差体积均为0，外径68、厚22.5mm与图纸一致。未取得G1-D腕端接口图/孔位与固定变换，没有套用旧Dex1安装或替换机器人。
-- 布片和软块为已跑过独立数值测试的原型；袋/线缆仅reference登记、无原图文件及几何模型，明确待建模。厂商原件/派生USD、STL与MJCF放 `/data/robodojo-assets/research/yangkaiyuan-20261022/`，25文件约141MB，逐文件hash核对，目录只供root读取。没有安装共享Assets或修改默认夹爪/训练。
-- 批次 `/data/robodojo-runs/research-assets-sync-20261022/`：`deployment.json`、`server_runtime_check.json`、`private_manifest.json`；备份 `backup-20261022-122100/`。
-- 下一步：取得G1-D腕端安装接口和实机传感器序列/SDK标定，验证安装、运动、指垫接触/触觉后再考虑任务接入；三个实物参考仍需原图与尺寸/材料采集。
-
-### 场景换材质 + 升降桌（2026-10-22，直接推 `main`）
-
-- **用户要求**：场景建好后提取地板、墙面、桌面材质，每个场景可选别的材质替换；桌子都是升降桌，可调高度。用户选定：平台固定组合 + 数据生成时随机两层都做；材质库 = 场景提取 + 资产库 504 个 MDL；**调桌高时机器人不动**（站位和升降柱不变，测高度泛化）。
-- **提取** `scripts/scenes/scene_parts.py`（usd-core，本机跑）→ 各场景 `usd/parts.json`：按形状找地板（顶面 z≈0 的水平网格）、墙面（沿房间轮廓高于 1.5 m，排除玻璃 / 门 / 框）、桌面（桌子分组里顶面 = top_z 的薄网格），记材质和每个网格的 UV 尺度；升降：伸缩接缝（build_params `legs.split_z`，没有就取半高）以上的网格上移，跨接缝或止于接缝的拉伸；桌上的场景物体跟着上移。五个场景都提取到三类表面；吧台 `real_scene2_counter` 是落地柜，标为不升降。办公室墙面只剩一面实墙（其余是玻璃隔断和窗）。
-- **材质库** `real2sim/materials/library.json`（入库）：523 个 = 19 个场景材质 + 504 个 MDL，按名字分 12 类；按表面过滤（用户 18:53 指出地板和墙面能选到同样的材质）：`appearance.ROLE_CATEGORIES` 规定地板（木材 / 瓷砖 / 石材 / 织物 / 塑料）、墙面（涂料 / 瓷砖 / 石材 / 木材 / 纸 / 织物 / 塑料）、桌面（木材 / 石材 / 塑料 / 金属 / 玻璃 / 瓷砖）可用的类别，场景提取的材质只给原来的表面，室外和"其他"（轮胎、反光片、屏幕、水）都不给；`/api/materials` 每项带 `roles`，选择器按它过滤，保存和 `appearance.py` 都按同一规则拒绝；可选数量地板 242、墙面 279、桌面 354；缩略图 `real2sim/materials/preview/`（375 张，不入库，部署机要同步）。在 5090-2 用共享库 `Material/` 生成（读图要 4–5 分钟）。
-- **运行时** `env/scene_manager/objects/room_overrides.py`，`Room` 加载后调用（只有布局 Room 带 `appearance` / `table_lift` 时）：建 UsdPreviewSurface（贴图按原真实重复尺寸缩放 UV）或 MDL（OmniPBR 世界坐标投影，每 1 m 重复）并换绑；桌子网格加最外层变换（上移或按底部拉伸），在 PhysX 解析前完成。不改 Room 资产，所以不用动共享库。
-- **布局** `scripts/scenes/appearance.py`：读 `parts.json` + 平台 `appearance.json` + 材质库，把选择写进布局 Room（`appearance`、`table_lift`、`appearance_choice`、`table_height`），物体随桌面平移（按当前 `table_height` 算差，重复应用不会累加）；`--randomize --seed` 时有随机池的部分每个布局按文件名可复现地抽。`build_asset.build_layouts` 在场景有 `appearance.json` 时自动套固定设置（没有就和以前完全一样）。
-- **平台**：`/api/materials`；场景扫描带 `parts`、`appearance`；建好的场景抽屉加「外观与桌高」：每类表面一个固定替换（单选）和随机池（多选，可含原材质），复用任务向导的搜索选择器（缩略图、悬停预览、按类别中文名搜）；固定桌高、随机桌高范围（限行程 0.62–1.27 m）。保存时服务端校验材质 id、行程、不升降的场景，再写 `appearance.json`（全空则删除）。
-- **3D 预览**（用户随后要求：Web 3D 预览加换地板、墙面、灯光、桌板）：抽屉 3D 预览下方加控制面板：地板 / 墙面 / 桌面各一个材质选择器（同一个搜索选择器），桌高滑块（按 `parts.json` 上移、拉伸同一批网格；预览模型里桌上的摆件按位置识别后一起上移，仿真 Room 里没有这些摆件），灯光亮度、色温、主光方向。MDL 用底色缩略图近似（1 m 重复），没有 UV 的网格（办公室桌面）现场按法线投影生成米制 UV。「设为固定设置」把预览选择填进「外观与桌高」（再保存才写 `appearance.json`）；「载入固定设置」反向。灯光只影响预览，没写进场景（仿真灯光在 USD 里）。
-- **验证**：本机 `check.sh` 40 passed（`test_appearance.py` 4 项、`test_server.py` 新增外观设置校验）。5090-2 隔离目录 `/data/robodojo-runs/scene-appearance-20261022-1807/`（资产覆盖层：只有 `Eval_Layout/RoboDojo/g1d_lab` 是新目录，其余软链共享库，未改共享库），`g1d_lab` 布局目录 7（地板 MDL 橡木、墙深圳墙色、桌面 MDL 大理石、桌高 0.90）和 8（地板吧台水磨石贴图、墙实验室北墙照片、桌面 MDL 桃花心木、桌高 0.70），拾取、叠块各 2 回合：画面里材质都换上、桌子升降对、物体停在新桌面上、无 PhysX 报错；成功率 0.90：叠块 0/2、拾取 0/2；0.70：叠块 1/2、拾取 0/2；原布局对照：叠块 2/2、拾取 1/2（机器人不随桌高变，脚本专家按原桌高调）。第一次在 GPU 4 上跑报 PhysX GPU 内核启动失败，GPU 4 当时被别人占到 30/32 GB，换 GPU 5 后同样布局无报错。平台本机起服务用浏览器走了一遍：选材质、保存、刷新后保留、3D 预览换材质 / 灯光 / 桌高（实验室、办公室）。
-- **没做 / 风险**：材质缩略图有 172 个 MDL 没有（只有打包通道图或没有底色图），选择器里显示图标、预览里用灰色；场景提取的贴图材质 UV 尺度换到别的网格上是按"每米 UV"换算的，照片墙贴到别的墙上会被拉伸重复，只适合做测试（实验室四面墙 10-23 起已是纯色）；`appearance.json` 的随机池还没接到 `run_batch.py`，采集前要手动对布局目录跑 `appearance.py --randomize`；共享库评测布局没有重新生成（各场景都还没有 `appearance.json`）。
-- **部署**（18:47）：`5090-2:/root/RoboDojo` 快进到 `ea2ea54`，做法同下面「删除场景」（另一会话未提交的平台改动和 HANDOFF 三方合并无冲突，合并前备份 `.cache/deploy-overlap-20261022-184728/`），缩略图拷进 `real2sim/materials/preview/`，重启后部署机 `test_server.py` 7 项通过。注意部署机上学校场景有另一会话未提交的几何改动（U 形绿幕），而 `parts.json` 是按仓库版本提取的，那边入库后要重跑 `scene_parts.py`。
-- **文档**：`real2sim/scenes/SKILL.md`「换材质和升降桌」+ 接入步骤 4；CONTRACT「仿真配置」加一条：外观和桌高随布局记录，评估要用同样设置的布局。
-
-### 数采平台：RoboDojo 自带场景（2026-10-22，直接推 `main`）
-
-- **用户要求**：把 RoboDojo 自身的场景也放进场景重建页。
-- **做法**：`scan_benchmark_scenes` 读 `env_cfg/scene/*.yml`（标准库逐行解析），记为 `robodojo_default`、`robodojo_conveyor`（`auto.source = "robodojo"`）：房间、桌子尺寸 / 高度 / 材质、HDR 背景，以及按 `_task.yml` 的 `scene_config` 选用它的上游任务（default 52 个，conveyor 2 个）。场景页在孪生卡片下面单列「RoboDojo 基准场景」，抽屉只读（配置、任务链接、重渲染命令），没有验收和删除（服务端 409）。总览的验收计数和 G1-D 任务向导的场景选择器不含它们。
-- **封面**：`render_scenes.py` 现在也接受 `env_cfg/scene/<name>.yml`，用环境自己的 `Room` / `Table` / `Background` 类从 `Assets/` 生成，输出 `real2sim/benchmark_scenes/<name>/preview/render/sim.jpg`（`preview/` 不入库）。`5090-2` 隔离目录 `/data/robodojo-runs/bench-scene-render-20261022-1359/`（GPU 6，资产软链共享库只读）两个都退出码 0；default 是悬空桌板（上游桌子本来就只有桌面），conveyor 是空房间（传送带由任务生成）。
-- **验证**：`test_server.py` 新增扫描断言（桌高 0.765、`random: False` 解析成布尔、conveyor 两个任务、无 G1-D 任务）和删除 409；本机 `check.sh` 35 passed；本机起服务用浏览器看了场景页和抽屉。
-- **部署**（14:05）：`5090-2:/root/RoboDojo` 快进到 `ed49a76`，做法同下面「删除场景」：另一会话未提交的平台改动和 HANDOFF 三方合并无冲突（合并前备份 `.cache/deploy-overlap-20261022-140459/`）；两张封面拷进 `real2sim/benchmark_scenes/`；重启后扫描 8 个场景（含两个基准场景）、研究资产 7 项，部署机 `test_server.py` 6 项通过。
-
-### 榜单基线：OpenWAM、pi0.5 官方 checkpoint 全量评测（2026-10-22，进行中，没改仓库代码）
-
-- **20 天计划**：① 基线 + 失败归类；② 把 `scripts/datagen` 推广到 dual X5（CONTRACT 补 X5 语义），Coding Agent 按"差距 × 好写程度"给任务写专家（特权状态 + cuRobo，验收严于 `run_reward`）；③ 第 1 轮数据 → dsw-4 微调 → 内部验证集评测；④ 两轮对抗：训练分布内大范围采样找失败、聚类、在失败附近生成难例，加 DAgger 式恢复数据；⑤ 官方 seed 终评。官方评测布局（`Eval_Layout/RoboDojo/arx_x5/0`）只在基线和终评各用一次，迭代看内部留出集。
-- **关键事实**：
-  - 官方训练数据 = HF 数据集 `RoboDojo-Benchmark/RoboDojo` 的 `data/RoboDojo/<任务>/arx_x5/data/`，34 个基础任务各 100 条（单任务 28–46 GB，共约 1.3 TB）；dsw-4 已有完整副本 `/mnt/data/datasets/RoboDojo`（另有 `RoboDojo_ee_lerobot`）。
-  - **54 个榜单任务里 20 个没有官方数据**：12 个 `_random` 变体，加 `align_blocks`、`classify_objects_by_language`、`general_pickup`、`pick_from_conveyor_by_image`、`pour_by_language`、`solve_equation`、`stack_blocks_by_language`、`store_tools_in_toolbox`。这是自生成数据最大的抓手。
-  - 官方 checkpoint 也在同一 HF 数据集的 `ckpt/RoboDojo/<模型>/`：pi0.5 是 `Pi_05/RoboDojo-sim-arx_x5-joint-{0,1,2}/59999`（joint）；OpenWAM 是模型仓库 `OpenWAM/OpenWAM-Alpha-Sim-RoboDojo`（`checkpoint_step_60000`，24.8 GB，ee）。
-  - 仓库里没有任何榜单任务的脚本专家，只有 `env/planner_manager/curobo_planner.py`。
-- **运行目录** `5090-2:/data/robodojo-runs/leaderboard-baseline-20261022/`：代码是本机 `a694da5` 的 `git archive`（`REVISION`）加本机 XPolicyLab `53c5da5`（rsync），`third_party` 软链接到 `office-beans-random-20261019`。`Assets/` 是 HF 官方 Assets 的干净副本（15365 个文件，经 hf-mirror 逐文件下载，最后 521 个从 dsw-4 经本机中转），不是 `/data/robodojo-assets` 共享库（那份有 G1-D 改动）；下载后跑过 `utils/update_embodiment_config_path.py`（不跑会缺 `Robots/x5/curobo.yml`，而 `robodojo.sh eval` 照样返回 0）。checkpoint 在 `ckpt/`，软链接进两个策略的 `checkpoints/`。
-- **环境（5090-2 上新增）**：`openwam-bench`（克隆 `openwam`，再装 vendored OpenWAM；原 `openwam` 指向 G1-D 分叉，给真机服务用，没动）；pi0.5 的 uv 环境在运行目录 `XPolicyLab/policy/Pi_05/openpi/.venv`（JAX 0.5.3，uv 在 `.uvtool/`，依赖经本机 `ssh -R` SOCKS 隧道装，隧道已关）；tokenizer 预置在 `~/.cache/openpi/big_vision/`；conda base 装了 `pyyaml`（Pi_05 服务端脚本用 base python 读 yaml）。Isaac 要 `OMNI_KIT_ACCEPT_EULA=YES`（`smoke_one.sh`、`bench.sh` 已设）。
-- **下载坑**：5090-2 连不上 huggingface.co、GitHub、PyPI。hf-mirror 要 `HF_HUB_DISABLE_XET=1`；`snapshot_download` 和超过 1000 个文件的 `list_repo_tree` 会卡住（分页链接指回 huggingface.co）；git LFS 经镜像全部失败。可行的是按文件列表 `hf_hub_download`（`dl_prefix.py --list`）。
-- **验证**：两个模型 `stack_bowls` 各 1 回合：OpenWAM 成功（314 s），pi0.5 成功（193 s），`_result.json` `eval_time` 1。
-- **全量评测（13:40 启动）**：`bench.sh` → `robodojo.sh benchmark --eval-num native --tasks-file leaderboard_tasks.txt`（54 个任务，去掉 `g1d_*`）。OpenWAM run id `baseline_openwam_20261022`，策略 GPU 0/2/3，仿真 GPU 4/5/6（策略 25 GB，不能和 Isaac 同卡），预计每组约 16 h；pi0.5 run id `baseline_pi05_20261022`，GPU 7 单卡串行，实测 `align_blocks` 50 回合约 25 min，全量约 22 h。汇总在 `smoke_results/<run id>.md`，日志 `logs/bench_*.log`。GPU 1 是 `owam-server`（另一会话）。
-- **16:35 按用户要求停止**（两个 `bench.sh` 会话组和 4 个残留 Isaac 客户端都已结束，GPU 0、2–7 释放，`owam-server` 未动）。停止时完整跑完的任务（成功率 / 回合）：OpenWAM `imitate_sorting_sequence` 0/50、`pour_by_language` 0/50；pi0.5 `align_blocks` 0/50、`arrange_largest_number` 0/25、`arrange_largest_number_random` 0/25、`build_tower` 0.48/50。中途停下的（`_result.json` 只有部分回合，不能当基线）：OpenWAM `play_tic_tac_toe` 0.1/40、`classify_objects_by_language` 0/30、`play_stacking_toy` 0/20；pi0.5 `classify_objects` 0.1/10。续跑：pi0.5 是串行模式，每个任务写一次 `smoke_results/baseline_pi05_20261022.json`（已有 4 个 PASS），同一 `bench.sh` 加 `--resume` 即可跳过；OpenWAM 是并行模式，summary 只在全部结束时写，停止时没有生成，`--resume` 不起作用，要从 `leaderboard_tasks.txt` 去掉已完成的 2 个任务另做任务列表。中途停下的任务都会整任务重跑。
-
-### 数采平台：物体删除（2026-10-24，`chongzheng/object-delete`）
-
-- **问题**：物体抽屉只有「删除登记」，被任务用到的物体根本没按钮；而且只删 `spec.json`，`real2sim/objects/<id>/` 下的照片和渲染图还在，扫描会把物体又列出来。
-- **做法**：`DELETE /api/items?kind=object` 整目录删除（登记、照片、渲染图）；被任务使用、有泛化变体、有生成脚本或已在共享资产库的物体回 409（这类物体在代码和共享库里，要在仓库删）。抽屉按钮改名「删除物体」，上述情况显示为不可点并在悬停提示里写原因。只有管理员可以删（非管理员回 403，抽屉里不显示按钮），和删除场景一致。
-- **验证**：`object_delete_blocker` 五种情形单测、前端脚本 `node --check`；没有端到端点击验证，`ruff` 本机未装所以没跑 `check.sh` 的 lint 段。
-
-### 数采平台：删除权限与失败回滚（2026-10-25，`chongzheng/object-delete`）
-
-- **审查发现**：成员直接调 `DELETE /api/items` 就能删本体、任务、评测登记（服务端只拦了场景和物体）；输入框保存失败后界面仍显示未保存的值；`removeDoc`、`unregisterTask` 删除失败没有提示。
-- **做法**：`delete_blocker(kind, doc, user)` 统一把关：已接入仿真的本体（`auto.in_code`）和代码里已实现的任务（`auto.module`）回 409；评测只有管理员或提交人能删（403）；`episode` / `prototype` 页面没有删除入口，只允许管理员（403）。前端 `onFieldChange` 在保存失败时把值放回去并重绘（若期间已有更新的编辑则不动那个字段）；`removeDoc`、`unregisterTask` 失败弹 toast，不再关抽屉。
-- **验证**：`test_server.py` 新增本体 409、评测成员 403、episode 成员 403，全部通过；没有端到端点击验证回滚。
-- **部署**（18:41）：`5090-2:/root/RoboDojo` 从 `a6bb5b5` 快进到 `c5bfc22` 并重启服务（端口 8765，未登录 DELETE 回 401，新页面脚本已生效）。部署机上另一会话未提交的 `HANDOFF.md`、`README.md`、`ASSETS.md`、平台 `index.html` / `server.py`（各一行的 `generation_command`、`Garment/Articulation` 改动）已三方合并回去，无冲突，仍是未提交状态；合并前的备份在 `.cache/deploy-overlap-<时间>/`，全部未提交改动的 patch 在 `.cache/deploy-dirty-<时间>.patch`。拉取时用了 `GIT_LFS_SKIP_SMUDGE=1`（LFS 下载超时），所以这次新增的 Aurora 机器人 STL / STEP / zip 在部署机上是 LFS 指针；要在那台机器上跑 Aurora 需先 `git lfs pull`。
-- **未做**（审查里的其余项）：深链接（刷新丢抽屉）、抽屉焦点陷阱、照片上传/删除触发整库重扫、批量质检逐个请求、驳回不强制选问题标签、删除改软删除（回收目录）、登录锁定可被恶意触发。
-
-### 数采平台：管理员删除场景（2026-10-22，直接推 `main`）
-
-- **用户要求**：场景重建里加删除，只有管理员能删。
-- **做法**：`DELETE /api/items?kind=scene` 非管理员回 403；未建模的场景整目录删除（`registration.json`、照片、预览一起删，原来只删 `registration.json`，照片目录留着，下次扫描又冒出来）；已建模的场景（有 `*.usd` / `usd/`，或在 `build_asset.SCENES` 里）回 409，提示在仓库里删。场景抽屉的「删除场景」按钮只对管理员、且对未建模场景显示（已登记未建模和只有照片的都有）；原来人人可见的「删除登记」去掉了。
-- **验证**：`test_server.py` 新增成员 403、已建模 409、整目录删除三条；本机 `check.sh`（ruff 0.11.7 经 `uvx`）35 passed；页面脚本 `node --check`。
-- **部署**（13:22）：`5090-2:/root/RoboDojo` 从 `4f8cccf` 快进到 `fafb475` 并重启服务。部署机上有另一会话（杨开元）未提交的「研究资产 / prototype」平台改动、学校场景改动和 HANDOFF、ASSETS 笔记：平台两文件三方合并无冲突；`HANDOFF.md` 两边段落都留，`ASSETS.md` 实验室、深圳行取主线、学校行取部署机版本；仍是未提交状态，等那边入库。合并前的四个文件备份在 `.cache/deploy-overlap-20261022-132146/`，全部未提交改动的 patch 在 `.cache/deploy-dirty-20261022-132106.patch`。没用 `git stash`：部署机跳过 LFS smudge，stash 回来会把 `real_scene4.usd` 写成指针。新提交里 7 张实验室贴图（LFS）从本机 rsync 了实体。部署机上用系统 python 跑 `test_server.py` 6 项通过，研究资产 7 项仍在。
-- **注意**：部署机上删除的是工作区文件；已入库的场景（如 `real_scene5_shenzhen_lab` 的登记和照片）被删后部署机检出会变脏，需要入库同步。
-
-### 深圳实验室倒豆 500 条（2026-10-22，`chongzheng/datagen-shenzhen-beans` 快进进 `main`，已上传 ModelScope）
-
-- **用户要求**：深圳实验室场景；高量杯倒进矮量杯或白色塑料马克杯；2–5 个无关干扰物；500 条；多卡并行。看过首批视频后改为：红豆 300–600（原 100–300）、抓取要稳、两杯不能碰。
-- **数据集** `g1d_shenzhen_pour_beans_cup_or_mug_500`：500 回合、199697 帧、30 Hz，XPolicyLab 官方转换器出的 LeRobot v3.0；目标矮量杯 257、马克杯 243；豆数 320–594；干扰物 2/3/4/5 个各 140/123/119/118 回合。私有仓库 `ChongZheng/g1d_shenzhen_pour_beans_cup_or_mug_500`。registry 已登记。
-- **代码**：任务 `g1d_pour_beans_cup_or_mug`（指令按目标说 “…into the short measuring cup / the white mug.”）；插件 `scripts/datagen/plugins/g1d_pour_beans_cup_or_mug.py`，验收 `all_beans_retained_any_target_v2`：结尾 30 帧全部豆子在目标杯腔内、两杯 ≤ 15°；整回合两杯杯身不接触（圆柱采样 + 马克杯把手）、目标杯 ≤ 15°、干扰物位移 ≤ 2 cm，违规即结束回合；`scripts/objects/plastic_mug_shape.py`（马克杯尺寸、原点偏移、杯腔）；`scripted_demo.cup_to_cup_actions` 按杯种取夹持高度、下倾角、杯腔，源杯先在原地升到倒豆高度再横移（旧版 43% 回合在搬运时擦碰）；布局 `scripts/g1d/prepare_bean_pour_layouts.py`（复用办公室采样器；马克杯把手朝持杯手指方向 ±40°；豆数目标 350–630，因颗粒网格采样实际 320–594；干扰物从 19 类 Clutter 直立放在桌后部和两侧，离杯 ≥ 0.16 m）；env 配置 `g1d_shenzhen_lab_beans_collect`；`run_batch.py --per-gpu N`，以及进程位多于分片时空队列 pop 崩溃的修复。
-- **运行** `5090-2:/data/robodojo-runs/shenzhen-beans-20261021`，`output/datagen/shenzhen-beans-v2`，代码 `1d39c9d`（rebase 前的提交号，内容同 `main` 上的对应提交）。GPU 0/6/7 每卡 3 进程，6.3 小时，751 回合 505 合格（67%；矮量杯 262/372、马克杯 243/379；左手 246/364、右手 259/387）。不合格：结尾条件 143、目标杯倾斜 87、两杯接触 15、干扰物被碰 1。100–300 豆的 v1 批次（199 回合 156 合格）已弃用。
-- **验证**：导出读回 500/199697；`audit.py` 500/500 重算验收通过，布局互不相同（`final_validation.json`、`sha256.json`、`coverage.png`）；开环回放 seed500、seed509 各 4 条：手臂状态偏差 ≤ 2e-3 rad，6/8 复现合格，1 条豆子落点不同（190 颗留在源杯，颗粒物理开环发散），1 条稳定帧 29/30；上传后 `upload.py verify` 逐文件核对 sha256。本机 `check.sh`。
-- **没做**：55 N 夹爪 A/B（另一会话 `c575c8e`）合格率同为 16/28，没合入；指令只有一种英文说法。
-
-### 实验室场景 `real_scene3_lab` 的家具建成立体模型（2026-10-22）
-
-- **用户要求**：实验室场景要把桌子、椅子、柜子也重建出来，而不是只贴图。原来只有操作台是几何体，房间里的家具都压平在四面墙的照片上。
-- **做法**：相机沿用 `fit_photo.json`，在照片上手标落地点（桌脚、椅脚、柜底边），反投影到地面；p1、p4 都拍到的铁皮柜做三角化。尺寸取常见规格，再用照片核对。`build_scene.py` 新增 `FURNITURE`（15 件：北排 3 张工位桌 + 4 把网椅，西侧 2 张工位桌 + 2 把网椅，活动柜带纸箱，两门文件柜，木面边桌，圆咖啡桌）和六种参数化模型，放在 `background.usda` 的 `/Background/Furniture/`。这样 Room 入口、`render_scenes.py` 的取景（只对准 Background、Lights 以外的部分）和平台的「隐藏房间」都不用改。碰撞体都是盒体或 ≤ 50 点的凸包。墙面贴图把家具的投影区域膨胀 21 px 后抠掉，按行中值补色；操作台那块原来用 Telea 修补，也改成按行补色。
-- **照片之间的矛盾**（写进了 `PLAN.md`）：p2 的相机在画面边缘外推不准，按它算西墙转了约 13°，远处高度也偏低约 5 cm，所以西侧家具按与墙平行摆放。北排最右那张桌子按 p3 摆在 y≈3.05，p4 却要求 y≈2.45，相差 0.6 m；p4 左缘这一块用 `HAND_MASK` 手标多边形抠掉。圆桌只在 p4 出现，高度按 0.75 m 假设。
-- **验证**：`check_scene.py` 24/24。新增 5 项：碰撞体 ≤ 64 点、家具落地、不进墙、离 G1-D 根节点 1 m 以上且离操作台 0.3 m 以上、家具之间不重叠；原来的站位等检查改成只看操作台。`preview.py` 的叠图用绿色画家具边线：p1、p3、p4 误差约 10 px，p2 约 20 px。本机 `check.sh` 29 passed 1 skipped；`export_glb.py` 输出 205 个网格、2.9 MB。`5090-2` 隔离目录 `/data/robodojo-runs/lab-furniture-20261022-003901/`（GPU 4）只载场景跑 `render_scenes.py`：退出码 0，没有报错，家具正常渲染、有投影。带机器人的脚本演示见下面「装共享库」。
-- **平台**：部署机 `/root/RoboDojo` 只替换了这个场景 `preview/` 下的五个展示文件（`compare_photo.jpg`、`overview.jpg`、`robot_head.jpg`、`scene.glb`、`render/sim.jpg`，都不入库），旧文件备份在 `.cache/lab-preview-before-legs-20261022-112855/`。部署机的检出仍停在 `4f8cccf`，没有快进：上面有别的会话没提交的 `HANDOFF.md`、`airpods` 的 `spec.json`、`real2sim/scenes/real_scene4_school/` 的 9 个文件，以及未跟踪的 `real2sim/scenes/g1d_green_table/`，而且部署机这次连不上 GitHub。所以平台抽屉里这个场景的检查数、尺寸、拟合残差还是旧的，等下次快进再更新。浏览器缓存的旧图要刷新两次（`/file` 先显示缓存，再在后台校验）。
-- **桌腿改直**（10-22 用户指出：中间桌子的腿是直的，不是斜的）：v1 在 p1 上标的四条立柱线其实落在 V 形底脚上，把立柱拟合成了外倾 15°。现在 `fit_photo.py` 只用一个 `col_x`（竖直），立柱线改在 p3 的两根立柱中线上取，结果 `col_x = 0.638`（桌端往里约 5 cm），相机变化 ≤ 3 cm，焦距 786.5 → 790.6 px。试过再加一个 Y 方向倾斜，拟合出来只有 1.5 cm，所以不加。p3 立柱线残差 4–15 px（暗处取点），其他照片的点残差不变。重新验证：`check_scene.py` 24/24；隔离目录重跑 `build_asset.py`，`g1d_lab` 的叠块、拾取 seed 0 都是 1.0（两个演示同时启动时，有一个读到同时生成的机器人 USD 半成品而报错，单独重跑就好了）；RTX 渲染重出。共享库的 `Room/real_scene3` 再次替换，旧版备份为 `/data/robodojo-assets/backups/backup-shared-20261022-112705.tgz`。
-- **装共享库**（用户 10-22 同意：先验证再替换）：
-  - 隔离目录 `5090-2:/data/robodojo-runs/lab-furniture-install-20261022-085858/`：资产复制自 `shenzhen-lab-20261021-125246`，缺的积木、小车和三类杂物另外补进来。在里面跑 `build_asset.py`（退出码 0），再用 `g1d_lab` 跑 `scripted_demo` 的 seed 0：拾取、叠块、量杯倒豆都是 `success_rate` 1.0、`eval_time` 1，五路相机画面正常。
-  - 踩坑：起初拾取、叠块的 34 个 seed 全部判为不稳定。用旧房间、办公室场景对照，结果一样，说明和家具无关：复制来的资产里 `block`、`car` 只有元数据，没有 `object.usdz`。**5090-2 上的运行目录资产不全，跑别的任务前先确认 `object.usdz` 在。**
-  - 只替换了共享库 `5090-2:/data/robodojo-assets/Assets` 的 `Room/real_scene3/`（`diff -r` 和验证产物一致），布局没动。旧版备份在 `/data/robodojo-assets/backups/backup-shared-20261022-101545.tgz`。
-- **没做**：家具没有卷尺实测。（墙上的照片贴图和压平在上面的杂物 10-23 去掉了，见本节上方的 v3。）
-
-### G1-D 桌面版 / 移动版（2026-10-21，[PR #17](https://github.com/Zheng-Chong/RoboRSR/pull/17) 合并进 `main`）
-
-- **用户要求**：仿真支持腰部、升降和底盘移动，分成桌面操作版和移动操作版；底盘和升降按官方方案。
-- **官方方案**（unitree_sdk2 `example/g1/g1d`、`g1_agv_client.hpp`，宇树 G1D 开发者文档）：标准版推拉底盘无电驱，17 自由度（两臂 14、腰 2、升降 1）；旗舰版两轮差速，19 自由度。腰是底层 12 WaistYaw、14 WaistPitch 位置控制；升降是 `AgvClient.HeightAdjust` 速度指令（最大 76.5 mm/s，高度读 `rt/hispeed_state`）；底盘是 `AgvClient.Move(vx, 0, vyaw)`（±1.5 m/s、±0.6 rad/s，`vy` 忽略）。官方 `g1_d.urdf` 只有两个驱动轮、没有万向轮，也没有任何仿真配置（`unitree_sim_isaaclab` 不支持 G1-D）。官方 URDF 里腰部关节名就和转轴对不上（`torso_Joint` 绕 z 是偏航，`Yaw_Joint` 绕 y 是俯仰），不是 v4 改的，CONTRACT 已更正。
-- **决策**（用户选定桌面版身体自由度为可选键）：
-  - 动作键：`waist_joint_state` [偏航, 俯仰] rad，`lift_joint_state` [高度] m（0–0.42，两级各一半），`base_velocity` [vx, vyaw]（仅移动版）。可选，缺省保持（底盘缺省为 0），旧 16 维策略不用改。
-  - 移动版底盘用虚拟平面关节（`base_x/y/yaw_joint`，在起点坐标系里），按差速运动学把 (vx, vyaw) 积分成位置目标并下发速度前馈；目标最多领先实测 1 cm / 0.02 rad，撞上东西会停而不是蓄力。轮子锁死、去掉碰撞体（两个轮子没有万向轮，靠轮子驱动会翻；轮子碰撞会拖地），底盘外壳（离地 3.4 cm）照常碰撞。
-  - 升降和腰按官方限速（0.0765 m/s 分到两级、5 rad/s）；复位时直接把身体关节写回默认值（升降柱 1 s 内开不回来）。
-  - 观测要 env 配置 `observation.robot.body_states: true` 才加（只有 `g1d_mobile` 打开），所以桌面版六个配置的观测和以前完全一样。
-- **改动**：`env/robot_manager/robot_class/g1d.py`（身体键 ↔ 关节的映射）、`robot_manager.py`（关节索引、复位、初始保持值、控制下发、`get_body_state`，注册 `g1d_mobile`）、`robot_config/g1d.py`（`mobile` 参数；执行器拆成 lift、waist、base）、`robot_config/g1d_mobile.py`、`x5.py`（`asset_name`，移动版读 `Assets/Robots/g1d/`）、`obs_manager.py`、`eval_env.py`（校验、身体键转控制、腰和升降在动作内插值）、`build_asset.py`（多写 `g1d_mobile_dex1.urdf`，`SCENES` 加 `g1d_mobile` 生成办公室布局）、`env_cfg/g1d_mobile.yml`、`env_cfg/robot/g1d_mobile.yml`、`_robot_info.json`、新测试 `scripts/g1d/test_g1d_body.py`（进 `check.sh`）、GPU 自检 `scripts/g1d/body_probe.py`；README、CONTRACT 同步。`test_server.py` 的期望改为办公室场景对应 `g1d` 和 `g1d_mobile` 两个配置。
-- **验证**：
-  - 本机：ruff 0.11.7（改动文件）、`git diff --check`、pytest 26 passed 1 skipped（XPolicyLab 空）、任务清单检查。
-  - `5090-2` 隔离目录 `/data/robodojo-runs/g1d-mobile-20261021/`（资产从 `school-scene-20261020-114517` 复制，`g1d_mobile_dex1.urdf` 由 `mobile_urdf()` 从其中的 `g1d_dex1.urdf` 生成，`Eval_Layout/RoboDojo/g1d_mobile` 软链接到 `g1d`；没跑 `build_asset.py`，那边没有 `unitree_ros`）。用量杯任务 seed 100（运行目录只有量杯布局）：
-    - `body_probe.py --env_cfg_type g1d_mobile`，2 回合都通过：升降 +0.1 m、腰 [0.3, 0.2]、后退 2 s 到 -0.6 m、原地转 2 s 到 0.6 rad，误差都 < 1e-5；躯干世界位姿跟着底盘走；不发底盘键 0.5 s 后速度 4e-5 m/s；第二回合开始时底盘和升降回到默认；`_result.json` success_rate 1.0、eval_time 2。截图在本机 `output/g1d_body_probe_20261021/`。
-    - `body_probe.py --env_cfg_type g1d`，2 回合都通过，桌面版拒绝 `base_velocity`。
-    - 回归：`scripted_demo.py --env_cfg_type g1d --task_name g1d_pour_beans_measuring_cups --seed 0` success_rate 1.0、eval_time 1。
-  - 踩坑：运行目录的资产只有量杯布局，拾取任务 seed 0 没有布局时 `main.py` 不报错直接退出；Kit 退出时会吞掉缓冲的 stdout，要 `PYTHONUNBUFFERED=1` 才看得到 `[main]` 输出。
-
-### 深圳实验室场景 `real_scene5_shenzhen_lab`（2026-10-21，[PR #22](https://github.com/Zheng-Chong/RoboRSR/pull/22) 合并进 `main`，已部署）
-
-- **输入**：平台登记 `registration.json`（卷尺：桌面 0.75 m 高、1.20 × 0.60 m、厚 2 cm；储物柜 75 × 120 × 45 cm；后沿贴墙；顶条面光源）和 6 张照片，从 `5090-2:/root/RoboDojo/real2sim/scenes/real_scene5_shenzhen_lab/` 同步，入库。
-- **建模**（从 `real_scene3_lab` 的写法复制）：`fit_photo.py` 在 5 张照片上手标桌沿、立柱、桌脚、柜角（4915 和 4914 同机位，不用），桌面尺寸、厚度、柜子尺寸、贴墙都固定成登记值，只拟合相机、共享焦距、桌腿和柜子位置。桌沿残差 ≤ 3.7 px；焦距 773.6 px，与 EXIF 26 mm 等效的 769 px 一致。`build_scene.py` 出 `usd/`（背景、桌子、柜子、灯光四层）和 `real_scene5.usd`；碰撞体全是盒体。`check_scene.py` 22/22。`acceptance.py`：桌高、长、宽误差 0。
-- **和登记不一致**（按照片建，写进了 `PLAN.md` 和 `scene_spec.json`）：“四条腿”实为两条 T 形升降腿；“条纹瓷砖”实为方块地毯；桌上有 ChArUco 板但没量格子，没用。
-- **站位未实测**：`env_cfg/robot/g1d_shenzhen_lab.yml` 根节点 y=-0.73（桌沿在前 0.13 m），桌子中线；`SCENES` Room 位置 (0, -0.30, 0)，物体不平移；升降柱各 0.035（桌高比办公室高 0.07 m）。
-- **灯光**：4 条 1.2 × 0.15 m RectLight，6000 K，强度 54000；`lighting.status: recorded`。在 Isaac 里把 `cam_third` 放到 4916 的拟合位姿对了三轮颜色（数值表在 `PLAN.md`），最终墙 / 桌 / 地毯和照片差 12 / 10 / 1 sRGB 级。
-- **顺手修的 bug**：`build_asset.py` 的 `seat_wrist_camera` 在临时目录里建 meshes 软链接时用了 `out` 的原样路径，`--assets` 传相对路径时链接断开，报 `Missing mesh: .../AGV_link.STL`；改为 `.resolve()`。默认参数（绝对路径）不受影响。
-- **验证**：
-  - 本机：`scripts/check.sh` 通过（22 passed，1 skipped）；新场景脚本单独跑过 ruff 0.11.7；`test_scenes.py` 加了 `g1d_shenzhen_lab` 的期望站位。
-  - `5090-2` 隔离目录 `/data/robodojo-runs/shenzhen-lab-20261021-125246`（GPU 3）：资产 = 学校场景运行目录的 `Assets` + 平台镜像的 `arx_x5` 布局和物体元数据；`unitree_ros` 里唯一需要的 URDF 在本机下载后放进 `.cache/unitree_ros`（5090-2 上不了 GitHub）。`build_asset.py --assets Assets` 退出 0，`g1d_shenzhen_lab` 739 个布局。`scripted_demo --env_cfg_type g1d_shenzhen_lab --task_name g1d_pour_beans_measuring_cups --seed 0`：success_rate 1.0、eval_time 1，四路相机正常；`cam_third` 换到 4916 / 4913 位姿又各跑一次（也都 1.0），运行目录的相机配置已还原。
-  - 对比图在场景目录 `preview/`（不入库）：`compare_photo.jpg`（几何叠线）、`compare_isaac.jpg`（照片 vs Isaac）、`robot_cameras_isaac.jpg`（四路相机）；已拷到 `5090-2:/root/RoboDojo/real2sim/scenes/real_scene5_shenzhen_lab/preview/` 给平台显示。
-- **共享库**（用户同意后，2026-10-21 13:5x）：`Room/real_scene5`（8 个文件）和 `Eval_Layout/RoboDojo/g1d_shenzhen_lab`（574 个布局，0/1/2 三组）装进的是迁移前的旧资产库，**`5090-2:/data/robodojo-assets/Assets` 里没有**，要从上面隔离目录的验证产物补装（见「剩余事项」）。
-  - **去掉了 `g1d_pour_beans_measuring_cups_*`（165 个）**：共享库没有 `measuring_cup`，其他配置也没有这个任务的布局。
-  - 生成输入核对：同一次运行生成的 `g1d_lab` 和共享库的 `g1d_lab` 比，拾取、叠块逐字节相同；倒水、杯对杯只有豆子参数不同，因为**共享库里 `g1d`、`g1d_counter`、`g1d_lab` 的这两个任务布局还是旧的 4 mm 豆子参数**，当前代码是 5.6 mm。`g1d_shenzhen_lab` 按当前代码生成，所以和旧配置在这两个任务上不一致（见「剩余事项」）。
-  - 平台：`5090-2` 的元数据镜像补了同样的 574 个布局 json（整体重刷镜像时会从共享库带上）。
-- **部署**（14:00）：`5090-2` 从 `d5db8aa` 快进到 `2975b4a`（推临时分支再 `--ff-only`）；部署机 `HANDOFF.md` 里另一会话的绿幕桌记录照旧先存为 `.cache/handoff-local-20261021-135957.patch`，快进后重新应用；airpods `spec.json` 的平台时间戳改动保留。`real_scene5.usd` 和地毯贴图检出后只是 LFS 指针，从本机 rsync 真实文件后 `git add` 刷新 stat。重启服务后未登录 `/api/info` 401；部署机上直接调用 `scan_scenes()`：已建模、配置 `g1d_shenzhen_lab`、离线检查 22/22、拟合 5 视角（最大 8.1 px）、5 张渲染图。网页里点「同步项目数据」即可看到。
-- **没做**：站位卷尺和叠图（要真机头部、腕部画面和关节角）；灯光没和头部相机比。
-
-### 数采平台任务登记（2026-10-20，[PR #11](https://github.com/Zheng-Chong/RoboRSR/pull/11) 合并进 `main`，已部署）
-
-- **用户要求**：任务采集也加新建 / 登记按钮，主要能选泛化等级，并选定所用物体范围、干扰物、可用场景，以及其他泛化。
-- **页面**：「任务采集」新增「登记任务」四步向导，沿用场景和物体登记的向导组件：
-  1. 任务定义：新建（ID `g1d_<后缀>`，不能和已有任务重名），或给已有 G1-D 任务登记泛化方案（物体角色从任务配置的 label 预填）；中英文名、语言指令（英文，原样发给策略）、成功判据（必填，用于写 `run_reward`）、用手、预计时长、合格回合目标、负责人；
-  2. 物体角色：每个角色一个 label、每回合数量、候选物体（从物体资产里选，可多选）、可选 x/y 范围和朝向随机；干扰物：数量范围、指定物体、是否也从 Clutter 库取；
-  3. 场景：每个场景设为训练、L4 保留或不用，未建模的场景也能选；至少一个训练场景；
-  4. 泛化等级 L0–L4：勾选等级，范围和目标布局数从原 `LEVELS` 预填，可改；L3 选保留实例；选了 L4 必须有保留场景；其他泛化（预设：桌高、站位、初始姿态、指令改写、控制延迟）；脚本专家思路、其他要求、备注。
-- **落盘**：服务端 `write_task_registration` 写 `real2sim/tasks/<任务>/registration.json`，场景附上加载它的 env 配置（取自 `build_asset.SCENES`），空字段省略（`compact` 现在也递归处理列表）。`scan_tasks` 把只有登记、还没实现的任务也列出来（`runnable: False`、`module: None`），流程里「任务配置」显示为待办，而不是不通过。
-- **抽屉**：登记过的任务顶部是给 coding agent 的实现任务（新任务指向 CLAUDE.md 的任务约定和 `scripts/datagen/SKILL.md`，已有任务只补布局和采集设置），下面是登记方案摘要和可直接编辑的文字字段；分级评测集表格改为只列登记的等级，显示登记的范围和目标数。「删除登记」：未实现的任务删记录，已实现的只清掉登记，保留负责人、目标和采集记录。
-- **验证**：`test_server.py`（登记 JSON、场景映射 env 配置、列表内空字段省略、未实现任务出现在扫描里、坏 id 400、删除）；`check.sh` 的 ruff、diff、任务清单；pytest 22 passed、1 skipped。浏览器里走完向导：缺指令、角色没有 label、角色没选物体、干扰物最少大于最多、没有训练场景、选了 L4 却没有保留场景都被拦住；提交后文件内容正确，列表显示「待实现」，抽屉文字字段写回文件，「已有任务」模式预填了量杯任务的 3 个角色。测试中发现最后一步的校验没在提交前跑，已修复。测试数据已删。
-- **部署**：`5090-2` 从 `4e9567b` 快进到 `73b2c89`，部署机 `HANDOFF.md` 的另一会话记录照旧先存补丁、快进后重新应用；重启后本机和公网未登录 `/api/info` 401，页面带「登记任务」。线上登记的 `real2sim/tasks/*/registration.json` 要拷回入库。
-
-### 数采平台场景登记（2026-10-20，[PR #10](https://github.com/Zheng-Chong/RoboRSR/pull/10) 合并进 `main`，已部署）
-
-- **用户要求**：场景重建也按物体资产那样登记，每个场景不少于 5 张不同角度的照片，再加需要人工提供的信息（字段由 agent 设计）。
-- **页面**：「场景重建」新增「登记场景」三步向导，和物体向导共用步骤条、校验和拖放组件（抽成 `wzFld`/`wzPane`/`wzNav`/`wzFoot`/`photoDrop`，`wizGo` 按当前打开的向导取步骤和校验函数）。
-  1. 中英文名称，目录名 `real_scene<N>_<后缀>`（N 取已有最大号 + 1，后缀由英文名生成，可改，不能和已有场景重名），类型、地点、用途（孪生 / 训练泛化 / L4 保留），照片至少 5 张，不够不能下一步；
-  2. 卷尺：桌面离地高、长、宽必填（cm），可选厚度、测量日期、支撑形式、桌面外观、桌沿形状；机器人站位（桌沿到根节点、横向偏移、偏角、升降柱读数）；ChArUco 标定板（勾上后格子实测边长必填，加板角到桌左沿、前沿的距离）；
-  3. 地面、墙面、后沿到墙距离、要建模的固定物；光源、色温、照度、自然光；是否已拍机器人相机画面；计划任务（G1-D 自建任务多选）、建模要求、备注。
-- **落盘**：服务端 `write_registration` 写 `real2sim/scenes/<场景>/registration.json`。卷尺值换成米，按 `scene_spec.json` 的 `measurements` 键和格式写（`table_top_z` 等，`tool: 卷尺`、`date`），空字段省略（0 保留）。照片上传 `/api/photo?kind=scene` 进 `reference/`，删除照片放行 `real2sim/scenes/`。场景 id 校验 `real_scene\d+_[a-z0-9_]+`。不新建 `scene_spec.json`：`acceptance.py` 要求场景已接入 `build_asset.py`，未建模的场景放进去会报错。
-- **部署**（23:2x）：`5090-2` 从 `daf4ea0` 快进到 `4e9567b`（推临时分支再 `--ff-only`）。快进前删掉了和 `main` 内容一致的未跟踪 airpods 文件（`spec.json` 和 3 张照片，LFS oid 核对过），检出后照片只剩 LFS 指针，又从本机 rsync 回真实图片；部署机 `HANDOFF.md` 里另一会话（绿幕桌相机标定）未提交的一段先存为 `.cache/handoff-local-*.patch`，快进后重新应用。重启服务后扫描到 5 个场景（含未入库的 `g1d_green_table/`），本机和公网未登录 `/api/info` 都是 401，页面带「登记场景」。
-- **显示**：「照片」阶段改为至少 5 张才算通过，旧场景里吧台（2 张）、实验室（4 张）、学校（2 张渲染）因此变成待办。「尺寸实测」阶段没有手填桌高时，用登记的桌高。已登记但还没建模的场景，抽屉顶部是给 coding agent 的建模任务文本（指向 `real2sim/scenes/SKILL.md`），下面是照片上传/删除、验收进度和可编辑的登记信息；建好后登记信息仍在抽屉里。`real2sim/scenes/SKILL.md` 加了「平台登记」一节。
-- **验证**：`test_server.py`（新增：登记写出的 JSON 全量比对、坏 id 返回 400、场景照片上传/删除、扫描识别已登记、删除登记会删文件）；`check.sh` 里的 ruff 0.11.7、`git diff --check`、任务清单；pytest 22 passed、1 skipped（本机没有 pytest，用 `uv run --with pytest ...` 补）。本机起服务在浏览器里走完向导：3 张照片被拦、6 张通过、缺桌高被拦、勾标定板不填格子被拦；提交后 `registration.json` 和 6 张照片落盘，抽屉显示建模任务；抽屉里改墙面会写回文件。测试场景目录已删。没有在手机宽度下截图检查。
-
-### 耳机充电盒 `airpods/00000` 实物孪生（2026-10-20，PR #7 合并进 `main`）
-
-- **输入**：平台登记 `real2sim/objects/Rigid/airpods/00000/`（`spec.json` + 3 张照片，从 `5090-2:/root/RoboDojo` 同步）：PP 塑料、白色、38 g，`尺寸（高 × 宽 × 厚）：46.40 × 54.40 × 21.38 毫米`。
-- **脚本** `scripts/objects/make_airpods.py`：平放的圆角盒，沿"高"放样，截面是"宽-厚"平面里的圆角矩形；俯视圆角 R15、边缘圆角 R8、盖深 16 mm 是照片估计。可见部件：壳 `model`、盖缝 `seam`（壳上 0.3 mm 深的槽加槽底灰带，不超出外形）、USB-C 口 `port`。碰撞体是一个 64 顶点凸包，比外观最多小 1.2 mm。不写摩擦（用默认）。`measurements_mm` 写 `高`/`宽`/`厚`，从壳的网格量。
-- **踩坑**：第一版凸包是贪心选点，落地后歪 2.4°、下沉 0.7 mm（GPU 和 CPU 物理都一样，延长到 6 s 也一样，改成 60 顶点也一样）。原因是 PhysX 烹饪的平面容差 0.7 mm：离平底面不到 0.7 mm 的点被合并，底面就不平了。现在凸包的点要么正好在平面上，要么离开 ≥ 1.5 mm；已记进 SKILL「常见坑」。
-- **验证**：
-  - 本机：`scripts/check.sh` 通过（用 `uv run --with ruff==0.11.7 ...` 补依赖；22 passed，1 skipped）；pxr 打桩跑几何和 `self_check`。
-  - `5090-2` 隔离目录 `/data/robodojo-runs/airpods-20261020-194222`（GPU 3）：生成到 `ovl/Rigid`，`check_object.py` OK：z=0.0107（期望 0.0107）、倾角 0.00°、速度 0。尺寸：高 46.4 / 宽 54.4 / 厚 21.4 mm，对实测误差 0 / 0 / 0.02 mm；质量 0.038 kg。
-  - 渲染图 `preview/sim.png` 和 3 张实拍对比过：轮廓比例、盖缝位置、USB-C 口一致，仿真高光比实拍弱。已放到本机和部署机的同一路径。生成产物也拷到了本机 worktree 的 `Assets/`（不入库）。
-- **共享库**（用户同意后，20:22）：新目录 `Object/RoboDojo/Rigid/airpods/00000`，没有覆盖任何东西，所以没做备份；从隔离目录 `ovl/Rigid/airpods/00000` 经本机中转拷入，三个文件的 sha256 和验证产物一致。
-- **平台**：没有整体重刷镜像（会删掉手动放的纸杯纸盘元数据），只把这个 id 的 `metadata.json`、`description.json` 拷进镜像（和共享库一致，以后整体重刷也会保留），再重启服务重新扫描。数据库里显示：已入库、质量 0.038、`measurements` 高 46.4 / 宽 54.4 / 厚 21.4、有渲染图；「生成脚本」为空，因为部署机代码还没更新到含 `make_airpods.py` 的 `main`。
-- **尺寸文本**：登记原文「尺寸（高 × 宽 × 厚）：46.40 × 54.40 × 21.38 毫米」旧版 `parseDims` 拆成乱码；PR #9 的新解析拆出 `高`/`宽`/`厚`（本机用 node 跑过），和 `measurements_mm` 对得上，登记不用改。
-
-### 学校实验室场景和纸杯纸盘接入（2026-10-20，PR #2，已合并进 `main`）
-
-- **来源**：同事在 sys01 上做的 MuJoCo 孪生 `g1d_food_sorting`，10-20 整包拷到了 `5090-2:/root/g1d_sim_assets_20261020`（`SHA256SUMS` 通过）。用户选的范围：场景，加上杯盘（用包里的拟合几何）；花材（40 簇）不接。
-- **场景** `real2sim/scenes/real_scene4_school/`（Room `real_scene4`，env 配置 `g1d_school`）：
-  - `build_scene.py` 读 `bundle/environment_manifest.json` 里的桌面四角（初始躯干坐标系），按 `reference.npz` 里记录的躯干偏航（12 号电机 0.067 rad）换到底盘坐标系，拟合成矩形：1.065 × 0.596 m，离地 0.763 m，四角残差 15 mm。绿幕取自源场景的 `backdrop`。桌腿、房间、灯光没观测到，是随手定的。只需要 pxr 和 numpy：`uv run --no-project --with usd-core --with numpy python real2sim/scenes/real_scene4_school/build_scene.py`。
-  - 站位：桌沿在根节点前 0.19 m，桌面中心在机器人右侧 0.083 m，底盘左偏 1.63°（`env_cfg/robot/g1d_school.yml` 根节点 y=-0.79）。`build_asset.py` 里 `SCENES` 新增一行：Room 位置 (0.0828, -0.302)，物体平移 (0, -0.06)。
-  - **和前三个场景不同**：升降柱保持 0，桌面相对躯干的高差按拟合值保留（0.082 m），不统一成办公室的 0.165 m。偏航来自"12 号电机就是 `torso_Joint`、方向与 URDF 相同"这个假设，没在真机上核对。细节见该目录的 `PLAN.md`。
-- **物体** `scripts/objects/make_school_tableware.py`：复用 `make_plastic_cups.py` 的放样、杯壁分片碰撞体和 `save()`。
-  - 纸杯：读 `bundle/cup_shapes.json` 的拟合轮廓（每只是两只纸杯套在一起）。
-  - 纸盘：平底加锥形边，尺寸取自孪生的网格。
-  - 质量取自孪生的密度假设，颜色是孪生的 sRGB 纯色换算成线性值（第一次没换算，黑杯渲染成灰色）。
-- **验证**：
-  - 本机：`scripts/check.sh` 通过（22 passed，1 skipped：worktree 里 XPolicyLab 是空的）；`test_scenes.py` 的期望值加上了 `g1d_school`。新文件已手动跑过 ruff（check.sh 只看已跟踪的文件）。
-  - `5090-2` 隔离目录 `/data/robodojo-runs/school-scene-20261020-114517`：
-    - `Assets/` 复制自 `office-beans-random-20261019` 的覆盖目录，再手动装上 `Room/real_scene4`。
-    - `g1d_school` 的布局由运行目录里的 `school_layouts.py` 从该目录的 `g1d` 布局换算得到：Room 换掉，物体抬高 0.0828 m、平移 -0.06 m。**没有跑 `build_asset.py`**，因为 5090-2 没有 `g1d_v4`、`unitree_ros` 和完整资产库。
-    - `check_object.py`：5 件物体全部 OK（倾角 0°，落地高度和半高相差 ≤ 0.1 mm）。
-    - `scripted_demo.py --env_cfg_type g1d_school --task_name g1d_pour_beans_measuring_cups --seed 0`：成功，`_result.json` 的 success_rate 1.0、eval_time 1。头部画面和源孪生的渲染一致（深绿幕、木色桌板）。注意这个配置的步长是 1/300 s，颗粒任务正式评估仍然要用 `g1d_beans_collect`。
-- **没做**：卷尺、叠图（真机画面在 sys01 上，这次 SSH 连不上）、灯光；杯盘没有任务和布局；没有装共享库。
-
-### 采集、评估流水线规范化（2026-10-19，PR #1，2026-10-20 合并进 `main`）
-
-- **起因**：用户要把"基于 Coding Agent 的 Real2Sim 采集 + 数据生成 + 仿真评估"做规范。在建议清单里，用户选了四项：数据契约、通用采集流水线、Agent 文档和 CI、场景标准化。
-- **数据契约**（`scripts/datagen/CONTRACT.md`）：
-  - 发现的问题：评估时给策略的夹爪 state 是上一步的指令值（`prev_control`），而旧数据集里存的是实测开度。
-  - 对策：新增 env 配置项 `observation.robot.ee_state: measured`（`env/observation_manager/obs_manager.py`），G1-D 的四个配置都打开；不写这个键时行为不变，X5 等任务不受影响。
-  - 录制直接写 XPolicyLab 标准轨迹 HDF5：state 取评估时的 obs，指令取评估时给策略的那句。LeRobot 只通过官方转换器生成。
-  - 物理配置写进每个回合的 `additional_info/env_cfg` 和质检单。颗粒任务不要在 1/300 s 下评估。
-  - 回放证据：
-    - 两条录制回合在 `g1d_beans_collect` 下重放：state 偏差 ≤ 1e-4 rad；一条严格验收通过，另一条差 1 颗豆子；
-    - 同样的动作放到 `g1d`（1/300 s）下：各洒出 57–59 颗，约 9%，连任务自身的判据都不通过。
-- **评估入口**：
-  - `src/eval_client/main.py` 新增三个参数：`--policy_module`（在进程内跑策略，不起服务器）、`--layout_ids`、`--allow_train_layouts`。
-  - `env/seed_manager/seed_manager.py`：seed 目录里有 `split.json` 且标为 train 时，评估直接拒绝运行。
-  - `EvalEnv` 新增 `end_on_success`（默认 True，任务判据达标即结束回合）和 `task_success`（任务判据是否触发过），取代采集时 monkey patch `get_reward` 的做法。
-  - `scripted_demo.main()` 改用 `--policy_module`，不再往 `sys.modules` 里塞假的策略包。`cup_to_cup_actions` 新增参数 `pour_share`（不能叫 `pour`，会和函数内部的 `pour()` 重名；第一次 GPU 运行就是因此报的 TypeError）。旧采集器通过改模块常量 `C2C_POUR` 的方式仍然有效。
-- **通用流水线** `scripts/datagen/`：
-  - `collect.py`：录制器和 worker；
-  - `run_batch.py`：分片（写 `split.json`）、多卡调度、续跑，记录源码和资产的 sha256；
-  - `export.py`：调用官方转换器，再用 LeRobot 加载器逐回合核对长度、指令和首尾帧，生成数据集卡片；
-  - `audit.py`：从原始数据独立复算验收，统计布局覆盖，写 `final_validation.json` 和 `sha256.json`；
-  - `replay.py`：开环回放，检查数据环境和评估环境是否一致；
-  - `upload.py`：上传 ModelScope；
-  - `plugins/g1d_pour_beans_measuring_cups.py`：量杯任务插件，复用 `collect_office_beans` 里的计数和判据，验收版本 `all_beans_retained_v2`；
-  - `registry.json`：已有的两批数据；
-  - `SKILL.md`：操作手册，采集相关的常见坑已从本文件移到这里。
-- **场景**：
-  - `scripts/scenes/charuco.py`：打印标定板、检测、相机标定、求位姿；
-  - `scripts/scenes/overlay.py`：用 URDF 正运动学加相机配置得到头部或腕部相机的位姿，把桌角和桌沿投影出来，和真实画面上的标注比较像素误差；
-  - `scripts/scenes/acceptance.py`：按月度目标汇总三个场景的 `scene_spec.json`；
-  - `real2sim/scenes/SKILL.md`：现场拍摄、卷尺测量和灯光记录规范。
-- **Agent 文档和 CI**：
-  - `CLAUDE.md` 新增本项目流水线的导航和规则（一个会话一个 worktree、提交前跑检查）；
-  - 本文件瘦身；
-  - README 加了数据生成入口、仓库结构和协作规则；
-  - `scripts/check.sh` 和 `.github/workflows/checks.yml`：只对改动过的文件跑 ruff（旧文件还没格式化过），再跑单测和任务清单检查。为了让检查通过，顺手修了 `eval_env.py` 的一处 UP038 和 `main.py` 的一处格式问题。
-- **验证**：
-  - **本机**：`bash scripts/check.sh` 通过，共 23 个单测（采集 7、场景 5、量杯 6、平台 5）、ruff 0.11.7、任务清单检查和 `git diff --check`。
-  - **CPU 单测上服务器**：在 `5090-2` 的仿真环境里跑了 17 个单测，用的是 OpenCV 4.11，包括 ChArUco 检测和"XPolicyLab 读取器读回我们写的 HDF5"。
-  - **GPU 验证**：在隔离目录 `datagen-20261019-225252` 里跑（资产是 100 条那一轮的同一份，共享库没动）：
-    - 脚本专家走新的 `--policy_module` 入口，`g1d` 下量杯 seed 0：`success_rate` 1.0，`eval_time` 1；
-    - `run_batch.py` 用 2 张卡、分片 300 和 301 各 2 个布局：4 次尝试 4 次合格，每条 672 颗豆子全部进矮杯；夹持时夹爪 state（实测）是 0.75，action（指令）是 0；
-    - 在 seed 300 上不加 `--allow_train_layouts` 跑评估，被拒绝；
-    - 开环回放见上面"数据契约"一节和 CONTRACT（采集配置下偏差 ≤ 1e-4 rad，1/300 s 下洒出约 9%）。
-  - **导出和审计**：在 `5090-2` 的隔离目录 `datagen-pipeline-20261019-223558` 里跑：官方转换器转了 2/2 个文件，每臂 8 维，AV1；`export.py` 逐回合核对通过（810 帧）；`audit.py` 输出 validated。
-  - 原始数据已删除。本机留档在 `output/datagen_validation_20261019/`（报告、日志、质检单、数据集元数据、两帧图像）。
-  - **合并 `a1b6db5` 之后复跑**：
-    - 脚本专家跑量杯 seed 0：`success_rate` 1.0；
-    - 采集探针（候选布局 7）：录制正常，但这一回合撒了 1 颗（671/672），没通过严格验收。同一个布局在 100 条那一轮里 392 帧就合格了；`a1b6db5` 改了倒豆循环的计数，会把杯角的豆子也倒完，这次倒了 452 帧。
-  - **验证中发现并已修复**：`pour` 参数和函数内部的 `pour()` 重名；官方转换器在软链接目录下把根目录解析错了；只设 `CUDA_VISIBLE_DEVICES=1` 时渲染和计算不在同一张卡上，取相机数据失败（改成 `--device cuda:1 --device_id 1`）。
-- **并行会话**：
-  - 另一会话期间在 `main` 上的三个提交（`a1b6db5`、`353730a`、`4562fb4`，见下一节）都已合进来，每次都只有 `HANDOFF.md` 冲突，手工合并。
-  - 物体建模 SKILL：`scripts/objects/SKILL.md`，以及 `CLAUDE.md`、`README.md`、平台 `index.html`、`export_office_beans.py` 的线程参数，仍在主工作区里，还没提交。
-
-### 已完成：随机倒豆手 + 随机偏航 + 大范围位置的 100 条办公室数据（2026-10-19，`a1b6db5` 和 `353730a`，另一个会话）
-
-- **用户要求**：左右手随机，两只杯子的偏航随机（用户说"很重要"），位置在能夹到的范围内尽量大；仍是办公室场景、100 条、严格全量判据、LeRobot 格式。
-- **代码**：
-  - `scripted_demo.flat_turn` 读取杯子的偏航，在 `C2C_FLAT_TURN` 窗口内转动手腕（相对原来的 45°，向外最多 35°、向内最多 15°），让指垫正好夹在一对平面上；超出窗口时取模 90° 的最近边界。56% 的朝向能正对，其余最多偏 20°。杯子在 45° 时转角为 0，旧行为不变。
-  - `inside()` 对量杯改用 `measuring_cup_shape.in_cavity`。原来用的是杯口内切圆柱，角落里的豆子被算成已经倒出，于是只剩角落时杯子就回正，导致右手倒时有残留或撒豆。
-  - `prepare_office_beans_layouts` 改为倒豆手一半对一半打乱，再加六维拉丁超立方采样：高杯 |x| 0.05–0.22 m，矮杯 |x| 0.05–0.18 m，y 从 −0.46 到 −0.28 m，偏航 0–90°。
-- **探测**（运行目录 `5090-2:/data/robodojo-runs/office-beans-random-20261019` 的 `output/office_beans/exp{1,2,3}`，汇总脚本在本机 `.agent/remote-runs/office-beans-random/`）：
-  - exp1（中心位置、极端偏航）：接杯手向内多转 25° 以上会把杯子碰倒，向外 44° 抓不起来；右手倒常剩下或撒出 1–5 颗。
-  - exp2（修复后，全随机偏航）：18/24 合格，左手 11/12、右手 7/12，没有翻杯，也没有残留。
-  - exp3（大范围，64 回合）：26/64 合格。失败主要是杯子离机器人太远（y > −0.29）或矮杯太靠外（|x| > 0.19）时掉杯，以及高杯太近（y < −0.46）够不到；落在选定范围内的是 16/23。
-- **正式批次**：
-  - 代码 `a1b6db5`，运行目录里关键文件的哈希和提交一致。
-  - 400 个布局（左右手各 200），8 张卡，用旧采集器跑 collection_v3：176 个回合里 104 个合格（左 53、右 51），8 个进程退出码都是 0。
-  - 协调脚本按手计数，左右各取最早的 50 条，硬链接到 `collection_v3/selected/` 后导出。
-  - 数据集在 `5090-2:/data/robodojo-runs/office-beans-random-20261019/output/office_beans/collection_v3/lerobot`：517 MB，LeRobot v3.0，100 条，39827 帧，约 22.1 分钟。已登记进 `registry.json`（legacy 格式）。
-- **验证**：
-  - 导出器回读 100 条、39827 帧。
-  - 原始审计逐条重算最后 30 帧：67200 颗全部转移，残留 0，散落 0；左右手各 50 条。
-  - 覆盖：四个位置坐标按 20 档分箱全部覆盖，两只杯子的偏航（模 90°）18 档全部覆盖。
-  - 最后 1 秒杯子的最大倾角 29.88°（阈值 30°）。
-  - LeRobot 官方读取器解码了 600 张首尾帧，时间戳也通过。
-- **ModelScope**（`4562fb4`）：经用户确认，上传为单独的私有数据集 `ChongZheng/g1d_office_pour_beans_random_hand_yaw_100`，和上一批分开。
-  - 沿用服务器上的 `ms-venv` 和已保存的登录。服务器上的 `ms_upload.py`、`ms_verify.py` 改成由 `MS_DATA`、`MS_NAME`、`MS_MESSAGE` 三个环境变量指定目录和仓库，默认仍指向上一批；仓库里通用的上传脚本是 `scripts/datagen/upload.py`。
-  - 核对结果：远端 17 个数据文件的路径、大小、SHA-256 全部一致；`private=True`，未登录访问返回 404；SDK 默认许可证 Apache-2.0；上传缓存已删除。
-
-### 办公室量杯全量倒豆 100 条（2026-10-19，已发布）
-
-- 实测量杯加 5.6 mm 红豆，600 Hz，118 次尝试 108 次合格，导出 100 条。共 40279 帧，3 路 640×480 视频。
-- 独立复算：每条最后 30 帧里，672 颗豆子全部在目标杯内。官方加载器逐条解码了首尾帧。
-- 已上传 ModelScope 私有仓库，逐文件核对 sha256 一致。
-- 位置、格式和差异（legacy 格式：头部图像键是 `cam_head`，指令是自定义的一句话）见 `registry.json`。
-- 用的令牌曾在聊天里出现过，已建议作废重建。
+- **机器人** G1-D + Dex1-1 夹爪：双臂 7 自由度 + 两指夹爪，关节角控制 30 Hz，数据和策略用 16 维 [L7, LG, R7, RG]。桌面版 `g1d`（腰、升降是可选动作键），移动版 `g1d_mobile`（再加差速底盘 `base_velocity`）。夹爪每指刚度 3.6e4 N/m、上限 55 N、限速 0.064 m/s，两指联动；这些都是按真机估算的，没做系统辨识。另有四套灵巧手版本和极光 Lite 夹爪，外观加了黑色底盘面板、防撞条、激光雷达、肘部端盖（只用于显示）。契约见 `scripts/datagen/CONTRACT.md`，构建 `python scripts/g1d/build_asset.py`。
+- **场景**（`real2sim/scenes/`，env 配置）：办公室 `g1d`（`real_scene1`，11-06 按照片重对齐成第三版，见「最近任务」）、吧台 `g1d_counter` / `g1d_counter_mobile`（带客区和岛台）、上海实验室 `g1d_lab`、深圳实验室 `g1d_shenzhen_lab`（唯一有卷尺尺度的）、学校绿幕桌 `g1d_school`。四个「完备」场景有手机照片叠图和 RTX 对色（吧台叠图 9.1 px 不通过）；都还没有机器人相机叠图，`scripts/scenes/acceptance.py` 全部 pending。新场景先在平台登记，再按 `real2sim/scenes/SKILL.md` 建模。
+- **物体**：来源和匹配程度看 `real2sim/ASSETS.md`；按平台登记建模走 `scripts/objects/SKILL.md`。共享库有 Real2Sim 孪生、积木库 `Object/Blocks/`、RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim；指令名称（大类 + 中英各 3 级）在 `scripts/objects/object_names.json`，覆盖共享库全部物体。Sand3D 公开刚体（`scripts/objects/sand3d.py`，`Object/RoboDojo/Rigid/sand3d_<family>/`，质量和凸包是估计值，`runtime_ready` false）：1389 件登记在平台「Sand3D」分组，其中通过落地检查的 967 件已入资产库（release 13），422 件待复核。倒豆可用杯子：138 件里 128 件能装豆。豆子有两种：PBD 粒子，以及刚体椭球 `granular`（变体任务 `g1d_pour_beans_half_cup_rigid`）。
+- **任务**：G1-D 自定义任务约 20 个（`task/RoboDojo/tasks/g1d_*`），脚本专家 `scripts/g1d/scripted_demo.py`；平台上的任务定义、指令和采集轮次在 `real2sim/tasks/`、`real2sim/collections/`。主力是倒豆系列（量杯、倒半杯、Plus）和积木系列（照图搭积木 10 个造型、6 个原子任务、按卡片分拣）。
+- **数据**：全部登记在 `scripts/datagen/registry.json`（含位置、发布地址、验收、专家版本 `expert`）。专家版本登记在 `scripts/datagen/experts.json`；平台不做人工质检，合格就是严格判据成功且没被标记问题。最近的是 `g1d_pour_beans_plus_1000`、`g1d_pour_beans_plus_narrow_1000`（ModelScope 私有 + OSS tar）；积木 7 份、分拣 2 份还没上传（`incomplete`）。
+- **测试基准**（平台「评测 · 测试基准」）：`pour_beans_plus_g0…g3@v1` 和 5 个单维诊断（325 个布局，seed 1320–1328，清单 `real2sim/tasks/g1d_pour_beans_plus/benchmark.json`）、`block_pattern@v1`、`block_sort@v1`、`pour_beans@v1/v2`、`pour_mcups_eps380@v1`、`robodojo@v1`（上游 54 任务）。
+- **平台 BanzhiFlywheel**（`src/real2sim_platform/`，页面 / 网关 / 账号 / 数据后端 / 资产库在子模块 `BanzhiFlywheelWeb/`）：阿里云网关 `r2s-gateway` + `5090-2` 仿真后端（`r2s deploy <sha>`，只读 release + 状态目录 `/data/r2s-platform/state/`，每小时备份到 `dsw-1`）+ `dsw-1` 数据后端和长期资产库（`split.sh gateway|data <sha>`）。新资产走 `asset_client.py submit` → 管理员在「资产 · 资产入库」审核 → `ssh 5090-2 r2s sync-assets`（10 分钟定时器也会同步）。**11-06 16:54 起网关 10081 只放行 WireGuard**：`5090-2` 和本机直连会被 reset，脚本调 API 要走 `Aliyun` 上的 `127.0.0.1:10081` 或 SSH 转发（做法见归档 11-06 办公室第三版）。详细规则见 `AGENTS.md`「Data Platform on `5090-2`」。
+
+## 服务器
+
+- **GPU**：`5090-1` … `5090-15` 共 15 台同一内网（`192.168.0.x`）的 8 × RTX 5090，与别人共用；`5090-7/8/9` 即 `rtx5090-138/162/180`。每卡最多 4 个仿真进程（每个约 6.5 GB），先看 `nvidia-smi` 再用；停进程按 `/proc/<pid>/cwd` 只停自己运行目录里的。运行目录 `/data/robodojo-runs/<批次>/`。
+- **磁盘**：`5090-1/2/5` 的 `/data` 快满（`5090-5` 约 3 GB，仿真自己写的回合视频会涨），大批输出先 `df -h /data`。原始数据可直接写华为 OBS：15 台挂载了 `/obs/Public`、`/obs/Employee`（key 不能删除，只写终版文件）。
+- **Slurm 试点**（[PR #185](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/185)，说明 `scripts/cluster/README.md`）：`5090-10` 是登录兼调试机（`debug` 分区，每人 4 卡、24 h），`5090-11..15` 是 `gpu` 分区；11-06 时 `5090-11/12/14/15` 因同事直接跑的评测占卡处于 DRAIN，空出后 `scontrol update ... state=resume`。提交用 `scripts/cluster/slurm.py`（集群节点上装成 `rjob`），交互调试用 `rdev`。
+- **平台和共享库**：平台在 `5090-2`；共享资产库 `5090-2:/data/robodojo-assets/Assets` 是长期资产库的同步副本，直接改动会被换回。别的机器没有共享库和 `/data/robodojo-assets/sources`（SimReady / GenieSim 杯子会是断链空壳），运行目录的 `Assets/` 要从共享库按需拷。
+- **环境**：仿真 `/root/miniconda3/envs/RoboDojo`（Isaac Sim 5.1），导出 `robodojo-lerobot`（lerobot 0.4.4），上传 `/data/robodojo-runs/ms-venv`。`dsw-share1/2`（8 × H20）也能跑 Isaac，安装包备份在 NAS（归档 11-03 dsw-share1）。服务器 `/usr/local/bin/ffmpeg` 不带 libx264，新环境要链系统 ffmpeg。
+
+## 进行中（开着的 PR）
+
+都和 `main` 有冲突（至少 `HANDOFF.md`），合并前要先把 `main` 合进来，并把它们的 HANDOFF 段落改写成本文件的格式。
+
+- [PR #181](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/181)：四只灵巧手在深圳实验室抓杯；[PR #187](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/187) 叠在它上面：四只灵巧手的照图搭积木专家。
+- [PR #180](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/180)：G1-D 手腕螺丝和光滑黑色塑料外观（会改变所有 G1-D 仿真画面）。
+- [PR #199](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/199)（draft）：G1-D `g1d_fold_towel`、`g1d_wipe_table_towel`，11-03 会话的原样分支；叠毛巾专家还没全过。
+- `chongzheng/rsi-x5-experts`（无 PR）：RSI 数据方 X5 脚本专家，11-03/04 三个并行会话（`rsi-data-experts`、`-c`、`rsi-experts-new`）合成一支，覆盖 pack_objects_into_box、make_toast、hang_mugs、store_laptop_and_headphones、sweep_blocks、fold_clothes、push_T 等；各任务进展见该分支 HANDOFF 第一节。和 `main` 在 `rsi_round.py`、`rsi_assets.py`、`x5_layouts.py`、`collect.py` 及测试上约 20 个冲突块（`main` 的出题方已到 v0.9，`collect.py` 有 #198 的 `--expert`），要先按 `rsi/AGENTS.md` 定数据方改动的取舍。
+
+## 待人工处理
+
+- **资产库审核**（「资产 · 资产入库」，批准后 `ssh 5090-2 r2s sync-assets`）：办公室第三版 `20261106-215349-04078f` **批准**，`20261106-163913-797820`、`20261106-152222-a3fcfc` **驳回**；倒豆 Plus 基准布局 `20261106-143704-f50ca4` 批准，否则平台评测找不到 seed 1320–1328 的布局。
+- 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
+- 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.4；新建数据集组的名称、链接、来源类型等由管理员补。
+- 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
+- G1-D `arm` 执行器 `effort_limit_sim=100` 要改回 URDF 值（肩肘 25、腕 5 N·m），用户已要求，单独开分支并做 GPU 回放验证，在 CONTRACT 记一笔。
 
 ## 剩余事项与风险
 
-- **X5 随机布局**：
-  - 官方资产只有 1 张 HDR，"背景随机"实际只随机亮度；
-  - 灯光亮度倍数 0.5–1.5 加 HDR 1400 加平行光时有几帧明显过曝（桌面发白），默认范围要调低或按画面亮度筛；
-  - 写死位置的任务（`play_tic_tac_toe`、`cover_blocks`、`press_by_number`、`swap_blocks`、两个传送带任务等）位置随机不起作用，只能换实例、外观和干扰物；
-  - 生成的布局还没有专家能解（仓库里没有 X5 脚本专家），现在只能当评测集用；
-  - 页面没在浏览器里验证，平台没部署。
-- **上海实验室 v3**：已装共享库、平台预览已换；部署机检出快进后，平台的场景抽屉和材质库才会显示 v3 的检查结果和墙面材质。
-- **真机模型的仿真评测**：Motus eps222 在上海实验室 0/20，原因还没拆开（起始姿态、仿真画面与真机差异、杯位分布都可能）。要继续，先试双臂下垂的真机起始姿态（`remote_policy.py` 目前不支持设起始姿态），再在同一批布局上跑脚本专家做对照。服务端重启见「最近任务」第一节。
-- **真机模型的仿真评测**：eps380 对齐后灰杯回合能倒进一部分（见「最近任务」第一节），桌高仍不确定（0.775–0.865 m），需要现场实测；判据要改成"倒半杯"；`5090-6` 的 `motus380-8111` 还占着 GPU 2（20 GB），不用时 `tmux kill-session -t motus380-8111`。夹爪联动改了 G1-D 默认行为，已有数据是两指独立时采的，用新代码重采或回放时注意差别。
-
-- **榜单基线**：10-22 16:35 停止，54 个任务只完成 6 个（见「最近任务」）；是否续跑等用户决定。续跑时 pi0.5 策略 + Isaac 同卡约 25 GB，一卡一组；OpenWAM 策略卡和仿真卡要分开。`/data` 剩约 192 GB（91%），另一会话的 `g1d_green_table/` 占 1.4 TB。官方榜单页面是 JS 渲染，没抓到公开分数，要和自测基线对照需手动查 robodojo-benchmark.com/LeaderBoard。dsw-4 根分区 100% 满（19 GB），训练数据和产出要放 `/mnt/data`。
-
-- **G1-D 移动版**：
-  - 共享资产库还没有 `g1d_mobile_dex1.urdf` 和 `Eval_Layout/RoboDojo/g1d_mobile/`，要在隔离目录跑完整的 `build_asset.py` 验证后，经用户同意再装；
-  - 录制（`collect.py` 的 `state_keys`）、LeRobot 导出和 XPolicyLab 的 `_robot_info.json` 都只认 16 维，要采带身体自由度的数据，先定契约再改录制器和转换器；
-  - 第一个用到底盘的任务是 `g1d_deliver_cup_to_lounge`（见「最近任务」第一节）；底盘撞桌、撞椅只靠领先量限幅，没有专门测；轮子只是外观，不转；
-  - 客区尺度只来自「圆桌高 0.75 m」，吧台左木柱宽 1.0 m 是下限估计，椅子尺寸和 7 kg 都是估计；下次去现场按 `real_scene2_counter/PLAN.md`「需要实测的尺寸」第 5 项量；
-  - 脚本专家的绕行只挑椅子空档，不做路径规划：路线上有别的障碍时会撞上；
-  - 真机升降是速度接口，部署端要按官方 PD 示例把 `lift_joint_state` 换成 `HeightAdjust`；真机 `rt/hispeed_state` 高度的零点和仿真 0（最低）是否一致没核对；底盘加减速、腰和升降的动力学都没做辨识。
-
-- **主工作区里未提交的改动**（10-20 晚核对）：`CLAUDE.md`、`HANDOFF.md`、`README.md`、`real2sim/scenes/SKILL.md`、`scripts/g1d/export_office_beans.py`，主要是「服务器切到 5090-2」那次的文档改动；主工作区的本地 `main` 还停在 `a694da5`，落后 `origin/main`。物体 SKILL 已随 PR #5 合并。
-- **共享库缺 10-20 之后装的东西**：`/data/robodojo-assets/Assets` 是 10-20 的快照，之后装的内容没进来，缺 `Room/real_scene4`、`Room/real_scene5`，以及 `Eval_Layout/RoboDojo/` 下的 `g1d_school`、`g1d_shenzhen_lab`、`g1d_mobile`。要用这几个场景，先在隔离目录跑 `build_asset.py` 验证，经同意后补装。worktree `.claude/worktrees/object-wizard` 里还有一份没提交的同类文档改动，已被这次提交取代，不要再合。
-- **采集配置下的严格判据有方差**：同一组动作回放，2 条里有 1 条最后差 1 颗豆子。评估策略时，严格成功率要在同一布局上重复多次才有意义。
-- **物体运行时随机还没有任务打开**：要用就在 `build_asset.py` 的 `RANDOMIZE` 加任务和标签，在隔离目录重新生成布局、跑脚本专家，先问用户（会改那个任务的评测布局）。打开前确认任务和脚本专家只从缩放后的包围盒取尺寸；`cup_grasp` 的 `contact_circle`、量杯腔体计数都没按缩放修正。
-- **XPolicyLab 注册**：`XPolicyLab/utils/robot/_robot_info.json` 里还没有 `g1d*`，用 XPolicyLab 的 `train.sh` 会拿不到动作维度。要给 XPolicyLab 提 PR（子模块不在本仓库里改）。
-- **legacy 数据集**：和新契约在头部图像键、指令两处不同；用它训练的策略，评估前要先对齐。
-- **新流水线还没跑过整批**：collection_v3 是用旧采集器采的，下一批数据应该改用 `scripts/datagen/run_batch.py`。
-- **学校场景**：桌面高度和底盘偏航都依赖假设（零升降、12 号电机即躯干偏航），要用卷尺和叠图核对；从 sys01 拷真机头部和腕部画面（`outputs/g1d-real2sim`）做叠图。杯盘要在数采平台登记实测后，按 `scripts/objects/SKILL.md` 重建。
-- **共享库的倒豆布局过期**：`g1d`、`g1d_counter`、`g1d_lab` 的倒水、杯对杯布局是旧豆子参数（4 mm，`particle_mass` 6e-5），和当前 `build_asset.py`（5.6 mm）不一致；`g1d_shenzhen_lab` 已是新参数。要统一，就在隔离目录重跑 `build_asset.py`，经同意后替换（先备份）。
-- **深圳实验室**：已合并、部署；5090-2 的共享库里还没有；站位卷尺（桌沿到根节点、横向偏移）和三视角叠图后，`acceptance.py` 才能通过。
-- **场景**：除深圳实验室外没有卷尺实测，都没有叠图；`real_scene1` 和 09-21 那次真机运行时的摆放不一样，那批画面不能用来叠图。下次去现场按 `real2sim/scenes/SKILL.md` 一次采齐。
-- **真机对齐**：
-  - 动力学没做系统辨识；末端位姿动作还不支持（需要 G1-D 的 cuRobo 配置，并且左右臂各用一个 planner）；
-  - 真机开环回放的关卡没有工具；
-  - 真机夹爪读数 0–5.4 和指尖行程是否成线性没有标定；
-  - 真机腕部相机的流名左右互换（部署端 `SWAP_WRISTS=True`）。
-- **可达性**：杯对杯 seed 1、壶倒杯 seed 0 都是够不到的老问题。G1 手臂在桌面高度的可达距离约 0.45 m，自有任务的物体应放在 y≈[-0.55, -0.25]。
-- **数采平台**：
-  - 线上登记的场景（`registration.json` 和照片）和任务（`real2sim/tasks/*/registration.json`）要像物体登记那样拷回入库；
-  - 权限只有两级；HTTP 明文传密码；
-  - `5090-2` 上的资产库是手动刷新的元数据镜像；学校纸杯、纸盘的 `metadata.json`/`description.json` 是 10-20 从隔离目录 `school-scene-20261020-114517` 的 `ovl/Rigid/` 手动放进镜像的（共享库里没有），平台因此显示为「已入库」；下次整体重刷镜像会被删掉，要么先装共享库，要么重刷后再放一次；
-  - 看不到 `scripts/datagen` 的产出（`quality.json`、数据集登记表）；
-  - 场景的 `preview/scene.glb` 和 `preview/render/sim.jpg` 不入库，是手动同步到部署机的，场景重建后要重跑 `export_glb.py` / `render_scenes.py` 再同步；3D 预览要浏览器能访问 `registry.npmmirror.com`（three.js），访问不了时抽屉里显示加载失败，卡片和其他内容不受影响；
-  - 公开仓库的 git 历史里仍然有运维细节，建议把仓库改为私有。
-- **零碎**：
-  - 旧批次 `office-beans-100-20261019` 的 final-audit 进程还在等一个不会完成的导出，需要手动结束；
-  - 服务器的 `/usr/local/bin/ffmpeg` 不带 libx264，新建环境要在仿真环境的 `bin` 里链接系统的 `ffmpeg`；
-  - 指定了 `robot_config`/`scene_config` 的 `_task.yml` 会覆盖 g1d 的机器人或场景。
+- **新旧数据不一致**：办公室房间 11-06 回到照片位置（10-29 到 11-06 采的办公室数据背景是平移后的房间），10-30 办公室灯光调暗；夹爪 10-21 改力、10-23 限速、之后两指联动。用旧数据训练的策略在当前 env 下评估，画面和夹爪行为都有差别。
+- **场景实测**：除深圳实验室外没有卷尺；全部没有机器人相机叠图；吧台照片叠图要补拍。下次去现场按 `real2sim/scenes/SKILL.md` 一次采齐。
+- **G1-D 移动版**：共享库没有 `g1d_mobile_dex1.urdf` 和移动版布局；录制和导出只认 16 维，采带身体自由度的数据前先改契约；送杯任务布局 0、3 抓杯失败未修。
+- **XPolicyLab** 的 `_robot_info.json` 没注册 `g1d*`，用它的 `train.sh` 拿不到动作维度，要给子模块仓库提 PR。
+- **真机模型的仿真评测**：Motus eps222 / eps380、EWAM 在量杯倒豆上都是 0 成功，原因没拆开；桌高 0.775–0.865 m 待实测。
+- **资产库**（`BanzhiFlywheelWeb/asset_store.py`）：`check()` 平方级，一次改上千个物体会超过网关 120 s 报 502，但提交其实已存下，先查 `GET /api/assets/submissions` 再决定是否重提；SimReady 的「没有 USD」警告是误报。
+- **柔性物体**：抽出或抬起夹片会把布带走，接折叠 / 擦桌任务时要处理释放；材料没做实物标定。
+- **共享库倒豆布局**：`g1d`、`g1d_counter`、`g1d_lab` 的旧倒水 / 杯对杯布局是 4 mm 豆子参数，和当前 `build_asset.py`（5.6 mm）不一致。
+- **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`、`rtx5090-180`（`5090-9`）tmux `ewam-8121`。
+- 精简前的完整状态、风险和下一会话清单在 `docs/history/handoff/status-snapshot-2026-11-08.md`，其中仍可能有没搬过来的长尾条目。
 
 ## 下一会话
 
-0. RSI：先读 `rsi/AGENTS.md`。资产分池、ManiTwin 干扰物、Poly Haven HDR 已完成（见「最近任务」前两节），新资产在 `5090-2:/data/robodojo-runs/rsi-assets-20261024/`，用 `rsi_assets.py link` 合并进运行目录。下一步按优先级：材质（Poly Haven PBR 贴图转 MDL，官方材质被三套评测集用完了）→ 房间变体（新材质给 `Simple_Room` 换墙面）→ GSO 的鞋和玩具 → 任务物体的新实例 → 12 个 `_random` 任务基础版的 X5 脚本专家。每次加完新资产都要重跑 `rsi_assets.py scan` 并把 `pools.json` 入库。
-0. 榜单：基线已停（16:35，用户要求），先问用户是否续跑；续跑后收两份基线（`smoke_results/baseline_*_20261022.md`，核对每个任务 `eval_time >= 1`），按任务对比 OpenWAM / pi0.5 / 有无官方数据；看失败视频做归类；然后开始把 `collect.py` 和插件接口推广到 dual X5，按优先级给无官方数据的任务写专家。
-0. 实现平台登记的 `g1d_pour_beans_any_cups`：在平台任务抽屉复制「实现任务」文本交给 coding agent（输入 `real2sim/tasks/g1d_pour_beans_any_cups/registration.json`）。
-0. 深圳实验室（已合并、部署，共享库待补装）：去现场量站位、拍头部 / 腕部画面做叠图（`overlay.py --env-cfg g1d_shenzhen_lab`）。
-0. 部署机快进：别的会话在部署机上还有 28 个未提交文件，快进照 10-24 16:58 那次做（先 stash、快进、pop，新增 LFS 文件从本机补实际内容）。
-1. 先看 `git log`、本文件和 `scripts/datagen/CONTRACT.md`。主工作区里还有物体建模 SKILL 会话没提交的改动（见"最近任务"里的"并行会话"）；拉取新的 `main` 前，先让那个会话提交，或者先 stash。
-2. 下一批数据用新流水线采集。先跑单回合探针，确认 `joint_names`、夹爪 state 和图像都正常，再按 `scripts/datagen/SKILL.md` 批量采集、导出、审计、回放，最后登记。
-3. 去现场按 `real2sim/scenes/SKILL.md` 采集（ChArUco 标定板照片、卷尺、灯光、机器人相机画面），在平台「登记场景」录入，回来跑 `overlay.py` 和 `acceptance.py`。
-4. 给 XPolicyLab 提 PR，注册 `g1d*` 的动作维度；然后用一个 LeRobot 策略在 `--env-cfg g1d_beans_collect` 下走通"外部训练 → 本仓库评估"的整条链。
-5. 学校场景：用户重建 sys01 连接后拷真机画面做叠图（`overlay.py --env-cfg g1d_school`）；要用学校场景做任务时，再写杯盘布局和任务。
-6. G1-D 移动版：在隔离目录跑完整 `build_asset.py` 和 `body_probe.py`（两个版本），征得同意再装共享库（连同 `lounge_chair`、带客区的 `real_scene2`、`g1d_counter_mobile` 布局）；送杯任务再跑 seed 1、2；要采身体自由度数据时，先改 CONTRACT 和录制器（`base_velocity`、`lift_joint_state` 还不进 16 维录制）。
+1. 读本文件、`git log origin/main`、相关 SKILL 和 `scripts/datagen/CONTRACT.md`，从最新 `origin/main` 开 worktree 短分支。
+2. 倒豆子 Plus：按配方采 500 条（命令见失败归因报告第五节），和 DLC 6k / 20k 两个作业的结果比较。评测原始数据在 `5090-4/5` 的 `/dev/shm`，重启就没了，要留先打包。
+3. 积木 / 分拣 9 份数据上传（`scripts/datagen/SKILL.md` 第 8 步），原子任务和新造型补测试基准。
+4. 处理「待人工处理」里需要动代码的项（G1-D 手臂力矩）和开着的 PR。
+5. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
-## 最近历史
+## 最近任务
 
-- 2026-10-24：RSI 导入 ManiTwin 干扰物 390 个（尺寸去重、地面和桌面两道稳定性筛查）、Poly Haven 室内 HDR 40 张；T0 改为统计三套官方评测集（seed 0/1/2），材质成为新缺口（504 种里 494 种被评测用掉）。
-- 2026-10-24：RSI 资产分池 `rsi/assets/pools.json`（规则 1 严格口径，T0 813 项），X5 布局生成器和平台接入分池、干扰物池、新实例、换色缩放白名单；`5090-2` 上 `hang_mugs_random` 10 个布局验证正常。严格口径下现成的房间、干扰物、新实例几乎为零，要造新资产。
-- 2026-10-25：办公室西墙（有门的墙面）按用户指出的改成磨砂玻璃，门加白框、执手、刷卡器；Isaac RTX 渲染确认后装进共享库并部署。
-- 2026-10-24：办公室场景的墙面、柜子、椅子按照片返工（南墙腰线白板墙板、窗台高度、玻璃展示柜 + 木门高柜 + 活动柜、两款办公椅、木纹贴图），离线检查和 15 视角叠图核对通过；`5090-2` 上 Isaac 渲染和三个 `g1d` 脚本演示通过后，经用户同意装进共享库，平台预览已换。
-- 2026-10-24：吧台场景补天花板和客区顶部；平台重建的渲染图和 3D 模型不再先显示旧缓存；数采平台部署到 `0d8c8c3`（部署机上别人未提交的改动先存补丁、快进后放回，冲突两处手工合并）。
-- 2026-10-24：吧台场景加左侧客区（3 张照片拟合，墙纸凹龛、两张圆桌、可推动的扶手椅刚体）；新增移动版配置 `g1d_counter_mobile` 和第一个移动操作任务 `g1d_deliver_cup_to_lounge`（吧台拿杯送到客区圆桌），脚本专家 seed 0 前 4 个布局 4/4；修复 `is_all_gripper_open` 对 G1-D 夹爪方向判反。
-- 2026-10-24：RSI 协议初版 `rsi/AGENTS.md` + `rsi/rsi.example.yaml`：官方评测资产保留、只许泛化不许押题、数据方和评测方对抗且只经裁判交换分档成绩；统计出房间和杂物几乎全是官方保留资产。
-- 2026-10-23：上海实验室 `real_scene3_lab` 的墙面不再贴照片，改成纯色饰面加门、白板、电视；角落放了一台由 URDF 烘焙的静态 G1-D（`usd/g1d.usdc`）。离线检查通过；10-24 在 `5090-2` 跑 Isaac 渲染和三个脚本演示，全部通过，经用户同意装进共享库并更新平台预览。
-- 2026-10-23：数采平台任务抽屉加「泛化随机方案」，新增 X5 布局生成器 `scripts/datagen/x5_layouts.py`（接手另一会话未提交的实现；相机扰动改为只转角度，平移会让部分环境出图全黑）；`5090-2` 端到端验证 10/10 正常。
-- 2026-10-24：Motus eps380 按真机数采对齐（站位、桌高 0.83、杯位、起始姿态、灰 / 蓝杯、1740 颗豆、按回合指令）后在上海实验室仿真测 20 个布局：0/20 成功，灰杯 6/10 有豆子进杯；G1-D 夹爪改为两指联动（控制层）。
-- 2026-10-23：真机 Motus 倒豆模型（ModelScope `Vincia/WanVlmMask-G1DPourBeansGenEps222-AbsQpos16-30000`）在上海实验室仿真量杯倒豆 0/20（夹爪总是夹空）；新增 `g1d_lab_beans_collect`，收入 `scripts/g1d/remote_policy.py`。
-- 2026-10-22：启动榜单冲分（20 天）：5090-2 建基线运行目录，拉齐官方 Assets、OpenWAM / pi0.5 官方 checkpoint 和两套推理环境，冒烟通过后启动两个模型 54 个任务的全量基线评测；确认 20 个榜单任务没有官方训练数据。
-- 2026-10-22：深圳实验室倒豆 500 条（矮量杯或马克杯、300–600 豆、2–5 干扰物、严格整回合验收）采完、审计、上传 ModelScope 私有仓库 `ChongZheng/g1d_shenzhen_pour_beans_cup_or_mug_500`。
-- 2026-10-22：实验室场景 `real_scene3_lab` 的工位桌、网椅、活动柜、文件柜、边桌、圆桌建成立体模型（`/Background/Furniture`），从墙面照片里抠掉；隔离目录里三个脚本演示通过后，经用户同意换进共享库（见「最近任务」）。
-- 2026-10-21：物体的颜色、尺寸泛化改为仿真里按布局随机，不建新资产；形状、材质等仍建变体资产，平台上收进本体卡片（用户：泛化放到一个卡片下；能不能在仿真里随机改尺寸和颜色而不是新建资产；用户选定两个都做、随机值写进布局）。
-  - 仿真：`RigidObject` 读布局条目的 `visual.color`（线性 RGB）绑一个 PreviewSurface，覆盖资产自带材质；有 `visual.color_parts` 时只换这些网格（保留标签、透明件）。`scale` 本来就从布局读、每次复位重设；新改的是 `LayoutManager.get_instance_bbox_vertices` 对刚体按 `scale` 缩放 metadata 包围盒（判据和脚本专家都用它，原来恒为未缩放值），`RigidObject.get_bbox` 同样处理。现有布局里刚体全是 scale 1（在 5090-2 元数据镜像里全量查过，只有流体豆子不是 1，流体不受影响），所以现有任务行为不变。
-  - 布局：`build_asset.py` 新增 `RANDOMIZE`（按任务、标签打开 `{"scale": (lo, hi), "color": True}`）和 `randomize_objects`：按 `任务/seed 目录/序号` 定种子，等比缩放并保持立在桌面上，质量按体积换算，颜色在 HSV 里取（饱和度 0.45–0.9、明度 0.35–0.9）再转线性。**现有任务都没开**：开了会改它们的评测布局；倒豆任务按量杯固定腔体数豆子，不能缩放；`cup_grasp` 读的 metadata `contact_circle` 也没按缩放修正。这些值随 `additional_info/layout` 进每个回合（CONTRACT 已写）。
-  - 平台：物体扫描新增 `variant_of`（`metadata.json`，或装库前的 `preview/check.json`，`check_object.py` 会透传）；卡片视图里变体不单列，本体卡片带「+N 变体」角标，抽屉列出变体（点开是变体自己的抽屉，顶部注明本体）；列表视图仍列全部并注明本体。泛化设置加「运行时换色」「运行时缩放 ±%」（`gen.rt_color`、`gen.rt_scale`，写进 `spec.json` 的 `generalization`），卡片显示「随机 颜色 · 尺寸 ±15%」；登记向导第 3 步分成「运行时随机」和「另建变体资产」两组，快捷要求改成材质、把手、不等比这类必须建资产的；建模任务文本相应分两段（运行时随机怎么在 `RANDOMIZE` 打开，变体要写 `variant_of`）。`scripts/objects/SKILL.md`、CONTRACT 同步。
-  - 验证：本机 `check.sh` 32 passed 1 skipped（新增 `scripts/g1d/test_randomize.py` 进 `check.sh`：缩放后贴桌、质量、换色可复现、`color_parts`、默认关闭；`test_server.py` 加 `variant_of` 两种来源和 `rt_*` 写进 spec）。`5090-2` 隔离目录 `/data/robodojo-runs/obj-random-20261021-225540`（GPU 5，资产软链接自 `shenzhen-lab-20261021-125246`）：拾取布局把目标换成量杯，分别为 1.0 原色 / 0.85 + 随机色 / 1.05 + 随机色，`scripted_demo` 3 回合画面里颜色、大小都对，杯子全程立在桌上；3 回合都没抓起来，原尺寸基线也一样（拾取脚本抓不了这只量杯，与缩放无关）。在仿真环境里给 isaacsim 打桩直接调用 `get_instance_bbox_vertices`：刚体 ×1.2、流体不变。回归：原始量杯倒豆布局 `g1d_shenzhen_lab` seed 0 `success_rate` 1.0。本机浏览器：造一个 `variant_of` 指向 `measuring_cup/00001` 的测试变体（已删），卡片归组、角标、两个抽屉、建模任务文本、向导第 3 步都正常。
-  - 顺带修了上一条提交里 `server.py` 第 4 行超长（检查后才改的文档字符串，已进 `main`）和 `layout_manager.py` 一处老的 UP038。
-  - `4f8cccf` 快进推 `main` 并部署：`5090-2` 从 `e4552a2` 快进（部署机 `HANDOFF.md` 的另一会话改动先存 `.cache/handoff-local-20261021-235903.patch` 再放回），重启后扫描正常，未登录 `/api/info` 401。线上还没有登记过 `variant_of` 变体或运行时随机，所以页面暂时看不出变化。
-- 2026-10-21：场景卡片改用 Isaac RTX 渲染图做封面，场景抽屉顶部加可拖拽旋转的 3D 预览（用户：卡片放渲染的场景图，网页端 3D 预览）。新脚本 `scripts/scenes/export_glb.py`（只要 usd-core + numpy，本机可跑）把 `usd/scene.usda` 的可见网格（跳过 guide 碰撞体）连同 UsdPreviewSurface 材质和贴图转成 `preview/scene.glb`（Y 轴向上，节点名是 USD 路径）；`scripts/scenes/render_scenes.py`（GPU）只载场景、用场景自带灯光，从机器人一侧斜上方对准 `/World/Background`、`/Lights` 以外的部分（桌子和桌上物体），相机限制在地面范围内、天花板以下，写 `preview/render/sim.jpg`。平台扫描 `renders`、`model`，`/file` 放行 `.glb`；卡片封面优先渲染图，有模型的卡片带「3D」标记；抽屉用 three.js 0.169（浏览器按需从 `registry.npmmirror.com` 加载，importmap，不进仓库）+ OrbitControls：左键旋转、右键平移、滚轮缩放，不能转到地板以下，「隐藏房间」（墙、天花板、背景家具，地面保留）、「重置视角」、「全屏」；墙和天花板单面朝内，从房间外看自动剖开。抽屉每次重绘时把活的查看器节点放回原位，关抽屉或切走时释放 WebGL。`5090-2` 隔离目录 `/data/robodojo-runs/scene-render-20261021-222151`（GPU 5，只拷了场景目录和脚本）渲出 5 个场景，逐张看过；GLB 0.03–2.7 MB。验证：`check.sh`（29 passed 1 skipped，新增 `GlbTests` 和场景 `renders`/`model` 扫描、`.glb` 下载）、新脚本 ruff；本机浏览器 5 个场景都加载、贴图和透明材质正常、模拟拖拽能转、隐藏房间、切换场景后只剩一个画布、关抽屉后画布释放。`real2sim/scenes/SKILL.md`「接入和登记」和平台建模任务文本加了这两步。`e4552a2` 直接快进推 `main` 并部署：`5090-2` 从 `01e50fe` 快进（推临时分支再 `--ff-only`，部署机 `HANDOFF.md` 的另一会话改动先存 `.cache/handoff-local-20261021-222905.patch` 再放回），5 个场景的 `scene.glb` 和 `render/sim.jpg` 拷到部署机同一路径，重启后扫描到模型和渲染图，未登录 `/api/info` 401。没有登录线上页面看（没有账号密码）。
-- 2026-10-21：登记向导（物体、场景、任务、本体、评测）误关不再丢内容（用户：点到左边区域填的都没了）。抽屉关闭或切走时（点遮罩、Esc、关闭按钮、点别的行、换页面），如果表单相对刚打开时有改动、选了照片或物体 / 场景 / 任务，就把抽屉节点和向导状态（当前步骤、照片、各选择框的列表）暂存在页面内存里，并提示已暂存；再点同一个登记按钮原样恢复，顶部提示「已恢复上次没提交的内容」和「清空重填」。提交成功后清掉暂存。只存在当前页面，刷新浏览器就没了。验证：ruff；本机浏览器：物体向导填两步后点遮罩、重开恢复（步骤、名称、质量、类别），换页面后仍能恢复，清空重填得到空表；没改动的表单关闭不暂存；任务向导选了物体后按 Esc、重开恢复，提交后暂存清空。
-- 2026-10-21：数采平台新增「模型评测」选项卡（用户：提交评测任务，给定模型、部署代码和要测的任务，负责 Real2Sim 的同学交给 coding agent 部署和评测）。提交向导三步：① 模型名称、版本、框架、checkpoint 位置、部署代码（必填）、训练数据，接口（本体、动作空间、图像输入、指令语言）、推理环境、显存、动作块；提示仓库公开、不要填凭据；② 任务（带预览的搜索框，至少一个）、可选限定场景、泛化等级（默认 L0、L1）、每个任务 × env 配置的布局数（默认 50）和重复次数（默认 3）、是否加脚本专家对照；③ 截止、优先级、评测负责人（可空，等认领）。编号 = 模型名 slug + 日期，同时是 eval_result 里的策略名。写 `real2sim/evals/<编号>/request.json`；提交人由服务端按登录账号写，后续更新不能改，新申请状态为「待受理」。抽屉：部署与评测任务文本（隔离目录、凭据不落盘、XPolicyLab 服务或 `--policy_module` 适配器、按 CONTRACT 对齐、冒烟后全量、颗粒任务用 `g1d_beans_collect`、同步 `eval_result/`、写 `result.json` 的格式、更新状态），受理（状态、评测负责人、评测记录），结果（`result.json` 的总成功率、按任务 × env 配置 × 等级的成功率 / 区间 / 专家对照、问题；以及 eval_result 里同名策略的回合，可跳质检），申请内容。datagen SKILL 补了这条流程。验证：`test_server.py`（申请写入、提交人不可伪造、状态和负责人更新、`result.json` 扫描、坏 id、删除）、ruff；本机浏览器：成员账号提交（校验、编号、任务搜索和预览）、模拟 `result.json` 后结果表和列表成功率、改状态为已完成。
-- 2026-10-21：本体卡片加仿真渲染图。新脚本 `scripts/embodiments/render_embodiments.py`：按 `env/robot_manager/robot_config/<robot_name>.py` 把每个本体单独放在地面上（最低网格点落地，固定底座所以和臂姿无关），初始化并保持默认关节角后，按连杆实际位置加边距取景（`set_world_pose`，初始化前的 USD 包围盒和稳定后的姿态对不上，Franka 第一版被裁掉），写 `real2sim/embodiments/<id>/preview/sim.png`（不入库）。平台扫描 `preview/`：卡片封面优先用渲染图，抽屉分「仿真渲染」「实拍照片」。`5090-2` 隔离目录 `/data/robodojo-runs/embodiment-render-20261021-144517`（GPU 4；G1-D 资产复制自 `g1d-mobile-20261021`，X5 / Franka 从共享库拷贝，共享库未改；要设 `OMNI_KIT_ACCEPT_EULA=YES`）渲出 g1d、g1d_mobile、x5、franka 四张，拷到部署机同一路径。两版 G1-D 外观相同（移动版只多底盘自由度），靠「变体」区分。验证：`test_server.py`（renders 扫描）、ruff；四张图逐张看过。
-- 2026-10-21：经用户同意，本会话把 PR #17（G1-D 桌面版 / 移动版，另一会话）合并进 `main`（`33c7157`）：在 `1d110fb` 上合并当时的 `main`，冲突在 `HANDOFF.md`、`README.md`、`_robot_info.json`、`CONTRACT.md`，都是两边各加内容，全部保留（CONTRACT 夹爪那条改为七个 G1-D 配置，HANDOFF 里桌面版配置数改为六个）；`check.sh` 27 passed 1 skipped（含 `test_g1d_body.py`）。直接推 `main`，PR #17 自动标为已合并。部署到 `5090-2`：平台服务用系统 Python 导入新 `build_asset.py` 正常，本体页出现 `g1d_mobile`（共 4 个本体）；部署机上和 `main` 一致的 `real2sim/embodiments/g1d/registration.json` 先挪开、快进后核对一致。另一会话的 worktree `../RoboDojo-g1d-mobile` 还停在 `1d110fb`。
-- 2026-10-21：G1-D 分为桌面版 `g1d`（腰、升降可选动作键）和移动版 `g1d_mobile`（加差速底盘 `base_velocity`，虚拟平面关节），接口按官方 unitree_sdk2；`5090-2` 上两版 `body_probe.py` 和量杯回归通过（分支 `chongzheng/robot-g1d-tabletop-mobile`）。
-- 2026-10-21：在线上平台代填 G1-D（`g1d`）的本体信息，内容全部取自本文件和配置：Unitree G1-D 桌面版、双臂 7 + 夹爪 1、Dex1-1 带相机夹爪、头部左眼 + 两腕部相机、30 Hz、`real2sim/robot/g1d_v4`；标定只有相机标为已完成（fx≈279.5 / 314，误差 0.4–3.6 px），关节零位无记录，夹爪和动力学未做，记录里写明原因和标定工具包未接入。署名「种政（agent 代填）」，负责人 chongzheng；`real2sim/embodiments/g1d/registration.json` 拷回入库。从这次起，按用户要求不再开 PR：仍在 worktree 短分支上改、本机跑检查、变基到最新 `origin/main` 后快进推送（不强推）。
-- 2026-10-21：数采平台新增「本体管理」选项卡（用户：G1-D 至少有桌面版和移动版两个本体了）。本体 = `env/robot_manager/robot_config/` 里的每个 robot_name（现在 g1d、x5、franka；PR #17 合并后 g1d_mobile 自动出现），加平台登记的本体；同一本体在各场景的站位配置（`env_cfg/robot/*.yml`）算一个，列出站位、臂 / 末端维度（`_robot_info.json`）、根节点位置、加载它的 env 配置和场景、有布局的任务和采集回合。抽屉可传照片，填名称、型号、变体、负责人（账号）、自由度、末端执行器、相机、控制频率、URDF 来源、真机、备注，以及相机 / 关节零位 / 夹爪 / 动力学四项标定状态和记录；流程 = 仿真接入、站位配置加四项标定。录入写 `real2sim/embodiments/<id>/registration.json`。「登记本体」两步向导给还没接入仿真的本体用，生成接入任务文本（URDF 转 USD、robot_config / robot_class / env_cfg/robot / `_robot_info.json`、对齐 CONTRACT、5090-2 关节探针）。顺带修复：抽屉里连续改两个字段时，第二次保存基于旧数据覆盖了第一次（`onFieldChange` 先在本地记录生效再保存）。验证：`test_server.py`（新增 `test_embodiments`、本体登记 / 照片 / 删除）、ruff；本机浏览器：三张本体卡片、G1-D 抽屉的 5 个站位、连续改三个字段都保存、登记新本体生成接入任务。PR #23 合并（`31ef96a`）并部署。
-- 2026-10-21：按平台登记新建深圳实验室场景 `real_scene5_shenzhen_lab`（env 配置 `g1d_shenzhen_lab`），卷尺定尺度，5090-2 上 `build_asset.py` 和脚本演示通过，经用户同意装库（不含量杯任务布局；装进的是迁移前的旧库，5090-2 共享库待补）；修 `build_asset.py` 相对 `--assets` 时的软链接问题。PR #22 合并（`2975b4a`）并部署到 `5090-2`。
-- 2026-10-21：登记任务的评测保留物体改为跟着角色走（用户：每个角色都要有候选和保留，干扰物也要有）：第 2 步每个角色分「训练候选」「评测保留」两个选择框，干扰物分「训练用」「评测保留」，去掉单独的「评测保留实例」栏；已是训练候选的物体不能再选为保留，反之亦然（保留的必须是训练里没见过的）。L3 只在选了保留物体时开启（多候选、干扰物只算训练多样性）。「目标布局数」改名「评测布局数」并注明只用于评测、训练数据量看合格回合目标。`registration.json`：角色和 `distractors` 各加 `holdout`，去掉 `holdout_objects`。顺带修复 PR #15 把 PR #14 的两处改回旧版的问题：实现任务文本里的杂物类别、抽屉里的「含杂物库：类别」（登记文件的 `clutter_categories` 一直正确）。验证：`test_server.py`、ruff；本机浏览器：两栏选择、双向互斥提示、L3 依据、评测布局数、实现任务文本和抽屉摘要。PR #21 合并（`d5db8aa`）并部署。
-- 2026-10-21：PR #19 合并（`2944698`）并部署；部署前删掉了部署机上和 `main` 内容一致的未跟踪 `real2sim/tasks/g1d_pour_beans_any_cups/registration.json`（sha256 核对过）。线上第一个场景登记 `real_scene5_shenzhen_lab`（深圳实验室，B5-2L，种政 10-21 12:08 登记：6 张照片、卷尺桌面 75 × 120 × 60 cm、厚 2 cm、四条腿白色圆角桌、储物柜 75×120×45 cm 金属、顶部条形面光源）拷回入库，照片走 LFS。还没建模，没量机器人站位，也没有标定板；部署 PR #21 时已核对一致、挪开后快进并放回真实照片，部署机上现在是跟踪文件。
-- 2026-10-21：登记任务的泛化等级不再手动勾选，按前面的选择自动开启（用户：干扰物、换物体、选场景本身就是泛化，最后一步重复）：L0 始终开；L1 = 第 4 步勾了位置或朝向；L2 = 第 3 步新加的「外观随机」（灯光、纹理、相机扰动）勾了任一项；L3 = 某角色候选物体多于 1 个、有干扰物或选了保留实例（保留实例挪到第 2 步）；L4 = 选了保留场景。第 4 步只显示各级开没开和依据，开启的级可改范围和目标布局数。`registration.json` 新增 `appearance`。另外三个登记向导对管理员不再强制「填完才能下一步」：跳过的项在底栏列出；提交前仍检查 ID（物体类别和编号、场景目录名、任务 ID），对管理员也生效；普通成员不变。验证：`test_server.py`、ruff；本机浏览器：管理员空表跳到最后一步、空后缀提交被拦、等级随选择开关、取消位置和朝向后 L1 关闭、L4 目标改 80 写进登记；场景向导管理员可跳；普通成员三个向导都被拦在第 1 步。
-- 2026-10-21：按用户口述在线上平台代登记任务 `g1d_pour_beans_any_cups`（任意杯子倒红豆）：源杯 / 目标杯各从 8 个杯子资产里选（measuring_cup 0/1、plastic_cup 0、plastic_mug 0、paper_cup 0/1、water_cup 0、cup 7；不能同一实例），红豆 100–300 颗随机，倒完两只杯子直立放回桌面、两臂回初始姿态且夹爪张开。agent 补的部分：成功判据阈值（目标杯 ≥ 95%、杯子倾角 < 10°、关节误差 < 0.05 rad）、35 s、训练场景为 4 个已建模场景、L0 + L1（位置和朝向随机）、中英文各 5 条指令。直接在 `5090-2` 用 `server.Store` + `write_task_registration` 写入（署名「种政（agent 代登记）」，负责人 chongzheng），`registration.json` 拷回入库。还没实现；两只量杯和 plastic_mug 不在共享库，实现时要先补。部署机上这个文件是未跟踪的，下次快进部署前先删掉它（内容和入库的一致）。
-- 2026-10-21：登记任务的位置随机移到第 4 步 L1（用户：位置泛化应属于泛化等级），第 2 步只选物体；L1 下勾「位置 / 朝向」，训练布局和 L1 评测集都按它们随机，范围仍由 coding agent 定，都不勾即固定摆放。`registration.json` 的随机字段从每个角色的 `randomize` 移到任务级 `randomize`。第 3 步场景不再每个场景一个下拉框（场景多了不好选），改为「训练场景」「L4 保留场景」两个搜索选择框：和物体选择共用组件（`PICK` 按键名区分物体和场景），带缩略图和悬停预览（桌面尺寸、env 配置、照片数），同一场景只能在一边，选进另一边自动移走；「加入全部已建模场景」一键加入。验证：`test_server.py`、ruff；本机浏览器：加入全部已建模场景、搜索、悬停预览、回车把实验室移到 L4 保留、L1 取消朝向后提交，登记和实现任务文本正确。PR #16 合并（`f717246`）并部署。
-- 2026-10-21：登记任务的物体角色不再手填 x/y 范围和朝向角度（用户：不要人为定这么细），改为「每回合随机」两个勾选项：位置、朝向（默认都勾）。`registration.json` 的角色字段由 `xlim/ylim/yaw_deg` 换成 `randomize: ["position", "yaw"]`；实现任务文本让 coding agent 按可达范围（桌面物体 y≈[-0.55, -0.25]）、物体不重叠且留抓取空间、按抓取方式定朝向来设范围，L0 孪生仍固定摆放，范围写进任务配置和交付说明。线上没有登记过任务，不用迁移。验证：`test_server.py`、ruff；本机浏览器里勾选、取消、提交，看了实现任务文本和抽屉摘要。PR #15 合并（`e1b347c`）并部署。
-- 2026-10-21：登记任务里的物体选择改为带预览的搜索列表（用户反馈：选的时候看不出是哪个）：输入名称、类别或 id 过滤，每行有缩略图，鼠标悬停（或方向键）在旁边浮出大图卡片（名称、id、尺寸、质量、入库状态；图取渲染图，没有就取实拍），回车或点击加入；已选标签带缩略图，悬停也能预览。干扰物的杂物库说明清楚了：它是共享资产库 `Object/RoboDojo/Clutter/`（95 类 193 个，`clutter.yml` 索引），任务配置的 `Clutter` 段引用它；勾选后列出各类别和数量，可只选部分类别（不选即全库），写进 `distractors.clutter_categories`。新接口 `GET /api/clutter` 从资产库镜像统计类别。杂物没有渲染图，只显示类别名。验证：`test_server.py`（`/api/clutter`）、ruff；本机用部署机的元数据镜像和主工作区的渲染图在浏览器里试了搜索、悬停预览、方向键 + 回车、标签预览、杂物类别写入登记。PR #14 合并（`99cf0b6`）并部署到 `5090-2`，线上镜像统计出杂物库 95 类 193 个。
-- 2026-10-21：任务登记不再让用户写语言指令：第 1 步改为中文「任务定义」（必填）、指令转写数量 N（1–50，默认 5）和指令语言（中文 / 英文，可多选，每种语言 N 条）。`registration.json` 的 `instruction` 换成 `definition` 和 `instructions: {count, languages}`。实现任务文本要求 coding agent 从定义总结指令并转写（不加定义外的信息，第一条为规范说法），写进 `real2sim/tasks/<任务>/instructions.json`，由 `gen_instruction` 返回（`desc_manager` 每回合随机选一句），用户审过再批量采集。平台扫描该文件：任务流程新增「语言指令」阶段（条数够了才通过），抽屉显示已写的转写和条数。去掉「其他泛化」里的「语言指令改写」预设。线上还没有登记过任务，不用迁移。验证：`test_server.py`（新字段、扫描 instructions.json）、ruff；本机浏览器里校验（缺定义、N=0、不选语言都被拦）、提交、放一份 2 条的 instructions.json 后阶段显示不足、抽屉列出转写。PR #13 合并（`518ec9c`）并部署到 `5090-2`。
-- 2026-10-21：任务负责人改为从平台账号里选（登记向导和任务抽屉都是下拉框，默认当前账号；存用户名、显示显示名）。新增所有登录用户可读的 `GET /api/members`（只有用户名和显示名，`/api/users` 仍只给管理员）；任务登记 JSON 的 `owner` 改为 `{username, name}`，取自任务记录顶层的 `owner`，不再放在 `reg` 里。线上还没有人填过负责人，不需要迁移。验证：`test_server.py`（成员接口对普通成员 200 且不含权限字段、登记 JSON 的负责人）、ruff；本机用非管理员账号在浏览器里看了两处下拉并保存。PR #12 合并（`fc0a742`）并部署到 `5090-2`，重启后未登录 `/api/members` 401、公网页面 200。
-- 2026-10-20：数采平台新增「登记任务」四步向导（新建或给已有任务登记泛化方案：物体角色和候选物体、干扰物、训练 / L4 保留场景、L0–L4 等级和范围、其他泛化），写 `real2sim/tasks/<任务>/registration.json`（PR #11，已部署到 `5090-2`）。
-- 2026-10-20：数采平台新增「登记场景」三步向导（≥ 5 张照片 + 卷尺实测 + 站位、标定板、环境、灯光等），写 `real2sim/scenes/<场景>/registration.json`，抽屉生成建模任务文本（PR #10，已部署到 `5090-2`）。
-- 2026-10-20：按平台登记新建耳机充电盒 `airpods/00000`（`make_airpods.py`，PR #7），实测尺寸和质量，`5090-2` 落地检查通过；经用户同意装进共享库，平台镜像已补上。
-- 2026-10-20：物体流程在建好之后能自动推进了（用户反馈 airpods 建好后流程不动、物理检验不应全靠人工、「训练 / 保留划分」没用）。原因：平台只看资产库镜像，agent 在隔离目录建好、未装共享库时平台看不到；`check_object.py` 只打印结果；尺寸写成「（高 × 宽 × 厚）：a × b × c」时解析成乱码，和 `measurements_mm` 对不上。改动：`check_object.py --image-dir` 在 `preview/` 里和 `sim.png` 一起写 `check.json`（落地结果、质量、尺寸、`measurements_mm`、资产路径），agent 可补 `checks`/`notes`（碰撞、抓取、盛液、渲染）；平台扫描它，资产库没有时用它的质量和尺寸做核对，「建模」与「入共享库」拆开，物理检验取 `check.json`、人工结论优先；尺寸解析支持括号名 + × 分隔值；删掉物体的训练 / 保留划分（没有代码读它）。建模任务文本和 `scripts/objects/SKILL.md` 同步。验证：`check.sh`、`test_server.py`（新增 check.json 回退）、解析 4 种写法、本机浏览器用 airpods 的真实 metadata 造 `check.json` 看流程 3/5 和物理检验显示；`check_object.py` 只做了编译检查，没在 GPU 上跑。airpods 要在合并部署后重跑一次 `check_object.py --image-dir` 并同步 `preview/`，流程才会在线上推进。
-- 2026-10-20：数采平台「登记物体」改成三步向导（分支 `chongzheng/platform-object-wizard`）：① 中英文名称、类型（类别由英文名自动生成，可改）、编号，多角度照片可拖放、可不传；② 实物测量（材质、颜色、质量、静摩擦、尺寸、外观、建模要求，可留空，但没照片时必须填尺寸）；③ 泛化：变体数量、允许变化的属性（颜色/材质/尺寸/形状）、泛化要求（可只写数量和要求，让 coding agent 设计参数）。`spec.json` 新增 `name_en`、`generalization`；物体抽屉可改英文名和泛化，「建模任务」文本按泛化设置要求在同类别后续空号建变体（不实测、标为泛化变体）。界面按 UI UX Pro Max skill（装在 `~/.claude/skills/ui-ux-pro-max`）的表单规范做了第二版：圆点连线步骤条、上标签两列网格、带单位输入、资产 ID 标签、大拖放区和方形缩略图、属性可选标签、数量步进器、泛化要求快捷示例、吸底操作栏；校验错误标在对应字段（`aria-invalid` 并聚焦），换步骤时聚焦首个输入，提交中按钮显示进度。验证：`test_server.py`（spec 新字段）、ruff；本机起服务在浏览器里走完三步（含 1280 宽和手机宽截图核对；校验、英文名转类别、拖放过滤非图片、提交、抽屉里改泛化写回 spec.json）。PR #5 合并（`8da8d30`），19:13 部署到 `5090-2`：推到临时分支再快进（线上未入库的登记改动不受影响），重启服务后页面和未登录 401 正常，隧道在。线上登记的 `measuring_cup/00001`（删 `IMG_4871.jpg`、新增 3 张照片和 `spec.json`，其中 `tempImageK59SQD.jpg` 与 `tempImageKLstnv.jpg` 内容相同）和 `plastic_mug/00000/spec.json` 拷回入库（分支 `chongzheng/platform-registrations-1020`）；合并后部署机要先删掉这些未跟踪的同名文件再快进。部署机上还有不明来源的未入库目录 `real2sim/scenes/g1d_green_table/`，没动。
-- 2026-10-20：新增物体建模 skill `scripts/objects/SKILL.md`（按平台登记建实物孪生刚体资产：各层放什么、生成脚本和 `metadata.json`/`measurements_mm` 约定、`5090-2` 隔离目录验证、登记与提交），`CLAUDE.md`、README 和平台「建模任务」文本指向它。用只读子 agent 按它规划重建 `plastic_mug/00000` 做了两轮演练，按发现的问题修正（现有 `metadata()` 还不写 `measurements_mm`、外径要排除把手、一个脚本生成整族物体、老脚本参数是类别目录等）；里面的服务器说明并入了另一会话「服务器切到 5090-2」对这份文件的改动。没有在 GPU 上按它实际建过物体。
-- 2026-10-20：数采平台图片和视频可以被浏览器缓存了（用户反馈每次打开都要重新加载，很慢）。原因：`/file` 不带 `Cache-Control`、`ETag`、`Last-Modified`，浏览器每次都整张重下；经隧道实测约 400 KB/s，物体页 63 张渲染图约 9.8 MB。现在 `/file` 带 `ETag`（mtime + 大小）和 `Last-Modified`，`Cache-Control: private, max-age=60, stale-while-revalidate=604800`，`If-None-Match` 命中回 304；页面本身 `no-cache`，部署后立即生效。服务端改为 HTTP/1.1 长连接（空闲 60 s 断开；在读请求体之前就拒绝的回复带 `Connection: close`，416 带 `Content-Length: 0`，视频拖动断开时关连接）。验证：`test_server.py`（新增 ETag/304、页面 no-cache、同一连接连续 416/200/304、未登录上传关连接）、ruff 0.11.7；浏览器里第二次打开物体页，68 个文件全部来自缓存，传输 0 字节（第一次 9.8 MB）。未做：缩略图（服务器系统 Python 没有 Pillow，标准库解不了图片），首次打开仍要下原图。
-- 2026-10-20：学校场景和杯盘上了数采平台：部署仓库已在 `aea8d4a`（另一个会话部署）；补了场景的 LFS 文件，场景预览图（两张源孪生渲染转 jpg、一张 Isaac 头部画面）放在部署机的 `real2sim/scenes/real_scene4_school/preview/`（不入库），物体渲染图放在 `real2sim/objects/Rigid/paper_*/*/preview/`，元数据放进资产库镜像；重启服务后用平台的扫描函数核对：场景关联 `g1d_school`、已构建、3 张预览；5 件物体都有生成脚本、质量、尺寸和渲染图。页面要登录，没有在浏览器里看。
-- 2026-10-20：接入学校实验室绿幕桌（`real_scene4` / `g1d_school`）和纸杯、纸盘资产，来自同事的 MuJoCo 孪生（PR #2）。
-- 2026-10-20：采集、评估流水线规范化合并进 `main`（PR #1）：数据契约、通用采集流水线、场景工具、Agent 文档和 CI。
-- 2026-10-20：随机朝向那批 100 条数据私有上传 ModelScope（`4562fb4`）。
-- 2026-10-19：随机倒豆手、杯子偏航和大范围杯位（`a1b6db5`），修复量杯在倒豆循环里的豆子计数；按这套设置采完 100 条，左右手各 50（`353730a`）。
-- 2026-10-19：100 条量杯数据上传 ModelScope 私有仓库；平台的物体登记简化（取消角色字段，尺寸改为自由文本）。
-- 2026-10-19：用实测量杯重采 100 条；夹持点从杯口下 32 mm 改为 45 mm（高杯在夹爪里会转动）。
-- 2026-10-19：量杯、塑料马克杯、红豆按实测重建；红豆改用等体积的 5.6 mm PBD 颗粒，0.1 g。
-- 2026-10-19：新增数采平台（场景、物体、任务、质检、Sim↔Real 指标），加了账号、管理员和物体照片，部署到 `5090-2`。
-- 2026-10-19：旧量杯加 4 mm 豆子的 100 条批次被取代（导出停在 8 条）。
-- 2026-10-17：新任务 `g1d_pour_beans_measuring_cups`；接入带相机的 Dex1-1 夹爪；新增三个塑料杯资产。
-- 2026-10-16：三个场景各自成为 env 配置并装入共享库；自建资产移到 `real2sim/`；相机按棋盘格和真机画面重新标定；新任务 `g1d_pour_beans_cup_to_cup`。
-- 2026-10-14：倒水任务改为倒红豆；修复拾取和叠块（TCP 雅可比、线性 PD 定心）；重建实验室场景。
-- 2026-10-13：搭建服务器环境，接入 G1-D + Dex1；冷水壶资产，以及流体检查只能走 CPU 状态管线。
+- **2026-11-09 RSI 分支整理**（`chongzheng/rsi-openwam-start`，本 PR）：RSI 终评和发布工具合进 `main`：`rsi_final.py`、`rsi_release.py`、`rsi_oss_copy.sh`、`upload.py --token-file`、`rsi/train_selection.json`（v0.12 训练挑选）、`rsi/official_frames.json`、registry 里第 1–4 轮 8 条发布。终评结论：M_4 21.9 对 M_0 21.1，配对 +0.8 [-1.9, +3.5] 不显著，RSI 到此结束。该线 10-29 至 11-02 的记录补进 `docs/history/handoff/2026-10-27_2026-11-02.md` 末尾。另把三个 RSI 专家分支合成 `chongzheng/rsi-x5-experts`、毛巾分支开成 draft #199（见「进行中」）。
+  - 验证：`bash scripts/check.sh`（见 PR）；冲突按两边都留（`rsi/AGENTS.md`）、分支版本（`upload.py` 多跳过 `.cache`）、按名并集（`registry.json`）解决。
+
+- **2026-11-09 专家脚本版本和数据看板**（`chongzheng/platform-expert-versions`，[PR #198](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/198)、[BanzhiFlywheelWeb#10](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/10)）：版本登记在 `scripts/datagen/experts.json`，每个版本是插件 + commit + 它 import 到的全部源文件的 sha256；从 git 回填了 14 个任务的 17 个版本。用 `experts.py list|status|add|materialize` 管理，`collect.py` / `run_batch.py --expert vN` 在代码不符时拒绝运行，`quality.json` 和 registry 都写 `expert`。平台：任务详情有「专家版本」，采集向导可选版本（服务端校验）；「数据质检」改成从「数据集」进入的「数据看板」，只留「标记问题」（F），合格 = 严格判据成功且没被标记。3 个不在 `main` 历史里的版本 commit 打了 tag `experts/<task>-vN`。
+  - 验证：CI 通过；本地预览了看板、标记、任务详情和向导。没跑 GPU 采集。
+  - 遗留：当前 `main` 上多数任务和最新版本有差异（共享的 `scripted_demo.py` 后来又改过），下次正式采集前先 `experts.py status`，确认改动后 `add` 一个新版本。说明在 `scripts/datagen/SKILL.md`「专家版本」。
+
+- **2026-11-08 HANDOFF 精简和 PR 整理**（`chongzheng/docs-gpu-hosts-15`，[PR #196](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/196)）：内网 5090 更新为 `5090-1` … `5090-15`（`AGENTS.md`）；原 2275 行 HANDOFF 按周原样归档到 `docs/history/handoff/`，本文件重写为当前状态 + 待办；交接规则加上归档要求。同一会话合并了 #185、#194、#195（`main` 合进 PR 分支解决 `HANDOFF.md`、`scripts/check.sh` 冲突，CI 通过），并清理了已合入的分支和 worktree。验证：`git diff --check`，脚本核对原文每一行非空内容都在归档里，`test_sand3d.py` / `scripts/cluster` 本地通过。
+- **2026-11-08/09 倒豆子 Plus 评测和失败归因**（#197）：两份 OpenWAM 6k 各 961 个有效回合，平台 18 条评测记录和头部相机视频已发布；归因报告和下一轮 500 条配方（布局 `recipe` 模式、采集插件 `g1d_pour_beans_plus_v2`）。本地 `check.sh` 282 passed。
+- **2026-11-08 Sand3D 公开刚体导入**（#194、#195）：1970 候选 → 1389 转换 → 967 通过落地和渲染，已入资产库；`object_names.json` +1389 条。抓取、任务都没验。
+- **2026-11-06/08 Slurm 试点集群**（#185）：见「服务器」；OBS 挂载在 15 台上可写，但 key 没有删除权限，挂载里 `rm` / `mv` 会报 I/O 错误。
+- **2026-11-06 倒豆子 Plus 窄泛化对照组**（[PR #192](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/192)、#193）：深圳实验室只泛化杯位和干扰物，12 台 5090 采 3679 次、1140 合格，导出 1000 回合 / 25.5 GB，`audit.py` 1000/1000；发布到 OSS、ModelScope 私有、数据质检，平台数据集草稿 `beans_plus_narrow@v1`，DLC 训练已提交，`r2s deploy 1254cb3`。没做开环回放抽查。
+- **2026-11-06 办公室 `real_scene1` 按照片重建三版**（#188–#191）：撤销房间平移，办公桌靠窗，加两层 L 形侧柜、木纹、库里的杯子和篮子，西墙西移 0.4 m；`check_scene.py` 31/31，RTX 对色 |ΔL\*| 4.7，`g1d_general_pickup` seed 0 成功。资产库待审核（见上）。
+- **2026-11-05/06 倒豆子 Plus 分级泛化基准**（[PR #183](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/183)）：325 个专家可解布局冻结在 seed 1320–1328，平台建了 9 个基准；没用策略实跑。
+- **2026-11-04/05 G1-D 黑色外观件和四只灵巧手进本体管理**（PR #177）：`r2s deploy 231eb87`，封面重渲不再陷进地板；`g1d_mobile` 封面没重渲。
+- **2026-11-04 公开数据集巡检**（BanzhiFlywheelWeb #3–#6）：数据清单随 `/mnt/data/datasets` 盘点自动刷新，巡检协议 `scripts/datasets/PATROL.md`。
+- **2026-11-03/05 倒豆子 Plus 任务和 1000 条数据**（#179）：任务、54 只训练杯池、专家、五维泛化布局；`g1d_pour_beans_plus_1000` 上传 ModelScope 私有 `ChongZheng/g1d_pour_beans_plus_1000`。
+
+更早的任务见归档。
+
+## 历史归档
+
+`docs/history/handoff/`（2026-11-08 从本文件原样移出，按日期从新到旧）：
+
+| 文件 | 内容 |
+| :-- | :-- |
+| `2026-11-03_2026-11-08.md` | 倒豆子 Plus、办公室重建、平台拆仓 / 资产库 / 模型管理、数据集巡检、灵巧手、刚体豆、Slurm、Sand3D、倒豆失败归因等 43 节 |
+| `2026-10-27_2026-11-02.md` | 平台测试基准 / 评测 / 数据质检、积木任务和数据、红豆标定、倒半杯、毛巾、RSI 协议等 90 节 |
+| `2026-10-20_2026-10-26.md` | 平台登记向导、深圳实验室、G1-D 桌面 / 移动版、夹爪、RSI 资产、Motus 评测等 42 节 |
+| `2026-10-13_2026-10-19.md` | 流水线规范化、办公室量杯倒豆数据等 3 节 |
+| `sessions.md` | 各会话分支的一行摘要（原文件开头） |
+| `timeline.md` | 10-13 至 11-02 按天的简短历史 |
+| `status-snapshot-2026-11-08.md` | 精简前的「项目状态」「剩余事项与风险」「下一会话」原文 |
+
+更早的逐次实验细节：`git show 4fb9290:HANDOFF.md`。

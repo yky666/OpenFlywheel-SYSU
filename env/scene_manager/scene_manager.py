@@ -17,6 +17,7 @@ from env.scene_manager.objects.dynamic import DynamicObject
 from env.scene_manager.objects.fluid import FluidObject
 from env.scene_manager.objects.garment import GarmentObject
 from env.scene_manager.objects.geometry import GeometryObject
+from env.scene_manager.objects.granular import GranularObject
 from env.scene_manager.objects.ground import Ground
 from env.scene_manager.objects.light import Light
 from env.scene_manager.objects.primitives import PRIMITIVE_MAP
@@ -25,6 +26,11 @@ from env.scene_manager.objects.room import Room
 from env.scene_manager.objects.table import Table
 from env.seeding import seed_everywhere
 from utils.path import *
+
+LAYOUT_METADATA = (
+    *("Light", "Room", "Ground", "Background", "Table"),
+    *("Robot", "Instruction", "Camera", "Imaging", "Generalization"),
+)
 
 
 class SceneManager:
@@ -373,7 +379,7 @@ class SceneManager:
             self._garment_objects[env_id][obj_key] = obj
         elif isinstance(obj, GeometryObject):
             self._geometry_objects[env_id][obj_key] = obj
-        elif isinstance(obj, FluidObject):
+        elif isinstance(obj, FluidObject | GranularObject):
             self._fluid_objects[env_id][obj_key] = obj
 
     def _setup_background(self):
@@ -530,7 +536,7 @@ class SceneManager:
         """Create object based on its type.
 
         Args:
-            obj_type: Object type (rigid, dynamic, geometry, garment, fluid, articulation)
+            obj_type: Object type (rigid, dynamic, geometry, garment, fluid, granular, articulation)
             prim_path: Prim path for the object
             usd_path: USD file path (if applicable)
             primitive_type: Primitive type name (if applicable)
@@ -541,6 +547,24 @@ class SceneManager:
         Returns:
             Created object instance
         """
+        # Explicit per-asset backend also applies to registrations with Rigid IDs.
+        # Ordinary rigid assets preserve their existing factory path.
+        if obj_type in ("rigid", "dynamic", "garment") and usd_path:
+            from env.scene_manager.objects.asset_defaults import with_asset_defaults
+
+            inst_cfg = with_asset_defaults(usd_path, inst_cfg)
+            if inst_cfg.get("physics", {}).get("backend") == "isaac_physx_fem":
+                from env.scene_manager.objects.deformable import DeformableObject
+
+                return DeformableObject(
+                    prim_path=prim_path,
+                    usd_path=usd_path,
+                    inst_config=inst_cfg,
+                    env_origin=self.sim.scene.env_origins[env_id],
+                    default_pos=default_pos,
+                    default_ori=default_ori,
+                    scale=scale,
+                )
         base_args = {
             "prim_path": prim_path,
             "usd_path": usd_path,
@@ -575,6 +599,11 @@ class SceneManager:
                 env_origin=self.sim.scene.env_origins[env_id],
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},
             )
+        elif obj_type == "granular":
+            return GranularObject(
+                env_origin=self.sim.scene.env_origins[env_id],
+                **{k: v for k, v in base_args.items() if k != "primitive_type"},
+            )
         elif obj_type == "articulation":
             return ArticulationObject(
                 env_origin=self.sim.scene.env_origins[env_id],
@@ -598,7 +627,9 @@ class SceneManager:
         exclude_types = exclude_types or []
         # Create new objects for this environment
         for physics_type in objects_cfg:
-            if physics_type in ["Light", "Room", "Ground", "Background", "Table"]:
+            # Robot (its start joints), Instruction, Camera (extrinsic offsets), Imaging (image perturbation) and
+            # Generalization (what a generator drew) are layout metadata, not objects
+            if physics_type in LAYOUT_METADATA:
                 continue
             for cat_name in objects_cfg[physics_type]:
                 if self.is_global_config_key(cat_name):

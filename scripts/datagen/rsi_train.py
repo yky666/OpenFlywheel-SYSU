@@ -424,14 +424,17 @@ def per_gpu_batch(global_batch, nodes, gpus=GPUS_PER_NODE):
 
 
 def dlc_job(name, command, nodes, a):
-    """CreateJob body: `nodes` Worker pods of 8 GPUs; DLC sets RANK / WORLD_SIZE / MASTER_ADDR, which train.sh reads."""
-    resources = dict(CPU=str(a.cpus), GPU=str(GPUS_PER_NODE), Memory=a.memory, SharedMemory=a.shm)
+    """CreateJob body: `nodes` Worker pods of a.gpus_per_node (default 8) GPUs; DLC sets RANK / WORLD_SIZE /
+    MASTER_ADDR, which train.sh reads."""
+    gpus = getattr(a, "gpus_per_node", GPUS_PER_NODE)
+    resources = dict(CPU=str(a.cpus), GPU=str(gpus), Memory=a.memory, SharedMemory=a.shm)
     spec = dict(Type="Worker", PodCount=nodes, Image=a.image, RestartPolicy="Never", ResourceConfig=resources)
     return dict(
         WorkspaceId=a.workspace,
         DisplayName=name,
         JobType="PyTorchJob",
         ResourceId=a.resource_id,
+        Priority=getattr(a, "priority", 9),
         Accessibility="PRIVATE",
         JobMaxRunningTimeMinutes=a.max_minutes,
         DataSources=[dict(DataSourceId=a.data_source, MountPath=MOUNT, MountAccess="RW")],
@@ -823,6 +826,7 @@ def main(argv=None):
     p.add_argument("--image", default="acr-gpu-registry-vpc.cn-beijing.cr.aliyuncs.com/gpu/sglang:jepa-wam")
     p.add_argument("--workspace", default=os.environ.get("PAI_WORKSPACE_ID", "419331"))
     p.add_argument("--resource-id", default="quotajz7caynwy4i", help="the workspace's Lingjun quota")
+    p.add_argument("--priority", type=int, default=9, choices=range(1, 10), help="dlc: queue priority (9 highest)")
     p.add_argument("--data-source", default=DATA_SOURCE)
     p.add_argument("--cpus", type=int, default=160)
     p.add_argument("--memory", default="1600Gi")
