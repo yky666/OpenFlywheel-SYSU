@@ -66,6 +66,10 @@
 
 ## 最近任务
 
+- **2026-11-09 ds_scan 归档挂起和 LeRobot 目录条数**（`cursor/ds-scan-hang-and-parquet-00d5`）：`r|` 在结束标记处停读且不关外部 gzip 管道，看门狗先停，`wait()` 与 `gzip -dc` 的 `pipe_write` 对死。现关闭读端并在 `DS_SCAN_CLEANUP`（默认 15s）内回收；完整 tar 的 SIGPIPE / gzip exit 2 保留单元，截断和 gzip exit 1 仍写 `.failed`。目录 parquet 在 LeRobot 树上按 `episode_index`（否则用对得上的 info.json）计条数，帧数只算 data 行；步长不稳或与 fps 冲突则时长留空。其他格式和已有单元 JSON 的算法不变。
+  - 验证：`pytest scripts/datasets/test_ds_scan.py test_ds_apply.py` 16 passed；`ruff check` 与 `ruff format --check`。生产 `/root/ds_scan.py` 与仓库当时文件 sha256 `cfe89159be4ffae67d43ebfc61f127f286881bbe2b48116bb342b8af1c91e581` 相同。没上机器、没改数据集。
+  - 遗留：部署要同时换 `ds_scan.py` 和 `ds_report.py`。292 个已完成归档单元不用删；so101 那次 dir 单元没有 `role`，不删会继续按「一文件一条」汇总。`units/*.json` 仍匹配不到以点开头的单元名（扫描根上的文件）。
+
 - **2026-11-09 数据集列表改列、巡检改成一天一次**（`chongzheng/platform-simds-columns`，[BanzhiFlywheelWeb#11](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/11)）：仿真平台「数据集」列表去掉「采集数据」列，「回合」改为「Episode」，新增「时长」（registry 的 frames ÷ fps，`sim_datasets.parts()` 带上 `fps`），「平台回合」改为单行的「合格」（合格数 / 发布到平台的 Episode 数）；任务列截断、不换行。组成表和看板同样改。具身数据清单巡检超过 26 小时没报告才标红（原来 1 小时）。验证：内联脚本语法、`test_dataset_catalog.cjs`、`src/real2sim_platform` 32 passed；本地预览列表和看板。
 - **2026-11-09 专家脚本版本和数据看板**（`chongzheng/platform-expert-versions`，[PR #198](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/198)、[BanzhiFlywheelWeb#10](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/10)）：版本登记在 `scripts/datagen/experts.json`，每个版本是插件 + commit + 它 import 到的全部源文件的 sha256；从 git 回填了 14 个任务的 17 个版本。用 `experts.py list|status|add|materialize` 管理，`collect.py` / `run_batch.py --expert vN` 在代码不符时拒绝运行，`quality.json` 和 registry 都写 `expert`。平台：任务详情有「专家版本」，采集向导可选版本（服务端校验）；「数据质检」改成从「数据集」进入的「数据看板」，只留「标记问题」（F），合格 = 严格判据成功且没被标记。3 个不在 `main` 历史里的版本 commit 打了 tag `experts/<task>-vN`。
   - 验证：CI 通过；本地预览了看板、标记、任务详情和向导。没跑 GPU 采集。
