@@ -25,6 +25,26 @@ def test_worker_recipe_preserves_datasets_and_overrides(monkeypatch):
     assert train.dataset_name(args.dataset[0]) == "first set"
 
 
+def test_init_from_one_checkpoint_of_a_run_dir(tmp_path):
+    run = tmp_path / "out" / "2026-11-05_21-49-09"
+    (run / "tokenizer" / "google").mkdir(parents=True)
+    (run / "tokenizer" / "google" / "spiece.model").write_bytes(b"t")
+    for name in ("checkpoint_step_5000.safetensors", "checkpoint_step_6000.safetensors", "config.yaml"):
+        (run / name).write_bytes(b"x")
+    ckpt = str(run / "checkpoint_step_6000.safetensors")
+    assert not train.init_found(ckpt)
+    (run / "normalization_stats.npy").write_bytes(b"n")
+    assert train.init_found(ckpt) and not train.init_found(str(run / "checkpoint_step_7000.safetensors"))
+    train.fetch_init(ckpt, tmp_path / "init")
+    got = sorted(str(p.relative_to(tmp_path / "init")) for p in (tmp_path / "init").rglob("*") if p.is_file())
+    assert got == [
+        "checkpoint_step_6000.safetensors",
+        "config.yaml",
+        "normalization_stats.npy",
+        "tokenizer/google/spiece.model",
+    ]
+
+
 def test_dlc_defaults_keep_legacy_callers_compatible():
     args = SimpleNamespace(cpus=16, memory="64Gi", shm="8Gi", image="image", workspace="w", resource_id="r",
                            max_minutes=60, data_source="d")  # fmt: skip
