@@ -176,3 +176,11 @@
 倒豆装豆检查（2026-11-03，`scripts/objects/check_cup_holds_beans.py`，结果 `real2sim/objects/cup_beans_check.json`）：共享库 138 件杯子固定住倒入任务红豆，128 件 ≥ 95% 装住；Real2Sim 60/60、RoboDojo 官方 26/27、GenieSim 12/18（`benchmark_beer_mug` 都建模了杯里的啤酒，杯腔只剩上面 1–7 cm）、SimReady 30/33（`dishware_mug_a01` 碰撞体封口，`kitchenware_cup_d01` 碰撞体没有杯壁）。SimReady 的杯子没有 `object.usd(z)`，任务加载器还读不到。
 
 866 条已显示于平台「AgiBot GenieSim」分组。尺寸/质量/摩擦为源模型参数而非实测；抓取、容器、任务与真机一致性未验收。原始 checkout 必须保留，适配层引用其模型和材质；SDK 内置 MDL 在 Isaac Sim 运行时解析，不打包不完整的着色器副本。详细文件与验证入口见 HANDOFF 的 GenieSim 条目。
+
+## Sand3D 公开刚体（2026-11-08）
+
+公开泛化候选，不是实测孪生，也不是积木库。导入脚本 `scripts/objects/sand3d.py`。来源是 Hugging Face `Sandflow/sand3d-simready`（2 334 件）和 `Sandflow/sand3d-articraft`（9 209 件）里 `n_joints = 0` 的行；数据集文件 CC-BY-4.0，每件另保留 `source_license` 与 `attribution`。库代码 Apache-2.0（https://github.com/Sandflow-ai/sand3d）。`select` 不读取、不执行 `program` 列。
+
+上游 USDA 为 Z 向上、米制，带刚体；官方导出不含质量、惯量、摩擦和碰撞体。`convert` 只收最长边 3–50 cm 的无关节物体，写成 `Assets/Object/RoboDojo/Rigid/sand3d_<family>/<编号>/object.usdz`：凸包碰撞（多于 64 顶点时收到 64），质量为凸包体积 × 250 kg/m³ 的估计值，`metadata.json` 的 `source` 写明估计方法和两级许可，`runtime_ready` 为 false。摩擦用加载器默认 0.6 / 1.5。有关节的行在 `select` 里排除。不写入 `Object/Blocks/`，不替换 88 件 `wood_block_*`。
+
+共享库未装。仓库不包含 USDA 或生成结果。GPU 落地（`check_object.py`）通过之前不要 `asset_client.py submit`。CPU 单测：`scripts/objects/test_sand3d.py`。
