@@ -41,7 +41,6 @@
 - 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
 - 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.5（11-09 起一天一轮，每轮都做实测缺口和元数据补全）；新建数据集组的名称、链接、来源类型等由管理员补。
 - 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
-- `dsw-1` 的 `/mnt/data`（ossfs2）11-09 12:22 被容器内存 OOM 杀掉后一直断开（「传输端点尚未连接」），数据集扫描、巡检状态和资产库的 OSS 备份都受影响：在 PAI 控制台重启 `dsw-1` 实例，或确认平台会自动恢复。
 - H20 旧质检网页停用：新页面确认无误后，用户自己停 `dsw-share1` 上的 18761 服务、quality-public 和 cloudflared，并处理本地 `/mnt/data_quality_check`。以后流水线结果放 NAS 的 `/mnt/workspace/data_quality_check/`。
 - G1-D `arm` 执行器 `effort_limit_sim=100` 要改回 URDF 值（肩肘 25、腕 5 N·m），用户已要求，单独开分支并做 GPU 回放验证，在 CONTRACT 记一笔。
 
@@ -68,9 +67,10 @@
 
 ## 最近任务
 
+- **2026-11-09 dsw-1 实例重启后恢复数据后端**（只改 HANDOFF）：`dsw-1` 的 ossfs2 12:22 被容器内存 OOM 杀掉，用户 14:2x 重启实例修好 OSS 挂载，但容器层的 `/root/r2s-data`（代码、密钥、`run.sh`、`backup.env`）和 `~/.ssh/r2s_data_tunnel` 跟着丢了，数据平台后端一度停服。恢复步骤（下次照做）：`split.sh install-data` → 把它打印的新公钥换进 `Aliyun:~/.ssh/authorized_keys` 里 `permitlisten="127.0.0.1:18766"` 那一行（旧文件留在 `authorized_keys.bak-20261109-dsw1`）→ `split.sh data <sha>` → 写回 `/root/r2s-data/backup.env`（`R2S_BACKUP_HOST=root@116.63.180.90`、`R2S_BACKUP_PORT=34142`），把 5090-2 的主机指纹加进 `known_hosts`（核对过是 `SHA256:ycYJQcWA…`）→ 再跑一次 `install-data`，让备份循环起来。验证：`split.sh status` 显示两条隧道都 up，数据集状态、资产库、`/api/qc/*` 都返回 200，备份 SSH 能连通，质检默认批次的缓存已预热。巡检报告还停在 11-08 11:34，OSS 断开期间巡检没有跑。
 - **2026-11-09 数据平台 · 质检接入 H20 质检流水线**（`chongzheng/platform-data-qc`，[BanzhiFlywheelWeb#12](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/12)、[#13](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/13)）：H20 上旧质检网页（`dsw-share1:/mnt/data_quality_check/web/quality-pipeline/current`）的后端移植成 `BanzhiFlywheelWeb/qc.py`，由 `dsw-1` 数据后端提供 `/api/qc/*`，读 NAS 上的 `/mnt/workspace/data_quality_check/`（整目录 16.4 GB 已从 `dsw-share1` 本地盘 rsync 过去；批次里记的旧路径 `/mnt/data_quality_check` 由 `qc.py` 换算）。页面「数据平台 · 质检」有四个视图：概览、工作台、关联文件、规则；Episode 和文件详情在抽屉里，可导出 CSV。人工复核只有数据平台管理员能写，署名取账号，存 `$DATA_STATE/qc_reviews.sqlite3`。约定：流水线运行中写本地盘，跑完整体同步到 NAS（SPLIT.md「质检结果」）。
   验证：在 `dsw-1` 上对 NAS 副本做 31 个查询，结果和旧服务逐字段一致（6 个批次的概览和规则、文件、列表、详情）；用真实数据本地预览四个视图；`test_split.py` 加了网关路由、只有管理员能复核、署名、导出的测试，`src/real2sim_platform` 32 passed。已部署 `split.sh data|gateway 49b4781`，默认批次缓存已预热（概览冷读约 40 s，之后 0.02 s）。#13 修了概览按 Episode 逐条打开复核库的问题：复核库在 NAS 上，修之前每次请求要 141 s。
-  遗留：旧服务（`dsw-share1` 127.0.0.1:18761、quality-public、cloudflared）和本地目录由用户自己停用和清理。`dsw-1` 的 OSS 挂载（ossfs2）11-09 12:22 被容器内存 OOM 杀掉，`/mnt/data` 断开，数据集扫描和巡检状态读不到，要在 PAI 控制台重启实例或等平台恢复。
+  遗留：旧服务（`dsw-share1` 127.0.0.1:18761、quality-public、cloudflared）和本地目录由用户自己停用和清理。
 - **2026-11-09 数据集列表改列、巡检改成一天一次**（`chongzheng/platform-simds-columns`，[BanzhiFlywheelWeb#11](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/11)）：仿真平台「数据集」列表去掉「采集数据」列，「回合」改为「Episode」，新增「时长」（registry 的 frames ÷ fps，`sim_datasets.parts()` 带上 `fps`），「平台回合」改为单行的「合格」（合格数 / 发布到平台的 Episode 数）；任务列截断、不换行。组成表和看板同样改。具身数据清单巡检超过 26 小时没报告才标红（原来 1 小时）。验证：内联脚本语法、`test_dataset_catalog.cjs`、`src/real2sim_platform` 32 passed；本地预览列表和看板。
 - **2026-11-09 专家脚本版本和数据看板**（`chongzheng/platform-expert-versions`，[PR #198](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/198)、[BanzhiFlywheelWeb#10](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/10)）：版本登记在 `scripts/datagen/experts.json`，每个版本是插件 + commit + 它 import 到的全部源文件的 sha256；从 git 回填了 14 个任务的 17 个版本。用 `experts.py list|status|add|materialize` 管理，`collect.py` / `run_batch.py --expert vN` 在代码不符时拒绝运行，`quality.json` 和 registry 都写 `expert`。平台：任务详情有「专家版本」，采集向导可选版本（服务端校验）；「数据质检」改成从「数据集」进入的「数据看板」，只留「标记问题」（F），合格 = 严格判据成功且没被标记。3 个不在 `main` 历史里的版本 commit 打了 tag `experts/<task>-vN`。
   - 验证：CI 通过；本地预览了看板、标记、任务详情和向导。没跑 GPU 采集。
