@@ -8,6 +8,8 @@ a chunk that recorded nothing skips its first layout (status.json "skipped", ret
 Workers on one GPU start one at a time: each next one starts only after the previous one has taken its first sim step.
 Started together on an H20, about half of them hang at the first camera capture; a worker that has not stepped within
 --start-timeout is killed and its chunk queued again, up to 3 times.
+Workers end an episode once it can no longer be accepted (scripts/datagen/early_abort.py) unless --no-early-abort;
+collection_config.json records which ("early_abort"), and --resume of a run without it runs episodes to the end.
 
 Usage (Isaac env python, repo root):
     python scripts/datagen/run_batch.py --task g1d_pour_beans_measuring_cups --env-cfg g1d_beans_collect \
@@ -173,6 +175,7 @@ def main():
     parser.add_argument("--no-trajectory", action="store_true", help="sidecars only (expert feasibility filter)")
     parser.add_argument("--plugin", help="collect.py --plugin: another plugin of the task")
     parser.add_argument("--expert", help="collect.py --expert: expert version of the task (experts.json), e.g. v2")
+    parser.add_argument("--no-early-abort", action="store_true", help="collect.py --no-early-abort")
     args = parser.parse_args()
     config_path = args.output / "collection_config.json"
     if args.resume:
@@ -181,6 +184,7 @@ def main():
             setattr(args, key, config[key])
         args.no_trajectory = config.get("no_trajectory", False)
         args.plugin = config.get("plugin")
+        args.no_early_abort = not config.get("early_abort", False)  # runs from before early_abort.py ran to the end
         args.expert = (config.get("expert") or {}).get("version") if config.get("expert_pinned") else None
         config.setdefault("resumed_unix", []).append(time.time())
         expert_version(args)
@@ -202,6 +206,7 @@ def main():
             target=args.target,
             no_trajectory=args.no_trajectory,
             plugin=args.plugin,
+            early_abort=not args.no_early_abort,
             expert_pinned=bool(args.expert),
             revision=code_revision() or (dict(commit=args.revision, dirty=None) if args.revision else None),
             started_unix=time.time(),
@@ -237,6 +242,7 @@ def main():
             cmd += ["--no-trajectory"] if args.no_trajectory else []
             cmd += ["--plugin", args.plugin] if args.plugin else []
             cmd += ["--expert", args.expert] if args.expert else []
+            cmd += ["--no-early-abort"] if args.no_early_abort else []
             # With every GPU visible each worker also keeps a CUDA context on all the others (~250 MB each), which
             # with 4 workers per GPU on 8 GPUs pushes a card past 32 GB.
             run_env = dict(env, CUDA_VISIBLE_DEVICES=str(gpu))
