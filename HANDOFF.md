@@ -40,7 +40,7 @@
 - 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
 - 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.5（11-09 起一天一轮，每轮都做实测缺口和元数据补全）；新建数据集组的名称、链接、来源类型等由管理员补。
 - 确认 DSW 里 `data-eai`（`/mnt/data`）的高级配置是 `{"mountType":"ossfs","fs.ossfs.args":"-ototal_mem_limit=4294967296, -oreaddirplus=false, -oinode_cache_eviction_threshold=300000"}`（11-09 两次 `ossfs2` OOM 断挂载；容器里看不到它是否生效）。
-- 给巡检 agent 加上 `scripts/datasets/QC.md` 的每日一轮（排在巡检之后，和扫描合计 ≤ 3 个 OSS 读进程），并把 `PATROL.md` 新的读进程额度交给它；挂载恢复后 `ds_qc.py next` 会自动重排被中断的 AgiBotWorld-Beta 和 so101。
+- 给巡检 agent 加上清洗协议（`BanzhiFlywheelWeb/DATASET_QC.md`，平台上 `/DATASET_QC.md`）的每日一轮（排在巡检之后，和扫描合计 ≤ 3 个 OSS 读进程），并把 `PATROL.md` 新的读进程额度交给它；挂载恢复后 `ds_qc.py next` 会自动重排被中断的 AgiBotWorld-Beta 和 so101。
 - 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
 - H20 旧质检网页停用：新页面确认无误后，用户自己停 `dsw-share1` 上的 18761 服务、quality-public 和 cloudflared，并处理本地 `/mnt/data_quality_check`。以后流水线结果放 NAS 的 `/mnt/workspace/data_quality_check/`。
 - G1-D `arm` 执行器 `effort_limit_sim=100` 要改回 URDF 值（肩肘 25、腕 5 N·m），用户已要求，单独开分支并做 GPU 回放验证，在 CONTRACT 记一笔。
@@ -64,7 +64,7 @@
 2. 倒豆子 Plus：按配方采 500 条（命令见失败归因报告第五节），和 DLC 6k / 20k 两个作业的结果比较。评测原始数据在 `5090-4/5` 的 `/dev/shm`，重启就没了，要留先打包。
 3. 积木 / 分拣 9 份数据上传（`scripts/datagen/SKILL.md` 第 8 步），原子任务和新造型补测试基准。
 4. 处理「待人工处理」里需要动代码的项（G1-D 手臂力矩）和开着的 PR。
-5. 数据清洗：看「数据平台 · 质检」上 `dsw-1` 后台批次的结果，拒绝率异常的数据集复核规则；接着做 AgiBotWorld Alpha 的专用转换器（`QC.md` 第 5 节）。
+5. 数据清洗：看「数据平台 · 质检」上 `dsw-1` 后台批次的结果，拒绝率异常的数据集复核规则；接着做 AgiBotWorld Alpha 的专用转换器（`BanzhiFlywheelWeb/DATASET_QC.md` 第 5 节）。
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
@@ -142,6 +142,9 @@
   修复（都已部署）：`/etc/hosts` 的 127.0.1.1 让多机 c10d 汇合卡死；PyTorch 2.7.1 自带 NCCL 2.26.2 all-reduce 必崩（文档改推 2.8/2.9）；节点缺 python3-venv；rjob 多参数命令里 `$RANK` 不展开（改为拒绝）；rjob 作业步骤只有 2 线程；纯 CPU 作业不写 `--mem` 时占整台内存（`job_submit.lua` 补每线程 5333 MB）；新用户第一个带 OBS 的 rjob 失败（obsutil 首次运行，重试一次）；容器里看不到 NVIDIA Vulkan（ICD 链到 `/usr/share/vulkan`）；PyTorch 镜像缺渲染库（新 sim-base 镜像）；节点没有 nvcc（`/shared/opt/cuda-12.8`）；`rdev` 无终端时的 `--pty` 报错。实测数字和根因在 `scripts/cluster/README.md`。
   验证：job 号和日志在 `5090-10:/shared/home/demo/t/`（双机 16 卡 all-reduce 3.2–3.5 GB/s、DDP 每卡约单机一半）；`test_cluster.py` 9 passed，ruff；`check.sh` 本机缺 `Assets/` 和 trimesh 的 17 个 dexhands / inspire 测试之外通过。
   遗留：demo 家目录的测试环境和 24 GB OpenWAM checkpoint 留着复测；OBS `Employee/demo/slurmtest/` 几百 KB 删不掉；跨机只有 25 Gbit/s 以太网。
+- **2026-11-10 基准状态筛选、清洗协议上平台、数据平台看板**（`chongzheng/web-dashboard-bump`，页面 [BanzhiFlywheelWeb#20](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/20)、[#21](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/21)、[#22](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/22)、[#23](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/23)，子模块 `85d235b` → `23ecb77`）：测试基准列表按状态（启用 / 弃用等）筛选。清洗协议正文移到 `BanzhiFlywheelWeb/DATASET_QC.md`，网关登录后 `GET /DATASET_QC.md`（白名单里还有 `DATASET_INVENTORY.md`、`ASSET_STORE.md`、`SPLIT.md`），质检页有「清洗协议」按钮；`scripts/datasets/QC.md` 只留指针，改协议改那个文件。「数据平台 · 看板」从占位页改成统计总览：六个总数，按 Episode / 时长 / 体量 / 组数切换的六个分布（点一行跳到带筛选的数据集页），最大的 10 组，清洗进度（拒绝率最高的 5 个），统计缺口（管理员另见巡检原因和提醒）；只加本地统计，「官方」声明数不计入。
+  上线：`split.sh gateway 23ecb77`（只改页面和网关，数据后端仍是 `c7d50dc`）。#21 让 `qc_lerobot.py` 一行超长，web 仓库 CI 在 #21、#22 上是红的，#23 修好；以后合并前等 `gh pr checks` 通过。
+  验证：页面脚本 `node --check`、`test_dataset_catalog.cjs`、web 仓库 ruff / py_compile；看板用 `dsw-1` 真实盘点（341 条 / 124 组）、12 个清洗状态和巡检报告本地预览，点「Franka」筛出 7 组。本地预览没有管理员编辑，非模板组的本体 / 形态等多数显示「未分类」，线上同样会有大量未分类，要靠巡检补元数据。
 - **2026-11-10 子集基准的分析视图**（`chongzheng/platform-bench-analysis`，页面 [BanzhiFlywheelWeb#19](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/19) `85d235b`）：子集基准抽屉加「分析」，切分有泛化等级、诊断维度 × L1–L3（取条目 `by_level`）、场景（env_cfg）、任一维度档位（逐回合，按 `benchmark.json` 的 `levels`，G1–G3 内也能筛），可切严格 / 任务判据。多个模型并排；合并前基准上的部分评测（已停的 Plus 20k）按模型版本合成一列，标覆盖率（234/975），没有逐回合记录。另有专家复跑列。点格子下钻到数据看板，只列那些回合（同一布局的重跑都列出），带严格判据成败；合并评测的「看回合」按 `merged_from` 找回合（之前是 0，现在 975）。评测条目表在有任务判据时加一列，`by_level` 显示在等级下。无子集基准不显示分析。
   数据：`pour_beans_plus_bench.py score --episodes <sidecar 目录> --expert-episodes <专家 sidecar>` 往 result.json 加 `layouts`（325 个，带 subset / set / levels / expert）、`episodes`（逐回合严格和任务结果）和 `episode_records`。sidecar 只剩 5090-1、5090-4 和 OBS 上 0028/0030 的打包，5090-5 和 5090-2 的丢了：逐回合覆盖 Plus 895/961、Narrow 905/961，专家 316/417。按等级、诊断档位、场景的切分用整组结果，和报告完全一致（G0–G3 Plus 46/75、59/149、38/145、4/143；场景视觉 L1/L2/L3 23/43/23%）；任一维度切分只用有记录的回合（物体 L3 7/162 = 4%，和报告一致）。两条合并评测的 result.json 合并后用 `r2s publish` 重新发布（运行目录 `5090-2:/data/robodojo-runs/bp-bench-analysis-20261110/`，发布前确认 `dsw-1` 快照）；上线方式是 `r2s deploy` 本 PR 的合并提交 + `split.sh gateway 85d235b`。
   `core.py` 同步时的 `KeyError: 'auto'`：线上不会触发（线上 0 条记录缺 `auto`，`core.update` 总会写 `auto`），只出现在本地预演手插的记录上，没改代码。
