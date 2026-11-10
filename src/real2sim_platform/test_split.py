@@ -5,7 +5,7 @@ Usage:
 """
 
 import http.client
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
@@ -374,3 +374,57 @@ def test_gateway_in_front_of_both_backends(tmp_path):
     finally:
         gw.shutdown()
         sim.shutdown()
+
+
+def test_gateway_compute_platform(tmp_path):
+    panel_dir = Path(__file__).resolve().parents[2] / "scripts" / "cluster" / "panel"
+    pages = {
+        "/api/status": b'{"a100": {"name": "a100", "gpu_status": ""}}',
+        "/slurm/overview": b'{"nodes": [], "jobs": [], "time": 1}',
+        "/dlc/overview": b"not json",
+        "/slurm": (panel_dir / "slurm.html").read_bytes(),  # the gateway lifts the guide out of these templates
+        "/dlc": (panel_dir / "dlc.html").read_bytes(),
+        "/slurm/skill.md": b"# Slurm\n",
+    }
+
+    class Panel(BaseHTTPRequestHandler):  # stands in for dsw_gpu_panel on the gateway host
+        def do_GET(self):
+            body = pages.get(self.path)
+            self.send_response(200 if body else 500)
+            self.send_header("Content-Length", str(len(body or b"")))
+            self.end_headers()
+            self.wfile.write(body or b"")
+
+        def log_message(self, *_):
+            pass
+
+    store = core.Store(tmp_path / "gateway.sqlite3")
+    accounts(store)
+
+    class Gw(gateway.Gateway):
+        pass
+
+    panel = serve(Panel)
+    Gw.store, Gw.failures, Gw.backends = store, {}, {}
+    Gw.compute = ("127.0.0.1", panel.server_port)
+    gw = serve(Gw)
+    try:
+        assert Client(gw.server_port)("GET", "/api/compute/servers")[0] == 401
+        ann = Client(gw.server_port).login("ann", "password1")
+        assert ann("GET", "/api/compute/servers") == (200, {"a100": {"name": "a100", "gpu_status": ""}})
+        assert ann("GET", "/api/compute/slurm")[1]["time"] == 1
+        assert ann("GET", "/api/compute/skill/slurm") == (200, b"# Slurm\n")
+        for kind in ("slurm", "dlc"):
+            status, guide = ann("GET", f"/api/compute/guide/{kind}")
+            html = guide["html"]
+            assert status == 200 and html.startswith('<div class="guide">') and "<details" not in html
+            assert f'href="/api/compute/skill/{kind}"' in html and f'href="/{kind}/skill.md"' not in html
+        assert ann("GET", "/api/compute/dlc")[0] == 502  # not JSON
+        assert ann("GET", "/api/compute/skill/dlc")[0] == 502  # the panel failed
+        assert ann("GET", "/api/compute/admin")[0] == 404  # only the read-only overviews pass through
+        assert ann("POST", "/api/compute/servers", {})[0] == 405
+        panel.shutdown()
+        panel.server_close()
+        assert ann("GET", "/api/compute/servers") == (502, {"error": "计算平台面板暂时连不上"})
+    finally:
+        gw.shutdown()

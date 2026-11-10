@@ -85,4 +85,6 @@ python scripts/cluster/slurm.py list --history | status <id> | logs <id> -f | ca
 
 面板侧文件（`panel/`）：`slurm_panel.py`、`templates/slurm.html`、`../SKILL.md`（改名 `slurm_skill.md`）以及两页共用的 `bzf.css`、`bzf.js` 放到 Aliyun `/root/dsw-management-panel/`；首页 `templates/index.html` 不在仓库里，用 `python3 restyle_index.py templates/index.html <加主题前的备份>` 换成同样的平台外观和产品栏（含 `/slurm` 入口，补丁前自动备份），`app.py` 在 `db = DatabaseManager()` 后注册 `slurm_bp`，管理密钥 `.slurm_admin_secret` 与 5090-10 `/etc/robodojo-cluster/gateway.env` 的 `ADMIN_SECRET` 相同；`slurm-tunnel.service` 放到 Aliyun systemd；`systemctl restart dsw_gpu_panel` 生效（模板有缓存）。
 
+BanzhiFlywheel 平台（10081）的「计算平台」三页是同一份数据：网关在阿里云本机只读转发面板的 `/api/status`、`/slurm/overview`、`/dlc/overview`、两份 `skill.md`，并从 `slurm.html` / `dlc.html` 里取出 `<div class="guide">…</div></details>` 作为「分布式训练指南」（`BanzhiFlywheelWeb/SPLIT.md`）。改这几个接口的字段或指南块的结构时，要同步改 `BanzhiFlywheelWeb/index.html` 的计算平台页；`src/real2sim_platform/test_split.py` 用这两个模板检查指南还能取到。
+
 测试：`python -m pytest -q scripts/cluster/test_cluster.py`（CPU）；集群端到端见 HANDOFF 2026-11-06 一节。
