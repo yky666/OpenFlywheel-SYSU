@@ -171,6 +171,41 @@ class RecorderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Inconsistent"):
                 export.select([raw.parent], 1)
 
+    def test_cap_runs_keeps_each_folder_at_its_target(self):
+        from scripts.datagen import cap_runs
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "obs"
+            units = [
+                dict(scene="s", unit=1, parent=10, folder_target=2),
+                dict(scene="s", unit=2, parent=10, folder_target=2),
+                dict(scene="s", unit=3, parent=11, folder_target=1),
+            ]
+            # unit 1 on two hosts (the second repeats a layout), unit 2 never needed, unit 3 has one accepted
+            episodes = {
+                ("h1", 1): [(0.10, True), (0.11, False)],
+                ("h2", 1): [(0.10, True), (0.12, True), (0.13, True)],
+                ("h1", 2): [(0.20, True)],
+                ("h1", 3): [(0.30, True)],
+            }
+            for (host, unit), eps in episodes.items():
+                batch = root / host / "batch" / f"s_{unit}"
+                (batch / "raw" / "seed5").mkdir(parents=True)
+                (batch / "collection_config.json").write_text(json.dumps(dict(revision=dict(commit="abc"))))
+                for i, (x, accepted) in enumerate(eps):
+                    poses = {"cup": [[x, -0.3, 0.7], [1, 0, 0, 0]]}
+                    quality = dict(accepted=accepted, env_cfg="c", planned_poses=poses)
+                    (batch / "raw" / "seed5" / f"episode_{i:06d}.json").write_text(json.dumps(quality))
+                    (batch / "raw" / "seed5" / f"episode_{i:06d}.hdf5").write_bytes(b"")
+            out = Path(directory) / "runs"
+            folders, revisions = cap_runs.stage(units, root, out)
+            self.assertEqual(folders, {("s", 10): 2, ("s", 11): 1})
+            self.assertEqual(len(revisions), 1)
+            staged = sorted(str(p.relative_to(out)) for p in out.rglob("episode_*.json"))
+            ep = "raw/seed5/episode_00000"
+            self.assertEqual(staged, [f"s_1_h1/{ep}0.json", f"s_1_h2/{ep}1.json", f"s_3_h1/{ep}0.json"])
+            self.assertEqual((out / "s_1_h2/raw/seed5/episode_000001.json").resolve().parts[-6], "h2")
+
     def test_shards_are_marked_as_training_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
