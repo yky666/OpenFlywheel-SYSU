@@ -15,6 +15,8 @@ g1d_pour_beans_plus_v2); a plugin with RECORD_TO_END records the whole script an
 the acceptance has held for HOLD frames, and accepts when it holds over the last HOLD frames.
 --expert vN runs version N of the task's expert (scripts/datagen/experts.json, its plugin) and refuses code that is
 not vN's; without it the plugin's newest version is recorded, with the source files that differ from it.
+An episode that can no longer be accepted ends there (scripts/datagen/early_abort.py; rejected, its sidecar's
+"aborted" gives the reason and frame); --no-early-abort runs it to the end.
 """
 
 import argparse
@@ -31,7 +33,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from scripts.datagen import experts  # noqa: E402
+from scripts.datagen import early_abort, experts  # noqa: E402
 
 ENV_KEY = "ROBODOJO_DATAGEN"  # JSON config for the in-process policy; survives main.py's os.execv restarts
 CAMERAS = ("cam_head", "cam_left_wrist", "cam_right_wrist")
@@ -166,6 +168,7 @@ def record_episode(env, plugin, output, cfg):
     images = {camera: [] for camera in CAMERAS if trajectory}
     stable, last = 0, None
     to_end = getattr(plugin, "RECORD_TO_END", False)
+    doomed = early_abort.for_episode(plugin, episode) if cfg.get("early_abort", True) else None
     for action in itertools.chain(episode.actions(), itertools.repeat(None, plugin.TAIL)):
         if action is None and last is None:
             raise RuntimeError("Expert produced no actions")
@@ -180,6 +183,9 @@ def record_episode(env, plugin, output, cfg):
         stable = stable + 1 if episode.step() else 0
         frames = len(states[keys[0]])
         if (stable >= plugin.HOLD and not to_end) or not env.success[0] or frames >= env.step_lim:
+            break
+        if doomed and not stable and (reason := doomed(episode)):
+            quality["aborted"] = dict(reason=reason, frame=frames)
             break
     if not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
         raise ValueError("Non-finite state or action")
@@ -199,7 +205,8 @@ def record_episode(env, plugin, output, cfg):
         write_trajectory(path, instruction, info, states, actions, images, episode.privileged())
     sidecar.write_text(json.dumps(quality, indent=2) + "\n")
     env.success[0], env.end_flag[0] = accepted, True
-    print(f"[datagen] {path.name}: accepted={accepted} frames={frames} stable={stable}", flush=True)
+    aborted = f" aborted={quality['aborted']['reason']}" if "aborted" in quality else ""
+    print(f"[datagen] {path.name}: accepted={accepted} frames={frames} stable={stable}{aborted}", flush=True)
 
 
 def eval_one_episode(TASK_ENV, model_client):
@@ -221,6 +228,7 @@ def main():
     parser.add_argument("--no-trajectory", action="store_true", help="write only the sidecars")
     parser.add_argument("--plugin", help="plugin module under scripts/datagen/plugins (default: the task's)")
     parser.add_argument("--expert", help="expert version of the task, e.g. v2 (scripts/datagen/experts.json)")
+    parser.add_argument("--no-early-abort", action="store_true", help="run every episode to its end (early_abort.py)")
     args, remaining = parser.parse_known_args()
     try:
         if args.expert:
@@ -248,6 +256,7 @@ def main():
         fps=env_cfg["observation"]["collect_freq"],
         stop_file=str(args.stop_file.resolve()) if args.stop_file else None,
         trajectory=not args.no_trajectory,
+        early_abort=not args.no_early_abort,
         revision=json.loads(os.environ.get("ROBODOJO_REVISION", "null")) or code_revision(),
         expert=expert,
     )
