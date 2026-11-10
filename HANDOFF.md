@@ -1,5 +1,7 @@
 # Project Handoff
 
+2026-11-10 本机与 5090-2 整合分支 `codex/local-server-20261110`：纳入倒豆 Plus v2 发布/训练准备、九华山 G1-D 标定配置、测试立方体生成器。完整 CPU 检查 341 passed、6 skipped、82 subtests；未执行 GPU 仿真、发布、部署或训练。该批整合仅同步两端，GitHub 主线不变。
+
 2026-11-10 三端分支整理：Slurm PR #218 已进主线；本批整合 G1-D 手腕外观（#180）、RSI 终评和发布工具（#200）、四手抓杯与搭积木（#181、#187）、数据扫描与 LeRobot 统计（#202）。保留各项历史验证和限制；完整 CPU 检查通过（339 passed、6 skipped、82 subtests）；CI 补装 PyArrow，扫描回归测试兼容 macOS 和 Linux 的进程查询。未重跑 GPU 仿真、发布数据或部署平台。毛巾草稿（#199）和仍在迭代的 RSI X5 专家保留。
 
 更新时间：2026-11-10
