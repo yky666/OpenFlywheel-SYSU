@@ -72,3 +72,29 @@ def test_self_collision_exempts_cramped_tasks(tmp_path):
     _layout(sets[0] / "stack_0.json", (0.10, -0.20, 0.78))
     _layout(sets[1] / "stack_0.json", (0.30, -0.10, 0.78))
     assert rsi_audit.self_collision(sets) == {"pour": 1.0, "stack": 0.0}
+
+
+def test_step_limits_come_from_the_task_modules():
+    limits = rsi_audit.step_limits()
+    assert limits["stack_blocks"] == 550 and limits["arrange_largest_number"] == 1050
+    assert limits["pour_liquid_into_cup"] == 400 and limits["stack_bowls_random"] == 800
+
+
+def test_accepted_episodes_over_the_step_limit_are_rejected_alone(tmp_path, monkeypatch):
+    import rsi_assets
+
+    lay, ep = tmp_path / "layouts", tmp_path / "episodes"
+    lay.mkdir()
+    ep.mkdir()
+    (lay / "split.json").write_text(json.dumps({"split": "train"}))
+    _layout(lay / "stack_blocks_0.json", (0.10, -0.20, 0.78))
+    for name, frames, accepted in (("e0", 300, True), ("e1", 441, True), ("e2", 500, False), ("e3", 440, True)):
+        (ep / f"{name}.json").write_text(json.dumps({"accepted": accepted, "frames": frames}))
+    monkeypatch.setattr(rsi_assets, "audit", lambda *args: [])
+    b = dict(name="b", task="stack_blocks", layouts=str(lay), episode_dir=str(ep), seed=1400, accepted=3)
+    b["episodes"] = ["e0.hdf5", "e1.hdf5", "e3.hdf5"]
+    got = rsi_audit.audit_batch(b, None, {}, limits={"stack_blocks": 550})
+    assert got["passed"] and got["episodes"] == 2
+    assert got["too_long"] == [{"episode": "e1.hdf5", "frames": 441, "limit": 440.0}]
+    b["episodes"].append("e2.hdf5")
+    assert rsi_audit.episode_checks(b, 440.0)[0] == ["e2.hdf5"]

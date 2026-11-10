@@ -7,7 +7,8 @@ Run from a code run dir with XPolicyLab (and env_cfg/) next to this script; <run
     <modelscope python> scripts/datagen/rsi_release.py --run <run> --round 1 upload
     python scripts/datagen/rsi_release.py --run <run> --round 1 registry   # merge release records into registry.json
     python scripts/datagen/rsi_release.py --run <run> --round 1 delete [--delete-hdf5 --confirm <accepted repo name>]
-export checks the submission against the referee's audit.json (same batches and counts, all passed), converts with
+export checks the submission against the referee's audit.json (same batches and counts, all passed; episodes the audit
+lists as too_long, v0.12, go to the rejected dataset with the reason in rsi_episodes.json), converts with
 XPolicyLab's official converter (export.convert), then checks every episode against its HDF5: length, instruction,
 state and action arrays bit for bit, first and last frame of every camera decoded and close to the source JPEG. It
 writes rsi_episodes.json (per episode: batch, task, level combo, layout seed and id, HDF5 sha256, quality sidecar),
@@ -19,6 +20,7 @@ round's HDF5 and only removes them with both flags.
 import argparse
 from datetime import date
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -31,6 +33,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.datagen import audit, export  # noqa: E402
+from scripts.datagen.upload import local_files  # noqa: E402
 
 SAME = ("fps", "cameras", "state_keys", "physics_dt")
 # Mean absolute difference (0-255) allowed between a decoded video frame and its source JPEG; AV1 CRF 18 stays near 1.
@@ -86,8 +89,10 @@ def rejected(round_dir, submission):
 
 
 def check_audit(submission, report, records):
-    """Problems that stop the release: the accepted episodes must be exactly the batches the referee passed."""
+    """Problems that stop the release: the accepted episodes must be exactly the batches the referee passed, less the
+    episodes it rejected as too long."""
     problems = []
+    too_long = sum(len(d.get("too_long", [])) for d in report["detail"])
     if report["accepted"] is not True or report["rejected_batches"]:
         problems.append(f"round not accepted by the referee (rejected batches {report['rejected_batches']})")
     detail = {d["batch"]: d for d in report["detail"]}
@@ -96,16 +101,33 @@ def check_audit(submission, report, records):
         problems.append(f"audited batches {sorted(detail)} differ from submitted {sorted(names)}")
     for b in submission["batches"]:
         d = detail.get(b["name"])
-        n = len(b["episodes"])
+        n = len(b["episodes"]) - len(d.get("too_long", [])) if d else 0
         if d and (not d["passed"] or d["episodes"] != n):
-            problems.append(f"{b['name']}: passed {d['passed']}, {d['episodes']} audited, {n} submitted")
+            problems.append(
+                f"{b['name']}: passed {d['passed']}, {d['episodes']} audited, {n} submitted and not too long"
+            )
     frames = sum(q["frames"] for _, q, _ in records)
-    if not report["episodes"] == submission["accepted"] == len(records):
-        counts = f"{report['episodes']} audited, {submission['accepted']} submitted, {len(records)} found"
+    if not report["episodes"] == submission["accepted"] - too_long == len(records) - too_long:
+        counts = f"{report['episodes']} audited, {submission['accepted']} submitted, {len(records)} found, "
+        counts += f"{too_long} too long"
         problems.append(f"episodes: {counts}")
     if frames != submission["accepted_frames"]:
         problems.append(f"frames: submitted {submission['accepted_frames']}, sidecars {frames}")
     return problems
+
+
+def split_too_long(records, report):
+    """(kept, too long): accepted records less those the audit rejected as too long (v0.12), which carry the reason."""
+    listed = {(d["batch"], e["episode"]): e for d in report["detail"] for e in d.get("too_long", [])}
+    kept, moved = [], []
+    for path, quality, info in records:
+        e = listed.get((info["batch"], path.name))
+        if e is None:
+            kept.append((path, quality, info))
+            continue
+        reason = f"{e['frames']} frames > {e['limit']:g} ({report['max_len_ratio']} x the task's step_lim)"
+        moved.append((path, quality, info | dict(referee_reject="too_long", reject_reason=reason)))
+    return kept, moved
 
 
 def unreadable(path, quality):
@@ -141,6 +163,18 @@ def columns(dataset_dir, keys):
     return out
 
 
+def video_frames(path, cache):
+    """Sorted frame timestamps (s) of a video file, from its packets."""
+    import av
+
+    if path not in cache:
+        with av.open(str(path)) as container:
+            stream = container.streams.video[0]
+            pts = [p.pts for p in container.demux(stream) if p.pts is not None]
+            cache[path] = np.sort(np.array(pts, dtype=float) * float(stream.time_base))
+    return cache[path]
+
+
 def check_episodes(dataset_dir, name, records, first):
     """Episodes first.. of the dataset against `records`: (largest pixel difference, HDF5 sha256s, problems)."""
     import h5py
@@ -150,7 +184,7 @@ def check_episodes(dataset_dir, name, records, first):
 
     dataset = LeRobotDataset(name, root=dataset_dir)
     table = columns(dataset_dir, ["observation.state", "action", "episode_index", "frame_index"])
-    worst, sums, problems = 0.0, [], []
+    worst, sums, problems, cache = 0.0, [], [], {}
     for index, (path, quality, _) in enumerate(records, first):
         meta = dataset.meta.episodes[index]
         start, end, n = int(meta["dataset_from_index"]), int(meta["dataset_to_index"]), quality["frames"]
@@ -165,12 +199,25 @@ def check_episodes(dataset_dir, name, records, first):
         ):
             problems.append(f"{where}: rows {start}..{end} are not its frames")
             continue
+        for key in export.CAMERAS:
+            video = dataset_dir / dataset.meta.video_path.format(
+                video_key=f"observation.images.{key}",
+                chunk_index=int(meta[f"videos/observation.images.{key}/chunk_index"]),
+                file_index=int(meta[f"videos/observation.images.{key}/file_index"]),
+            )
+            low, high = (float(meta[f"videos/observation.images.{key}/{b}_timestamp"]) for b in ("from", "to"))
+            times, half = video_frames(video, cache), 0.5 / dataset.fps
+            count = int(((times >= low - half) & (times < high - half)).sum())
+            if count != n:
+                problems.append(f"{where} {key}: {count} video frames, {n} rows")
+        if len(cache) > 6:
+            cache.clear()
         with h5py.File(path, "r") as f:
             for group, key in (("state", "observation.state"), ("action", "action")):
                 source = np.concatenate([f[f"{group}/{k}s"][()] for k in quality["state_keys"]], axis=1)
                 if source.dtype != np.float32 or not np.array_equal(table[key][start:end], source):
                     problems.append(f"{where}: {key} differs from the HDF5")
-            picks = (0, n // 2, n - 1)
+            picks = sorted({int(i) for i in np.linspace(0, n - 1, 5).round()} | {n // 2})
             jpegs = {c: [f[f"vision/{c}/colors"][i] for i in picks] for c in quality["cameras"]}
         for which, offset in enumerate(picks):
             frame = dataset[start + offset]
@@ -211,7 +258,8 @@ def verify(dataset_dir, name, records, workers=1):
         frames=dataset.num_frames,
         fps=dataset.fps,
         state_action="bit-identical to the HDF5 for every frame",
-        images=f"first, middle and last frame of {len(export.CAMERAS)} cameras decoded for every episode",
+        video_frames=f"video frames of {len(export.CAMERAS)} cameras == rows == HDF5 length for every episode",
+        images=f"frames 0, n/4, n/2, 3n/4, n-1 of {len(export.CAMERAS)} cameras decoded and compared with the HDF5",
         max_mean_pixel_difference=round(worst, 3),
         frame_tolerance=FRAME_TOLERANCE,
     )
@@ -228,8 +276,9 @@ def card(name, kind, records, verification, report, revision):
         f"Referee audit of round {report['round']}: accepted {report['accepted']}, {report['episodes']} episodes, "
         f"exploration share {report['exploration_share']:.3f}; copy in `rsi/audit.json`."
         if kind == "accepted"
-        else f"Episodes the task acceptance ({versions}) rejected; failure reasons in `rsi_episodes.json`. Not for "
-        "training as demonstrations."
+        else f"Episodes the task acceptance ({versions}) rejected, and accepted ones the referee audit rejected as "
+        "longer than 0.8 x the task's eval step limit (`referee_reject: too_long`); reasons in `rsi_episodes.json`. "
+        "Not for training as demonstrations."
     )
     return f"""# {name}
 
@@ -242,7 +291,7 @@ converter (AV1 video).
 - Acceptance: {versions}. Every episode is listed in `rsi_episodes.json` in dataset order (`episode_index`) with
   its batch, task, axis / level combo, batch seed, layout seed / id / file / sha256, collection env config, instruction,
   frames, source HDF5 path and sha256, and its full quality sidecar.
-- Verification: {verification["state_action"]}; {verification["images"]}
+- Verification: {verification["state_action"]}; {verification["video_frames"]}; {verification["images"]}
   (largest mean pixel difference to the source JPEG {verification["max_mean_pixel_difference"]}). `sha256.json` covers
   every file.
 - Code: release {revision}; collection commits in the quality sidecars.
@@ -337,6 +386,7 @@ def export_dataset(name, kind, records, output, report, revision, extra, attach,
         export=verification,
         audit=dict(round=report["round"], referee_accepted=report["accepted"], referee_episodes=report["episodes"]),
         revision=revision,
+        converter=dict(path=str(export.CONVERTER), sha256=audit.sha256(export.CONVERTER)),
     )
     (dataset_dir / "final_validation.json").write_text(json.dumps(final, indent=2) + "\n")
     (dataset_dir / "rsi").mkdir()
@@ -354,11 +404,12 @@ def anonymous_status(repo):
         return exc.code
 
 
-def upload(dataset_dir, name):
-    """upload.py check, upload, verify; returns the verify report."""
+def upload(dataset_dir, name, verify_only=False, token_file=None):
+    """upload.py check, upload, verify (verify_only: check, verify); returns the verify report."""
     report = {}
-    for mode in ("check", "upload", "verify"):
+    for mode in ("check", "verify") if verify_only else ("check", "upload", "verify"):
         cmd = [sys.executable, str(ROOT / "scripts/datagen/upload.py"), "--dataset", str(dataset_dir), "--name", name]
+        cmd += ["--token-file", str(token_file)] if token_file else []
         result = subprocess.run([*cmd, mode], capture_output=True, text=True)
         lines = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
         print(*(json.dumps(line) for line in lines), sep="\n", flush=True)
@@ -375,7 +426,7 @@ def release_record(dataset_dir, name, kind, run, host, remote, anonymous):
     for e in episodes:
         counts[e["task"]] = counts.get(e["task"], 0) + 1
     v = final["export"]
-    size = sum(p.stat().st_size for p in dataset_dir.rglob("*") if p.is_file())
+    size = sum(p.stat().st_size for p in local_files(dataset_dir).values())
     record = dict(
         name=name,
         status="released",
@@ -393,7 +444,8 @@ def release_record(dataset_dir, name, kind, run, host, remote, anonymous):
         + (
             f"referee audit round {final['audit']['round']} passed ({final['audit']['referee_episodes']} episodes)"
             if kind == "accepted"
-            else f"failed acceptance; {len(v.get('unrecorded', []))} rejected attempts without a recording and "
+            else f"failed acceptance or too long for the eval step limit ({v.get('too_long', 0)} episodes); "
+            f"{len(v.get('unrecorded', []))} rejected attempts without a recording and "
             f"{len(v.get('unconverted', []))} unreadable HDF5 not included"
         ),
         code=f"release {final['revision']}; collection "
@@ -405,7 +457,7 @@ def release_record(dataset_dir, name, kind, run, host, remote, anonymous):
         published=f"ModelScope dataset {remote['repo']} (private, anonymous API {anonymous}), "
         f"{remote['local_files']} files checked against local size and sha256",
         size_bytes=size,
-        validation=f"{v['state_action']}; {v['images']}, largest mean pixel difference "
+        validation=f"{v['state_action']}; {v['video_frames']}; {v['images']}, largest mean pixel difference "
         f"{v['max_mean_pixel_difference']}; HDF5 sha256 per episode",
     )
     return record
@@ -427,9 +479,10 @@ def main():
     parser.add_argument("--limit", type=int, help="export only the first N episodes (dry runs into a scratch --output)")
     parser.add_argument("--shards", type=int, default=1, help="export: parallel converter processes")
     parser.add_argument("--audit", type=Path, help="referee audit.json (default <run>/referee/rounds/r<N>/audit.json)")
-    parser.add_argument("--verify-only", action="store_true", help="export: re-verify an existing conversion")
+    parser.add_argument("--verify-only", action="store_true", help="re-verify (export) / only verify the repo (upload)")
     parser.add_argument("--revision", help="release code commit (default: git, else the REVISION file)")
     parser.add_argument("--host", default="5090-2", help="SSH alias recorded in the registry")
+    parser.add_argument("--token-file", type=Path, help="upload: ModelScope token that can create the repos")
     parser.add_argument("--delete-hdf5", action="store_true")
     parser.add_argument("--confirm", help="the accepted repo name, required with --delete-hdf5")
     args = parser.parse_args()
@@ -440,6 +493,9 @@ def main():
     kinds = [args.only] if args.only else list(names)
 
     if args.mode == "export":
+        # LeRobot's encoder writes each episode's video to the temp dir first; a full root disk silently drops episodes.
+        os.environ.setdefault("TMPDIR", str(output / ".tmp"))
+        Path(os.environ["TMPDIR"]).mkdir(parents=True, exist_ok=True)
         revision = args.revision or revision_of_checkout()
         submission = json.loads((round_dir / "submission.json").read_text())
         audit_path = args.audit or run / "referee/rounds" / f"r{args.round}" / "audit.json"
@@ -448,16 +504,19 @@ def main():
         problems = check_audit(submission, report, good)
         if problems:
             raise SystemExit("Not releasing:\n" + "\n".join(problems))
+        good, too_long = split_too_long(good, report)
         bad, unrecorded = rejected(round_dir, submission)
         unconverted = [(str(p), why) for p, q, _ in bad if (why := unreadable(p, q))]
         bad = [r for r in bad if str(r[0]) not in dict(unconverted)]
-        broken = [(str(p), why) for p, q, _ in good if (why := unreadable(p, q))]
+        broken = [(str(p), why) for p, q, _ in good + too_long if (why := unreadable(p, q))]
+        bad += too_long
         if broken:
             raise SystemExit(f"Unreadable accepted episodes: {broken}")
         output.mkdir(parents=True, exist_ok=True)
         for kind in kinds:
             records = (good if kind == "accepted" else bad)[: args.limit]
             extra = {} if kind == "accepted" else dict(unrecorded=unrecorded, unconverted=unconverted)
+            extra |= {} if kind == "accepted" else dict(too_long=len(too_long))
             attach = dict(submission=round_dir / "submission.json")
             if kind == "accepted":
                 attach["audit"] = audit_path
@@ -466,7 +525,7 @@ def main():
     elif args.mode == "upload":
         for kind in kinds:
             dataset_dir = output / names[kind]
-            remote = upload(dataset_dir, names[kind])
+            remote = upload(dataset_dir, names[kind], args.verify_only, args.token_file)
             anonymous = anonymous_status(remote["repo"])
             if anonymous != 404:
                 raise SystemExit(f"{remote['repo']} answers {anonymous} without login; make it private")

@@ -223,6 +223,8 @@ def waypoints(p, rot, keys):
 
 
 class Arm:
+    REACH = np.array([PAD_REACH, 0.0, 0.0])  # ee link -> grasp point, ee link frame
+
     def __init__(self, env, robot):
         rm = env.robot_manager
         self.robot, self.key = robot, rm.robot_key[rm.robot_list.index(robot)]
@@ -243,11 +245,11 @@ class Arm:
 
     def grasp_point(self):
         pos, rot = self.pose()
-        return pos + rot.apply([PAD_REACH, 0, 0])
+        return pos + rot.apply(self.REACH)
 
     def ik(self, point, rot_t):
         pos, rot = self.pose()
-        r = rot.apply([PAD_REACH, 0, 0])
+        r = rot.apply(self.REACH)
         err = np.r_[point - (pos + r), 0.3 * (rot_t * rot.inv()).as_rotvec()]
         jac = as_np(self.key.root_physx_view.get_jacobians()[0, self.body - 1][:, self.cols]).reshape(6, -1)
         jac = np.r_[jac[:3] - np.cross(r, jac[3:].T).T, 0.3 * jac[3:]]
@@ -822,11 +824,12 @@ def half_cup_actions(env):
 
 class Robot:
     """Both arms: one moves to Cartesian targets; the other holds its last command, or follows its own Cartesian path
-    in the background (send_aside), one step per action of the first."""
+    in the background (send_aside), one step per action of the first. The gripper hooks (make_arm, opening, grip_z,
+    closing, holding) are the Dex1 jaw's; scripts/dexhands/block_pattern_demo.py overrides them for a pinch."""
 
     def __init__(self, env):
         self.env, self.lm = env, env.scene_manager.layout_manager
-        self.arms = [Arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
+        self.arms = [self.make_arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
         self.hold = {a.arm_key: a.q() for a in self.arms}
         self.grip = {a.grip_key: [1.0] for a in self.arms}
         self.home = {a.arm_key: (a.grasp_point(), a.pose()[1]) for a in self.arms}
@@ -836,6 +839,31 @@ class Robot:
             None  # (m, actions): after each key hold its target until the arm is this close, at most this long
         )
         self.step = 0
+
+    def make_arm(self, env, robot):
+        return Arm(env, robot)
+
+    def opening(self, width):
+        """Gripper command that opens wide enough to come down over a side `width` wide."""
+        return pad_open(width)
+
+    def grip_z(self, bottom, top):
+        """Grip point height for an object between `bottom` and `top`."""
+        return max(top - 0.03, bottom + FINGER_TIPS + TABLE_CLEAR)
+
+    def closing(self, width):
+        """Gripper command closed on a side `width` wide: shut, both fingers stop against it."""
+        return 0.0
+
+    def holding(self, arm, width):
+        """Gripper command to carry with once closed: where the fingers stopped, so the PD squeezes 1.5 mm."""
+        fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
+        return float(np.clip((0.023 - fingers.mean()) / 0.0445, 0.0, 1.0))
+
+    def yaw_off(self, arm, label, period):
+        """rad block_pattern_actions turns the hand back at the place for how far the held block `label` sits turned
+        in `arm`'s grip (modulo its yaw `period`): 0, the jaw's flat pads square it."""
+        return 0.0
 
     def arm_for(self, x):
         return min(self.arms, key=lambda a: abs(self.home[a.arm_key][0][0] - x))
@@ -883,8 +911,8 @@ class Robot:
         narrow = across if across is not None else min((a for a in range(3) if a != up), key=lambda a: ext[a])
         yaw = np.arctan2(axes[1, narrow], axes[0, narrow])  # close along the narrow horizontal local axis
         yaw = (yaw + np.pi / 2) % np.pi - np.pi / 2  # the jaw is symmetric: keep the wrist camera facing forward
-        open_cmd = pad_open(ext[narrow])
-        grip = np.r_[centre[:2], max(top - 0.03, bottom + FINGER_TIPS + TABLE_CLEAR)]
+        open_cmd = self.opening(ext[narrow])
+        grip = np.r_[centre[:2], self.grip_z(bottom, top)]
         arm = arm or self.arm_for(centre[0])
         if prefer is None:
             if abs(yaw) > np.deg2rad(60):  # sideways grasp: point the wrist toward the shoulder so it stays in reach
@@ -903,12 +931,11 @@ class Robot:
             [
                 (grip + [0, 0, lift], hand, open_cmd, 54),
                 (grip, hand, open_cmd, 30),
-                (grip, hand, 0, 18),  # close on the table so both fingers stop against the object
+                (grip, hand, self.closing(ext[narrow]), 18),  # close on the table: both fingers stop against it
             ],
         )
         tilt_err = np.degrees((hand * arm.pose()[1].inv()).magnitude())
-        fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
-        close_cmd = 0.0 if close else float(np.clip((0.023 - fingers.mean()) / 0.0445, 0.0, 1.0))  # 1.5 mm linear PD
+        close_cmd = self.closing(ext[narrow]) if close else self.holding(arm, ext[narrow])
         yield from self.move(arm, [(grip + [0, 0, lift], hand, close_cmd, 30)])
         centre, _, _, _, _ = self.object(label)
         fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
@@ -1164,15 +1191,16 @@ PATTERN_ASIDE, PATTERN_ASIDE_ACTIONS = (0.16, -0.40, 0.12), 45
 LANDED_TOL = 0.03  # m: a block set down further than this from plan does not steer the next places
 
 
-def block_pattern_actions(env):
+def block_pattern_actions(env, robot=None):
     """Build the card's pattern about block_patterns.BUILD_XY, bottom-up in its piece order. Every block is gripped
     across its local Y (its 30 mm depth; a half-cylinder then holds its dome to the front) and set down with the hand
     at PATTERN_PLACE_YAW, the fingers closing along the pattern's depth: they pass in front of and behind it, not into
     the gap to a neighbour, and the block gets its pattern yaw. Each place is corrected by how far the blocks already
     set down landed from plan, set onto the measured top of the blocks under it. A hand that picks the next block too
     goes straight on to it; one that does not moves aside, above its own side of the table (PATTERN_ASIDE), while the
-    other hand starts on the next block, and picks its next block from there."""
-    robot = Robot(env)
+    other hand starts on the next block, and picks its next block from there. `robot`: a Robot (subclass) to build
+    with, else the Dex1 one."""
+    robot = robot or Robot(env)
     robot.settle = PATTERN_SETTLE
     pattern = env.pattern[0]
     labels = block_patterns.labels(pattern)
@@ -1204,7 +1232,7 @@ def block_pattern_actions(env):
         shift = np.mean(good, axis=0) if good else np.zeros(2)
         planned[label] = site + [x, 0.0]
         yaw = (hand * TOP_ROT.inv()).as_euler("zyx")[0]  # pick() turned TOP_ROT this much about z
-        turn = wrap(PATTERN_PLACE_YAW[arm.arm_key] - yaw)
+        turn = wrap(PATTERN_PLACE_YAW[arm.arm_key] - robot.yaw_off(arm, label, period) - yaw)
         target = planned[label] + shift
         print(f"[scripted_demo] {label} {cat} to {target.round(3)} on {surface:.3f}, turn {np.degrees(turn):.0f}")
         carry = max(48, int(np.ceil(abs(turn) / PATTERN_TURN_RATE)))

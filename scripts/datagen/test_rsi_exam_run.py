@@ -72,6 +72,31 @@ def test_remote_cmd_runs_the_hosts_manifest_on_its_lanes():
 
 
 @pytest.mark.skipif(not shutil.which("rsync"), reason="needs rsync")
+def test_run_lane_restarts_a_server_that_dies_while_loading(tmp_path, monkeypatch):
+    class Server:
+        started = 0
+
+        def __init__(self, *args, **kwargs):
+            Server.started += 1
+            self.alive = Server.started == 2
+
+        def poll(self):
+            return None if self.alive else 1
+
+    monkeypatch.setattr(rsi_exam_run.subprocess, "Popen", Server)
+    monkeypatch.setattr(rsi_exam_run, "wait_port", lambda port, timeout, proc: proc.poll() is None)
+    monkeypatch.setattr(rsi_exam_run, "kill_group", lambda proc: None)
+    monkeypatch.setattr(rsi_exam_run, "run_job", lambda job, lane, port, a, logs: {"job": job["id"], "rc": 0})
+    monkeypatch.setattr(rsi_exam_run.time, "sleep", lambda s: None)
+    a = argparse.Namespace(ops=tmp_path / "ops.jsonl", policy_env="env", retries=1)
+    results = []
+    rsi_exam_run.run_lane((0, 1), 18600, {"t": [{"id": "j", "episodes": 2}]}, a, tmp_path, results)
+    assert Server.started == 2 and results == [{"job": "j", "rc": 0, "planned": 2}]
+    a.retries, Server.started, results = 0, 0, []
+    rsi_exam_run.run_lane((0, 1), 18600, {"t": [{"id": "j", "seed": 5, "episodes": 2}]}, a, tmp_path, results)
+    assert results == [{"job": "t:5", "rc": "no_server", "planned": 2}]
+
+
 def test_pull_copies_only_the_run_ids_result_dirs(tmp_path, monkeypatch):
     src, dst = tmp_path / "src", tmp_path / "dst"
     for rid in ("exam_r2_stack_bowls_arx_x5_9000", "exam_r20_stack_bowls_arx_x5_9000", "sealed_m1_stack_bowls_x_9"):
