@@ -69,6 +69,8 @@ python scripts/cluster/slurm.py list --history | status <id> | logs <id> -f | ca
 
 ## 管理员（本机需有 `~/.ssh/config` 的 5090-10..15 和 Aliyun 别名）
 
+日常运营（巡检、加用户、配额、排障、改动和验收流程）给 agent 的 skill：`OPS_SKILL.md`（`robodojo-slurm-ops`）。
+
 | 操作 | 命令 |
 | --- | --- |
 | 编译 deb（一次） | `ssh 5090-13 'bash -s' < scripts/cluster/deploy/build_slurm.sh` |
