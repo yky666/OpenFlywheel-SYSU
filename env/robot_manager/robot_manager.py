@@ -853,6 +853,10 @@ ROBOT_CLASS_REGISTRY = {
         "module": "g1d_aurora_lite_ws",
         "classes": ("G1DAuroraLeft", "G1DAuroraRight"),
     },
+    "g1_d_jiuhuashan": {  # our calibrated G1-D (Assets/Robots/g1d_calib), tabletop
+        "module": "g1_d_jiuhuashan",
+        "classes": ("G1DJiuHuaShanLeft", "G1DJiuHuaShanRight"),
+    },
 }
 
 
@@ -862,6 +866,7 @@ ROBOT_CONFIG_REGISTRY = {
     "g1d": "g1d",
     "g1d_mobile": "g1d_mobile",
     "g1d_aurora_lite_ws": "g1d_aurora_lite_ws",
+    "g1_d_jiuhuashan": "g1_d_jiuhuashan",
 }
 
 # Complete G1-D dexterous hand variants; existing embodiment entries are retained.

@@ -69,6 +69,10 @@
 
 ## 最近任务
 
+### 九华山 G1-D 标定配置（5090-2，2308764c）
+
+- 新增可显式选用的 `g1_d_jiuhuashan` 和四个标定相机类型。使用 `Assets/Robots/g1d_calib`，既有机器人配置不改。本次只合并源码，未安装资产或运行 GPU 仿真。
+
 ### 倒豆 Plus v2 发布和训练工具（2026-11-10）
 
 - **2026-11-10 倒豆子 Plus v2 发布和二次训练的准备**（`chongzheng/datagen-beans-plus-v2-prep`）：用户定了数据集 `g1d_pour_beans_plus_v2_505`、平台 `beans_plus@v2` = v1 + v2、训练 v1 + v2 混合从 Plus 6k 热启动 4000 步（lr 5e-5 / warmup 0.05 / min 0.02，4 × 8）、`dsw-1` 直连拉取；步骤和命令在 `docs/beans-plus-v2-release-and-finetune.md`。新增 `cap_runs.py`（每个 folder 取 folder_target 条，给 export 做 symlink run）、`pull_dataset.py`（按 4 MB 分片 128 路 ssh 拉取、可续传、按 `sha256.json` 核对；单流写 OSS tar 并读回）；`g1d_train_dlc.py --init` 接受单个 `checkpoint_step_*.safetensors`。v1 tar 在 OSS 上 sha256 与 registry 一致，Plus / Narrow 6k checkpoint 与 OBS 一致。
