@@ -1,0 +1,86 @@
+#!/bin/bash
+# robodojo-sim <command...>: run a command in the RoboDojo Isaac image with 5090-2's paths (SKILL「Isaac Sim 仿真」).
+#   /root/miniconda3/envs/RoboDojo and the IsaacLab/cuRobo sources are in the image; bound at run time:
+#   /shared/opt/robodojo/robodojo-assets -> /data/robodojo-assets (read-only), $SIM_RUNS/<run> -> /data/robodojo-runs/<run>,
+#   and node-local writable dirs over Isaac Sim's in-package kit/{cache,data,logs} (cache seeded from the image once per node).
+# Run it from anywhere under $SIM_RUNS/<run>/ (or /data/robodojo-runs/<run>/ inside): the working directory is mapped
+# to its /data path; from a repo checkout PYTHONPATH=.:XPolicyLab is set as run_batch does.
+# Env: SIM_SIF (image), SIM_RUNS (run dirs, default ~/robodojo-runs), SIM_RUN (run name, default from the working directory).
+set -euo pipefail
+O=/shared/opt/robodojo
+RUNS=$(realpath -m "${SIM_RUNS:-/shared/home/$USER/robodojo-runs}")
+SIF=$(rimg pull "${SIM_SIF:-/shared/images/common/robodojo-isaac-v2.sif}" | tail -1)   # node-local copy in /scratch/images
+K=/root/miniconda3/envs/RoboDojo/lib/python3.11/site-packages/isaacsim/kit
+NODE=/scratch/tmp/$USER/sim-node            # kept across jobs on this node: Kit shader cache, warp kernels
+JOB=/scratch/tmp/$USER/sim-job-${SLURM_JOB_ID:-$$}
+
+here=$(pwd -P)
+here=${here/#\/scratch\/shared\//\/shared\/}   # 5090-10 serves /shared from /scratch/shared
+RUNS=${RUNS/#\/scratch\/shared\//\/shared\/}
+case $here in
+  $RUNS/*) rest=${here#$RUNS/} ;;
+  /data/robodojo-runs/*) rest=${here#/data/robodojo-runs/}; here=$RUNS/$rest ;;
+  *) rest= ;;
+esac
+run=${SIM_RUN:-${rest%%/*}}
+[ -n "$run" ] || { echo "robodojo-sim: run it under $RUNS/<run>/ or set SIM_RUN" >&2; exit 2; }
+[ -d "$RUNS/$run" ] || { echo "robodojo-sim: no run dir $RUNS/$run" >&2; exit 2; }
+cwd=$here
+case $here in $RUNS/$run | $RUNS/$run/*) cwd=/data/robodojo-runs/${here#$RUNS/} ;; esac
+
+mkdir -p $NODE/kit/cache $NODE/kit/data $NODE/kit/logs $NODE/xdg $JOB/home $JOB/tmp
+mkdir -p -m 700 $JOB/run
+if [ ! -e $NODE/kit/.seeded ]; then
+  (
+    flock 9
+    if [ ! -e $NODE/kit/.seeded ]; then
+      echo "[robodojo-sim] seeding Kit cache on $(hostname) from the image" >&2
+      apptainer exec -B $NODE/kit:/seed $SIF sh -c "cp -a $K/cache/. /seed/cache/ && cp -a $K/data/. /seed/data/"
+      touch $NODE/kit/.seeded
+    fi
+  ) 9>$NODE/.lock
+fi
+# Kit's pip_archive and urdf importer exts that 5090-2's env links from another user's dir (copied to $O/kit-exts);
+# without them Kit pulls them from the registry over the slow internet link
+X=$NODE/kit/data/Kit/Isaac-Sim/5.1/exts/3
+if [ ! -e $NODE/kit/.exts ]; then
+  (
+    flock 9
+    if [ ! -e $NODE/kit/.exts ]; then
+      mkdir -p $X
+      rm -rf $X/omni.kit.pip_archive-0.0.0+69cbf6ad.lx64.cp311 $X/isaacsim.asset.importer.urdf-2.4.31+107.3.3.lx64.r.cp311
+      cp -a $O/kit-exts/omni.kit.pip_archive-d38fa9ecd1fb6df4 $X/omni.kit.pip_archive-0.0.0+69cbf6ad.lx64.cp311
+      cp -a $O/kit-exts/isaacsim.asset.importer.urdf-2.4.31+107.3.3.lx64.r.cp311 $X/
+      touch $NODE/kit/.exts
+    fi
+  ) 9>$NODE/.lock
+fi
+
+binds=/shared,/scratch
+[ -d /obs ] && binds+=,/obs
+binds+=,$O/robodojo-assets:/data/robodojo-assets:ro
+binds+=,$RUNS/$run:/data/robodojo-runs/$run
+binds+=,$NODE/kit/cache:$K/cache,$NODE/kit/data:$K/data,$NODE/kit/logs:$K/logs
+# apptainer --nv looks for the Vulkan ICD only under /usr/share/vulkan; these hosts keep it in /etc/vulkan
+for f in /etc/vulkan/icd.d/nvidia_icd.json /etc/vulkan/implicit_layer.d/nvidia_layers.json; do
+  [ -f $f ] && binds+=,$f:$f
+done
+# and its nvliblist.conf predates driver 580: bind the driver libraries it leaves out (NGX/DLSS, the Vulkan present
+# layer, ...) at their host paths
+L=/usr/lib/x86_64-linux-gnu
+for f in $L/libnvidia-{ngx,present,api,allocator,vksc-core,egl-gbm,egl-xcb,egl-xlib,wayland-client,sandboxutils}.so.*; do
+  [ -e "$f" ] && binds+=,$(readlink -f $f):$f
+done
+[ -d /usr/share/nvidia/ngx ] && binds+=,/usr/share/nvidia/ngx:/usr/share/nvidia/ngx
+
+export APPTAINERENV_OMNI_KIT_ACCEPT_EULA=YES APPTAINERENV_ACCEPT_EULA=Y
+export APPTAINERENV_XDG_CACHE_HOME=$NODE/xdg APPTAINERENV_TMPDIR=$JOB/tmp
+# Slurm passes on the login session's XDG_RUNTIME_DIR (/run/user/<uid>), which does not exist on the compute nodes:
+# NGX then retries its lock file there forever, the RTX engine never starts and no frame is rendered (DLAA needs NGX)
+export APPTAINERENV_XDG_RUNTIME_DIR=$JOB/run
+# the nodes carry nvidia_icd.json in both /etc/vulkan and /usr/share/vulkan, so the GPU is enumerated twice and
+# Kit crashes in cuMemPoolSetAccess; load the driver once
+export APPTAINERENV_VK_DRIVER_FILES=/etc/vulkan/icd.d/nvidia_icd.json APPTAINERENV_VK_ICD_FILENAMES=/etc/vulkan/icd.d/nvidia_icd.json
+[ -d "$here/XPolicyLab" ] && export APPTAINERENV_PYTHONPATH=.:XPolicyLab
+[ $# -gt 0 ] || set -- bash
+exec apptainer exec --nv --home $JOB/home -B "$binds" --pwd "$cwd" $SIF "$@"

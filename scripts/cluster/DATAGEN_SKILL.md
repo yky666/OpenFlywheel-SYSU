@@ -46,7 +46,7 @@ description: RoboDojo G1-D 仿真数采的实战注意点：单卡多 sim 并行
   - `XDG_RUNTIME_DIR` 要指向作业私有的可写目录（Slurm 传来的 `/run/user/<uid>` 在计算节点上不存在，NGX 会无限重试锁文件，导致不出帧）；
   - Vulkan ICD 只加载一份 `/etc/vulkan/icd.d/nvidia_icd.json`（重复的 ICD 会在 `cuMemPoolSetAccess` 段错误）；
   - **不要用 `--/ngx/enabled=false` 规避**：采集用 DLAA，关掉 NGX 会改变画面；
-  - 以上都已封装进 `~/bp-r1/sim.sh`。每人最多 16 卡，每个作业都写 `-t`；gpu lane 剩余时间不足一个单元时不再领新单元。
+  - 以上都已封装进集群命令 `robodojo-sim`（用法见 `robodojo-slurm` skill「仿真和渲染」）。每人最多 16 卡，每个作业都写 `-t`；gpu lane 剩余时间不足一个单元时不再领新单元。
 - 停止：`touch $R/STOP`（跑完当前布局再退出）；紧急情况用 `scancel -n <作业名> -u $USER`。
 - 在 ssh 命令里 `pkill -f` 的模式要锚定（如 `"^python -u scripts/datagen/collect.py"`），否则会把这条 ssh 命令自己的 shell 也杀掉。
 

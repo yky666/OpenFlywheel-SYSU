@@ -93,10 +93,10 @@ install_images() {
 
 install_tools() {
   for h in "${NODES[@]}"; do
-    scp -q ../node/robodojo-job ../node/rimg ../node/robodojo-storage "$h:/usr/local/bin/"
+    scp -q ../node/robodojo-job ../node/rimg ../node/robodojo-storage ../node/robodojo-sim "$h:/usr/local/bin/"
     scp -q conf/prolog.sh conf/epilog.sh "$h:/etc/slurm/"
     scp -q conf/robodojo-storage.service conf/robodojo-storage.timer "$h:/etc/systemd/system/"
-    on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /usr/local/bin/robodojo-storage /etc/slurm/prolog.sh /etc/slurm/epilog.sh
+    on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /usr/local/bin/robodojo-storage /usr/local/bin/robodojo-sim /etc/slurm/prolog.sh /etc/slurm/epilog.sh
       systemctl daemon-reload && systemctl enable --now robodojo-storage.timer >/dev/null 2>&1'
   done
   scp -q conf/job_submit.lua "$CTL:/etc/slurm/"  # slurmctld rereads it when it changes
@@ -111,6 +111,7 @@ install_tools() {
   # the agent skill users link from ~/.claude/skills etc.; written on the NFS server side (/shared is root-squashed)
   on $CTL 'install -d -m 755 /scratch/shared/skills/robodojo-slurm && cat >/scratch/shared/skills/robodojo-slurm/SKILL.md && chmod 644 /scratch/shared/skills/robodojo-slurm/SKILL.md' <../SKILL.md
   on $CTL 'install -d -m 755 /scratch/shared/skills/robodojo-datagen-ops && cat >/scratch/shared/skills/robodojo-datagen-ops/SKILL.md && chmod 644 /scratch/shared/skills/robodojo-datagen-ops/SKILL.md' <../DATAGEN_SKILL.md
+  on $CTL 'install -d -m 755 /scratch/shared/opt/robodojo && cat >/scratch/shared/opt/robodojo/render_test.py && chmod 644 /scratch/shared/opt/robodojo/render_test.py' <conf/isaac/render_test.py
   # nvcc for building CUDA extensions (cuRobo, flash-attn, ...) in venvs: the nodes have the driver but no toolkit
   on $CTL "[ -x /scratch/shared/opt/$CUDA_TOOLKIT/bin/nvcc ] || { s=\$(rimg pull $CUDA_TOOLKIT_IMAGE | tail -1) &&
     install -d -m 755 /scratch/shared/opt && apptainer exec -B /scratch/shared/opt \$s cp -a /usr/local/$CUDA_TOOLKIT /scratch/shared/opt/; }"

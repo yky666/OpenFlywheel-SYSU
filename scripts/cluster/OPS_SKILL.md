@@ -65,7 +65,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | OBS 凭证和 `/obs` 挂载 | `HUAWEI_OBS_AK=.. HUAWEI_OBS_SK=.. bash scripts/cluster/deploy/obs_setup.sh` |
 | 节点装系统包 | 改 `scripts/cluster/deploy/node_setup.sh`，到每台执行（`ssh 5090-1N 'bash -s 192.168.0.24' < scripts/cluster/deploy/node_setup.sh`；5090-10 要加 `controller`，`bash -s 192.168.0.24 controller`） |
 | 共享 CUDA 工具链 | `/shared/opt/cuda-12.8`，由 `deploy.sh tools` 生成，已经存在就不会重做 |
-| 公共镜像 | 放在 `/shared/images/common/`，用 root 写到 `/scratch/shared/images/common/`。例如 `sim-base-v1.sif`，从 `deploy/conf/sim-base.def` 构建，构建命令写在文件开头 |
+| 公共镜像 | 放在 `/shared/images/common/`，用 root 写到 `/scratch/shared/images/common/`。例如 `sim-base-v1.sif`，从 `deploy/conf/sim-base.def` 构建，构建命令写在文件开头；`robodojo-isaac-v2.sif` 的定义在 `deploy/conf/isaac/`（v1 的原料已删，重建要从 5090-2 重新拷 conda 环境，平时用 OBS 备份 `Employee/chongzheng/images/`）。`robodojo-sim` 用的资产库副本和 Kit 扩展在 `/shared/opt/robodojo/`（root 只读，不计限额），资产库要更新时从 `5090-2:/data/robodojo-assets/` rsync 到 `/scratch/shared/opt/robodojo/robodojo-assets/` |
 | 存储限额和清理 | 每台的 `robodojo-storage.timer` 每小时运行 `/usr/local/bin/robodojo-storage`（日志 `journalctl -u robodojo-storage`），规则在脚本开头：`/shared/tmp` 3 天、`/scratch/tmp` 7 天没改动删除（改动 = mtime 和 ctime 较晚者；`/scratch/tmp` 跳过在该节点有进程的用户），Docker 缓存 30 天、节点镜像副本 14 天没用删除（`rimg` 每次使用会刷新 `.<镜像>.lock` 的 mtime）。5090-10 统计家目录 + 个人镜像，写 `/shared/usage.{json,txt}`、`/etc/slurm/storage_quota`（每行 `<uid> block|warn <说明>`：`job_submit.lua` 对 block 拒绝提交、对 warn 放行并显示警告；网关从 usage.json 读同样的结果）。默认软限 100 GB / 硬限 200 GB / 宽限 3 天；单人放宽写 5090-10 `/etc/robodojo-cluster/quota.json`（`{"<user>": [软限GB, 硬限GB]}`，不在仓库里），再 `systemctl start robodojo-storage` 立即生效。改规则前先 `robodojo-storage --dry-run` 看会删什么 |
 | 镜像用途 | 计算平台 Slurm 页的「镜像」表列出 `/shared/images/*/*.sif`（集群网关 `/gw/v1/admin/images`，面板 `/slurm/images` 缓存 60 s）。用途先查 `gateway/images.json`（Docker 缓存按引用、其余按 `/shared/images/...` 路径），再看镜像的 `description` 标签或 `%help` 首行。新增公共镜像或常用 Docker 镜像时补一条，`deploy.sh tools` 部署 |
 
@@ -129,7 +129,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | rjob、OBS 和镜像 | `rjob submit --gpus 1 --image ... --input ... --output obs://.../Employee/demo/... -- 'nvidia-smi -L'` | 状态 `COMPLETED`，OBS 上能看到输出 |
 | MuJoCo 渲染 | `IMG=/shared/images/common/sim-base-v1.sif sbatch ~/t/libero_img.sbatch`（默认的 PyTorch 镜像缺 libEGL）；`~/t/egl_renderer.py` 打印 GL_RENDERER | `~/t/out-libero-<作业号>/` 里有正常的图，GL_RENDERER 是 RTX 5090 |
 | SAPIEN 渲染 | `sbatch ~/t/robotwin.sbatch`（先跑 RoboTwin 的 `test_render.py`，再采 2 条） | 渲染自检通过，采到 2 条 |
-| Isaac Sim 渲染 | chongzheng 的 `bp-r1/image/render_test.py`，用 `bp-r1/sim.sh` 在 1 卡作业里跑 | 打印 `[rt] cpu rgb (240, 320, 4)`，均值不为 0 |
+| Isaac Sim 渲染 | 1 卡作业里在 `~/robodojo-runs/<run>/` 下跑 `robodojo-sim python /shared/opt/robodojo/render_test.py` | 打印 `[rt] cpu rgb (240, 320, 4)`，均值不为 0 |
 | rdev | `rdev 1 1 nvidia-smi -L`，交互模式和非交互模式各试一次 | 都能看到 1 张卡 |
 
 做完后清理测试时拷到节点上的大文件（`/scratch/tmp/...`）。OBS 上的对象删不掉，所以测试输出统一写到 `Employee/demo/slurmtest/`，不要另建目录。
