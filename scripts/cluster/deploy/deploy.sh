@@ -93,10 +93,13 @@ install_images() {
 
 install_tools() {
   for h in "${NODES[@]}"; do
-    scp -q ../node/robodojo-job ../node/rimg "$h:/usr/local/bin/"
+    scp -q ../node/robodojo-job ../node/rimg ../node/robodojo-storage "$h:/usr/local/bin/"
     scp -q conf/prolog.sh conf/epilog.sh "$h:/etc/slurm/"
-    on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /etc/slurm/prolog.sh /etc/slurm/epilog.sh'
+    scp -q conf/robodojo-storage.service conf/robodojo-storage.timer "$h:/etc/systemd/system/"
+    on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /usr/local/bin/robodojo-storage /etc/slurm/prolog.sh /etc/slurm/epilog.sh
+      systemctl daemon-reload && systemctl enable --now robodojo-storage.timer >/dev/null 2>&1'
   done
+  scp -q conf/job_submit.lua "$CTL:/etc/slurm/"  # slurmctld rereads it when it changes
   on $CTL 'mkdir -p /opt/robodojo-cluster'
   scp -q ../gateway/slurm_gateway.py ../gateway/images.json "$CTL:/opt/robodojo-cluster/"
   scp -q conf/robodojo-slurm-gateway.service "$CTL:/etc/systemd/system/"

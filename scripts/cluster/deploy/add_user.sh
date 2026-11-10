@@ -34,6 +34,7 @@ fi
 # /shared is root-squashed NFS, so the home is made on the server's side of the export
 on $CTL "set -e; h=/scratch/shared/home/$NAME; mkdir -p /scratch/shared/home
   if [ ! -d \$h ]; then cp -a /etc/skel \$h; [ -d /home/$NAME ] && cp -a /home/$NAME/. \$h/; chown -R $uid:$uid \$h; chmod 750 \$h; fi
+  install -d -m 755 /scratch/shared/tmp; install -d -o $uid -g $uid -m 700 /scratch/shared/tmp/$NAME  # 7-day files
   for a in .claude .codex .cursor; do  # agents on the login node pick up the cluster skills (deploy.sh tools installs them)
     mkdir -p \$h/\$a/skills; chown $uid:$uid \$h/\$a \$h/\$a/skills
     for s in robodojo-slurm robodojo-datagen-ops; do

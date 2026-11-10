@@ -8,7 +8,9 @@ from importlib.machinery import SourceFileLoader
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 import time
@@ -30,6 +32,8 @@ gw = load("slurm_gateway", HERE / "gateway" / "slurm_gateway.py")
 rj = load("robodojo_job", HERE / "node" / "robodojo-job")
 cli = load("slurm_cli", HERE / "slurm.py")
 rimg = load("rimg", HERE / "node" / "rimg")
+st = load("robodojo_storage", HERE / "node" / "robodojo-storage")
+st = load("robodojo_storage", HERE / "node" / "robodojo-storage")
 
 
 def b64(d):
@@ -145,6 +149,57 @@ def test_image_list(tmp_path, monkeypatch):
     )
     gw.image_list()
     assert len(calls) == 3  # inspected once per unchanged file
+
+
+def touch(p, age_days=0, data=b"x"):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    t = time.time() - age_days * st.DAY
+    os.utime(p, (t, t))
+    return p
+
+
+def test_storage_expire(tmp_path):
+    root, outside = tmp_path / "tmp", tmp_path / "outside"
+    old, new = touch(root / "ann" / "run" / "a.bin", 30), touch(root / "ann" / "b.bin", -3)
+    assert st.expire(root, 7, time.time()) == 0 and old.exists()  # unpacked just now: old mtime, fresh ctime
+    later = time.time() + 8 * st.DAY  # ctime cannot be set back, so move the clock instead
+    precious = touch(outside / "keep.bin", 30)
+    (root / "ann" / "link").symlink_to(outside)
+    assert st.expire(root, 7, later, keep_uids={os.getuid()}) == 0 and old.exists()
+    st.expire(root, 7, later, keep_top=True)
+    assert not old.exists() and new.exists() and precious.exists()
+    assert not (root / "ann" / "run").exists() and not (root / "ann" / "link").is_symlink() and (root / "ann").is_dir()
+    assert st.expire(tmp_path / "missing", 7, later) == 0
+
+
+def test_storage_images(tmp_path):
+    used, idle = touch(tmp_path / "a.sif", 40), touch(tmp_path / "b.sif", 40)
+    touch(tmp_path / ".a.sif.lock", 2, b"")
+    touch(tmp_path / ".b.sif.lock", 40, b"")
+    half = touch(tmp_path / ".c.sif.123.tmp", 2)
+    assert st.expire_images(tmp_path, 30, time.time()) == 2
+    assert used.exists() and not idle.exists() and not (tmp_path / ".b.sif.lock").exists() and not half.exists()
+    lock = touch(tmp_path / ".a.sif.lock", 40, b"")
+    os.close(rimg.stamp(lock))  # a use moves the lock's mtime to now
+    assert time.time() - lock.stat().st_mtime < 60
+
+
+def test_storage_quota(tmp_path):
+    for u in ("ann", "bob", "cat"):
+        (tmp_path / "home" / u).mkdir(parents=True)
+    sizes = {"home/ann": 160, "images/ann": 10, "home/bob": 500, "home/cat": 100}
+    size = lambda p: sizes.get(p.relative_to(tmp_path).as_posix(), 0) * st.GB  # noqa: E731
+    now = time.time()
+    users = st.check_quota(tmp_path, now, {"cat": [50, 400]}, {}, size)
+    ann, bob, cat = users["ann"], users["bob"], users["cat"]
+    assert ann["total"] == 170 * st.GB and ann["over_since"] == now and ann["blocked"] is None
+    assert bob["blocked"].startswith("超过硬限") and cat["soft"] == 50 * st.GB and cat["over_since"] == now
+    later = now + 8 * st.DAY
+    users = st.check_quota(tmp_path, later, {}, users, size)
+    assert users["ann"]["over_since"] == now and users["ann"]["blocked"].startswith("超过软限")
+    assert users["cat"]["over_since"] is None and users["cat"]["blocked"] is None  # back under the default 150 GB
+    assert "ann" in st.report(users, shutil.disk_usage(tmp_path), later)
 
 
 def test_check_write_keeps_public_create_only(monkeypatch):

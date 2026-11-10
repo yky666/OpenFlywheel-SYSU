@@ -13,7 +13,31 @@ local function wants_gpu(job)
   return false
 end
 
+-- Users over their /shared quota, one "<uid> <message>" per line, rewritten hourly by robodojo-storage.
+local BLOCKED = "/etc/slurm/storage_blocked"
+
+local function storage_block(uid)
+  local f = io.open(BLOCKED)
+  if f == nil then
+    return nil
+  end
+  for line in f:lines() do
+    local u, msg = string.match(line, "^(%d+) (.*)$")
+    if u ~= nil and tonumber(u) == uid then
+      f:close()
+      return msg
+    end
+  end
+  f:close()
+  return nil
+end
+
 function slurm_job_submit(job_desc, part_list, submit_uid)
+  local blocked = storage_block(submit_uid)
+  if blocked ~= nil then
+    slurm.log_user(blocked)
+    return slurm.ERROR
+  end
   if job_desc.min_mem_per_node == nil and job_desc.min_mem_per_cpu == nil and not wants_gpu(job_desc) then
     job_desc.min_mem_per_cpu = MEM_PER_CPU
   end

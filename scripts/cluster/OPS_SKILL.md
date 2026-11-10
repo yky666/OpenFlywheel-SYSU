@@ -35,7 +35,7 @@ ssh 5090-10 'sinfo -N -o "%N %t %G %C %E" | sort -u
   squeue -o "%i %u %j %T %M %D %b %R"
   sacct -a -S now-1days -X -s F,NF,OOM,TO,CA -o JobID,User,JobName%24,State,ExitCode,Elapsed,NodeList%24 -n | tail -20
   systemctl is-active slurmctld slurmdbd slurmrestd robodojo-slurm-gateway docker-registry mariadb nfs-server | tr "\n" " "; echo
-  df -h /scratch /shared | tail -2'
+  df -h /scratch /shared | tail -2; cat /shared/usage.txt; systemctl list-timers robodojo-storage.timer --no-pager | sed -n 2p'
 for h in 5090-1{0..4}; do ssh $h 'echo "$(hostname) slurmd=$(systemctl is-active slurmd) obs=$(systemctl is-active robodojo-obs@Public robodojo-obs@Employee | tr "\n" ,) vk=$(vulkaninfo --summary 2>/dev/null | grep -c "RTX 5090") $(df -h /scratch | tail -1 | awk "{print \$5}")"
   for p in $(nvidia-smi --query-compute-apps=pid --format=csv,noheader); do grep -q slurm /proc/$p/cgroup || ps -o pid,user,etime,args= -p $p; done'; done
 ssh Aliyun 'systemctl is-active dsw_gpu_panel slurm-tunnel'
@@ -66,6 +66,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | 节点装系统包 | 改 `scripts/cluster/deploy/node_setup.sh`，到每台执行（`ssh 5090-1N 'bash -s 192.168.0.24' < scripts/cluster/deploy/node_setup.sh`；5090-10 要加 `controller`，`bash -s 192.168.0.24 controller`） |
 | 共享 CUDA 工具链 | `/shared/opt/cuda-12.8`，由 `deploy.sh tools` 生成，已经存在就不会重做 |
 | 公共镜像 | 放在 `/shared/images/common/`，用 root 写到 `/scratch/shared/images/common/`。例如 `sim-base-v1.sif`，从 `deploy/conf/sim-base.def` 构建，构建命令写在文件开头 |
+| 存储限额和清理 | 每台的 `robodojo-storage.timer` 每小时运行 `/usr/local/bin/robodojo-storage`（日志 `journalctl -u robodojo-storage`），规则在脚本开头：`/scratch/tmp`、`/shared/tmp` 7 天没改动删除（改动 = mtime 和 ctime 较晚者；`/scratch/tmp` 跳过在该节点有进程的用户），Docker 缓存 30 天、节点镜像副本 14 天没用删除（`rimg` 每次使用会刷新 `.<镜像>.lock` 的 mtime）。5090-10 统计家目录 + 个人镜像，写 `/shared/usage.{json,txt}`、`/etc/slurm/storage_blocked`（`job_submit.lua` 据此拒绝提交，网关也会查）。默认软限 100 GB / 硬限 300 GB / 宽限 7 天；单人放宽写 5090-10 `/etc/robodojo-cluster/quota.json`（`{"<user>": [软限GB, 硬限GB]}`，不在仓库里），再 `systemctl start robodojo-storage` 立即生效。改规则前先 `robodojo-storage --dry-run` 看会删什么 |
 | 镜像用途 | 计算平台 Slurm 页的「镜像」表列出 `/shared/images/*/*.sif`（集群网关 `/gw/v1/admin/images`，面板 `/slurm/images` 缓存 60 s）。用途先查 `gateway/images.json`（Docker 缓存按引用、其余按 `/shared/images/...` 路径），再看镜像的 `description` 标签或 `%help` 首行。新增公共镜像或常用 Docker 镜像时补一条，`deploy.sh tools` 部署 |
 
 `deploy.sh` 不带参数会全部重装一遍。它可以重复执行，会保留密钥、数据库密码和各种 secret，但会重启 slurmctld 和网关，平时只跑需要的那一个子命令。
@@ -87,6 +88,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 
 | 现象 | 原因和处理 |
 | :-- | :-- |
+| 提交时报 `/shared/home/<user> 加 /shared/images/<user> 共 N GB，超过…` | 存储超限被暂停提交。让用户把数据移到 OBS 或删掉，下一个整点自动恢复；急用时 `systemctl start robodojo-storage` 立刻重算，或在 `quota.json` 里给他放宽 |
 | 排队原因是 `QOSMaxGRESPerUser` | 用户已经用满了自己的卡数上限（normal 16 张，debug 4 张），这是正常现象。要放宽就改 QOS |
 | 排队原因是 `Resources` 或 `Priority`，可是有空卡 | 先看 `scontrol show job` 要的 CPU 和内存：一张卡默认配 30 线程、160000 MB。纯 CPU 作业如果没写 `--mem`，由 `job_submit.lua` 按每线程 5333 MB 补上；插件没生效的话，这种作业会申请整台机器的内存 |
 | 节点重启后变成 `down`，日志是 `can't stat gres.conf file /dev/nvidia0` | slurmd 比驱动先启动。`slurmd-gpu.conf` 会每 30 s 自动重试，还不行就 `systemctl restart slurmd`，再 `state=resume` |

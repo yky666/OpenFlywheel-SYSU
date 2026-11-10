@@ -11,7 +11,8 @@ IMAGE is a Docker reference or a SIF file:
                                                   registry.cn-beijing.aliyuncs.com) is pulled directly
     /shared/images/<user>/env.sif                 a SIF you built yourself (apptainer build)
 A reference is converted once into /shared/images/cache/, keyed by the reference (use versioned tags; --refresh
-rebuilds it), then copied to /scratch/images/ on each node. In the image, /shared, /scratch and /obs are the host's,
+rebuilds it), then copied to /scratch/images/ on each node. Unused images are deleted: cached ones after 30 days,
+node copies after 14 (robodojo-storage). In the image, /shared, /scratch and /obs are the host's,
 as are the home and working directories and the environment (PATH comes from the image).
 """
 
@@ -81,15 +82,26 @@ def candidates(uri):
     return [f"docker://{FAST_HUB}/{repo}@{digest}", uri] if digest else [uri]
 
 
+def stamp(path):
+    """Open (create) a lock file every user can write and set its mtime to now: robodojo-storage reads it as the
+    image's last use, since the disks are mounted noatime."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
+    try:
+        os.fchmod(fd, 0o666)
+    except PermissionError:
+        pass
+    try:
+        os.utime(fd)
+    except OSError:
+        pass
+    return fd
+
+
 class Lock:
     """flock on a file every user can open for writing (NFSv4 turns it into a POSIX lock, which needs write access)."""
 
     def __init__(self, path):
-        self.fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
-        try:
-            os.fchmod(self.fd, 0o666)
-        except PermissionError:
-            pass
+        self.fd = stamp(path)
 
     def __enter__(self):
         fcntl.flock(self.fd, fcntl.LOCK_EX)
@@ -156,6 +168,7 @@ def resolve(image, refresh=False):
         src = SHARED / name
         if refresh or not src.exists():
             build(uri, src, refresh)
+        os.close(stamp(SHARED / f".{name}.lock"))
     return local_copy(src)
 
 
