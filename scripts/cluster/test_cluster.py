@@ -194,11 +194,14 @@ def test_storage_quota(tmp_path):
     users = st.check_quota(tmp_path, now, {"cat": [50, 400]}, {}, size)
     ann, bob, cat = users["ann"], users["bob"], users["cat"]
     assert ann["total"] == 170 * st.GB and ann["over_since"] == now and ann["blocked"] is None
-    assert bob["blocked"].startswith("超过硬限") and cat["soft"] == 50 * st.GB and cat["over_since"] == now
-    later = now + 8 * st.DAY
+    assert "超过软限 100 GB" in ann["warning"] and "硬限 200 GB" in ann["warning"]
+    assert bob["blocked"].startswith("超过硬限") and bob["warning"] is None
+    assert cat["soft"] == 50 * st.GB and cat["over_since"] == now and cat["warning"]
+    later = now + (st.GRACE_DAYS + 1) * st.DAY
     users = st.check_quota(tmp_path, later, {}, users, size)
     assert users["ann"]["over_since"] == now and users["ann"]["blocked"].startswith("超过软限")
-    assert users["cat"]["over_since"] is None and users["cat"]["blocked"] is None  # back under the default 150 GB
+    assert users["ann"]["warning"] is None
+    assert users["cat"]["over_since"] is None and users["cat"]["warning"] is None  # back under the default 100 GB
     assert "ann" in st.report(users, shutil.disk_usage(tmp_path), later)
 
 

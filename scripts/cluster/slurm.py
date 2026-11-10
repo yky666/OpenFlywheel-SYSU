@@ -146,6 +146,8 @@ def cmd_submit(a):
         print(f"[slurm] code {a.code}: {n} files, {len(data) / 1e6:.1f} MB -> {body['code'][:12]}", flush=True)
     r = call("POST", "/gw/v1/jobs", body)
     print(f"[slurm] job {r['job_id']} submitted as {r['user']}", flush=True)
+    if r.get("warning"):
+        print(f"[slurm] 警告：{r['warning']}", file=sys.stderr, flush=True)
     if a.wait:
         a.job_id, a.follow = r["job_id"], True
         cmd_logs(a)

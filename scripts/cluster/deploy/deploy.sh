@@ -100,6 +100,7 @@ install_tools() {
       systemctl daemon-reload && systemctl enable --now robodojo-storage.timer >/dev/null 2>&1'
   done
   scp -q conf/job_submit.lua "$CTL:/etc/slurm/"  # slurmctld rereads it when it changes
+  on $CTL 'systemctl start robodojo-storage; rm -f /etc/slurm/storage_blocked'  # the list before block|warn
   on $CTL 'mkdir -p /opt/robodojo-cluster'
   scp -q ../gateway/slurm_gateway.py ../gateway/images.json "$CTL:/opt/robodojo-cluster/"
   scp -q conf/robodojo-slurm-gateway.service "$CTL:/etc/systemd/system/"

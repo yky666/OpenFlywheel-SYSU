@@ -439,14 +439,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"code": sha, "bytes": len(data)})
         if p == "/gw/v1/jobs" and m == "POST":
             t, user = self.user()
-            blocked = storage().get("users", {}).get(user, {}).get("blocked")
-            if blocked:  # job_submit.lua refuses it too; this puts the reason in the API's error
-                raise HTTPError(403, f"/shared 用量{blocked}，新作业暂停提交；用量看 /shared/usage.txt")
+            quota = storage().get("users", {}).get(user, {})
+            if quota.get("blocked"):  # job_submit.lua refuses it too; this puts the reason in the API's error
+                raise HTTPError(403, f"/shared 用量{quota['blocked']}，新作业暂停提交；用量看 /shared/usage.txt")
             b = json.loads(self.body() or b"{}")
             r = rest("POST", f"/slurm/{API}/job/submit", t, build_job(user, b))
-            return self.send(
-                200, {"job_id": r.get("job_id"), "user": user, "log": LOG_PATH.format(user=user, job=r.get("job_id"))}
-            )
+            out = {"job_id": r.get("job_id"), "user": user, "log": LOG_PATH.format(user=user, job=r.get("job_id"))}
+            if quota.get("warning"):
+                out["warning"] = quota["warning"]
+            return self.send(200, out)
         if p == "/gw/v1/jobs" and m == "GET":
             t, user = self.user()
             jobs = [job_view(j) for j in rest("GET", f"/slurm/{API}/jobs", t).get("jobs", [])]

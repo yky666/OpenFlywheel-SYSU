@@ -8,10 +8,11 @@ Every node:
 The NFS server 5090-10 (its /scratch/shared is the nodes' /shared) also:
     /shared/tmp/<user>      made for every home; files not modified for 7 days are deleted
     /shared/images/cache    images rimg converted from Docker references, not used on any node for 30 days
-    quota                   home + /shared/images/<user> against 100 GB soft / 300 GB hard (per user in
-                            /etc/robodojo-cluster/quota.json: {"<user>": [soft_gb, hard_gb]}). Over the hard limit, or
-                            over the soft one for 7 days, the user's new jobs are refused (job_submit.lua reads
-                            BLOCKED, the gateway reads usage.json); running jobs go on. Usage: /shared/usage.{json,txt}.
+    quota                   home + /shared/images/<user> against 100 GB soft / 200 GB hard (per user in
+                            /etc/robodojo-cluster/quota.json: {"<user>": [soft_gb, hard_gb]}). Over the soft limit,
+                            submitting warns; over the hard one, or over the soft one for 3 days, new jobs are refused
+                            (job_submit.lua reads QUOTA_LIST, the gateway usage.json); running jobs go on.
+                            Usage: /shared/usage.{json,txt}.
 
     robodojo-storage [--dry-run]
 """
@@ -31,9 +32,9 @@ DAY, GB = 86400, 1 << 30
 SCRATCH = Path("/scratch")
 SHARED = Path("/scratch/shared")
 QUOTA_FILE = Path("/etc/robodojo-cluster/quota.json")
-BLOCKED = Path("/etc/slurm/storage_blocked")
+QUOTA_LIST = Path("/etc/slurm/storage_quota")  # "<uid> block|warn <message>" per user over the soft limit
 TMP_DAYS, LOCAL_IMAGE_DAYS, CACHE_IMAGE_DAYS = 7, 14, 30
-SOFT_GB, HARD_GB, GRACE_DAYS = 100, 300, 7
+SOFT_GB, HARD_GB, GRACE_DAYS = 100, 200, 3
 DRY = "--dry-run" in sys.argv
 
 
@@ -166,13 +167,26 @@ def check_quota(shared, now, quota, previous, size=du):
             "grace_until": since + GRACE_DAYS * DAY if since else None,
             "blocked": blocked,
         }
+        users[user]["warning"] = None if blocked or not since else warn_message(user, users[user])
     return users
+
+
+def usage_line(user, u):
+    return f"{user}: /shared/home/{user} 加 /shared/images/{user} 共 {u['total'] / GB:.0f} GB"
 
 
 def block_message(user, u):
     return (
-        f"{user}: /shared/home/{user} 加 /shared/images/{user} 共 {u['total'] / GB:.0f} GB，{u['blocked']}，"
-        "新作业暂停提交（运行中的不受影响）。把数据移到 OBS 或删掉，下一个整点检查后恢复；用量看 /shared/usage.txt"
+        f"{usage_line(user, u)}，{u['blocked']}，新作业暂停提交（运行中的不受影响）。"
+        "把数据移到 OBS 或删掉，下一个整点检查后恢复；用量看 /shared/usage.txt"
+    )
+
+
+def warn_message(user, u):
+    until = time.strftime("%m-%d %H:%M", time.localtime(u["grace_until"]))
+    return (
+        f"{usage_line(user, u)}，超过软限 {u['soft'] // GB} GB，{until} 起（或超过硬限 {u['hard'] // GB} GB 时）"
+        "暂停提交新作业。请把数据移到 OBS 或删掉；用量看 /shared/usage.txt"
     )
 
 
@@ -180,7 +194,8 @@ def report(users, disk, now):
     lines = [
         f"/shared 用量  {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))} 更新，每小时一次；"
         f"盘 {disk.used / GB:.0f} / {disk.total / GB:.0f} GB",
-        f"限额按家目录 + /shared/images/<你> 计：超过软限 {GRACE_DAYS} 天、或超过硬限，暂停提交新作业。"
+        f"限额按家目录 + /shared/images/<你> 计：超过软限时提交会警告，超过软限 {GRACE_DAYS} 天、或超过硬限，"
+        "暂停提交新作业。"
         f"/shared/tmp/<你> 不计入，{TMP_DAYS} 天没改动的文件自动删除。",
         "",
         f"{'用户':<14}{'家目录 GB':>10}{'个人镜像 GB':>12}{'合计 / 软限 GB':>16}{'tmp GB':>9}  状态",
@@ -237,7 +252,9 @@ def server(now):
     write(SHARED / "usage.txt", text)
     if DRY:
         log(text)
-    write(BLOCKED, "".join(f"{u['uid']} {block_message(n, u)}\n" for n, u in users.items() if u["blocked"]))
+    lines = [f"{u['uid']} block {block_message(n, u)}\n" for n, u in users.items() if u["blocked"]]
+    lines += [f"{u['uid']} warn {u['warning']}\n" for u in users.values() if u["warning"]]
+    write(QUOTA_LIST, "".join(lines))
     for n, u in users.items():
         if u["blocked"]:
             log(f"blocked {n}: {u['blocked']}")
