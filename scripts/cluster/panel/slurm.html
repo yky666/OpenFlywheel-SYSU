@@ -116,6 +116,14 @@ done</code>
 curl -fsSL http://123.56.183.38:10100/slurm/skill.md \
   -o ~/.cursor/skills/robodojo-slurm/SKILL.md</code>
                 <p style="margin-top:12px">然后直接对 agent 说「在 5090 集群上用 4 卡跑 xxx」即可。</p>
+                <h3><i>B</i>跑 RoboDojo 仿真数采</h3>
+                <p>批量采集（单卡多 sim 的显存预算、以 episode 文件判定完成、代码版本一致、多 lane 分工领取、存储与传输）另有一个 skill，和上面的集群 skill 一起装。<a href="/slurm/datagen-skill.md" target="_blank">查看 SKILL.md</a></p>
+                <code class="block">for d in ~/.claude/skills ~/.codex/skills ~/.cursor/skills; do   # 在 5090-10 上
+  mkdir -p $d && ln -sfn /shared/skills/robodojo-datagen-ops $d/robodojo-datagen-ops
+done
+mkdir -p ~/.cursor/skills/robodojo-datagen-ops   # 在自己电脑上
+curl -fsSL http://123.56.183.38:10100/slurm/datagen-skill.md \
+  -o ~/.cursor/skills/robodojo-datagen-ops/SKILL.md</code>
             </div>
         </div>
     </details>

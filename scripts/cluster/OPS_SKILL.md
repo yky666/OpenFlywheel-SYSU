@@ -72,13 +72,13 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 ### 看板（阿里云）
 
 - 源文件在 `scripts/cluster/panel/`：`slurm_panel.py`、`slurm.html`、`dlc.html`、`bzf.css`、`bzf.js`、`dlc_push.py`。
-- 在阿里云上的位置：`/root/dsw-management-panel/` 和它下面的 `templates/`。用户 skill 也放在这里：`../SKILL.md` 改名为 `slurm_skill.md`，`../DLC_SKILL.md` 改名为 `dlc_skill.md`，看板的 `/slurm/skill.md` 就是从这里下载的。
+- 在阿里云上的位置：`/root/dsw-management-panel/` 和它下面的 `templates/`。用户 skill 也放在这里：`../SKILL.md` 改名为 `slurm_skill.md`，`../DLC_SKILL.md` 改名为 `dlc_skill.md`，数采 skill `../DATAGEN_SKILL.md` 改名为 `datagen_skill.md`，看板的 `/slurm/skill.md`、`/slurm/datagen-skill.md` 就是从这里下载的。
 - 上传前先备份成 `*.bak-<日期时间>`。阿里云的 ssh 会先打印一句问候语，scp 会因此失败，所以用 `ssh Aliyun 'cat > <路径>' < 本地文件` 上传。
 - 上传后执行 `ssh Aliyun systemctl restart dsw_gpu_panel`（模板有缓存，不重启看不到改动），再用 `md5sum` 核对两边文件一致。
 - 两个 secret 不要打印出来：`.slurm_admin_secret` 要和 5090-10 上 `/etc/robodojo-cluster/gateway.env` 里的 `ADMIN_SECRET` 相同；`.dlc_push_secret` 要和 dsw-1 上的 `/root/dlc-push/secret` 相同。
-- 改了 `SKILL.md` 要同步到两处：
-  - 5090-10 的 `/shared/skills/robodojo-slurm/SKILL.md`（`deploy.sh tools` 会做）；
-  - 阿里云的 `slurm_skill.md`（要手动上传）。
+- 改了 `SKILL.md`（或 `DATAGEN_SKILL.md`）要同步到两处：
+  - 5090-10 的 `/shared/skills/robodojo-slurm/SKILL.md`（`robodojo-datagen-ops/SKILL.md`，`deploy.sh tools` 会做）；
+  - 阿里云的 `slurm_skill.md`（`datagen_skill.md`，要手动上传）。
 
 ## 排障
 
