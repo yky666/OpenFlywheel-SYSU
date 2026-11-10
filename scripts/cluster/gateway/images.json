@@ -2,6 +2,9 @@
   "/shared/images/common/sim-base-v1.sif": {
     "use": "仿真底镜像（推荐）：PyTorch 2.9.1 + CUDA 12.8，补齐无头渲染要的 EGL / GL / OSMesa / Vulkan loader / glib，已设 MUJOCO_GL=egl。跑 MuJoCo、SAPIEN（LIBERO、RoboTwin）等仿真，或作为 localimage 底镜像自建；定义文件 scripts/cluster/deploy/conf/sim-base.def"
   },
+  "/shared/images/common/robodojo-isaac-v2.sif": {
+    "use": "RoboDojo + Isaac Sim 5.1 仿真数采镜像（内含 /root/miniconda3/envs/RoboDojo、IsaacLab、cuRobo、ffmpeg）：G1-D 倒豆子等 Slurm 采集和评测，用法和注意事项见数采 skill；OBS 备份 Employee/chongzheng/images/"
+  },
   "pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime": {
     "use": "PyTorch 2.9.1 官方运行时镜像，单机 / 多机训练推荐；不带 nvcc，缺渲染库（仿真用 sim-base）"
   },
@@ -22,18 +25,6 @@
     "use": "Ubuntu 22.04 基础镜像，从零自建（如 Isaac Sim）时作底"
   },
   "/shared/images/chongzheng/robodojo-isaac-base-v1.sif": {
-    "use": "RoboDojo Isaac Sim 镜像的底层（Ubuntu 22.04 + 系统依赖），robodojo-isaac-v* 在它上面构建"
-  },
-  "/shared/images/chongzheng/robodojo-isaac-v1.sif": {
-    "use": "RoboDojo + Isaac Sim 5.1 仿真镜像第一版，v2 在它上面叠加；新作业用 v2"
-  },
-  "/shared/images/chongzheng/robodojo-isaac-v2.sif": {
-    "use": "RoboDojo + Isaac Sim 5.1 仿真数采镜像（G1-D 倒豆子等 Slurm 采集用，配 ~/bp-r1/sim.sh；注意事项见数采 skill）"
-  },
-  "/shared/images/demo/sim-base-v1.sif": {
-    "use": "demo 账号端到端测试时的 sim-base 副本，正式使用 /shared/images/common/sim-base-v1.sif"
-  },
-  "/shared/images/demo/openwam-v1.sif": {
-    "use": "demo 账号测试用：PyTorch 2.8.0 + OpenWAM 策略服务依赖（跨节点策略服务连通测试）"
+    "use": "RoboDojo Isaac Sim 镜像的底层（Ubuntu 22.04 + 系统依赖），只在重建 Isaac 镜像时用"
   }
 }

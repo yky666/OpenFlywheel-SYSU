@@ -267,6 +267,8 @@ def image_list():
     catalog = json.loads(CATALOG.read_text()) if CATALOG.exists() else {}
     out = []
     for f in sorted((SHARED / "images").glob("*/*.sif")):
+        if f.is_symlink():  # an old path kept after the image moved to common/
+            continue
         st = f.stat()
         path = "/shared/" + f.relative_to(SHARED).as_posix()
         kind = f.parent.name if f.parent.name in ("common", "cache") else "user"

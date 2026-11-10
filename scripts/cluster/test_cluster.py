@@ -104,6 +104,7 @@ def test_image_list(tmp_path, monkeypatch):
     (tmp_path / "images" / "cache" / "docker.io_library_ubuntu_22.04.sif").write_bytes(b"x")
     (tmp_path / "images" / "cache" / ".docker.io_library_ubuntu_22.04.sif.lock").write_bytes(b"")
     (tmp_path / "images" / "ann" / "mine.sif").write_bytes(b"xx")
+    (tmp_path / "images" / "ann" / "old-path.sif").symlink_to("../common/sim-base-v1.sif")
     deffile = "org.label-schema.usage.singularity.deffile."
     labels = {
         "sim-base-v1.sif": {deffile + "from": "/scratch/images/docker.io_library_ubuntu_22.04.sif"},
