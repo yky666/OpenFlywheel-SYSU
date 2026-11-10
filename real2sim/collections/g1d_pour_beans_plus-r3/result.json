@@ -1,0 +1,14 @@
+{
+  "collected_at": "2026-11-10 13:44",
+  "summary": "按失败归因报告的配方增量采集（配方 g1d_pour_beans_plus_r1_500，五层：边际探索、同款杯对、小目标杯、难杯、原配比，两个场景各半）：脚本专家 g1d_pour_beans_plus@v3（插件 g1d_pour_beans_plus_v2，验收 plus_v2：通过后录到松手、收臂和 90 帧静止），10 个配方文件夹各取到 target 共 505 个不同布局导出（LeRobot v3.0，384962 帧，351 种指令），审计 505/505 重新判定合格。和 g1d_pour_beans_plus_1000 一起组成平台数据集 beans_plus@v2。",
+  "attempts": 1220,
+  "accepted": 575,
+  "expert_success_rate": 0.47,
+  "dataset": "g1d_pour_beans_plus_v2_505",
+  "location": "OSS /mnt/data/chongzheng/openwam_g1/data/g1d_pour_beans_plus_v2_505.tar（DLC 数据源 d-88tn5egxf1zduc4xk1）；华为 OBS obs:yw-2030-extern/Employee/chongzheng/datasets/g1d_pour_beans_plus_v2_505/（数据集）、datasets/g1d_pour_beans_plus_v2_505_qc_eval_result/（质检视频）和 raw/bp-r1-20261109/（全部合格 HDF5）；ModelScope ChongZheng/g1d_pour_beans_plus_v2_505（私有）",
+  "layouts": {
+    "g1d_beans_rigid_collect": [2200, 2201, 2203, 2210, 2211, 2215, 2216, 2219, 2500, 2501, 2502, 2504, 2505, 2506, 2507, 2508, 2511, 2512, 2515, 2516, 2519, 2520],
+    "g1d_shenzhen_lab_beans_rigid_collect": [2250, 2251, 2252, 2253, 2256, 2257, 2261, 2265, 2269, 2551, 2552, 2553, 2556, 2560, 2561, 2562, 2563, 2565, 2566, 2567, 2569, 2570]
+  },
+  "issues": "代码 ad0ae5b（sidecar 的 expert 为空，采集时没带 --expert；ad0ae5b 就是 v3 的 commit）。采集分在 Slurm 集群（最多 16 卡 × 4 路）和三台非 Slurm 机器上，按单元领取，合格回合写进华为 OBS。attempts / accepted 是 OBS 上质检单的计数，collect.py 崩溃没写质检单的尝试不在内；accepted 多于 505 是各文件夹达标时在跑的布局，导出按 cap_runs 每个文件夹只取 target 条。未做开环回放抽查。导出时 LeRobot 流式编码器在 16 核上丢帧，改 export.py 为不丢帧后在 32 核上重导（384962 帧逐帧读回）。"
+}

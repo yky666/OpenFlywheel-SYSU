@@ -1,0 +1,59 @@
+{
+  "round": "g1d_pour_beans_plus-r3",
+  "status": "done",
+  "task": "g1d_pour_beans_plus",
+  "source": "expert",
+  "target": 505,
+  "notes": "agent 代跑：按失败归因报告 docs/pour-beans-plus-failures-20261109.md 采的增量 500 条，和 g1d_pour_beans_plus_1000（r1）合起来训练。配方 scripts/datagen/recipes/g1d_pour_beans_plus_r1_500.json，五层：边际探索 150（plus_1000 没生成过的档位组合）、同款杯对 100、小目标杯 110、难杯 80、原配比 60；两个场景各一半，各文件夹 target 向上取整合计 505。只用训练内容（训练杯、办公室 / 深圳实验室、L0–L2），不碰评测杯、g1d_lab 和留出模板。采集插件 g1d_pour_beans_plus_v2：验收 plus_v1，通过后录到松手、收臂和 90 帧静止。候选 pour_beans_plus_layouts.py recipe --seed 1300 --random-seed 20261109（seed 1300–1304），切成 ≤ 50 个布局的单元（g1d 2100–2121、g1d_shenzhen_lab 2150–2171），分片为单元 + 100（split=train）；代码 ad0ae5b；5090-12/5/2 和 dsw-share1 的空卡",
+  "roles": [
+    {
+      "label": "source_cup",
+      "count": 1,
+      "candidates": [
+        "训练杯 cups.train（配方各层的杯池）"
+      ]
+    },
+    {
+      "label": "target_cup",
+      "count": 1,
+      "candidates": [
+        "训练杯 cups.train（配方各层的杯池）"
+      ]
+    }
+  ],
+  "distractors": "训练类别的干扰物，数量 < L3 下限",
+  "scenes": [
+    "g1d",
+    "g1d_shenzhen_lab"
+  ],
+  "env_cfg": [
+    "g1d_beans_rigid_collect",
+    "g1d_shenzhen_lab_beans_rigid_collect"
+  ],
+  "generalization": {
+    "spatial": {
+      "max": 2
+    },
+    "scene": {
+      "max": 2
+    },
+    "object": {
+      "max": 2,
+      "note": "同款杯对、小目标杯（目标缩放 0.85–0.95）、难杯各一层"
+    },
+    "camera": {
+      "max": 2
+    },
+    "language": {
+      "max": 2
+    }
+  },
+  "submitter": {
+    "username": "chongzheng",
+    "name": "种政"
+  },
+  "assignee": {
+    "username": "chongzheng",
+    "name": "种政"
+  }
+}
