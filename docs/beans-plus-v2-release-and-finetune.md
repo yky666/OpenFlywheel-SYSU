@@ -1,8 +1,12 @@
-# 倒豆子 Plus v2：发布 505 条和第二次 DLC 训练（准备稿，2026-11-10）
+# 倒豆子 Plus v2：发布 505 条和第二次 DLC 训练（2026-11-10 定案，待采满后执行）
 
 第二批按配方 `scripts/datagen/recipes/g1d_pour_beans_plus_r1_500.json` 采集（插件 `g1d_pour_beans_plus_v2`，验收 `plus_v2`，专家 `g1d_pour_beans_plus@v3` = `ad0ae5b`，平台轮次 `g1d_pour_beans_plus-r3`），原始数据在 OBS `raw/bp-r1-20261109/<host>/batch/<scene>_<unit>/`。本文是采满 505 条之后的发布和训练步骤，第一批（`g1d_pour_beans_plus_1000`）的做法见 `scripts/datagen/SKILL.md` 和 registry 条目。以下命令都**还没执行**。
 
-命名：数据集 `g1d_pour_beans_plus_v2_505`（条数和配方 folder target 之和一致；不用 `r1`，平台轮次是 r3），平台 `beans_plus@v2`。
+用户 11-10 的决定：
+
+- 数据集 `g1d_pour_beans_plus_v2_505`（条数和配方 folder target 之和一致；不用 `r1`，平台轮次是 r3）；平台 `beans_plus@v2` = v1 `g1d_pour_beans_plus_1000` + v2。
+- 训练用下文方案 (2)：v1 1000 + v2 505 混合，从 Plus 6k 热启动，4000 步，lr 5e-5 / warmup 0.05 / min ratio 0.02，4 × 8 卡；不等 20kdecay3k 的评测。
+- 传输：先在 5090 上导出成 LeRobot 再传（不传原始 HDF5），经 ModelScope 私有 dataset 仓 `ChongZheng/g1d_pour_beans_plus_v2_505` 中转（ssh 直连实测太慢，见「传输实测」）。
 
 ## A. 发布
 
@@ -29,19 +33,36 @@ ssh 5090-2 r2s publish /data/robodojo-runs/bp-v2-release-<date>/qc_eval_result e
 cp -a lerobot/$N /obs/Employee/chongzheng/datasets/$N
 ```
 
-送到 `dsw-1` 再写 OSS tar（DLC 从 OSS 读）。11-10 实测 5090 → `dsw-1` 的 ssh 只有 6–27 KB/s（8 路并行约 2 MB/s 后超时），15.5 GB 走不动；ModelScope 下载在 `dsw-1` 6.5 MB/s。两条路（二选一，要用户定）：
+送到 `dsw-1` 再写 OSS tar（DLC 从 OSS 读）。训练读的就是这个 LeRobot v3 目录的 tar：`g1d_train_dlc.py worker` 在每个 pod 上解开 tar，再自己做 OpenWAM 的 `convert_bucket(..., "sim16")`（EEF20 转换），不需要别的中间文件。
+
+体积（6 条导出测试：原始 HDF5 178.6 MB/条，LeRobot 32.5 MB/条 = 40.9 KB/帧）：之前估的 15.5 GB 是 LeRobot。270 条合格共 206542 帧（765 帧/条），原始 46.3 GB、LeRobot 约 8.4 GB；505 条按同样帧长约 386k 帧，原始约 87 GB、LeRobot 约 15.8 GB。
+
+两台机器都要 ChongZheng 账号的 ModelScope 登录（11-10 都没有；`5090-2` 上的登录是别人的账号 `liujzh`，不用）。环境已装：`5090-3:/data/robodojo-runs/ms-venv`、`dsw-1:/root/ms-venv`（modelscope 1.40.3）。登录（token 不进仓库、不进 shell 历史）：
 
 ```bash
-# a. ModelScope 中转（推荐）：5090-3 上 modelscope login（用户的 token）后直接上传，dsw-1 下载、做 tar
-/data/robodojo-runs/ms-venv/bin/python scripts/datagen/upload.py --dataset lerobot/$N --name $N check|upload|verify
-# dsw-1:
-modelscope download --dataset ChongZheng/$N --local_dir /root/bp-v2/$N   # 再按 sha256.json 逐个核对
-# b. ssh 直拉（链路恢复时）：dsw-1 上
-python3 pull_dataset.py pull --src 5090_34143:$R/lerobot/$N --dst /root/bp-v2/$N \
-  --ssh-config /mnt/workspace/wanghao/ssh_config
-# 两条路最后都是：tar 写到 OSS，边写边算 sha256，再读回核对
+read -rs T && /data/robodojo-runs/ms-venv/bin/modelscope login --token "$T"; unset T   # 5090-3
+read -rs T && /root/ms-venv/bin/modelscope login --token "$T"; unset T                 # dsw-1
+```
+
+```bash
+# 5090-3：upload.py 建私有仓（已存在就复用）、上传、逐文件核对 size / sha256
+/data/robodojo-runs/ms-venv/bin/python scripts/datagen/upload.py --dataset lerobot/$N --name $N check
+/data/robodojo-runs/ms-venv/bin/python scripts/datagen/upload.py --dataset lerobot/$N --name $N upload
+/data/robodojo-runs/ms-venv/bin/python scripts/datagen/upload.py --dataset lerobot/$N --name $N verify
+# dsw-1：下载、按 sha256.json 核对，再单流写 OSS tar 并读回核对
+/root/ms-venv/bin/modelscope download --dataset ChongZheng/$N --local_dir /root/bp-v2/$N
+python3 -c "import hashlib,json,pathlib,sys; r=pathlib.Path(sys.argv[1]); s=json.loads((r/'sha256.json').read_text()); \
+  bad=[k for k,v in s.items() if hashlib.file_digest(open(r/k,'rb'),'sha256').hexdigest()!=v]; print(len(s),'files, bad:',bad)" /root/bp-v2/$N
 python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/openwam_g1/data
 ```
+
+**预传**：不预传。导出在 505 条采齐后一次做（`cap_runs.py` 按 folder 截断，现在的 270 条不一定都在最终 505 条里：某个 folder 里排在前面的 unit 补采后，排在后面的已有回合可能被挤出）。LeRobot v3 本身能合并（lerobot 0.4.4 `lerobot.datasets.aggregate.aggregate_datasets` 重排 episode 编号、拼接 parquet / mp4、重写 meta），但合并后的文件和分批导出的文件不同，ModelScope 也按文件上传，先传的 270 条在合并后用不上；而且合并要在有原始 HDF5 的 5090 上做，`audit.py` 才能对最终数据集重算验收。如果一定要提前传，只能把 v2 拆成两份数据集（270 + 235 两个 tar，训练时两个都 `--dataset`），这就不是一个 `g1d_pour_beans_plus_v2_505` 了，需要另定。
+
+### 传输实测（2026-11-10）
+
+- ssh 直连（`dsw-1` → `116.63.180.90` 公网端口，没有跳板，`/mnt/workspace/wanghao/ssh_config` 也是直连）：每条 TCP 流只有 40–200 KB/s（cwnd 10、持续重传），16 / 48 / 96 路并行合计约 2.9 / 5 / 6 MB/s，同时分到 `5090-3`、`5090-6` 不增加；09:20 后再测，64 路分片拉 1 GB 只有约 2 MB/s。本机从 `5090-3` 单流 13 MB/s，`dsw-1` 从华为云镜像 20 MB/s，所以慢在阿里云 DSW 出口到华为 EIP 这条路径上的丢包。`5090-3` 有 `tcp_bbr` 模块但没加载，发送端换 BBR 可能有用，要改共享机器的网络设置，没做。`pull_dataset.py pull` 留作备用（16 MB 分片、断点续传）。
+- 专用密钥 `dsw-1:/root/.ssh/bp_v2_transfer`，公钥（注释 `dsw-1 bp-v2 dataset pull (chongzheng 2026-11-10)`）追加在 `5090-3`、`5090-6` 的 `/root/.ssh/authorized_keys`（原文件备份为 `authorized_keys.bak-bpv2-20261110`），别名 `dsw-1:/root/.ssh/bp_v2_ssh_config`；保留未删。
+- ModelScope：`dsw-1` 下载 6.5 MB/s、`5090-3` 下载 2.4 MB/s（11-09 晚，公开仓）；上传速度要登录后才能测。
 
 登记和平台数据集：
 
@@ -49,7 +70,7 @@ python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/
 2. PR 合并后 `r2s deploy <sha>`（平台的组成只认运行中 release 的 registry）。
 3. 经 `Aliyun` 的 `127.0.0.1:10081`（`ssh -f -N -L 10081:127.0.0.1:10081 Aliyun`，管理员写 key）：
    `POST /api/simdataset-fork {"id":"beans_plus@v1"}` 得到草稿 `beans_plus@v2`，再
-   `PUT /api/items?kind=simdataset&id=beans_plus@v2`，`parts` 二选一：`[g1d_pour_beans_plus_1000, g1d_pour_beans_plus_v2_505]`（与训练 (2) 一致）或 `[g1d_pour_beans_plus_v2_505]`。
+   `PUT /api/items?kind=simdataset&id=beans_plus@v2`，`parts` = `[g1d_pour_beans_plus_1000, g1d_pour_beans_plus_v2_505]`。
 
 11-10 已验证（`5090-3:/data/robodojo-runs/bp-v2-exporttest-20261110/`）：OBS 上两个 batch 各 3 条（办公室、深圳）`export.py` 6/6 读回、4760 帧，`audit.py` validated（plus_v2 重算通过、布局不重复），OpenWAM `convert_bucket(sim16)` 6 条全保留，`qc_publish.py` 出 18 个 mp4（只写本地）。当时 OBS 上的 270 条合格经 `cap_runs.py` 分到 17 个 run（各 folder 都未满），`export.select` 一次取 270 条通过 SAME 字段一致性检查。
 
@@ -70,11 +91,11 @@ OBS 副本 `/obs/Employee/chongzheng/ckpts/openwam_g1d_pour_beans_plus{,_narrow}
 D=/mnt/data/chongzheng/openwam_g1/data
 I=/mnt/data/chongzheng/openwam_g1/dlc/g1d_pour_beans_plus_1000-20261105T142800/out/2026-11-05_21-49-09/checkpoint_step_6000.safetensors
 W=/mnt/data/chongzheng/openwam_g1/code/owam_g1dsim_fba9ed1
-# (2) 推荐：v1 1000 + v2 505 混合，约 1.03M 帧（v2 约 37%），4000 步 ≈ 1 epoch，约 3.1 h
+# (2) 采用：v1 1000 + v2 505 混合，约 1.03M 帧（v2 约 37%），4000 步 ≈ 1 epoch，约 3.1 h
 python3 g1d_train_dlc.py submit --name g1d_pour_beans_plus_v1v2_ft4k --init $I --openwam $W \
   --dataset $D/g1d_pour_beans_plus_1000.tar --dataset $D/g1d_pour_beans_plus_v2_505.tar \
   --nodes 4 --steps 4000 --save-steps 1000 --lr 5e-5 --warmup-ratio 0.05 --lr-min-ratio 0.02 --no-wait
-# (1) 只用 v2 505，约 0.39M 帧，2000 步 ≈ 1.3 epoch，约 1.6 h；可能忘掉 v1 覆盖的布局
+# (1) 未采用，备查：只用 v2 505，约 0.39M 帧，2000 步 ≈ 1.3 epoch，约 1.6 h；可能忘掉 v1 覆盖的布局
 python3 g1d_train_dlc.py submit --name g1d_pour_beans_plus_v2_ft2k --init $I --openwam $W \
   --dataset $D/g1d_pour_beans_plus_v2_505.tar \
   --nodes 4 --steps 2000 --save-steps 500 --lr 3e-5 --warmup-ratio 0.05 --lr-min-ratio 0.03 --no-wait

@@ -62,7 +62,7 @@
 ## 下一会话
 
 1. 读本文件、`git log origin/main`、相关 SKILL 和 `scripts/datagen/CONTRACT.md`，从最新 `origin/main` 开 worktree 短分支。
-2. 倒豆子 Plus：第二批 505 条在 Slurm 上采集（11-10 时 270/505）；采满后按 `docs/beans-plus-v2-release-and-finetune.md` 发布 `g1d_pour_beans_plus_v2_505` / `beans_plus@v2` 并从 Plus 6k 热启动训练（数据方案、步数、传输路线待用户定），和 DLC 20kdecay3k 两个作业（`dlc6gim8bnbm0qj4`、`dlc6qi7m38rsznte`，11-10 白天跑完）比较。评测原始数据在 `5090-4/5` 的 `/dev/shm`，重启就没了，要留先打包。
+2. 倒豆子 Plus：第二批 505 条在 Slurm 上采集（11-10 时 270/505）；用户先在 `5090-3`、`dsw-1` 登录 ModelScope（命令见 `docs/beans-plus-v2-release-and-finetune.md`），测上传 / 下载速度；采满后按该文档导出、发布 `g1d_pour_beans_plus_v2_505` / `beans_plus@v2`，并提交已定的混合热启动训练。
 3. 积木 / 分拣 9 份数据上传（`scripts/datagen/SKILL.md` 第 8 步），原子任务和新造型补测试基准。
 4. 处理「待人工处理」里需要动代码的项（G1-D 手臂力矩）和开着的 PR。
 5. 数据清洗：看「数据平台 · 质检」上 `dsw-1` 后台批次的结果，拒绝率异常的数据集复核规则；接着做 AgiBotWorld Alpha 的专用转换器（`QC.md` 第 5 节）。
@@ -70,9 +70,9 @@
 
 ## 最近任务
 
-- **2026-11-10 倒豆子 Plus v2 发布和二次训练的准备**（`chongzheng/datagen-beans-plus-v2-prep`，未合并）：步骤和命令在 `docs/beans-plus-v2-release-and-finetune.md`。新增 `cap_runs.py`（按 `units_all.json` 每个 folder 只取 folder_target 条，跨 host 去重布局，给 export 做 symlink run）、`pull_dataset.py`（`dsw-1` 按 `sha256.json` 多路续传拉数据集，单流写 OSS tar 并读回核对）；`g1d_train_dlc.py --init` 接受单个 `checkpoint_step_*.safetensors`。Plus / Narrow 6k checkpoint 在 OSS 上 sha256 与 OBS 一致。
-  验证：`5090-3:/data/robodojo-runs/bp-v2-exporttest-20261110/` 上 OBS 6 条 export / audit / OpenWAM 转换 / qc_publish 全通过，270 条合格经 `cap_runs.py` 后 `export.select` 一致性通过；`test_datagen.py`、`test_g1d_train_dlc.py` 新测试，ruff。没提交训练、没发布、平台只读。
-  遗留：5090 → `dsw-1` ssh 只有 KB/s 级（测试拉取 1 h 只到 30 MB，已停并删除），15.5 GB 要走 ModelScope 中转；Slurm 上补采的 batch 必须仍是 `ad0ae5b` 且不带 `--expert`，否则 export 拒绝混合（revision / expert 一致性检查）。
+- **2026-11-10 倒豆子 Plus v2 发布和二次训练的准备**（`chongzheng/datagen-beans-plus-v2-prep`，未合并）：用户已定数据集 `g1d_pour_beans_plus_v2_505`、平台 `beans_plus@v2` = v1 + v2、训练 v1 + v2 混合从 Plus 6k 热启动 4000 步（lr 5e-5 / warmup 0.05 / min 0.02），LeRobot 导出经 ModelScope 私有仓中转；步骤在 `docs/beans-plus-v2-release-and-finetune.md`。新增 `cap_runs.py`（每个 folder 只取 folder_target 条）、`pull_dataset.py`（`tar` 写 OSS 并读回核对；`pull` 是分片多路 ssh 拉取，备用）；`g1d_train_dlc.py --init` 接受单个 checkpoint 文件。v1 tar 在 OSS 上 sha256 与 registry 一致。
+  验证：`5090-3` 上 OBS 6 条 export / audit / OpenWAM 转换 / qc_publish 通过，270 条经 `cap_runs.py` 后 `export.select` 一致；LeRobot 32.5 MB/条（原始 178.6 MB），505 条约 15.8 GB。ssh 直连每流 40–200 KB/s、96 路合计约 6 MB/s（DSW 出口到华为 EIP 丢包），已停并清理。
+  遗留：ChongZheng 的 ModelScope 登录 `5090-3`、`dsw-1` 都没有（环境已装），登录后测上传 / 下载；不预传 270 条（导出要在采满后一次做）；`dsw-1` 专用密钥公钥留在 `5090-3`、`5090-6`；补采 batch 必须仍是 `ad0ae5b` 且不带 `--expert`。
 - **2026-11-09 测试基准支持子集，倒豆子 Plus 合并成一个基准**（`chongzheng/platform-bench-subsets`，页面 [BanzhiFlywheelWeb#18](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/18) `d65499f`）：基准可带 `subsets`（`id`、`name`、`scored`、各自 `generalization`，基准自己的是包络），条目带 `subset`；条目唯一键改为任务 + env 配置 + 布局 seed（`benchmarks.py`）。启用后子集和条目一样不能改；已提交的评测在基准弃用后仍可编辑，新评测不能再挂弃用基准；评测申请带 `benchmark_subsets`。页面按子集出分，总分和榜单只算计分子集，榜单按子集分列，回合按 task + env_cfg + seed 匹配，测试 Prompt 列子集、result.json 带 `subset`。没有子集的基准显示不变。脚本：`pour_beans_plus_bench.py score`（从 sidecar 或旧 result.json 出合并结果，计分子集只算 G0–G3），`pour_beans_plus_failures.py` 按 env 配置 + seed 认组。
   上线（[PR #215](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/215) 合并 `cfe1818`）：`r2s deploy cfe1818`、`split.sh gateway d65499f`。迁移前确认 `dsw-1` 23:33 快照；经写 key（`Aliyun` 上 10081 的 SSH 转发）建并启用 `pour_beans_plus@v1`（17 条目、9 子集），弃用 9 个按组基准；每个模型一条合并评测 `owam-bp-{plus,narrow}-20261108`（`merged_from` 记 9 条旧评测，旧记录保留），`result.json` 由 `score --results` 从 18 份线上 result.json（与状态目录逐字节核对）合并，运行目录 `5090-2:/data/robodojo-runs/bp-bench-merge-20261110/`，`r2s publish`。`owam-bp-plus20k-*-20261109` 7 条部分评测（已取消）留在旧基准上不合并，弃用后仍可编辑。线上：Plus 计分子集 147/512（29%）、Narrow 65/514（13%），G0–G3 和失败归因报告一致，诊断子集标「不计分」；robodojo@v1、blocks@v2 等无子集基准新旧页面逐行相同。本机经转发读不动 2.4 MB 的物体列表（约 20 KB/s，网关本机 1 s），页面核对是把线上迁移后的条目载入本地服务（同一代码）看的。
   验证：`test_server.py` 基准子集 / 唯一键 / 弃用后编辑、`test_datagen.py` 的 `score`；本机缺四手资产和 LFS，`check.sh` 里除 `scripts/inspire|dexhands`、`test_aurora_integration` 和 `scripts/g1d|objects` 外的测试 144 passed，ruff、task inventory、`test_dataset_catalog.cjs` 通过，完整门由 CI 跑。
