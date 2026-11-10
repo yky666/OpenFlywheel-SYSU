@@ -6,9 +6,45 @@
 
 - 数据集 `g1d_pour_beans_plus_v2_505`（条数和配方 folder target 之和一致；不用 `r1`，平台轮次是 r3）；平台 `beans_plus@v2` = v1 `g1d_pour_beans_plus_1000` + v2。
 - 训练用下文方案 (2)：v1 1000 + v2 505 混合，从 Plus 6k 热启动，4000 步，lr 5e-5 / warmup 0.05 / min ratio 0.02，4 × 8 卡；不等 20kdecay3k 的评测。
-- 传输：先在 5090 上导出成 LeRobot 再传（不传原始 HDF5），经 ModelScope 私有 dataset 仓 `ChongZheng/g1d_pour_beans_plus_v2_505` 中转（ssh 直连实测太慢，见「传输实测」）。
+- 导出、审计、质检视频和上传 ModelScope 都在 Slurm 集群上做（补采的数据也在集群上产出，原始数据不必再搬到 `5090-3`）；`dsw-1` 从私有 dataset 仓 `ChongZheng/g1d_pour_beans_plus_v2_505` 多路下载后写 OSS tar。`5090-3` 和 ssh 直拉是备用（见「传输实测」）。
 
 ## A. 发布
+
+### 在 Slurm 集群上（主路线）
+
+登录机 `5090-10`（`ssh -p 34152 chongzheng@116.63.180.90`），家目录 `/shared/home/chongzheng` 是 NFS，计算节点同一份；`/obs` 在每个节点上都挂着。都是 CPU 作业（`#SBATCH -p gpu` 不带 `--gres`，`-c 16 --mem 64G`，带 `-t`），不占卡，也不经过 Isaac 渲染：`qc_publish.py` 只把 HDF5 里录好的 JPEG 帧用 PyAV / ffmpeg 编成 mp4。
+
+- 导出环境 `/shared/home/chongzheng/envs/robodojo-export`：Python 3.11（`~/bp-r1/root/miniconda3/envs/RoboDojo` 的解释器建的 venv），lerobot 0.4.4、torch 2.7.0+cpu，其余版本照 `5090-3` 的 `robodojo-lerobot`（`~/envs/robodojo-export-reqs.txt`；lerobot 用 `--no-deps` 装，避开要编译的 `evdev` / `pynput`），加 scipy、matplotlib、pyyaml 给 `audit.py`。
+- 上传环境 `/shared/home/chongzheng/envs/modelscope`（系统 Python 3.10，modelscope 1.40.3）。登录一次，凭据在 NFS 家目录的 `~/.modelscope/`，计算节点共用：
+
+  ```bash
+  read -rs T && ~/envs/modelscope/bin/modelscope login --token "$T"; unset T
+  ~/envs/modelscope/bin/python ~/bp-v2/jobs/ms_whoami.py   # 应打印 user ChongZheng
+  ```
+
+- 代码：`~/bp-v2/repo`（本分支 `git archive` 的 scripts / env / env_cfg / utils / task + XPolicyLab `53c5da5`），`export.py` 会在 `repo/data/<name>` 建临时目录，重跑前删掉。
+- 11-10 测试作业 `~/bp-v2/jobs/exporttest6.sbatch`（job 234，`ecs-5090-cb2-0035-0002`，16 CPU，1 分 40 秒，峰值内存 8.9 GB）：和 `5090-3` 同样 6 条，export 6/6 读回（4760 帧，83 s），`audit.py` validated（8 s），`qc_publish.py` 18 个 mp4（8 s）。与 `5090-3` 的导出逐文件比：数据 parquet、3 个 mp4、meta 和 episodes 完全相同；`meta/stats.json`、`validation_raw.json` 只是数值格式 / 末位浮点不同，`layouts.csv`、`coverage.png` 也只差格式和绘图库版本。计算节点能访问 `modelscope.cn`（HTTP 302）。
+- `cap_runs.py` 对 OBS 上的 270 条（23 个 batch）在计算节点上 72 s（`5090-3` 上 26 s），结果相同。
+- 505 条按 6 条线性外推：export 约 2 h（每条约 14 s），audit、质检视频各约 10 min；没实测整批。
+
+```bash
+cd ~/bp-v2/repo; N=g1d_pour_beans_plus_v2_505; R=~/bp-v2/release; O=/obs/Employee/chongzheng/raw/bp-r1-20261109
+# 作业里（参照 exporttest6.sbatch，-t 4:00:00）：
+PY=~/envs/robodojo-export/bin/python; export PYTHONPATH=$PWD:$PWD/XPolicyLab
+$PY scripts/datagen/cap_runs.py --units ~/bp-r1/data/robodojo-runs/bp-r1-slurm/units_all.json --root $O --out $R/runs
+$PY scripts/datagen/export.py $(printf -- '--run %s ' $R/runs/*) --episodes 505 --name $N --output $R/lerobot
+$PY scripts/datagen/audit.py --dataset $R/lerobot/$N
+$PY scripts/datagen/qc_publish.py --dataset $R/lerobot/$N --out $R/qc_eval_result --round g1d_pour_beans_plus-r3
+# 上传（作业或登录机都行，只是网络）：建私有仓（已存在就复用）、上传、逐文件核对
+~/envs/modelscope/bin/python scripts/datagen/upload.py --dataset $R/lerobot/$N --name $N upload
+~/envs/modelscope/bin/python scripts/datagen/upload.py --dataset $R/lerobot/$N --name $N verify
+# OBS 留一份终版（只写一次，key 不能删）
+cp -a $R/lerobot/$N /obs/Employee/chongzheng/datasets/$N
+```
+
+补采的 batch 若不在 OBS `raw/bp-r1-20261109/<host>/batch/` 下（例如还在 `~/bp-r1/data/robodojo-runs/bp-r1-slurm/` 里），`cap_runs.py --root` 指向它们所在的 `<host>/batch` 上一级，或先 `cp` 到 OBS 同样的布局。质检视频仍要送到 `5090-2` 再 `r2s publish`（集群到 `5090-2` 是内网：`rsync -a $R/qc_eval_result/ root@<5090-2 内网>:/data/robodojo-runs/bp-v2-release-<date>/qc_eval_result/`，或经本机中转）。
+
+### 在 `5090-3` 上（备用）
 
 在 `5090-3`（OBS 可读、`/data` 有空间、有 `robodojo-lerobot` 环境）开运行目录，代码用本分支（或合并后的 `main`）：
 
@@ -72,12 +108,13 @@ python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/
 | ModelScope → `dsw-1`，`snapshot_download` 单流 | 3.0 MB/s | 约 1.5 h |
 | ModelScope → `dsw-1`，16 路 HTTP Range | 41.7 MB/s，sha256 一致 | 约 6.5 min |
 | `5090-3` → ModelScope 上传 | 没测：`5090-3` 的 root 还没有 ModelScope 登录 | — |
+| Slurm 集群 → ModelScope 上传 | 待用户在集群登录后跑 `~/envs/modelscope/bin/python ~/bp-v2/jobs/ms_upload_test.py`（1 GB 随机数据，测完从仓库和磁盘删掉）；集群公网带宽据 skill 约 2 MB/s，pip 实测 1.3 MB/s，若上传也是这个量级，15.8 GB 要 2–3 h | — |
 
 - 专用密钥 `dsw-1:/root/.ssh/bp_v2_transfer`，公钥（注释 `dsw-1 bp-v2 dataset pull (chongzheng 2026-11-10)`）追加在 `5090-3`、`5090-6` 的 `/root/.ssh/authorized_keys`（原文件备份为 `authorized_keys.bak-bpv2-20261110`），别名 `dsw-1:/root/.ssh/bp_v2_ssh_config`；保留未删。`dsw-1` 重建会丢 `/root`，到时重新生成并替换这两行。
 - 再快的办法（没做，要用户同意）：在 `5090-3` 加载 `tcp_bbr`，只给 `dsw-1` 的出口网段配 `ip route ... congctl bbr`；这会改共用机器的内核模块和路由表。
 - ModelScope 登录（09:40 查）：`dsw-1` 是 `ChongZheng`；`5090-3` 没有（`~/.modelscope/credentials` 只有 session）。私有仓 [ChongZheng/g1d_pour_beans_plus_v2_505](https://modelscope.cn/datasets/ChongZheng/g1d_pour_beans_plus_v2_505) 已建（`private: True`），测试文件已用 `delete_files` 删掉（只剩 `.gitattributes`、`README.md`；git 历史里的 LFS 对象 API 删不掉，删整个仓只能在网页上做）。`dsw-1` 系统 Python 的 modelscope 1.39.1 没有 `delete_files`，要用 `/root/ms-venv`（1.40.3）。下载用多路 Range（或 `modelscope download --max-workers`，LeRobot v3 的大文件单个约 500 MB，单流 3 MB/s 时最长一个要 3 min）。
 
-端到端（采满 505 条之后）：导出 + 审计 + 质检视频在 `5090-3` 上约 1 h（未实测整批，按 6 条的时间外推）→ 传输：ModelScope 中转 = `5090-3` 上传（登录后实测；若与 `dsw-1` 同为约 28 MB/s 约 10 min）+ `dsw-1` 多路下载约 7 min；或 ssh 直拉 45 min–1.5 h → OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，配额里另一个 4 × 8 作业结束后才会开始）。
+端到端（采满 505 条之后，主路线）：Slurm CPU 作业里 cap_runs + 导出 + 审计 + 质检视频约 2.5 h（按 6 条外推）→ 集群上传 ModelScope（待实测；公网若只有约 2 MB/s 要 2–3 h，若和 `dsw-1` 一样约 28 MB/s 约 10 min）→ `dsw-1` 16 路下载约 7 min → OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，配额里另一个 4 × 8 作业结束后才会开始）。备用：`5090-3` 导出后 ssh 直拉 45 min–1.5 h。
 
 各 LeRobot v3 文件在最终导出时都会重写（数据和视频按 chunk 拼接），所以 270 条的导出不能作为 505 条的增量；原始 HDF5 每条约 150–180 MB，比导出后大 5 倍，先传原始数据更慢。11-10 先把当前 270 条导出成 `g1d_pour_beans_plus_v2_pre270`（只是演练，不登记、不发布）拉到 `dsw-1:/root/bp-v2/`，用来提前发现导出 / 审计问题并实测整包传输。
 
