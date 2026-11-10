@@ -70,6 +70,18 @@
 
 ## 最近任务
 
+### G1-D 手腕螺丝、黑色塑料改光滑（2026-11-05 下午，`chongzheng/robot-g1d-arm-finish`）
+
+- **起因**：用户拿真机头部画面（倒豆 ep134）对比，指出手臂上有螺丝 / 螺丝孔，真机黑色塑料有反光，仿真像磨砂。
+- **定位**：官方网格（每个手臂连杆 2–8 千个三角形）没有任何孔或螺丝。从 `dsw-1:/mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380` 取 ep134 头部视频第 225 帧和同帧关节状态，仿真用同样的手臂关节、从 `d435_link` 渲染头部视角并给连杆上色，对出用户圈的两处都是**手腕**：腕偏航连杆（`wrist_yaw_link`）的椭圆形电机盖，和腕俯仰连杆（`wrist_pitch_link`）绕偏航轴的圆形法兰（上一圈螺丝）。头部相机在两只手腕连杆坐标系里都在 +z 一侧，所以只做了 +z 面；没拍到的面不加。
+- **改动**：`_g1d_trim.py` 新增 `SCREWS` 和 `screw_mesh`：每个位置沿 −z 射线落到连杆自己的网格上，按该处法线叠三层小圆片（只用于显示，`SCREW_PARTS`）：孔缝（整个孔径，哑光黑，高出表面 0.2 mm）、内六角螺丝头（孔径的 0.65，亮面钢 `SCREW_STEEL` 金属度 1、粗糙度 0.2，边缘法线外倾做出圆顶高光，0.4 mm）、六角槽（0.3，哑光黑，0.5 mm）。用户 11-05 指出只画黑孔不对：真机孔里有螺丝、会反光。两只手：俯仰连杆法兰上半径 19.5 mm 一圈 10 颗（被偏航连杆盖住的那几颗自然被挡住）；偏航电机盖：左手绕轴 4 个孔，菱形（沿盖子长轴一前一后、两侧各一，离轴 7.5 mm；起初误做成正方形，用户指出），右手盖子朝夹爪一端 2 颗 + 轴心 1 颗（两只手画面里看到的就不一样）。位置按 640×480 画面估计，误差约 1 mm。孔径：左手盖子 Ø4.4 mm、法兰 Ø3.4 mm、右手盖子 Ø3.2 mm（用户 11-05 觉得偏小，以法兰螺丝圈半径 19.5 mm 为标尺量同视角真机画面后加大；真机螺丝头沉在孔里，远看整孔发黑，所以螺丝头只占孔径 0.65）。`g1d.py`：取连杆三角形抽成 `_link_triangles`，建网格抽成 `_add_mesh`。
+- **材质**：`MATERIALS["black"]` 粗糙度 0.8 → 0.3（夹爪、腰部、头部、前臂黑环、肘端盖）；新增 `rubber`（0.85）给轮子、防撞条、面板窗口、螺丝孔缝和六角槽。**改变了 G1-D 所有仿真画面的外观**（已有数据是磨砂黑时采的）。
+- **验证**：`test_g1d_body.py` 新增螺丝一项（真实 STL：每个位置都落在连杆上、在 +z 面而不是侧壁、高度在连杆内），本机 `check.sh` 280 passed、4 skipped。`5090-2` GPU 2 隔离目录 `/data/robodojo-runs/embodiment-render-arm-finish-20261105/`（`headview.py`、`wristview.py` 是运行目录里的临时脚本，没入库：前者按真机状态渲头部视角，后者渲手腕特写和连杆上色）：和真机第 225 帧对比，两只手腕螺丝位置一致；沿腕偏航连杆 +z 轴的特写里能看到孔缝、带高光的螺丝头和六角槽（改成螺丝后 `check.sh` 280 passed）；同时重渲 `g1d` 和四只灵巧手的封面，已 `r2s publish …/out real2sim/embodiments`（平台仿真要等合并后 `r2s deploy` 才用上新外观）。
+- **封面（11-05 傍晚，`b8a42f94`）**：同一隔离目录 GPU 2 重渲并 `r2s publish …/out real2sim/embodiments` 发布了 7 个：`g1d`、`g1d_mobile`（第一次离地）、`g1d_aurora_lite_ws`、四只灵巧手。运行目录的 `Assets/` 改成本地目录：`Robots/g1d` 从共享库实拷，`g1d_mobile_dex1.urdf` 用 `build_asset.mobile_urdf()` 从其中的 `g1d_dex1.urdf` 生成，`Robots/g1d_aurora_lite_ws` 用 `xense_gripper/install_asset.py` 从仓库装，四只手软链接到四手运行目录。没动 `g1d_aurora_upper`、`g1_d_jiuhuashan`（仓库没有配置，封面是同事自己的）。
+  - 注意：`embodiment-render-four-hands-20261104/Assets/Robots/g1d` 是指向**共享库**的软链接；本次误把 `g1d_mobile_dex1.urdf` 写进了共享库 `Robots/g1d/`，一分钟内删掉，其余文件未变。
+- **注意**：近距离特写要把相机近裁剪设小（USD 相机默认近裁剪 1 m，0.3 m 外的东西全被裁掉；之前肘部特写一直是空白就是这个原因）。
+- **没做**：肩、肘、前臂上的螺丝（画面里看不清）；手腕 −z 面；镜像副本（`real_scene3_lab/build_scene.py` 等）没同步。
+
 - **2026-11-09/10 Slurm 集群收尾和端到端测试**（`chongzheng/cluster-slurm-e2e-1110`，整合 `chongzheng/cluster-slurm-pilot` 在 #185 之后的提交；逐条细节在 `docs/history/handoff/2026-11-03_2026-11-08.md`「Slurm 试点集群」）：11-09 统一卡池、移出 5090-15、只许密钥登录、用户只能登 5090-10、Apptainer 镜像（`rimg`）和自建镜像、只读看板和 PAI-DLC 看板、渲染设备 0666。11-10 用 demo 账号测：单机和双机 8/16 卡 torchrun（sbatch、rjob）、LIBERO（MuJoCo EGL，宿主和容器）、RoboTwin（SAPIEN Vulkan + 自编 cuRobo 0.7.8，采 2 条）、OpenWAM 策略服务跨节点连通、作业数组、纯 CPU 作业、`rdev` 终端 / Jupyter、Miniforge、`rjob --code --input --output --image`；RoboDojo/Isaac 由倒豆子采集覆盖。
   修复（都已部署）：`/etc/hosts` 的 127.0.1.1 让多机 c10d 汇合卡死；PyTorch 2.7.1 自带 NCCL 2.26.2 all-reduce 必崩（文档改推 2.8/2.9）；节点缺 python3-venv；rjob 多参数命令里 `$RANK` 不展开（改为拒绝）；rjob 作业步骤只有 2 线程；纯 CPU 作业不写 `--mem` 时占整台内存（`job_submit.lua` 补每线程 5333 MB）；新用户第一个带 OBS 的 rjob 失败（obsutil 首次运行，重试一次）；容器里看不到 NVIDIA Vulkan（ICD 链到 `/usr/share/vulkan`）；PyTorch 镜像缺渲染库（新 sim-base 镜像）；节点没有 nvcc（`/shared/opt/cuda-12.8`）；`rdev` 无终端时的 `--pty` 报错。实测数字和根因在 `scripts/cluster/README.md`。
   验证：job 号和日志在 `5090-10:/shared/home/demo/t/`（双机 16 卡 all-reduce 3.2–3.5 GB/s、DDP 每卡约单机一半）；`test_cluster.py` 9 passed，ruff；`check.sh` 本机缺 `Assets/` 和 trimesh 的 17 个 dexhands / inspire 测试之外通过。
