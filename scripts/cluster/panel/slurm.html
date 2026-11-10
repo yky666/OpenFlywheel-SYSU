@@ -65,7 +65,7 @@ main { padding: 32px var(--gutter) 72px; display: grid; gap: 20px; }
             <div>
                 <h3><i>1</i>登录开发机 5090-10</h3>
                 <p>账号由管理员按姓名拼音开通（提交 SSH 公钥）。登录 shell 没有 GPU，GPU 都从 Slurm 拿；家目录 <span class="mono">/shared/home/&lt;你&gt;</span> 在所有节点共享，<span class="mono">/obs/Public</span>、<span class="mono">/obs/Employee</span> 是 OBS 挂载。</p>
-                <p><b>存储限额</b>：每人 <span class="mono">/shared/home/&lt;你&gt;</span> 加 <span class="mono">/shared/images/&lt;你&gt;</span> 软限 100 GB（超过后提交作业会收到警告，3 天内不清理就暂停提交新作业）、硬限 200 GB（超过立即暂停），运行中的作业不受影响，清理后下一个整点恢复；用量每小时统计，登录机上 <span class="mono">cat /shared/usage.txt</span>。长期数据放 OBS；中间产物放 <span class="mono">/shared/tmp/&lt;你&gt;</span>（不计入限额，7 天没改动的文件自动删除）；节点本地 <span class="mono">/scratch/tmp</span> 7 天没改动、且你在该节点上没有进程时自动删除。</p>
+                <p><b>存储限额</b>：每人 <span class="mono">/shared/home/&lt;你&gt;</span> 加 <span class="mono">/shared/images/&lt;你&gt;</span> 软限 100 GB（超过后提交作业会收到警告，3 天内不清理就暂停提交新作业）、硬限 200 GB（超过立即暂停），运行中的作业不受影响，清理后下一个整点恢复；用量每小时统计，登录机上 <span class="mono">cat /shared/usage.txt</span>。长期数据放 OBS；中间产物放 <span class="mono">/shared/tmp/&lt;你&gt;</span>（不计入限额，3 天没改动的文件自动删除）；节点本地 <span class="mono">/scratch/tmp</span> 7 天没改动、且你在该节点上没有进程时自动删除。</p>
                 <code class="block">ssh -p 34152 &lt;拼音&gt;@116.63.180.90</code>
                 <h3><i>2</i>交互调试（每人 4 卡、24 小时，优先用 5090-10 的卡，满了自动去训练节点）</h3>
                 <code class="block">rdev 2 8                  # 2 卡、8 小时的 shell，退出即释放

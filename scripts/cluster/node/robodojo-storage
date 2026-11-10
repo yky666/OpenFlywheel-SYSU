@@ -33,7 +33,7 @@ SCRATCH = Path("/scratch")
 SHARED = Path("/scratch/shared")
 QUOTA_FILE = Path("/etc/robodojo-cluster/quota.json")
 QUOTA_LIST = Path("/etc/slurm/storage_quota")  # "<uid> block|warn <message>" per user over the soft limit
-TMP_DAYS, LOCAL_IMAGE_DAYS, CACHE_IMAGE_DAYS = 7, 14, 30
+SHARED_TMP_DAYS, TMP_DAYS, LOCAL_IMAGE_DAYS, CACHE_IMAGE_DAYS = 3, 7, 14, 30
 SOFT_GB, HARD_GB, GRACE_DAYS = 100, 200, 3
 DRY = "--dry-run" in sys.argv
 
@@ -196,7 +196,7 @@ def report(users, disk, now):
         f"盘 {disk.used / GB:.0f} / {disk.total / GB:.0f} GB",
         f"限额按家目录 + /shared/images/<你> 计：超过软限时提交会警告，超过软限 {GRACE_DAYS} 天、或超过硬限，"
         "暂停提交新作业。"
-        f"/shared/tmp/<你> 不计入，{TMP_DAYS} 天没改动的文件自动删除。",
+        f"/shared/tmp/<你> 不计入，{SHARED_TMP_DAYS} 天没改动的文件自动删除。",
         "",
         f"{'用户':<14}{'家目录 GB':>10}{'个人镜像 GB':>12}{'合计 / 软限 GB':>16}{'tmp GB':>9}  状态",
     ]
@@ -229,7 +229,7 @@ def server(now):
             if home.is_dir() and not home.is_symlink() and not d.exists():
                 d.mkdir(mode=0o700)
                 os.chown(d, home.stat().st_uid, home.stat().st_gid)
-    freed = expire(tmp, TMP_DAYS, now, keep_top=True)
+    freed = expire(tmp, SHARED_TMP_DAYS, now, keep_top=True)
     freed += expire_images(SHARED / "images" / "cache", CACHE_IMAGE_DAYS, now, posix=True)
     quota = json.loads(QUOTA_FILE.read_text()) if QUOTA_FILE.exists() else {}
     try:
@@ -244,7 +244,7 @@ def server(now):
         "soft_default": SOFT_GB * GB,
         "hard_default": HARD_GB * GB,
         "grace_days": GRACE_DAYS,
-        "tmp_days": TMP_DAYS,
+        "tmp_days": SHARED_TMP_DAYS,
         "users": users,
     }
     write(SHARED / "usage.json", json.dumps(doc, ensure_ascii=False, indent=1))
