@@ -71,6 +71,10 @@
 
 ## 最近任务
 
+### 裁纸刀平台封面（2026-11-10）
+
+- 从 5090-2 的 `47fee437` 纳入独立的封面改动：首张预览使用干净模型图，测试道具不进入封面。保留主线登记版本；服务器上的重新登记和未提交文件仍在原分支。完整 CPU 检查 341 passed、6 skipped、82 subtests；未运行 GPU 渲染或发布。
+
 ### 测试物体生成器（5090-2，86177ce4）
 
 - 2026-11-05：按平台标准流程新增 Rigid/test_object/00000（测试用物体，10 mm 乳白半透明 PP 实心立方体）。登记由徐鹤鸣建，经其授权用 API key 补齐字段并确认（real-object-v3，revision bd93fcc6…）：质量登记 100 g 与 10 mm PP 立方体矛盾（约 0.9 g），经登记人同意改为按密度估计 0.9 g；变体数量由 1 改为 0。生成脚本 scripts/objects/make_test_object.py（复用 make_plastic_cups 的 save/clear_pp），object_names.json 加条目；check_object.py 落地通过（z 5.0 mm、倾角 0.23°、速度 0.0011 m/s），preview 已 r2s publish 到平台；复位与再次加载未单独测试。资产已提交长期资产库，待审核后 r2s sync-assets。
