@@ -95,7 +95,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | 多机 torchrun 卡在 rendezvous 汇合 | 检查 `/etc/hosts` 里有没有 `127.0.1.1 <主机名>`（cloud-init 会写回来）：`deploy.sh config` 的 `install_hosts` 会删掉这行，并关掉 cloud-init 的改写 |
 | NCCL 报 `illegal memory access`（内核 Xid 13/43） | PyTorch 2.7.1 自带的 NCCL 2.26.2 在这批机器上必崩，让用户换成 2.8 或 2.9 的镜像或 wheel |
 | 双机 NCCL 很慢（不到 1 GB/s） | 跨机正常值是 3.2～3.5 GB/s（25 Gbit/s 以太网，没有 RDMA）。明显更低时，先看作业步骤是不是只拿到了 2 个 CPU（`robodojo-job` 按 `SLURM_JOB_CPUS_PER_NODE` 给满） |
-| Isaac Sim 卡在第一帧、段错误，或相机拿到空图 | 驱动文件加载了两次：`vulkaninfo --summary` 里同一张卡出现两次。`/usr/share/vulkan/icd.d/` 下不能有 `nvidia_icd.json`；容器靠 `apptainer.conf` 里的 `bind path = /etc/vulkan/...` 看到驱动（`deploy.sh images` 负责）。处理后用 `render_test.py` 复测（见下面「验收」） |
+| Isaac Sim 卡在第一帧、段错误，或相机拿到空图 | 驱动文件加载了两次：`vulkaninfo --summary` 里同一张卡出现两次。`/usr/share/vulkan/icd.d/` 下不能有 `nvidia_icd.json`；容器靠 `apptainer.conf` 里的 `bind path = /etc/vulkan/...` 看到驱动（`deploy.sh images` 负责）。处理后用 `isaac_render_check.py` 复测（见下面「验收」） |
 | 容器里找不到 Vulkan 设备，或 `libEGL`、`libgthread` 缺失 | 检查上面那条绑定在不在。PyTorch 官方镜像本来就缺渲染库，让用户改用 `/shared/images/common/sim-base-v1.sif` |
 | 新用户第一个带 OBS 的 rjob 失败（`Please set ak, sk and endpoint`） | obsutil 第一次运行的问题，`robodojo-job` 会自动重试一次。还是失败就检查 `/etc/robodojo-cluster/obsutil.conf` |
 | rjob 里的 `$RANK` 等变量没有展开 | 用户把命令写成了多个参数。要写成单引号括起来的一个参数，`slurm.py` 见到 `$` 会拒绝提交 |
@@ -129,7 +129,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | rjob、OBS 和镜像 | `rjob submit --gpus 1 --image ... --input ... --output obs://.../Employee/demo/... -- 'nvidia-smi -L'` | 状态 `COMPLETED`，OBS 上能看到输出 |
 | MuJoCo 渲染 | `IMG=/shared/images/common/sim-base-v1.sif sbatch ~/t/libero_img.sbatch`（默认的 PyTorch 镜像缺 libEGL）；`~/t/egl_renderer.py` 打印 GL_RENDERER | `~/t/out-libero-<作业号>/` 里有正常的图，GL_RENDERER 是 RTX 5090 |
 | SAPIEN 渲染 | `sbatch ~/t/robotwin.sbatch`（先跑 RoboTwin 的 `test_render.py`，再采 2 条） | 渲染自检通过，采到 2 条 |
-| Isaac Sim 渲染 | 1 卡作业里在 `~/robodojo-runs/<run>/` 下跑 `robodojo-sim python /shared/opt/robodojo/render_test.py` | 打印 `[rt] cpu rgb (240, 320, 4)`，均值不为 0 |
+| Isaac Sim 渲染 | 1 卡作业里在 `~/robodojo-runs/<run>/` 下跑 `robodojo-sim python /shared/opt/robodojo/isaac_render_check.py` | 打印 `[rt] cpu rgb (240, 320, 4)`，均值不为 0 |
 | rdev | `rdev 1 1 nvidia-smi -L`，交互模式和非交互模式各试一次 | 都能看到 1 张卡 |
 
 做完后清理测试时拷到节点上的大文件（`/scratch/tmp/...`）。OBS 上的对象删不掉，所以测试输出统一写到 `Employee/demo/slurmtest/`，不要另建目录。

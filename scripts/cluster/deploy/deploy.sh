@@ -111,7 +111,7 @@ install_tools() {
   # the agent skill users link from ~/.claude/skills etc.; written on the NFS server side (/shared is root-squashed)
   on $CTL 'install -d -m 755 /scratch/shared/skills/robodojo-slurm && cat >/scratch/shared/skills/robodojo-slurm/SKILL.md && chmod 644 /scratch/shared/skills/robodojo-slurm/SKILL.md' <../SKILL.md
   on $CTL 'install -d -m 755 /scratch/shared/skills/robodojo-datagen-ops && cat >/scratch/shared/skills/robodojo-datagen-ops/SKILL.md && chmod 644 /scratch/shared/skills/robodojo-datagen-ops/SKILL.md' <../DATAGEN_SKILL.md
-  on $CTL 'install -d -m 755 /scratch/shared/opt/robodojo && cat >/scratch/shared/opt/robodojo/render_test.py && chmod 644 /scratch/shared/opt/robodojo/render_test.py' <conf/isaac/render_test.py
+  on $CTL 'install -d -m 755 /scratch/shared/opt/robodojo && cat >/scratch/shared/opt/robodojo/isaac_render_check.py && chmod 644 /scratch/shared/opt/robodojo/isaac_render_check.py' <conf/isaac/isaac_render_check.py
   # nvcc for building CUDA extensions (cuRobo, flash-attn, ...) in venvs: the nodes have the driver but no toolkit
   on $CTL "[ -x /scratch/shared/opt/$CUDA_TOOLKIT/bin/nvcc ] || { s=\$(rimg pull $CUDA_TOOLKIT_IMAGE | tail -1) &&
     install -d -m 755 /scratch/shared/opt && apptainer exec -B /scratch/shared/opt \$s cp -a /usr/local/$CUDA_TOOLKIT /scratch/shared/opt/; }"
