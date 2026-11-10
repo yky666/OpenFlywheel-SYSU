@@ -70,6 +70,11 @@
 
 ## 最近任务
 
+### RSI 终评与发布工具（PR #200）
+
+- **2026-11-09 RSI 分支整理**（`chongzheng/rsi-openwam-start`，本 PR）：RSI 终评和发布工具合进 `main`：`rsi_final.py`、`rsi_release.py`、`rsi_oss_copy.sh`、`upload.py --token-file`、`rsi/train_selection.json`（v0.12 训练挑选）、`rsi/official_frames.json`、registry 里第 1–4 轮 8 条发布。终评结论：M_4 21.9 对 M_0 21.1，配对 +0.8 [-1.9, +3.5] 不显著，RSI 到此结束。该线 10-29 至 11-02 的记录补进 `docs/history/handoff/2026-10-27_2026-11-02.md` 末尾。另把三个 RSI 专家分支合成 `chongzheng/rsi-x5-experts`、毛巾分支开成 draft #199（见「进行中」）。
+  - 验证：`bash scripts/check.sh`（见 PR）；冲突按两边都留（`rsi/AGENTS.md`）、分支版本（`upload.py` 多跳过 `.cache`）、按名并集（`registry.json`）解决。
+
 ### G1-D 手腕螺丝、黑色塑料改光滑（2026-11-05 下午，`chongzheng/robot-g1d-arm-finish`）
 
 - **起因**：用户拿真机头部画面（倒豆 ep134）对比，指出手臂上有螺丝 / 螺丝孔，真机黑色塑料有反光，仿真像磨砂。

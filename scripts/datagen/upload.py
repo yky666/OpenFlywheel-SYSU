@@ -12,15 +12,13 @@ import json
 from pathlib import Path
 import sys
 
-UPLOAD_CACHE = ".ms_upload_cache"  # upload_folder (modelscope >= 1.40) writes it into the folder; never uploaded
+# Not dataset content: raw image dumps, and the local caches the ModelScope / Hugging Face SDKs write into the folder.
+SKIP = (".cache", ".ms_upload_cache", "images")
 
 
 def local_files(root):
-    return {
-        str(p.relative_to(root)): p
-        for p in root.rglob("*")
-        if p.is_file() and p.relative_to(root).parts[0] not in ("images", UPLOAD_CACHE)
-    }
+    files = (p for p in root.rglob("*") if p.is_file() and p.relative_to(root).parts[0] not in SKIP)
+    return {str(p.relative_to(root)): p for p in files}
 
 
 def main():
@@ -28,6 +26,7 @@ def main():
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("mode", choices=("check", "upload", "verify"))
+    parser.add_argument("--token-file", type=Path, help="token allowed to create repos (the saved login may not be)")
     args = parser.parse_args()
     from modelscope.hub.api import HubApi, ModelScopeConfig
 
@@ -42,13 +41,14 @@ def main():
         if final["status"] != "validated":
             sys.exit("Run scripts/datagen/audit.py first")
         if not exists:
-            api.create_repo(repo, repo_type="dataset", visibility="private")
+            token = args.token_file.read_text().strip() if args.token_file else None
+            api.create_repo(repo, repo_type="dataset", visibility="private", token=token)
         api.upload_folder(
             repo_id=repo,
             folder_path=str(args.dataset),
             repo_type="dataset",
             commit_message=f"{args.name}: {final['export']['episodes']} episodes ({final['acceptance_version']})",
-            ignore_patterns=["images/**", UPLOAD_CACHE],
+            ignore_patterns=[f"{d}/**" for d in SKIP],
         )
         print(json.dumps(dict(repo=repo, uploaded=True)))
     elif args.mode == "verify":

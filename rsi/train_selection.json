@@ -1,0 +1,11 @@
+{
+ "from_round": 3,
+ "max_len_ratio": 0.8,
+ "cap_official_ratio": 3.0,
+ "seed": 0,
+ "exclude": [
+  {"round": 2, "task": "pour_liquid_into_cup", "why": "referee 11-01: teaches a pour style that drops M_2's pour score to 0"},
+  {"round": 1, "task": "stack_blocks", "why": "referee 11-01: demos mostly longer than the 550-step eval limit"},
+  {"round": 1, "task": "arrange_largest_number", "why": "referee 11-01: demos mostly longer than the 1050-step eval limit"}
+ ]
+}

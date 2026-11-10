@@ -197,12 +197,14 @@ def kill_group(proc):
     proc.wait()
 
 
-def wait_port(port, timeout):
+def wait_port(port, timeout, proc=None):
     end = time.time() + timeout
     while time.time() < end:
         with socket.socket() as s:
             if s.connect_ex(("127.0.0.1", port)) == 0:
                 return True
+        if proc is not None and proc.poll() is not None:
+            return False
         time.sleep(10)
     return False
 
@@ -238,19 +240,24 @@ def run_job(job, lane, port, a, logs):
 
 def run_lane(lane, port, plan, a, logs, results):
     for task, jobs in plan.items():
-        log = open(logs / f"server_{task}_{lane[0]}_{lane[1]}.log", "w")
-        server = subprocess.Popen(
-            [
-                "bash", "scripts/robodojo.sh", "server", "--policy-dir", POLICY["dir"], "--task", task,
-                "--ckpt", POLICY["ckpt"], "--policy-env", a.policy_env, "--action-type", POLICY["action"],
-                "--policy-gpu", str(lane[0]), "--policy-port", str(port), "--bind-host", "127.0.0.1",
-            ],
-            cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-        )  # fmt: skip
-        log_op(a.ops, job=f"server_{task}", action="dispatch", lane=list(lane), port=port)
-        if not wait_port(port, 900):
-            log_op(a.ops, job=f"server_{task}", action="server_timeout")
+        # A server that dies while loading (another tenant's memory on a shared GPU) is restarted, like a job.
+        for attempt in range(a.retries + 1):
+            log = open(logs / f"server_{task}_{lane[0]}_{lane[1]}.log", "a" if attempt else "w")
+            server = subprocess.Popen(
+                [
+                    "bash", "scripts/robodojo.sh", "server", "--policy-dir", POLICY["dir"], "--task", task,
+                    "--ckpt", POLICY["ckpt"], "--policy-env", a.policy_env, "--action-type", POLICY["action"],
+                    "--policy-gpu", str(lane[0]), "--policy-port", str(port), "--bind-host", "127.0.0.1",
+                ],
+                cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )  # fmt: skip
+            log_op(a.ops, job=f"server_{task}", action="dispatch", lane=list(lane), port=port, attempt=attempt)
+            if wait_port(port, 900, server):
+                break
+            log_op(a.ops, job=f"server_{task}", action="server_exit" if server.poll() is not None else "server_timeout")
             kill_group(server)
+            time.sleep(60)
+        else:
             results.extend({"job": f"{task}:{j['seed']}", "rc": "no_server", "planned": j["episodes"]} for j in jobs)
             continue
         for job in jobs:
