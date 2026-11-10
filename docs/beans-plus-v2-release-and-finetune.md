@@ -64,6 +64,15 @@ python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/
 - 专用密钥 `dsw-1:/root/.ssh/bp_v2_transfer`，公钥（注释 `dsw-1 bp-v2 dataset pull (chongzheng 2026-11-10)`）追加在 `5090-3`、`5090-6` 的 `/root/.ssh/authorized_keys`（原文件备份为 `authorized_keys.bak-bpv2-20261110`），别名 `dsw-1:/root/.ssh/bp_v2_ssh_config`；保留未删。
 - ModelScope：`dsw-1` 下载 6.5 MB/s、`5090-3` 下载 2.4 MB/s（11-09 晚，公开仓）；上传速度要登录后才能测。
 
+传输实测（11-10 09:10–09:50，`dsw-1` ← `5090-3`）：
+
+- 原来慢不是跳板：`/mnt/workspace/wanghao/ssh_config` 本来就是直连 `116.63.180.90` 的公网端口。慢在 `dsw-1`（阿里云 VPC NAT，出口 IP 有 39.105.x / 47.93.x 多个）到华为 EIP 这一段：单条 TCP 拥塞窗口停在 10、持续重传，ping 丢 15%；同一时刻本机 ← `5090-3` 单流 13 MB/s，`dsw-1` ← 华为云镜像 20 MB/s。
+- 单流 ssh（aes128-gcm）约 80 KB/s；dd 分段并行：16 路 2.9 MB/s、48 路约 5 MB/s、96 路约 6 MB/s；48 路分到 `5090-3` 和 `5090-6` 两台也只有 5 MB/s（瓶颈在链路总量，不在单台机器）。
+- `pull_dataset.py`，1 GB 随机文件：64 路 × 8 MB 片 378 s（2.8 MB/s），128 路 × 4 MB 片 176 s（6.1 MB/s），sha256 都对上。按 6 MB/s 算 15.5 GB 约 45 分钟；链路白天波动（凌晨单流只有 6–27 KB/s），慢的时候可能要 1.5 小时。
+- 再快的办法（没做，要用户同意）：在 `5090-3` 加载 `tcp_bbr`，只给 `dsw-1` 的出口网段配 `ip route ... congctl bbr`。丢包链路上 BBR 的单流吞吐通常高得多，但这会改共用机器的内核模块和路由表。
+
+各 LeRobot v3 文件在最终导出时都会重写（数据和视频按 chunk 拼接），所以 270 条的导出不能作为 505 条的增量；原始 HDF5 每条约 150 MB，比导出后大 5 倍，先传原始数据更慢。11-10 先把当前 270 条导出成 `g1d_pour_beans_plus_v2_pre270`（只是演练，不登记、不发布）拉到 `dsw-1:/root/bp-v2/`，用来提前发现导出 / 审计问题并实测整包传输。
+
 登记和平台数据集：
 
 1. `scripts/datagen/registry.json` 加 `g1d_pour_beans_plus_v2_505`，按 `g1d_pour_beans_plus_1000` 的字段写；`expert` 写 `g1d_pour_beans_plus@v3`（sidecar 里 `expert` 是 null，采集时没带 `--expert`，代码 `ad0ae5b` 就是 v3 的 commit），`acceptance` 写 `plus_v2`（最后 90 帧豆子在 B、双杯回正、右夹爪张开），`published` 写 OSS tar 的大小 / sha256 和 ModelScope revision。
