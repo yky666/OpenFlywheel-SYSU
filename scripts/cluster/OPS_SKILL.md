@@ -66,6 +66,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | 节点装系统包 | 改 `scripts/cluster/deploy/node_setup.sh`，到每台执行（`ssh 5090-1N 'bash -s 192.168.0.24' < scripts/cluster/deploy/node_setup.sh`；5090-10 要加 `controller`，`bash -s 192.168.0.24 controller`） |
 | 共享 CUDA 工具链 | `/shared/opt/cuda-12.8`，由 `deploy.sh tools` 生成，已经存在就不会重做 |
 | 公共镜像 | 放在 `/shared/images/common/`，用 root 写到 `/scratch/shared/images/common/`。例如 `sim-base-v1.sif`，从 `deploy/conf/sim-base.def` 构建，构建命令写在文件开头 |
+| 镜像用途 | 计算平台 Slurm 页的「镜像」表列出 `/shared/images/*/*.sif`（集群网关 `/gw/v1/admin/images`，面板 `/slurm/images` 缓存 60 s）。用途先查 `gateway/images.json`（Docker 缓存按引用、其余按 `/shared/images/...` 路径），再看镜像的 `description` 标签或 `%help` 首行。新增公共镜像或常用 Docker 镜像时补一条，`deploy.sh tools` 部署 |
 
 `deploy.sh` 不带参数会全部重装一遍。它可以重复执行，会保留密钥、数据库密码和各种 secret，但会重启 slurmctld 和网关，平时只跑需要的那一个子命令。
 

@@ -98,7 +98,7 @@ install_tools() {
     on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /etc/slurm/prolog.sh /etc/slurm/epilog.sh'
   done
   on $CTL 'mkdir -p /opt/robodojo-cluster'
-  scp -q ../gateway/slurm_gateway.py "$CTL:/opt/robodojo-cluster/"
+  scp -q ../gateway/slurm_gateway.py ../gateway/images.json "$CTL:/opt/robodojo-cluster/"
   scp -q conf/robodojo-slurm-gateway.service "$CTL:/etc/systemd/system/"
   on $CTL 'systemctl daemon-reload; systemctl restart robodojo-slurm-gateway 2>/dev/null || true'
   scp -q ../node/rdev "$DEBUG:/usr/local/bin/rdev"

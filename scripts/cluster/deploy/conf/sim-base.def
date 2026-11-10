@@ -4,6 +4,9 @@
 Bootstrap: localimage
 From: @BASE@
 
+%labels
+    description 仿真底镜像：PyTorch 2.9.1 + CUDA 12.8 + 无头渲染库（EGL / GL / OSMesa / Vulkan loader / glib），MUJOCO_GL=egl
+
 %post
     # PyTorch 2.9.1 + what simulators need for headless rendering: GLVND EGL/GL, OSMesa, the Vulkan loader, glib/X libs
     # (OpenCV, MuJoCo, SAPIEN); the NVIDIA EGL/Vulkan drivers themselves come from the host through apptainer --nv

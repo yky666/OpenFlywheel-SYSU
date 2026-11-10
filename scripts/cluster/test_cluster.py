@@ -91,6 +91,62 @@ def test_rimg_sources():
     assert rimg.candidates("docker://nvcr.io/nvidia/pytorch:25.01-py3") == ["docker://nvcr.io/nvidia/pytorch:25.01-py3"]
 
 
+def test_image_list(tmp_path, monkeypatch):
+    for ref in ("ubuntu:22.04", "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime", "nvcr.io/nvidia/pytorch:25.01-py3"):
+        assert gw.cached_ref(rimg.source(ref)[1]) == ref  # the reverse of rimg's cache names
+    for d in ("common", "cache", "ann"):
+        (tmp_path / "images" / d).mkdir(parents=True)
+    (tmp_path / "images" / "common" / "sim-base-v1.sif").write_bytes(b"x")
+    (tmp_path / "images" / "cache" / "docker.io_library_ubuntu_22.04.sif").write_bytes(b"x")
+    (tmp_path / "images" / "cache" / ".docker.io_library_ubuntu_22.04.sif.lock").write_bytes(b"")
+    (tmp_path / "images" / "ann" / "mine.sif").write_bytes(b"xx")
+    deffile = "org.label-schema.usage.singularity.deffile."
+    labels = {
+        "sim-base-v1.sif": {deffile + "from": "/scratch/images/docker.io_library_ubuntu_22.04.sif"},
+        "docker.io_library_ubuntu_22.04.sif": {deffile + "bootstrap": "docker"},
+        "mine.sif": {
+            "Description": "ann 的训练环境",
+            "org.opencontainers.image.base.name": f"{rimg.MIRROR}/library/ubuntu:22.04",
+        },
+    }
+    calls = []
+
+    def inspect(cmd, **kw):
+        calls.append(cmd[-1])
+        out = {"data": {"attributes": {"labels": labels[Path(cmd[-1]).name], "helpfile": ""}}}
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(out), "")
+
+    catalog = tmp_path / "images.json"
+    catalog.write_text(json.dumps({"ubuntu:22.04": {"use": "底镜像", "warn": "旧"}}))
+    monkeypatch.setattr(gw, "SHARED", tmp_path)
+    monkeypatch.setattr(gw, "CATALOG", catalog)
+    monkeypatch.setattr(gw, "_labels", {})
+    monkeypatch.setattr(gw.subprocess, "run", inspect)
+    got = {i["image"]: i for i in gw.image_list()}
+    assert set(got) == {"ubuntu:22.04", "/shared/images/common/sim-base-v1.sif", "/shared/images/ann/mine.sif"}
+    ubuntu, common, mine = (
+        got["ubuntu:22.04"],
+        got["/shared/images/common/sim-base-v1.sif"],
+        got["/shared/images/ann/mine.sif"],
+    )
+    assert (ubuntu["kind"], ubuntu["base"], ubuntu["use"], ubuntu["warn"], ubuntu["use_from"]) == (
+        "cache",
+        None,
+        "底镜像",
+        "旧",
+        "catalog",
+    )
+    assert common["base"] == "ubuntu:22.04" and common["use"] is None
+    assert (mine["owner"], mine["use"], mine["use_from"], mine["base"]) == (
+        "ann",
+        "ann 的训练环境",
+        "label",
+        "ubuntu:22.04",
+    )
+    gw.image_list()
+    assert len(calls) == 3  # inspected once per unchanged file
+
+
 def test_check_write_keeps_public_create_only(monkeypatch):
     monkeypatch.setattr(rj, "cluster_env", lambda: {"OBS_BUCKET": "yw-2030-extern"})
     rj.check_write("obs://yw-2030-extern/Employee/demo/a/", "demo", False)

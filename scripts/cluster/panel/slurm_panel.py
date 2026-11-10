@@ -38,6 +38,7 @@ USER_PATHS = re.compile(r"^(gw/v1/(?!admin)|slurm/|slurmdb/|openapi)")
 
 slurm_bp = Blueprint("slurm", __name__)
 _overview = {"at": 0, "data": None}
+_images = {"at": 0, "data": None}
 _eff = {}  # job id -> [utilization sum, samples, latest]; GPU efficiency = sum / samples over the job's run
 
 
@@ -131,6 +132,19 @@ def slurm_overview():
         e = _eff.get(j["job_id"])
         j["gpu_eff"], j["gpu_util"] = (round(e[0] / e[1]), e[2]) if e else (None, None)
     return jsonify(_overview["data"])
+
+
+@slurm_bp.route("/slurm/images")
+def slurm_images():
+    if time.time() - _images["at"] > 60 or _images["data"] is None:
+        try:
+            r = requests.get(GATEWAY + "/gw/v1/admin/images", headers={"X-Admin-Secret": admin_secret()}, timeout=60)
+        except requests.RequestException as e:
+            return gateway_error(e)
+        if r.status_code != 200:
+            return Response(r.content, r.status_code, content_type="application/json")
+        _images["at"], _images["data"] = time.time(), r.json()
+    return jsonify(_images["data"])
 
 
 @slurm_bp.route("/slurm/api/<path:path>", methods=["GET", "POST", "DELETE"])

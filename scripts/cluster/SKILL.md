@@ -30,6 +30,9 @@ description: 在 5090 Slurm 集群上调试和提交 GPU 任务（登录机 5090
     Bootstrap: localimage
     From: $base
 
+    %labels
+        description transformers 4.46 训练环境
+
     %post
         pip install --no-cache-dir -i https://mirrors.aliyun.com/pypi/simple --retries 10 --timeout 60 transformers==4.46.0
     EOF
