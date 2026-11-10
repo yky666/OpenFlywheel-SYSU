@@ -73,6 +73,24 @@ python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/
 
 各 LeRobot v3 文件在最终导出时都会重写（数据和视频按 chunk 拼接），所以 270 条的导出不能作为 505 条的增量；原始 HDF5 每条约 150 MB，比导出后大 5 倍，先传原始数据更慢。11-10 先把当前 270 条导出成 `g1d_pour_beans_plus_v2_pre270`（只是演练，不登记、不发布）拉到 `dsw-1:/root/bp-v2/`，用来提前发现导出 / 审计问题并实测整包传输。
 
+### 传输实测（2026-11-10 09:10–09:50，1 GB 随机数据，测完已删）
+
+链路：`dsw-1` 直连 `116.63.180.90` 的公网端口，没有跳板或代理（`/mnt/workspace/wanghao/ssh_config` 也是直连），慢在 `dsw-1` 出口（阿里云 VPC NAT，源地址在 39.105.x / 47.93.x 之间轮换）到华为 EIP 这一段：单条 TCP 丢包重传、cwnd 停在 10，每条 40–200 KB/s。同时本机从 `5090-3` 单流 13 MB/s、`dsw-1` 从华为云镜像 20 MB/s，两端各自的出入口都不慢。`5090-3` 的 sshd `MaxStartups 10:30:100` 会丢掉成批的新连接，`pull_dataset.py` 每片带退避重试。
+
+| 路线 | 实测 | 15.8 GB 预计 |
+| :-- | :-- | :-- |
+| ssh 单流（`aes128-gcm`） | 80 KB/s | 不可用 |
+| ssh 16 / 48 / 96 路 dd 分段 | 2.9 / 5 / 6 MB/s（两台 5090 各一半时合计不变） | — |
+| `pull_dataset.py pull`，64 路、8 MB 分片 | 1.07 GB / 374 s = 2.9 MB/s，sha256 一致 | 约 1.5 h（白天）；峰值 6 MB/s 时约 45 min |
+| `dsw-1` → ModelScope 上传 | 27.8 MB/s | — |
+| ModelScope → `dsw-1`，`snapshot_download` 单流 | 3.0 MB/s | 约 1.5 h |
+| ModelScope → `dsw-1`，16 路 HTTP Range | 41.7 MB/s，sha256 一致 | 约 6.5 min |
+| `5090-3` → ModelScope 上传 | 没测：`5090-3` 的 root 没有 ModelScope 登录（`~/.modelscope/credentials` 只有 session） | — |
+
+私有仓 [ChongZheng/g1d_pour_beans_plus_v2_505](https://modelscope.cn/datasets/ChongZheng/g1d_pour_beans_plus_v2_505) 已建（`private: True`），测试文件已用 `delete_files` 删掉（只剩 `.gitattributes`、`README.md`；git 历史里的 LFS 对象 API 删不掉，删整个仓只能在网页上做）。`dsw-1` 系统 Python 的 modelscope 1.39.1 没有 `delete_files`，用的是 `/root/ms-venv`（1.40.3）。
+
+端到端（采满 505 条之后）：导出 + 审计 + 质检视频在 `5090-3` 上约 1 h（未实测整批，按 6 条的时间外推）→ 传输：ssh 直拉 45 min–1.5 h；ModelScope 中转 = `5090-3` 上传（待登录后实测；若与 `dsw-1` 同为 ~28 MB/s 约 10 min）+ `dsw-1` 多路下载约 7 min → OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，排在配额里另一个 4 × 8 作业之后）。
+
 登记和平台数据集：
 
 1. `scripts/datagen/registry.json` 加 `g1d_pour_beans_plus_v2_505`，按 `g1d_pour_beans_plus_1000` 的字段写；`expert` 写 `g1d_pour_beans_plus@v3`（sidecar 里 `expert` 是 null，采集时没带 `--expert`，代码 `ad0ae5b` 就是 v3 的 commit），`acceptance` 写 `plus_v2`（最后 90 帧豆子在 B、双杯回正、右夹爪张开），`published` 写 OSS tar 的大小 / sha256 和 ModelScope revision。
