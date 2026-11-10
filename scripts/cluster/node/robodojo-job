@@ -3,13 +3,14 @@
 
 The gateway submits a batch script that runs `robodojo-job batch` with the job spec in RJOB_SPEC_B64:
     {"user", "command", "setup"?, "code"?, "inputs"?: [{"name", "src", "refresh"?}], "output"?, "sync_every"?,
-     "env"?, "allow_public"?}
+     "env"?, "allow_public"?, "image"?}
 batch starts one `task` per node (srun). Each task, in /scratch/jobs/<job id>/:
   1. unpacks the code package /shared/code/<user>/<code>.tar.gz into code/ (the command's cwd),
   2. links every input to inputs/<name>, fetched once per node into /scratch/cache (obs://... with obsutil, or an
      absolute path such as /shared/...); a cached version is reused, so OBS paths should carry a version,
   3. runs `setup` and `command` under bash with DLC-style variables: RANK/NODE_RANK (node index), WORLD_SIZE
-     (number of nodes), NPROC_PER_NODE (GPUs here), MASTER_ADDR, MASTER_PORT, RJOB_OUTPUT_DIR, RJOB_INPUT_<NAME>,
+     (number of nodes), NPROC_PER_NODE (GPUs here), MASTER_ADDR, MASTER_PORT, RJOB_OUTPUT_DIR, RJOB_INPUT_<NAME>;
+     with `image`, inside that container image (`rimg exec`, Apptainer),
   4. uploads output/ to `output` every `sync_every` seconds and at the end (node k>0 to <output>/rank<k>/), checks
      the upload and only then exits 0; a failed upload fails the job and keeps the work dir for 3 days.
 Root-only subcommands used by the prolog/epilog: `gc --min-free-gb N` (drop unleased cache entries, oldest first,
@@ -89,6 +90,9 @@ def obsutil(*args):
         extra = [f"-cpd={d / 'checkpoint'}", "-p=32", *(["-j=32"] if "-r" in args else [])]
     cmd = [OBSUTIL, *args, *extra, f"-config={d / 'obsutil.conf'}"]
     r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0 and "Please set ak, sk and endpoint" in r.stdout + r.stderr:
+        # a user's first obsutil run ignores -config: it only writes a blank ~/.obsutilconfig (home from passwd)
+        r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd[:-1])} failed ({r.returncode}): {(r.stdout + r.stderr)[-2000:]}")
     return r.stdout
@@ -233,7 +237,10 @@ def spec():
 
 def cmd_batch(_):
     s = spec()
-    cpus = os.environ.get("SLURM_CPUS_PER_TASK", "1")
+    # jobs submitted through slurmrestd get no SLURM_CPUS_PER_TASK in the batch environment; without the job's
+    # per-node count the step ran on 1 core (2 threads) of the 240 allocated
+    per_node = re.match(r"\d+", os.environ.get("SLURM_JOB_CPUS_PER_NODE", ""))
+    cpus = os.environ.get("SLURM_CPUS_PER_TASK") or (per_node and per_node[0]) or os.environ.get("SLURM_CPUS_ON_NODE", "1")
     log(f"job {os.environ['SLURM_JOB_ID']} user {s['user']} on {os.environ['SLURM_JOB_NODELIST']}")
     argv = ["srun", "--ntasks-per-node=1", f"--cpus-per-task={cpus}", "--kill-on-bad-exit=1", sys.argv[0], "task"]
     os.execvp("srun", argv)
@@ -309,8 +316,11 @@ def cmd_task(_):
         threading.Thread(target=sync_loop, args=(int(s["sync_every"]),), daemon=True).start()
 
     script = (s.get("setup") or "") + "\n" + s["command"]
-    log(f"rank {rank}/{nnodes}, GPUs {','.join(gpus) or '-'}, cwd {cwd}")
-    proc = subprocess.Popen(["bash", "-c", script], cwd=cwd, env=env)
+    argv = ["bash", "-c", script]
+    if s.get("image"):
+        argv = ["rimg", "exec", s["image"], *argv]
+    log(f"rank {rank}/{nnodes}, GPUs {','.join(gpus) or '-'}, cwd {cwd}, image {s.get('image') or '-'}")
+    proc = subprocess.Popen(argv, cwd=cwd, env=env)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda n, _f: proc.send_signal(n))
     rc = proc.wait()

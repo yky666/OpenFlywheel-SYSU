@@ -24,7 +24,7 @@
 
 - **GPU**：`5090-1` … `5090-15` 共 15 台同一内网（`192.168.0.x`）的 8 × RTX 5090，与别人共用；`5090-7/8/9` 即 `rtx5090-138/162/180`。每卡最多 4 个仿真进程（每个约 6.5 GB），先看 `nvidia-smi` 再用；停进程按 `/proc/<pid>/cwd` 只停自己运行目录里的。运行目录 `/data/robodojo-runs/<批次>/`。
 - **磁盘**：`5090-1/2/5` 的 `/data` 快满（`5090-5` 约 3 GB，仿真自己写的回合视频会涨），大批输出先 `df -h /data`。原始数据可直接写华为 OBS：15 台挂载了 `/obs/Public`、`/obs/Employee`（key 不能删除，只写终版文件）。
-- **Slurm 试点**（[PR #185](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/185)，说明 `scripts/cluster/README.md`）：`5090-10` 是登录兼调试机（`debug` 分区，每人 4 卡、24 h），`5090-11..15` 是 `gpu` 分区；11-06 时 `5090-11/12/14/15` 因同事直接跑的评测占卡处于 DRAIN，空出后 `scontrol update ... state=resume`。提交用 `scripts/cluster/slurm.py`（集群节点上装成 `rjob`），交互调试用 `rdev`。
+- **Slurm 集群**（运维 `scripts/cluster/README.md`，用户和 agent 看 `scripts/cluster/SKILL.md`，看板 <http://123.56.183.38:10100/slurm>）：`5090-10`～`14` 共 40 卡一个卡池（5090-15 11-09 移出）；`5090-10` 是登录兼开发机，用户 `ssh -p 34152 <拼音>@116.63.180.90`，`rdev` 交互（`debug`：每人 4 卡、24 h），`sbatch` / `rjob` 排队（`gpu`：每人 16 卡、7 天）；节点上只有 Slurm 作业，别直接在这 5 台上起进程。镜像 `rimg`（Apptainer），仿真用 `/shared/images/common/sim-base-v1.sif`，nvcc 在 `/shared/opt/cuda-12.8`。
 - **平台和共享库**：平台在 `5090-2`；共享资产库 `5090-2:/data/robodojo-assets/Assets` 是长期资产库的同步副本，直接改动会被换回。别的机器没有共享库和 `/data/robodojo-assets/sources`（SimReady / GenieSim 杯子会是断链空壳），运行目录的 `Assets/` 要从共享库按需拷。
 - **环境**：仿真 `/root/miniconda3/envs/RoboDojo`（Isaac Sim 5.1），导出 `robodojo-lerobot`（lerobot 0.4.4），上传 `/data/robodojo-runs/ms-venv`。`dsw-share1/2`（8 × H20）也能跑 Isaac，安装包备份在 NAS（归档 11-03 dsw-share1）。服务器 `/usr/local/bin/ffmpeg` 不带 libx264，新环境要链系统 ffmpeg。
 
@@ -70,6 +70,10 @@
 
 ## 最近任务
 
+- **2026-11-09/10 Slurm 集群收尾和端到端测试**（`chongzheng/cluster-slurm-e2e-1110`，整合 `chongzheng/cluster-slurm-pilot` 在 #185 之后的提交；逐条细节在 `docs/history/handoff/2026-11-03_2026-11-08.md`「Slurm 试点集群」）：11-09 统一卡池、移出 5090-15、只许密钥登录、用户只能登 5090-10、Apptainer 镜像（`rimg`）和自建镜像、只读看板和 PAI-DLC 看板、渲染设备 0666。11-10 用 demo 账号测：单机和双机 8/16 卡 torchrun（sbatch、rjob）、LIBERO（MuJoCo EGL，宿主和容器）、RoboTwin（SAPIEN Vulkan + 自编 cuRobo 0.7.8，采 2 条）、OpenWAM 策略服务跨节点连通、作业数组、纯 CPU 作业、`rdev` 终端 / Jupyter、Miniforge、`rjob --code --input --output --image`；RoboDojo/Isaac 由倒豆子采集覆盖。
+  修复（都已部署）：`/etc/hosts` 的 127.0.1.1 让多机 c10d 汇合卡死；PyTorch 2.7.1 自带 NCCL 2.26.2 all-reduce 必崩（文档改推 2.8/2.9）；节点缺 python3-venv；rjob 多参数命令里 `$RANK` 不展开（改为拒绝）；rjob 作业步骤只有 2 线程；纯 CPU 作业不写 `--mem` 时占整台内存（`job_submit.lua` 补每线程 5333 MB）；新用户第一个带 OBS 的 rjob 失败（obsutil 首次运行，重试一次）；容器里看不到 NVIDIA Vulkan（ICD 链到 `/usr/share/vulkan`）；PyTorch 镜像缺渲染库（新 sim-base 镜像）；节点没有 nvcc（`/shared/opt/cuda-12.8`）；`rdev` 无终端时的 `--pty` 报错。实测数字和根因在 `scripts/cluster/README.md`。
+  验证：job 号和日志在 `5090-10:/shared/home/demo/t/`（双机 16 卡 all-reduce 3.2–3.5 GB/s、DDP 每卡约单机一半）；`test_cluster.py` 9 passed，ruff；`check.sh` 本机缺 `Assets/` 和 trimesh 的 17 个 dexhands / inspire 测试之外通过。
+  遗留：demo 家目录的测试环境和 24 GB OpenWAM checkpoint 留着复测；OBS `Employee/demo/slurmtest/` 几百 KB 删不掉；跨机只有 25 Gbit/s 以太网。
 - **2026-11-10 子集基准的分析视图**（`chongzheng/platform-bench-analysis`，页面 [BanzhiFlywheelWeb#19](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/19) `85d235b`）：子集基准抽屉加「分析」，切分有泛化等级、诊断维度 × L1–L3（取条目 `by_level`）、场景（env_cfg）、任一维度档位（逐回合，按 `benchmark.json` 的 `levels`，G1–G3 内也能筛），可切严格 / 任务判据。多个模型并排；合并前基准上的部分评测（已停的 Plus 20k）按模型版本合成一列，标覆盖率（234/975），没有逐回合记录。另有专家复跑列。点格子下钻到数据看板，只列那些回合（同一布局的重跑都列出），带严格判据成败；合并评测的「看回合」按 `merged_from` 找回合（之前是 0，现在 975）。评测条目表在有任务判据时加一列，`by_level` 显示在等级下。无子集基准不显示分析。
   数据：`pour_beans_plus_bench.py score --episodes <sidecar 目录> --expert-episodes <专家 sidecar>` 往 result.json 加 `layouts`（325 个，带 subset / set / levels / expert）、`episodes`（逐回合严格和任务结果）和 `episode_records`。sidecar 只剩 5090-1、5090-4 和 OBS 上 0028/0030 的打包，5090-5 和 5090-2 的丢了：逐回合覆盖 Plus 895/961、Narrow 905/961，专家 316/417。按等级、诊断档位、场景的切分用整组结果，和报告完全一致（G0–G3 Plus 46/75、59/149、38/145、4/143；场景视觉 L1/L2/L3 23/43/23%）；任一维度切分只用有记录的回合（物体 L3 7/162 = 4%，和报告一致）。两条合并评测的 result.json 合并后用 `r2s publish` 重新发布（运行目录 `5090-2:/data/robodojo-runs/bp-bench-analysis-20261110/`，发布前确认 `dsw-1` 快照）；上线方式是 `r2s deploy` 本 PR 的合并提交 + `split.sh gateway 85d235b`。
   `core.py` 同步时的 `KeyError: 'auto'`：线上不会触发（线上 0 条记录缺 `auto`，`core.update` 总会写 `auto`），只出现在本地预演手插的记录上，没改代码。
@@ -102,7 +106,7 @@
 - **2026-11-08 HANDOFF 精简和 PR 整理**（`chongzheng/docs-gpu-hosts-15`，[PR #196](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/196)）：内网 5090 更新为 `5090-1` … `5090-15`（`AGENTS.md`）；原 2275 行 HANDOFF 按周原样归档到 `docs/history/handoff/`，本文件重写为当前状态 + 待办；交接规则加上归档要求。同一会话合并了 #185、#194、#195（`main` 合进 PR 分支解决 `HANDOFF.md`、`scripts/check.sh` 冲突，CI 通过），并清理了已合入的分支和 worktree。验证：`git diff --check`，脚本核对原文每一行非空内容都在归档里，`test_sand3d.py` / `scripts/cluster` 本地通过。
 - **2026-11-08/09 倒豆子 Plus 评测和失败归因**（#197）：两份 OpenWAM 6k 各 961 个有效回合，平台 18 条评测记录和头部相机视频已发布；归因报告和下一轮 500 条配方（布局 `recipe` 模式、采集插件 `g1d_pour_beans_plus_v2`）。本地 `check.sh` 282 passed。
 - **2026-11-08 Sand3D 公开刚体导入**（#194、#195）：1970 候选 → 1389 转换 → 967 通过落地和渲染，已入资产库；`object_names.json` +1389 条。抓取、任务都没验。
-- **2026-11-06/08 Slurm 试点集群**（#185）：见「服务器」；OBS 挂载在 15 台上可写，但 key 没有删除权限，挂载里 `rm` / `mv` 会报 I/O 错误。
+- **2026-11-06/08 Slurm 试点集群**（#185）：见「服务器」和上面 11-09/10 一节；OBS 挂载在 15 台上可写，但 key 没有删除权限，挂载里 `rm` / `mv` 会报 I/O 错误。
 - **2026-11-06 倒豆子 Plus 窄泛化对照组**（[PR #192](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/192)、#193）：深圳实验室只泛化杯位和干扰物，12 台 5090 采 3679 次、1140 合格，导出 1000 回合 / 25.5 GB，`audit.py` 1000/1000；发布到 OSS、ModelScope 私有、数据质检，平台数据集草稿 `beans_plus_narrow@v1`，DLC 训练已提交，`r2s deploy 1254cb3`。没做开环回放抽查。
 - **2026-11-06 办公室 `real_scene1` 按照片重建三版**（#188–#191）：撤销房间平移，办公桌靠窗，加两层 L 形侧柜、木纹、库里的杯子和篮子，西墙西移 0.4 m；`check_scene.py` 31/31，RTX 对色 |ΔL\*| 4.7，`g1d_general_pickup` seed 0 成功。资产库待审核（见上）。
 - **2026-11-05/06 倒豆子 Plus 分级泛化基准**（[PR #183](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/183)）：325 个专家可解布局冻结在 seed 1320–1328，平台建了 9 个基准；没用策略实跑。
@@ -118,7 +122,7 @@
 
 | 文件 | 内容 |
 | :-- | :-- |
-| `2026-11-03_2026-11-08.md` | 倒豆子 Plus、办公室重建、平台拆仓 / 资产库 / 模型管理、数据集巡检、灵巧手、刚体豆、Slurm、Sand3D、倒豆失败归因等 43 节 |
+| `2026-11-03_2026-11-08.md` | 倒豆子 Plus、办公室重建、平台拆仓 / 资产库 / 模型管理、数据集巡检、灵巧手、刚体豆、Slurm（含 11-09/10 的集群记录）、Sand3D、倒豆失败归因等 43 节 |
 | `2026-10-27_2026-11-02.md` | 平台测试基准 / 评测 / 数据质检、积木任务和数据、红豆标定、倒半杯、毛巾、RSI 协议等 90 节 |
 | `2026-10-20_2026-10-26.md` | 平台登记向导、深圳实验室、G1-D 桌面 / 移动版、夹爪、RSI 资产、Motus 评测等 42 节 |
 | `2026-10-13_2026-10-19.md` | 流水线规范化、办公室量杯倒豆数据等 3 节 |

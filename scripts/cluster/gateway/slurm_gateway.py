@@ -39,7 +39,7 @@ NODE_ALIAS = dict(kv.split("=") for kv in os.environ.get("NODE_ALIAS", "").split
 PARTITION = os.environ.get("DEFAULT_PARTITION", "gpu")
 MAX_CODE = 2 << 30
 LOG_PATH = "/shared/logs/{user}.{job}.log"
-CPU_PER_GPU, MEM_PER_GPU = 32, 160000
+CPU_PER_GPU, MEM_PER_GPU = 30, 160000  # the partitions' DefCpuPerGPU/DefMemPerGPU; 8x32 does not fit 5090-10
 
 
 class HTTPError(Exception):
@@ -202,9 +202,10 @@ def node_view(n):
         "alias": NODE_ALIAS.get(n.get("name"), n.get("name")),
         "address": n.get("address"),
         "partitions": n.get("partitions") or [],
+        "login": "login" in (n.get("features") or []),
         "state": "+".join(state) if isinstance(state, list) else state,
         "reason": n.get("reason"),
-        "cpus": n.get("cpus"),
+        "cpus": n.get("effective_cpus") or n.get("cpus"),
         "alloc_cpus": n.get("alloc_cpus"),
         "memory_mb": n.get("real_memory"),
         "alloc_memory_mb": n.get("alloc_memory"),
@@ -233,9 +234,10 @@ def build_job(user, b):
     for i in b.get("inputs", []):
         if not (i.get("name") and i.get("src")):
             raise HTTPError(400, "each input needs name and src")
-    spec = {
-        k: b[k] for k in ("command", "setup", "code", "inputs", "output", "sync_every", "env", "allow_public") if k in b
-    }
+    if b.get("image") and not re.fullmatch(r"[\w./:@+-]{1,300}", b["image"]):
+        raise HTTPError(400, "image must be a Docker reference or a .sif path")
+    keys = ("command", "setup", "code", "inputs", "output", "sync_every", "env", "allow_public", "image")
+    spec = {k: b[k] for k in keys if k in b}
     spec["user"] = user
     spec_b64 = base64.b64encode(json.dumps(spec).encode()).decode()
     script = f"#!/bin/bash\nexport RJOB_SPEC_B64={spec_b64}\nexec /usr/local/bin/robodojo-job batch\n"

@@ -1,0 +1,24 @@
+# /shared/images/common/sim-base-v<N>.sif, built on 5090-10 (README「容器镜像」):
+#   base=$(rimg pull pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime | tail -1)
+#   sed "s#@BASE@#$base#" sim-base.def > /tmp/sim.def && APPTAINER_TMPDIR=/scratch/tmp apptainer build --fakeroot x.sif /tmp/sim.def
+Bootstrap: localimage
+From: @BASE@
+
+%post
+    # PyTorch 2.9.1 + what simulators need for headless rendering: GLVND EGL/GL, OSMesa, the Vulkan loader, glib/X libs
+    # (OpenCV, MuJoCo, SAPIEN); the NVIDIA EGL/Vulkan drivers themselves come from the host through apptainer --nv
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/ubuntu.sources; do
+        [ -f $f ] && sed -i -E 's#https?://(archive|security)\.ubuntu\.com#http://mirrors.huaweicloud.com#g' $f
+    done
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -y -q --no-install-recommends libegl1 libgl1 libgles2 libglu1-mesa libosmesa6 libvulkan1 \
+        vulkan-tools mesa-utils libglib2.0-0 libsm6 libxext6 libxrender1 libx11-6 libxi6 libxrandr2 libxcursor1 \
+        libxinerama1 ffmpeg git curl ca-certificates
+    rm -rf /var/lib/apt/lists/*
+    mkdir -p /usr/share/glvnd/egl_vendor.d
+    printf '{"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0"}}\n' \
+        >/usr/share/glvnd/egl_vendor.d/10_nvidia.json
+
+%environment
+    export MUJOCO_GL=egl PYOPENGL_PLATFORM=egl

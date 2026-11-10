@@ -29,6 +29,7 @@ def load(name, path):
 gw = load("slurm_gateway", HERE / "gateway" / "slurm_gateway.py")
 rj = load("robodojo_job", HERE / "node" / "robodojo-job")
 cli = load("slurm_cli", HERE / "slurm.py")
+rimg = load("rimg", HERE / "node" / "rimg")
 
 
 def b64(d):
@@ -61,7 +62,7 @@ def test_build_job_defaults_and_output_rules(tmp_path, monkeypatch):
     monkeypatch.setattr(gw, "SHARED", tmp_path)
     body = gw.build_job("demo", {"command": "nvidia-smi", "gpus": 2, "output": "obs://b/Employee/demo/run/"})
     job = body["job"]
-    assert job["tres_per_node"] == "gres/gpu:2" and job["cpus_per_task"] == 64
+    assert job["tres_per_node"] == "gres/gpu:2" and job["cpus_per_task"] == 60
     assert job["memory_per_node"]["number"] == 320000 and job["standard_output"] == "/shared/logs/%u.%j.log"
     spec = json.loads(base64.b64decode(body["script"].split("RJOB_SPEC_B64=")[1].split("\n")[0]))
     assert spec == {"command": "nvidia-smi", "output": "obs://b/Employee/demo/run/", "user": "demo"}
@@ -72,6 +73,22 @@ def test_build_job_defaults_and_output_rules(tmp_path, monkeypatch):
     gw.build_job("demo", {"command": "x", "output": "obs://b/Public/x/", "allow_public": True})
     with pytest.raises(gw.HTTPError, match="not uploaded"):
         gw.build_job("demo", {"command": "x", "code": "abc"})
+    image = "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime"
+    script = gw.build_job("demo", {"command": "x", "image": image})["script"]
+    assert json.loads(base64.b64decode(script.split("RJOB_SPEC_B64=")[1].split("\n")[0]))["image"] == image
+    with pytest.raises(gw.HTTPError, match="image"):
+        gw.build_job("demo", {"command": "x", "image": "ubuntu; rm -rf /"})
+
+
+def test_rimg_sources():
+    m = rimg.MIRROR
+    assert rimg.source("ubuntu") == (f"docker://{m}/library/ubuntu:latest", "docker.io_library_ubuntu_latest.sif")
+    assert rimg.source("docker.io/pytorch/pytorch:2.7.1")[0] == f"docker://{m}/pytorch/pytorch:2.7.1"
+    assert rimg.source("localhost:5000/x")[0] == "docker://localhost:5000/x:latest"
+    uri, name = rimg.source("nvcr.io/nvidia/pytorch:25.01-py3")
+    assert uri == "docker://nvcr.io/nvidia/pytorch:25.01-py3" and name == "nvcr.io_nvidia_pytorch_25.01-py3.sif"
+    assert rimg.source("ghcr.io/a/b@sha256:ab")[0] == "docker://ghcr.io/a/b@sha256:ab"
+    assert rimg.candidates("docker://nvcr.io/nvidia/pytorch:25.01-py3") == ["docker://nvcr.io/nvidia/pytorch:25.01-py3"]
 
 
 def test_check_write_keeps_public_create_only(monkeypatch):
@@ -90,6 +107,37 @@ def test_check_write_keeps_public_create_only(monkeypatch):
         rj.check_write("obs://yw-2030-extern/Public/a/", "demo", True)
     monkeypatch.setattr(rj, "remote_files", lambda url: 0)
     rj.check_write("obs://yw-2030-extern/Public/a/", "demo", True)
+
+
+def test_batch_step_gets_the_jobs_cpus(monkeypatch):
+    monkeypatch.setattr(rj, "spec", lambda: {"user": "demo"})
+    monkeypatch.delenv("SLURM_CPUS_PER_TASK", raising=False)
+    for k, v in {"SLURM_JOB_ID": "7", "SLURM_JOB_NODELIST": "n[1-2]", "SLURM_JOB_CPUS_PER_NODE": "240(x2)"}.items():
+        monkeypatch.setenv(k, v)
+    argv = []
+    monkeypatch.setattr(rj.os, "execvp", lambda f, a: argv.extend(a))
+    rj.cmd_batch(None)
+    assert "--cpus-per-task=240" in argv
+
+
+def test_obsutil_retries_a_users_first_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(rj, "private_obs_dir", lambda: tmp_path)
+    runs = []
+
+    def run(cmd, **_):
+        runs.append(cmd)
+        if len(runs) == 1:
+            return subprocess.CompletedProcess(cmd, 3, "Warn: Please set ak, sk and endpoint in the config", "")
+        return subprocess.CompletedProcess(cmd, 0, "ok", "")
+
+    monkeypatch.setattr(rj.subprocess, "run", run)
+    assert rj.obsutil("ls", "obs://b/x/") == "ok" and len(runs) == 2
+
+
+def test_submit_rejects_unexpanded_variables():
+    a = type("A", (), {"command": ["torchrun", "--node_rank=$RANK", "train.py"]})
+    with pytest.raises(SystemExit, match="single-quoted"):
+        cli.cmd_submit(a)
 
 
 def test_cache_reuse_leases_and_gc(tmp_path, monkeypatch):

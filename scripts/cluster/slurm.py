@@ -11,13 +11,18 @@ the standard library, so it runs on a DSW host, a laptop or inside an agent. Con
     python scripts/cluster/slurm.py submit --name train --gpus 4 --code . \
         --input data=obs://yw-2030-extern/Public/datasets/pour_beans/v3/ \
         --output obs://yw-2030-extern/Employee/<user>/runs/train-001/ --sync-every 600 \
-        --setup 'source /opt/envs/robodojo/bin/activate' -- torchrun --nproc_per_node=4 train.py
+        --image pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime \
+        -- 'torchrun --nproc_per_node=4 train.py --data $RJOB_INPUT_DATA --out $RJOB_OUTPUT_DIR'
     python scripts/cluster/slurm.py status <id> | logs <id> [-f] | cancel <id> | list [--all] [--history] | nodes
 
+A command given as one argument is a bash script run on each node, so single-quote it when it uses these variables;
+several arguments are quoted one by one and nothing in them is expanded.
 The command runs in the unpacked code dir (--code: a dir packed like DLC's code.tar, honoring .gitignore when it is a
 git checkout) with RANK, WORLD_SIZE, NPROC_PER_NODE, MASTER_ADDR, MASTER_PORT, RJOB_OUTPUT_DIR and RJOB_INPUT_<NAME>
-set; whatever it writes to $RJOB_OUTPUT_DIR is uploaded to --output (synced every --sync-every seconds and at the
-end). The job counts as COMPLETED only after that upload is checked. Outputs go under Employee/<user>/.
+set, inside --image when given (Apptainer; without it, the node's system Python plus --setup, e.g.
+`source ~/envs/main/bin/activate`); whatever it writes to $RJOB_OUTPUT_DIR is uploaded to --output (synced every
+--sync-every seconds and at the end). The job counts as COMPLETED only after that upload is checked. Outputs go under
+Employee/<user>/.
 """
 
 import argparse
@@ -114,6 +119,11 @@ def fmt_time(t):
 
 
 def cmd_submit(a):
+    if len(a.command) > 1 and any("$" in x for x in a.command):
+        sys.exit(
+            "[slurm] $VARIABLES in a multi-word command are not expanded on the node; "
+            "give the whole command as one single-quoted argument: -- 'torchrun ... --node_rank=$RANK ...'"
+        )
     body = {
         "name": a.name,
         "command": shlex.join(a.command) if len(a.command) > 1 else a.command[0],
@@ -121,7 +131,7 @@ def cmd_submit(a):
         "gpus": a.gpus,
         "time_min": a.time,
     }
-    for k in ("cpus", "mem_mb", "setup", "output", "sync_every", "account", "qos", "partition"):
+    for k in ("cpus", "mem_mb", "setup", "image", "output", "sync_every", "account", "qos", "partition"):
         if getattr(a, k) is not None:
             body[k] = getattr(a, k)
     if a.allow_public:
@@ -198,11 +208,12 @@ def main():
     s.add_argument("--name", default="job")
     s.add_argument("--gpus", type=int, default=1, help="GPUs per node (whole cards)")
     s.add_argument("--nodes", type=int, default=1)
-    s.add_argument("--cpus", type=int, help="CPUs per node (default 32 per GPU)")
+    s.add_argument("--cpus", type=int, help="CPUs per node (default 30 per GPU)")
     s.add_argument("--mem-mb", type=int, help="memory per node (default 160000 per GPU)")
     s.add_argument("--time", type=int, default=240, help="time limit in minutes")
     s.add_argument("--code", help="dir to pack and run in")
     s.add_argument("--setup", help="shell run before the command, e.g. activating an env")
+    s.add_argument("--image", help="container image: Docker reference (Docker Hub via the cluster mirror) or .sif path")
     s.add_argument("--input", action="append", metavar="NAME=SRC", help="obs://... or /shared/... , repeatable")
     s.add_argument("--output", help="obs://yw-2030-extern/Employee/<user>/... (or /shared/...)")
     s.add_argument("--sync-every", type=int, help="seconds between output uploads while running")
