@@ -70,6 +70,52 @@
 
 ## 最近任务
 
+### G1-D 四只灵巧手照图搭积木（2026-11-06，`chongzheng/g1d-dexhand-blocks`）
+
+- **用户要求**：用 Wuji Hand2.2 / 2.1、Sharpa Wave、Inspire RH56DFTP 跑现有任务 `g1d_build_block_pattern`，把 Dex1 专家（`scripts/g1d/scripted_demo.py` `block_pattern_actions`）改给灵巧手，复用 PR #181；用任务自己的办公室场景；判据是任务自己的 `run_reward`，`pattern_built_v2` 顺带看；指尖精确捏取，**四只手都是厂商尺寸，不缩放**；每只手约 6 回合，每只手最多约 5 轮修改，做不到要说明哪一步失败。
+- **新增 / 改动**：
+  - `env_cfg/g1d_office_<hand>.yml` + `env_cfg/robot/g1d_office_<hand>.yml`（四只手各一对，场景、站位同 Dex1 的 `g1d` 办公室配置，`_robot_info.json` 加四条）。
+  - `scripts/dexhands/block_pattern_demo.py`：`PinchRobot` / `PinchArm` 接到 `scripted_demo` 的钩子（`make_arm`、`opening`、`grip_z`、`closing`、`holding`、`yaw_off`）。每只手在 `PINCH` 里给拇指、食指、中指指尖连杆，合拢 / 张开关节角，接近方向，捏点离桌面高度 `low`，指尖坐标系到指腹的余量 `pad`。`geometry()` 用 URDF FK 在 g（0 合拢、1 张开）上采样：合拢方向、按较近的那根手指算的开口（Wuji/Sharpa 食指比中指近 10–15 mm）、捏点；开度 = 积木宽 + `pad` + `GRASP_CLEAR`。IK 每个动作精确求解（含 URDF 与仿真末端约 35 mm / 2° 的基座修正）、肩滚内收限 `SHOULDER_IN`；从上一条命令求不到（> 3 mm）时再从「名义姿态」拉一次并取残差小的（`IK_TOL`、`IK_PULL`、`NOMINAL`：多起点求放置偏航下 (±0.16, −0.40, 0.835) 处、离初始姿态最近的解）。`yaw_off` 在放置时按积木在手里转了多少（按其对称周期取模）把手转回来。
+  - `scripts/g1d/scripted_demo.py`：`Robot.yaw_off` 钩子（默认 0，Dex1 平夹爪会把积木摆正，行为不变）。
+  - `g1d_dexhands.py`：`hand_limits()` / `hand_openness()`；`validate_hand_position` 改调 `DexHandTargets.hand_limits(self)`（`test_four_hand_targets.py` 用 SimpleNamespace）。`func_parser.py` 的 `is_all_gripper_open` 认灵巧手开度；`plugins/g1d_build_block_pattern.py` 相应改动。
+- **第一轮结果**（11-06 下午，seed 70）：Wuji 2.2、2.1 各 tower、ell 过任务判据（v2 不过），Sharpa、Inspire 0。Inspire 右手物理发散的根因与修复见下一条。
+- **Inspire 发散根因（11-06 下午）**：从动关节靠刚性联动约束，限位恰好是主动范围的联动像（1.5238 × 1.05 = 1.6），手指合到上限时三条约束同时生效，一次冲击就数值发散。`env/robot_manager/robot_config/g1d_inspire_rh56dftp.py` 把从动限位放宽 `FOLLOWER_LIMIT_MARGIN`（0.05 rad），不改模型尺寸和资产。右手拇指零位与左手镜像差（摆动 −0.311、弯曲 −0.125 rad，网格 FK 拟合后差 ≤ 1.3 mm），专家用 `Pinch.right` 补偿；**进资产库前**要对照厂商右手 URDF / 实机核对，`inspire_contract.angle_set_to_rad` 没动。Inspire 接触时 1.5–4 s/步（64 / 8 次求解迭代），和发散无关。
+- **第二轮改动（11-06 晚）**：
+  - 够靠身体的积木（y −0.46 … −0.53，机器人根部 y −0.73）：离线 URDF IK（`/tmp/dexblk/reach*.py`，本机）在积木摆放范围上，只按 `block_patterns.grip_yaw` 选偏航时 Inspire 靠身体那几排只有 44% 够得到、Wuji 67–83%；方块换成另外三个 90° 偏航后三只手 100%。降升降、腰前倾、腰转都没明显帮助（升降 ≥ 0.1 更差），手转 180° 更差。`PinchRobot.pick` 改成在同样能抓的偏航里（方块每 90°、圆柱任意、其余 180°）选 IK 在抓取点和抬起点都够得到、离首选最近的一个（`PinchArm.reach_error`）。仿真：Inspire house block_0（y −0.463）、tower block_2（y −0.481）、steps block_1（y −0.52）都捏起了（以前够不到）。
+  - Wuji 到 y ≈ −0.52 的方块时肩偏航被身体挡住（左 −0.39 … −0.48、右 +0.24 … +0.31 rad 停住，比指令差 0.1–0.25，手下不去；`TRACE` 关节轨迹）。`Pinch.shoulder_yaw_in`（Wuji 0.45 rad）限制 IK 的内收；离线这样仍全部够得到。之后左手 y −0.521 能捏起，右手 y −0.524 仍停在 +0.24（上限还不够紧，收到 0.25 离线会丢 10–25% 的位置，没做）。
+  - 上层积木抬高：Inspire tower 第三块抬起后（底面 0.765）低于下面两块的顶（0.775），搬过去时手撞上积木堆、肩横滚停在 +0.75（指令 +0.34），积木掉了。`pick` 把要放到上层的积木多抬该层高度。**副作用**：Inspire 第二块抬到 0.82 时在手里滑 5 cm，落点从 4 mm 变成 65 mm；Wuji 不受影响。要么只对第三层以上抬高，要么先解决 Inspire 握得松。
+  - Sharpa 宽张开：网格上联合拟合合拢 / 张开姿态（`/tmp/dexblk/sharpa_both.py`）能做到张开时指腹相距 45 mm、方块上方不压，但仿真里食指和中指张在方块两侧（±19 mm，方块 ±15），合拢时从两边滑过、碰不到；加上指尖必须在面内的约束后拟合不收敛（代价 0.04），改展收关节会同时改合拢方向。超过轮数上限，**保留原姿态**（失败方式不变：手指先压到方块顶）。
+  - Wuji 扁积木 / 三棱柱：调试记录（`dbg_patch.py`）显示合拢时拇指停在面外 10 mm、食指压在面上、积木被推 7 mm；离线网格接触（`/tmp/dexblk/wcontact*.py`）里手指先碰到的都是积木顶棱（z ≈ +7 mm），捏点降 3 mm 或手指 60–90° 朝下都一样。没有改，仍捏不起。立柱（gate）没来得及做。
+  - yaw：没改；这轮成功回合最后一帧 yaw 6–9°（v2 限 10°），Wuji 2.2 tower 的 v2 是 xy 13 mm 没过。
+- **第二轮结果**（seed 70，本提交代码，`5090-6:/data/robodojo-runs/dexhand-blocks-20261106/eval_result/.../70_scripted/2026-11-06_21-54-15` … `22-26-51`，对应表 `logs/v2_runs_dirs.txt`；视频 `/tmp/wuji-grasp/blocks/<hand>/<pattern>_<success|fail>_<view>_v2.mp4`、拼图 `/tmp/wuji-grasp/blocks/mosaic_last_frame_v2.png`，本机）：
+  - Wuji 2.2：tower ✓（v2 ✗，xy 13 mm）、ell ✓✓；house、bridge 卡在扁积木 / 三棱柱 / 小三棱柱捏不起；gate 两根立柱都没抬起；steps 右手 y −0.524 的方块捏不起。
+  - Wuji 2.1：tower ✓✓、ell ✓✓；steps 六块都捏起，最后 xy 19 mm 不过；house、bridge、gate 同 Wuji 2.2。
+  - Sharpa：0，几乎每块都没抬起（手指压在方块顶）。
+  - Inspire：0。靠身体的方块能捏起，但第二块起滑落（见上抬高副作用），ell、bridge、steps 一些方块没抬起；gate 立柱没抬起。
+- **对照实验（11-09，用户问「主要是方块太小吗」）**：本分支 `7a16f97d` 代码，`5090-6` GPU 1–4，隔离目录 `/data/robodojo-runs/dexhand-blocks-ctrl-20261109/`（`git archive` 的干净代码，`Assets` 硬链接自 11-06 目录，`XPolicyLab` 软链接；运行目录里的 `scale_patch.py` 给 `block_patterns.py` 加 `BLOCK_SCALE` 环境变量，`SIZES`、`ARCH_OPENING`、图案块的 x / 底高都乘它，不设就和原代码一样；`scale_layouts.py` + `separate.py` 把布局 0 1 2 3 4 6 复制成 12–17：所有积木含干扰块 `scale` 1.5、底面贴桌、xy / 偏航 / 质量不变，旋转矩形间隙 < 5 mm 的推开，只有 bridge 一对真重叠 7.8 mm、各推 7 mm；`queue.sh` / `launch.py` / `launch2.py` 按卡排队，启动加锁隔 10 s 免得运行编号撞秒；`summ2.py` → `logs/summary.txt`、`by_shape.py` → `logs/by_shape.txt`）。seed 70，一图案一回合；原尺寸灵巧手用上面第二轮的结果。
+  - Dex1 夹爪（`scripted_demo.py --env_cfg_type g1d`）：原尺寸 6/6，26 块全部捏起、落点 ≤ 3 mm；1.5 倍 5/6，26/26 捏起，bridge 不过（积木间隙从约 21 mm 缩到 5 mm，拱两侧的方块被挤偏 24–25 mm）。场景、图案、搭建顺序本身没问题；Dex1 能捏到 y −0.48 的方块，所以灵巧手够不到靠身体的积木是手腕 / 手长的问题，不是 G1-D 手臂。
+  - 灵巧手 1.5 倍（任务判据）：Wuji 2.2 1/6（ell，v2 也过）、Wuji 2.1 1/6（ell，v2 也过）、Inspire 0/6、Sharpa 0/6（bridge 写这条时还没跑到步数上限，5 块都没抬起）。tower 两只 Wuji 都是三块落点 ≤ 13 mm、高度 0 误差，但顶上的方块在手里滚了 90°，判据按物体朝上轴算倾斜 90° 判失败（方块外观一样，判据对正方体偏严，没改）。
+  - 捏起率按形状（原尺寸 → 1.5 倍）：Wuji 2.2 方块 15/17 → 16/17、立柱 1/3 → 1/3、扁积木（plank / short_plank）0/3 → 0/3、三棱柱 0/2 → 0/2；Wuji 2.1 方块 17/17 → 15/17、立柱 1/3 → 1/3、扁积木 0/3 → 1/3；Inspire 方块 10/17 → 7/17、立柱 0/3 → 0/3；Sharpa 全部约 0。放大既没让扁积木、三棱柱、立柱变得能捏，也没让 Sharpa 的手指不压方块顶：**主要限制是灵巧手专家的捏法（顶部开环指尖捏、手指先碰顶棱、两点接触扭矩小）和 Sharpa / Inspire 的张开姿态，不是积木尺寸**。
+  - 视频（本机）`/tmp/dexctrl/videos/`：`dex1_1.5x_{tower_success,bridge_fail}_head.mp4`、`wuji2.2_1.5x_{ell_success,house_fail,tower_fail}.mp4`。两次启动失败（`XPolicyLab` 空目录、`PYTHONPATH` 少 `XPolicyLab`、布局号须连续）的日志在 `logs/failed_*`。
+- **验证**：`5090-6` GPU 1–7（每卡 ≤ 4 个仿真进程，先看 `nvidia-smi`、`df -h /data` 39 GB 余量），隔离目录 `/data/robodojo-runs/dexhand-blocks-20261106/`（`Assets` 是只读拷贝；`L.sh TAG GPU HAND LAYOUT`、`wave.sh`；`blow_patch.py`、`dbg_patch.py` 只在运行目录）。本机 `bash scripts/check.sh`。
+- **还不是**：每个图案只有 seed 70 一回合，没跑第二个 seed；手的摩擦、力矩上限是四手核验里的仿真候选值；没登记平台、没进共享库。
+- **下一步**（对照实验后不再考虑放大积木）：Wuji 扁积木 / 三棱柱要换抓法（侧捏或先推到桌边），立柱要捏得更低；Wuji 右肩偏航上限更紧或改成按位置的约束；上层抬高只用于第三层以上，Inspire 握紧；Sharpa 要么换三指包抓，要么分开拟合食指 / 中指各自在面内的姿态；Inspire 右拇指零位核对后进资产库。
+
+### G1-D 四只灵巧手深圳实验室抓杯子（2026-11-05，`chongzheng/g1d-wuji-cup-grasp`，PR #181）
+
+- **用户要求**：先试 G1D · Wuji Hand2.2 在深圳实验室抓杯子，再「其他 3 只手也要」（Wuji Hand2.1、Sharpa Wave、Inspire RH56DFTP）：同样 6 个布局、同样判据和视频，每只手按自己的手定义手指合拢、抓握点和拇指动作，不能把 Wuji 2.2 的 6/6 弄坏。之前没人做过灵巧手的任务环境试验（四手核验只有夹具和自由物体，见 `scripts/dexhands/FOUR_HAND_VALIDATION.md`），已有脚本专家都是 Dex1 两指夹爪的单开度。
+- **复用**：任务 `g1d_general_pickup`（判据 `is_lift(target, 0.1)`，240 步），场景、站位、布局命名空间都是 `g1d_shenzhen_lab` 的；IK、插值和特权位姿用 `scripts/g1d/scripted_demo.py` 的 `Arm` / `waypoints` / `Robot.object`。`Arm` 加了类属性 `REACH`（末端连杆到抓握点，默认仍是 Dex1 的 `[PAD_REACH, 0, 0]`），Dex1 专家行为不变。
+- **新增**：
+  - `env_cfg/g1d_shenzhen_lab_<hand>.yml` + `env_cfg/robot/g1d_shenzhen_lab_<hand>.yml`（四只手各一对；`robot_name` 是对应的 `g1d_<hand>`，深圳的升降 0.07 m，相机 `g1d_dexhands_camera`，Inspire 用 `g1d_inspire_sim`），`_robot_info.json` 四条（手的维度 Wuji 20、Sharpa 22、Inspire 6）。
+  - `scripts/dexhands/cup_grasp_demo.py`：`layout SRC DST` 把一份倒水布局里的水杯（`Real2Sim/Rigid/water_cup/00000`，73 mm × 118 mm，165 g）单独拿出来、标成 `target`；其余是专家：按杯子在哪侧选手，拇指朝上、掌心对着杯轴、手指朝前，从外侧 7 cm 处平移进来，四指超过接触（按力矩上限停在杯上）包住杯子前侧，拇指压在靠手腕一侧的杯壁上，再抬 15 cm。`HANDS` 按 `robot.asset_name` 给每只手在左手末端连杆坐标系里的手指方向、掌心法向、拇指方向、掌面点和开 / 预张开 / 合拢关节角（右手在 y 上镜像，四只手的 URDF 都是这样，FK 核过），`side_grasp` 由此算手的世界朝向和抓握点；Wuji 2.2 的朝向、抓握点、关节角和改之前逐位一致。几何来自 `robot.urdf` FK 和网格包围盒：Wuji（`l_mount`）手指 −z、掌心 −y、拇指 +x；Sharpa（`left_hand_flange`）手指 +z（指根 0.13 m）、掌心 +x、拇指 −y；Inspire（`left_inspire_base_link`，手本体在 y 上偏 0.1 m）手指 +z（指根 0.045 m、指尖 0.13 m）、掌心 −y、拇指 −x，右手拇指关节名不同（`right_thumb_1` 是摆动、`right_thumb_2` 是弯曲，下限 0.035），但主动关节顺序相同。
+  - 关节角：Sharpa 拇指预张开 `[0, −0.34, 1.39, −0.33, 1.74]`（指尖在杯后 6 mm、杯口上方），合拢 `[0.86, −0.34, 1.22, −0.27, 1.5]`（FK：指尖压进杯壁 6 mm、抓握线上 2 cm），**先合拇指 15 步再合四指**（`thumb_first`）；Inspire 预张开拇指摆到掌下（摆动 1.0），合拢四指 1.2、拇指弯曲 0.6。目标都在模型契约的限位内（Sharpa 第一次超了 IP 1.75 > 1.7453 等，被 `validate_hand_position` 拒）。
+  - 抬起改成**升降柱抬 15 cm、手臂关节保持抓握时的值**（四只手都这样，原来是手臂 IK 抬）。
+- **够不到是第一次失败的原因**：第一次（手放平、升降 0.07）0/1，接近点跟踪差 7–8 cm，侧推时把杯子碰倒。离线 URDF IK：0.75 m 桌面上手放平够不到杯子中部（差 5–8 cm、18–30°）；升降降到 0、腰前倾 0.25 rad 后四只手在左右两侧的悬停、起点、抓握、抬起位姿都 0 mm / 0°，靠身体的布局 2、4 合拢后的位置也够得到，关节离限位都有余量。专家在悬停那 60 步里把 `lift_joint_state` 从 0.07 降到 0、`waist_joint_state` 俯仰到 0.25。
+- **迭代**（每只手都先跑布局 0 再跑 1–5）：Wuji 2.1 用 Wuji 2.2 的参数，第一次 6/6。Sharpa 第一次 5/6：布局 5（杯子在正中）合拢时长手指把杯子往手腕推 10 cm，绕拇指（只碰在杯口附近）翻倒；改成拇指先压低、压进杯壁后该布局成功，合拢时杯子只被拉 1 cm（Wuji 4.7 cm）。Inspire 第一次 5/6：布局 2（离身体最近）抬起 2 cm 后手臂 IK 跟踪突然差 10–30 cm / 24–88°，杯子被甩到地上（布局 4 也出现过但杯子仍过了 10 cm）；只改成升降柱抬、IK 继续跟踪也一样失败，抬起时关节保持才成功（Inspire 手指力矩上限 1 N·m、目标领先实测最多 0.05 rad，握得松，杯子在手里一滑，IK 跟着测量位姿就把手甩开）。
+- **验证**：`5090-6` GPU 0、2、3（每卡不超过 4 个仿真进程），隔离目录 `/data/robodojo-runs/wuji-cup-grasp-20261105/`（代码是本分支；`Assets/` 只有 `Room/real_scene5`、`Robots/g1d`、`Object/Real2Sim/Rigid/water_cup/00000` 从 `5090-2` 共享库只读拷来，`Robots/g1d_{wuji_hand2_2,wuji_hand2_1,sharpa_wave,inspire_rh56dftp}` 来自 `5090-2:/data/robodojo-runs/embodiment-render-four-hands-20261104/Assets`（不含 `usd/`）；`Material` 等硬链接自 `blocks-expand-20261102-114417`）。布局在 `Assets/Eval_Layout/RoboDojo/g1d_shenzhen_lab/50/g1d_general_pickup_{0..5}.json`，取自共享库 seed 0 倒水布局 0、30、37、5、28、41（左 3、右 3，前后 29–39 cm）。最终代码 `run_h.sh GPU TAG HAND 6 0,1,2,3,4,5`（日志 `logs/final_*.log`），`eval_result/RoboDojo/g1d_general_pickup/scripted_demo/g1d_shenzhen_lab/50_scripted/` 下 Wuji 2.2 `2026-11-05_19-25-31`、Wuji 2.1 `19-25-46`、Sharpa `19-26-01`、Inspire `19-26-16`，都是 6/6、`eval_time` 6，每回合 3 路视频（`cam_head`、`cam_head_right`、`cam_third`）。迭代中的日志 `logs/{try*,w21_*,sharpa_*,insp_*,w22_v*}.log`。本机视频 `/tmp/wuji-grasp/<hand>/`。本机 `bash scripts/check.sh`（uv 临时环境，四手资产链为 `./Assets`）279 passed、4 skipped、82 subtests passed（最终 GPU 运行用的文件和提交的只差 `ruff format` 换行和一行注释）。
+- **还不是**：Wuji 和 Inspire 合拢时仍把杯子往机器人方向拉 4–5 cm，抬起时杯子在手里有倾斜；抬起靠升降柱（速度上限每级 0.05 m/s，跟踪落后 4–8 cm，回合在 200–210 步成功，离 240 步不多）。没测重杯、装水、别的杯型或带把杯；手和腕的安装、摩擦、力矩上限都是四手核验里的仿真候选值，不是实测；升降降到 0、腰前倾、升降柱抬起都是仿真里的选择，真机站位和安全没核实。布局只在运行目录，没装共享库、没进平台。
+- **下一步**：要做成数据或评测，先在平台登记任务（灵巧手版的抓杯 / 拾取），布局按 `build_asset.py` 生成并走资产库；专家加按实测杯位修正、换别的杯子；需要 `datagen` 采集时 CONTRACT 还没有灵巧手动作（7+20 / 22 / 6 维）的格式。
+
 ### RSI 终评与发布工具（PR #200）
 
 - **2026-11-09 RSI 分支整理**（`chongzheng/rsi-openwam-start`，本 PR）：RSI 终评和发布工具合进 `main`：`rsi_final.py`、`rsi_release.py`、`rsi_oss_copy.sh`、`upload.py --token-file`、`rsi/train_selection.json`（v0.12 训练挑选）、`rsi/official_frames.json`、registry 里第 1–4 轮 8 条发布。终评结论：M_4 21.9 对 M_0 21.1，配对 +0.8 [-1.9, +3.5] 不显著，RSI 到此结束。该线 10-29 至 11-02 的记录补进 `docs/history/handoff/2026-10-27_2026-11-02.md` 末尾。另把三个 RSI 专家分支合成 `chongzheng/rsi-x5-experts`、毛巾分支开成 draft #199（见「进行中」）。

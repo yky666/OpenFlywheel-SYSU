@@ -9,7 +9,8 @@ from env.robot_manager.robot_class.g1d import G1DLeft, G1DRight
 
 
 class DexHandTargets:
-    def validate_hand_position(self, target):
+    def hand_limits(self):
+        """(lower, upper) rad per active hand joint, robot config order."""
         if not hasattr(self, "_hand_limits"):
             contract = json.loads((Path(self.robot_file) / "model_contract.json").read_text())
             hand = contract["hands"][self.config_key]
@@ -17,6 +18,18 @@ class DexHandTargets:
             self._hand_limits = np.array(
                 [[limits[name][key] for key in ("lower", "upper")] for name in self.gripper_joints_name]
             )
+        return self._hand_limits
+
+    def hand_openness(self, position):
+        """0 closed .. 1 open, the Dex1 gripper's opening share for a hand: one minus the mean share of its range
+        each active joint is away from its open pose (0 rad, or its nearest limit)."""
+        lim = self.hand_limits()
+        q = np.asarray(position, dtype=float).reshape(-1)
+        rest = np.clip(0.0, lim[:, 0], lim[:, 1])
+        return float(1.0 - np.mean(np.abs(q - rest) / (lim[:, 1] - lim[:, 0])))
+
+    def validate_hand_position(self, target):
+        DexHandTargets.hand_limits(self)
         values = np.asarray(target, dtype=float)
         if (
             values.shape != (len(self.gripper_joints_name),)

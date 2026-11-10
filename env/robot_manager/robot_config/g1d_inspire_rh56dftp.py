@@ -25,6 +25,12 @@ NATIVE_CONTACT_LINKS = {
     + [side + ("_thumb_3" if side == "left" else "_thumb_4"), side + "_inspire_base_link"]
     for side in ("left", "right")
 }
+# Followers are held by rigid mimic constraints; their source limits equal the mimic image of the active range
+# (1.5238 x 1.05 = 1.6), so at an active limit the follower limit, the mimic and the active limit all bind at once
+# and a small kick makes the solve singular: positions reach 1e9 in one action (g1d_build_block_pattern tower, the
+# right little finger pushed onto its limit while the arm decelerated, 11-06). Keep follower limits this far
+# outside the image so they never bind.
+FOLLOWER_LIMIT_MARGIN = 0.05
 
 
 @sim_utils.clone
@@ -78,6 +84,10 @@ def spawn(prim_path, cfg, *args, **kwargs):
             limits = h["effective_active_limits"].get(name, h["limits"][name])
             # The importer widens follower limits by 20%; use the recorded
             # source limits, with the explicit feasible active intersection.
+            if name in h["mimic"]:
+                m, src = h["mimic"][name], h["effective_active_limits"][h["mimic"][name]["joint"]]
+                lo, hi = sorted(m["multiplier"] * src[k] + m["offset"] for k in ("lower", "upper"))
+                limits = {"lower": lo - FOLLOWER_LIMIT_MARGIN, "upper": hi + FOLLOWER_LIMIT_MARGIN}
             joint.GetAttribute("physics:lowerLimit").Set(limits["lower"] * 180 / 3.141592653589793)
             joint.GetAttribute("physics:upperLimit").Set(limits["upper"] * 180 / 3.141592653589793)
             if name in h["mimic"]:

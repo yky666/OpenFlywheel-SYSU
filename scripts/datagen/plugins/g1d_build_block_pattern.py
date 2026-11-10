@@ -31,6 +31,9 @@ def gripper_openness(env):
         if robot.type != "target":
             continue
         val = rm.get_end_effector_real_val(robot=robot, env_idx_list=[0])[0]
+        if hasattr(robot, "hand_openness"):
+            out.append(robot.hand_openness(val))
+            continue
         val = float(np.mean(val)) if isinstance(val, list | np.ndarray) else float(val)
         lo, hi = robot.gripper_scale
         out.append((val - lo) / (hi - lo) if robot.gripper_move["sign"] == 1 else (hi - val) / (hi - lo))
