@@ -65,6 +65,18 @@ def convert(pattern, name, episodes, output):
     # (as in server run dirs): pin both to this repo.
     converter.DATA_ROOT, converter.ENV_CFG_ROOT = ROOT / "data", ROOT / "env_cfg"
     converter.ROBOT_INFO_PATH = ROOT / "env_cfg/robot/_robot_info.json"
+    # LeRobot's streaming encoder drops a frame whenever its 30-frame queue stays full for 0.1 s (it only logs), which
+    # shifts every later frame of that video; with few CPUs (16 on a Slurm job, 11-10) AV1 falls behind. Unbounded
+    # queues never drop: an episode buffers at most its own frames.
+    from lerobot.datasets.video_utils import StreamingVideoEncoder
+
+    init = StreamingVideoEncoder.__init__
+
+    def lossless_init(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        self.queue_maxsize = 0
+
+    StreamingVideoEncoder.__init__ = lossless_init
     sys.argv = [str(CONVERTER), pattern, "--repo_id", name, "--max_episode", str(episodes)]
     converter.main()
 

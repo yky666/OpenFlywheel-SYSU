@@ -27,8 +27,11 @@ import time
 
 
 def sha256(path):
+    h = hashlib.sha256()  # hashlib.file_digest needs Python 3.11; DSW hosts have 3.10
     with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        for block in iter(lambda: f.read(1 << 24), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def ssh_run(a, host, command, timeout):
