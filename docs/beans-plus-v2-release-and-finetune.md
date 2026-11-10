@@ -37,7 +37,7 @@ cp -a lerobot/$N /obs/Employee/chongzheng/datasets/$N
 
 体积（6 条导出测试：原始 HDF5 178.6 MB/条，LeRobot 32.5 MB/条 = 40.9 KB/帧）：之前估的 15.5 GB 是 LeRobot。270 条合格共 206542 帧（765 帧/条），原始 46.3 GB、LeRobot 约 8.4 GB；505 条按同样帧长约 386k 帧，原始约 87 GB、LeRobot 约 15.8 GB。
 
-两台机器都要 ChongZheng 账号的 ModelScope 登录（11-10 都没有；`5090-2` 上的登录是别人的账号 `liujzh`，不用）。环境已装：`5090-3:/data/robodojo-runs/ms-venv`、`dsw-1:/root/ms-venv`（modelscope 1.40.3）。登录（token 不进仓库、不进 shell 历史）：
+两台机器都要 ChongZheng 账号的 ModelScope 登录（11-10 09:40：`dsw-1` 已登录 ChongZheng，`5090-3` 还没有；`5090-2` 上的登录是别人的账号 `liujzh`，不用）。环境已装：`5090-3:/data/robodojo-runs/ms-venv`、`dsw-1:/root/ms-venv`（modelscope 1.40.3）。登录（token 不进仓库、不进 shell 历史）：
 
 ```bash
 read -rs T && /data/robodojo-runs/ms-venv/bin/modelscope login --token "$T"; unset T   # 5090-3
@@ -58,38 +58,28 @@ python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/
 
 **预传**：不预传。导出在 505 条采齐后一次做（`cap_runs.py` 按 folder 截断，现在的 270 条不一定都在最终 505 条里：某个 folder 里排在前面的 unit 补采后，排在后面的已有回合可能被挤出）。LeRobot v3 本身能合并（lerobot 0.4.4 `lerobot.datasets.aggregate.aggregate_datasets` 重排 episode 编号、拼接 parquet / mp4、重写 meta），但合并后的文件和分批导出的文件不同，ModelScope 也按文件上传，先传的 270 条在合并后用不上；而且合并要在有原始 HDF5 的 5090 上做，`audit.py` 才能对最终数据集重算验收。如果一定要提前传，只能把 v2 拆成两份数据集（270 + 235 两个 tar，训练时两个都 `--dataset`），这就不是一个 `g1d_pour_beans_plus_v2_505` 了，需要另定。
 
-### 传输实测（2026-11-10）
+### 传输实测（2026-11-10 09:10–09:50，1 GB 随机数据，测完已从两台机器和仓库删掉）
 
-- ssh 直连（`dsw-1` → `116.63.180.90` 公网端口，没有跳板，`/mnt/workspace/wanghao/ssh_config` 也是直连）：每条 TCP 流只有 40–200 KB/s（cwnd 10、持续重传），16 / 48 / 96 路并行合计约 2.9 / 5 / 6 MB/s，同时分到 `5090-3`、`5090-6` 不增加；09:20 后再测，64 路分片拉 1 GB 只有约 2 MB/s。本机从 `5090-3` 单流 13 MB/s，`dsw-1` 从华为云镜像 20 MB/s，所以慢在阿里云 DSW 出口到华为 EIP 这条路径上的丢包。`5090-3` 有 `tcp_bbr` 模块但没加载，发送端换 BBR 可能有用，要改共享机器的网络设置，没做。`pull_dataset.py pull` 留作备用（16 MB 分片、断点续传）。
-- 专用密钥 `dsw-1:/root/.ssh/bp_v2_transfer`，公钥（注释 `dsw-1 bp-v2 dataset pull (chongzheng 2026-11-10)`）追加在 `5090-3`、`5090-6` 的 `/root/.ssh/authorized_keys`（原文件备份为 `authorized_keys.bak-bpv2-20261110`），别名 `dsw-1:/root/.ssh/bp_v2_ssh_config`；保留未删。
-- ModelScope：`dsw-1` 下载 6.5 MB/s、`5090-3` 下载 2.4 MB/s（11-09 晚，公开仓）；上传速度要登录后才能测。
-
-传输实测（11-10 09:10–09:50，`dsw-1` ← `5090-3`）：
-
-- 原来慢不是跳板：`/mnt/workspace/wanghao/ssh_config` 本来就是直连 `116.63.180.90` 的公网端口。慢在 `dsw-1`（阿里云 VPC NAT，出口 IP 有 39.105.x / 47.93.x 多个）到华为 EIP 这一段：单条 TCP 拥塞窗口停在 10、持续重传，ping 丢 15%；同一时刻本机 ← `5090-3` 单流 13 MB/s，`dsw-1` ← 华为云镜像 20 MB/s。
-- 单流 ssh（aes128-gcm）约 80 KB/s；dd 分段并行：16 路 2.9 MB/s、48 路约 5 MB/s、96 路约 6 MB/s；48 路分到 `5090-3` 和 `5090-6` 两台也只有 5 MB/s（瓶颈在链路总量，不在单台机器）。
-- `pull_dataset.py`，1 GB 随机文件：64 路 × 8 MB 片 378 s（2.8 MB/s），128 路 × 4 MB 片 176 s（6.1 MB/s），sha256 都对上。按 6 MB/s 算 15.5 GB 约 45 分钟；链路白天波动（凌晨单流只有 6–27 KB/s），慢的时候可能要 1.5 小时。
-- 再快的办法（没做，要用户同意）：在 `5090-3` 加载 `tcp_bbr`，只给 `dsw-1` 的出口网段配 `ip route ... congctl bbr`。丢包链路上 BBR 的单流吞吐通常高得多，但这会改共用机器的内核模块和路由表。
-
-各 LeRobot v3 文件在最终导出时都会重写（数据和视频按 chunk 拼接），所以 270 条的导出不能作为 505 条的增量；原始 HDF5 每条约 150 MB，比导出后大 5 倍，先传原始数据更慢。11-10 先把当前 270 条导出成 `g1d_pour_beans_plus_v2_pre270`（只是演练，不登记、不发布）拉到 `dsw-1:/root/bp-v2/`，用来提前发现导出 / 审计问题并实测整包传输。
-
-### 传输实测（2026-11-10 09:10–09:50，1 GB 随机数据，测完已删）
-
-链路：`dsw-1` 直连 `116.63.180.90` 的公网端口，没有跳板或代理（`/mnt/workspace/wanghao/ssh_config` 也是直连），慢在 `dsw-1` 出口（阿里云 VPC NAT，源地址在 39.105.x / 47.93.x 之间轮换）到华为 EIP 这一段：单条 TCP 丢包重传、cwnd 停在 10，每条 40–200 KB/s。同时本机从 `5090-3` 单流 13 MB/s、`dsw-1` 从华为云镜像 20 MB/s，两端各自的出入口都不慢。`5090-3` 的 sshd `MaxStartups 10:30:100` 会丢掉成批的新连接，`pull_dataset.py` 每片带退避重试。
+链路：`dsw-1` 直连 `116.63.180.90` 的公网端口，没有跳板或代理（`/mnt/workspace/wanghao/ssh_config` 也是直连）。慢在 `dsw-1` 出口（阿里云 VPC NAT，源地址在 39.105.x / 47.93.x 之间轮换）到华为 EIP 这一段：单条 TCP 拥塞窗口停在 10、持续重传，每条 40–200 KB/s；同一时刻本机从 `5090-3` 单流 13 MB/s、`dsw-1` 从华为云镜像 20 MB/s。`5090-3` 的 sshd `MaxStartups 10:30:100` 会丢掉成批的新连接，`pull_dataset.py` 每片带退避重试。
 
 | 路线 | 实测 | 15.8 GB 预计 |
 | :-- | :-- | :-- |
-| ssh 单流（`aes128-gcm`） | 80 KB/s | 不可用 |
-| ssh 16 / 48 / 96 路 dd 分段 | 2.9 / 5 / 6 MB/s（两台 5090 各一半时合计不变） | — |
-| `pull_dataset.py pull`，64 路、8 MB 分片 | 1.07 GB / 374 s = 2.9 MB/s，sha256 一致 | 约 1.5 h（白天）；峰值 6 MB/s 时约 45 min |
+| ssh 单流（`aes128-gcm`） | 约 80 KB/s（凌晨 6–27 KB/s） | 不可用 |
+| ssh dd 分段 16 / 48 / 96 路 | 2.9 / 5 / 6 MB/s；分到 `5090-3`、`5090-6` 两台合计不变 | — |
+| `pull_dataset.py pull` 64 路 × 8 MB 片 | 1.07 GB / 374–378 s = 2.8–2.9 MB/s，sha256 一致 | 约 1.5 h |
+| `pull_dataset.py pull` 128 路 × 4 MB 片 | 176 s = 6.1 MB/s，sha256 一致 | 约 45 min（链路波动时更长） |
 | `dsw-1` → ModelScope 上传 | 27.8 MB/s | — |
 | ModelScope → `dsw-1`，`snapshot_download` 单流 | 3.0 MB/s | 约 1.5 h |
 | ModelScope → `dsw-1`，16 路 HTTP Range | 41.7 MB/s，sha256 一致 | 约 6.5 min |
-| `5090-3` → ModelScope 上传 | 没测：`5090-3` 的 root 没有 ModelScope 登录（`~/.modelscope/credentials` 只有 session） | — |
+| `5090-3` → ModelScope 上传 | 没测：`5090-3` 的 root 还没有 ModelScope 登录 | — |
 
-私有仓 [ChongZheng/g1d_pour_beans_plus_v2_505](https://modelscope.cn/datasets/ChongZheng/g1d_pour_beans_plus_v2_505) 已建（`private: True`），测试文件已用 `delete_files` 删掉（只剩 `.gitattributes`、`README.md`；git 历史里的 LFS 对象 API 删不掉，删整个仓只能在网页上做）。`dsw-1` 系统 Python 的 modelscope 1.39.1 没有 `delete_files`，用的是 `/root/ms-venv`（1.40.3）。
+- 专用密钥 `dsw-1:/root/.ssh/bp_v2_transfer`，公钥（注释 `dsw-1 bp-v2 dataset pull (chongzheng 2026-11-10)`）追加在 `5090-3`、`5090-6` 的 `/root/.ssh/authorized_keys`（原文件备份为 `authorized_keys.bak-bpv2-20261110`），别名 `dsw-1:/root/.ssh/bp_v2_ssh_config`；保留未删。`dsw-1` 重建会丢 `/root`，到时重新生成并替换这两行。
+- 再快的办法（没做，要用户同意）：在 `5090-3` 加载 `tcp_bbr`，只给 `dsw-1` 的出口网段配 `ip route ... congctl bbr`；这会改共用机器的内核模块和路由表。
+- ModelScope 登录（09:40 查）：`dsw-1` 是 `ChongZheng`；`5090-3` 没有（`~/.modelscope/credentials` 只有 session）。私有仓 [ChongZheng/g1d_pour_beans_plus_v2_505](https://modelscope.cn/datasets/ChongZheng/g1d_pour_beans_plus_v2_505) 已建（`private: True`），测试文件已用 `delete_files` 删掉（只剩 `.gitattributes`、`README.md`；git 历史里的 LFS 对象 API 删不掉，删整个仓只能在网页上做）。`dsw-1` 系统 Python 的 modelscope 1.39.1 没有 `delete_files`，要用 `/root/ms-venv`（1.40.3）。下载用多路 Range（或 `modelscope download --max-workers`，LeRobot v3 的大文件单个约 500 MB，单流 3 MB/s 时最长一个要 3 min）。
 
-端到端（采满 505 条之后）：导出 + 审计 + 质检视频在 `5090-3` 上约 1 h（未实测整批，按 6 条的时间外推）→ 传输：ssh 直拉 45 min–1.5 h；ModelScope 中转 = `5090-3` 上传（待登录后实测；若与 `dsw-1` 同为 ~28 MB/s 约 10 min）+ `dsw-1` 多路下载约 7 min → OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，排在配额里另一个 4 × 8 作业之后）。
+端到端（采满 505 条之后）：导出 + 审计 + 质检视频在 `5090-3` 上约 1 h（未实测整批，按 6 条的时间外推）→ 传输：ModelScope 中转 = `5090-3` 上传（登录后实测；若与 `dsw-1` 同为约 28 MB/s 约 10 min）+ `dsw-1` 多路下载约 7 min；或 ssh 直拉 45 min–1.5 h → OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，配额里另一个 4 × 8 作业结束后才会开始）。
+
+各 LeRobot v3 文件在最终导出时都会重写（数据和视频按 chunk 拼接），所以 270 条的导出不能作为 505 条的增量；原始 HDF5 每条约 150–180 MB，比导出后大 5 倍，先传原始数据更慢。11-10 先把当前 270 条导出成 `g1d_pour_beans_plus_v2_pre270`（只是演练，不登记、不发布）拉到 `dsw-1:/root/bp-v2/`，用来提前发现导出 / 审计问题并实测整包传输。
 
 登记和平台数据集：
 
