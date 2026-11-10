@@ -385,6 +385,7 @@ def test_gateway_compute_platform(tmp_path):
         "/slurm": (panel_dir / "slurm.html").read_bytes(),  # the gateway lifts the guide out of these templates
         "/dlc": (panel_dir / "dlc.html").read_bytes(),
         "/slurm/skill.md": b"# Slurm\n",
+        "/slurm/datagen-skill.md": b"# Datagen\n",
     }
 
     class Panel(BaseHTTPRequestHandler):  # stands in for dsw_gpu_panel on the gateway host
@@ -419,6 +420,8 @@ def test_gateway_compute_platform(tmp_path):
             html = guide["html"]
             assert status == 200 and html.startswith('<div class="guide">') and "<details" not in html
             assert f'href="/api/compute/skill/{kind}"' in html and f'href="/{kind}/skill.md"' not in html
+        assert 'href="/api/compute/skill/datagen"' in ann("GET", "/api/compute/guide/slurm")[1]["html"]
+        assert ann("GET", "/api/compute/skill/datagen") == (200, b"# Datagen\n")
         assert ann("GET", "/api/compute/dlc")[0] == 502  # not JSON
         assert ann("GET", "/api/compute/skill/dlc")[0] == 502  # the panel failed
         assert ann("GET", "/api/compute/admin")[0] == 404  # only the read-only overviews pass through

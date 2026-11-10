@@ -34,9 +34,11 @@ fi
 # /shared is root-squashed NFS, so the home is made on the server's side of the export
 on $CTL "set -e; h=/scratch/shared/home/$NAME; mkdir -p /scratch/shared/home
   if [ ! -d \$h ]; then cp -a /etc/skel \$h; [ -d /home/$NAME ] && cp -a /home/$NAME/. \$h/; chown -R $uid:$uid \$h; chmod 750 \$h; fi
-  for a in .claude .codex .cursor; do  # agents on the login node pick up the cluster skill (deploy.sh tools installs it)
+  for a in .claude .codex .cursor; do  # agents on the login node pick up the cluster skills (deploy.sh tools installs them)
     mkdir -p \$h/\$a/skills; chown $uid:$uid \$h/\$a \$h/\$a/skills
-    [ -e \$h/\$a/skills/robodojo-slurm ] || { ln -s /shared/skills/robodojo-slurm \$h/\$a/skills/robodojo-slurm; chown -h $uid:$uid \$h/\$a/skills/robodojo-slurm; }
+    for s in robodojo-slurm robodojo-datagen-ops; do
+      [ -e \$h/\$a/skills/\$s ] || { ln -s /shared/skills/\$s \$h/\$a/skills/\$s; chown -h $uid:$uid \$h/\$a/skills/\$s; }
+    done
   done"
 for h in "${NODES[@]}"; do
   on "$h" "getent group rjob >/dev/null || groupadd -g 19999 rjob

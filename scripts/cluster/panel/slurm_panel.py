@@ -8,8 +8,8 @@ submitted on 5090-10 or with scripts/cluster/slurm.py. The cluster's job gateway
 SSH forward on 127.0.0.1:16821: the board's overview uses the admin secret, /slurm/api passes the caller's own Slurm
 JWT (X-SLURM-USER-TOKEN) for slurm.py off the cluster.
 Install: copy next to app.py with bzf.css, bzf.js (the BanzhiFlywheel look the pages share),
-scripts/cluster/SKILL.md as slurm_skill.md and scripts/cluster/DLC_SKILL.md as dlc_skill.md; slurm.html and dlc.html
-into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py after
+scripts/cluster/SKILL.md as slurm_skill.md, DLC_SKILL.md as dlc_skill.md, DATAGEN_SKILL.md as datagen_skill.md;
+slurm.html and dlc.html into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py after
 `db = DatabaseManager()`:
     from slurm_panel import slurm_bp
     app.register_blueprint(slurm_bp)
@@ -58,6 +58,11 @@ def slurm_page():
 @slurm_bp.route("/slurm/skill.md")
 def slurm_skill():
     return send_file(os.path.join(HERE, "slurm_skill.md"), mimetype="text/markdown")
+
+
+@slurm_bp.route("/slurm/datagen-skill.md")
+def datagen_skill():
+    return send_file(os.path.join(HERE, "datagen_skill.md"), mimetype="text/markdown")
 
 
 @slurm_bp.route("/slurm/bzf.<ext>")
