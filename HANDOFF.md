@@ -69,6 +69,10 @@
 
 ## 最近任务
 
+### 测试物体生成器（5090-2，86177ce4）
+
+- 2026-11-05：按平台标准流程新增 Rigid/test_object/00000（测试用物体，10 mm 乳白半透明 PP 实心立方体）。登记由徐鹤鸣建，经其授权用 API key 补齐字段并确认（real-object-v3，revision bd93fcc6…）：质量登记 100 g 与 10 mm PP 立方体矛盾（约 0.9 g），经登记人同意改为按密度估计 0.9 g；变体数量由 1 改为 0。生成脚本 scripts/objects/make_test_object.py（复用 make_plastic_cups 的 save/clear_pp），object_names.json 加条目；check_object.py 落地通过（z 5.0 mm、倾角 0.23°、速度 0.0011 m/s），preview 已 r2s publish 到平台；复位与再次加载未单独测试。资产已提交长期资产库，待审核后 r2s sync-assets。
+
 ### 九华山 G1-D 标定配置（5090-2，2308764c）
 
 - 新增可显式选用的 `g1_d_jiuhuashan` 和四个标定相机类型。使用 `Assets/Robots/g1d_calib`，既有机器人配置不改。本次只合并源码，未安装资产或运行 GPU 仿真。

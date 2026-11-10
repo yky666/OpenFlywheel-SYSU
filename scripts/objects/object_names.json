@@ -429,6 +429,11 @@
         "en": ["red bean", "dark red adzuki bean", "glossy dark red adzuki bean with a white stripe along one side"],
         "zh": ["红豆", "深红色赤小豆", "侧面带一道白线的亮面深红色赤小豆"]
     },
+    "Rigid/test_object/00000": {
+        "category": {"en": "cube", "zh": "方块"},
+        "en": ["plastic cube", "milky translucent plastic cube", "10 mm milky translucent polypropylene test cube"],
+        "zh": ["塑料方块", "乳白半透明塑料方块", "边长 10 毫米的乳白半透明 PP 测试方块"]
+    },
     "Rigid/wipe_bag/00000": {
         "category": {"en": "bag", "zh": "袋子"},
         "en": ["wipe bag", "pet wipe bag with white lid", "sealed plastic pet wipe bag with white lid and animal label"],
