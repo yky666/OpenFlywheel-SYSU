@@ -1,7 +1,5 @@
 # Project Handoff
 
-2026-11-10 三端分支整理：Slurm PR #218 已进主线；本批整合 G1-D 手腕外观（#180）、RSI 终评和发布工具（#200）、四手抓杯与搭积木（#181、#187）、数据扫描与 LeRobot 统计（#202）。保留各项历史验证和限制；完整 CPU 检查通过（339 passed、6 skipped、82 subtests）；CI 补装 PyArrow，扫描回归测试兼容 macOS 和 Linux 的进程查询。未重跑 GPU 仿真、发布数据或部署平台。毛巾草稿（#199）和仍在迭代的 RSI X5 专家保留。
-
 更新时间：2026-11-10
 
 本文件只放**当前状态、待办和下一步入口**。每个会话结束时在「最近任务」顶部加一段（5 行以内，写分支 / PR、结果、验证、遗留），并更新受影响的状态和待办；超过一周的任务段落连同细节移到 `docs/history/handoff/<周>.md`（见文末「历史归档」）。和代码、Git、测试结果冲突时以后者为准，并改正本文件。平台运维细节（端口、账号、隧道）在本机 `.agent/ops.local.md`，不入库。
@@ -32,7 +30,10 @@
 
 ## 进行中（开着的 PR）
 
-- [PR #199](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/199)（草稿）：G1-D 叠毛巾和擦桌子；叠毛巾专家尚未全部通过，保留分支。
+都和 `main` 有冲突（至少 `HANDOFF.md`），合并前要先把 `main` 合进来，并把它们的 HANDOFF 段落改写成本文件的格式。
+
+- [PR #181](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/181)：四只灵巧手在深圳实验室抓杯；[PR #187](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/187) 叠在它上面：四只灵巧手的照图搭积木专家。
+- [PR #180](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/180)：G1-D 手腕螺丝和光滑黑色塑料外观（会改变所有 G1-D 仿真画面）。
 
 ## 待人工处理
 
@@ -40,7 +41,7 @@
 - 撤销 `5090-2:/root/.r2s_beansplus.key` 对应的写 key；Sand3D 导入时用户的写 key 曾贴在对话里，在页面轮换。
 - 巡检 agent 改用 `scripts/datasets/PATROL.md` v1.5（11-09 起一天一轮，每轮都做实测缺口和元数据补全）；新建数据集组的名称、链接、来源类型等由管理员补。
 - 确认 DSW 里 `data-eai`（`/mnt/data`）的高级配置是 `{"mountType":"ossfs","fs.ossfs.args":"-ototal_mem_limit=4294967296, -oreaddirplus=false, -oinode_cache_eviction_threshold=300000"}`（11-09 两次 `ossfs2` OOM 断挂载；容器里看不到它是否生效）。
-- 给巡检 agent 加上清洗协议（`BanzhiFlywheelWeb/DATASET_QC.md`，平台上 `/DATASET_QC.md`）的每日一轮（排在巡检之后，和扫描合计 ≤ 3 个 OSS 读进程），并把 `PATROL.md` 新的读进程额度交给它；挂载恢复后 `ds_qc.py next` 会自动重排被中断的 AgiBotWorld-Beta 和 so101。
+- 给巡检 agent 加上 `scripts/datasets/QC.md` 的每日一轮（排在巡检之后，和扫描合计 ≤ 3 个 OSS 读进程），并把 `PATROL.md` 新的读进程额度交给它；挂载恢复后 `ds_qc.py next` 会自动重排被中断的 AgiBotWorld-Beta 和 so101。
 - 毛巾 `Garment/microfiber_towel/00000` 在平台上点「确认登记」。
 - H20 旧质检网页停用：新页面确认无误后，用户自己停 `dsw-share1` 上的 18761 服务、quality-public 和 cloudflared，并处理本地 `/mnt/data_quality_check`。以后流水线结果放 NAS 的 `/mnt/workspace/data_quality_check/`。
 - G1-D `arm` 执行器 `effort_limit_sim=100` 要改回 URDF 值（肩肘 25、腕 5 N·m），用户已要求，单独开分支并做 GPU 回放验证，在 CONTRACT 记一笔。
@@ -64,87 +65,15 @@
 2. 倒豆子 Plus：按配方采 500 条（命令见失败归因报告第五节），和 DLC 6k / 20k 两个作业的结果比较。评测原始数据在 `5090-4/5` 的 `/dev/shm`，重启就没了，要留先打包。
 3. 积木 / 分拣 9 份数据上传（`scripts/datagen/SKILL.md` 第 8 步），原子任务和新造型补测试基准。
 4. 处理「待人工处理」里需要动代码的项（G1-D 手臂力矩）和开着的 PR。
-5. 数据清洗：看「数据平台 · 质检」上 `dsw-1` 后台批次的结果，拒绝率异常的数据集复核规则；接着做 AgiBotWorld Alpha 的专用转换器（`BanzhiFlywheelWeb/DATASET_QC.md` 第 5 节）。
+5. 数据清洗：看「数据平台 · 质检」上 `dsw-1` 后台批次的结果，拒绝率异常的数据集复核规则；接着做 AgiBotWorld Alpha 的专用转换器（`QC.md` 第 5 节）。
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
 
-### 数据扫描收尾与 LeRobot 统计（PR #202）
-
-- **2026-11-09 ds_scan 归档挂起和 LeRobot 目录条数**（`cursor/ds-scan-hang-and-parquet-00d5`）：`r|` 在结束标记处停读且不关外部 gzip 管道，看门狗先停，`wait()` 与 `gzip -dc` 的 `pipe_write` 对死。现关闭读端并在 `DS_SCAN_CLEANUP`（默认 15s）内回收；完整 tar 的 SIGPIPE / gzip exit 2 保留单元，截断和 gzip exit 1 仍写 `.failed`。目录 parquet 在 LeRobot 树上按 `episode_index`（否则用对得上的 info.json）计条数，帧数只算 data 行；步长不稳或与 fps 冲突则时长留空。其他格式和已有单元 JSON 的算法不变。
-  - 验证：`pytest scripts/datasets/test_ds_scan.py test_ds_apply.py` 16 passed；`ruff check` 与 `ruff format --check`。生产 `/root/ds_scan.py` 与仓库当时文件 sha256 `cfe89159be4ffae67d43ebfc61f127f286881bbe2b48116bb342b8af1c91e581` 相同。没上机器、没改数据集。
-  - 遗留：部署要同时换 `ds_scan.py` 和 `ds_report.py`。292 个已完成归档单元不用删；so101 那次 dir 单元没有 `role`，不删会继续按「一文件一条」汇总。`units/*.json` 仍匹配不到以点开头的单元名（扫描根上的文件）。
-
-### G1-D 四只灵巧手照图搭积木（2026-11-06，`chongzheng/g1d-dexhand-blocks`）
-
-- **用户要求**：用 Wuji Hand2.2 / 2.1、Sharpa Wave、Inspire RH56DFTP 跑现有任务 `g1d_build_block_pattern`，把 Dex1 专家（`scripts/g1d/scripted_demo.py` `block_pattern_actions`）改给灵巧手，复用 PR #181；用任务自己的办公室场景；判据是任务自己的 `run_reward`，`pattern_built_v2` 顺带看；指尖精确捏取，**四只手都是厂商尺寸，不缩放**；每只手约 6 回合，每只手最多约 5 轮修改，做不到要说明哪一步失败。
-- **新增 / 改动**：
-  - `env_cfg/g1d_office_<hand>.yml` + `env_cfg/robot/g1d_office_<hand>.yml`（四只手各一对，场景、站位同 Dex1 的 `g1d` 办公室配置，`_robot_info.json` 加四条）。
-  - `scripts/dexhands/block_pattern_demo.py`：`PinchRobot` / `PinchArm` 接到 `scripted_demo` 的钩子（`make_arm`、`opening`、`grip_z`、`closing`、`holding`、`yaw_off`）。每只手在 `PINCH` 里给拇指、食指、中指指尖连杆，合拢 / 张开关节角，接近方向，捏点离桌面高度 `low`，指尖坐标系到指腹的余量 `pad`。`geometry()` 用 URDF FK 在 g（0 合拢、1 张开）上采样：合拢方向、按较近的那根手指算的开口（Wuji/Sharpa 食指比中指近 10–15 mm）、捏点；开度 = 积木宽 + `pad` + `GRASP_CLEAR`。IK 每个动作精确求解（含 URDF 与仿真末端约 35 mm / 2° 的基座修正）、肩滚内收限 `SHOULDER_IN`；从上一条命令求不到（> 3 mm）时再从「名义姿态」拉一次并取残差小的（`IK_TOL`、`IK_PULL`、`NOMINAL`：多起点求放置偏航下 (±0.16, −0.40, 0.835) 处、离初始姿态最近的解）。`yaw_off` 在放置时按积木在手里转了多少（按其对称周期取模）把手转回来。
-  - `scripts/g1d/scripted_demo.py`：`Robot.yaw_off` 钩子（默认 0，Dex1 平夹爪会把积木摆正，行为不变）。
-  - `g1d_dexhands.py`：`hand_limits()` / `hand_openness()`；`validate_hand_position` 改调 `DexHandTargets.hand_limits(self)`（`test_four_hand_targets.py` 用 SimpleNamespace）。`func_parser.py` 的 `is_all_gripper_open` 认灵巧手开度；`plugins/g1d_build_block_pattern.py` 相应改动。
-- **第一轮结果**（11-06 下午，seed 70）：Wuji 2.2、2.1 各 tower、ell 过任务判据（v2 不过），Sharpa、Inspire 0。Inspire 右手物理发散的根因与修复见下一条。
-- **Inspire 发散根因（11-06 下午）**：从动关节靠刚性联动约束，限位恰好是主动范围的联动像（1.5238 × 1.05 = 1.6），手指合到上限时三条约束同时生效，一次冲击就数值发散。`env/robot_manager/robot_config/g1d_inspire_rh56dftp.py` 把从动限位放宽 `FOLLOWER_LIMIT_MARGIN`（0.05 rad），不改模型尺寸和资产。右手拇指零位与左手镜像差（摆动 −0.311、弯曲 −0.125 rad，网格 FK 拟合后差 ≤ 1.3 mm），专家用 `Pinch.right` 补偿；**进资产库前**要对照厂商右手 URDF / 实机核对，`inspire_contract.angle_set_to_rad` 没动。Inspire 接触时 1.5–4 s/步（64 / 8 次求解迭代），和发散无关。
-- **第二轮改动（11-06 晚）**：
-  - 够靠身体的积木（y −0.46 … −0.53，机器人根部 y −0.73）：离线 URDF IK（`/tmp/dexblk/reach*.py`，本机）在积木摆放范围上，只按 `block_patterns.grip_yaw` 选偏航时 Inspire 靠身体那几排只有 44% 够得到、Wuji 67–83%；方块换成另外三个 90° 偏航后三只手 100%。降升降、腰前倾、腰转都没明显帮助（升降 ≥ 0.1 更差），手转 180° 更差。`PinchRobot.pick` 改成在同样能抓的偏航里（方块每 90°、圆柱任意、其余 180°）选 IK 在抓取点和抬起点都够得到、离首选最近的一个（`PinchArm.reach_error`）。仿真：Inspire house block_0（y −0.463）、tower block_2（y −0.481）、steps block_1（y −0.52）都捏起了（以前够不到）。
-  - Wuji 到 y ≈ −0.52 的方块时肩偏航被身体挡住（左 −0.39 … −0.48、右 +0.24 … +0.31 rad 停住，比指令差 0.1–0.25，手下不去；`TRACE` 关节轨迹）。`Pinch.shoulder_yaw_in`（Wuji 0.45 rad）限制 IK 的内收；离线这样仍全部够得到。之后左手 y −0.521 能捏起，右手 y −0.524 仍停在 +0.24（上限还不够紧，收到 0.25 离线会丢 10–25% 的位置，没做）。
-  - 上层积木抬高：Inspire tower 第三块抬起后（底面 0.765）低于下面两块的顶（0.775），搬过去时手撞上积木堆、肩横滚停在 +0.75（指令 +0.34），积木掉了。`pick` 把要放到上层的积木多抬该层高度。**副作用**：Inspire 第二块抬到 0.82 时在手里滑 5 cm，落点从 4 mm 变成 65 mm；Wuji 不受影响。要么只对第三层以上抬高，要么先解决 Inspire 握得松。
-  - Sharpa 宽张开：网格上联合拟合合拢 / 张开姿态（`/tmp/dexblk/sharpa_both.py`）能做到张开时指腹相距 45 mm、方块上方不压，但仿真里食指和中指张在方块两侧（±19 mm，方块 ±15），合拢时从两边滑过、碰不到；加上指尖必须在面内的约束后拟合不收敛（代价 0.04），改展收关节会同时改合拢方向。超过轮数上限，**保留原姿态**（失败方式不变：手指先压到方块顶）。
-  - Wuji 扁积木 / 三棱柱：调试记录（`dbg_patch.py`）显示合拢时拇指停在面外 10 mm、食指压在面上、积木被推 7 mm；离线网格接触（`/tmp/dexblk/wcontact*.py`）里手指先碰到的都是积木顶棱（z ≈ +7 mm），捏点降 3 mm 或手指 60–90° 朝下都一样。没有改，仍捏不起。立柱（gate）没来得及做。
-  - yaw：没改；这轮成功回合最后一帧 yaw 6–9°（v2 限 10°），Wuji 2.2 tower 的 v2 是 xy 13 mm 没过。
-- **第二轮结果**（seed 70，本提交代码，`5090-6:/data/robodojo-runs/dexhand-blocks-20261106/eval_result/.../70_scripted/2026-11-06_21-54-15` … `22-26-51`，对应表 `logs/v2_runs_dirs.txt`；视频 `/tmp/wuji-grasp/blocks/<hand>/<pattern>_<success|fail>_<view>_v2.mp4`、拼图 `/tmp/wuji-grasp/blocks/mosaic_last_frame_v2.png`，本机）：
-  - Wuji 2.2：tower ✓（v2 ✗，xy 13 mm）、ell ✓✓；house、bridge 卡在扁积木 / 三棱柱 / 小三棱柱捏不起；gate 两根立柱都没抬起；steps 右手 y −0.524 的方块捏不起。
-  - Wuji 2.1：tower ✓✓、ell ✓✓；steps 六块都捏起，最后 xy 19 mm 不过；house、bridge、gate 同 Wuji 2.2。
-  - Sharpa：0，几乎每块都没抬起（手指压在方块顶）。
-  - Inspire：0。靠身体的方块能捏起，但第二块起滑落（见上抬高副作用），ell、bridge、steps 一些方块没抬起；gate 立柱没抬起。
-- **对照实验（11-09，用户问「主要是方块太小吗」）**：本分支 `7a16f97d` 代码，`5090-6` GPU 1–4，隔离目录 `/data/robodojo-runs/dexhand-blocks-ctrl-20261109/`（`git archive` 的干净代码，`Assets` 硬链接自 11-06 目录，`XPolicyLab` 软链接；运行目录里的 `scale_patch.py` 给 `block_patterns.py` 加 `BLOCK_SCALE` 环境变量，`SIZES`、`ARCH_OPENING`、图案块的 x / 底高都乘它，不设就和原代码一样；`scale_layouts.py` + `separate.py` 把布局 0 1 2 3 4 6 复制成 12–17：所有积木含干扰块 `scale` 1.5、底面贴桌、xy / 偏航 / 质量不变，旋转矩形间隙 < 5 mm 的推开，只有 bridge 一对真重叠 7.8 mm、各推 7 mm；`queue.sh` / `launch.py` / `launch2.py` 按卡排队，启动加锁隔 10 s 免得运行编号撞秒；`summ2.py` → `logs/summary.txt`、`by_shape.py` → `logs/by_shape.txt`）。seed 70，一图案一回合；原尺寸灵巧手用上面第二轮的结果。
-  - Dex1 夹爪（`scripted_demo.py --env_cfg_type g1d`）：原尺寸 6/6，26 块全部捏起、落点 ≤ 3 mm；1.5 倍 5/6，26/26 捏起，bridge 不过（积木间隙从约 21 mm 缩到 5 mm，拱两侧的方块被挤偏 24–25 mm）。场景、图案、搭建顺序本身没问题；Dex1 能捏到 y −0.48 的方块，所以灵巧手够不到靠身体的积木是手腕 / 手长的问题，不是 G1-D 手臂。
-  - 灵巧手 1.5 倍（任务判据）：Wuji 2.2 1/6（ell，v2 也过）、Wuji 2.1 1/6（ell，v2 也过）、Inspire 0/6、Sharpa 0/6（bridge 写这条时还没跑到步数上限，5 块都没抬起）。tower 两只 Wuji 都是三块落点 ≤ 13 mm、高度 0 误差，但顶上的方块在手里滚了 90°，判据按物体朝上轴算倾斜 90° 判失败（方块外观一样，判据对正方体偏严，没改）。
-  - 捏起率按形状（原尺寸 → 1.5 倍）：Wuji 2.2 方块 15/17 → 16/17、立柱 1/3 → 1/3、扁积木（plank / short_plank）0/3 → 0/3、三棱柱 0/2 → 0/2；Wuji 2.1 方块 17/17 → 15/17、立柱 1/3 → 1/3、扁积木 0/3 → 1/3；Inspire 方块 10/17 → 7/17、立柱 0/3 → 0/3；Sharpa 全部约 0。放大既没让扁积木、三棱柱、立柱变得能捏，也没让 Sharpa 的手指不压方块顶：**主要限制是灵巧手专家的捏法（顶部开环指尖捏、手指先碰顶棱、两点接触扭矩小）和 Sharpa / Inspire 的张开姿态，不是积木尺寸**。
-  - 视频（本机）`/tmp/dexctrl/videos/`：`dex1_1.5x_{tower_success,bridge_fail}_head.mp4`、`wuji2.2_1.5x_{ell_success,house_fail,tower_fail}.mp4`。两次启动失败（`XPolicyLab` 空目录、`PYTHONPATH` 少 `XPolicyLab`、布局号须连续）的日志在 `logs/failed_*`。
-- **验证**：`5090-6` GPU 1–7（每卡 ≤ 4 个仿真进程，先看 `nvidia-smi`、`df -h /data` 39 GB 余量），隔离目录 `/data/robodojo-runs/dexhand-blocks-20261106/`（`Assets` 是只读拷贝；`L.sh TAG GPU HAND LAYOUT`、`wave.sh`；`blow_patch.py`、`dbg_patch.py` 只在运行目录）。本机 `bash scripts/check.sh`。
-- **还不是**：每个图案只有 seed 70 一回合，没跑第二个 seed；手的摩擦、力矩上限是四手核验里的仿真候选值；没登记平台、没进共享库。
-- **下一步**（对照实验后不再考虑放大积木）：Wuji 扁积木 / 三棱柱要换抓法（侧捏或先推到桌边），立柱要捏得更低；Wuji 右肩偏航上限更紧或改成按位置的约束；上层抬高只用于第三层以上，Inspire 握紧；Sharpa 要么换三指包抓，要么分开拟合食指 / 中指各自在面内的姿态；Inspire 右拇指零位核对后进资产库。
-
-### G1-D 四只灵巧手深圳实验室抓杯子（2026-11-05，`chongzheng/g1d-wuji-cup-grasp`，PR #181）
-
-- **用户要求**：先试 G1D · Wuji Hand2.2 在深圳实验室抓杯子，再「其他 3 只手也要」（Wuji Hand2.1、Sharpa Wave、Inspire RH56DFTP）：同样 6 个布局、同样判据和视频，每只手按自己的手定义手指合拢、抓握点和拇指动作，不能把 Wuji 2.2 的 6/6 弄坏。之前没人做过灵巧手的任务环境试验（四手核验只有夹具和自由物体，见 `scripts/dexhands/FOUR_HAND_VALIDATION.md`），已有脚本专家都是 Dex1 两指夹爪的单开度。
-- **复用**：任务 `g1d_general_pickup`（判据 `is_lift(target, 0.1)`，240 步），场景、站位、布局命名空间都是 `g1d_shenzhen_lab` 的；IK、插值和特权位姿用 `scripts/g1d/scripted_demo.py` 的 `Arm` / `waypoints` / `Robot.object`。`Arm` 加了类属性 `REACH`（末端连杆到抓握点，默认仍是 Dex1 的 `[PAD_REACH, 0, 0]`），Dex1 专家行为不变。
-- **新增**：
-  - `env_cfg/g1d_shenzhen_lab_<hand>.yml` + `env_cfg/robot/g1d_shenzhen_lab_<hand>.yml`（四只手各一对；`robot_name` 是对应的 `g1d_<hand>`，深圳的升降 0.07 m，相机 `g1d_dexhands_camera`，Inspire 用 `g1d_inspire_sim`），`_robot_info.json` 四条（手的维度 Wuji 20、Sharpa 22、Inspire 6）。
-  - `scripts/dexhands/cup_grasp_demo.py`：`layout SRC DST` 把一份倒水布局里的水杯（`Real2Sim/Rigid/water_cup/00000`，73 mm × 118 mm，165 g）单独拿出来、标成 `target`；其余是专家：按杯子在哪侧选手，拇指朝上、掌心对着杯轴、手指朝前，从外侧 7 cm 处平移进来，四指超过接触（按力矩上限停在杯上）包住杯子前侧，拇指压在靠手腕一侧的杯壁上，再抬 15 cm。`HANDS` 按 `robot.asset_name` 给每只手在左手末端连杆坐标系里的手指方向、掌心法向、拇指方向、掌面点和开 / 预张开 / 合拢关节角（右手在 y 上镜像，四只手的 URDF 都是这样，FK 核过），`side_grasp` 由此算手的世界朝向和抓握点；Wuji 2.2 的朝向、抓握点、关节角和改之前逐位一致。几何来自 `robot.urdf` FK 和网格包围盒：Wuji（`l_mount`）手指 −z、掌心 −y、拇指 +x；Sharpa（`left_hand_flange`）手指 +z（指根 0.13 m）、掌心 +x、拇指 −y；Inspire（`left_inspire_base_link`，手本体在 y 上偏 0.1 m）手指 +z（指根 0.045 m、指尖 0.13 m）、掌心 −y、拇指 −x，右手拇指关节名不同（`right_thumb_1` 是摆动、`right_thumb_2` 是弯曲，下限 0.035），但主动关节顺序相同。
-  - 关节角：Sharpa 拇指预张开 `[0, −0.34, 1.39, −0.33, 1.74]`（指尖在杯后 6 mm、杯口上方），合拢 `[0.86, −0.34, 1.22, −0.27, 1.5]`（FK：指尖压进杯壁 6 mm、抓握线上 2 cm），**先合拇指 15 步再合四指**（`thumb_first`）；Inspire 预张开拇指摆到掌下（摆动 1.0），合拢四指 1.2、拇指弯曲 0.6。目标都在模型契约的限位内（Sharpa 第一次超了 IP 1.75 > 1.7453 等，被 `validate_hand_position` 拒）。
-  - 抬起改成**升降柱抬 15 cm、手臂关节保持抓握时的值**（四只手都这样，原来是手臂 IK 抬）。
-- **够不到是第一次失败的原因**：第一次（手放平、升降 0.07）0/1，接近点跟踪差 7–8 cm，侧推时把杯子碰倒。离线 URDF IK：0.75 m 桌面上手放平够不到杯子中部（差 5–8 cm、18–30°）；升降降到 0、腰前倾 0.25 rad 后四只手在左右两侧的悬停、起点、抓握、抬起位姿都 0 mm / 0°，靠身体的布局 2、4 合拢后的位置也够得到，关节离限位都有余量。专家在悬停那 60 步里把 `lift_joint_state` 从 0.07 降到 0、`waist_joint_state` 俯仰到 0.25。
-- **迭代**（每只手都先跑布局 0 再跑 1–5）：Wuji 2.1 用 Wuji 2.2 的参数，第一次 6/6。Sharpa 第一次 5/6：布局 5（杯子在正中）合拢时长手指把杯子往手腕推 10 cm，绕拇指（只碰在杯口附近）翻倒；改成拇指先压低、压进杯壁后该布局成功，合拢时杯子只被拉 1 cm（Wuji 4.7 cm）。Inspire 第一次 5/6：布局 2（离身体最近）抬起 2 cm 后手臂 IK 跟踪突然差 10–30 cm / 24–88°，杯子被甩到地上（布局 4 也出现过但杯子仍过了 10 cm）；只改成升降柱抬、IK 继续跟踪也一样失败，抬起时关节保持才成功（Inspire 手指力矩上限 1 N·m、目标领先实测最多 0.05 rad，握得松，杯子在手里一滑，IK 跟着测量位姿就把手甩开）。
-- **验证**：`5090-6` GPU 0、2、3（每卡不超过 4 个仿真进程），隔离目录 `/data/robodojo-runs/wuji-cup-grasp-20261105/`（代码是本分支；`Assets/` 只有 `Room/real_scene5`、`Robots/g1d`、`Object/Real2Sim/Rigid/water_cup/00000` 从 `5090-2` 共享库只读拷来，`Robots/g1d_{wuji_hand2_2,wuji_hand2_1,sharpa_wave,inspire_rh56dftp}` 来自 `5090-2:/data/robodojo-runs/embodiment-render-four-hands-20261104/Assets`（不含 `usd/`）；`Material` 等硬链接自 `blocks-expand-20261102-114417`）。布局在 `Assets/Eval_Layout/RoboDojo/g1d_shenzhen_lab/50/g1d_general_pickup_{0..5}.json`，取自共享库 seed 0 倒水布局 0、30、37、5、28、41（左 3、右 3，前后 29–39 cm）。最终代码 `run_h.sh GPU TAG HAND 6 0,1,2,3,4,5`（日志 `logs/final_*.log`），`eval_result/RoboDojo/g1d_general_pickup/scripted_demo/g1d_shenzhen_lab/50_scripted/` 下 Wuji 2.2 `2026-11-05_19-25-31`、Wuji 2.1 `19-25-46`、Sharpa `19-26-01`、Inspire `19-26-16`，都是 6/6、`eval_time` 6，每回合 3 路视频（`cam_head`、`cam_head_right`、`cam_third`）。迭代中的日志 `logs/{try*,w21_*,sharpa_*,insp_*,w22_v*}.log`。本机视频 `/tmp/wuji-grasp/<hand>/`。本机 `bash scripts/check.sh`（uv 临时环境，四手资产链为 `./Assets`）279 passed、4 skipped、82 subtests passed（最终 GPU 运行用的文件和提交的只差 `ruff format` 换行和一行注释）。
-- **还不是**：Wuji 和 Inspire 合拢时仍把杯子往机器人方向拉 4–5 cm，抬起时杯子在手里有倾斜；抬起靠升降柱（速度上限每级 0.05 m/s，跟踪落后 4–8 cm，回合在 200–210 步成功，离 240 步不多）。没测重杯、装水、别的杯型或带把杯；手和腕的安装、摩擦、力矩上限都是四手核验里的仿真候选值，不是实测；升降降到 0、腰前倾、升降柱抬起都是仿真里的选择，真机站位和安全没核实。布局只在运行目录，没装共享库、没进平台。
-- **下一步**：要做成数据或评测，先在平台登记任务（灵巧手版的抓杯 / 拾取），布局按 `build_asset.py` 生成并走资产库；专家加按实测杯位修正、换别的杯子；需要 `datagen` 采集时 CONTRACT 还没有灵巧手动作（7+20 / 22 / 6 维）的格式。
-
-### RSI 终评与发布工具（PR #200）
-
-- **2026-11-09 RSI 分支整理**（`chongzheng/rsi-openwam-start`，本 PR）：RSI 终评和发布工具合进 `main`：`rsi_final.py`、`rsi_release.py`、`rsi_oss_copy.sh`、`upload.py --token-file`、`rsi/train_selection.json`（v0.12 训练挑选）、`rsi/official_frames.json`、registry 里第 1–4 轮 8 条发布。终评结论：M_4 21.9 对 M_0 21.1，配对 +0.8 [-1.9, +3.5] 不显著，RSI 到此结束。该线 10-29 至 11-02 的记录补进 `docs/history/handoff/2026-10-27_2026-11-02.md` 末尾。另把三个 RSI 专家分支合成 `chongzheng/rsi-x5-experts`、毛巾分支开成 draft #199（见「进行中」）。
-  - 验证：`bash scripts/check.sh`（见 PR）；冲突按两边都留（`rsi/AGENTS.md`）、分支版本（`upload.py` 多跳过 `.cache`）、按名并集（`registry.json`）解决。
-
-### G1-D 手腕螺丝、黑色塑料改光滑（2026-11-05 下午，`chongzheng/robot-g1d-arm-finish`）
-
-- **起因**：用户拿真机头部画面（倒豆 ep134）对比，指出手臂上有螺丝 / 螺丝孔，真机黑色塑料有反光，仿真像磨砂。
-- **定位**：官方网格（每个手臂连杆 2–8 千个三角形）没有任何孔或螺丝。从 `dsw-1:/mnt/data/datasets/G1D-自采数据/G1D-PourBeansEps380` 取 ep134 头部视频第 225 帧和同帧关节状态，仿真用同样的手臂关节、从 `d435_link` 渲染头部视角并给连杆上色，对出用户圈的两处都是**手腕**：腕偏航连杆（`wrist_yaw_link`）的椭圆形电机盖，和腕俯仰连杆（`wrist_pitch_link`）绕偏航轴的圆形法兰（上一圈螺丝）。头部相机在两只手腕连杆坐标系里都在 +z 一侧，所以只做了 +z 面；没拍到的面不加。
-- **改动**：`_g1d_trim.py` 新增 `SCREWS` 和 `screw_mesh`：每个位置沿 −z 射线落到连杆自己的网格上，按该处法线叠三层小圆片（只用于显示，`SCREW_PARTS`）：孔缝（整个孔径，哑光黑，高出表面 0.2 mm）、内六角螺丝头（孔径的 0.65，亮面钢 `SCREW_STEEL` 金属度 1、粗糙度 0.2，边缘法线外倾做出圆顶高光，0.4 mm）、六角槽（0.3，哑光黑，0.5 mm）。用户 11-05 指出只画黑孔不对：真机孔里有螺丝、会反光。两只手：俯仰连杆法兰上半径 19.5 mm 一圈 10 颗（被偏航连杆盖住的那几颗自然被挡住）；偏航电机盖：左手绕轴 4 个孔，菱形（沿盖子长轴一前一后、两侧各一，离轴 7.5 mm；起初误做成正方形，用户指出），右手盖子朝夹爪一端 2 颗 + 轴心 1 颗（两只手画面里看到的就不一样）。位置按 640×480 画面估计，误差约 1 mm。孔径：左手盖子 Ø4.4 mm、法兰 Ø3.4 mm、右手盖子 Ø3.2 mm（用户 11-05 觉得偏小，以法兰螺丝圈半径 19.5 mm 为标尺量同视角真机画面后加大；真机螺丝头沉在孔里，远看整孔发黑，所以螺丝头只占孔径 0.65）。`g1d.py`：取连杆三角形抽成 `_link_triangles`，建网格抽成 `_add_mesh`。
-- **材质**：`MATERIALS["black"]` 粗糙度 0.8 → 0.3（夹爪、腰部、头部、前臂黑环、肘端盖）；新增 `rubber`（0.85）给轮子、防撞条、面板窗口、螺丝孔缝和六角槽。**改变了 G1-D 所有仿真画面的外观**（已有数据是磨砂黑时采的）。
-- **验证**：`test_g1d_body.py` 新增螺丝一项（真实 STL：每个位置都落在连杆上、在 +z 面而不是侧壁、高度在连杆内），本机 `check.sh` 280 passed、4 skipped。`5090-2` GPU 2 隔离目录 `/data/robodojo-runs/embodiment-render-arm-finish-20261105/`（`headview.py`、`wristview.py` 是运行目录里的临时脚本，没入库：前者按真机状态渲头部视角，后者渲手腕特写和连杆上色）：和真机第 225 帧对比，两只手腕螺丝位置一致；沿腕偏航连杆 +z 轴的特写里能看到孔缝、带高光的螺丝头和六角槽（改成螺丝后 `check.sh` 280 passed）；同时重渲 `g1d` 和四只灵巧手的封面，已 `r2s publish …/out real2sim/embodiments`（平台仿真要等合并后 `r2s deploy` 才用上新外观）。
-- **封面（11-05 傍晚，`b8a42f94`）**：同一隔离目录 GPU 2 重渲并 `r2s publish …/out real2sim/embodiments` 发布了 7 个：`g1d`、`g1d_mobile`（第一次离地）、`g1d_aurora_lite_ws`、四只灵巧手。运行目录的 `Assets/` 改成本地目录：`Robots/g1d` 从共享库实拷，`g1d_mobile_dex1.urdf` 用 `build_asset.mobile_urdf()` 从其中的 `g1d_dex1.urdf` 生成，`Robots/g1d_aurora_lite_ws` 用 `xense_gripper/install_asset.py` 从仓库装，四只手软链接到四手运行目录。没动 `g1d_aurora_upper`、`g1_d_jiuhuashan`（仓库没有配置，封面是同事自己的）。
-  - 注意：`embodiment-render-four-hands-20261104/Assets/Robots/g1d` 是指向**共享库**的软链接；本次误把 `g1d_mobile_dex1.urdf` 写进了共享库 `Robots/g1d/`，一分钟内删掉，其余文件未变。
-- **注意**：近距离特写要把相机近裁剪设小（USD 相机默认近裁剪 1 m，0.3 m 外的东西全被裁掉；之前肘部特写一直是空白就是这个原因）。
-- **没做**：肩、肘、前臂上的螺丝（画面里看不清）；手腕 −z 面；镜像副本（`real_scene3_lab/build_scene.py` 等）没同步。
-
 - **2026-11-09/10 Slurm 集群收尾和端到端测试**（`chongzheng/cluster-slurm-e2e-1110`，整合 `chongzheng/cluster-slurm-pilot` 在 #185 之后的提交；逐条细节在 `docs/history/handoff/2026-11-03_2026-11-08.md`「Slurm 试点集群」）：11-09 统一卡池、移出 5090-15、只许密钥登录、用户只能登 5090-10、Apptainer 镜像（`rimg`）和自建镜像、只读看板和 PAI-DLC 看板、渲染设备 0666。11-10 用 demo 账号测：单机和双机 8/16 卡 torchrun（sbatch、rjob）、LIBERO（MuJoCo EGL，宿主和容器）、RoboTwin（SAPIEN Vulkan + 自编 cuRobo 0.7.8，采 2 条）、OpenWAM 策略服务跨节点连通、作业数组、纯 CPU 作业、`rdev` 终端 / Jupyter、Miniforge、`rjob --code --input --output --image`；RoboDojo/Isaac 由倒豆子采集覆盖。
-  修复（都已部署）：`/etc/hosts` 的 127.0.1.1 让多机 c10d 汇合卡死；PyTorch 2.7.1 自带 NCCL 2.26.2 all-reduce 必崩（文档改推 2.8/2.9）；节点缺 python3-venv；rjob 多参数命令里 `$RANK` 不展开（改为拒绝）；rjob 作业步骤只有 2 线程；纯 CPU 作业不写 `--mem` 时占整台内存（`job_submit.lua` 补每线程 5333 MB）；新用户第一个带 OBS 的 rjob 失败（obsutil 首次运行，重试一次）；容器里看不到 NVIDIA Vulkan（ICD 链到 `/usr/share/vulkan`）；PyTorch 镜像缺渲染库（新 sim-base 镜像）；节点没有 nvcc（`/shared/opt/cuda-12.8`）；`rdev` 无终端时的 `--pty` 报错。实测数字和根因在 `scripts/cluster/README.md`。
-  验证：job 号和日志在 `5090-10:/shared/home/demo/t/`（双机 16 卡 all-reduce 3.2–3.5 GB/s、DDP 每卡约单机一半）；`test_cluster.py` 9 passed，ruff；`check.sh` 本机缺 `Assets/` 和 trimesh 的 17 个 dexhands / inspire 测试之外通过。
-  遗留：demo 家目录的测试环境和 24 GB OpenWAM checkpoint 留着复测；OBS `Employee/demo/slurmtest/` 几百 KB 删不掉；跨机只有 25 Gbit/s 以太网。
-- **2026-11-10 基准状态筛选、清洗协议上平台、数据平台看板**（`chongzheng/web-dashboard-bump`，页面 [BanzhiFlywheelWeb#20](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/20)、[#21](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/21)、[#22](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/22)、[#23](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/23)，子模块 `85d235b` → `23ecb77`）：测试基准列表按状态（启用 / 弃用等）筛选。清洗协议正文移到 `BanzhiFlywheelWeb/DATASET_QC.md`，网关登录后 `GET /DATASET_QC.md`（白名单里还有 `DATASET_INVENTORY.md`、`ASSET_STORE.md`、`SPLIT.md`），质检页有「清洗协议」按钮；`scripts/datasets/QC.md` 只留指针，改协议改那个文件。「数据平台 · 看板」从占位页改成统计总览：六个总数，按 Episode / 时长 / 体量 / 组数切换的六个分布（点一行跳到带筛选的数据集页），最大的 10 组，清洗进度（拒绝率最高的 5 个），统计缺口（管理员另见巡检原因和提醒）；只加本地统计，「官方」声明数不计入。
-  上线：`split.sh gateway 23ecb77`（只改页面和网关，数据后端仍是 `c7d50dc`）。#21 让 `qc_lerobot.py` 一行超长，web 仓库 CI 在 #21、#22 上是红的，#23 修好；以后合并前等 `gh pr checks` 通过。
-  验证：页面脚本 `node --check`、`test_dataset_catalog.cjs`、web 仓库 ruff / py_compile；看板用 `dsw-1` 真实盘点（341 条 / 124 组）、12 个清洗状态和巡检报告本地预览，点「Franka」筛出 7 组。本地预览没有管理员编辑，非模板组的本体 / 形态等多数显示「未分类」，线上同样会有大量未分类，要靠巡检补元数据。
+  修复（都已部署）：`/etc/hosts` 的 127.0.1.1 让多机 c10d 汇合卡死；PyTorch 2.7.1 自带 NCCL 2.26.2 all-reduce 必崩（文档改推 2.8/2.9）；节点缺 python3-venv；rjob 多参数命令里 `$RANK` 不展开（改为拒绝）；rjob 作业步骤只有 2 线程；纯 CPU 作业不写 `--mem` 时占整台内存（`job_submit.lua` 补每线程 5333 MB）；新用户第一个带 OBS 的 rjob 失败（obsutil 首次运行，重试一次）；容器里看不到 NVIDIA Vulkan（`apptainer.conf` 把 `/etc/vulkan` 的 ICD 绑进每个容器；先用的 `/usr/share/vulkan` 软链让每张卡被列两次，Isaac Sim 多卡渲染段错误或不出帧，倒豆子 smoke 因此跑不通，11-10 上午已改）；PyTorch 镜像缺渲染库（新 sim-base 镜像）；节点没有 nvcc（`/shared/opt/cuda-12.8`）；`rdev` 无终端时的 `--pty` 报错。实测数字和根因在 `scripts/cluster/README.md`。
+  验证：job 号和日志在 `5090-10:/shared/home/demo/t/`（双机 16 卡 all-reduce 3.2–3.5 GB/s、DDP 每卡约单机一半）；倒豆子作业 237（chongzheng 的 `bp-r1/sim.sh` 和 `robodojo-isaac-v2.sif`，1 卡，输出 `bp-r1/data/robodojo-runs/bp-r1-slurm/smoke/237/`）：单进程 3 个布局 859 s 收 2 条，`run_batch --per-gpu 4` 8 个布局 1711 s 收 5 条（每卡约 17 次尝试/小时，GPU 95% 满载、显存 26 GB），被拒的都是豆子洒到杯外；`test_cluster.py` 9 passed，ruff；`check.sh` 本机缺 `Assets/` 和 trimesh 的 17 个 dexhands / inspire 测试之外通过。
+  遗留：`bp-r1/sim.sh` 的注释把卡死归因于计算节点上没有 `XDG_RUNTIME_DIR`（`/run/user/<uid>`），11-10 实测目录不存在时照样渲染，Kit 日志里也没有等锁，根因是 ICD 重复（它设的 `XDG_RUNTIME_DIR`、`VK_DRIVER_FILES` 无害，可留）；倒豆子缺口 235 条可以派发了（正式采集未提交）。demo 家目录的测试环境和 24 GB OpenWAM checkpoint 留着复测；OBS `Employee/demo/slurmtest/` 几百 KB 删不掉；跨机只有 25 Gbit/s 以太网。
 - **2026-11-10 子集基准的分析视图**（`chongzheng/platform-bench-analysis`，页面 [BanzhiFlywheelWeb#19](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/19) `85d235b`）：子集基准抽屉加「分析」，切分有泛化等级、诊断维度 × L1–L3（取条目 `by_level`）、场景（env_cfg）、任一维度档位（逐回合，按 `benchmark.json` 的 `levels`，G1–G3 内也能筛），可切严格 / 任务判据。多个模型并排；合并前基准上的部分评测（已停的 Plus 20k）按模型版本合成一列，标覆盖率（234/975），没有逐回合记录。另有专家复跑列。点格子下钻到数据看板，只列那些回合（同一布局的重跑都列出），带严格判据成败；合并评测的「看回合」按 `merged_from` 找回合（之前是 0，现在 975）。评测条目表在有任务判据时加一列，`by_level` 显示在等级下。无子集基准不显示分析。
   数据：`pour_beans_plus_bench.py score --episodes <sidecar 目录> --expert-episodes <专家 sidecar>` 往 result.json 加 `layouts`（325 个，带 subset / set / levels / expert）、`episodes`（逐回合严格和任务结果）和 `episode_records`。sidecar 只剩 5090-1、5090-4 和 OBS 上 0028/0030 的打包，5090-5 和 5090-2 的丢了：逐回合覆盖 Plus 895/961、Narrow 905/961，专家 316/417。按等级、诊断档位、场景的切分用整组结果，和报告完全一致（G0–G3 Plus 46/75、59/149、38/145、4/143；场景视觉 L1/L2/L3 23/43/23%）；任一维度切分只用有记录的回合（物体 L3 7/162 = 4%，和报告一致）。两条合并评测的 result.json 合并后用 `r2s publish` 重新发布（运行目录 `5090-2:/data/robodojo-runs/bp-bench-analysis-20261110/`，发布前确认 `dsw-1` 快照）；上线方式是 `r2s deploy` 本 PR 的合并提交 + `split.sh gateway 85d235b`。
   `core.py` 同步时的 `KeyError: 'auto'`：线上不会触发（线上 0 条记录缺 `auto`，`core.update` 总会写 `auto`），只出现在本地预演手插的记录上，没改代码。
@@ -193,7 +122,7 @@
 
 | 文件 | 内容 |
 | :-- | :-- |
-| `2026-11-03_2026-11-08.md` | 倒豆子 Plus、办公室重建、平台拆仓 / 资产库 / 模型管理、数据集巡检、灵巧手、刚体豆、Slurm（含 11-09/10 的集群记录）、Sand3D、倒豆失败归因等 43 节 |
+| `2026-11-03_2026-11-08.md` | 倒豆子 Plus、办公室重建、平台拆仓 / 资产库 / 模型管理、数据集巡检、灵巧手、刚体豆、Slurm、Sand3D、倒豆失败归因等 43 节 |
 | `2026-10-27_2026-11-02.md` | 平台测试基准 / 评测 / 数据质检、积木任务和数据、红豆标定、倒半杯、毛巾、RSI 协议等 90 节 |
 | `2026-10-20_2026-10-26.md` | 平台登记向导、深圳实验室、G1-D 桌面 / 移动版、夹爪、RSI 资产、Motus 评测等 42 节 |
 | `2026-10-13_2026-10-19.md` | 流水线规范化、办公室量杯倒豆数据等 3 节 |

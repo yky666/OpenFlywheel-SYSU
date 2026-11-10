@@ -77,9 +77,13 @@ install_images() {
   each "export DEBIAN_FRONTEND=noninteractive; dpkg -s apptainer 2>/dev/null | grep -q 'Version: $APPTAINER_VER' || {
       cd /tmp && curl -fsSLO $APPTAINER_URL && apt-get install -y -q ./${APPTAINER_URL##*/} >/dev/null; }
     install -d -m 1777 /scratch/images /scratch/tmp; apptainer --version
-    # apptainer --nv binds the NVIDIA Vulkan ICD and layer files from /usr/share/vulkan; the driver put them in /etc
+    # apptainer --nv binds the NVIDIA Vulkan ICD and layer files only from /usr/share/vulkan; the driver put them in /etc.
+    # Bind them into every container at /etc: a second copy under /usr/share makes the loader list each GPU twice,
+    # on the host too, and Isaac Sim's multi-GPU renderer then crashes or never renders a frame
     for f in icd.d/nvidia_icd.json implicit_layer.d/nvidia_layers.json; do
-      [ -e /etc/vulkan/\$f ] && ln -sfn /etc/vulkan/\$f /usr/share/vulkan/\$f; done"
+      [ -L /usr/share/vulkan/\$f ] && rm /usr/share/vulkan/\$f
+      [ -e /etc/vulkan/\$f ] && ! grep -qx \"bind path = /etc/vulkan/\$f\" /etc/apptainer/apptainer.conf &&
+        sed -i \"/^bind path = \\/etc\\/hosts\$/a bind path = /etc/vulkan/\$f\" /etc/apptainer/apptainer.conf; done"
   # the Docker Hub mirror and the shared SIF cache (sticky: users add images, only the owner replaces one)
   on $CTL "export DEBIAN_FRONTEND=noninteractive; dpkg -s docker-registry >/dev/null 2>&1 || apt-get install -y -q docker-registry >/dev/null
     install -d -o docker-registry -m 750 /scratch/registry; install -d -m 1777 /scratch/shared/images

@@ -50,7 +50,7 @@ description: 在 5090 Slurm 集群上调试和提交 GPU 任务（登录机 5090
 
 - **宿主机 venv**：节点装了 EGL、OSMesa、Vulkan 的系统库。MuJoCo/robosuite/LIBERO 设 `MUJOCO_GL=egl PYOPENGL_PLATFORM=egl`；SAPIEN（RoboTwin、ManiSkill）直接用 Vulkan。
 - **容器**：PyTorch 官方镜像缺 `libEGL`、`libglib`、Vulkan loader，渲染会报 `libgthread-2.0.so.0`/`libEGL.so.1` 找不到。用集群的仿真底镜像 `/shared/images/common/sim-base-v1.sif`（PyTorch 2.9.1 + 这些库，已设 `MUJOCO_GL=egl`），或以它为 `localimage` 底自建；仿真包可以 `rimg exec <镜像> pip install --target ~/pylibs/<名字> ...`，任务里 `PYTHONPATH=~/pylibs/<名字>`。
-- 检查是否真在 GPU 上渲染：`python -c "import mujoco; from OpenGL import GL; c=mujoco.GLContext(64,64); c.make_current(); print(GL.glGetString(GL.GL_RENDERER))"` 应打印 `NVIDIA GeForce RTX 5090`；`vulkaninfo --summary` 应列出 RTX 5090。
+- 检查是否真在 GPU 上渲染：`python -c "import mujoco; from OpenGL import GL; c=mujoco.GLContext(64,64); c.make_current(); print(GL.glGetString(GL.GL_RENDERER))"` 应打印 `NVIDIA GeForce RTX 5090`；`vulkaninfo --summary` 应列出 RTX 5090，分到几张卡就列几张（同一张卡列两次说明加载了两份 `nvidia_icd.json`，Isaac Sim 会卡死）。
 - LIBERO：PyTorch ≥ 2.6 时设 `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1`，否则读初始状态时报 `weights_only` 错误。退出时的 `EGLError` 是 PyOpenGL 析构的已知提示，不影响结果。
 - RoboTwin：`requirements.txt` 固定的 torch 2.4.1 没有 RTX 5090 的内核，改装 torch 2.8；它固定的 cuRobo v0.7.8 要按上面的 nvcc 方法编译（先 `pip install setuptools==69.5.1 setuptools_scm`，下载源码包时加 `SETUPTOOLS_SCM_PRETEND_VERSION=0.7.8`）。
 - RoboDojo（Isaac Sim）按仓库的 RoboDojo 说明运行；每张卡最多 4 个仿真进程（每个约 6.5 GB 显存）。
