@@ -62,7 +62,7 @@
 ## 下一会话
 
 1. 读本文件、`git log origin/main`、相关 SKILL 和 `scripts/datagen/CONTRACT.md`，从最新 `origin/main` 开 worktree 短分支。
-2. 倒豆子 Plus：按配方采 500 条（命令见失败归因报告第五节），和 DLC 6k / 20k 两个作业的结果比较。评测原始数据在 `5090-4/5` 的 `/dev/shm`，重启就没了，要留先打包。
+2. 倒豆子 Plus：第二批 505 条在 Slurm + 5090 上采集（11-10 11:45 时 308/505，预计 14:00–14:30 采满）；采满后按 `docs/beans-plus-v2-release-and-finetune.md`「执行清单」导出（Slurm CPU 作业 `export_release.sbatch`）、上传 ModelScope、`dsw-1` 写 OSS tar、提交混合热启动训练，再登记 `g1d_pour_beans_plus_v2_505` 和 `beans_plus@v2`。和 DLC 20kdecay3k 两个作业（`dlc6gim8bnbm0qj4`、`dlc6qi7m38rsznte`）的评测比较。评测原始数据在 `5090-4/5` 的 `/dev/shm`，重启就没了，要留先打包。
 3. 积木 / 分拣 9 份数据上传（`scripts/datagen/SKILL.md` 第 8 步），原子任务和新造型补测试基准。
 4. 处理「待人工处理」里需要动代码的项（G1-D 手臂力矩）和开着的 PR。
 5. 数据清洗：看「数据平台 · 质检」上 `dsw-1` 后台批次的结果，拒绝率异常的数据集复核规则；接着做 AgiBotWorld Alpha 的专用转换器（`QC.md` 第 5 节）。
@@ -70,6 +70,10 @@
 
 ## 最近任务
 
+- **2026-11-10 倒豆子 Plus v2 发布和二次训练的准备**（`chongzheng/datagen-beans-plus-v2-prep`）：用户定了数据集 `g1d_pour_beans_plus_v2_505`、平台 `beans_plus@v2` = v1 + v2、训练 v1 + v2 混合从 Plus 6k 热启动 4000 步（lr 5e-5 / warmup 0.05 / min 0.02，4 × 8）；导出、审计、质检视频、上传 ModelScope 在 Slurm 上做，`dsw-1` 多路下载后写 OSS tar。步骤、命令和实测在 `docs/beans-plus-v2-release-and-finetune.md`（开头是采满后的执行清单）。新增 `cap_runs.py`（每个 folder 取 folder_target 条，跨机去重布局，给 export 做 symlink run）、`export_release.sbatch`（Slurm CPU 作业：cap_runs → export → audit → qc_publish）、`pull_dataset.py`（`tar`：按 `sha256.json` 核对、只打包清单里的文件、读回比 sha256；`pull`：备用的 128 路分片 ssh 拉取）；`g1d_train_dlc.py --init` 接受单个 `checkpoint_step_*.safetensors`。registry 条目等导出、上传完有真实数字再加（`released`）。
+  核对：OBS 上 5 个 host 目录（含 `slurm-ecs-5090-cb2-0035`、`5090-4` 的 `ecs-5090-cb2-0032`）合格 299 条，都是 `ad0ae5b`，没有跨机重复布局，`cap_runs.py` 干跑 299/505；41 个 batch 记录的 279 个资产文件和 `5090-2` 共享库逐个 sha256 相同。v1 tar 在 OSS 上 sha256 与 registry 一致，Plus / Narrow 6k checkpoint 与 OBS 一致。ModelScope：集群 10:17 登录 ChongZheng，上传 25–28 MB/s；私有仓 `ChongZheng/g1d_pour_beans_plus_v2_505` 已建。`dsw-1` ← 5090 直连只有 2.8–6.7 MB/s（阿里云 NAT 到华为 EIP 丢包），留作备用：`dsw-1:/root/.ssh/bp_v2_transfer` 的公钥追加在 `5090-3`、`5090-6`（注释 `dsw-1 bp-v2 dataset pull`）。
+  验证：Slurm CPU 作业 job 265（`export_release.sbatch`，units 的 folder_target 改成 2，20 条）5 分 28 秒、峰值 11.8 GB：cap_runs 4 s、export 288 s（14.4 s/条，505 条约 2 h）、audit 17 s、质检视频 18 s（60 个 mp4），validated；`5090-3` 上 270 条演练导出 validated（206542 帧，8.5 GB），128 路拉到 `dsw-1` 9.08 GB / 1351 s，sha256 全对；本机 `check.sh` 的 ruff / diff / 大文件检查通过，pytest 因缺四手资产在 `scripts/inspire` 收集时中断，去掉需要资产的目录后 180 passed、task inventory 和数据集目录测试通过，完整门由 CI 跑。没导出正式数据、没提交训练、没碰采集作业。
+  遗留：补采的 batch 必须仍是 `ad0ae5b` 且不带 `--expert`；`dsw-1` 重建会丢 `/root/.ssh/bp_v2_transfer`；`5090-3:/data/robodojo-runs/bp-v2-exporttest-20261110/`、`dsw-1:/root/bp-v2/g1d_pour_beans_plus_v2_pre270` 是演练数据，正式数据就绪后删。
 - **2026-11-10 计算平台并入 10081**（`chongzheng/compute-platform-pin`，页面 [BanzhiFlywheelWeb#24](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/24) `cdef109`，已 `split.sh gateway cdef109`）：产品栏加「计算平台」，有服务器监控、Slurm 集群和 PAI-DLC 三页，在页面里原生重画，每 30 s 刷新。网关新增只读的 `/api/compute/*`，需要登录：转发阿里云本机面板（`dsw_gpu_panel`，`--compute`，默认 `127.0.0.1:10100`）的三个总览和两份 SKILL.md，并从 `scripts/cluster/panel/slurm.html` / `dlc.html` 里取出 `<div class="guide">…</div></details>` 指南块，其中的 SKILL.md 链接改指网关。面板的管理页和 `slurm.py` 提交接口仍走 10100；10100 先保持公开，是否收起以后再定。
   验证：`test_split.py` 新增 `test_gateway_compute_platform`，用假面板和真实模板覆盖未登录 401、JSON 透传、指南提取和改链接、非 JSON 或面板出错时 502、未知接口 404、POST 405、面板停掉时 502；4 passed。上线后在阿里云上用发布版起了临时网关（临时账号库），登录后七个接口返回正确（servers 22 KB、slurm 101 KB、dlc 74 KB、两份指南、SKILL.md、未知接口 404）；线上未登录访问返回 401。本地预览三页都用了真实数据（17 台服务器 / 129 卡，Slurm 232 个任务 5 个节点，DLC 200 个任务）。
 - **2026-11-10 Slurm 集群运营交接 skill**（`chongzheng/cluster-ops-skill`）：新 `scripts/cluster/OPS_SKILL.md`（`robodojo-slurm-ops`，给接手运营的 agent），内容包括机器和服务、巡检命令、常用操作、排障表、改动流程、用 demo 账号验收、禁止事项。验证：巡检命令在集群上照原样跑通（5 台 `vk=8`，没有 Slurm 之外的 GPU 进程，看板 200）；同步了 5090-10 `/shared/skills/robodojo-slurm/SKILL.md` 和阿里云 `slurm_skill.md`（两处原来还是 04:57 的版本）。

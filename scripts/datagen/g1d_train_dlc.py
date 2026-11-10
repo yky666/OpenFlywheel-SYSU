@@ -77,6 +77,26 @@ def dataset_name(path):
     return Path(path).name.removesuffix(".tar")
 
 
+def fetch_init(src, dst):
+    """The init checkpoint dir to dst; a checkpoint_step_*.safetensors of a training run dir brings that file and the
+    dir's config, normalization stats and tokenizer, not its other checkpoints (24.8 GB each). Returns GB."""
+    if not src.endswith(".safetensors"):
+        return fetch(src, dst)
+    run = Path(src).parent
+    gb = fetch(run / "tokenizer", dst / "tokenizer")
+    for f in (Path(src), run / "config.yaml", run / "normalization_stats.npy"):
+        shutil.copyfile(f, dst / f.name)
+        gb += f.stat().st_size / 1e9
+    return gb
+
+
+def init_found(path):
+    if not path.endswith(".safetensors"):
+        return Path(path).is_dir()
+    run = Path(path).parent
+    return all((run / f).exists() for f in (Path(path).name, "config.yaml", "normalization_stats.npy", "tokenizer"))
+
+
 def fetch_dataset(src, dst):
     """A dataset dir, or a tar of one (ossfs writes many small files slowly), to dst on the pod; returns GB."""
     if not src.endswith(".tar"):
@@ -90,9 +110,12 @@ def fetch_dataset(src, dst):
 
 def cmd_submit(a):
     for path in (a.init, a.openwam, *a.dataset):
-        found = Path(path).is_file() if path.endswith(".tar") else Path(path).is_dir()
+        if path == a.init:
+            found = init_found(path)
+        else:
+            found = Path(path).is_file() if path.endswith(".tar") else Path(path).is_dir()
         if not path.startswith(MOUNT + "/") or not found:
-            sys.exit(f"{path}: not a dir (or dataset .tar) on the OSS mount {MOUNT}")
+            sys.exit(f"{path}: not a dir (or dataset .tar, or init checkpoint) on the OSS mount {MOUNT}")
     batch = per_gpu_batch(a.global_batch, a.nodes, a.gpus_per_node)
     stamp = time.strftime("%Y%m%dT%H%M%S")
     job_dir = Path(a.out_root) / f"{a.name}-{stamp}"
@@ -133,7 +156,7 @@ def cmd_worker(a):
     job_dir, local = Path(a.job_dir), Path(POD_DISK)
     timing = dict(rank=rank, nodes=nodes, host=os.uname().nodename, start=time.time())
     t = time.time()
-    fetch(a.init, local / "init")
+    timing["init_gb"] = fetch_init(a.init, local / "init")
     shutil.copytree(a.openwam, local / "openwam", ignore=shutil.ignore_patterns("__pycache__", "outputs", "wandb"))
     for d in a.dataset:
         timing[f"{dataset_name(d)}_gb"] = fetch_dataset(d, local / "data" / dataset_name(d))
@@ -180,7 +203,12 @@ def main(argv=None):
     def recipe(p):
         p.add_argument("--name", required=True, help="run name (job dir, wandb run)")
         p.add_argument("--dataset", action="append", required=True, help="LeRobot v3 dir or its .tar (repeatable)")
-        p.add_argument("--init", default=f"{G1D}/ckpts/step20000", help="G1-Dex1 mid-train step 20000")
+        p.add_argument(
+            "--init",
+            default=f"{G1D}/ckpts/step20000",
+            help="G1-Dex1 mid-train step 20000; or a checkpoint_step_*.safetensors of an earlier run's out/<stamp>/ "
+            "to warm-start from it (weights only: fresh optimizer and LR schedule, step count from 0)",
+        )
         p.add_argument("--openwam", default=f"{G1D}/code/owam_g1dsim", help="OpenWAM with the g1d_self reader")
         p.add_argument("--steps", type=int, default=6000)
         p.add_argument("--save-steps", type=int, default=1000)
