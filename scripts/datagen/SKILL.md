@@ -58,7 +58,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
        > output/datagen/<批次>.log 2>&1 &
    ```
 
-   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；5090 每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死；96 GB 的 H20 用 `--per-gpu 8`。卡上已有别人的进程时相应减少。同一张卡上的 worker 逐个启动，前一个走出第一步后才起下一个；`--start-timeout`（默认 300 秒）内没走出第一步的 worker 会被杀掉并重排，同一块最多 3 次，次数记在 `status.json` 的 `startup_hangs`。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
+   上传过去的运行目录不是 git 检出，要用 `--revision` 传入代码的 commit，否则数据集卡片上写的是 unknown。原始数据每个回合约 100 MB（三路 JPEG），100 条大约 10 GB。进度看 `status.json`，每个 worker 的日志是 `worker_<seed>_<首个布局>.log`。每个 worker 跑一个分片里的 `--chunk` 个布局（默认 10），每张卡默认 `--per-gpu 4` 个进程：单进程时 GPU 大部分时间在等 CPU 上的物理和 Python，4 个进程总吞吐约是 1 个的 2.6 倍；5090 每张卡**最多 4 个**，8 个会把 32 GB 显存用满，进程卡死；96 GB 的 H20 用 `--per-gpu 8`。卡上已有别人的进程时相应减少。同一张卡上的 worker 逐个启动，前一个走出第一步后才起下一个；`--start-timeout`（默认 300 秒）内没走出第一步的 worker 会被杀掉并重排，同一块最多 3 次，次数记在 `status.json` 的 `startup_hangs`。已经不可能合格的回合当场结束（`scripts/datagen/early_abort.py`，目前只有倒豆子 Plus：两杯接触、干扰物被推动、有豆子落在桌面或地上且离两只杯子现在和原来的位置都够远并持续 15 帧），记为不合格，质检单带 `aborted`（原因和帧号），合格回合的录制和判据不变；`--no-early-abort` 关掉，`collection_config.json` 的 `early_abort` 记录开没开，续跑没有这个字段的旧批次时不开。新任务加判据前，先用 `early_abort.py scan` 在已录的回合上重放，合格回合一条都不能被截断。中断以后用 `--output ... --resume` 续跑，已经录好的布局会跳过。合格数不够时，就生成更多候选布局，换一批新的 `--shards` 另起一批，不要复制合格回合来凑数。先 `nvidia-smi` 看清楚哪些卡空着，别人正在用的卡不要占。
 6. **导出和审计**：
 
    ```bash
