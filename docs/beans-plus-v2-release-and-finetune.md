@@ -19,7 +19,7 @@
 
   ```bash
   read -rs T && ~/envs/modelscope/bin/modelscope login --token "$T"; unset T
-  ~/envs/modelscope/bin/python ~/bp-v2/jobs/ms_whoami.py   # 应打印 user ChongZheng
+  ~/envs/modelscope/bin/python ~/bp-v2/jobs/ms_whoami.py   # 应打印 user ChongZheng（11-10 10:17 已登录）
   ```
 
 - 代码：`~/bp-v2/repo`（本分支 `git archive` 的 scripts / env / env_cfg / utils / task + XPolicyLab `53c5da5`），`export.py` 会在 `repo/data/<name>` 建临时目录，重跑前删掉。
@@ -108,13 +108,13 @@ python3 pull_dataset.py tar --dataset /root/bp-v2/$N --out /mnt/data/chongzheng/
 | ModelScope → `dsw-1`，`snapshot_download` 单流 | 3.0 MB/s | 约 1.5 h |
 | ModelScope → `dsw-1`，16 路 HTTP Range | 41.7 MB/s，sha256 一致 | 约 6.5 min |
 | `5090-3` → ModelScope 上传 | 没测：`5090-3` 的 root 还没有 ModelScope 登录 | — |
-| Slurm 集群 → ModelScope 上传 | 待用户在集群登录后跑 `~/envs/modelscope/bin/python ~/bp-v2/jobs/ms_upload_test.py`（1 GB 随机数据，测完从仓库和磁盘删掉）；集群公网带宽据 skill 约 2 MB/s，pip 实测 1.3 MB/s，若上传也是这个量级，15.8 GB 要 2–3 h | — |
+| Slurm 集群 → ModelScope 上传（单流 `upload_file`，1 GB，测完已从仓库和磁盘删掉） | 登录机 24.9 MB/s；计算节点（job 239，`ecs-5090-cb2-0035-0002`）27.6 MB/s | 约 10–11 min（`upload_folder` 本身多文件并发，不需要另做分片） |
 
 - 专用密钥 `dsw-1:/root/.ssh/bp_v2_transfer`，公钥（注释 `dsw-1 bp-v2 dataset pull (chongzheng 2026-11-10)`）追加在 `5090-3`、`5090-6` 的 `/root/.ssh/authorized_keys`（原文件备份为 `authorized_keys.bak-bpv2-20261110`），别名 `dsw-1:/root/.ssh/bp_v2_ssh_config`；保留未删。`dsw-1` 重建会丢 `/root`，到时重新生成并替换这两行。
 - 再快的办法（没做，要用户同意）：在 `5090-3` 加载 `tcp_bbr`，只给 `dsw-1` 的出口网段配 `ip route ... congctl bbr`；这会改共用机器的内核模块和路由表。
 - ModelScope 登录（09:40 查）：`dsw-1` 是 `ChongZheng`；`5090-3` 没有（`~/.modelscope/credentials` 只有 session）。私有仓 [ChongZheng/g1d_pour_beans_plus_v2_505](https://modelscope.cn/datasets/ChongZheng/g1d_pour_beans_plus_v2_505) 已建（`private: True`），测试文件已用 `delete_files` 删掉（只剩 `.gitattributes`、`README.md`；git 历史里的 LFS 对象 API 删不掉，删整个仓只能在网页上做）。`dsw-1` 系统 Python 的 modelscope 1.39.1 没有 `delete_files`，要用 `/root/ms-venv`（1.40.3）。下载用多路 Range（或 `modelscope download --max-workers`，LeRobot v3 的大文件单个约 500 MB，单流 3 MB/s 时最长一个要 3 min）。
 
-端到端（采满 505 条之后，主路线）：Slurm CPU 作业里 cap_runs + 导出 + 审计 + 质检视频约 2.5 h（按 6 条外推）→ 集群上传 ModelScope（待实测；公网若只有约 2 MB/s 要 2–3 h，若和 `dsw-1` 一样约 28 MB/s 约 10 min）→ `dsw-1` 16 路下载约 7 min → OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，配额里另一个 4 × 8 作业结束后才会开始）。备用：`5090-3` 导出后 ssh 直拉 45 min–1.5 h。
+端到端（采满 505 条之后，主路线，约 3 h 到数据就绪）：Slurm CPU 作业里 cap_runs + 导出 + 审计 + 质检视频约 2.5 h（按 6 条外推）→ 集群上传 ModelScope 约 11 min（实测 25–28 MB/s）+ `upload.py verify` → `dsw-1` 16 路下载约 7 min（41.7 MB/s）→ OSS tar 写入加读回核对约 5 min（v1 35 GB tar 的 sha256 读一遍 2 min）→ 提交训练（约 3.1 h，配额里另一个 4 × 8 作业结束后才会开始）。集群上传和 `dsw-1` 上传同一量级，不需要绕道；备用：`5090-3` 导出后 ssh 直拉 45 min–1.5 h，或集群导出后经 `5090-3` 上传（`5090-3` 要先登录 ModelScope，上传速度没测）。
 
 各 LeRobot v3 文件在最终导出时都会重写（数据和视频按 chunk 拼接），所以 270 条的导出不能作为 505 条的增量；原始 HDF5 每条约 150–180 MB，比导出后大 5 倍，先传原始数据更慢。11-10 先把当前 270 条导出成 `g1d_pour_beans_plus_v2_pre270`（只是演练，不登记、不发布）拉到 `dsw-1:/root/bp-v2/`，用来提前发现导出 / 审计问题并实测整包传输。
 
