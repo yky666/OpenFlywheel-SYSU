@@ -9,8 +9,8 @@ SSH forward on 127.0.0.1:16821: the board's overview uses the admin secret, /slu
 JWT (X-SLURM-USER-TOKEN) for slurm.py off the cluster.
 Install: copy next to app.py with bzf.css, bzf.js (the BanzhiFlywheel look the pages share),
 scripts/cluster/SKILL.md as slurm_skill.md, DLC_SKILL.md as dlc_skill.md, DATAGEN_SKILL.md as datagen_skill.md;
-slurm.html and dlc.html into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py after
-`db = DatabaseManager()`:
+slurm.html and dlc.html into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py
+after `db = DatabaseManager()`:
     from slurm_panel import slurm_bp
     app.register_blueprint(slurm_bp)
 """
