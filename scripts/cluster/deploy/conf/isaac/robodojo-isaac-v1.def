@@ -1,0 +1,28 @@
+# robodojo-isaac-v1 (deleted 11-10; v2 contains it): the base plus 5090-2's /root/miniconda3/envs/RoboDojo (isaacsim 5.1
+# pip, IsaacLab, cuRobo) and the IsaacLab/cuRobo sources that env points into, copied to the paths below first
+# (the copies were removed on 11-10; to rebuild, rsync them from 5090-2 again). 95-robodojo.sh is the %environment.
+Bootstrap: localimage
+From: /shared/images/chongzheng/robodojo-isaac-base-v1.sif
+
+%setup
+    mkdir -p $APPTAINER_ROOTFS/root/miniconda3/envs $APPTAINER_ROOTFS/data/robodojo-runs/office-beans-100-20261019 $APPTAINER_ROOTFS/data/robodojo-assets
+
+%files
+    /scratch/shared/home/chongzheng/bp-r1/root/miniconda3/envs/RoboDojo /root/miniconda3/envs/RoboDojo
+    /scratch/shared/home/chongzheng/bp-r1/data/robodojo-runs/office-beans-100-20261019/third_party /data/robodojo-runs/office-beans-100-20261019/third_party
+
+%post
+    K=/root/miniconda3/envs/RoboDojo/lib/python3.11/site-packages/isaacsim/kit
+    rm -rf $K/logs/*
+    mkdir -p $K/logs $K/cache $K/data
+    chmod 755 /root /root/miniconda3 /root/miniconda3/envs /data /data/robodojo-runs
+    chmod -R a+rX /root/miniconda3/envs/RoboDojo /data/robodojo-runs
+
+%environment
+    export PATH=/root/miniconda3/envs/RoboDojo/bin:$PATH
+    export CONDA_PREFIX=/root/miniconda3/envs/RoboDojo
+    export OMNI_KIT_ACCEPT_EULA=YES
+    export ACCEPT_EULA=Y
+
+%labels
+    robodojo.env "RoboDojo conda env (isaacsim 5.1.0 pip, IsaacLab, cuRobo) copied from 5090-2, same prefix"

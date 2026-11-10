@@ -1,0 +1,8 @@
+[Unit]
+Description=RoboDojo cluster disk housekeeping: /scratch/tmp, image caches, /shared/tmp and the /shared quota
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/robodojo-storage
+Nice=19
+IOSchedulingClass=idle

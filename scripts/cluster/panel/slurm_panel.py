@@ -38,7 +38,7 @@ USER_PATHS = re.compile(r"^(gw/v1/(?!admin)|slurm/|slurmdb/|openapi)")
 
 slurm_bp = Blueprint("slurm", __name__)
 _overview = {"at": 0, "data": None}
-_images = {"at": 0, "data": None}
+_cached = {}  # admin route -> {"at", "data"}
 _eff = {}  # job id -> [utilization sum, samples, latest]; GPU efficiency = sum / samples over the job's run
 
 
@@ -134,17 +134,28 @@ def slurm_overview():
     return jsonify(_overview["data"])
 
 
-@slurm_bp.route("/slurm/images")
-def slurm_images():
-    if time.time() - _images["at"] > 60 or _images["data"] is None:
+def admin_cached(name):
+    """GET /gw/v1/admin/<name>, kept for 60 s."""
+    c = _cached.setdefault(name, {"at": 0, "data": None})
+    if time.time() - c["at"] > 60 or c["data"] is None:
         try:
-            r = requests.get(GATEWAY + "/gw/v1/admin/images", headers={"X-Admin-Secret": admin_secret()}, timeout=60)
+            r = requests.get(GATEWAY + "/gw/v1/admin/" + name, headers={"X-Admin-Secret": admin_secret()}, timeout=60)
         except requests.RequestException as e:
             return gateway_error(e)
         if r.status_code != 200:
             return Response(r.content, r.status_code, content_type="application/json")
-        _images["at"], _images["data"] = time.time(), r.json()
-    return jsonify(_images["data"])
+        c["at"], c["data"] = time.time(), r.json()
+    return jsonify(c["data"])
+
+
+@slurm_bp.route("/slurm/images")
+def slurm_images():
+    return admin_cached("images")
+
+
+@slurm_bp.route("/slurm/storage")
+def slurm_storage():
+    return admin_cached("storage")
 
 
 @slurm_bp.route("/slurm/api/<path:path>", methods=["GET", "POST", "DELETE"])

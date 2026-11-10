@@ -13,7 +13,34 @@ local function wants_gpu(job)
   return false
 end
 
+-- Users over their /shared soft limit, one "<uid> block|warn <message>" per line, rewritten hourly by robodojo-storage:
+-- block refuses the job, warn lets it through and shows the message.
+local QUOTA_LIST = "/etc/slurm/storage_quota"
+
+local function storage_quota(uid)
+  local f = io.open(QUOTA_LIST)
+  if f == nil then
+    return nil
+  end
+  for line in f:lines() do
+    local u, kind, msg = string.match(line, "^(%d+) (%a+) (.*)$")
+    if u ~= nil and tonumber(u) == uid then
+      f:close()
+      return kind, msg
+    end
+  end
+  f:close()
+  return nil
+end
+
 function slurm_job_submit(job_desc, part_list, submit_uid)
+  local kind, msg = storage_quota(submit_uid)
+  if kind == "block" then
+    slurm.log_user(msg)
+    return slurm.ERROR
+  elseif kind == "warn" then
+    slurm.log_user("警告：" .. msg)
+  end
   if job_desc.min_mem_per_node == nil and job_desc.min_mem_per_cpu == nil and not wants_gpu(job_desc) then
     job_desc.min_mem_per_cpu = MEM_PER_CPU
   end

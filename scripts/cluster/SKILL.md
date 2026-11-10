@@ -45,7 +45,8 @@ description: 在 5090 Slurm 集群上调试和提交 GPU 任务（登录机 5090
 - 公网是共享出口，单个连接 1–14 MB/s 且常断。pip 用 `-i https://mirrors.aliyun.com/pypi/simple --retries 10 --timeout 60`，大 wheel（torch、nvidia-*）再加 `--resume-retries 30`（pip ≥ 25.1）；镜像里已有的 torch 不要再下一遍（`pip install --target` 或 `--no-deps`）。GitHub 能连但常卡住：clone 卡住时下载 `https://ghfast.top/https://github.com/<组织>/<仓库>/archive/refs/tags/<标签>.tar.gz`。大文件（数据、checkpoint）放 OBS，不走公网。
 - OBS 桶 `yw-2030-extern` 挂在每个节点的 `/obs/Public`、`/obs/Employee`，可以直接读写。共用的 key **不能删除**对象：`rm`、`mv`、先写临时文件再改名的工具（rsync、部分编辑器）会报 I/O 错误；`cp` 新文件和覆盖同名文件可以。自己的输出写到 `/obs/Employee/<你>/...`。别人新上传的文件最多 5 分钟后在挂载里可见。
 - 大数据集要读很多遍时，用 `rjob --input` 先拷到节点本地盘（32 路并发，约 4.7 GB/s，同一来源只下载一次），比从挂载直接读快。
-- 节点本地盘 `/scratch`（2 TB）放临时文件；任务结束后不保证保留。
+- 节点本地盘 `/scratch`（2 TB）放临时文件；任务结束后不保证保留。`/scratch/tmp` 里 7 天没改动、且你在该节点上没有进程的文件会被自动删除。
+- **存储限额**：每人 `/shared/home/<你>` 加 `/shared/images/<你>` 软限 100 GB（超过后提交作业会收到警告，3 天内不清理就暂停提交新作业）、硬限 200 GB（超过立即暂停），运行中的作业不受影响，清理后下一个整点恢复。用量每小时统计，看 `cat /shared/usage.txt` 或计算平台 Slurm 页。长期数据、checkpoint 放 OBS；中间产物放 `/shared/tmp/<你>`（不计入限额，3 天没改动的文件自动删除；"改动"取修改时间和放进来的时间中较晚的）。没用过 30 天的 Docker 缓存镜像、各节点 14 天没用的本地镜像副本也会被删，下次使用时自动重新拉取。
 
 ## 仿真和渲染（无显示器）
 
@@ -56,7 +57,7 @@ description: 在 5090 Slurm 集群上调试和提交 GPU 任务（登录机 5090
 - 检查是否真在 GPU 上渲染：`python -c "import mujoco; from OpenGL import GL; c=mujoco.GLContext(64,64); c.make_current(); print(GL.glGetString(GL.GL_RENDERER))"` 应打印 `NVIDIA GeForce RTX 5090`；`vulkaninfo --summary` 应列出 RTX 5090，分到几张卡就列几张（同一张卡列两次说明加载了两份 `nvidia_icd.json`，Isaac Sim 会卡死）。
 - LIBERO：PyTorch ≥ 2.6 时设 `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1`，否则读初始状态时报 `weights_only` 错误。退出时的 `EGLError` 是 PyOpenGL 析构的已知提示，不影响结果。
 - RoboTwin：`requirements.txt` 固定的 torch 2.4.1 没有 RTX 5090 的内核，改装 torch 2.8；它固定的 cuRobo v0.7.8 要按上面的 nvcc 方法编译（先 `pip install setuptools==69.5.1 setuptools_scm`，下载源码包时加 `SETUPTOOLS_SCM_PRETEND_VERSION=0.7.8`）。
-- RoboDojo（Isaac Sim）按仓库的 RoboDojo 说明运行；每张卡最多 4 个仿真进程（每个约 6.5 GB 显存）。
+- RoboDojo（Isaac Sim）：在作业里用 `robodojo-sim <命令>`，它在公共镜像 `/shared/images/common/robodojo-isaac-v2.sif`（Isaac Sim 5.1 + RoboDojo conda 环境、IsaacLab、cuRobo、ffmpeg）里运行命令，路径和 5090-2 一样：资产库 `/data/robodojo-assets`（只读，来自 `/shared/opt/robodojo/robodojo-assets`），运行目录 `~/robodojo-runs/<run>/` 对应 `/data/robodojo-runs/<run>/`（`SIM_RUNS` 可改根目录）。在运行目录里执行，例如 `cd ~/robodojo-runs/my-run/repo && robodojo-sim python scripts/datagen/collect.py ...`；Slurm 下渲染要的设置（Vulkan、NGX、Kit 缓存）都已处理，自检 `robodojo-sim python /shared/opt/robodojo/isaac_render_check.py` 应打印 `[rt] cpu rgb (240, 320, 4)`。每张卡最多 4 个仿真进程（每个约 6.5 GB 显存）；数采注意事项见 `robodojo-datagen-ops` skill。
 
 ## 交互调试：`rdev`
 
