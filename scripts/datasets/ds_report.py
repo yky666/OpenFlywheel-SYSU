@@ -78,6 +78,129 @@ def info_fps(name, unit_key):
     return out
 
 
+def _collect_parquet(bucket, rows):
+    for row in rows:
+        role = row.get("role") or "plain"
+        if role in ("meta", "skip"):
+            continue
+        if role == "data":
+            if row.get("error") or row.get("episodes_invalid"):
+                bucket["invalid"] = True
+            elif "rows" in row:
+                bucket["data"].append(row)
+        elif "rows" in row and not row.get("error"):
+            bucket["plain"].append(row)
+
+
+def _add_plain_parquet(s, rows):
+    if not rows:
+        return
+    s["episodes"] += len(rows)
+    s["frames"] += sum(x["rows"] for x in rows)
+    for x in rows:
+        if x.get("dt"):
+            f = round(1 / x["dt"], 3)
+            s["fps"][f] += 1
+            s["hours"] += x["rows"] / f / 3600
+            s["hours_known_frames"] += x["rows"]
+    s["how"].add("parquet: 每个文件一条，时长=行数×时间戳步长")
+
+
+def _same_info(rows):
+    infos = [row["info"] for row in rows if isinstance(row.get("info"), dict) and row["info"]]
+    if not infos:
+        return None
+    first = infos[0]
+    if any(other != first for other in infos[1:]):
+        return None
+    return first
+
+
+def _episode_name_id(path):
+    match = re.search(r"(^|/)episode_(\d+)\.parquet$", str(path).replace("\\", "/"))
+    return int(match.group(2)) if match else None
+
+
+def _add_lerobot_hours(s, data, frames, info):
+    """Add hours from data clocks. Returns how many data frames received a rate.
+
+    Companion-video fps must not fill the rest: a missing or conflicting clock stays unknown.
+    """
+    measured, unstable = [], False
+    for row in data:
+        if row.get("dt_status") == "unstable":
+            unstable = True
+        elif row.get("dt_status") == "ok" and row.get("dt"):
+            measured.append((row, round(1 / row["dt"], 3)))
+    if unstable:
+        s["how"].add("LeRobot parquet：时间戳步长不稳定，时长留空")
+        return 0
+    info_fps = info.get("fps") if info else None
+    if measured:
+        rates = {rate for _, rate in measured}
+        if info_fps is not None and any(abs(rate - info_fps) / info_fps > 0.05 for rate in rates):
+            s["how"].add("LeRobot parquet：时间戳步长与 info.json fps 不一致，时长留空")
+            return 0
+        for row, rate in measured:
+            s["fps"][rate] += 1
+            s["hours"] += row["rows"] / rate / 3600
+            s["hours_known_frames"] += row["rows"]
+        rated = sum(row["rows"] for row, _ in measured)
+        if rated < frames:
+            s["how"].add("LeRobot parquet：部分文件没有可用时间戳，时长只覆盖有步长的帧")
+        else:
+            s["how"].add("LeRobot parquet：时长=数据行数×稳定时间戳步长")
+        return rated
+    if info_fps is None:
+        s["how"].add("LeRobot parquet：没有可用帧率，时长留空")
+        return 0
+    if not info or info.get("frames") != frames:
+        s["how"].add("LeRobot parquet：info.json 帧数未与数据行数对齐，不用其 fps，时长留空")
+        return 0
+    s["fps"][info_fps] += 1
+    s["hours"] += frames / info_fps / 3600
+    s["hours_known_frames"] += frames
+    s["how"].add("LeRobot parquet：时长=数据行数/info.json fps（无时间戳，且 total_frames 与行数一致）")
+    return frames
+
+
+def _finalize_parquet(s, bucket):
+    _add_plain_parquet(s, bucket["plain"])
+    data = bucket["data"]
+    if bucket["invalid"]:
+        s["_episodes_unknown"] = True
+        s["how"].add("LeRobot parquet：有无效的数据文件，条数留空")
+        return
+    if not data:
+        return
+    frames = sum(int(row["rows"]) for row in data)
+    s["frames"] += frames
+    indexed = [row for row in data if "episodes" in row]
+    unindexed = [row for row in data if "episodes" not in row]
+    name_ids, unnamed = set(), []
+    for row in unindexed:
+        episode_id = _episode_name_id(row.get("name"))
+        if episode_id is None:
+            unnamed.append(row)
+        else:
+            name_ids.add(episode_id)
+    info = _same_info(data)
+    if indexed and not unindexed:
+        s["episodes"] += len({int(i) for row in indexed for i in row["episodes"]})
+        s["how"].add("LeRobot parquet：data 下按 episode_index 去重，帧数=数据行数，不含 meta")
+    elif not indexed and name_ids and not unnamed:
+        s["episodes"] += len(name_ids)
+        s["how"].add("LeRobot parquet：每个 episode_*.parquet 一条，帧数=数据行数，不含 meta")
+    elif info and info.get("frames") == frames and "episodes" in info and not indexed and not name_ids:
+        s["episodes"] += info["episodes"]
+        s["how"].add("LeRobot parquet：数据行数与 meta/info.json 的 total_frames 一致，条数取 total_episodes")
+    else:
+        s["_episodes_unknown"] = True
+        s["how"].add("LeRobot parquet：无法核对条数（无 episode_index，或 info.json 与数据行数不一致），条数留空")
+    rated = _add_lerobot_hours(s, data, frames, info)
+    s["_lerobot_unrated"] = frames - rated
+
+
 def summarize(name):
     s = {
         "name": name,
@@ -97,6 +220,7 @@ def summarize(name):
     s["parts_pending"] = sorted(p for p in mine if p not in ended)
     s["failed_units"] = sum(len(glob.glob(os.path.join(OUT, glob.escape(p), "units", "*.failed"))) for p in mine)
     comp_fps = Counter()
+    parquet_bucket = {"plain": [], "data": [], "invalid": False}
     for r in load(name + ".mp4"):  # companion videos: fps for this dataset's HDF5 frames
         for row in r.get("rows", []):
             if rate(row.get("rate")):
@@ -120,15 +244,7 @@ def summarize(name):
                             s["fps"][rate(x["rate"])] += 1
                     s["how"].add("mp4: 每个视频一条，时长=容器时长")
                 elif mode == "parquet":
-                    s["episodes"] += len(rows)
-                    s["frames"] += sum(x["rows"] for x in rows)
-                    for x in rows:
-                        if x.get("dt"):
-                            f = round(1 / x["dt"], 3)
-                            s["fps"][f] += 1
-                            s["hours"] += x["rows"] / f / 3600
-                            s["hours_known_frames"] += x["rows"]
-                    s["how"].add("parquet: 每个文件一条，时长=行数×时间戳步长")
+                    _collect_parquet(parquet_bucket, rows)
                 elif mode == "hdf5":
                     for x in rows:
                         s["episodes"] += x["demos"] or 1
@@ -172,10 +288,16 @@ def summarize(name):
                 s["how"].add("npy 标注包：每个 episode 一个 npy，源视频帧率不一，时长留空")
             else:
                 s["how"].add(f"压缩包内容：{dict(r['kinds'])}")
-    if s["frames"] and s["hours_known_frames"] < s["frames"] and comp_fps:
+    _finalize_parquet(s, parquet_bucket)
+    if s.pop("_episodes_unknown", False):
+        s["episodes"] = None
+    # LeRobot frames we refused to rate stay unknown. Video fps still fills other formats (HDF5).
+    unrated = s.pop("_lerobot_unrated", 0)
+    gap = s["frames"] - s["hours_known_frames"] - unrated
+    if s["frames"] and gap > 0 and comp_fps:
         f = comp_fps.most_common(1)[0][0]  # HDF5 frames counted in dir mode, fps from the companion videos
-        s["hours"] += (s["frames"] - s["hours_known_frames"]) / f / 3600
-        s["hours_known_frames"] = s["frames"]
+        s["hours"] += gap / f / 3600
+        s["hours_known_frames"] += gap
         s["fps"][f] += sum(comp_fps.values())
         s["how"].add(f"fps={f:g} 取自同数据集视频（{sum(comp_fps.values())} 个，{len(comp_fps)} 种帧率）")
     s["fps"] = {str(k): v for k, v in s["fps"].most_common(5)}

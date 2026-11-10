@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install ruff==0.11.7 pytest numpy scipy h5py opencv-python-headless pyyaml shapely rtree transforms3d tqdm trimesh Pillow matplotlib
+      - run: pip install ruff==0.11.7 pytest numpy scipy h5py opencv-python-headless pyyaml shapely rtree transforms3d tqdm trimesh Pillow matplotlib pyarrow
       # Install the four checked robot assemblies into an ephemeral private library.
       - run: |
           python scripts/dexhands/install_assets.py --repo . --assets "$RUNNER_TEMP/four-hands-assets"

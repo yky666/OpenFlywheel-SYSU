@@ -1,5 +1,7 @@
 # Project Handoff
 
+2026-11-10 三端分支整理：Slurm PR #218 已进主线；本批整合 G1-D 手腕外观（#180）、RSI 终评和发布工具（#200）、四手抓杯与搭积木（#181、#187）、数据扫描与 LeRobot 统计（#202）。保留各项历史验证和限制；完整 CPU 检查通过（339 passed、6 skipped、82 subtests）；CI 补装 PyArrow，扫描回归测试兼容 macOS 和 Linux 的进程查询。未重跑 GPU 仿真、发布数据或部署平台。毛巾草稿（#199）和仍在迭代的 RSI X5 专家保留。
+
 更新时间：2026-11-10
 
 本文件只放**当前状态、待办和下一步入口**。每个会话结束时在「最近任务」顶部加一段（5 行以内，写分支 / PR、结果、验证、遗留），并更新受影响的状态和待办；超过一周的任务段落连同细节移到 `docs/history/handoff/<周>.md`（见文末「历史归档」）。和代码、Git、测试结果冲突时以后者为准，并改正本文件。平台运维细节（端口、账号、隧道）在本机 `.agent/ops.local.md`，不入库。
@@ -30,10 +32,7 @@
 
 ## 进行中（开着的 PR）
 
-都和 `main` 有冲突（至少 `HANDOFF.md`），合并前要先把 `main` 合进来，并把它们的 HANDOFF 段落改写成本文件的格式。
-
-- [PR #181](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/181)：四只灵巧手在深圳实验室抓杯；[PR #187](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/187) 叠在它上面：四只灵巧手的照图搭积木专家。
-- [PR #180](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/180)：G1-D 手腕螺丝和光滑黑色塑料外观（会改变所有 G1-D 仿真画面）。
+- [PR #199](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/199)（草稿）：G1-D 叠毛巾和擦桌子；叠毛巾专家尚未全部通过，保留分支。
 
 ## 待人工处理
 
@@ -69,6 +68,12 @@
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 数据扫描收尾与 LeRobot 统计（PR #202）
+
+- **2026-11-09 ds_scan 归档挂起和 LeRobot 目录条数**（`cursor/ds-scan-hang-and-parquet-00d5`）：`r|` 在结束标记处停读且不关外部 gzip 管道，看门狗先停，`wait()` 与 `gzip -dc` 的 `pipe_write` 对死。现关闭读端并在 `DS_SCAN_CLEANUP`（默认 15s）内回收；完整 tar 的 SIGPIPE / gzip exit 2 保留单元，截断和 gzip exit 1 仍写 `.failed`。目录 parquet 在 LeRobot 树上按 `episode_index`（否则用对得上的 info.json）计条数，帧数只算 data 行；步长不稳或与 fps 冲突则时长留空。其他格式和已有单元 JSON 的算法不变。
+  - 验证：`pytest scripts/datasets/test_ds_scan.py test_ds_apply.py` 16 passed；`ruff check` 与 `ruff format --check`。生产 `/root/ds_scan.py` 与仓库当时文件 sha256 `cfe89159be4ffae67d43ebfc61f127f286881bbe2b48116bb342b8af1c91e581` 相同。没上机器、没改数据集。
+  - 遗留：部署要同时换 `ds_scan.py` 和 `ds_report.py`。292 个已完成归档单元不用删；so101 那次 dir 单元没有 `role`，不删会继续按「一文件一条」汇总。`units/*.json` 仍匹配不到以点开头的单元名（扫描根上的文件）。
 
 ### G1-D 四只灵巧手照图搭积木（2026-11-06，`chongzheng/g1d-dexhand-blocks`）
 
