@@ -12,8 +12,11 @@ that user under their account and limits. Routes:
     GET  /gw/v1/jobs/<id>/log?offset=N       log bytes from offset N; X-Log-Size has the full size
     DELETE /gw/v1/jobs/<id>                  cancel
     GET  /gw/v1/nodes                        nodes with GPU totals and use
-Admin route, X-Admin-Secret (only the panel has it):
+Admin routes, X-Admin-Secret (only the panel has it):
     GET  /gw/v1/admin/overview               nodes + all jobs, for the panel's public status board
+    GET  /gw/v1/admin/images                 the SIFs under /shared/images with what each is for (images.json next
+                                             to this file, else the image's own `description` label or %help)
+    GET  /gw/v1/admin/storage                /shared usage per user against the quota (robodojo-storage, hourly)
 """
 
 import base64
@@ -40,6 +43,10 @@ PARTITION = os.environ.get("DEFAULT_PARTITION", "gpu")
 MAX_CODE = 2 << 30
 LOG_PATH = "/shared/logs/{user}.{job}.log"
 CPU_PER_GPU, MEM_PER_GPU = 30, 160000  # the partitions' DefCpuPerGPU/DefMemPerGPU; 8x32 does not fit 5090-10
+CATALOG = Path(os.environ.get("IMAGES_CATALOG", Path(__file__).with_name("images.json")))
+MIRRORS = ("192.168.0.24:5000/", "swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/")
+DESCRIPTION_LABELS = ("description", "org.opencontainers.image.description")
+_labels = {}  # path -> ((mtime, size), labels, help)
 
 
 class HTTPError(Exception):
@@ -214,6 +221,91 @@ def node_view(n):
     }
 
 
+def cached_ref(name):
+    """The Docker reference rimg cached as `name` (its cache names turn '/' and ':' into '_'; tags have none)."""
+    host, *repo, tag = name.removesuffix(".sif").split("_")
+    ref = "/".join(repo) + ":" + tag
+    return ref.removeprefix("library/") if host == "docker.io" else f"{host}/{ref}"
+
+
+def base_ref(labels):
+    """What a SIF was built from: a cached Docker image, another SIF under /shared/images, or the OCI base."""
+    if labels.get("org.label-schema.usage.singularity.deffile.bootstrap") == "docker":
+        return None
+    src = labels.get("org.label-schema.usage.singularity.deffile.from", "")
+    if src.endswith(".sif") and src.startswith(("/scratch/images/", "/shared/images/cache/")):
+        return cached_ref(src.rsplit("/", 1)[1])
+    if src.startswith("/shared/images/"):
+        return src
+    base = labels.get("org.opencontainers.image.base.name", "")  # sandbox builds record only the OCI base
+    for m in MIRRORS:
+        base = base.removeprefix(m)
+    return base.removeprefix("library/") if base and "@" not in base else None
+
+
+def sif_meta(path, st):
+    """(labels, %help text) of a SIF, inspected again only when the file changed."""
+    key, hit = (st.st_mtime, st.st_size), _labels.get(path)
+    if not hit or hit[0] != key:
+        try:
+            out = subprocess.run(
+                ["apptainer", "inspect", "--json", "--labels", "--helpfile", str(path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=True,
+            ).stdout
+            a = json.loads(out)["data"]["attributes"]
+            hit = (key, a.get("labels") or {}, a.get("helpfile") or "")
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+            hit = (key, {}, "")
+        _labels[path] = hit
+    return hit[1], hit[2]
+
+
+def image_list():
+    catalog = json.loads(CATALOG.read_text()) if CATALOG.exists() else {}
+    out = []
+    for f in sorted((SHARED / "images").glob("*/*.sif")):
+        if f.is_symlink():  # an old path kept after the image moved to common/
+            continue
+        st = f.stat()
+        path = "/shared/" + f.relative_to(SHARED).as_posix()
+        kind = f.parent.name if f.parent.name in ("common", "cache") else "user"
+        labels, helptext = sif_meta(f, st)
+        image = cached_ref(f.name) if kind == "cache" else path
+        note = catalog.get(image) or {}
+        own = next((v for k, v in labels.items() if k.lower() in DESCRIPTION_LABELS), "")
+        own = own or next((s.strip() for s in helptext.splitlines() if s.strip()), "")
+        try:
+            owner = f.owner() if kind != "user" else f.parent.name
+        except KeyError:
+            owner = str(st.st_uid)
+        out.append(
+            {
+                "image": image,
+                "path": path,
+                "kind": kind,
+                "owner": owner,
+                "size": st.st_size,
+                "mtime": st.st_mtime,
+                "base": base_ref(labels),
+                "use": note.get("use") or own or None,
+                "warn": note.get("warn"),
+                "use_from": "catalog" if note.get("use") else "label" if own else None,
+            }
+        )
+    return out
+
+
+def storage():
+    """robodojo-storage's last usage scan, {} before the first one."""
+    try:
+        return json.loads((SHARED / "usage.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 def build_job(user, b):
     """DLC-style fields -> slurmrestd job submit body."""
     if not b.get("command"):
@@ -349,11 +441,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"code": sha, "bytes": len(data)})
         if p == "/gw/v1/jobs" and m == "POST":
             t, user = self.user()
+            quota = storage().get("users", {}).get(user, {})
+            if quota.get("blocked"):  # job_submit.lua refuses it too; this puts the reason in the API's error
+                raise HTTPError(403, f"/shared 用量{quota['blocked']}，新作业暂停提交；用量看 /shared/usage.txt")
             b = json.loads(self.body() or b"{}")
             r = rest("POST", f"/slurm/{API}/job/submit", t, build_job(user, b))
-            return self.send(
-                200, {"job_id": r.get("job_id"), "user": user, "log": LOG_PATH.format(user=user, job=r.get("job_id"))}
-            )
+            out = {"job_id": r.get("job_id"), "user": user, "log": LOG_PATH.format(user=user, job=r.get("job_id"))}
+            if quota.get("warning"):
+                out["warning"] = quota["warning"]
+            return self.send(200, out)
         if p == "/gw/v1/jobs" and m == "GET":
             t, user = self.user()
             jobs = [job_view(j) for j in rest("GET", f"/slurm/{API}/jobs", t).get("jobs", [])]
@@ -403,6 +499,12 @@ class Handler(BaseHTTPRequestHandler):
             jobs += [db_job_view(j) for j in db if j.get("job_id") not in seen]
             jobs.sort(key=lambda j: j["job_id"] or 0, reverse=True)
             return self.send(200, {"nodes": nodes, "jobs": jobs[:300], "time": time.time()})
+        if p == "/gw/v1/admin/images" and m == "GET":
+            self.admin()
+            return self.send(200, {"images": image_list(), "time": time.time()})
+        if p == "/gw/v1/admin/storage" and m == "GET":
+            self.admin()
+            return self.send(200, storage())
         raise HTTPError(404, f"no route {m} {p}")
 
     def find_job(self, t, job_id):

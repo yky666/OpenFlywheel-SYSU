@@ -661,6 +661,30 @@
       "expert": "g1d_pour_beans_plus@v2"
     },
     {
+      "name": "g1d_pour_beans_plus_v2_505",
+      "status": "released",
+      "created": "2026-11-10",
+      "task": "g1d_pour_beans_plus",
+      "scene": "g1d (office desk) and g1d_shenzhen_lab (ShenZhen lab desk)",
+      "env_cfg": "g1d_beans_rigid_collect (248 episodes) and g1d_shenzhen_lab_beans_rigid_collect (257); rigid beans, physics 1/600 s, actions 30 Hz",
+      "episodes": 505,
+      "frames": 384962,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py (XPolicyLab converter, encoder queues unbounded so no frame is dropped); 351 distinct instructions naming both cups (source cup, beans, target cup)",
+      "acceptance": "plus_v2 (scripts.datagen.plugins.g1d_pour_beans_plus_v2: plus_v1, then recorded through the release, the arm retreat and 90 still frames: last 90 frames all beans in B, both cups upright, right gripper open); 575 of 1220 attempts with a sidecar on OBS accepted, cap_runs.py took each recipe folder's target (g1d 1300-1304: 78/49/54/39/28, g1d_shenzhen_lab 1300-1304: 73/52/57/42/33) of distinct layouts",
+      "assets": "training cups only (cups.train of real2sim/tasks/g1d_pour_beans_plus/cups.json after feasibility.json, per recipe layer), rigid beans, training distractors; asset sha256 of all 41 batches identical to the shared library",
+      "code": "ad0ae5b (collection); export f499b35 (branch chongzheng/datagen-beans-plus-v2-release)",
+      "layouts": "recipe scripts/datagen/recipes/g1d_pour_beans_plus_r1_500.json: pour_beans_plus_layouts.py recipe --seed 1300 --random-seed 20261109 (seeds 1300-1304), cut into units of <= 50 layouts (g1d 2100-2121, g1d_shenzhen_lab 2150-2171, shards unit + 100, split=train) and re-dispatched leftovers (g1d 2500-2521, g1d_shenzhen_lab 2550-2571); the exported seeds are listed in real2sim/collections/g1d_pour_beans_plus-r3/result.json",
+      "location": {
+        "host": "OSS (DLC data source d-88tn5egxf1zduc4xk1)",
+        "run": "/mnt/data/chongzheng/openwam_g1/data",
+        "path": "g1d_pour_beans_plus_v2_505.tar"
+      },
+      "published": "OSS oss://ai-yw2030-oss/2030-EAI/chongzheng/openwam_g1/data/g1d_pour_beans_plus_v2_505.tar (16877486080 bytes, sha256 f5004c5a0ca55af799a4984ee9b26d0f287cbc9ac54e4fc6c4a2c0706521d9ca, read back from OSS); ModelScope dataset ChongZheng/g1d_pour_beans_plus_v2_505 (private), revision 47396aeace96655919a7ccfb2ec39516304208a5, 99 files checked against local size and sha256 (uploaded from the Slurm cluster on 2026-11-10); Huawei OBS Employee/chongzheng/datasets/g1d_pour_beans_plus_v2_505/ and the QC videos in datasets/g1d_pour_beans_plus_v2_505_qc_eval_result/",
+      "validation": "export read-back 505 / 384962 frame by frame; audit.py recomputed acceptance plus_v2 for 505/505, distinct layouts; final_validation.json and sha256.json inside the tar; exported and audited on the Slurm cluster (CPU job) from the OBS raw tree raw/bp-r1-20261109/; no open-loop replay check",
+      "expert": "g1d_pour_beans_plus@v3"
+    },
+    {
       "name": "robodojo_official_arrange_largest_number_100",
       "status": "released",
       "task": "arrange_largest_number",

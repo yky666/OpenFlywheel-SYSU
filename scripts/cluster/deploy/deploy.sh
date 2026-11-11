@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy / update the 5090 Slurm pilot from an admin machine that has the ~/.ssh/config aliases 5090-10..15.
+# Deploy / update the 5090 Slurm pilot from an admin machine that has the ~/.ssh/config aliases 5090-7..14.
 #   bash scripts/cluster/deploy/deploy.sh            everything (idempotent; keeps keys, DB password and secrets)
 #   bash scripts/cluster/deploy/deploy.sh tools      only robodojo-job, prolog/epilog, the gateway and login-node tools
 #   bash scripts/cluster/deploy/deploy.sh config     only slurm.conf / gres.conf / cgroup.conf, QOS, then reconfigure
@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 CTL=5090-10
 CTL_IP=192.168.0.24
-NODES=(5090-10 5090-11 5090-12 5090-13 5090-14)
+NODES=(5090-10 5090-11 5090-12 5090-13 5090-14 5090-7 5090-8 5090-9)
 DEBUG=5090-10  # login node: users ssh here; it keeps cores for them, rdev prefers its cards, batch jobs fill it last
 BUILD_HOST=${BUILD_HOST:-5090-13}
 VER=26.05.5
@@ -25,7 +25,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 # One multiplexed connection per host, opened with retries: sshd on the public ports drops logins under internet
 # brute force, and the calls below stream data on stdin, so they cannot simply be retried.
-SSH_OPTS=(-o BatchMode=yes -o ControlMaster=auto -o "ControlPath=/tmp/rdj-deploy-%C" -o ControlPersist=300)
+SSH_OPTS=(-o BatchMode=yes -o ControlMaster=auto -o "ControlPath=/tmp/rdj-deploy-%C" -o ControlPersist=3600)
 for h in "${NODES[@]}"; do
   for i in 1 2 3 4 5 6; do ssh "${SSH_OPTS[@]}" -o ConnectTimeout=10 "$h" true && break; sleep $((i * 2)); done
 done
@@ -53,9 +53,9 @@ install_hosts() {
 
 install_configs() {
   # before slurmdbd exists (first deploy) this fails; the accounting step below adds the QOS again.
-  # normal: no per-user GPU count (gres/gpu=-1 clears a stored cap) and its job cap is left alone here.
-  # debug/rdev stays at 4 GPUs per user. deploy.sh config only runs this function, so both values live here.
-  on $CTL 'sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=-1 >/dev/null 2>&1
+  # normal: 32 GPUs per user. debug/rdev stays at 4. deploy.sh config only runs this function, so both
+  # GPU caps are written here; MaxJobsPerUser=50 is set in the accounting step.
+  on $CTL 'sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=32 >/dev/null 2>&1
     sacctmgr -i add qos debug >/dev/null 2>&1; sacctmgr -i modify qos debug set MaxTRESPerUser=gres/gpu=4 Flags=DenyOnLimit Priority=100 >/dev/null 2>&1' || true
   sed -e "s/@CTL_HOST@/$CTL_HOST/" -e "s/@CTL_IP@/$CTL_IP/g" -e "s/@NODES@/$NODE_LIST/" \
     -e "s/@TRAIN_NODES@/$TRAIN_LIST/" -e "s/@DEBUG_NODE@/$DEBUG_NAME/" \
@@ -84,9 +84,9 @@ install_images() {
     # Bind them into every container at /etc: a second copy under /usr/share makes the loader list each GPU twice,
     # on the host too, and Isaac Sim's multi-GPU renderer then crashes or never renders a frame
     for f in icd.d/nvidia_icd.json implicit_layer.d/nvidia_layers.json; do
-      [ -L /usr/share/vulkan/\$f ] && rm /usr/share/vulkan/\$f
-      [ -e /etc/vulkan/\$f ] && ! grep -qx \"bind path = /etc/vulkan/\$f\" /etc/apptainer/apptainer.conf &&
-        sed -i \"/^bind path = \\/etc\\/hosts\$/a bind path = /etc/vulkan/\$f\" /etc/apptainer/apptainer.conf; done"
+      if [ -L /usr/share/vulkan/\$f ]; then rm /usr/share/vulkan/\$f; fi
+      if [ -e /etc/vulkan/\$f ] && ! grep -qx \"bind path = /etc/vulkan/\$f\" /etc/apptainer/apptainer.conf; then
+        sed -i \"/^bind path = \\/etc\\/hosts\$/a bind path = /etc/vulkan/\$f\" /etc/apptainer/apptainer.conf; fi; done"
   # the Docker Hub mirror and the shared SIF cache (sticky: users add images, only the owner replaces one)
   on $CTL "export DEBIAN_FRONTEND=noninteractive; dpkg -s docker-registry >/dev/null 2>&1 || apt-get install -y -q docker-registry >/dev/null
     install -d -o docker-registry -m 750 /scratch/registry; install -d -m 1777 /scratch/shared/images
@@ -96,12 +96,16 @@ install_images() {
 
 install_tools() {
   for h in "${NODES[@]}"; do
-    scp -q ../node/robodojo-job ../node/rimg "$h:/usr/local/bin/"
+    scp -q ../node/robodojo-job ../node/rimg ../node/robodojo-storage ../node/robodojo-sim "$h:/usr/local/bin/"
     scp -q conf/prolog.sh conf/epilog.sh "$h:/etc/slurm/"
-    on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /etc/slurm/prolog.sh /etc/slurm/epilog.sh'
+    scp -q conf/robodojo-storage.service conf/robodojo-storage.timer "$h:/etc/systemd/system/"
+    on "$h" 'chmod 755 /usr/local/bin/robodojo-job /usr/local/bin/rimg /usr/local/bin/robodojo-storage /usr/local/bin/robodojo-sim /etc/slurm/prolog.sh /etc/slurm/epilog.sh
+      systemctl daemon-reload && systemctl enable --now robodojo-storage.timer >/dev/null 2>&1'
   done
+  scp -q conf/job_submit.lua "$CTL:/etc/slurm/"  # slurmctld rereads it when it changes
+  on $CTL 'systemctl start robodojo-storage; rm -f /etc/slurm/storage_blocked'  # the list before block|warn
   on $CTL 'mkdir -p /opt/robodojo-cluster'
-  scp -q ../gateway/slurm_gateway.py "$CTL:/opt/robodojo-cluster/"
+  scp -q ../gateway/slurm_gateway.py ../gateway/images.json "$CTL:/opt/robodojo-cluster/"
   scp -q conf/robodojo-slurm-gateway.service "$CTL:/etc/systemd/system/"
   on $CTL 'systemctl daemon-reload; systemctl restart robodojo-slurm-gateway 2>/dev/null || true'
   scp -q ../node/rdev "$DEBUG:/usr/local/bin/rdev"
@@ -109,6 +113,8 @@ install_tools() {
   on $DEBUG "chmod 755 /usr/local/bin/rdev /usr/local/bin/rjob"
   # the agent skill users link from ~/.claude/skills etc.; written on the NFS server side (/shared is root-squashed)
   on $CTL 'install -d -m 755 /scratch/shared/skills/robodojo-slurm && cat >/scratch/shared/skills/robodojo-slurm/SKILL.md && chmod 644 /scratch/shared/skills/robodojo-slurm/SKILL.md' <../SKILL.md
+  on $CTL 'install -d -m 755 /scratch/shared/skills/robodojo-datagen-ops && cat >/scratch/shared/skills/robodojo-datagen-ops/SKILL.md && chmod 644 /scratch/shared/skills/robodojo-datagen-ops/SKILL.md' <../DATAGEN_SKILL.md
+  on $CTL 'install -d -m 755 /scratch/shared/opt/robodojo && cat >/scratch/shared/opt/robodojo/isaac_render_check.py && chmod 644 /scratch/shared/opt/robodojo/isaac_render_check.py' <conf/isaac/isaac_render_check.py
   # nvcc for building CUDA extensions (cuRobo, flash-attn, ...) in venvs: the nodes have the driver but no toolkit
   on $CTL "[ -x /scratch/shared/opt/$CUDA_TOOLKIT/bin/nvcc ] || { s=\$(rimg pull $CUDA_TOOLKIT_IMAGE | tail -1) &&
     install -d -m 755 /scratch/shared/opt && apptainer exec -B /scratch/shared/opt \$s cp -a /usr/local/$CUDA_TOOLKIT /scratch/shared/opt/; }"
@@ -178,7 +184,7 @@ each 'systemctl enable slurmd >/dev/null 2>&1; systemctl restart slurmd && sleep
 
 echo "== accounting"
 on $CTL 'sacctmgr -i add cluster robodojo >/dev/null 2>&1; sacctmgr -i add account robodojo Description=RoboDojo Organization=banzhi >/dev/null 2>&1
-  sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=-1 MaxJobsPerUser=50 >/dev/null
+  sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=32 MaxJobsPerUser=50 >/dev/null
   sacctmgr -i modify account robodojo set qos=normal defaultqos=normal >/dev/null
   sacctmgr -i add qos debug >/dev/null 2>&1; sacctmgr -i modify qos debug set MaxTRESPerUser=gres/gpu=4 Flags=DenyOnLimit Priority=100 >/dev/null
   scontrol reconfigure

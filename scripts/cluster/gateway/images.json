@@ -1,0 +1,30 @@
+{
+  "/shared/images/common/sim-base-v1.sif": {
+    "use": "仿真底镜像（推荐）：PyTorch 2.9.1 + CUDA 12.8，补齐无头渲染要的 EGL / GL / OSMesa / Vulkan loader / glib，已设 MUJOCO_GL=egl。跑 MuJoCo、SAPIEN（LIBERO、RoboTwin）等仿真，或作为 localimage 底镜像自建；定义文件 scripts/cluster/deploy/conf/sim-base.def"
+  },
+  "/shared/images/common/robodojo-isaac-v2.sif": {
+    "use": "RoboDojo + Isaac Sim 5.1 仿真数采镜像（内含 /root/miniconda3/envs/RoboDojo、IsaacLab、cuRobo、ffmpeg）：G1-D 倒豆子等 Slurm 采集和评测，用法和注意事项见数采 skill；OBS 备份 Employee/chongzheng/images/"
+  },
+  "pytorch/pytorch:2.9.1-cuda12.8-cudnn9-runtime": {
+    "use": "PyTorch 2.9.1 官方运行时镜像，单机 / 多机训练推荐；不带 nvcc，缺渲染库（仿真用 sim-base）"
+  },
+  "pytorch/pytorch:2.8.0-cuda12.8-cudnn9-runtime": {
+    "use": "PyTorch 2.8.0 官方运行时镜像，单机 / 多机训练可用；不带 nvcc"
+  },
+  "pytorch/pytorch:2.8.0-cuda12.8-cudnn9-devel": {
+    "use": "PyTorch 2.8.0 官方开发镜像，带 nvcc 和头文件：编译 CUDA 扩展（flash-attn、cuRobo 等），或作为自建镜像的底"
+  },
+  "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime": {
+    "use": "PyTorch 2.7.1 官方运行时镜像，只用于单卡",
+    "warn": "自带 NCCL 2.26.2，在这批机器上多卡 all-reduce 会崩；多卡训练改用 2.8 / 2.9"
+  },
+  "python:3.11-slim": {
+    "use": "Python 3.11 精简镜像：纯 CPU 作业、数据处理脚本"
+  },
+  "ubuntu:22.04": {
+    "use": "Ubuntu 22.04 基础镜像，从零自建（如 Isaac Sim）时作底"
+  },
+  "/shared/images/chongzheng/robodojo-isaac-base-v1.sif": {
+    "use": "RoboDojo Isaac Sim 镜像的底层（Ubuntu 22.04 + 系统依赖），只在重建 Isaac 镜像时用"
+  }
+}

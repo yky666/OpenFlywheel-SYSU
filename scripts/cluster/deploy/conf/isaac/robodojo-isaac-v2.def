@@ -1,0 +1,11 @@
+# /shared/images/common/robodojo-isaac-v2.sif = v1 + ffmpeg; backup in OBS Employee/chongzheng/images/.
+Bootstrap: localimage
+From: /shared/images/chongzheng/robodojo-isaac-v1.sif
+
+%post
+    # collect.py streams camera video through ffmpeg (utils/save_file.py); same Ubuntu 22.04 package as 5090-2 (4.4.2)
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends ffmpeg
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*

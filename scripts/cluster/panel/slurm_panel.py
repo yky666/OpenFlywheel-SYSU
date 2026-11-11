@@ -8,9 +8,9 @@ submitted on 5090-10 or with scripts/cluster/slurm.py. The cluster's job gateway
 SSH forward on 127.0.0.1:16821: the board's overview uses the admin secret, /slurm/api passes the caller's own Slurm
 JWT (X-SLURM-USER-TOKEN) for slurm.py off the cluster.
 Install: copy next to app.py with bzf.css, bzf.js (the BanzhiFlywheel look the pages share),
-scripts/cluster/SKILL.md as slurm_skill.md and scripts/cluster/DLC_SKILL.md as dlc_skill.md; slurm.html and dlc.html
-into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py after
-`db = DatabaseManager()`:
+scripts/cluster/SKILL.md as slurm_skill.md, DLC_SKILL.md as dlc_skill.md, DATAGEN_SKILL.md as datagen_skill.md;
+slurm.html and dlc.html into templates/; run restyle_index.py once on the panel's templates/index.html; and in app.py
+after `db = DatabaseManager()`:
     from slurm_panel import slurm_bp
     app.register_blueprint(slurm_bp)
 """
@@ -38,6 +38,7 @@ USER_PATHS = re.compile(r"^(gw/v1/(?!admin)|slurm/|slurmdb/|openapi)")
 
 slurm_bp = Blueprint("slurm", __name__)
 _overview = {"at": 0, "data": None}
+_cached = {}  # admin route -> {"at", "data"}
 _eff = {}  # job id -> [utilization sum, samples, latest]; GPU efficiency = sum / samples over the job's run
 
 
@@ -58,6 +59,11 @@ def slurm_page():
 @slurm_bp.route("/slurm/skill.md")
 def slurm_skill():
     return send_file(os.path.join(HERE, "slurm_skill.md"), mimetype="text/markdown")
+
+
+@slurm_bp.route("/slurm/datagen-skill.md")
+def datagen_skill():
+    return send_file(os.path.join(HERE, "datagen_skill.md"), mimetype="text/markdown")
 
 
 @slurm_bp.route("/slurm/bzf.<ext>")
@@ -126,6 +132,30 @@ def slurm_overview():
         e = _eff.get(j["job_id"])
         j["gpu_eff"], j["gpu_util"] = (round(e[0] / e[1]), e[2]) if e else (None, None)
     return jsonify(_overview["data"])
+
+
+def admin_cached(name):
+    """GET /gw/v1/admin/<name>, kept for 60 s."""
+    c = _cached.setdefault(name, {"at": 0, "data": None})
+    if time.time() - c["at"] > 60 or c["data"] is None:
+        try:
+            r = requests.get(GATEWAY + "/gw/v1/admin/" + name, headers={"X-Admin-Secret": admin_secret()}, timeout=60)
+        except requests.RequestException as e:
+            return gateway_error(e)
+        if r.status_code != 200:
+            return Response(r.content, r.status_code, content_type="application/json")
+        c["at"], c["data"] = time.time(), r.json()
+    return jsonify(c["data"])
+
+
+@slurm_bp.route("/slurm/images")
+def slurm_images():
+    return admin_cached("images")
+
+
+@slurm_bp.route("/slurm/storage")
+def slurm_storage():
+    return admin_cached("storage")
 
 
 @slurm_bp.route("/slurm/api/<path:path>", methods=["GET", "POST", "DELETE"])

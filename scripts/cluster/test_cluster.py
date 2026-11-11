@@ -8,7 +8,9 @@ from importlib.machinery import SourceFileLoader
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import tarfile
 import time
@@ -30,6 +32,8 @@ gw = load("slurm_gateway", HERE / "gateway" / "slurm_gateway.py")
 rj = load("robodojo_job", HERE / "node" / "robodojo-job")
 cli = load("slurm_cli", HERE / "slurm.py")
 rimg = load("rimg", HERE / "node" / "rimg")
+st = load("robodojo_storage", HERE / "node" / "robodojo-storage")
+st = load("robodojo_storage", HERE / "node" / "robodojo-storage")
 
 
 def b64(d):
@@ -89,6 +93,117 @@ def test_rimg_sources():
     assert uri == "docker://nvcr.io/nvidia/pytorch:25.01-py3" and name == "nvcr.io_nvidia_pytorch_25.01-py3.sif"
     assert rimg.source("ghcr.io/a/b@sha256:ab")[0] == "docker://ghcr.io/a/b@sha256:ab"
     assert rimg.candidates("docker://nvcr.io/nvidia/pytorch:25.01-py3") == ["docker://nvcr.io/nvidia/pytorch:25.01-py3"]
+
+
+def test_image_list(tmp_path, monkeypatch):
+    for ref in ("ubuntu:22.04", "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime", "nvcr.io/nvidia/pytorch:25.01-py3"):
+        assert gw.cached_ref(rimg.source(ref)[1]) == ref  # the reverse of rimg's cache names
+    for d in ("common", "cache", "ann"):
+        (tmp_path / "images" / d).mkdir(parents=True)
+    (tmp_path / "images" / "common" / "sim-base-v1.sif").write_bytes(b"x")
+    (tmp_path / "images" / "cache" / "docker.io_library_ubuntu_22.04.sif").write_bytes(b"x")
+    (tmp_path / "images" / "cache" / ".docker.io_library_ubuntu_22.04.sif.lock").write_bytes(b"")
+    (tmp_path / "images" / "ann" / "mine.sif").write_bytes(b"xx")
+    (tmp_path / "images" / "ann" / "old-path.sif").symlink_to("../common/sim-base-v1.sif")
+    deffile = "org.label-schema.usage.singularity.deffile."
+    labels = {
+        "sim-base-v1.sif": {deffile + "from": "/scratch/images/docker.io_library_ubuntu_22.04.sif"},
+        "docker.io_library_ubuntu_22.04.sif": {deffile + "bootstrap": "docker"},
+        "mine.sif": {
+            "Description": "ann 的训练环境",
+            "org.opencontainers.image.base.name": f"{rimg.MIRROR}/library/ubuntu:22.04",
+        },
+    }
+    calls = []
+
+    def inspect(cmd, **kw):
+        calls.append(cmd[-1])
+        out = {"data": {"attributes": {"labels": labels[Path(cmd[-1]).name], "helpfile": ""}}}
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(out), "")
+
+    catalog = tmp_path / "images.json"
+    catalog.write_text(json.dumps({"ubuntu:22.04": {"use": "底镜像", "warn": "旧"}}))
+    monkeypatch.setattr(gw, "SHARED", tmp_path)
+    monkeypatch.setattr(gw, "CATALOG", catalog)
+    monkeypatch.setattr(gw, "_labels", {})
+    monkeypatch.setattr(gw.subprocess, "run", inspect)
+    got = {i["image"]: i for i in gw.image_list()}
+    assert set(got) == {"ubuntu:22.04", "/shared/images/common/sim-base-v1.sif", "/shared/images/ann/mine.sif"}
+    ubuntu, common, mine = (
+        got["ubuntu:22.04"],
+        got["/shared/images/common/sim-base-v1.sif"],
+        got["/shared/images/ann/mine.sif"],
+    )
+    assert (ubuntu["kind"], ubuntu["base"], ubuntu["use"], ubuntu["warn"], ubuntu["use_from"]) == (
+        "cache",
+        None,
+        "底镜像",
+        "旧",
+        "catalog",
+    )
+    assert common["base"] == "ubuntu:22.04" and common["use"] is None
+    assert (mine["owner"], mine["use"], mine["use_from"], mine["base"]) == (
+        "ann",
+        "ann 的训练环境",
+        "label",
+        "ubuntu:22.04",
+    )
+    gw.image_list()
+    assert len(calls) == 3  # inspected once per unchanged file
+
+
+def touch(p, age_days=0, data=b"x"):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    t = time.time() - age_days * st.DAY
+    os.utime(p, (t, t))
+    return p
+
+
+def test_storage_expire(tmp_path):
+    root, outside = tmp_path / "tmp", tmp_path / "outside"
+    old, new = touch(root / "ann" / "run" / "a.bin", 30), touch(root / "ann" / "b.bin", -3)
+    assert st.expire(root, 7, time.time()) == 0 and old.exists()  # unpacked just now: old mtime, fresh ctime
+    later = time.time() + 8 * st.DAY  # ctime cannot be set back, so move the clock instead
+    precious = touch(outside / "keep.bin", 30)
+    (root / "ann" / "link").symlink_to(outside)
+    assert st.expire(root, 7, later, keep_uids={os.getuid()}) == 0 and old.exists()
+    st.expire(root, 7, later, keep_top=True)
+    assert not old.exists() and new.exists() and precious.exists()
+    assert not (root / "ann" / "run").exists() and not (root / "ann" / "link").is_symlink() and (root / "ann").is_dir()
+    assert st.expire(tmp_path / "missing", 7, later) == 0
+
+
+def test_storage_images(tmp_path):
+    used, idle = touch(tmp_path / "a.sif", 40), touch(tmp_path / "b.sif", 40)
+    touch(tmp_path / ".a.sif.lock", 2, b"")
+    touch(tmp_path / ".b.sif.lock", 40, b"")
+    half = touch(tmp_path / ".c.sif.123.tmp", 2)
+    assert st.expire_images(tmp_path, 30, time.time()) == 2
+    assert used.exists() and not idle.exists() and not (tmp_path / ".b.sif.lock").exists() and not half.exists()
+    lock = touch(tmp_path / ".a.sif.lock", 40, b"")
+    os.close(rimg.stamp(lock))  # a use moves the lock's mtime to now
+    assert time.time() - lock.stat().st_mtime < 60
+
+
+def test_storage_quota(tmp_path):
+    for u in ("ann", "bob", "cat"):
+        (tmp_path / "home" / u).mkdir(parents=True)
+    sizes = {"home/ann": 160, "images/ann": 10, "home/bob": 500, "home/cat": 100}
+    size = lambda p: sizes.get(p.relative_to(tmp_path).as_posix(), 0) * st.GB  # noqa: E731
+    now = time.time()
+    users = st.check_quota(tmp_path, now, {"cat": [50, 400]}, {}, size)
+    ann, bob, cat = users["ann"], users["bob"], users["cat"]
+    assert ann["total"] == 170 * st.GB and ann["over_since"] == now and ann["blocked"] is None
+    assert "超过软限 100 GB" in ann["warning"] and "硬限 200 GB" in ann["warning"]
+    assert bob["blocked"].startswith("超过硬限") and bob["warning"] is None
+    assert cat["soft"] == 50 * st.GB and cat["over_since"] == now and cat["warning"]
+    later = now + (st.GRACE_DAYS + 1) * st.DAY
+    users = st.check_quota(tmp_path, later, {}, users, size)
+    assert users["ann"]["over_since"] == now and users["ann"]["blocked"].startswith("超过软限")
+    assert users["ann"]["warning"] is None
+    assert users["cat"]["over_since"] is None and users["cat"]["warning"] is None  # back under the default 100 GB
+    assert "ann" in st.report(users, shutil.disk_usage(tmp_path), later)
 
 
 def test_check_write_keeps_public_create_only(monkeypatch):
@@ -167,20 +282,22 @@ def test_cache_reuse_leases_and_gc(tmp_path, monkeypatch):
     assert not p1.exists()
 
 
-def test_normal_qos_has_no_per_user_gpu_cap_and_debug_stays_at_4():
+def test_normal_qos_gpu_cap_is_32_and_debug_stays_at_4():
     deploy = (HERE / "deploy" / "deploy.sh").read_text()
-    assert "gres/gpu=16" not in deploy
-    assert deploy.count("MaxTRESPerUser=gres/gpu=-1") == 2
+    assert "gres/gpu=-1" not in deploy and "gres/gpu=16" not in deploy
+    assert deploy.count("MaxTRESPerUser=gres/gpu=32") == 2
     assert deploy.count("MaxTRESPerUser=gres/gpu=4") == 2
     assert "MaxJobsPerUser=50" in deploy
     skill = (HERE / "SKILL.md").read_text()
-    assert "每人最多 4 卡" in skill and "每人同时最多 16 卡" not in skill
+    assert "每人同时最多 32 卡" in skill and "每人最多 4 卡" in skill
+    assert "每人同时最多 16 卡" not in skill and "不按人限卡数" not in skill
     ops = (HERE / "OPS_SKILL.md").read_text()
-    assert "QOSMaxGRESPerUser" in ops and "每人 4 卡" in ops and "gres/gpu=-1" in ops
-    assert "normal 16" not in ops and "gres/gpu=16" not in ops
+    assert "gres/gpu=32" in ops and "每人 4 卡" in ops and "QOSMaxGRESPerUser" in ops
+    assert "gres/gpu=-1" not in ops and "gres/gpu=16" not in ops and "normal 16" not in ops
     page = (HERE / "panel" / "slurm.html").read_text()
-    assert "每人 4 卡" in page and "每人 16 卡" not in page
-    assert 'QOSMaxGRESPerUser: "debug 已用满每人 4 卡"' in page
+    assert "每人 32 卡" in page and "每人 4 卡" in page
+    assert "每人 16 卡" not in page and "不按人限卡数" not in page
+    assert 'QOSMaxGRESPerUser: "已用满每人 GPU 上限（gpu 32 张，debug 4 张）"' in page
 
 
 def test_pack_code_honors_gitignore(tmp_path):

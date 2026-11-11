@@ -39,6 +39,7 @@ parser.add_argument("--restitution", type=float, default=0.1)
 parser.add_argument("--iters", type=int, default=4, help="solver position iterations per bean")
 parser.add_argument("--rest-offset", type=float, default=REST_OFFSET, help="bean rest offset (m)")
 parser.add_argument("--dt", type=float, default=1 / 600, help="physics dt; the g1d bean collection runs at 600 Hz")
+parser.add_argument("--partitions", type=int, default=8, help="PhysX GPU constraint partitions (g1d_beans_rigid_sim)")
 parser.add_argument("--size", type=float, default=1.0, help="bean size relative to the red bean (mass by volume)")
 parser.add_argument("--axes", type=float, nargs=3, default=(1.0, 1.0, 1.0), help="bean shape: per-axis scale")
 parser.add_argument("--pack", help="write the settled beans as a granular pack here and stop")
@@ -231,6 +232,7 @@ def main():
                 gpu_max_rigid_patch_count=2**22,
                 gpu_found_lost_pairs_capacity=2**23,
                 gpu_total_aggregate_pairs_capacity=2**23,
+                gpu_max_num_partitions=args.partitions,
             ),
         )
     )
@@ -338,6 +340,7 @@ def main():
         count=args.count,
         dt=args.dt,
         iters=args.iters,
+        partitions=args.partitions,
         rest_offset=args.rest_offset,
         friction=args.friction,
         rate_deg_s=args.rate,
