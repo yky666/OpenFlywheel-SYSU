@@ -71,6 +71,19 @@
 
 ## 最近任务
 
+### 服务器物体源码整合：liuxiaofan/objects-paper-knife-refresh
+
+- 来源：`47fee43704d9aef6e7678dd5094985593eb5db31`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+### 裁纸刀封面修正（2026-10-30）
+
+- 卡片误选按字母排序靠前的clamp_lift.png，蓝块为夹持代理，不属于资产。发布无夹块的00_model.png作为首张图；夹持证据保留。check_paper_knife.py同步输出该封面名。验证图片内容与干净sim.png完全相同，并检查平台扫描首张路径；不涉及模型/物理参数改动。
+
+### 裁纸刀当前登记复核（2026-10-30，liuxiaofan/objects-paper-knife-refresh）
+
+- 独立目录 `/data/robodojo-runs/paper-knife-20261030-review`，从origin/main开始；当前确认版本 `62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc`，登记人刘小凡。数据库重算、四张原图哈希一致，尺寸/质量/泛化要求不变。更新生成器来源与版本，按当前登记重新生成、复核；历史失败及代理测试记录保留。
+- 本次重新生成后名称apply/check通过；标准落地四件OK；validation01原生工厂、通道、阻挡、夹持代理及复位通过；仓库检查91 passed、1 skipped、82 subtests passed。仍缺背/底照片及机器人场景抓取证据，保持研究资产、未装共享库。结果见资产REPORT.md和delivery_report.json。
+
 ### 服务器物体源码整合：yangkaiyuan/objects-wooden-arch
 
 - 来源：`9528b292af1ab5b60997e55278abcfe52452a581`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
