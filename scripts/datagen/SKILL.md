@@ -160,6 +160,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
   - 只用没有 train 标记的 seed 目录（评估客户端会拒绝带 train 标记的目录）。
   - 结果里同时报两种成功率：`success_rate` 是任务判据；严格判据可以对评估视频按插件重算，或者在同一组布局上和专家的回放结果对比。
   - 仿真每次运行有随机性，同一个布局至少重复跑 3 次，成功率要附上区间。
+  - 换仿真后端加 `--sim-backend mujoco|isaaclab_newton`（默认 `isaacsim`；也可设 `ROBODOJO_SIM_BACKEND`）。`mujoco` 不需要 Isaac，CPU 上就能跑 G1-D 刚体任务；`isaaclab_newton` 要 Isaac Sim 6 / IsaacLab 3 环境。环境和限制见 `env/backends/README.md`；成绩只和同一后端比较。
 
 ## 常见坑
 

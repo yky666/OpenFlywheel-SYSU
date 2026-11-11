@@ -4,15 +4,12 @@ from importlib import import_module
 import re
 from typing import List, Literal
 
-from isaaclab.assets.articulation import ArticulationCfg
-from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sensors import ContactSensorCfg
 import numpy as np
 from omegaconf import DictConfig, OmegaConf
 import torch
 import transforms3d as t3d
 
-from env.environment.isaac.isaac_rl_env import IsaacRLEnv
+from env.environment.isaaclab_compat import isaaclab_quat, pose_wxyz, wxyz
 from env.global_configs import ENV_REGEX_NAMESPACE
 from env.robot_manager.control_manager import ControlManager, MetaControl
 from utils.ensure_usd_path import ensure_usd_path
@@ -27,7 +24,7 @@ class RobotManager:
         dt,
         device,
     ):
-        self.sim: IsaacRLEnv = None
+        self.sim = None  # IsaacRLEnv, or the MuJoCo backend's MjSimEnv
         self.control_manager = ControlManager(num_envs=num_envs, robot_manager=self)
         self.num_envs = num_envs
         self.env_spacing = env_spacing
@@ -186,7 +183,7 @@ class RobotManager:
         key = self.robot_key[self.robot_list.index(robot)]
         entity_link = key.body_names
         env_origin_pos = deepcopy(self.scene.env_origins)
-        link_pose = key.data.body_link_pose_w.clone()
+        link_pose = pose_wxyz(key.data.body_link_pose_w).clone()
 
         if link_name not in entity_link:
             raise ValueError(f"Link name {link_name} not found in robot {robot.robot_name}")
@@ -284,7 +281,7 @@ class RobotManager:
         key = self.robot_key[self.robot_list.index(robot)]
         body_ids = [key.body_names.index(n) for n in names]
         positions = key.data.body_pos_w[:, body_ids].cpu().numpy()
-        quats = key.data.body_quat_w[:, body_ids].cpu().numpy()
+        quats = wxyz(key.data.body_quat_w[:, body_ids]).cpu().numpy()
         return {
             idx: {
                 "schema": "robodojo.native_normal_contact.v1",
@@ -634,7 +631,7 @@ class RobotManager:
                 is_relative=True,
             )[0]
 
-    def initialize(self, sim: IsaacRLEnv):
+    def initialize(self, sim):
         self.sim = sim
         self.scene = sim.scene
         self.control_dt = sim.cfg.sim.dt * sim.cfg.decimation  # time between control_robot calls
@@ -646,6 +643,9 @@ class RobotManager:
         self.robot_init_joint = [dict() for _ in range(self.num_envs)]
 
     def _get_SceneCfg(self, num_envs, env_spacing, replicate_physics=False):
+        from isaaclab.scene import InteractiveSceneCfg
+        from isaaclab.sensors import ContactSensorCfg
+
         scene_cfg = InteractiveSceneCfg(
             num_envs=num_envs,
             env_spacing=env_spacing,
@@ -742,6 +742,8 @@ class RobotManager:
             robots[0] is left_robot.
             The scene init pose uses left_robot.entity_origin_pose by default.
         """
+        from isaaclab.assets.articulation import ArticulationCfg
+
         if not isinstance(robots, tuple):
             robots = (robots,)
 
@@ -761,29 +763,17 @@ class RobotManager:
             )
 
         if cfg is not None and "actuators" in cfg:
-            # {name: overrides}: replace fields of an actuator group; "like: <group>" starts a new group from another
-            actuators = dict(scene_cfg.actuators)
-            groups = cfg["actuators"]
-            groups = OmegaConf.to_container(groups) if isinstance(groups, DictConfig) else groups
-            for name, overrides in groups.items():
-                overrides = dict(overrides)
-                actuators[name] = actuators[overrides.pop("like", name)].replace(**overrides)
+            actuators = override_actuators(
+                scene_cfg.actuators, cfg["actuators"], lambda group, **kw: group.replace(**kw)
+            )
             scene_cfg = scene_cfg.replace(actuators=actuators)
 
-        joint_pos = dict(scene_cfg.init_state.joint_pos)
-        if cfg is not None and "init_joint_pos" in cfg:
-            # A default pattern (".*_shoulder_.*") matching an overridden joint is dropped, so an override covers
-            # every joint of that pattern.
-            overrides = dict(cfg["init_joint_pos"])
-            joint_pos = {
-                k: v for k, v in joint_pos.items() if k in overrides or not any(re.fullmatch(k, j) for j in overrides)
-            }
-            joint_pos.update(overrides)
+        joint_pos = merge_init_joint_pos(scene_cfg.init_state.joint_pos, cfg)
         scene_cfg = scene_cfg.replace(
             prim_path=f"{ENV_REGEX_NAMESPACE}/robot{idx}",
             init_state=ArticulationCfg.InitialStateCfg(
                 pos=base_pose[:3],
-                rot=base_pose[-4:],
+                rot=isaaclab_quat(base_pose[-4:]),
                 joint_pos=joint_pos,
             ),
         )
@@ -830,6 +820,30 @@ class RobotManager:
     @staticmethod
     def _robot_config_module(robot_name):
         return import_module(f".robot_config.{ROBOT_CONFIG_REGISTRY[robot_name]}", package=__package__)
+
+
+def override_actuators(actuators, groups, replace):
+    """Robot yml `actuators` ({name: overrides}) applied to {name: group}: replace fields of a group; "like: <group>"
+    starts a new group from another. `replace(group, **fields)` copies a group with new fields."""
+    actuators = dict(actuators)
+    groups = OmegaConf.to_container(groups) if isinstance(groups, DictConfig) else groups
+    for name, overrides in groups.items():
+        overrides = dict(overrides)
+        actuators[name] = replace(actuators[overrides.pop("like", name)], **overrides)
+    return actuators
+
+
+def merge_init_joint_pos(joint_pos, cfg):
+    """Default {joint pattern: value} with the robot yml's init_joint_pos. A default pattern (".*_shoulder_.*")
+    matching an overridden joint is dropped, so an override covers every joint of that pattern."""
+    joint_pos = dict(joint_pos)
+    if cfg is not None and "init_joint_pos" in cfg:
+        overrides = dict(cfg["init_joint_pos"])
+        joint_pos = {
+            k: v for k, v in joint_pos.items() if k in overrides or not any(re.fullmatch(k, j) for j in overrides)
+        }
+        joint_pos.update(overrides)
+    return joint_pos
 
 
 ROBOT_CLASS_REGISTRY = {

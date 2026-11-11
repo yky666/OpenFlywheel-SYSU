@@ -5,7 +5,7 @@ import json
 import os
 import sys
 
-from isaaclab.app import AppLauncher
+from env import sim_backend
 
 MAX_INPROC_RESTARTS = 3
 
@@ -77,13 +77,54 @@ parser.add_argument(
     action="store_true",
     help="Allow a seed folder marked as training layouts (split.json); data collection and replay only",
 )
-
-AppLauncher.add_app_launcher_args(parser)
-args_cli = parser.parse_args()
+parser.add_argument(
+    "--sim_backend",
+    choices=sim_backend.BACKENDS,
+    default=None,
+    help=(
+        f"Simulator: isaacsim (default), isaaclab_newton or mujoco. Falls back to ${sim_backend.ENV_VAR}, "
+        "then `backend:` of the sim config."
+    ),
+)
 
 # Safe to import before AppLauncher: env is a namespace package (no __init__)
 # and GLOBAL_CONFIGS only imports os, so this pulls in no app-dependent code.
-from env.global_configs import BENCHMARK, ROOT_DIR
+from env.global_configs import BENCHMARK, ENV_CONFIG_PATH, ROOT_DIR
+
+
+def _sim_config_of(env_cfg_type):
+    """The sim yml the eval config points at (read before any app starts), or {}."""
+    import yaml
+
+    try:
+        with open(os.path.join(ENV_CONFIG_PATH, f"{env_cfg_type}.yml"), encoding="utf-8") as f:
+            sim_name = ((yaml.safe_load(f) or {}).get("config") or {}).get("sim")
+        with open(os.path.join(ENV_CONFIG_PATH, "sim", f"{sim_name}.yml"), encoding="utf-8") as f:
+            return yaml.safe_load(f) or {}
+    except (OSError, TypeError):
+        return {}
+
+
+_pre_args, _ = parser.parse_known_args()
+SIM_BACKEND = sim_backend.select(_pre_args.sim_backend, _sim_config_of(_pre_args.env_cfg_type))
+print(f"[main] simulation backend: {SIM_BACKEND}")
+
+if sim_backend.uses_kit(SIM_BACKEND):
+    from isaaclab.app import AppLauncher
+
+    AppLauncher.add_app_launcher_args(parser)
+    # IsaacLab 3 dropped these CLI flags but its Kit launcher still reads them from the launcher args.
+    _known_flags = {flag for action in parser._actions for flag in action.option_strings}
+    for _flag in ("--headless", "--enable_cameras"):
+        if _flag not in _known_flags:
+            parser.add_argument(_flag, action="store_true")
+else:
+    # The launch scripts pass Kit's flags whatever the backend; MuJoCo has no app, so they are accepted and unused.
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--enable_cameras", action="store_true")
+    parser.add_argument("--kit_args", type=str, default="")
+    parser.add_argument("--device", type=str, default="cpu")
+args_cli = parser.parse_args()
 
 task_registry = importlib.import_module(f"task.{BENCHMARK}.task_registry")
 
@@ -126,7 +167,7 @@ def _physx_monitor_needed(task_name) -> bool:
 if not os.environ.get("ROBODOJO_RUN_ID"):
     os.environ["ROBODOJO_RUN_ID"] = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
-enable_monitor = _physx_monitor_needed(args_cli.task_name)
+enable_monitor = SIM_BACKEND == sim_backend.ISAACSIM and _physx_monitor_needed(args_cli.task_name)
 print(f"[main] PhysX monitor enabled={enable_monitor} (task={args_cli.task_name})")
 if enable_monitor:
     # Start before AppLauncher so Kit inherits the redirected stdout/stderr fds.
@@ -138,10 +179,18 @@ if enable_monitor:
 
     get_monitor().start(enabled=True)
 
-# Camera frames must not lag physics: make each Kit update wait for its frame.
-from env.camera_manager.capture.render_sync import add_zero_delay_kit_args
 
-add_zero_delay_kit_args(args_cli)
+class _NoApp:
+    """simulation_app of a backend without a Kit app."""
+
+    def update(self):
+        pass
+
+    def close(self):
+        pass
+
+    def is_running(self):
+        return True
 
 
 def add_single_gpu_kit_args(args):
@@ -157,11 +206,21 @@ def add_single_gpu_kit_args(args):
     args.kit_args = " ".join(kit).strip()
 
 
-add_single_gpu_kit_args(args_cli)
+if sim_backend.uses_kit(SIM_BACKEND):
+    # Camera frames must not lag physics: make each Kit update wait for its frame.
+    from env.camera_manager.capture.render_sync import add_zero_delay_kit_args
 
-# launch omniverse app
-app_launcher = AppLauncher(args_cli)
-simulation_app = app_launcher.app
+    add_zero_delay_kit_args(args_cli)
+    add_single_gpu_kit_args(args_cli)
+
+    # launch omniverse app
+    app_launcher = AppLauncher(args_cli)
+    simulation_app = app_launcher.app
+else:
+    from env.backends.mujoco.cameras import default_gl_backend
+
+    default_gl_backend()
+    simulation_app = _NoApp()
 
 from omegaconf import OmegaConf
 

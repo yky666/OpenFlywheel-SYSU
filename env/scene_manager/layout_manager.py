@@ -8,7 +8,6 @@ import random
 import re
 from typing import Any, List, Literal
 
-from isaacsim.core.utils.prims import is_prim_path_valid
 import numpy as np
 from omegaconf import DictConfig, OmegaConf, open_dict
 from shapely.geometry import box
@@ -857,7 +856,7 @@ class LayoutManager:
         Returns:
             Next available integer ID for this category
         """
-        while is_prim_path_valid(
+        while self.scene_manager.is_path_taken(
             f"{self.env_roots[env_idx]}/{type}/{cat_name}/{cat_name}_{model_idx}_{self._object_id_counters}"
         ):
             self._object_id_counters += 1

@@ -13,34 +13,19 @@ from isaacsim.sensors.camera import Camera
 import numpy as np
 from numpy import ndarray
 from omegaconf import DictConfig, OmegaConf
-from scipy.spatial.transform import Rotation
 import torch
 
+from env.camera_manager.camera_pose import (
+    REAL_MAP,
+    VISUAL_MAP,
+    intrinsics,
+    layout_offset,
+    pose_matrix,
+    sample_camera_pose,
+)
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
 from env.global_configs import *
 from env.seeding import seed_everywhere
-from env_cfg.camera.template import *
-from utils.rotations import (
-    euler_angles_to_quat,
-)
-
-REAL_MAP = {
-    "Gemini_345Lg": GEMINI_345LG,
-    "third_view": THIRD_VIEW,
-    "d435": D435,
-    "large_d435": LARGE_D435,
-    "dex1_rgb": DEX1_RGB,
-    "g1d_head": G1D_HEAD,
-    "g1d_calib_head_left": G1D_CALIB_HEAD_LEFT,
-    "g1d_calib_head_right": G1D_CALIB_HEAD_RIGHT,
-    "g1d_calib_left_wrist": G1D_CALIB_LEFT_WRIST,
-    "g1d_calib_right_wrist": G1D_CALIB_RIGHT_WRIST,
-}
-
-VISUAL_MAP = {
-    "pinhole": PINHOLE,
-    "d435": PINHOLE,
-}
 
 
 class CameraManager:
@@ -406,50 +391,11 @@ class CameraManager:
             self.camera_poses[env_id] = []
             cam_id = 0
             for camera_name, camera_config in self.camera_config.items():
-                if camera_name in self.random_config:
-                    random_cfg = self.random_config[camera_name]
-                else:
-                    random_cfg = self.random_config.get("common", None)
-
                 cur_camera_xform = self.cameras_xform[env_id][cam_id]
-                random_pos = torch.zeros(3)
-                random_ori = torch.zeros(3)
-                # Only apply randomization if explicitly enabled (for initial setup)
-                # During reset, use_randomization=False to ensure exact base position
-                if use_randomization and random_cfg is not None and random_cfg.get("enabled", False):
-                    if hasattr(random_cfg, "pos") and random_cfg.pos is not None:
-                        random_pos_min = torch.tensor(random_cfg.pos.min)
-                        random_pos_max = torch.tensor(random_cfg.pos.max)
-                        random_pos = torch.from_numpy(np.random.uniform(random_pos_min, random_pos_max))
-                    if hasattr(random_cfg, "ori") and random_cfg.ori is not None:
-                        random_ori_min = torch.tensor(random_cfg.ori.min)
-                        random_ori_max = torch.tensor(random_cfg.ori.max)
-                        random_ori = torch.from_numpy(np.random.uniform(random_ori_min, random_ori_max))
-
-                if hasattr(camera_config.camera, "ori") and camera_config.camera.ori is not None:
-                    if torch.tensor(camera_config.camera.ori).shape[0] == 3:
-                        orientation = euler_angles_to_quat(
-                            torch.tensor(camera_config.camera.ori) + random_ori,
-                            degrees=True,
-                        )
-                    else:
-                        orientation = torch.tensor(camera_config.camera.ori)
-                else:
-                    orientation = euler_angles_to_quat(torch.tensor([0, 0, 0]))
-                if hasattr(camera_config.camera, "pos") and camera_config.camera.pos is not None:
-                    position = torch.tensor(camera_config.camera.pos)
-                else:
-                    position = torch.tensor([0, 0, 1])
-                final_position = position + random_pos
-                offsets = getattr(self, "layout_offsets", None) or []
-                offset = (offsets[env_id] or {}).get(camera_name) if env_id < len(offsets) else None
-                if offset:  # the layout's fixed extrinsic offset: pos in the parent frame, ori in the camera's own
-                    final_position = final_position + torch.tensor(offset.get("pos", [0.0, 0.0, 0.0]))
-                    q = np.asarray(orientation.cpu() if hasattr(orientation, "cpu") else orientation, dtype=float)
-                    turned = Rotation.from_quat(np.roll(q, -1)) * Rotation.from_euler(
-                        "xyz", offset.get("ori", [0.0, 0.0, 0.0]), degrees=True
-                    )
-                    orientation = torch.tensor(np.roll(turned.as_quat(), 1))
+                offset = layout_offset(getattr(self, "layout_offsets", None), env_id, camera_name)
+                final_position, orientation = sample_camera_pose(
+                    camera_name, camera_config, self.random_config, offset, use_randomization
+                )
                 cur_camera_xform.set_local_pose(
                     final_position,
                     orientation,
@@ -480,19 +426,7 @@ class CameraManager:
         Falls back to identity if the camera type has no focal/aperture info (e.g. Kinect USD).
         """
         camera_name = self.camera_names[env_id][cam_id]
-        camera_cfg = self.camera_config[camera_name]
-        args_info = REAL_MAP.get(camera_cfg.camera.type, None)
-        if args_info is None or "focal_length" not in args_info or "horizontal_aperture" not in args_info:
-            return np.eye(3, dtype=np.float64)
-        width, height = args_info["resolution"]
-        fx = (width * args_info["focal_length"]) / args_info["horizontal_aperture"]
-        cx, cy = width / 2.0, height / 2.0
-        fy = fx
-        if args_info.get("horizontal_aperture_offset") is not None:  # calibrated types: fy and principal point
-            fy = (height * args_info["focal_length"]) / args_info["vertical_aperture"]
-            cx -= args_info["horizontal_aperture_offset"] * width / args_info["horizontal_aperture"]
-            cy += args_info["vertical_aperture_offset"] * height / args_info["vertical_aperture"]
-        return np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]], dtype=np.float64)
+        return intrinsics(self.camera_config[camera_name].camera.type)
 
     def get_camera_extrinsics(self, cam_id: int, env_id: int) -> np.ndarray:
         """
@@ -502,18 +436,4 @@ class CameraManager:
         """
         camera_xform = self.cameras_xform[env_id][cam_id]
         pos, quat = camera_xform.get_world_pose()
-        pos = pos.cpu().numpy().astype(np.float64)
-        quat = quat.cpu().numpy().astype(np.float64)
-        w, x, y, z = quat[0], quat[1], quat[2], quat[3]
-        R = np.array(
-            [
-                [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
-                [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
-                [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
-            ],
-            dtype=np.float64,
-        )
-        T = np.eye(4, dtype=np.float64)
-        T[:3, :3] = R
-        T[:3, 3] = pos
-        return T
+        return pose_matrix(pos.cpu().numpy().astype(np.float64), quat.cpu().numpy().astype(np.float64))

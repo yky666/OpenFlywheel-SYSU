@@ -62,8 +62,7 @@ def _outer_op(stage, room, path, room_matrix):
 
 def _material(stage, path, spec, uv_scale):
     if spec["kind"] == "mdl":
-        from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
-
+        from env.scene_manager.objects.mdl_material import create_mdl_material
         from utils.path import resolve_path
 
         mdl = resolve_path(spec["mdl"])

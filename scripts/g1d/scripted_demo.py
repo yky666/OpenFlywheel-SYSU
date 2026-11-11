@@ -36,6 +36,7 @@ from scipy.spatial.transform import Rotation, Slerp
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from env.environment.isaaclab_compat import pose_wxyz  # noqa: E402
 from env.reward_manager.pattern_match import pattern_error, yaw_of  # noqa: E402
 from scripts.objects import (
     block_atomic,  # noqa: E402
@@ -213,6 +214,21 @@ def as_np(x):
     return np.asarray(x.cpu() if hasattr(x, "cpu") else x, dtype=float).reshape(-1)
 
 
+def link_jacobians(art):
+    """(envs, links - 1, 6, dofs) at the link origins in world, PhysX's fixed-base layout, on every sim backend."""
+    view = art.root_view if hasattr(type(art), "root_view") else art.root_physx_view  # IsaacLab 3 / 2 and MuJoCo
+    if not hasattr(view, "get_jacobians"):
+        from env.backends.newton import physics
+
+        return physics.link_jacobians(view)
+    jac = view.get_jacobians()
+    if not hasattr(jac, "cpu"):
+        import warp as wp
+
+        jac = wp.to_torch(jac)
+    return jac
+
+
 def from_wxyz(q):
     return Rotation.from_quat([q[1], q[2], q[3], q[0]])
 
@@ -245,7 +261,7 @@ class Arm:
         return as_np(self.key.data.root_pos_w[0])[:3] - self.origin
 
     def pose(self):
-        link = as_np(self.key.data.body_link_pose_w[0, self.body])
+        link = as_np(pose_wxyz(self.key.data.body_link_pose_w[0, self.body]))
         return link[:3] - self.origin, from_wxyz(link[3:])
 
     def grasp_point(self):
@@ -256,7 +272,7 @@ class Arm:
         pos, rot = self.pose()
         r = rot.apply(self.REACH)
         err = np.r_[point - (pos + r), 0.3 * (rot_t * rot.inv()).as_rotvec()]
-        jac = as_np(self.key.root_physx_view.get_jacobians()[0, self.body - 1][:, self.cols]).reshape(6, -1)
+        jac = as_np(link_jacobians(self.key)[0, self.body - 1][:, self.cols]).reshape(6, -1)
         jac = np.r_[jac[:3] - np.cross(r, jac[3:].T).T, 0.3 * jac[3:]]
         q = self.q()
         lim = as_np(self.key.data.soft_joint_pos_limits[0, self.cols]).reshape(-1, 2) + [0.025, -0.025]

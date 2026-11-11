@@ -14,13 +14,14 @@ from isaacsim.core.utils.prims import (
 )
 import isaacsim.core.utils.stage as stage_utils
 from isaacsim.core.utils.string import find_unique_string_name
-from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
 import numpy as np
 import omni.kit.commands
 from omni.physx.scripts import physicsUtils
 import omni.usd
 from pxr import Gf, Usd, UsdGeom, UsdShade
 import torch
+
+from env.scene_manager.objects.mdl_material import create_mdl_material
 
 
 def resolve_path(path: str) -> str | None:
@@ -124,7 +125,7 @@ class Table(SingleGeometryPrim, SingleRigidPrim):
         try:
             physicsUtils.setup_transform_as_scale_orient_translate(self.prim)
             physicsUtils.set_or_add_translate_op(self.prim, translate=Gf.Vec3f([float(v) for v in self.position]))
-            if isinstance(self.orientation, (list, tuple)) and len(self.orientation) == 4:
+            if isinstance(self.orientation, list | tuple) and len(self.orientation) == 4:
                 w, x, y, z = [float(v) for v in self.orientation]
                 physicsUtils.set_or_add_orient_op(
                     self.prim,

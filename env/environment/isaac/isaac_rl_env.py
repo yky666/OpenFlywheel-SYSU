@@ -2,10 +2,40 @@ from collections.abc import Sequence
 
 from isaaclab.envs import DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sim import PhysxCfg, SimulationCfg
+from isaaclab.sim import SimulationCfg
 from isaaclab.utils import configclass
 
+try:
+    from isaaclab.sim import PhysxCfg
+
+    _PHYSX_FIELD = "physx"
+except ImportError:  # IsaacLab 3
+    from isaaclab_physx.physics import PhysxCfg
+
+    _PHYSX_FIELD = "physics"
+
+from env import sim_backend
 from env.environment.isaac.direct_rl_env import CustomDirectRLEnv
+
+
+def _replicate_env_0(scene):
+    """IsaacLab 3 version of clone_environments(copy_from_source=True) for a scene the task authored in USD.
+
+    PhysX parses the stage itself; Newton simulates only what is imported into its model builder, which IsaacLab 3
+    fills from the scene's asset cfgs, and ours has none (env/backends/newton/physics.py).
+    """
+    from isaaclab import cloner
+    import numpy as np
+
+    num_envs, source = scene.num_envs, scene.env_prim_paths[0]
+    template = source.rsplit("_", 1)[0] + "_{}"
+    positions = np.asarray(scene.env_origins.cpu(), dtype=np.float32)
+    if num_envs > 1:
+        cloner.usd_replicate(scene.stage, [source], [template], np.arange(1, num_envs), positions=positions[1:])
+    if sim_backend.current() == sim_backend.ISAACLAB_NEWTON:
+        from env.backends.newton import physics
+
+        physics.replicate(scene)
 
 
 @configclass
@@ -23,7 +53,7 @@ class IsaacRLEnvCfg(DirectRLEnvCfg):
     sim: SimulationCfg = SimulationCfg(
         device="cuda:0",
         gravity=(0.0, 0.0, -9.81),
-        physx=PhysxCfg(),
+        **{_PHYSX_FIELD: PhysxCfg()},
     )
 
 
@@ -37,7 +67,10 @@ class IsaacRLEnv(CustomDirectRLEnv):
 
     def _setup_scene(self):
         self.func["_setup_scene"](self)
-        self.scene.clone_environments(copy_from_source=True)
+        if hasattr(self.scene, "clone_environments"):
+            self.scene.clone_environments(copy_from_source=True)
+        else:
+            _replicate_env_0(self.scene)
         self.func["_post_setup_scene"](self)
 
     def _get_observations(self):
