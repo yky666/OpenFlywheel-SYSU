@@ -6,8 +6,9 @@ Run in the LeRobot env (lerobot==0.4.4 and h5py), repo root; nothing is uploaded
 Takes the first --episodes accepted episodes with distinct layouts (planned object poses) of the --run batches in
 order (repeat --run for batches of other hosts or scenes), stages them as data/<name>/<task>/<env_cfg>/data/*.hdf5
 (the converter's input; one folder per env config, converted in name order), converts into <first run>/lerobot/<name>,
-then checks every episode's length, instruction, and first and last frame against its HDF5. Fails instead of shipping
-fewer or unverified episodes. Run scripts/datagen/audit.py on the result next.
+then checks every episode's length, instruction, and first and last frame against its HDF5 (--shards N: N converters
+on contiguous slices in parallel, joined by LeRobot's aggregate_datasets, for thousands of episodes). Fails instead of
+shipping fewer or unverified episodes. Run scripts/datagen/audit.py on the result next.
 """
 
 import argparse
@@ -79,6 +80,45 @@ def convert(pattern, name, episodes, output):
     StreamingVideoEncoder.__init__ = lossless_init
     sys.argv = [str(CONVERTER), pattern, "--repo_id", name, "--max_episode", str(episodes)]
     converter.main()
+
+
+def stage(staging, task, chosen):
+    """<staging>/<task>/<env_cfg>/data/episode_<i>.hdf5 links to `chosen`, the converter's input."""
+    for env_cfg in sorted({q["env_cfg"] for _, q in chosen}):
+        inputs = staging / task / env_cfg / "data"
+        inputs.mkdir(parents=True)
+        for index, (path, _) in enumerate(c for c in chosen if c[1]["env_cfg"] == env_cfg):
+            (inputs / f"episode_{index:06d}.hdf5").symlink_to(path.resolve())
+
+
+def shard_slices(count, shards):
+    """Contiguous [start, end) slices of `count` episodes for `shards` converters; joined in order they keep
+    `chosen`'s order (env configs in name order, as the single converter takes them)."""
+    size = -(-count // shards)
+    return [(i, min(i + size, count)) for i in range(0, count, size)]
+
+
+def convert_shards(name, task, chosen, output, shards):
+    """The converter on contiguous slices of `chosen` in parallel, joined into <output>/<name> by LeRobot's
+    aggregate_datasets (as rsi_release.convert)."""
+    from concurrent.futures import ProcessPoolExecutor
+    import multiprocessing
+
+    work = output / f"{name}.shards"
+    names, jobs = [], []
+    for k, (start, end) in enumerate(shard_slices(len(chosen), shards)):
+        names.append(f"{name}_shard{k:03d}")
+        stage(ROOT / "data" / names[-1], task, chosen[start:end])
+        jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work))
+    # Not multiprocessing.Pool: its daemonic workers cannot start LeRobot's image writer processes.
+    with ProcessPoolExecutor(len(jobs), mp_context=multiprocessing.get_context("spawn")) as pool:
+        list(pool.map(convert, *zip(*jobs, strict=True)))
+    from lerobot.datasets.aggregate import aggregate_datasets
+
+    aggregate_datasets(names, name, roots=[work / n for n in names], aggr_root=output / name)
+    for n in names:
+        shutil.rmtree(ROOT / "data" / n)
+    shutil.rmtree(work)
 
 
 def verify(dataset_dir, name, chosen):
@@ -161,6 +201,7 @@ def main():
     parser.add_argument("--episodes", type=int, required=True)
     parser.add_argument("--name", required=True, help="dataset name (LeRobot repo id)")
     parser.add_argument("--output", type=Path, help="default <first run>/lerobot; the dataset goes to <output>/<name>")
+    parser.add_argument("--shards", type=int, default=1, help="converter processes in parallel (each AV1-encodes)")
     args = parser.parse_args()
     output = (args.output or args.run[0] / "lerobot").resolve()
     dataset_dir = output / args.name
@@ -172,15 +213,14 @@ def main():
         parser.error("the runs were collected with different code revisions")
     config = configs[0] if len(configs) == 1 else dict(revision=configs[0].get("revision"), runs=configs)
     chosen = select([run / "raw" for run in args.run], args.episodes)
-    task, env_cfgs = chosen[0][1]["task"], sorted({q["env_cfg"] for _, q in chosen})
-    for env_cfg in env_cfgs:
-        inputs = staging / task / env_cfg / "data"
-        inputs.mkdir(parents=True)
-        for index, (path, _) in enumerate(c for c in chosen if c[1]["env_cfg"] == env_cfg):
-            (inputs / f"episode_{index:06d}.hdf5").symlink_to(path.resolve())
-    convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
+    task = chosen[0][1]["task"]
+    if args.shards == 1:
+        stage(staging, task, chosen)
+        convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
+    else:
+        convert_shards(args.name, task, chosen, output, args.shards)
     verification = verify(dataset_dir, args.name, chosen)
-    shutil.rmtree(staging)
+    shutil.rmtree(staging, ignore_errors=True)
     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")
     provenance = [dict(raw=str(path.resolve()), **quality) for path, quality in chosen]
     (dataset_dir / "collection_quality.json").write_text(json.dumps(provenance, indent=2) + "\n")

@@ -147,6 +147,14 @@ class RecorderTests(unittest.TestCase):
                 v2.audit(dict(grip_command=grip), quality)
         self.assertEqual(v2.gripper_keys(dict.fromkeys(KEYS)), ["left_ee_joint_state", "right_ee_joint_state"])
 
+    def test_export_shards_cover_every_episode_once_in_order(self):
+        from scripts.datagen import export
+
+        for count, shards in ((5000, 32), (10, 3), (7, 7), (3, 8)):
+            slices = export.shard_slices(count, shards)
+            self.assertLessEqual(len(slices), shards)
+            self.assertEqual([i for a, b in slices for i in range(a, b)], list(range(count)))
+
     def test_export_takes_accepted_episodes_with_distinct_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
             raw = Path(directory) / "seed100"
