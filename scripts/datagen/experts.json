@@ -348,6 +348,30 @@
           "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
         }
       }
+    ],
+    "g1d_pick_anything": [
+      {
+        "version": "v1",
+        "plugin": "g1d_pick_anything",
+        "acceptance": "pick_anything_v1",
+        "commit": "dea35dbc6544c6dbe08ca97a016ae00723bcb04e",
+        "created": "2026-11-11",
+        "summary": "第一版：顶抓目标窄边，按位置的抓取偏航（布局转好），每个关键点等限速后的手臂到位，抬 13 cm",
+        "sources": {
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "52101f62d3abe29095abcea5c39f22a66d237213efecb1b00da7ef2ec332c5c3",
+          "scripts/datagen/plugins/g1d_pick_anything.py": "4e7ce492322350f8461a334c8b1019fdab93b1441e2d60e60073fee6cad359dd",
+          "scripts/g1d/pick_bucket_demo.py": "6eed5d7e56e126bb162f1e7d5b1db527c84db3626ff7be147950f4e54a4270b3",
+          "scripts/g1d/scripted_demo.py": "381263a5df11e7dcb9a4b763233e9b2f3315bf1366d7e91d3fa476796fe1f617",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/pick_anything.py": "25f666d52b6f13544af06c93adfc3f63e748da1de982ac1fee5d9eaac3df0ce6",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
+      }
     ]
   }
 }
