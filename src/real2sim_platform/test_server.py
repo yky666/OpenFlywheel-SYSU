@@ -919,6 +919,44 @@ def test_scene_review(tmp_path, monkeypatch):
         httpd.shutdown()
 
 
+def test_scene_libraries(tmp_path, monkeypatch):
+    libs = tmp_path / "scene_libraries"
+    monkeypatch.setattr(server, "SCENE_LIBS_DIR", libs)
+    (libs / "gr" / "preview" / "s1").mkdir(parents=True)
+    (libs / "gr" / "preview" / "s1" / "overview.jpg").write_bytes(b"jpg")
+    (libs / "gr" / "library.json").write_text(json.dumps({"name": "GR", "license": "CC BY-NC-SA 4.0"}))
+    scenes = [{"id": "s1", "category": "home", "objects": 3}, {"id": "s2"}, {"id": "../x"}]
+    (libs / "gr" / "scenes.json").write_text(json.dumps(scenes))
+    (libs / "orphan").mkdir()
+    (libs / "orphan" / "scenes.json").write_text(json.dumps([{"id": "s9"}]))  # no library.json: not shown
+    found = server.scan_library_scenes()
+    assert sorted(found) == ["gr/s1", "gr/s2"]
+    assert found["gr/s1"]["source"] == "library" and found["gr/s1"]["objects"] == 3
+    assert [Path(p).name for p in found["gr/s1"]["renders"]] == ["overview.jpg"] and found["gr/s2"]["renders"] == []
+    assert server.scene_libraries() == [{"name": "GR", "license": "CC BY-NC-SA 4.0", "id": "gr", "scenes": 3}]
+    store = server.Store(tmp_path / "db.sqlite3")
+    store.add_user("boss", "password1", "管理员", admin=True)
+    store.sync("scene", found)
+    server.Handler.store, server.Handler.scan_args, server.Handler.roots = store, (tmp_path, [tmp_path]), [tmp_path]
+    server.Handler.failures, server.core.FAIL_DELAY = {}, 0
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        cookie = {"Cookie": f"{server.COOKIE}={store.open_session('boss')}"}
+
+        def call(method, path):
+            conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port)
+            conn.request(method, path, headers=cookie)
+            resp = conn.getresponse()
+            return resp.status, json.loads(resp.read() or "null")
+
+        assert call("DELETE", f"/api/items?kind=scene&id={quote('gr/s1', safe='')}")[0] == 409
+        assert store.get("scene", "gr/s1")
+        assert call("GET", "/api/info")[1]["scene_libraries"][0]["id"] == "gr"
+    finally:
+        httpd.shutdown()
+
+
 def test_benchmarks(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "EVALS_DIR", tmp_path / "evals")
     store = server.Store(tmp_path / "db.sqlite3")

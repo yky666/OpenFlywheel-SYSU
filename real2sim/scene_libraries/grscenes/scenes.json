@@ -1,0 +1,1592 @@
+[
+ {
+  "id": "MV4AFHQKTKJZ2AABAAAAADQ8",
+  "category": "commercial",
+  "entry": "scenes/MV4AFHQKTKJZ2AABAAAAADQ8_usd/start_result_interaction.usd",
+  "size_m": [
+   12.86,
+   11.34,
+   3.04
+  ],
+  "name": "商业空间 MV4AFHQK",
+  "dir": "extracted/commercial_scenes/scenes/MV4AFHQKTKJZ2AABAAAAADQ8_usd",
+  "objects": 987,
+  "articulated": 25,
+  "bytes": 2130951744,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": true,
+   "load_note": "4833 个网格，39 个可动关节",
+   "render": true,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV4AFHQKTKJZ2AABAAAAADY8",
+  "category": "commercial",
+  "entry": "scenes/MV4AFHQKTKJZ2AABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV4AFHQK",
+  "dir": "extracted/commercial_scenes/scenes/MV4AFHQKTKJZ2AABAAAAADY8_usd",
+  "objects": 3499,
+  "articulated": 43,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV4AFHQKTKJZ2AABAAAAAEA8",
+  "category": "commercial",
+  "entry": "scenes/MV4AFHQKTKJZ2AABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV4AFHQK",
+  "dir": "extracted/commercial_scenes/scenes/MV4AFHQKTKJZ2AABAAAAAEA8_usd",
+  "objects": 1963,
+  "articulated": 16,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV4AFHQKTKJZ2AABAAAAAEI8",
+  "category": "commercial",
+  "entry": "scenes/MV4AFHQKTKJZ2AABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV4AFHQK",
+  "dir": "extracted/commercial_scenes/scenes/MV4AFHQKTKJZ2AABAAAAAEI8_usd",
+  "objects": 2187,
+  "articulated": 45,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV5M25QKTKJZ2AABAAAAAAA8",
+  "category": "commercial",
+  "entry": "scenes/MV5M25QKTKJZ2AABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV5M25QK",
+  "dir": "extracted/commercial_scenes/scenes/MV5M25QKTKJZ2AABAAAAAAA8_usd",
+  "objects": 794,
+  "articulated": 13,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV5M25QKTKJZ2AABAAAAAAI8",
+  "category": "commercial",
+  "entry": "scenes/MV5M25QKTKJZ2AABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV5M25QK",
+  "dir": "extracted/commercial_scenes/scenes/MV5M25QKTKJZ2AABAAAAAAI8_usd",
+  "objects": 596,
+  "articulated": 17,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV5M25QKTKJZ2AABAAAAAAQ8",
+  "category": "commercial",
+  "entry": "scenes/MV5M25QKTKJZ2AABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV5M25QK",
+  "dir": "extracted/commercial_scenes/scenes/MV5M25QKTKJZ2AABAAAAAAQ8_usd",
+  "objects": 710,
+  "articulated": 22,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV5M25QKTKJZ2AABAAAAAAY8",
+  "category": "commercial",
+  "entry": "scenes/MV5M25QKTKJZ2AABAAAAAAY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV5M25QK",
+  "dir": "extracted/commercial_scenes/scenes/MV5M25QKTKJZ2AABAAAAAAY8_usd",
+  "objects": 1257,
+  "articulated": 31,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV5M25QKTKJZ2AABAAAAAEI8",
+  "category": "commercial",
+  "entry": "scenes/MV5M25QKTKJZ2AABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV5M25QK",
+  "dir": "extracted/commercial_scenes/scenes/MV5M25QKTKJZ2AABAAAAAEI8_usd",
+  "objects": 1572,
+  "articulated": 22,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAAAA8",
+  "category": "commercial",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV7J6NIK",
+  "dir": "extracted/commercial_scenes/scenes/MV7J6NIKTKJZ2AABAAAAAAA8_usd",
+  "objects": 1281,
+  "articulated": 29,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAAAI8",
+  "category": "commercial",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MV7J6NIK",
+  "dir": "extracted/commercial_scenes/scenes/MV7J6NIKTKJZ2AABAAAAAAI8_usd",
+  "objects": 1162,
+  "articulated": 34,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVJWVGYKTLDAYAABAAAAAAQ8",
+  "category": "commercial",
+  "entry": "scenes/MVJWVGYKTLDAYAABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVJWVGYK",
+  "dir": "extracted/commercial_scenes/scenes/MVJWVGYKTLDAYAABAAAAAAQ8_usd",
+  "objects": 1446,
+  "articulated": 45,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVSGSAIKTKJ66AABAAAAADY8",
+  "category": "commercial",
+  "entry": "scenes/MVSGSAIKTKJ66AABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVSGSAIK",
+  "dir": "extracted/commercial_scenes/scenes/MVSGSAIKTKJ66AABAAAAADY8_usd",
+  "objects": 421,
+  "articulated": 12,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVSGSAIKTKJ66AABAAAAAEA8",
+  "category": "commercial",
+  "entry": "scenes/MVSGSAIKTKJ66AABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVSGSAIK",
+  "dir": "extracted/commercial_scenes/scenes/MVSGSAIKTKJ66AABAAAAAEA8_usd",
+  "objects": 621,
+  "articulated": 11,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVSYCXYKTKJ66AABAAAAAAA8",
+  "category": "commercial",
+  "entry": "scenes/MVSYCXYKTKJ66AABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVSYCXYK",
+  "dir": "extracted/commercial_scenes/scenes/MVSYCXYKTKJ66AABAAAAAAA8_usd",
+  "objects": 1139,
+  "articulated": 15,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVSYCXYKTKJ66AABAAAAACY8",
+  "category": "commercial",
+  "entry": "scenes/MVSYCXYKTKJ66AABAAAAACY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVSYCXYK",
+  "dir": "extracted/commercial_scenes/scenes/MVSYCXYKTKJ66AABAAAAACY8_usd",
+  "objects": 1211,
+  "articulated": 8,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVSYCXYKTKJ66AABAAAAADA8",
+  "category": "commercial",
+  "entry": "scenes/MVSYCXYKTKJ66AABAAAAADA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVSYCXYK",
+  "dir": "extracted/commercial_scenes/scenes/MVSYCXYKTKJ66AABAAAAADA8_usd",
+  "objects": 412,
+  "articulated": 8,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVSYCXYKTKJ66AABAAAAADI8",
+  "category": "commercial",
+  "entry": "scenes/MVSYCXYKTKJ66AABAAAAADI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MVSYCXYK",
+  "dir": "extracted/commercial_scenes/scenes/MVSYCXYKTKJ66AABAAAAADI8_usd",
+  "objects": 1400,
+  "articulated": 19,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAABY8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAABY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAABY8_usd",
+  "objects": 1469,
+  "articulated": 84,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAACA8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAACA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAACA8_usd",
+  "objects": 1080,
+  "articulated": 51,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAACI8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAACI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAACI8_usd",
+  "objects": 341,
+  "articulated": 12,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAACQ8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAACQ8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAACQ8_usd",
+  "objects": 1328,
+  "articulated": 17,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAACY8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAACY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAACY8_usd",
+  "objects": 2506,
+  "articulated": 23,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAADA8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAADA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAADA8_usd",
+  "objects": 597,
+  "articulated": 24,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAADI8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAADI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAADI8_usd",
+  "objects": 369,
+  "articulated": 15,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAADQ8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAADQ8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAADQ8_usd",
+  "objects": 780,
+  "articulated": 16,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAADY8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAADY8_usd",
+  "objects": 3758,
+  "articulated": 18,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAAEA8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAAEA8_usd",
+  "objects": 2119,
+  "articulated": 42,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWF4WLIKTIFZIAABAAAAAEI8",
+  "category": "commercial",
+  "entry": "scenes/MWF4WLIKTIFZIAABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWF4WLIK",
+  "dir": "extracted/commercial_scenes/scenes/MWF4WLIKTIFZIAABAAAAAEI8_usd",
+  "objects": 348,
+  "articulated": 12,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWHLEPQKTIFZIAABAAAAAAA8",
+  "category": "commercial",
+  "entry": "scenes/MWHLEPQKTIFZIAABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "商业空间 MWHLEPQK",
+  "dir": "extracted/commercial_scenes/scenes/MWHLEPQKTIFZIAABAAAAAAA8_usd",
+  "objects": 356,
+  "articulated": 16,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAADA8",
+  "category": "home",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAADA8_usd/start_result_interaction.usd",
+  "name": "住宅 MV7J6NIK",
+  "dir": "extracted/home_scenes/scenes/MV7J6NIKTKJZ2AABAAAAADA8_usd",
+  "objects": 1105,
+  "articulated": 63,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAADI8",
+  "category": "home",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAADI8_usd/start_result_interaction.usd",
+  "name": "住宅 MV7J6NIK",
+  "dir": "extracted/home_scenes/scenes/MV7J6NIKTKJZ2AABAAAAADI8_usd",
+  "objects": 724,
+  "articulated": 58,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAADQ8",
+  "category": "home",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAADQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MV7J6NIK",
+  "dir": "extracted/home_scenes/scenes/MV7J6NIKTKJZ2AABAAAAADQ8_usd",
+  "objects": 522,
+  "articulated": 49,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAADY8",
+  "category": "home",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "住宅 MV7J6NIK",
+  "dir": "extracted/home_scenes/scenes/MV7J6NIKTKJZ2AABAAAAADY8_usd",
+  "objects": 553,
+  "articulated": 48,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAAEA8",
+  "category": "home",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "住宅 MV7J6NIK",
+  "dir": "extracted/home_scenes/scenes/MV7J6NIKTKJZ2AABAAAAAEA8_usd",
+  "objects": 644,
+  "articulated": 56,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MV7J6NIKTKJZ2AABAAAAAEI8",
+  "category": "home",
+  "entry": "scenes/MV7J6NIKTKJZ2AABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "住宅 MV7J6NIK",
+  "dir": "extracted/home_scenes/scenes/MV7J6NIKTKJZ2AABAAAAAEI8_usd",
+  "objects": 567,
+  "articulated": 57,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAAAA8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAAAA8_usd",
+  "objects": 955,
+  "articulated": 48,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAAAI8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAAAI8_usd",
+  "objects": 657,
+  "articulated": 46,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAAAQ8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAAAQ8_usd",
+  "objects": 638,
+  "articulated": 52,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAAAY8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAAAY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAAAY8_usd",
+  "objects": 679,
+  "articulated": 63,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAABA8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAABA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAABA8_usd",
+  "objects": 815,
+  "articulated": 36,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAABI8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAABI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAABI8_usd",
+  "objects": 670,
+  "articulated": 42,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAABQ8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAABQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAABQ8_usd",
+  "objects": 715,
+  "articulated": 44,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAABY8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAABY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAABY8_usd",
+  "objects": 921,
+  "articulated": 172,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAACA8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAACA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAACA8_usd",
+  "objects": 599,
+  "articulated": 53,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAACI8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAACI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAACI8_usd",
+  "objects": 491,
+  "articulated": 32,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAACQ8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAACQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAACQ8_usd",
+  "objects": 745,
+  "articulated": 59,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAACY8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAACY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAACY8_usd",
+  "objects": 1755,
+  "articulated": 61,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAADA8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAADA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAADA8_usd",
+  "objects": 722,
+  "articulated": 53,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAADI8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAADI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAADI8_usd",
+  "objects": 796,
+  "articulated": 46,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAADQ8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAADQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAADQ8_usd",
+  "objects": 617,
+  "articulated": 50,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAADY8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAADY8_usd",
+  "objects": 474,
+  "articulated": 51,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAAEA8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAAEA8_usd",
+  "objects": 1230,
+  "articulated": 76,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUCSQAKTKJ5EAABAAAAAEI8",
+  "category": "home",
+  "entry": "scenes/MVUCSQAKTKJ5EAABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUCSQAK",
+  "dir": "extracted/home_scenes/scenes/MVUCSQAKTKJ5EAABAAAAAEI8_usd",
+  "objects": 524,
+  "articulated": 49,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHL5YKTKJ5EAABAAAAAAA8",
+  "category": "home",
+  "entry": "scenes/MVUHL5YKTKJ5EAABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHL5YK",
+  "dir": "extracted/home_scenes/scenes/MVUHL5YKTKJ5EAABAAAAAAA8_usd",
+  "objects": 1020,
+  "articulated": 60,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHL5YKTKJ5EAABAAAAAAI8",
+  "category": "home",
+  "entry": "scenes/MVUHL5YKTKJ5EAABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHL5YK",
+  "dir": "extracted/home_scenes/scenes/MVUHL5YKTKJ5EAABAAAAAAI8_usd",
+  "objects": 785,
+  "articulated": 51,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHL5YKTKJ5EAABAAAAAAQ8",
+  "category": "home",
+  "entry": "scenes/MVUHL5YKTKJ5EAABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHL5YK",
+  "dir": "extracted/home_scenes/scenes/MVUHL5YKTKJ5EAABAAAAAAQ8_usd",
+  "objects": 1009,
+  "articulated": 53,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAAAA8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAAAA8_usd",
+  "objects": 807,
+  "articulated": 52,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAAAI8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAAAI8_usd",
+  "objects": 589,
+  "articulated": 49,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAAAQ8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAAAQ8_usd",
+  "objects": 753,
+  "articulated": 50,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAAAY8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAAAY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAAAY8_usd",
+  "objects": 753,
+  "articulated": 61,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAABA8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAABA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAABA8_usd",
+  "objects": 606,
+  "articulated": 48,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAABI8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAABI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAABI8_usd",
+  "objects": 768,
+  "articulated": 56,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAABQ8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAABQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAABQ8_usd",
+  "objects": 887,
+  "articulated": 68,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAABY8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAABY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAABY8_usd",
+  "objects": 696,
+  "articulated": 39,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAACA8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAACA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAACA8_usd",
+  "objects": 652,
+  "articulated": 52,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAACI8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAACI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAACI8_usd",
+  "objects": 1125,
+  "articulated": 77,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAACQ8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAACQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAACQ8_usd",
+  "objects": 968,
+  "articulated": 63,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAACY8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAACY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAACY8_usd",
+  "objects": 377,
+  "articulated": 35,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAADA8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAADA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAADA8_usd",
+  "objects": 736,
+  "articulated": 55,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAADI8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAADI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAADI8_usd",
+  "objects": 659,
+  "articulated": 55,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAADQ8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAADQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAADQ8_usd",
+  "objects": 1224,
+  "articulated": 48,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAADY8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAADY8_usd",
+  "objects": 1155,
+  "articulated": 66,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAAEA8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAAEA8_usd",
+  "objects": 1036,
+  "articulated": 61,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MVUHLWYKTKJ5EAABAAAAAEI8",
+  "category": "home",
+  "entry": "scenes/MVUHLWYKTKJ5EAABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "住宅 MVUHLWYK",
+  "dir": "extracted/home_scenes/scenes/MVUHLWYKTKJ5EAABAAAAAEI8_usd",
+  "objects": 1307,
+  "articulated": 62,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAAAA8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAAAA8_usd",
+  "objects": 1326,
+  "articulated": 90,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAAAI8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAAAI8_usd",
+  "objects": 543,
+  "articulated": 60,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAAAQ8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAAAQ8_usd",
+  "objects": 684,
+  "articulated": 50,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAAAY8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAAAY8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAAAY8_usd",
+  "objects": 627,
+  "articulated": 55,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAABA8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAABA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAABA8_usd",
+  "objects": 789,
+  "articulated": 59,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAABI8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAABI8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAABI8_usd",
+  "objects": 448,
+  "articulated": 41,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAABQ8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAABQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAABQ8_usd",
+  "objects": 757,
+  "articulated": 66,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAABY8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAABY8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAABY8_usd",
+  "objects": 678,
+  "articulated": 56,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAACA8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAACA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAACA8_usd",
+  "objects": 513,
+  "articulated": 45,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAADA8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAADA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAADA8_usd",
+  "objects": 702,
+  "articulated": 64,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAADI8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAADI8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAADI8_usd",
+  "objects": 958,
+  "articulated": 65,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAADQ8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAADQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAADQ8_usd",
+  "objects": 428,
+  "articulated": 54,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAADY8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAADY8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAADY8_usd",
+  "objects": 569,
+  "articulated": 67,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAAEA8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAAEA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAAEA8_usd",
+  "objects": 374,
+  "articulated": 42,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWAX5JYKTKJZ2AABAAAAAEI8",
+  "category": "home",
+  "entry": "scenes/MWAX5JYKTKJZ2AABAAAAAEI8_usd/start_result_interaction.usd",
+  "name": "住宅 MWAX5JYK",
+  "dir": "extracted/home_scenes/scenes/MWAX5JYKTKJZ2AABAAAAAEI8_usd",
+  "objects": 644,
+  "articulated": 60,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAAAA8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAAAA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAAAA8_usd",
+  "objects": 532,
+  "articulated": 52,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAAAI8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAAAI8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAAAI8_usd",
+  "objects": 697,
+  "articulated": 51,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAAAQ8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAAAQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAAAQ8_usd",
+  "objects": 470,
+  "articulated": 56,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAAAY8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAAAY8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAAAY8_usd",
+  "objects": 543,
+  "articulated": 57,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAABA8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAABA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAABA8_usd",
+  "objects": 521,
+  "articulated": 55,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAABI8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAABI8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAABI8_usd",
+  "objects": 958,
+  "articulated": 69,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAABQ8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAABQ8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAABQ8_usd",
+  "objects": 860,
+  "articulated": 61,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAABY8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAABY8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAABY8_usd",
+  "objects": 508,
+  "articulated": 45,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ },
+ {
+  "id": "MWBGLKQKTKJZ2AABAAAAACA8",
+  "category": "home",
+  "entry": "scenes/MWBGLKQKTKJZ2AABAAAAACA8_usd/start_result_interaction.usd",
+  "name": "住宅 MWBGLKQK",
+  "dir": "extracted/home_scenes/scenes/MWBGLKQKTKJZ2AABAAAAACA8_usd",
+  "objects": 616,
+  "articulated": 59,
+  "validation": {
+   "download": "SHA-256 与 Hugging Face 版本一致",
+   "load": null,
+   "load_note": "",
+   "render": null,
+   "render_note": ""
+  }
+ }
+]

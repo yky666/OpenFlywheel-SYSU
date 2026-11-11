@@ -1,0 +1,23 @@
+{
+ "name": "SceneSmith",
+ "org": "Nicholas Pfaff 等（MIT）",
+ "url": "https://huggingface.co/datasets/nepfaff/scenesmith-example-scenes",
+ "license": "Apache 2.0",
+ "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+ "license_note": "可商用，保留许可和署名声明即可",
+ "commercial": true,
+ "description": "按文字描述自动生成的室内场景：179 个单房间、31 个多房间整屋，每个场景都附带 Drake、MuJoCo 和 USD 三种格式",
+ "revision": "5425b6ac0ee7d5043af75f9ec78494cf5c94f3ca",
+ "categories": {"house": "整屋（多房间）", "room": "单房间"},
+ "limits": [
+  "没有天花板，也不带灯，渲染时要自己加光源",
+  "物体是生成出来的网格，细节和材质不如艺术家手工建模；部分家具焊死在地上（welded），不能移动",
+  "用的是 mujoco/usd/ 里的 USD（MuJoCo 导出），单位米、Z 轴朝上",
+  "不是我们的实物孪生：尺寸和材质跟实验室工位无关"
+ ],
+ "storage": {
+  "nas": "dsw-1:/mnt/workspace/r2s-scene-sources/scenesmith",
+  "oss": "dsw-1:/mnt/data/r2s-scene-sources/scenesmith"
+ },
+ "usage": "# 场景目录：{nas}/{dir}（原包 House|Room/{scene}.tar）\n# Isaac Sim 里只需要 mujoco/usd/ 这一层\nrsync -a dsw-1:/mnt/workspace/r2s-scene-sources/scenesmith/{dir}/mujoco/usd/ <GPU 主机>:/data/robodojo-runs/<run>/{scene}/\n# 入口：{entry}"
+}
