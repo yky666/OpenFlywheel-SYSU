@@ -71,6 +71,10 @@
 
 ## 最近任务
 
+### 三端分支补齐（2026-11-11）
+
+- 纳入双端整合分支的九华山 G1-D 标定配置、测试立方体生成器及裁纸刀干净封面；倒豆 Plus v2 工具和发布说明保留主线最新版本。原工作目录的未提交改动与产物保留；不运行 GPU、不发布资产或数据、不部署平台。
+
 - **2026-11-11 开源场景库上平台**（`chongzheng/scenes-open-source`，页面 [BanzhiFlywheelWeb#33](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/33) `37602cf`）：场景页新增「开源场景库」，GRScenes-100（CC BY-NC-SA，非商用）和 SceneSmith House + Room（Apache 2.0）。场景本体不放 `5090-2`：解压后在 `dsw-1` NAS `/mnt/workspace/r2s-scene-sources/<lib>/`，原包计划放 OSS `/mnt/data/r2s-scene-sources/<lib>/`；平台只读仓库里的 `real2sim/scene_libraries/<lib>/{library.json,scenes.json}` 和 `r2s publish` 的 `preview/<scene>/`（后端 `scan_library_scenes`，场景 id `<lib>/<scene>`，不进任务选择和孪生审核，删除返回 409）。工具 `scripts/scenes/open_scenes.py`（download / verify / extract / render / catalog）和 `render_library_scene.py`（Isaac 加载、计数、RTX 出 overview / top / room 图；`--gpu N` 用 `CUDA_VISIBLE_DEVICES` + `activeGpu` 单卡，否则 Kit 在共用机的满卡上 OOM）。
   状态（11-11 16:30）：GRScenes 99 个已解压；SceneSmith 252 GB 下完在校验，之后 `dsw-1:ss_after.sh` 自动解压并只把 `mujoco/usd` 传上集群。
   批量渲染在 Slurm（`chongzheng/scenes-open-source-render`）：dsw-1 经 `5090-2`（`/root/.ssh/tmp_slurm_cz`，内网 `chongzheng@192.168.0.24`）rsync 到 `/shared/tmp/chongzheng/open-scenes-20261111/src/`（不计家目录配额，3 天不动会被清；`xfer_cluster.sh`）；`jobs/render.sbatch` 每组 4 卡 array（`jobs/submit.sh grscenes|scenesmith` 生成清单、排在已有渲染后面），结果在 `out/<lib>/<scene>/`。dsw-1 `watch_submit.sh` 等数据传完自动提交，`sync_platform.sh` 每 20 分钟拉回 `<lib>/renders/`、`catalog`、`r2s publish` 预览和 `scenes.json`（`touch stop_sync` 停）。渲染不启动时间轴（不跑 PhysX：GRScenes 千个物体的碰撞烘焙要几分钟），相机没出帧就继续渲染；离最低地板 2 m 以上的薄水平板一律隐藏（GRScenes 的顶板有的在 `Base/other`），地板认 `floor|/ground/`。集群上 GRScenes 每个场景 3–5 分钟，commercial 作业 536 跑着。
