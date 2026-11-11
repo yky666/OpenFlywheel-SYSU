@@ -371,6 +371,28 @@
           "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
           "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
         }
+      },
+      {
+        "version": "v2",
+        "plugin": "g1d_pick_anything",
+        "acceptance": "pick_anything_v1",
+        "commit": "d9fa7918df540340de72cc694d2c8f9778f0041c",
+        "created": "2026-11-11",
+        "summary": "v2：抓取点在顶下 1.2 cm（3 cm 时指根把高物体压倒），下降 75 个动作（30 个时关节限速把路径甩偏 4 cm），目标避开中线 4 cm、y ≥ -0.47",
+        "sources": {
+          "scripts/datagen/plugins/g1d_build_block_pattern.py": "52101f62d3abe29095abcea5c39f22a66d237213efecb1b00da7ef2ec332c5c3",
+          "scripts/datagen/plugins/g1d_pick_anything.py": "4e7ce492322350f8461a334c8b1019fdab93b1441e2d60e60073fee6cad359dd",
+          "scripts/g1d/pick_bucket_demo.py": "6eed5d7e56e126bb162f1e7d5b1db527c84db3626ff7be147950f4e54a4270b3",
+          "scripts/g1d/scripted_demo.py": "7a4fb42521208eef2067df91b486754dda084799886dce184cd147a91d6efb29",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/pick_anything.py": "2162095ce9be9defeb981634af6a6b83bd70f066c64f23646dfbfbc1c5528b63",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
       }
     ]
   }
