@@ -19,19 +19,22 @@ parser = argparse.ArgumentParser(description="Measure and render one open-source
 parser.add_argument("usd", help="the scene's entry USD")
 parser.add_argument("out", help="output directory: the renders and stats.json")
 parser.add_argument("--hide", default=r"(?i)ceil", help="regex on prim names hidden for the renders")
-parser.add_argument("--floor", default=r"(?i)floor", help="regex on mesh prim paths that are floors")
+parser.add_argument("--floor", default=r"(?i)floor|/ground/", help="regex on mesh prim paths that are floors")
 parser.add_argument("--rooms", type=int, default=2, help="eye-height views, one per largest floor")
-parser.add_argument("--gpu", type=int, default=0, help="physical GPU index for physics and RTX")
+parser.add_argument("--gpu", type=int, help="physical GPU index; default: the one card Slurm (or the env) gives")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 args.headless = True
 args.enable_cameras = True
 # one GPU only: with multi-GPU rendering, or a CUDA context on every card, Kit allocates on the shared hosts'
 # busy cards and runs out of memory. Vulkan ignores CUDA_VISIBLE_DEVICES, so activeGpu stays the physical index.
-os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
+# Under Slurm the job's cgroup shows Vulkan only its own card: index 0.
+if args.gpu is not None:
+    os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
 args.device = "cuda:0"
+active = args.gpu or 0
 args.kit_args = " ".join(
-    [getattr(args, "kit_args", "") or "", f"--/renderer/activeGpu={args.gpu}", "--/renderer/multiGpu/enabled=false"]
+    [getattr(args, "kit_args", "") or "", f"--/renderer/activeGpu={active}", "--/renderer/multiGpu/enabled=false"]
 ).strip()
 app = AppLauncher(args).app
 
@@ -55,7 +58,9 @@ OVERVIEW = np.array([0.55, -0.75, 0.9])  # from the south-east, above
 EYE_Z = 1.5  # m above a floor, eye-height views
 INSET = 0.35  # m from the floor's corner
 MAX_MESH = 100.0  # m: larger meshes (ground planes, sky shells) are left out of the framing
+CEILING_Z = 2.0  # m: horizontal slabs whose underside is this far above the lowest floor are hidden
 STATS = {}
+SLABS = []  # (box low corner, mesh prim) of every large thin horizontal mesh
 
 
 def look_at(eye, target):
@@ -89,8 +94,10 @@ def measure(stage, root):
         los.append(lo)
         his.append(hi)
         size = hi - lo
-        if re.search(args.floor, str(prim.GetPath())) and size[2] < 0.3 and size[0] * size[1] > 1.0:
-            floors.append((lo, hi, str(prim.GetPath())))
+        if size[2] < 0.3 and size[0] * size[1] > 1.0:  # a horizontal slab: floor, ceiling, roof
+            SLABS.append((lo, prim))
+            if re.search(args.floor, str(prim.GetPath())):
+                floors.append((lo, hi, str(prim.GetPath())))
     floors.sort(key=lambda f: -(f[1][0] - f[0][0]) * (f[1][1] - f[0][1]))
     joints = {t: n for t, n in types.items() if t.endswith("Joint")}
     lo, hi = (np.min(los, axis=0), np.max(his, axis=0)) if los else (np.zeros(3), np.ones(3))
@@ -108,10 +115,16 @@ def measure(stage, root):
     return lo, hi, floors
 
 
-def hide(stage, root):
+def hide(stage, root, floor_z):
+    """Hide the ceilings: prims named like one, and slabs CEILING_Z above the floor (GRScenes also files ceiling
+    panels and roofs under Base/other)."""
     hidden = []
     for prim in Usd.PrimRange(root):
         if re.search(args.hide, prim.GetName()) and prim.IsA(UsdGeom.Imageable):
+            UsdGeom.Imageable(prim).MakeInvisible()
+            hidden.append(str(prim.GetPath()))
+    for lo, prim in SLABS:
+        if lo[2] > floor_z + CEILING_Z:
             UsdGeom.Imageable(prim).MakeInvisible()
             hidden.append(str(prim.GetPath()))
     STATS["hidden"] = len(hidden)
@@ -210,16 +223,22 @@ def main():
     STATS["lights"] = len(own_lights)
     STATS["open_s"] = round(time.time() - t0, 1)
     lo, hi, floors = measure(stage, root)
-    hide(stage, root)
+    hide(stage, root, min((f[0][2] for f in floors), default=lo[2]))
     lights(stage, bool(own_lights))
     shots = [(name, camera(sim, f"cam_{name}"), eye, target) for name, eye, target in views(lo, hi, floors)]
-    sim.reset()
+    # no sim.reset(): the timeline stays stopped, so PhysX never parses the scene; cooking the collision shapes of
+    # a GRScenes scene's ~1000 objects takes minutes and a preview needs none of it
     for _, cam, eye, target in shots:
         cam.initialize()
         cam.set_world_pose(eye, look_at(eye, target), camera_axes="world")
     STATS["load_updates"] = wait_loaded()
     for _ in range(90):  # let RTX accumulate
         sim.render()
+    extra = 0  # a large scene's shaders can still be compiling: its cameras have no frame yet
+    while extra < 1200 and any(cam.get_rgba().ndim != 3 for _, cam, _, _ in shots):
+        sim.render()
+        extra += 1
+    STATS["extra_frames"] = extra
     STATS["renders"] = []
     for name, cam, eye, target in shots:
         rgb = cam.get_rgba()[:, :, :3]

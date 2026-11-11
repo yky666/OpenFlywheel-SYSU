@@ -446,6 +446,9 @@ def catalog(lib, src, out):
             }
         if stats.get("floors"):
             doc["area_m2"] = floor_area(stats)
+        if stats and not stage and sc["base"].is_dir():  # rendered on the cluster, not through `render`
+            stage = {"bytes": tree_bytes(sc["base"], sc["files"])}
+            (rdir / "stage.json").write_text(json.dumps(stage) + "\n")
         if stage.get("bytes"):
             doc["bytes"] = stage["bytes"]
         unresolved = stats.get("unresolved_count", 0)
