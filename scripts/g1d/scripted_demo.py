@@ -12,6 +12,7 @@ under policy name "scripted_demo".
                               the target's mouth until most beans are over; back upright
     g1d_pour_beans_measuring_cups  the same with the 500 ml (source) and 400 ml measuring cups
     g1d_general_pickup        top-down grasp across the target's narrow side, lift 15 cm
+    g1d_pick_anything         the same for the named object among others, at the grip yaw of its spot, lift 13 cm
     g1d_stack_blocks          stack the two outer blocks on the middle one, each with the arm on its side; arms back
     g1d_build_block_pattern   the card's block pattern (scripts/objects/block_patterns.py) about its build space,
                               bottom-up: each block picked top-down by the arm on its side, turned to its place with the
@@ -43,6 +44,7 @@ from scripts.objects import (
     block_sorting,  # noqa: E402
     cup_profile,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
+    pick_anything,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
     round_cup_shape,  # noqa: E402
 )
@@ -1387,6 +1389,20 @@ def pick_named_actions(env):
     yield from robot.move(arm, [(arm.grasp_point(), hand, close_cmd, PICK_HOLD)])
 
 
+PICK_ANYTHING_LIFT = 0.13  # m above the grasp
+
+
+def pick_anything_actions(env):
+    """g1d_pick_anything: top grasp across the target's narrow side at the grip yaw of its spot (the layouts turn it
+    so, scripts/objects/pick_anything.py), waiting at each key for the rate-limited arm; lifted and held there."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    centre = robot.object("target")[0]
+    prefer = dict.fromkeys(robot.home, np.radians(pick_anything.grip_yaw(centre[0], centre[1])))
+    arm, hand, _, _, _, close_cmd = yield from robot.pick("target", lift=PICK_ANYTHING_LIFT, close=True, prefer=prefer)
+    yield from robot.move(arm, [(arm.grasp_point(), hand, close_cmd, PICK_HOLD)])
+
+
 def put_in_tray_actions(env):
     """g1d_put_block_in_tray: the named block dropped into the tray from just above its walls (block_sort_actions)."""
     robot = Robot(env)
@@ -1443,6 +1459,7 @@ LIMITED = {
     "g1d_sort_blocks_by_color",
     "g1d_sort_blocks_by_shape",
     "g1d_pour_beans_plus",
+    "g1d_pick_anything",
     *block_atomic.TASKS,
 }
 
@@ -1454,6 +1471,7 @@ DEMOS = {
     "g1d_pour_beans_plus": plus_actions,
     "g1d_pour_beans_half_cup_rigid": half_cup_actions,
     "g1d_general_pickup": pickup_actions,
+    "g1d_pick_anything": pick_anything_actions,
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
     "g1d_pour_water_deliver_to_lounge": pour_deliver_actions,

@@ -97,6 +97,7 @@ DIMENSION_TASKS: dict[str, tuple[str, ...]] = {
         "g1d_put_block_in_tray",
         "g1d_rotate_block_parallel",
         "g1d_line_up_blocks",
+        "g1d_pick_anything",
     ),
 }
 
