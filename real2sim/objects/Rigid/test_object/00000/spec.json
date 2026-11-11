@@ -1,0 +1,25 @@
+{
+  "id": "Rigid/test_object/00000",
+  "twin": true,
+  "asset_origin": "physical_object",
+  "name": "测试用物体",
+  "name_en": "test object",
+  "material": "PP 塑料",
+  "color": "半透明乳白",
+  "dimensions_mm": "立方体，边长10mm",
+  "updated_by": "徐鹤鸣",
+  "updated_at": "2026-11-05 11:58:39",
+  "features": "边长 10 mm 的实心立方体，棱边不倒角，半透明乳白色 PP 塑料，表面无标签、文字和图案。",
+  "requirements": "测试用物体：单件刚体立方体，显示网格与碰撞网格都是这个立方体；用于走通从登记到入库的标准流程。",
+  "notes": "质量：登记为 100 g，与边长 10 mm 的 PP 立方体不符（PP 密度约 0.9 g/cm3，1 cm3 约 0.9 g），经登记人同意改为按密度估计 0.9 g。变体数量经登记人同意由 1 改为 0。",
+  "reference_source": "无照片，按登记的文字描述建模（测试用物体）。",
+  "dimension_policy": "measured",
+  "mass_policy": "estimate",
+  "physics_requirements": "刚体。从项目实际工厂（RigidObject）加载，验证落地静置、与桌面碰撞阻挡、复位与再次加载。",
+  "modeling_confirmation": {
+    "version": "real-object-v3",
+    "revision": "bd93fcc681ffda8835c6b416c239ca10067f47c9bd86f6b01f8fd396b4456fae",
+    "by": "徐鹤鸣",
+    "at": 1793851119.0925555
+  }
+}
