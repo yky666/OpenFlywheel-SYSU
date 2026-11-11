@@ -52,8 +52,11 @@ install_hosts() {
 }
 
 install_configs() {
-  # before slurmdbd exists (first deploy) this fails; the accounting step below adds the QOS again
-  on $CTL 'sacctmgr -i add qos debug >/dev/null 2>&1; sacctmgr -i modify qos debug set MaxTRESPerUser=gres/gpu=4 Flags=DenyOnLimit Priority=100 >/dev/null 2>&1' || true
+  # before slurmdbd exists (first deploy) this fails; the accounting step below adds the QOS again.
+  # normal: 32 GPUs per user. debug/rdev stays at 4. deploy.sh config only runs this function, so both
+  # GPU caps are written here; MaxJobsPerUser=50 is set in the accounting step.
+  on $CTL 'sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=32 >/dev/null 2>&1
+    sacctmgr -i add qos debug >/dev/null 2>&1; sacctmgr -i modify qos debug set MaxTRESPerUser=gres/gpu=4 Flags=DenyOnLimit Priority=100 >/dev/null 2>&1' || true
   sed -e "s/@CTL_HOST@/$CTL_HOST/" -e "s/@CTL_IP@/$CTL_IP/g" -e "s/@NODES@/$NODE_LIST/" \
     -e "s/@TRAIN_NODES@/$TRAIN_LIST/" -e "s/@DEBUG_NODE@/$DEBUG_NAME/" \
     -e "s#@PROCTRACK@#proctrack/cgroup#" -e "s#@TASK@#task/cgroup,task/affinity#" conf/slurm.conf >"$TMP/slurm.conf"
@@ -181,7 +184,7 @@ each 'systemctl enable slurmd >/dev/null 2>&1; systemctl restart slurmd && sleep
 
 echo "== accounting"
 on $CTL 'sacctmgr -i add cluster robodojo >/dev/null 2>&1; sacctmgr -i add account robodojo Description=RoboDojo Organization=banzhi >/dev/null 2>&1
-  sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=16 MaxJobsPerUser=50 >/dev/null
+  sacctmgr -i add qos normal >/dev/null 2>&1; sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=32 MaxJobsPerUser=50 >/dev/null
   sacctmgr -i modify account robodojo set qos=normal defaultqos=normal >/dev/null
   sacctmgr -i add qos debug >/dev/null 2>&1; sacctmgr -i modify qos debug set MaxTRESPerUser=gres/gpu=4 Flags=DenyOnLimit Priority=100 >/dev/null
   scontrol reconfigure

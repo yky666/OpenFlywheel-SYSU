@@ -55,7 +55,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | :-- | :-- |
 | 加用户 | `PUBKEY=<公钥文件> bash scripts/cluster/deploy/add_user.sh <拼音> [robodojo] [token 天数，默认 30]`。会在每台节点建同一个 UID、在 NFS 上建家目录、加 Slurm 关联、给家目录的 agent 链上用户 skill，最后打印 JWT。只把 token 和登录方式发给本人 |
 | 续签 token | `ssh 5090-10 scontrol token username=<用户> lifespan=$((30*86400))` |
-| 每人卡数上限 | `ssh 5090-10 sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=16`（rdev 用的 debug 分区：`qos debug`，现在是 4） |
+| 每人卡数 | gpu 分区 qos `normal` 每人同时 32 张：`ssh 5090-10 sacctmgr -i modify qos normal set MaxTRESPerUser=gres/gpu=32`，`MaxJobsPerUser=50` 保留。rdev 的 qos `debug` 仍是每人 4 卡：`sacctmgr -i modify qos debug set MaxTRESPerUser=gres/gpu=4`。`deploy.sh` 和 `deploy.sh config` 会写成同样的 GPU 上限 |
 | 节点下线 / 恢复 | `ssh 5090-10 scontrol update nodename=ecs-5090-cb2-0035-000N state=drain reason="<原因>"`，然后 `state=resume`。`drain` 会等正在跑的作业结束，不会杀掉它们 |
 | 取消作业 | `ssh 5090-10 scancel <id>`。别人的作业先问清楚，或者先确认它确实已经卡死、白占卡 |
 | 改分区、默认值、提交插件 | 改 `scripts/cluster/deploy/conf/slurm.conf` 或 `job_submit.lua`，然后 `bash scripts/cluster/deploy/deploy.sh config`。它会 `scontrol reconfigure`，正在跑的作业不受影响 |
@@ -89,7 +89,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://123.56.183.38:10100/slurm
 | 现象 | 原因和处理 |
 | :-- | :-- |
 | 提交时报 `/shared/home/<user> 加 /shared/images/<user> 共 N GB，超过…` | 存储超限被暂停提交。让用户把数据移到 OBS 或删掉，下一个整点自动恢复；急用时 `systemctl start robodojo-storage` 立刻重算，或在 `quota.json` 里给他放宽 |
-| 排队原因是 `QOSMaxGRESPerUser` | 用户已经用满了自己的卡数上限（normal 16 张，debug 4 张），这是正常现象。要放宽就改 QOS |
+| 排队原因是 `QOSMaxGRESPerUser` | 已经用满每人 GPU 上限：gpu 分区（qos normal）32 张，debug / rdev 4 张（debug 超限直接拒绝）。这是正常现象 |
 | 排队原因是 `Resources` 或 `Priority`，可是有空卡 | 先看 `scontrol show job` 要的 CPU 和内存：一张卡默认配 30 线程、160000 MB。纯 CPU 作业如果没写 `--mem`，由 `job_submit.lua` 按每线程 5333 MB 补上；插件没生效的话，这种作业会申请整台机器的内存 |
 | 节点重启后变成 `down`，日志是 `can't stat gres.conf file /dev/nvidia0` | slurmd 比驱动先启动。`slurmd-gpu.conf` 会每 30 s 自动重试，还不行就 `systemctl restart slurmd`，再 `state=resume` |
 | 多机 torchrun 卡在 rendezvous 汇合 | 检查 `/etc/hosts` 里有没有 `127.0.1.1 <主机名>`（cloud-init 会写回来）：`deploy.sh config` 的 `install_hosts` 会删掉这行，并关掉 cloud-init 的改写 |

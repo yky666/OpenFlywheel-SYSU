@@ -11,7 +11,7 @@ DSW / 本机 agent ── slurm.py ──┐
 5090-10  robodojo-slurm-gateway :6821 ── slurmrestd 127.0.0.1:6820 (JWT) ── slurmctld / slurmdbd(MariaDB)
                                ▼
 5090-7..14   slurmd + /usr/local/bin/robodojo-job（cgroup v1 隔离 CPU/内存/GPU）
-             统一卡池 64 卡：分区 gpu（批量，默认）和 debug（rdev，QOS debug 优先）都含全部 8 台；
+             统一卡池 64 卡：分区 gpu（批量，qos normal 每人同时 32 卡、最多 50 个任务）和 debug（rdev，每人 4 卡，QOS 优先）都含全部 8 台；
              5090-10 Weight=100（批量最后才用）、Features=login（rdev --prefer）、CoreSpecCount=8 给登录用户留 16 线程
              /scratch = 本机 2 TB 数据盘（作业目录 + OBS 缓存）   /shared = 5090-10 NFS（日志、代码包、家目录）
              /obs/Public、/obs/Employee = OBS 挂载（rclone，块缓存在 /scratch/rclone-cache，rjob 组可读写）
@@ -79,12 +79,12 @@ python scripts/cluster/slurm.py list --history | status <id> | logs <id> -f | ca
 | 部署 / 更新 | `bash scripts/cluster/deploy/deploy.sh`（只更新脚本：`... deploy.sh tools`） |
 | 加用户并签发 token | `[PUBKEY=<公钥文件>] bash scripts/cluster/deploy/add_user.sh <name> [account] [days]`（带公钥才能登录 5090-10） |
 | slurmd 开机起不来 | 重启后 slurmd 可能早于驱动建出 `/dev/nvidia*` 启动，报 `can't stat gres.conf file /dev/nvidia0` 退出（11-08 的 5090-11）；`deploy.sh config` 装 `conf/slurmd-gpu.conf` 到 `slurmd.service.d/`：先跑 `nvidia-smi -L`、失败 30 s 后自动重试 |
-| 改分区 / QOS / 默认值 | 改 `conf/slurm.conf`（或 `conf/job_submit.lua`）后 `bash scripts/cluster/deploy/deploy.sh config`（`scontrol reconfigure` 重启 slurmctld，正在跑的作业不受影响）；debug 配额 `sacctmgr modify qos debug set MaxTRESPerUser=gres/gpu=N` |
+| 改分区 / QOS / 默认值 | 改 `conf/slurm.conf`（或 `conf/job_submit.lua`）后 `bash scripts/cluster/deploy/deploy.sh config`（`scontrol reconfigure` 重启 slurmctld，正在跑的作业不受影响）。`config` 和完整 `deploy.sh` 都会把 qos normal 的 `MaxTRESPerUser` 写成 `gres/gpu=32`，qos debug 写成 `gres/gpu=4`；`normal` 的 `MaxJobsPerUser=50` 由完整部署写入 |
 | 配 OBS 凭证和 `/obs` 挂载 | `HUAWEI_OBS_AK=.. HUAWEI_OBS_SK=.. bash scripts/cluster/deploy/obs_setup.sh [endpoint] [host ...]`（默认 15 台；挂载服务 `robodojo-obs@Public` / `@Employee`） |
 | SSH 只许密钥 | `bash scripts/cluster/deploy/deploy.sh ssh`（`conf/sshd-robodojo.conf` → `/etc/ssh/sshd_config.d/00-robodojo.conf`，排在 cloud-init 的 `50-` 前面才生效；关了密码登录，root 只能用密钥，紧急时用华为云控制台 VNC；训练节点（除 5090-10 外的 7 台）另加 `conf/sshd-train.conf` 的 `DenyGroups rjob`：家目录和公钥在 NFS 上，不加的话用户能直接 ssh 进训练节点绕过排队用全部 8 卡，用户只能登 5090-10，作业经 slurmd/srun 不受影响） |
 | 节点上下线 | `ssh 5090-10 scontrol update nodename=ecs-5090-cb2-0035-000N state=resume`（或 `drain reason=...`） |
 | 加节点 | 先把机器清干净（11-11 的 5090-7/8/9，记录在各机 `/var/log/robodojo-node-reset-20261111.log`）：停掉 Slurm 外的进程和服务（tmux、nohup 守护进程、supervisor、Cursor/Codex 服务端、docker、tailscale、自建 NFS 和网页服务），root 的 `authorized_keys` 换成和 5090-11 一样（否则持钥匙的人还能用 root 绕过排队），卸掉数据盘和 fstab 里的 NFS / bind 行后 `wipefs -a`（`node_setup.sh` 只格式化空盘；卸载后仍 busy 多半是挂到已停 NFS 服务端的 hard 挂载或系统服务的挂载命名空间，重启解决），删系统盘上的个人目录。再看 `/boot`：这批机器 488 MB 的 `/boot` 装 3 个内核就满，新内核 initrd 写不进去会让 dpkg 卡住、下次开机起不来；卸掉不用的旧内核，确认 GRUB 默认内核有 initrd 且 `dkms status` 里有它的 nvidia。然后把别名加进 `deploy.sh`、`add_user.sh`、`obs_setup.sh` 的 `NODES`，在新节点上按 5090-10 的 UID 建好已有用户（`rjob` 组 19999），跑 `deploy.sh` 和 `obs_setup.sh <新节点>` |
-| 配额 | `sacctmgr modify qos normal set MaxTRESPerUser=gres/gpu=16`，账户 `robodojo` |
+| 配额 | `sacctmgr modify qos normal set MaxTRESPerUser=gres/gpu=32`（仍 `MaxJobsPerUser=50`）；qos debug（rdev）：`MaxTRESPerUser=gres/gpu=4`。账户 `robodojo` |
 
 面板侧文件（`panel/`）：`slurm_panel.py`、`templates/slurm.html`、`../SKILL.md`（改名 `slurm_skill.md`）以及两页共用的 `bzf.css`、`bzf.js` 放到 Aliyun `/root/dsw-management-panel/`；首页 `templates/index.html` 不在仓库里，用 `python3 restyle_index.py templates/index.html <加主题前的备份>` 换成同样的平台外观和产品栏（含 `/slurm` 入口，补丁前自动备份），`app.py` 在 `db = DatabaseManager()` 后注册 `slurm_bp`，管理密钥 `.slurm_admin_secret` 与 5090-10 `/etc/robodojo-cluster/gateway.env` 的 `ADMIN_SECRET` 相同；`slurm-tunnel.service` 放到 Aliyun systemd；`systemctl restart dsw_gpu_panel` 生效（模板有缓存）。
 

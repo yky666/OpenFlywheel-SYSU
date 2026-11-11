@@ -282,6 +282,24 @@ def test_cache_reuse_leases_and_gc(tmp_path, monkeypatch):
     assert not p1.exists()
 
 
+def test_normal_qos_gpu_cap_is_32_and_debug_stays_at_4():
+    deploy = (HERE / "deploy" / "deploy.sh").read_text()
+    assert "gres/gpu=-1" not in deploy and "gres/gpu=16" not in deploy
+    assert deploy.count("MaxTRESPerUser=gres/gpu=32") == 2
+    assert deploy.count("MaxTRESPerUser=gres/gpu=4") == 2
+    assert "MaxJobsPerUser=50" in deploy
+    skill = (HERE / "SKILL.md").read_text()
+    assert "每人同时最多 32 卡" in skill and "每人最多 4 卡" in skill
+    assert "每人同时最多 16 卡" not in skill and "不按人限卡数" not in skill
+    ops = (HERE / "OPS_SKILL.md").read_text()
+    assert "gres/gpu=32" in ops and "每人 4 卡" in ops and "QOSMaxGRESPerUser" in ops
+    assert "gres/gpu=-1" not in ops and "gres/gpu=16" not in ops and "normal 16" not in ops
+    page = (HERE / "panel" / "slurm.html").read_text()
+    assert "每人 32 卡" in page and "每人 4 卡" in page
+    assert "每人 16 卡" not in page and "不按人限卡数" not in page
+    assert 'QOSMaxGRESPerUser: "已用满每人 GPU 上限（gpu 32 张，debug 4 张）"' in page
+
+
 def test_pack_code_honors_gitignore(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     (tmp_path / ".gitignore").write_text("out/\n")
