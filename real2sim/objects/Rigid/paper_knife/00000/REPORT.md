@@ -6,7 +6,9 @@
 
 ## 输入、坐标和尺寸
 
-初始 revision 与四张照片的 bytes/SHA256 一致。用户补测厚度17.14 mm 并指示继续后，按真实对话来源更新登记及确认：新 revision `e249245a730f5980ca6d5b91285c3dad45f476e8a4ded6581e561aa9bbf0fdd4`；没有冒用原登记人签名。旧登记及平台文档保留于部署机备份，见 registration_audit.json。
+2026-10-30复核：平台由刘小凡于09:37:20重新确认。当前数据库重新计算版本与本次prompt一致；四张照片字节和哈希、四项实测尺寸、质量及泛化要求不变。旧物理记录保留为历史证据，本次重新生成并验证。
+
+当前登记由刘小凡于2026-10-30 09:37:20确认，revision `62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc`。数据库只读重算与prompt一致；四张原图大小和SHA256一致。历史厚度补测记录保留于registration_audit.json，实测值未改。
 
 米制，Z向上，X从刀头指向尾部，原点为全部显示几何包围盒中心。长度是全件X跨度；最大宽度是全件Y跨度；中间宽度是长度中点处外壳截面Y跨度；厚度是全部显示几何Z跨度。metadata 的 aligned/oriented bbox 包住全部部件。
 
@@ -72,7 +74,9 @@ python scripts/objects/check_paper_knife.py --root ovl/Rigid/paper_knife --outpu
 
 ## 模型 SHA256
 
-- 00000: `7631ee56711970bb465036c893dd347be52259893b1385327166d3b2c8e6770c`
-- 00001: `634bd07d938b8ac48ea654a94b75a67de110e145fb3d795343b9e2322750d70e`
-- 00002: `7f86affab6cb926ad0d486bd8f44d6b1210161797793cf7ce153f324843cdfbf`
-- 00003: `32e391a38bfad27d319fe898500566fd64735ab3c9a4ca4de0eb95be58c6950b`
+- 00000: `363fa39596b0f42fa00fdeb9bfa1d32bc55718c1ae789c0becf365b238f7b2e3`
+- 00001: `8fa1d3eee59028a9818564db9b0a1479f08cd29eadc539781ed285dba0e648e7`
+- 00002: `4e7937bfa47e7e36c08fb07e3567f3cc316001e61b59a32e5e498c92fce81acd`
+- 00003: `03a3baf26ceec28ba9f056aa8c3d7b9222ba358b7c26004ed3396a1cda59c03d`
+
+本次独立复跑：validation01/report.json 原生工厂四件通过；settle.log 标准检查四件OK；static_checks.log为91 passed、1 skipped、82 subtests passed。原始失败保留在上一交付evidence，本次报告未将代理夹持记作机器人抓取。

@@ -1,0 +1,23 @@
+{
+ "name": "GRScenes-100",
+ "org": "InternRobotics（上海人工智能实验室）",
+ "url": "https://huggingface.co/datasets/InternRobotics/GRScenes",
+ "license": "CC BY-NC-SA 4.0",
+ "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+ "license_note": "只能非商用；使用要署名，改出来的东西按同样许可发布",
+ "commercial": false,
+ "description": "100 个艺术家建模的室内场景（住宅、商业空间），Isaac Sim 原生 USD，带门、抽屉、柜门等可开合物体",
+ "revision": "4760b9031881c985e3582075cb2d8dbde1530a68",
+ "categories": {"home": "住宅", "commercial": "商业空间"},
+ "limits": [
+  "非商用（CC BY-NC-SA 4.0），不能用在商用产品或对外收费的服务里",
+  "单位是厘米（metersPerUnit 0.01），加载时要缩放；入口用 start_result_interaction.usd（带关节的版本）",
+  "场景自带天空、城市背景和室内灯；天花板要隐藏才能从上方看到室内",
+  "不是我们的实物孪生：尺寸和材质跟实验室工位无关"
+ ],
+ "storage": {
+  "nas": "dsw-1:/mnt/workspace/r2s-scene-sources/grscenes",
+  "oss": "dsw-1:/mnt/data/r2s-scene-sources/grscenes"
+ },
+ "usage": "# 在 dsw-1 上跑：只拷这个场景用到的文件（场景目录 + metadata.json 里列的模型和贴图）到 GPU 主机，不用整库\npython scripts/scenes/open_scenes.py render grscenes /mnt/workspace/r2s-scene-sources/grscenes --only {scene} \\\n    --slot root@<GPU 主机>:<端口>:<GPU> --run /data/robodojo-runs/<run>\n# 入口 USD（相对 extracted/<类别>/）：{entry}"
+}

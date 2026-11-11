@@ -14,6 +14,11 @@ from env.camera_manager.camera_manager import CameraManager
 from env.camera_manager.capture.camera_view import CameraView
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
 
+try:  # IsaacLab 3: SimulationContext.render() no longer runs Kit's app loop; cameras pump it when they read
+    from isaaclab_physx.renderers.isaac_rtx_renderer_utils import ensure_isaac_rtx_render_update
+except ImportError:
+    ensure_isaac_rtx_render_update = None
+
 
 class TiledCaptureManager:
     """
@@ -156,6 +161,8 @@ class TiledCaptureManager:
             env_ids = list(range(self.num_envs))
         if cam_ids is None:
             cam_ids = list(range(len(self.cameras[0])))
+        if ensure_isaac_rtx_render_update is not None:
+            ensure_isaac_rtx_render_update(force=True)
 
         data = []
         for cam_id in cam_ids:

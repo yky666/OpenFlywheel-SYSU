@@ -37,6 +37,7 @@ from scipy.spatial.transform import Rotation, Slerp
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from env.environment.isaaclab_compat import pose_wxyz  # noqa: E402
 from env.reward_manager.pattern_match import pattern_error, yaw_of  # noqa: E402
 from scripts.objects import (
     block_atomic,  # noqa: E402
@@ -155,6 +156,11 @@ PLUS_PITCHES, PLUS_ROLL_NEED, PLUS_ROLL_SPARE, PLUS_ROLL_MAX = (25, 20), 160.0, 
 # PLUS_SLOW_RATE of C2C_TILT_RATE
 PLUS_SURGE_MOUTH, PLUS_SURGE_GRAINS, PLUS_WEAK = 0.045, (1.5, 12.0), 0.25
 PLUS_SLOW, PLUS_SLOW_RATE = np.deg2rad(95), 0.5
+# A surge rolls the cup back C2C_TILT_RATE times how many surges leave per action, at most PLUS_SURGE_BACK times, and
+# drops the lip to PLUS_CLEAR_MIN over the rim: a heap that slides at once (rigid beans, 32 GPU partitions,
+# 2026-11-10: 5 -> 45 grains an action in 4 actions at a steady 99 deg) outran a back-off of one rate and flew over
+# the far rim
+PLUS_SURGE_BACK = 4.0
 # Spills (privileged: a grain out of both cavities, PLUS_SPILL_DROP under the target rim, off its mouth): each new one
 # rolls the cup back PLUS_SPILL_BACK and holds the tilt PLUS_SPILL_CALM actions, lowers the lip PLUS_SPILL_LOWER (to
 # PLUS_CLEAR_MIN over the rim) and moves the lip target PLUS_AIM_GAIN of the spill's offset along the pour back toward
@@ -210,6 +216,21 @@ def as_np(x):
     return np.asarray(x.cpu() if hasattr(x, "cpu") else x, dtype=float).reshape(-1)
 
 
+def link_jacobians(art):
+    """(envs, links - 1, 6, dofs) at the link origins in world, PhysX's fixed-base layout, on every sim backend."""
+    view = art.root_view if hasattr(type(art), "root_view") else art.root_physx_view  # IsaacLab 3 / 2 and MuJoCo
+    if not hasattr(view, "get_jacobians"):
+        from env.backends.newton import physics
+
+        return physics.link_jacobians(view)
+    jac = view.get_jacobians()
+    if not hasattr(jac, "cpu"):
+        import warp as wp
+
+        jac = wp.to_torch(jac)
+    return jac
+
+
 def from_wxyz(q):
     return Rotation.from_quat([q[1], q[2], q[3], q[0]])
 
@@ -242,7 +263,7 @@ class Arm:
         return as_np(self.key.data.root_pos_w[0])[:3] - self.origin
 
     def pose(self):
-        link = as_np(self.key.data.body_link_pose_w[0, self.body])
+        link = as_np(pose_wxyz(self.key.data.body_link_pose_w[0, self.body]))
         return link[:3] - self.origin, from_wxyz(link[3:])
 
     def grasp_point(self):
@@ -253,7 +274,7 @@ class Arm:
         pos, rot = self.pose()
         r = rot.apply(self.REACH)
         err = np.r_[point - (pos + r), 0.3 * (rot_t * rot.inv()).as_rotvec()]
-        jac = as_np(self.key.root_physx_view.get_jacobians()[0, self.body - 1][:, self.cols]).reshape(6, -1)
+        jac = as_np(link_jacobians(self.key)[0, self.body - 1][:, self.cols]).reshape(6, -1)
         jac = np.r_[jac[:3] - np.cross(r, jac[3:].T).T, 0.3 * jac[3:]]
         q = self.q()
         lim = as_np(self.key.data.soft_joint_pos_limits[0, self.cols]).reshape(-1, 2) + [0.025, -0.025]
@@ -759,7 +780,8 @@ def cup_to_cup_actions(
         elif now - prev < flow:  # tilt further only while the stream is weak
             theta = min(theta + rate, most)
         elif profiles and now - prev > surge:  # and back while it surges: a slug splashes off the target mouth
-            theta = max(theta - rate, lowest)
+            theta = max(theta - C2C_TILT_RATE * min((now - prev) / surge, PLUS_SURGE_BACK), lowest)
+            clear = PLUS_CLEAR_MIN
         prev = now
         best, stall = (now, 0) if now > best or theta < most else (best, stall + 1)
         if profiles and stall > PLUS_STALL:

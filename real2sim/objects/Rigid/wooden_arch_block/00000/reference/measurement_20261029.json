@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-29",
+  "asset_id": "Rigid/wooden_arch_block/00000",
+  "mass_measurement": {
+    "date": "2026-10-29",
+    "quantity": "mass",
+    "value": 24.6,
+    "unit": "g",
+    "method": "用户提供的英衡电子秤称量照片",
+    "object_state": "照片中的单块木拱积木",
+    "source": "本次用户消息及称量照片；读数经原图放大核对",
+    "photos": [
+      {
+        "index": 3,
+        "file": "measurement_20261029_03.jpg",
+        "sha256": "2a76597522ed89298ad1846122d47137c454e80295a40f0d3b6fec8bacc33757",
+        "bytes": 272936,
+        "source_session": "rollout-2026-10-22T11-08-07-01a16194-84b2-7ab2-81ea-e75e562b2f57.jsonl",
+        "source_line": 10245,
+        "timestamp": "2026-10-29T03:33:07.794Z"
+      }
+    ],
+    "uncertainty_g": null,
+    "calibration_certificate": null
+  },
+  "photos": [
+    {
+      "index": 3,
+      "file": "measurement_20261029_03.jpg",
+      "sha256": "2a76597522ed89298ad1846122d47137c454e80295a40f0d3b6fec8bacc33757",
+      "bytes": 272936,
+      "source_session": "rollout-2026-10-22T11-08-07-01a16194-84b2-7ab2-81ea-e75e562b2f57.jsonl",
+      "source_line": 10245,
+      "timestamp": "2026-10-29T03:33:07.794Z",
+      "asset_id": "Rigid/wooden_arch_block/00000",
+      "unit": "g",
+      "mass_reading_g": 24.6,
+      "archive_note": "会话附件字节，未重新编码或生成"
+    }
+  ]
+}

@@ -1,4 +1,3 @@
-from collections.abc import Sequence, Sequence as SequenceABC
 from typing import Any
 
 import carb
@@ -8,10 +7,15 @@ from isaaclab.scene import InteractiveSceneCfg
 from isaaclab_tasks.utils import parse_env_cfg  # this need dynamic import
 from isaacsim.core.utils.stage import get_current_stage
 from omegaconf import DictConfig, OmegaConf
-from omni.physx import acquire_physx_interface
 
+try:
+    from omni.physx import acquire_physx_interface
+except ImportError:  # Isaac Sim 6
+    from omni.physx import get_physx_interface as acquire_physx_interface
+
+from env import sim_backend
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
-from env.seeding import seed_everywhere
+from env.environment.seed_config import SeedConfigMixin
 
 DEFAULT_SIM_DEVICE = "cpu"
 DEFAULT_USE_FABRIC = False
@@ -57,6 +61,22 @@ DEFAULT_RENDER_CONFIG = {
     "carb_settings": None,
 }
 
+DEFAULT_NEWTON_CONFIG = {
+    "num_substeps": 2,
+}
+
+# grasping needs elliptic cones with a high impratio; mesh-heavy scenes need far more contact slots than the default
+DEFAULT_NEWTON_SOLVER_CONFIG = {
+    "integrator": "implicitfast",
+    "cone": "elliptic",
+    # MuJoCo-Warp has no noslip pass: soft friction lets a pinched 1.5 cm half-cylinder creep out of the pads. Stiff
+    # friction (impratio 1000) and multi-point convex contacts hold it best (env/backends/README.md).
+    "impratio": 1000.0,
+    "enable_multiccd": True,
+    "njmax": 4000,
+    "nconmax": 2000,
+}
+
 DEFAULT_FREQUENCY_SETTINGS = {
     "/app/runLoops/main/rateLimitFrequency": 125,
 }
@@ -93,7 +113,76 @@ def _apply_render_settings(render_cfg, render_config, frequency_settings):
     render_cfg.carb_settings = carb_settings
 
 
-class BaseEnv(gym.Env):
+def _install_core_sim_view(device):
+    """IsaacLab 3 no longer drives Isaac Sim core's SimulationManager, whose torch view our core prims use."""
+    from isaacsim.core.simulation_manager import SimulationManager
+
+    if getattr(SimulationManager, "_robodojo_lazy_view", False):
+        return
+    SimulationManager.set_backend("torch")
+    SimulationManager.set_device(device)
+    original = SimulationManager.get_physics_sim_view
+
+    def get_physics_sim_view():
+        view = original()
+        if view is None or not view.is_valid:
+            import omni.physics.tensors
+            import omni.usd
+            from pxr import UsdUtils
+
+            stage_id = UsdUtils.StageCache.Get().GetId(omni.usd.get_context().get_stage()).ToLongInt()
+            try:
+                view = omni.physics.tensors.create_simulation_view("torch", stage_id=stage_id)
+            except Exception:  # physics not started yet; core prims then defer to their physics-ready callback
+                return None
+            view.set_subspace_roots("/")
+            SimulationManager._physics_sim_view = view
+        return view
+
+    SimulationManager.get_physics_sim_view = staticmethod(get_physics_sim_view)
+    SimulationManager._robodojo_lazy_view = True
+
+
+def _apply_rtx_global_settings(render_config, frequency_settings):
+    """IsaacLab 3 equivalent of _apply_render_settings: preset, then named settings, then raw carb settings."""
+    import os
+
+    import flatdict
+    from isaaclab_physx.renderers import IsaacRtxRendererGlobalSettingsCfg
+    from isaaclab_physx.renderers.isaac_rtx_renderer_utils import apply_isaac_rtx_global_settings
+    import toml
+
+    settings = carb.settings.get_settings()
+    settings.set_float("/rtx/translucency/worldEps", 0.0)
+    preset_dir = os.environ.get("ROBODOJO_RENDERING_MODES_DIR", "")
+    mode = render_config.get("rendering_mode") or "balanced"
+    if preset_dir:
+        with open(os.path.join(preset_dir, f"{mode}.kit")) as f:
+            for key, value in flatdict.FlatDict(toml.load(f), delimiter=".").items():
+                settings.set("/" + key.replace(".", "/"), value)
+    carb_settings = render_config.get("carb_settings") or {}
+    if isinstance(carb_settings, DictConfig):
+        carb_settings = OmegaConf.to_container(carb_settings, resolve=True)
+    carb_settings = {**carb_settings, **frequency_settings}
+    named = {k: render_config[k] for k in _RENDER_KEYS if k != "rendering_mode"}
+    apply_isaac_rtx_global_settings(IsaacRtxRendererGlobalSettingsCfg(**named, carb_settings=carb_settings))
+
+
+def _newton_physics_cfg(config, dt):
+    """Newton with the MuJoCo-Warp solver. `newton:` of the sim config sets NewtonCfg fields, `newton.solver` the
+    solver's and `newton.shape` the default contact (NewtonShapeCfg)."""
+    from isaaclab_newton.physics import MJWarpSolverCfg, NewtonCfg, NewtonShapeCfg
+
+    config = {**DEFAULT_NEWTON_CONFIG, **config}
+    solver = {**DEFAULT_NEWTON_SOLVER_CONFIG, **(config.pop("solver", None) or {})}
+    # MuJoCo's default contact (timeconst 0.02 s) settles millimetres deep and lets 2 mm cards sink through the
+    # table; a critically damped timeconst of two solver steps, as in env/backends/mujoco/world.py, holds them.
+    timeconst = 2 * dt / config["num_substeps"]
+    shape = {"ke": 1 / timeconst**2, "kd": 2 / timeconst, **(config.pop("shape", None) or {})}
+    return NewtonCfg(solver_cfg=MJWarpSolverCfg(**solver), default_shape_cfg=NewtonShapeCfg(**shape), **config)
+
+
+class BaseEnv(SeedConfigMixin, gym.Env):
     def __init__(self, config: DictConfig, app, **kwargs):
         """
         Args:
@@ -181,8 +270,29 @@ class BaseEnv(gym.Env):
             self.config.get("frequency_settings"),
         )
 
-        _apply_render_settings(self.sim_cfg.sim.render, render_config, frequency_settings)
-        _apply_physx_settings(self.sim_cfg.sim.physx, physx_config)
+        newton = sim_backend.current() == sim_backend.ISAACLAB_NEWTON
+        if hasattr(self.sim_cfg.sim, "render"):
+            if newton:
+                raise RuntimeError("the isaaclab_newton backend needs IsaacLab 3 (Isaac Sim 6); this is IsaacLab 2")
+            _apply_render_settings(self.sim_cfg.sim.render, render_config, frequency_settings)
+            _apply_physx_settings(self.sim_cfg.sim.physx, physx_config)
+        else:  # IsaacLab 3: render settings are process-global RTX settings, physx moved to sim.physics
+            _apply_rtx_global_settings(render_config, frequency_settings)
+            if newton:
+                newton_config = _resolve_sim_section({}, self.config.get("newton"))
+                self.sim_cfg.sim.physics = _newton_physics_cfg(newton_config, self.sim_cfg.sim.dt)
+            else:
+                _apply_physx_settings(self.sim_cfg.sim.physics, physx_config)
+            # Isaac Sim core's SimulationContext (IsaacLab 2's base class) overrode the rate with the rendering rate
+            rendering_hz = round(1 / (self.sim_cfg.sim.dt * self.sim_cfg.sim.render_interval))
+            carb.settings.get_settings().set_int("/app/runLoops/main/rateLimitFrequency", rendering_hz)
+            if newton:
+                from env.backends.newton import physics
+
+                physics.install_core_sim_view(self.device)
+                physics.limit_joint_speeds()
+            else:
+                _install_core_sim_view(self.device)
 
     def sim_step(self, render: bool = True):
         """
@@ -195,12 +305,15 @@ class BaseEnv(gym.Env):
         Setup the physics for the simulation.
         This function will be called after simulation context is created
         """
+        if sim_backend.current() == sim_backend.ISAACLAB_NEWTON:
+            return
         # enable cpu garment and deformable
         self.physics_interface = acquire_physx_interface()
         self.physics_interface.overwrite_gpu_setting(1)
 
         # expose physics context
-        self.physics_context = sim.sim.get_physics_context()
+        if hasattr(sim.sim, "get_physics_context"):
+            self.physics_context = sim.sim.get_physics_context()
 
     def close(self):
         try:
@@ -225,11 +338,6 @@ class BaseEnv(gym.Env):
         except Exception as e:
             print("[restart] close_stage failed:", e)
 
-    def update_seed(self, seed: Any | None = None):
-        global_seed, _ = self._process_seed_input(seed)
-        if global_seed is not None:
-            seed_everywhere(global_seed)  # Set seed for all envs
-
     def reset(self, seed: Any | None = None, options: dict[str, Any] | None = None):
         """
         Reset All Environment.
@@ -248,65 +356,3 @@ class BaseEnv(gym.Env):
 
     def _post_setup_scene(self, sim: IsaacRLEnv):
         pass
-
-    def _configure_seed_config(self, seed_cfg: Any):
-        if seed_cfg is None:
-            self._global_seed = None
-            self._seed_list = None
-            self.env_seeds = None
-            return
-        if self._is_sequence_seed(seed_cfg):
-            seeds = [int(s) for s in seed_cfg]
-            self._set_env_seeds_full(seeds)
-        else:
-            self._set_global_seed(int(seed_cfg))
-
-    def get_env_seed(self, env_id: int) -> int | None:
-        if self._seed_list is not None:
-            if env_id >= len(self._seed_list):
-                raise IndexError(f"Requested env_id {env_id} exceeds configured seeds (len={len(self._seed_list)}).")
-            return self._seed_list[env_id]
-        return self._global_seed
-
-    def _set_env_seed(self, env_id: int):
-        seed = self.get_env_seed(env_id)
-        if seed is not None:
-            seed_everywhere(seed)
-
-    # ------------------------------------------------------------------
-    # Seed management helpers
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _is_sequence_seed(seed: Any) -> bool:
-        return isinstance(seed, SequenceABC) and not isinstance(seed, (str, bytes))
-
-    def _set_global_seed(self, seed_value: int):
-        self._global_seed = int(seed_value)
-        if self.env_seeds is not None:
-            self.env_seeds = [self._global_seed for _ in self.env_seeds]
-            self._seed_list = list(self.env_seeds)
-        else:
-            self._seed_list = None
-
-    def _set_env_seeds_full(self, seeds: Sequence[int]):
-        num_envs = int(self.config.scene.num_envs)
-        seed_list = [int(s) for s in seeds]
-        if len(seed_list) != num_envs:
-            raise ValueError(f"Seed list length {len(seed_list)} does not match num_envs {num_envs}.")
-        self.env_seeds = list(seed_list)
-        self._seed_list = list(seed_list)
-        self._global_seed = seed_list[0] if seed_list else None
-
-    def _process_seed_input(self, seed: Any) -> tuple[int | None, list[int] | None]:
-        if seed is None:
-            return None, self.env_seeds if self.env_seeds is not None else None
-
-        if self._is_sequence_seed(seed):
-            self._set_env_seeds_full(seed)
-            return (
-                self._global_seed,
-                list(self.env_seeds) if self.env_seeds is not None else None,
-            )
-
-        self._set_global_seed(int(seed))
-        return self._global_seed, None

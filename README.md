@@ -143,6 +143,8 @@ Unitree G1-D · Isaac Sim 5.1 / IsaacLab 2.3 · 基于 <a href="https://github.c
 
 **运行环境**：Linux 与 NVIDIA GPU（Isaac Sim 5.1），需预先安装 `git-lfs`。macOS 与云端 CPU 环境仅支持 CPU 检查与平台本地开发，不运行 GPU 仿真。
 
+**仿真后端**：默认 `isaacsim`（Isaac Sim 5.1 + IsaacLab 2.3，PhysX）。另有 `mujoco`（MuJoCo 4.0，CPU 即可运行 G1-D 刚体任务，`pip install -r scripts/requirements-mujoco.txt`）和 `isaaclab_newton`（Isaac Sim 6.2 + IsaacLab 3.0，Newton 物理）；用 `--sim-backend <名称>` 或 `ROBODOJO_SIM_BACKEND` 选择，说明和限制见 [`env/backends/README.md`](env/backends/README.md)。
+
 资产分为两部分，安装顺序为**先拉取代码，再下载官方资产，最后在资产目录中生成自建内容**：
 
 - `real2sim/`（随仓库，二进制走 Git LFS）：重建场景、场景包、机器人 URDF 等无法重新生成的自建资产。
@@ -184,6 +186,10 @@ python scripts/objects/make_plastic_box.py            # 塑料收纳盒 plastic_
 python scripts/objects/make_airpods.py                # 耳机充电盒 airpods
 python scripts/objects/make_iphone_17_pro_max.py      # iPhone 17 Pro Max（三种配色）
 python scripts/objects/make_paper_knife.py            # 裁纸刀及三个颜色变体
+python scripts/objects/make_wooden_arch_block.py  # 木质拱形积木；先核验当前实测确认版本
+python scripts/objects/make_wave_curve_cup.py     # 波浪纹杯本体与3种颜色/材质变体；按登记生成
+python scripts/objects/make_nano_glue.py         # nano glue measured twin (research candidate)
+python scripts/objects/make_test_object.py       # 测试用物体 test_object（平台登记到入库流程的 10 mm PP 立方体）
 python scripts/objects/make_lounge_chair.py           # 吧台客区扶手椅 lounge_chair（蓝、白）
 python scripts/objects/make_microfiber_towel.py       # 超细纤维毛巾 Garment/microfiber_towel（PhysX 粒子布料）
 python scripts/objects/make_wood_blocks.py            # 积木 wood_block_*（11 种形状 × 8 色）

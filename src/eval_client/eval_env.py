@@ -10,6 +10,7 @@ import numpy as np
 import transforms3d as t3d
 import websockets
 
+from env import sim_backend
 from env.global_configs import *
 from env.global_configs import BENCHMARK
 from env.observation_manager.obs_manager import ObsManager
@@ -478,6 +479,8 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
                     if self.physx_monitor_enabled:
                         self._check_physx_broken_envs()
                         self._check_endpose_finite(env_idx_list)
+                if sim_backend.current() != sim_backend.ISAACSIM:
+                    self._end_diverged_envs(env_idx_list)
 
             self.reward_manager.step(env_idx_list=env_idx_list)
             if getattr(self, "interact", False):
@@ -810,6 +813,23 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
             if bad:
                 self._physx_get_monitor().add_broken_envs(bad)
                 raise self._PhysXBrokenError(bad)
+
+        def _end_diverged_envs(self, env_idx_list):
+            """Backends without the PhysX monitor: an env whose solver diverged (non-finite or zero-norm end-effector
+            pose) ends now and counts as unstable instead of feeding NaNs to the policy and the reward."""
+            for robot in self.robot_manager.robot_list:
+                poses = self.robot_manager.get_real_endpose(robot, env_idx_list=env_idx_list, is_relative=True)
+                for env_idx in env_idx_list:
+                    pose = poses.get(env_idx)
+                    if pose is None or self.end_flag[env_idx]:
+                        continue
+                    pose = np.asarray(pose.cpu() if hasattr(pose, "cpu") else pose, dtype=float)
+                    if np.isfinite(pose).all() and np.linalg.norm(pose[-4:]) > 1e-6:
+                        continue
+                    print(f"[EvalEnv] env{env_idx}: {sim_backend.current()} solver diverged, episode marked unstable")
+                    self.mark_env_unstable(env_idx)
+                    self.end_flag[env_idx] = True
+                    self.success[env_idx] = False
 
         def get_seeds_for_envs(self, env_idxs) -> set:
             return {self.current_env_seed_map[i] for i in env_idxs if i in self.current_env_seed_map}

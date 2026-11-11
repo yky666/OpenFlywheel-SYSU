@@ -308,6 +308,9 @@ class CameraView(XFormPrim):
         else:
             tiled_data: wp.array = data
             info = {}
+        # Isaac Sim 6 annotators return an empty host array until the first frame is rendered
+        if tiled_data.size == 0:
+            return out, info
         # tiled image
         if tiled:
             shape = (*self.tiled_resolution, spec["channels"])

@@ -1,0 +1,13 @@
+{
+  "old_revision": "4d0ca55fcac0938b0d994a17506c0b8cfaa80b68e9453876198613e3fa07ab64",
+  "new_revision": "5f644898fc244b11b83668e12489e60aaff67d35e0745d9b178c9f8f4ba6b939",
+  "changed_fields": {
+    "asset_origin": [
+      null,
+      "physical_object"
+    ]
+  },
+  "authorization": "用户对话：确定；其余输入不变",
+  "backup": "/data/robodojo-runs/nano-glue-20261029/registration-before",
+  "confirmed_by": "Codex（用户对话确认）"
+}

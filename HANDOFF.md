@@ -17,14 +17,15 @@
 - **物体**：来源和匹配程度看 `real2sim/ASSETS.md`；按平台登记建模走 `scripts/objects/SKILL.md`。共享库有 Real2Sim 孪生、积木库 `Object/Blocks/`、RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim；FMB 插块与装配 `Object/FMB/`（452 件，`scripts/objects/fmb.py`，资产库 release 15，平台「FMB 插块与装配」库）；指令名称（大类 + 中英各 3 级）在 `scripts/objects/object_names.json`，覆盖共享库全部物体。Sand3D 公开刚体（`scripts/objects/sand3d.py`，`Object/RoboDojo/Rigid/sand3d_<family>/`，质量和凸包是估计值，`runtime_ready` false）：1389 件登记在平台「Sand3D」分组，其中通过落地检查的 967 件已入资产库（release 13），422 件待复核。倒豆可用杯子：138 件里 128 件能装豆。豆子有两种：PBD 粒子，以及刚体椭球 `granular`（变体任务 `g1d_pour_beans_half_cup_rigid`）。
 - **任务**：G1-D 自定义任务约 20 个（`task/RoboDojo/tasks/g1d_*`），脚本专家 `scripts/g1d/scripted_demo.py`；平台上的任务定义、指令和采集轮次在 `real2sim/tasks/`、`real2sim/collections/`。主力是倒豆系列（量杯、倒半杯、Plus）和积木系列（照图搭积木 10 个造型、6 个原子任务、按卡片分拣）。
 - **数据**：全部登记在 `scripts/datagen/registry.json`（含位置、发布地址、验收、专家版本 `expert`）。专家版本登记在 `scripts/datagen/experts.json`；平台不做人工质检，合格就是严格判据成功且没被标记问题。最近的是 `g1d_pick_anything_5056`（按名字拿任意物体，ModelScope 私有 + OBS，平台 `pick_anything@v1`）、`g1d_pour_beans_plus_1000`、`g1d_pour_beans_plus_narrow_1000`、`g1d_pour_beans_plus_v2_505`（ModelScope 私有 + OSS tar）；积木 7 份、分拣 2 份还没上传（`incomplete`）。
+- **仿真后端**（`env/backends/README.md`）：默认 `isaacsim`（Isaac Sim 5.1 + PhysX，数据集和成绩都用它，行为未变）；`mujoco`（MuJoCo 4.0，CPU，仅 G1-D 刚体任务）；`isaaclab_newton`（Isaac Sim 6.2 + IsaacLab 3.0，Newton + MuJoCo-Warp，环境 `5090-2:/data/robodojo-runs/isaacsim6-spike-20261102/env`）。`--sim-backend` / `ROBODOJO_SIM_BACKEND` / sim 配置 `backend:` 选择。
 - **测试基准**（平台「评测 · 测试基准」）：`pour_beans_plus@v1`（325 个布局，seed 1320–1328，清单 `real2sim/tasks/g1d_pour_beans_plus/benchmark.json`；子集 G0–G3 计分，5 个单维诊断不计分，取代按组的 9 个 `pour_beans_plus_*@v1`）、`block_pattern@v1`、`block_sort@v1`、`pour_beans@v1/v2`、`pour_mcups_eps380@v1`、`robodojo@v1`（上游 54 任务）。
 - **平台 BanzhiFlywheel**（`src/real2sim_platform/`，页面 / 网关 / 账号 / 数据后端 / 资产库在子模块 `BanzhiFlywheelWeb/`）：阿里云网关 `r2s-gateway` + `5090-2` 仿真后端（`r2s deploy <sha>`，只读 release + 状态目录 `/data/r2s-platform/state/`，每小时备份到 `dsw-1`）+ `dsw-1` 数据后端和长期资产库（`split.sh gateway|data <sha>`）。新资产走 `asset_client.py submit` → 管理员在「资产 · 资产入库」审核 → `ssh 5090-2 r2s sync-assets`（10 分钟定时器也会同步）。**11-06 16:54 起网关 10081 只放行 WireGuard**：`5090-2` 和本机直连会被 reset，脚本调 API 要走 `Aliyun` 上的 `127.0.0.1:10081` 或 SSH 转发（做法见归档 11-06 办公室第三版）。详细规则见 `AGENTS.md`「Data Platform on `5090-2`」。
 
 ## 服务器
 
-- **GPU**：`5090-1` … `5090-15` 共 15 台同一内网（`192.168.0.x`）的 8 × RTX 5090，与别人共用；`5090-7/8/9` 即 `rtx5090-138/162/180`。每卡最多 4 个仿真进程（每个约 6.5 GB），先看 `nvidia-smi` 再用；停进程按 `/proc/<pid>/cwd` 只停自己运行目录里的。运行目录 `/data/robodojo-runs/<批次>/`。
+- **GPU**：`5090-1` … `5090-15` 共 15 台同一内网（`192.168.0.x`）的 8 × RTX 5090。`5090-7`～`14` 是 Slurm 集群（`5090-7/8/9` 即原 `rtx5090-138/162/180`，11-11 清空后加入），只经 Slurm 用；`5090-1`～`6`、`5090-15` 与别人共用、直接跑。每卡最多 4 个仿真进程（每个约 6.5 GB），先看 `nvidia-smi` 再用；停进程按 `/proc/<pid>/cwd` 只停自己运行目录里的。运行目录 `/data/robodojo-runs/<批次>/`。
 - **磁盘**：`5090-1/2/5` 的 `/data` 快满（`5090-5` 约 3 GB，仿真自己写的回合视频会涨），大批输出先 `df -h /data`。原始数据可直接写华为 OBS：15 台挂载了 `/obs/Public`、`/obs/Employee`（key 不能删除，只写终版文件）。
-- **Slurm 集群**（运维 `scripts/cluster/README.md`，交给运营 agent 的 skill `scripts/cluster/OPS_SKILL.md`，用户和 agent 看 `scripts/cluster/SKILL.md`，看板 <http://123.56.183.38:10100/slurm>，登录后也在 10081「计算平台」）：`5090-10`～`14` 共 40 卡一个卡池（5090-15 11-09 移出）；`5090-10` 是登录兼开发机，用户 `ssh -p 34152 <拼音>@116.63.180.90`，`rdev` 交互（`debug`：每人 4 卡、24 h），`sbatch` / `rjob` 排队（`gpu`：每人 16 卡、7 天）；节点上只有 Slurm 作业，别直接在这 5 台上起进程。镜像 `rimg`（Apptainer），仿真用 `/shared/images/common/sim-base-v1.sif`，nvcc 在 `/shared/opt/cuda-12.8`。
+- **Slurm 集群**（运维 `scripts/cluster/README.md`，交给运营 agent 的 skill `scripts/cluster/OPS_SKILL.md`，用户和 agent 看 `scripts/cluster/SKILL.md`，看板 <http://123.56.183.38:10100/slurm>，登录后也在 10081「计算平台」）：`5090-7`～`9`、`5090-10`～`14` 共 8 台 64 卡一个卡池（5090-15 11-09 移出）；`5090-10` 是登录兼开发机，用户 `ssh -p 34152 <拼音>@116.63.180.90`，`rdev` 交互（`debug`：每人 4 卡、24 h），`sbatch` / `rjob` 排队（`gpu`：每人同时 32 卡、最多 50 个任务、单任务 7 天）；节点上只有 Slurm 作业，别直接在这 8 台上起进程。镜像 `rimg`（Apptainer），仿真用 `/shared/images/common/sim-base-v1.sif`，nvcc 在 `/shared/opt/cuda-12.8`。
 - **平台和共享库**：平台在 `5090-2`；共享资产库 `5090-2:/data/robodojo-assets/Assets` 是长期资产库的同步副本，直接改动会被换回。别的机器没有共享库和 `/data/robodojo-assets/sources`（SimReady / GenieSim 杯子会是断链空壳），运行目录的 `Assets/` 要从共享库按需拷。Slurm 的镜像 `/shared/opt/robodojo/robodojo-assets/sources` 只有 GenieSim 杯子，缺的物体加载失败时 `run_batch` 只是悄悄跳过布局：用到 GenieSim / SimReady 物体的作业要像 `g1d_pick_anything` 那样把补全的 sources 只读绑上去（`~/robodojo-runs/pick-anything-20261111/jobs/robodojo-sim-pa`）。
 - **环境**：仿真 `/root/miniconda3/envs/RoboDojo`（Isaac Sim 5.1），导出 `robodojo-lerobot`（lerobot 0.4.4），上传 `/data/robodojo-runs/ms-venv`。`dsw-share1/2`（8 × H20）也能跑 Isaac，安装包备份在 NAS（归档 11-03 dsw-share1）。服务器 `/usr/local/bin/ffmpeg` 不带 libx264，新环境要链系统 ffmpeg。
 
@@ -55,8 +56,10 @@
 - **真机模型的仿真评测**：Motus eps222 / eps380、EWAM 在量杯倒豆上都是 0 成功，原因没拆开；桌高 0.775–0.865 m 待实测。
 - **资产库**（`BanzhiFlywheelWeb/asset_store.py`）：`check()` 平方级，一次改上千个物体会超过网关 120 s 报 502，但提交其实已存下，先查 `GET /api/assets/submissions` 再决定是否重提；SimReady 的「没有 USD」警告是误报。
 - **柔性物体**：抽出或抬起夹片会把布带走，接折叠 / 擦桌任务时要处理释放；材料没做实物标定。
+- **刚体豆物理 11-10 改了**：`g1d_beans_rigid_sim` 从 8 改 32 个 GPU 约束分区，之前的刚体豆数据和评测都是 8 分区；`mug/00005`、`mug/00012` 仍会有豆子卡进杯壁；杯子剖面在内收 / 偏心杯上有误差，`feasibility.json` 的漏豆排除要重评。
 - **共享库倒豆布局**：`g1d`、`g1d_counter`、`g1d_lab` 的旧倒水 / 杯对杯布局是 4 mm 豆子参数，和当前 `build_asset.py`（5.6 mm）不一致。
-- **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`、`rtx5090-180`（`5090-9`）tmux `ewam-8121`。
+- **Newton 后端抓取不稳**：MuJoCo-Warp 没有 noslip，捏半圆柱积木会被挤出；分拣专家布局 0 成功，布局 1、2 各丢一块，布局 2 还出现过一次求解发散（零四元数；评估客户端现在把这种回合记成 unstable 并结束，CPU 测试覆盖，Newton 上未复现验证）。用 Newton 采数据或评测前先看 `env/backends/README.md`「isaaclab_newton」末段。
+- **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`。
 - 精简前的完整状态、风险和下一会话清单在 `docs/history/handoff/status-snapshot-2026-11-08.md`，其中仍可能有没搬过来的长尾条目。
 
 ## 下一会话
@@ -74,6 +77,90 @@
   发布：ModelScope 私有 `ChongZheng/g1d_pick_anything_5056` revision `56d5c0a6…`（253 文件逐个核对，匿名 404），OBS `datasets/g1d_pick_anything_5056/` 和 `_qc_eval_result/`（15168 个 mp4 已 `r2s publish`，round `g1d_pick_anything-r1`）；registry 条目 `released`。新增 `export.py --shards/--workers`（分片并行转换后 `aggregate_datasets` 合并；转换器编码队列不设上限，内存随分片长度涨：48 片 × 105 条在 384 GB OOM，160 片 × 32 条、40 并发峰值约 360 GB，79 min）。
   坑：Slurm 资产镜像缺 254 件 GenieSim 和 2 件 SimReady 的 sources，前 2 小时集群路只能采到池里其余物体（布局大多被跳过）；补全的 2.2 GB sources 放在 `/shared/tmp/chongzheng/pick-anything-20261111/sources`（OBS 副本 `assets/pick-anything-sources/`），用 `robodojo-sim-pa` 只读绑上后续跑，修复前用到缺失物体的 7 条已移到各路的 `_missing_assets/`、不进发布。`5090-2` 上 3 个 worker 卡死 6–8 小时（`finishing` 不结束），按 pid 停掉。
   验证：`export.py` 逐帧读回 5056/5056，`audit.py` 重算验收 5056/5056、布局不重复（validated）；`test_datagen.py` export / pick_anything、ruff、`check.sh`（见 PR CI）；没做开环回放抽查。遗留：平台 `pick_anything@v1` 的 parts 要在本分支合并、`r2s deploy` 后改成 `g1d_pick_anything_5056`（本次会话做）；Slurm `/shared/tmp` 3 天后清理（原始 HDF5 的集群那部分只在那里，导出数据已在 OBS / ModelScope）。
+- **2026-11-11 可切换仿真后端**（`fredrichie/env-sim-backends`）：`env/sim_backend.py` 选后端（`--sim-backend` > `ROBODOJO_SIM_BACKEND` > sim 配置 `backend:` > `isaacsim`），任务、布局、判据、评估客户端各后端共用。新增 `mujoco`（`env/backends/mujoco/`，MuJoCo 4.0，CPU、`mujoco.Renderer`，G1-D 参数抽到 `g1d_spec.py`）和 `isaaclab_newton`（IsaacLab 3 + Newton：`env/backends/newton/physics.py` 负责复制/重建模型、PhysX 视图替身、雅可比、接触属性、关节限速，`isaaclab_compat.py` 处理 xyzw 四元数，`g1d._repair_imported_usd` 把碰撞 API 移到网格上，tiled capture 自己驱动 RTX）。
+  验证：`check.sh` 357 passed（含 `env/backends/mujoco` 9 个，端到端分拣）；`5090-2:/data/robodojo-runs/sim-backends-20261110/`：IsaacLab 2 回归布局 0/1/2 全成功；Newton 布局 0 成功、1/2 各 3/4，头部和手腕 RTX 画面正常，雅可比和有限差分一致。
+  非 isaacsim 后端求解发散的回合记 unstable（`EvalEnv._end_diverged_envs`）。
+  遗留：Newton 抓取不稳（见「剩余事项」）；Newton 不支持柔性/颗粒/流体和 Isaac 铰接物体，MuJoCo 只支持 G1-D 刚体任务；`g1_d_jiuhuashan` 在 MuJoCo 后端没有模型。
+
+### 物体分支整合验证（2026-11-11）
+
+- 四条 5090-2 分支已整合；名称表保持主线当前格式。完整 CPU 检查 358 passed、6 skipped、82 subtests；三个新增生成器的原登记/照片校验和裁纸刀登记版本一致性通过，六张新增 LFS 照片按 SHA256 核验。原分支中的物理、外观缺口仍有效；本次未做 GPU 验证、共享库安装、平台发布或部署。
+
+### 服务器物体源码整合：liuxiaofan/objects-paper-knife-refresh
+
+- 来源：`47fee43704d9aef6e7678dd5094985593eb5db31`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+### 裁纸刀封面修正（2026-10-30）
+
+- 卡片误选按字母排序靠前的clamp_lift.png，蓝块为夹持代理，不属于资产。发布无夹块的00_model.png作为首张图；夹持证据保留。check_paper_knife.py同步输出该封面名。验证图片内容与干净sim.png完全相同，并检查平台扫描首张路径；不涉及模型/物理参数改动。
+
+### 裁纸刀当前登记复核（2026-10-30，liuxiaofan/objects-paper-knife-refresh）
+
+- 独立目录 `/data/robodojo-runs/paper-knife-20261030-review`，从origin/main开始；当前确认版本 `62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc`，登记人刘小凡。数据库重算、四张原图哈希一致，尺寸/质量/泛化要求不变。更新生成器来源与版本，按当前登记重新生成、复核；历史失败及代理测试记录保留。
+- 本次重新生成后名称apply/check通过；标准落地四件OK；validation01原生工厂、通道、阻挡、夹持代理及复位通过；仓库检查91 passed、1 skipped、82 subtests passed。仍缺背/底照片及机器人场景抓取证据，保持研究资产、未装共享库。结果见资产REPORT.md和delivery_report.json。
+
+### 服务器物体源码整合：yangkaiyuan/objects-wooden-arch
+
+- 来源：`9528b292af1ab5b60997e55278abcfe52452a581`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-29 木质拱形积木实测重建（杨开元）
+
+分支yangkaiyuan/objects-wooden-arch。用户确认60.10×29.72×30.04mm、拱顶厚9.58mm，
+修正旧“未实测”说明，v3重确认 `ff33fb65e47df98cac53a62e1c55494a3c78ab537595ae5c8748367a95bc6e75`；质量24.6g。
+独立专用生成入口make_wooden_arch_block.py，不提交其他会话未跟踪的多物体脚本。
+圆拱孔贯通、分片凸碰撞、可见面实拍木纹，未知面纯色。CPU项目工厂质量/惯量、
+落地、通孔/实体阻挡、独立复载、夹块抬升/滑移、非零运动复位通过；GPU标准落地通过。
+GPU目标setter未实现，v2失败/v3接口失败均保留；CPU夹块50mm抬升滑移约0.024mm，非机器人抓取认证。
+SHA `da4d03d9040db62ceb24b1f4fecdeb830c2a504ab6ec6c6d6f4658054d8ee6c0`；缺面、外缘细节、真实材料/摩擦/机器人夹持未验，研究候选，未替换共享旧模型。
+报告/所有名称/复现入口：real2sim/objects/Rigid/wooden_arch_block/00000/REPORT.md。
+下一步补背面/右端/底面及内拱照片，人工外观复核与真实夹持标定；授权后才能部署共享库。
+
+候选已定向发布平台研究区wooden_arch_block_measured并关联原资产；旧模型/preview/check和镜像SHA全部不变，确认输入仍有效。源码保存本地独立分支，GitHub认证缺失，未推送/PR/合并。最终全仓91 passed、1 skipped、82 subtests passed。
+
+### 服务器物体源码整合：yangkaiyuan/objects-wave-curve-cup
+
+- 来源：`1f0efdd00901a75152c53e31750eaa595e0ff5fd`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-29 波浪纹杯子00000与三变体（杨开元）
+
+独立分支yangkaiyuan/objects-wave-curve-cup；real-object-v3 4245652b登记与照片SHA开工时重验有效。
+外口72.76/底60.61/高93.01mm网格同值，实测110.9g。开放圆口、模压横槽、圆润卷边；
+局部壁厚2/底厚3/槽深0.55mm及颜色粗糙度为照片假设。蓝陶瓷、红硅胶外观、银铝三变体
+只改允许的颜色/材质，外壳相同，变体质量为密度估计。全族实际工厂落地、质量、
+双实例、杯口留物/侧壁底壁阻挡、自由杯留物、推块阻挡、非零运动后复位和复静置通过，
+check_object 4/4通过。缺背面/底面，外观待审核，真实摩擦/材料/机器人夹持未验；未装共享库。
+全仓90 passed、1 skipped、82 subtests passed（先LFS缺文件失败，checkout后通过）。
+原生报告、全部名称、SHA、复现入口：real2sim/objects/Rigid/wave_curve_cup/00000/REPORT.md。
+生产运行时快照SHA另存preview/runtime_source_sha256.json，未提交其他会话的env改动。
+下一步人工复核照片对照；用户授权后只装00000–00003已验证产物，保留备份并刷新平台。
+
+平台四件预览与原生报告已定向同步，确认输入SHA和版本未改，非目标记录未变，保留人工审核。远程HTTPS推送dry-run缺认证（terminal prompts disabled），未推送/PR/合并。
+
+### 服务器物体源码整合：codex/objects-nano-glue
+
+- 来源：`5a03055e832cba388532db54287ebce95f36c91b`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-30 纳米胶实测研究候选
+
+`Rigid/nano_glue/00000`；登记杨开元，Codex受用户委托建模。用户确认asset_origin=physical_object，版本5f644898fc244b11b83668e12489e60aaff67d35e0745d9b178c9f8f4ba6b939。实测72.50/38.77/29.85mm、91.8g，内孔印字与端面实拍纹理；实际工厂CPU静置、通孔/实体阻挡、夹块代理50mm抬升/2s保持/释放、阴性对照、复位/独立复载通过，GPU标准落地通过；91测试+82子测试通过、1跳过。完整印字方位/内壁遮挡区/底面缺照片，近似相机对照未通过完整外观；非机器人抓取、非材料标定，研究候选，未装共享库。原生报告/全部名称/模型SHA和复现见real2sim/objects/Rigid/nano_glue/00000/REPORT.md。入口make_nano_glue.py、check_nano_glue.py。
+
+### 三端分支补齐（2026-11-11）
+
+- 纳入双端整合分支的九华山 G1-D 标定配置、测试立方体生成器及裁纸刀干净封面；倒豆 Plus v2 工具和发布说明保留主线最新版本。对六条已压缩合并的旧分支逐个核对完整目录树一致后补齐提交关系。验证：完整 CPU 检查 358 passed、6 skipped、82 subtests。原工作目录的未提交改动与产物保留；不运行 GPU、不发布资产或数据、不部署平台。
+
+- **2026-11-11 开源场景库上平台**（`chongzheng/scenes-open-source`，页面 [BanzhiFlywheelWeb#33](https://github.com/Zheng-Chong/BanzhiFlywheelWeb/pull/33) `37602cf`）：场景页新增「开源场景库」，GRScenes-100（CC BY-NC-SA，非商用）和 SceneSmith House + Room（Apache 2.0）。场景本体不放 `5090-2`：解压后在 `dsw-1` NAS `/mnt/workspace/r2s-scene-sources/<lib>/`，原包计划放 OSS `/mnt/data/r2s-scene-sources/<lib>/`；平台只读仓库里的 `real2sim/scene_libraries/<lib>/{library.json,scenes.json}` 和 `r2s publish` 的 `preview/<scene>/`（后端 `scan_library_scenes`，场景 id `<lib>/<scene>`，不进任务选择和孪生审核，删除返回 409）。工具 `scripts/scenes/open_scenes.py`（download / verify / extract / render / catalog）和 `render_library_scene.py`（Isaac 加载、计数、RTX 出 overview / top / room 图；`--gpu N` 用 `CUDA_VISIBLE_DEVICES` + `activeGpu` 单卡，否则 Kit 在共用机的满卡上 OOM）。
+  状态（11-11 16:30）：GRScenes 99 个已解压；SceneSmith 252 GB 下完在校验，之后 `dsw-1:ss_after.sh` 自动解压并只把 `mujoco/usd` 传上集群。
+  批量渲染在 Slurm（`chongzheng/scenes-open-source-render`）：dsw-1 经 `5090-2`（`/root/.ssh/tmp_slurm_cz`，内网 `chongzheng@192.168.0.24`）rsync 到 `/shared/tmp/chongzheng/open-scenes-20261111/src/`（不计家目录配额，3 天不动会被清；`xfer_cluster.sh`）；`jobs/render.sbatch` 每组 4 卡 array（`jobs/submit.sh grscenes|scenesmith` 生成清单、排在已有渲染后面），结果在 `out/<lib>/<scene>/`。dsw-1 `watch_submit.sh` 等数据传完自动提交，`sync_platform.sh` 每 20 分钟拉回 `<lib>/renders/`、`catalog`、`r2s publish` 预览和 `scenes.json`（`touch stop_sync` 停）。渲染不启动时间轴（不跑 PhysX：GRScenes 千个物体的碰撞烘焙要几分钟），相机没出帧就继续渲染；离最低地板 2 m 以上的薄水平板一律隐藏（GRScenes 的顶板有的在 `Base/other`），地板认 `floor|/ground/`。集群上 GRScenes 每个场景 3–5 分钟，commercial 作业 536 跑着。
+  收尾：全部渲染完把 dsw-1 的 `/tmp/cat/<lib>/scenes.json` 提交进仓库（平台现在的是 publish 的），删 `/shared/tmp/chongzheng/open-scenes-20261111` 和 `5090-2:/data/robodojo-runs/open-scenes-20261111`；原包拷到 OSS 还没做。
+  验证：`test_server.py` / `test_split.py` 26 passed（新增 `test_scene_libraries`），ruff；本地 server 场景页两库 30 + 210 张卡片；`check.sh` 其余失败（dexhands、early_abort、inspire）是本机没有 `Assets/`，`main` 上一样。
+- **2026-11-11 normal 每人同时 32 卡**（`cursor/slurm-normal-gpu-uncap-a47c`，[PR #226](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/226)）：qos `normal` 的 `MaxTRESPerUser` 定为 `gres/gpu=32`，`MaxJobsPerUser=50` 保留；qos `debug` / `rdev` 仍是每人 4 卡。线上已是这个值。`deploy.sh` 的 `install_configs`（`deploy.sh config`）和记账步骤都写成 32 和 4，避免下次部署退回 16。节点范围仍是 8 台 64 卡，这次没改。
+  验证：`bash -n scripts/cluster/deploy/deploy.sh`；`python -m pytest -q scripts/cluster/test_cluster.py` 14 passed；`ruff check` 与 `ruff format --check`（`test_cluster.py`）通过；`git diff --check` 通过。未部署、未 SSH。看板 `slurm.html`、登录机 `/shared/skills/robodojo-slurm/SKILL.md` 和阿里云 `slurm_skill.md` 还要按 `OPS_SKILL.md` 同步。
+- **2026-11-10/11 倒豆子刚体豆穿杯壁**（`chongzheng/beans-wall-penetration`）：根因是 PhysX GPU 约束分区默认 8，杯子同时接触几百颗豆时接触解不住，豆子被豆堆压着每步挤进 2–4 mm 杯壁 0.4–1 mm，最后从壁或底穿出（杯子静止时也会，不集中在手指处）。CCD、杯 contactOffset、SDF、1/1200 s 步长、64 次迭代、16 分区都不行。`g1d_beans_rigid_sim.yml` 改 32 分区（最大值），慢约 1.1–1.2 倍；倾倒探针（`rigid_bean_probe.py --partitions`）出豆角度 8 / 32 一样、和真机一致。32 分区豆堆更硬，浅杯会整块滑出、飞过 B 杯远端杯沿，专家改成按涌出量最多回收 4 倍速率、杯口降到最低（`PLUS_SURGE_BACK`）。插件 `g1d_pour_beans_plus` 加 `escapes` / `leaks`（豆子从杯口、杯壁、杯底离开的计数，不参与验收）。
+  验证（`5090-2:/data/robodojo-runs/bean-wall-20261110/`，seed 9100 布局）：69 个布局成对比较，8 分区旧专家 → 32 分区新专家：合格 28 → 35，源杯穿壁 / 底 179 → 84 颗（有穿出的布局 24 → 13），杯外豆 4727 → 3190；4 个穿模最重的布局 71 → 6。剩下的穿出集中在 `mug/00005`、`mug/00012`（convexDecomposition，豆子停在剖面外 1–2 mm 不动，像是卡进分解凸包之间）。`g1d_pour_beans_plus_v2` 插件 8 个布局：合格 4 → 5，源杯穿出 18 → 0；但 38、48、53 这三个浅杯雪崩布局在 v2 下仍洒 15–24 颗（8 分区时都合格）。本机 `check.sh`（按 CI 装四手资产）353 passed。
+  遗留：已有刚体豆数据（倒豆子 Plus 各份含 `v2_505`、倒半杯刚体）是 8 分区，CONTRACT 已记；B 杯「漏豆」里有一部分是剖面误差（酒杯 `simready_dishware_glass_wine_a01` 的内收、`mug/00013` 偏心腔），`feasibility.json` 排除的 28 只杯子混着这类误判，值得重评；专家 v4 已登记，下批采集用它。
+- **2026-11-11 5090-7/8/9 清空后加入 Slurm**（`chongzheng/cluster-add-7-8-9`）：用户确认各人已备份、任务可停。三台（`ecs-5090-40-0005/0003/0004`）停掉 Slurm 外的全部进程和服务（tmux、nohup 守护、supervisor、xshshuo 的 fastego/egoviz 网页服务、wuruihan 的占卡脚本、Cursor/Codex 服务端、docker、tailscale、mihomo、5090-9 的 NFS 导出），root `authorized_keys` 换成和 5090-11 一样的 2 把（旧的留 `authorized_keys.bak-20261111`），删掉本地用户 yuxi/jun/maliang/sarah 和系统盘上的个人目录（`/root`、`/home/work` 等，系统盘降到 11–15%），数据盘 `wipefs` 后由 `node_setup.sh` 格式化为 `/scratch`；操作记录在各机 `/var/log/robodojo-node-reset-20261111.log`，`/etc/fstab.bak-20261111`。7、8 卸载后盘仍被占（挂到已停 NFS 的 hard 挂载、系统服务的挂载命名空间），重启解决。`/boot`（488 MB）满导致 dpkg 卡住：7 卸了内核 152、补 186 的 initrd；9 卸了 157/186/190/191、给 198 编了 nvidia DKMS（GRUB 默认 198，原来没有它的驱动，重启会丢 GPU）。9 的 GPU 4/5 一直 100%/0 MiB（11-04 起有 Xid 31/109），停华为云监控 `telescope` 后 `nvidia-smi -r` 复位成功。
+  仓库：三个部署脚本的 `NODES` 加上 5090-7/8/9（`obs_setup.sh` 从 MOUNT_ONLY 移入），修了 `deploy.sh` 两个让重跑失败的问题（Vulkan 绑定循环在已配置时返回 1；ControlPersist 300 s 在长步骤后过期、新连接被公网防爆破掐断，改 3600），`node_setup.sh` 的 apt 等锁 900 s（主机安全 agent 会自己跑 apt 升级）；README 加「加节点」一行，SKILL / OPS_SKILL / 看板指南 / AGENTS 改成 8 台 64 卡。已部署：`deploy.sh` 全量（slurmctld、各 slurmd 重启，运行中作业不受影响）、`obs_setup.sh 5090-7 5090-8 5090-9`、`deploy.sh tools`、阿里云 `slurm.html` / `slurm_skill.md`（md5 一致）。阿里云看板 11:03 被别的会话用 nohup 手动起了一份，systemd 服务从那时起一直 `Address already in use` 重启（1538 次）；已结束手动进程交回 systemd。
+  验证：`sinfo` 8 台 `gpu:rtx5090:8`；三台和 5090-11 对照 vulkaninfo 各 8 张 RTX 5090、`/scratch` 2 T、`/shared`、OBS 挂载参数（gid 19999、缓存在 `/scratch/rclone-cache`）、`DenyGroups rjob` 一致；demo 作业 495（5090-8，1 卡）GPU / 驱动 580 / Vulkan / `sim-base-v1.sif` 里 torch CUDA / `/obs` 通过；chongzheng 的 Isaac 采集 `451_*` 在 5090-8、9 上跑出批次（`451_2` 的失败是 `run_batch.py` 槽位 `KeyError: (0, 2)`，与节点无关）。5090-7 的 8 卡被 wuruihan 的 pilot 作业占着（脚本在 sleep 等任务），demo 作业 497 排在那里，跑完日志在 `5090-10:/shared/home/demo/t/n789/`。`test_cluster.py`、ruff、`bash -n`、`git diff --check`。
 - **2026-11-10 倒豆子 Plus v2 发布**（`chongzheng/datagen-beans-plus-v2-release`）：第二批 13:44 采满（r3，配方 10 个 folder 各达 target），`g1d_pour_beans_plus_v2_505` 登记为 `released`：505 条 / 384962 帧，audit 重算 `plus_v2` 505/505、布局不重复；OSS tar 16877486080 B（sha256 `f5004c5a…`，读回一致，dsw-share1 写），ModelScope `ChongZheng/g1d_pour_beans_plus_v2_505` revision `47396aea…`（99 文件逐个核对），OBS `datasets/g1d_pour_beans_plus_v2_505/` 和 `_qc_eval_result/`；质检视频 1515 个 mp4 已 `r2s publish` 到 `eval_result`。轮次 `real2sim/collections/g1d_pour_beans_plus-r3/` 写了 `result.json`（OBS 质检单计 1220 次尝试 575 合格）。
   修了两处：`export.py` 把 LeRobot 流式编码器的队列改成不限长（16 核 Slurm 作业 306 上 AV1 跟不上，0.1 s 满队列就丢帧，363 处丢帧到最后读回才报 `FrameTimestampError`；32 核重导 346 零丢帧，1 h 38 min）；`pull_dataset.py` 的 sha256 不再用 Python 3.11 才有的 `hashlib.file_digest`（DSW 是 3.10）。
   `~/bp-r1/` 已由存储清理会话打包到 OBS 后删除（见下一段），导出 venv 的基础 python 随之没了：venv 改指 Isaac 镜像里的 `/root/miniconda3/envs/RoboDojo`（`pyvenv.cfg.bak-1110` 是原配置），审计和质检视频在镜像里跑（`~/bp-v2/jobs/release_tail.sbatch`，要 `-B /obs`）。

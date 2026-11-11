@@ -44,8 +44,10 @@
 - 每个回合都把 env 配置名写在 `additional_info/env_cfg`、质检单和数据集卡片里。**用这份数据训练出的策略，评估时必须用同一个 env 配置**。XPolicyLab 的 checkpoint 目录名里带 `env_cfg_type`，配置用错时会找不到 checkpoint。
 - 物理步长：`g1d`、`g1d_counter`、`g1d_lab`、`g1d_school`、`g1d_shenzhen_lab` 是 1/300 s；`g1d_beans_collect`（办公室）和 `g1d_shenzhen_lab_beans_collect`（深圳实验室，布局和结果目录同 `g1d_shenzhen_lab`）是 1/600 s，专门给颗粒任务用。颗粒任务不要在 1/300 s 下评估：每步最大位移 8.3 mm，已经超过“豆径 + 杯底厚”的 7.6 mm（判据见 `env_cfg/sim/g1d_beans_collect_sim.yml` 的注释）。
   - 红豆是 5.6 mm、0.1 g 的 PBD 颗粒（`scripts/g1d/build_asset.py` 的 `RED_BEAN_PHYSICS`）。摩擦 2026-11-01 起是 0.3（按真机 G1D-PourBeansEps380 的倒豆标定，见 `real2sim/ASSETS.md`），此前的数据集（办公室 2 份、深圳 500 条、倒半杯 r1）都是 0.2；布局里的 `Fluid` 条目写着各自用的值。倒半杯的高杯从 11-01 起按真机装满（约 3100 颗、131 mm），r1 数据是约 850 颗。
+  - 刚体豆子（`granular`）的 env 配置（`g1d_beans_rigid_collect`、`g1d_shenzhen_lab_beans_rigid_collect`、`g1d_lab_beans_rigid_collect`、`g1d_lab_beans_eps380_rigid`，sim `g1d_beans_rigid_sim`）从 2026-11-10 起 PhysX GPU 约束分区是 32，此前默认 8。8 分区时杯子和几百颗豆子的接触解不住，豆子会穿过 2–4 mm 的薄杯壁；32 分区下豆堆更“硬”，浅杯里会整块滑出。之前用刚体豆子采的数据集（倒豆子 Plus 各份、倒半杯刚体）都是 8 分区。用它们训练的策略在当前配置下评估，豆子的物理不完全一致。
   - 2026-10-19 用 `replay.py` 实测：在 `g1d_beans_collect` 下重放两条录制的量杯回合，机械臂 state 的最大偏差 ≤ 1e-4 rad；同一组动作放到 `g1d` 下，两条各洒出 57–59 颗豆子（约 9%），连任务自身的判据都不通过。
 - 场景外观和桌高也属于环境：布局 Room 里的 `appearance_choice`（地板、墙面、桌面材质 id 和 `table_top_z`）和 `table_height` 随布局进回合记录。换了材质或桌高的数据，评估时要用同样设置生成的布局（`scripts/scenes/appearance.py`，见 `real2sim/scenes/SKILL.md`「换材质和升降桌」）。
+- 仿真后端也属于环境：登记的数据集、测试基准和成绩都用默认的 `isaacsim`（Isaac Sim 5.1 + PhysX）。`mujoco`、`isaaclab_newton`（`--sim-backend`，见 `env/backends/README.md`）的接触、摩擦和求解器不同，同一组动作的结果不可比；用它们采的数据要单独登记并写明后端。
 - 环境是否一致，用 `replay.py` 检查：把录下的动作在目标 env 配置里原样重放，对比 state 偏差和验收结果。
 - 颗粒仿真不是逐位可复现的：同一配置、同一组动作，上面两条回放里有一条最后剩 1 颗豆子在源杯，没通过 100% 的严格验收（另一条通过）。判断环境是否一致，要看 state 偏差和豆子计数；严格判据本身的方差，要靠同一布局重复评估来估计。
 

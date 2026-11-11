@@ -11,10 +11,10 @@ description: 在 5090 Slurm 集群上调试和提交 GPU 任务（登录机 5090
 
 | 分区 | 节点 | 用途 | 限制 |
 | --- | --- | --- | --- |
-| `gpu`（默认） | 全部 5 台 | 训练、评测、批量任务，排队 | 每人同时最多 16 卡、50 个任务；单任务最长 7 天，默认 4 小时 |
-| `debug` | 全部 5 台 | 交互调试（`rdev`） | 每人最多 4 卡，单次最长 24 小时；超限直接拒绝；排队时排在批量任务前面 |
+| `gpu`（默认） | 全部 8 台 | 训练、评测、批量任务，排队 | 每人同时最多 32 卡、50 个任务；单任务最长 7 天，默认 4 小时 |
+| `debug` | 全部 8 台 | 交互调试（`rdev`） | 每人最多 4 卡，单次最长 24 小时；超限直接拒绝；排队时排在批量任务前面 |
 
-5090-10～14 每台 8×RTX 5090 32 GB，共 40 张卡，是一个卡池：两个分区只是两套规则。`rdev` 优先拿登录机 5090-10 的卡，那里满了就去训练节点；批量任务先排满 5090-11～14，最后才用 5090-10。卡池满时 `rdev` 也要等，但不会挤掉正在跑的任务。每张卡默认配 30 个 CPU 线程和 160 GB 内存。按整卡申请。不要 GPU 的任务（数据预处理、编译）写 `-c <线程数>`，默认每线程 5.3 GB 内存，不够时写 `--mem`。
+5090-7～14 共 8 台，每台 8×RTX 5090 32 GB，共 64 张卡，是一个卡池：两个分区只是两套规则。`rdev` 优先拿登录机 5090-10 的卡，那里满了就去训练节点；批量任务先排满其余 7 台，最后才用 5090-10。卡池满时 `rdev` 也要等，但不会挤掉正在跑的任务。每张卡默认配 30 个 CPU 线程和 160 GB 内存。按整卡申请。不要 GPU 的任务（数据预处理、编译）写 `-c <线程数>`，默认每线程 5.3 GB 内存，不够时写 `--mem`。
 
 ## 文件和环境
 
@@ -127,7 +127,7 @@ rjob submit --name train --gpus 4 --time 2880 --code ~/code/myproj \
 ## 查看和管理
 
 ```bash
-squeue -u $USER                 # 自己的排队/运行任务；REASON 列：Priority/Resources=在排队，QOSMax*=超配额
+squeue -u $USER                 # 自己的排队/运行任务。REASON：Priority/Resources=在排队；QOSMaxGRESPerUser=已用满每人 GPU 上限（gpu 分区 32 张，debug 4 张）；QOSMaxJobsPerUser=超过每人 50 个任务
 squeue -p gpu --start           # 预计开始时间
 sacct -u $USER -S now-2days -o JobID,JobName,State,Elapsed,ExitCode,NodeList
 rjob list --history             # 同上，rjob 提交的任务；rjob logs <id> -f 跟随日志

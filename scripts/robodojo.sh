@@ -21,6 +21,9 @@ Commands:
 Maintainer:
   tasks       Inspect canonical runnable tasks (not needed for normal eval)
 
+Every command accepts --sim-backend isaacsim|isaaclab_newton|mujoco (default: the sim config's `backend:`, else
+isaacsim; same as ROBODOJO_SIM_BACKEND). mujoco runs on the CPU without Isaac Sim.
+
 Run `bash scripts/robodojo.sh <command> --help` for command options.
 EOF
 }
@@ -584,6 +587,22 @@ fi
 
 command="$1"
 shift
+
+args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sim-backend)
+      need_value "$@"
+      case "$2" in
+        isaacsim|isaaclab_newton|mujoco) export ROBODOJO_SIM_BACKEND="$2"; echo "[robodojo] sim backend: $2" >&2 ;;
+        *) echo "[robodojo] Unknown --sim-backend: $2 (isaacsim, isaaclab_newton, mujoco)" >&2; exit 2 ;;
+      esac
+      shift 2
+      ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+set -- ${args[@]+"${args[@]}"}
 
 case "${command}" in
   doctor) run_doctor "$@" ;;
