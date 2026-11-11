@@ -262,6 +262,16 @@ def eval_one_episode(TASK_ENV, model_client):
     obs = TASK_ENV.get_obs()
     frames = {f"{cam}/{ann}": list(np.shape(v)) for cam, data in obs["vision"].items() for ann, v in data.items()}
     result = {"rise": float((heights() - start).max()), "frames": frames}
+
+    # a diverged solver (MuJoCo itself resets a bad qpos, so the pose is faked) ends the episode as unstable
+    rm = TASK_ENV.robot_manager
+    real_endpose = rm.get_real_endpose
+    rm.get_real_endpose = lambda robot, env_idx_list=None, is_relative=True: {0: np.full(7, np.nan)}
+    result["diverged_ends"] = bool(TASK_ENV.take_action(action) is None and TASK_ENV.is_episode_end())
+    result["diverged_unstable"] = 0 in TASK_ENV.unstable_envs
+    rm.get_real_endpose = real_endpose
+    TASK_ENV.unstable_envs.discard(0)
+
     Path(os.environ["ROBODOJO_TEST_RESULT"]).write_text(json.dumps(result))
     TASK_ENV.success[0], TASK_ENV.end_flag[0] = False, True
 
@@ -289,3 +299,4 @@ def test_eval_client_runs_the_sorting_expert(tmp_path):
     result = json.loads((tmp_path / "result.json").read_text())
     assert result["rise"] > 0.03, result
     assert result["frames"], result
+    assert result["diverged_ends"] and result["diverged_unstable"], result

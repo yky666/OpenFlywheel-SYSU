@@ -91,8 +91,9 @@ are what held best on 5090-2, measured with the scripted sorting expert (`g1d_so
 succeeded twice with every block within 4 mm, as on PhysX. On layouts 1 and 2, 3 of 4 blocks were placed. In the
 layout 2 run the solver then diverged: a link pose came back as a zero quaternion, and the expert raised. The
 `isaacsim` backend succeeds on all three. Lower `impratio` (10, 100), torsional friction 0.05, extra drive damping and
-Newton's own collision pipeline (`use_mujoco_contacts: false`) were each worse. A diverged Newton episode is not yet
-counted as unstable (`EvalEnv.mark_env_unstable`); it ends the run.
+Newton's own collision pipeline (`use_mujoco_contacts: false`) were each worse. On every backend but `isaacsim` (which
+has its PhysX monitor), the eval client ends an episode whose end-effector pose turns non-finite or zero-norm and counts
+it as unstable (`EvalEnv._end_diverged_envs`), not as a fail.
 
 ### Environment
 

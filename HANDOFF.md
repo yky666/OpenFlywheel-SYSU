@@ -58,7 +58,7 @@
 - **柔性物体**：抽出或抬起夹片会把布带走，接折叠 / 擦桌任务时要处理释放；材料没做实物标定。
 - **刚体豆物理 11-10 改了**：`g1d_beans_rigid_sim` 从 8 改 32 个 GPU 约束分区，之前的刚体豆数据和评测都是 8 分区；`mug/00005`、`mug/00012` 仍会有豆子卡进杯壁；杯子剖面在内收 / 偏心杯上有误差，`feasibility.json` 的漏豆排除要重评。
 - **共享库倒豆布局**：`g1d`、`g1d_counter`、`g1d_lab` 的旧倒水 / 杯对杯布局是 4 mm 豆子参数，和当前 `build_asset.py`（5.6 mm）不一致。
-- **Newton 后端抓取不稳**：MuJoCo-Warp 没有 noslip，捏半圆柱积木会被挤出；分拣专家布局 0 成功，布局 1、2 各丢一块，布局 2 还出现过一次求解发散（零四元数，直接结束运行，没记成 unstable）。用 Newton 采数据或评测前先看 `env/backends/README.md`「isaaclab_newton」末段。
+- **Newton 后端抓取不稳**：MuJoCo-Warp 没有 noslip，捏半圆柱积木会被挤出；分拣专家布局 0 成功，布局 1、2 各丢一块，布局 2 还出现过一次求解发散（零四元数；评估客户端现在把这种回合记成 unstable 并结束，CPU 测试覆盖，Newton 上未复现验证）。用 Newton 采数据或评测前先看 `env/backends/README.md`「isaaclab_newton」末段。
 - **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`。
 - 精简前的完整状态、风险和下一会话清单在 `docs/history/handoff/status-snapshot-2026-11-08.md`，其中仍可能有没搬过来的长尾条目。
 
@@ -75,7 +75,8 @@
 
 - **2026-11-11 可切换仿真后端**（`fredrichie/env-sim-backends`）：`env/sim_backend.py` 选后端（`--sim-backend` > `ROBODOJO_SIM_BACKEND` > sim 配置 `backend:` > `isaacsim`），任务、布局、判据、评估客户端各后端共用。新增 `mujoco`（`env/backends/mujoco/`，MuJoCo 4.0，CPU、`mujoco.Renderer`，G1-D 参数抽到 `g1d_spec.py`）和 `isaaclab_newton`（IsaacLab 3 + Newton：`env/backends/newton/physics.py` 负责复制/重建模型、PhysX 视图替身、雅可比、接触属性、关节限速，`isaaclab_compat.py` 处理 xyzw 四元数，`g1d._repair_imported_usd` 把碰撞 API 移到网格上，tiled capture 自己驱动 RTX）。
   验证：`check.sh` 357 passed（含 `env/backends/mujoco` 9 个，端到端分拣）；`5090-2:/data/robodojo-runs/sim-backends-20261110/`：IsaacLab 2 回归布局 0/1/2 全成功；Newton 布局 0 成功、1/2 各 3/4，头部和手腕 RTX 画面正常，雅可比和有限差分一致。
-  遗留：Newton 抓取不稳和发散（见「剩余事项」）；Newton 不支持柔性/颗粒/流体和 Isaac 铰接物体，MuJoCo 只支持 G1-D 刚体任务；`g1_d_jiuhuashan` 在 MuJoCo 后端没有模型。
+  非 isaacsim 后端求解发散的回合记 unstable（`EvalEnv._end_diverged_envs`）。
+  遗留：Newton 抓取不稳（见「剩余事项」）；Newton 不支持柔性/颗粒/流体和 Isaac 铰接物体，MuJoCo 只支持 G1-D 刚体任务；`g1_d_jiuhuashan` 在 MuJoCo 后端没有模型。
 
 ### 物体分支整合验证（2026-11-11）
 
