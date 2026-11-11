@@ -378,7 +378,8 @@ class ContractTests(unittest.TestCase):
             self.assertLessEqual(abs(off), pa.GRASP_YAW + 1e-9)
             self.assertTrue(pa.DISTRACTORS[0] <= len(placed) - 1 <= pa.DISTRACTORS[1])
             self.assertEqual(len({(e["c"], e["j"]) for e in placed}), len(placed))
-            self.assertTrue(pa.TARGET_X[0] <= target["xy"][0] <= pa.TARGET_X[1])
+            self.assertTrue(pa.TARGET_MID_GAP <= abs(target["xy"][0]) <= pa.TARGET_X[1])
+            self.assertTrue(pa.TARGET_Y[0] <= target["xy"][1] <= pa.TARGET_Y[1])
             targets.add((target["c"], target["j"]))
         self.assertEqual(len(targets), 60)
 

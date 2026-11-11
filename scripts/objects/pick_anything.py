@@ -30,8 +30,9 @@ DISTRACTORS = (3, 5)  # objects besides the target
 SAME_FAMILY = 0.5
 # m, env frame of the g1d office: the target where the hands grip well (g1d_general_pickup's layouts, y -0.48 ..
 # -0.33, gave 100% expert success; blocks further out than |x| 0.19 or y -0.37 were gripped at the edge of reach,
-# build_asset.SCATTER_X/Y), the distractors around it
-TARGET_X, TARGET_Y = (-0.19, 0.19), (-0.50, -0.36)
+# build_asset.SCATTER_X/Y), the distractors around it. |x| at least TARGET_MID_GAP and y above -0.47: within 7 cm
+# of the midline and nearer than -0.46 the expert gripped 44% and 47% against 72-80% elsewhere (5090-2, 11-11, 67)
+TARGET_X, TARGET_Y, TARGET_MID_GAP = (-0.19, 0.19), (-0.47, -0.36), 0.04
 SPREAD_X, SPREAD_Y = (-0.28, 0.28), (-0.53, -0.30)
 TARGET_GAP, GAP = 0.04, 0.01  # m between footprint circles: round the target (the open fingers), between the others
 # hand yaw (deg) the hand on the target's side grips best with at its spot, scripted_demo's top grasp (as
@@ -158,7 +159,8 @@ def target_yaw(rng, obj, xy):
 def place(rng, target, others):
     """Footprint centres [target, *others] within their areas, apart by TARGET_GAP round the target and GAP between
     the others; None if one finds no room in 300 tries."""
-    spots = [(rng.uniform(*TARGET_X), rng.uniform(*TARGET_Y))]
+    x = rng.uniform(TARGET_MID_GAP, TARGET_X[1]) * rng.choice((-1, 1))
+    spots = [(x, rng.uniform(*TARGET_Y))]
     placed = [(spots[0], radius(target))]
     for obj in others:
         r = radius(obj)

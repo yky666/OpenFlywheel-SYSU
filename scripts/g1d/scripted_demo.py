@@ -829,6 +829,8 @@ class Robot:
     in the background (send_aside), one step per action of the first. The gripper hooks (make_arm, opening, grip_z,
     closing, holding) are the Dex1 jaw's; scripts/dexhands/block_pattern_demo.py overrides them for a pinch."""
 
+    DESCEND = 30  # actions pick() comes down from its hover to the grip
+
     def __init__(self, env):
         self.env, self.lm = env, env.scene_manager.layout_manager
         self.arms = [self.make_arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
@@ -932,7 +934,7 @@ class Robot:
             arm,
             [
                 (grip + [0, 0, lift], hand, open_cmd, 54),
-                (grip, hand, open_cmd, 30),
+                (grip, hand, open_cmd, self.DESCEND),
                 (grip, hand, self.closing(ext[narrow]), 18),  # close on the table: both fingers stop against it
             ],
         )
@@ -1390,12 +1392,25 @@ def pick_named_actions(env):
 
 
 PICK_ANYTHING_LIFT = 0.13  # m above the grasp
+# m of a tall object above the grip point: at Robot's 3 cm the knuckles behind the 60 deg pads pressed 10 cm pegs and
+# bottles over on the way down (5090-2, 11-11)
+PICK_ANYTHING_DEPTH = 0.012
+
+
+class TopGripRobot(Robot):
+    # 13 cm down in 30 actions outran the 0.8 rad/s joint limit: the clipped joints bowed the path 4 cm sideways
+    # into narrow targets
+    DESCEND = 75
+
+    def grip_z(self, bottom, top):
+        return max(top - PICK_ANYTHING_DEPTH, bottom + FINGER_TIPS + TABLE_CLEAR)
 
 
 def pick_anything_actions(env):
-    """g1d_pick_anything: top grasp across the target's narrow side at the grip yaw of its spot (the layouts turn it
-    so, scripts/objects/pick_anything.py), waiting at each key for the rate-limited arm; lifted and held there."""
-    robot = Robot(env)
+    """g1d_pick_anything: top grasp across the target's narrow side, PICK_ANYTHING_DEPTH below its top, at the grip
+    yaw of its spot (the layouts turn it so, scripts/objects/pick_anything.py), waiting at each key for the
+    rate-limited arm; lifted and held there."""
+    robot = TopGripRobot(env)
     robot.settle = PATTERN_SETTLE
     centre = robot.object("target")[0]
     prefer = dict.fromkeys(robot.home, np.radians(pick_anything.grip_yaw(centre[0], centre[1])))
