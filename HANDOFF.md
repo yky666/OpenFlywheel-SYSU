@@ -71,6 +71,25 @@
 
 ## 最近任务
 
+### 服务器物体源码整合：yangkaiyuan/objects-wave-curve-cup
+
+- 来源：`1f0efdd00901a75152c53e31750eaa595e0ff5fd`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-29 波浪纹杯子00000与三变体（杨开元）
+
+独立分支yangkaiyuan/objects-wave-curve-cup；real-object-v3 4245652b登记与照片SHA开工时重验有效。
+外口72.76/底60.61/高93.01mm网格同值，实测110.9g。开放圆口、模压横槽、圆润卷边；
+局部壁厚2/底厚3/槽深0.55mm及颜色粗糙度为照片假设。蓝陶瓷、红硅胶外观、银铝三变体
+只改允许的颜色/材质，外壳相同，变体质量为密度估计。全族实际工厂落地、质量、
+双实例、杯口留物/侧壁底壁阻挡、自由杯留物、推块阻挡、非零运动后复位和复静置通过，
+check_object 4/4通过。缺背面/底面，外观待审核，真实摩擦/材料/机器人夹持未验；未装共享库。
+全仓90 passed、1 skipped、82 subtests passed（先LFS缺文件失败，checkout后通过）。
+原生报告、全部名称、SHA、复现入口：real2sim/objects/Rigid/wave_curve_cup/00000/REPORT.md。
+生产运行时快照SHA另存preview/runtime_source_sha256.json，未提交其他会话的env改动。
+下一步人工复核照片对照；用户授权后只装00000–00003已验证产物，保留备份并刷新平台。
+
+平台四件预览与原生报告已定向同步，确认输入SHA和版本未改，非目标记录未变，保留人工审核。远程HTTPS推送dry-run缺认证（terminal prompts disabled），未推送/PR/合并。
+
 ### 服务器物体源码整合：codex/objects-nano-glue
 
 - 来源：`5a03055e832cba388532db54287ebce95f36c91b`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
