@@ -184,6 +184,7 @@ python scripts/objects/make_plastic_box.py            # 塑料收纳盒 plastic_
 python scripts/objects/make_airpods.py                # 耳机充电盒 airpods
 python scripts/objects/make_iphone_17_pro_max.py      # iPhone 17 Pro Max（三种配色）
 python scripts/objects/make_paper_knife.py            # 裁纸刀及三个颜色变体
+python scripts/objects/make_nano_glue.py         # nano glue measured twin (research candidate)
 python scripts/objects/make_test_object.py       # 测试用物体 test_object（平台登记到入库流程的 10 mm PP 立方体）
 python scripts/objects/make_lounge_chair.py           # 吧台客区扶手椅 lounge_chair（蓝、白）
 python scripts/objects/make_microfiber_towel.py       # 超细纤维毛巾 Garment/microfiber_towel（PhysX 粒子布料）
