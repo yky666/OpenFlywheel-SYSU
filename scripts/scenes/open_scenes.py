@@ -22,10 +22,12 @@ Stdlib only: runs on dsw-1, the 5090s and the cluster login node as they are.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import csv
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -34,8 +36,6 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from pathlib import Path
 
 ENDPOINT = os.environ.get("HF_ENDPOINT", "https://hf-mirror.com").rstrip("/")
 # id -> the dataset repo and the files the platform uses (robots, benchmarks and the ablation subsets are left out)
@@ -244,8 +244,21 @@ def run(cmd, tries=1, **kw):
 
 def ssh_cmd(port):
     # one shared connection per host: the 5090s' public port resets bursts of new ssh connections
-    return ["ssh", "-p", port, "-o", "BatchMode=yes", "-o", "ServerAliveInterval=30", "-o", "ControlMaster=auto",
-            "-o", "ControlPath=/tmp/open-scenes-%r@%h:%p", "-o", "ControlPersist=30m"]
+    return [
+        "ssh",
+        "-p",
+        port,
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ServerAliveInterval=30",
+        "-o",
+        "ControlMaster=auto",
+        "-o",
+        "ControlPath=/tmp/open-scenes-%r@%h:%p",
+        "-o",
+        "ControlPersist=30m",
+    ]
 
 
 def extract(lib, src):
@@ -291,15 +304,16 @@ def scenes(lib, src):
                 models = {str(Path(m).parent) for m in meta["models"]}
                 files = [f"scenes/{d.name}", *sorted(models), *sorted(mats | mdl)]
                 entry = f"scenes/{d.name}/start_result_interaction.usd"
-                out.append({"id": d.name.removesuffix("_usd"), "category": cat, "base": root, "files": files, "entry": entry})
+                sid = d.name.removesuffix("_usd")
+                out.append({"id": sid, "category": cat, "base": root, "files": files, "entry": entry})
     else:  # listed from the manifest, so scenes still being downloaded or unpacked show up (as not rendered)
         for f in json.loads((src / MANIFEST).read_text())["files"]:
             group, _, name = f["path"].partition("/")
             if group in SS_GROUPS and name.endswith(".tar"):
                 sid = name.removesuffix(".tar")
                 entry = f"mujoco/usd/scene_{sid}.usda"
-                base = src / "extracted" / group / sid
-                out.append({"id": sid, "category": SS_GROUPS[group], "base": base, "files": ["mujoco/usd"], "entry": entry})
+                base, cat = src / "extracted" / group / sid, SS_GROUPS[group]
+                out.append({"id": sid, "category": cat, "base": base, "files": ["mujoco/usd"], "entry": entry})
     return out
 
 
@@ -325,8 +339,11 @@ def render_one(lib, src, sc, slot, args):
     t0 = time.time()
     run([*ssh, f"mkdir -p {stage} {rout}"], tries=5)
     # -r: --files-from turns off the recursion -a implies; symlinks (Materials -> ../../Materials) stay links
-    run(["rsync", "-a", "-r", "--files-from=-", "-e", rsh, f"{sc['base']}/", f"{host}:{stage}/"],
-        tries=5, input="\n".join(sc["files"]).encode())
+    run(
+        ["rsync", "-a", "-r", "--files-from=-", "-e", rsh, f"{sc['base']}/", f"{host}:{stage}/"],
+        tries=5,
+        input="\n".join(sc["files"]).encode(),
+    )
     info["stage_s"] = round(time.time() - t0, 1)
     cmd = (
         f"cd {args.run} && OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y timeout -s KILL {args.timeout} {args.python} "
@@ -356,7 +373,8 @@ def render(lib, src, args):
         st = src / "renders" / sc["id"] / "stats.json"
         return st.is_file() and (json.loads(st.read_text()).get("ok") or not args.retry_failed)
 
-    todo = [sc for sc in scenes(lib, src) if (not args.only or sc["id"] in args.only) and not done(sc) and sc["base"].is_dir()]
+    todo = [sc for sc in scenes(lib, src) if (not args.only or sc["id"] in args.only) and sc["base"].is_dir()]
+    todo = [sc for sc in todo if not done(sc)]
     print(f"{lib}: {len(todo)} scenes to render on {len(slots)} slots", flush=True)
     free = list(slots)
     lock = threading.Lock()
@@ -407,32 +425,50 @@ def catalog(lib, src, out):
             base = sc["base"] / "scenes" / f"{sc['id']}_usd"
             meta = json.loads((base / "metadata.json").read_text())
             art = json.loads((base / "interactive_obj_list.json").read_text()).get("articulated", [])
-            doc |= {"name": f"{'商业空间' if sc['category'] == 'commercial' else '住宅'} {sc['id'][:8]}",
-                    "dir": f"extracted/{sc['base'].name}/scenes/{sc['id']}_usd", "objects": len(meta["models"]), "articulated": len(art)}
+            kind = "商业空间" if sc["category"] == "commercial" else "住宅"
+            doc |= {
+                "name": f"{kind} {sc['id'][:8]}",
+                "dir": f"extracted/{sc['base'].name}/scenes/{sc['id']}_usd",
+                "objects": len(meta["models"]),
+                "articulated": len(art),
+            }
         else:
-            rooms = sorted({m.group(1).replace("_", " ") for f in stats.get("floors", [])
-                            if (m := re.search(r"room_geometry_([a-z0-9_]+?)/", f["path"]))})
+            pattern = r"room_geometry_([a-z0-9_]+?)/"
+            found = [re.search(pattern, f["path"]) for f in stats.get("floors", [])]
             desc = prompts.get(sc["id"], "")
-            doc |= {"name": desc.split(".")[0][:60] or sc["id"], "description": desc, "rooms": rooms,
-                    "dir": f"extracted/{sc['base'].parent.name}/{sc['id']}",
-                    "objects": stats.get("rigid_bodies"), "articulated": stats.get("articulation_roots")}
+            doc |= {
+                "name": desc.split(".")[0][:60] or sc["id"],
+                "description": desc,
+                "rooms": sorted({m.group(1).replace("_", " ") for m in found if m}),
+                "dir": f"extracted/{sc['base'].parent.name}/{sc['id']}",
+                "objects": stats.get("rigid_bodies"),
+                "articulated": stats.get("articulation_roots"),
+            }
         if stats.get("floors"):
             doc["area_m2"] = floor_area(stats)
         if stage.get("bytes"):
             doc["bytes"] = stage["bytes"]
         unresolved = stats.get("unresolved_count", 0)
-        load = bool(stats.get("ok")) if stats else None
-        note = stats.get("error") or (f"{unresolved} 个资源路径没解析到" if unresolved else
-                                      f"{stats.get('meshes', 0)} 个网格，{stats.get('movable_joints', 0)} 个可动关节" if stats else "")
+        if stats.get("error"):
+            note = stats["error"]
+        elif unresolved:
+            note = f"{unresolved} 个资源路径没解析到"
+        elif stats:
+            note = f"{stats.get('meshes', 0)} 个网格，{stats.get('movable_joints', 0)} 个可动关节"
+        else:
+            note = ""
         doc["validation"] = {
             "download": "SHA-256 与 Hugging Face 版本一致" if verify_ok else "",
-            "load": load, "load_note": note[:200],
-            "render": bool(jpgs) if stats else None, "render_note": "" if jpgs else (stats.get("error") or "")[:200],
+            "load": bool(stats.get("ok")) if stats else None,
+            "load_note": note[:200],
+            "render": bool(jpgs) if stats else None,
+            "render_note": "" if jpgs else (stats.get("error") or "")[:200],
         }
         docs.append(doc)
     out.mkdir(parents=True, exist_ok=True)
     (out / "scenes.json").write_text(json.dumps(docs, ensure_ascii=False, indent=1) + "\n")
-    print(f"{lib}: {len(docs)} scenes, {sum(bool(d['validation']['render']) for d in docs)} rendered -> {out}", flush=True)
+    rendered = sum(bool(d["validation"]["render"]) for d in docs)
+    print(f"{lib}: {len(docs)} scenes, {rendered} rendered -> {out}", flush=True)
     return True
 
 
