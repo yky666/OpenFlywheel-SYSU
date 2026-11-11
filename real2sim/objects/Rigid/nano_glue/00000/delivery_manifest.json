@@ -1,0 +1,39 @@
+{
+  "asset_id": "Rigid/nano_glue/00000",
+  "status": "research_candidate",
+  "full_acceptance": false,
+  "registration_revision": "5f644898fc244b11b83668e12489e60aaff67d35e0745d9b178c9f8f4ba6b939",
+  "asset_sha256": {
+    "object.usdz": "a3fc343eabcbbc67f38353348cd106036d2d9d27794a8ce0d58b2f10e1f6c9f0",
+    "metadata.json": "f7625ac00dfe77e9bcb57287431ec53e8da19e2b265d8fe6999daff453230cd0",
+    "runtime_config.json": "3807e38c23c9f35de84e74f8c15a897151fee394beb8af7ed612e65dc17dbd27",
+    "description.json": "7a45f7deece7425bd0bc9adc06437b3f578828b95953f283df683ac3b51867e1"
+  },
+  "physics_native_passed": true,
+  "independent_process_reload_passed": true,
+  "standard_gpu_exit": 0,
+  "complete_photographic_appearance": false,
+  "robot_grasp_validated": false,
+  "real_material_calibrated": false,
+  "source_checks": {
+    "ruff_version": "0.11.7",
+    "check_sh_exit": 0,
+    "pytest": "91 passed, 1 skipped, 82 subtests passed"
+  },
+  "names": {
+    "en": [
+      "roll",
+      "nano glue roll",
+      "clear nano glue roll",
+      "clear hollow plastic nano glue roll",
+      "clear hollow plastic nano glue roll with blue and white inner printing"
+    ],
+    "zh": [
+      "胶卷",
+      "纳米胶卷",
+      "透明纳米胶卷",
+      "透明中空圆柱形塑料纳米胶卷",
+      "内壁带蓝白印字的透明中空圆柱形塑料纳米胶卷"
+    ]
+  }
+}

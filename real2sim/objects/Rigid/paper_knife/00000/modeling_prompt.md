@@ -1,5 +1,5 @@
 # RoboDojo 实物资产建模任务 · real-object-v3
-资产：Rigid/paper_knife/00000；登记版本：e249245a730f5980ca6d5b91285c3dad45f476e8a4ded6581e561aa9bbf0fdd4。
+资产：Rigid/paper_knife/00000；登记版本：62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc。
 先读取 scripts/objects/SKILL.md 和该资产 spec.json；核对确认版本与当前字段/照片一致。过期时停止使用旧 prompt 并重新确认。
 
 ## 已确认输入（单位：mm、g；未提供项为 null）
@@ -35,22 +35,22 @@
   "id": "Rigid/paper_knife/00000",
   "photos": [
     {
-      "path": "/root/RoboDojo/real2sim/objects/Rigid/paper_knife/00000/reference/03fc5f3d5bd16f7edd80c9819179e94d.jpg",
+      "path": "/opt/r2s-platform/releases/d11da552085d148d6babfabb80025bab78253282/real2sim/objects/Rigid/paper_knife/00000/reference/03fc5f3d5bd16f7edd80c9819179e94d.jpg",
       "bytes": 2983697,
       "sha256": "da93366117f0f1268aeb29d5c741c037e06c383353a49b806d698a567d3ef21b"
     },
     {
-      "path": "/root/RoboDojo/real2sim/objects/Rigid/paper_knife/00000/reference/12e9a0db3d97a1934cf4a12e6844e472.jpg",
+      "path": "/opt/r2s-platform/releases/d11da552085d148d6babfabb80025bab78253282/real2sim/objects/Rigid/paper_knife/00000/reference/12e9a0db3d97a1934cf4a12e6844e472.jpg",
       "bytes": 2970449,
       "sha256": "8f22237fb9454d08738ea4b12398f38dcd3258b5979ab87b08899389bae7e742"
     },
     {
-      "path": "/root/RoboDojo/real2sim/objects/Rigid/paper_knife/00000/reference/5e19da097d9027d7b604fc3e822fe316.jpg",
+      "path": "/opt/r2s-platform/releases/d11da552085d148d6babfabb80025bab78253282/real2sim/objects/Rigid/paper_knife/00000/reference/5e19da097d9027d7b604fc3e822fe316.jpg",
       "bytes": 3055378,
       "sha256": "6a7592708ce4a2ef745b610aa673ccb5e00aefcf2ed8b249ee77e67257ba3994"
     },
     {
-      "path": "/root/RoboDojo/real2sim/objects/Rigid/paper_knife/00000/reference/655acc5d276cd24019659874101a64a8.jpg",
+      "path": "/opt/r2s-platform/releases/d11da552085d148d6babfabb80025bab78253282/real2sim/objects/Rigid/paper_knife/00000/reference/655acc5d276cd24019659874101a64a8.jpg",
       "bytes": 3236710,
       "sha256": "edd2d8f5ee11531aa5fde3206536dc2c3fb2f80cdc84b83c559e6b92ebec0dd8"
     }
@@ -58,7 +58,7 @@
   "existing_model": {
     "size": null,
     "mass": null,
-    "generator": null
+    "generator": "scripts/objects/make_paper_knife.py"
   }
 }
 尺寸来源：实测；质量来源：实测。

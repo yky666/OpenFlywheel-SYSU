@@ -1,0 +1,25 @@
+{
+  "id": "Rigid/nano_glue/00000",
+  "twin": true,
+  "asset_origin": "physical_object",
+  "name": "纳米胶",
+  "name_en": "Nano Glue",
+  "material": "塑料",
+  "color": "透明",
+  "mass_g": 91.8,
+  "dimensions_mm": "外径72.50，内径38.77，高度29.85",
+  "features": "透明",
+  "requirements": "中空，可以夹取",
+  "updated_by": "杨开元",
+  "updated_at": "2026-10-29 23:32:21",
+  "reference_source": "实物照片",
+  "dimension_policy": "measured",
+  "mass_policy": "measured",
+  "physics_requirements": "刚体；夹持",
+  "modeling_confirmation": {
+    "version": "real-object-v3",
+    "revision": "5f644898fc244b11b83668e12489e60aaff67d35e0745d9b178c9f8f4ba6b939",
+    "by": "Codex（用户对话确认）",
+    "at": 1793288953.4971004
+  }
+}

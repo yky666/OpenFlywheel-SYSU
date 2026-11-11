@@ -71,6 +71,68 @@
 
 ## 最近任务
 
+### 物体分支整合验证（2026-11-11）
+
+- 四条 5090-2 分支已整合；名称表保持主线当前格式。完整 CPU 检查 358 passed、6 skipped、82 subtests；三个新增生成器的原登记/照片校验和裁纸刀登记版本一致性通过，六张新增 LFS 照片按 SHA256 核验。原分支中的物理、外观缺口仍有效；本次未做 GPU 验证、共享库安装、平台发布或部署。
+
+### 服务器物体源码整合：liuxiaofan/objects-paper-knife-refresh
+
+- 来源：`47fee43704d9aef6e7678dd5094985593eb5db31`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+### 裁纸刀封面修正（2026-10-30）
+
+- 卡片误选按字母排序靠前的clamp_lift.png，蓝块为夹持代理，不属于资产。发布无夹块的00_model.png作为首张图；夹持证据保留。check_paper_knife.py同步输出该封面名。验证图片内容与干净sim.png完全相同，并检查平台扫描首张路径；不涉及模型/物理参数改动。
+
+### 裁纸刀当前登记复核（2026-10-30，liuxiaofan/objects-paper-knife-refresh）
+
+- 独立目录 `/data/robodojo-runs/paper-knife-20261030-review`，从origin/main开始；当前确认版本 `62175d66efdd88d43d98ec535b3bbf90265cc0ed33c45e00009ecfa32f012fdc`，登记人刘小凡。数据库重算、四张原图哈希一致，尺寸/质量/泛化要求不变。更新生成器来源与版本，按当前登记重新生成、复核；历史失败及代理测试记录保留。
+- 本次重新生成后名称apply/check通过；标准落地四件OK；validation01原生工厂、通道、阻挡、夹持代理及复位通过；仓库检查91 passed、1 skipped、82 subtests passed。仍缺背/底照片及机器人场景抓取证据，保持研究资产、未装共享库。结果见资产REPORT.md和delivery_report.json。
+
+### 服务器物体源码整合：yangkaiyuan/objects-wooden-arch
+
+- 来源：`9528b292af1ab5b60997e55278abcfe52452a581`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-29 木质拱形积木实测重建（杨开元）
+
+分支yangkaiyuan/objects-wooden-arch。用户确认60.10×29.72×30.04mm、拱顶厚9.58mm，
+修正旧“未实测”说明，v3重确认 `ff33fb65e47df98cac53a62e1c55494a3c78ab537595ae5c8748367a95bc6e75`；质量24.6g。
+独立专用生成入口make_wooden_arch_block.py，不提交其他会话未跟踪的多物体脚本。
+圆拱孔贯通、分片凸碰撞、可见面实拍木纹，未知面纯色。CPU项目工厂质量/惯量、
+落地、通孔/实体阻挡、独立复载、夹块抬升/滑移、非零运动复位通过；GPU标准落地通过。
+GPU目标setter未实现，v2失败/v3接口失败均保留；CPU夹块50mm抬升滑移约0.024mm，非机器人抓取认证。
+SHA `da4d03d9040db62ceb24b1f4fecdeb830c2a504ab6ec6c6d6f4658054d8ee6c0`；缺面、外缘细节、真实材料/摩擦/机器人夹持未验，研究候选，未替换共享旧模型。
+报告/所有名称/复现入口：real2sim/objects/Rigid/wooden_arch_block/00000/REPORT.md。
+下一步补背面/右端/底面及内拱照片，人工外观复核与真实夹持标定；授权后才能部署共享库。
+
+候选已定向发布平台研究区wooden_arch_block_measured并关联原资产；旧模型/preview/check和镜像SHA全部不变，确认输入仍有效。源码保存本地独立分支，GitHub认证缺失，未推送/PR/合并。最终全仓91 passed、1 skipped、82 subtests passed。
+
+### 服务器物体源码整合：yangkaiyuan/objects-wave-curve-cup
+
+- 来源：`1f0efdd00901a75152c53e31750eaa595e0ff5fd`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-29 波浪纹杯子00000与三变体（杨开元）
+
+独立分支yangkaiyuan/objects-wave-curve-cup；real-object-v3 4245652b登记与照片SHA开工时重验有效。
+外口72.76/底60.61/高93.01mm网格同值，实测110.9g。开放圆口、模压横槽、圆润卷边；
+局部壁厚2/底厚3/槽深0.55mm及颜色粗糙度为照片假设。蓝陶瓷、红硅胶外观、银铝三变体
+只改允许的颜色/材质，外壳相同，变体质量为密度估计。全族实际工厂落地、质量、
+双实例、杯口留物/侧壁底壁阻挡、自由杯留物、推块阻挡、非零运动后复位和复静置通过，
+check_object 4/4通过。缺背面/底面，外观待审核，真实摩擦/材料/机器人夹持未验；未装共享库。
+全仓90 passed、1 skipped、82 subtests passed（先LFS缺文件失败，checkout后通过）。
+原生报告、全部名称、SHA、复现入口：real2sim/objects/Rigid/wave_curve_cup/00000/REPORT.md。
+生产运行时快照SHA另存preview/runtime_source_sha256.json，未提交其他会话的env改动。
+下一步人工复核照片对照；用户授权后只装00000–00003已验证产物，保留备份并刷新平台。
+
+平台四件预览与原生报告已定向同步，确认输入SHA和版本未改，非目标记录未变，保留人工审核。远程HTTPS推送dry-run缺认证（terminal prompts disabled），未推送/PR/合并。
+
+### 服务器物体源码整合：codex/objects-nano-glue
+
+- 来源：`5a03055e832cba388532db54287ebce95f36c91b`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-30 纳米胶实测研究候选
+
+`Rigid/nano_glue/00000`；登记杨开元，Codex受用户委托建模。用户确认asset_origin=physical_object，版本5f644898fc244b11b83668e12489e60aaff67d35e0745d9b178c9f8f4ba6b939。实测72.50/38.77/29.85mm、91.8g，内孔印字与端面实拍纹理；实际工厂CPU静置、通孔/实体阻挡、夹块代理50mm抬升/2s保持/释放、阴性对照、复位/独立复载通过，GPU标准落地通过；91测试+82子测试通过、1跳过。完整印字方位/内壁遮挡区/底面缺照片，近似相机对照未通过完整外观；非机器人抓取、非材料标定，研究候选，未装共享库。原生报告/全部名称/模型SHA和复现见real2sim/objects/Rigid/nano_glue/00000/REPORT.md。入口make_nano_glue.py、check_nano_glue.py。
+
 ### 三端分支补齐（2026-11-11）
 
 - 纳入双端整合分支的九华山 G1-D 标定配置、测试立方体生成器及裁纸刀干净封面；倒豆 Plus v2 工具和发布说明保留主线最新版本。对六条已压缩合并的旧分支逐个核对完整目录树一致后补齐提交关系。验证：完整 CPU 检查 358 passed、6 skipped、82 subtests。原工作目录的未提交改动与产物保留；不运行 GPU、不发布资产或数据、不部署平台。
