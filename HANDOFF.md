@@ -71,6 +71,24 @@
 
 ## 最近任务
 
+### 服务器物体源码整合：yangkaiyuan/objects-wooden-arch
+
+- 来源：`9528b292af1ab5b60997e55278abcfe52452a581`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。
+
+#### 2026-10-29 木质拱形积木实测重建（杨开元）
+
+分支yangkaiyuan/objects-wooden-arch。用户确认60.10×29.72×30.04mm、拱顶厚9.58mm，
+修正旧“未实测”说明，v3重确认 `ff33fb65e47df98cac53a62e1c55494a3c78ab537595ae5c8748367a95bc6e75`；质量24.6g。
+独立专用生成入口make_wooden_arch_block.py，不提交其他会话未跟踪的多物体脚本。
+圆拱孔贯通、分片凸碰撞、可见面实拍木纹，未知面纯色。CPU项目工厂质量/惯量、
+落地、通孔/实体阻挡、独立复载、夹块抬升/滑移、非零运动复位通过；GPU标准落地通过。
+GPU目标setter未实现，v2失败/v3接口失败均保留；CPU夹块50mm抬升滑移约0.024mm，非机器人抓取认证。
+SHA `da4d03d9040db62ceb24b1f4fecdeb830c2a504ab6ec6c6d6f4658054d8ee6c0`；缺面、外缘细节、真实材料/摩擦/机器人夹持未验，研究候选，未替换共享旧模型。
+报告/所有名称/复现入口：real2sim/objects/Rigid/wooden_arch_block/00000/REPORT.md。
+下一步补背面/右端/底面及内拱照片，人工外观复核与真实夹持标定；授权后才能部署共享库。
+
+候选已定向发布平台研究区wooden_arch_block_measured并关联原资产；旧模型/preview/check和镜像SHA全部不变，确认输入仍有效。源码保存本地独立分支，GitHub认证缺失，未推送/PR/合并。最终全仓91 passed、1 skipped、82 subtests passed。
+
 ### 服务器物体源码整合：yangkaiyuan/objects-wave-curve-cup
 
 - 来源：`1f0efdd00901a75152c53e31750eaa595e0ff5fd`。保留主线名称表的三档名称与 category；以下为源分支历史记录，本次不重跑 GPU、不发布资产。

@@ -1,0 +1,9 @@
+{
+  "source": "User-provided chat photo, 2026-10-24",
+  "image_ordinal_in_message": 2,
+  "binary_archive_available": false,
+  "observations": "矩形积木、底部半圆拱洞、木纹",
+  "dimensions": "Not inferable uniquely from a single perspective image; user explicitly authorizes common-size estimates.",
+  "geometry_generator": "scripts/objects/photo_batch_shape.py",
+  "notes": "原图在对话中已提供并用于目视建模；当前工具未暴露该批附件的文件字节。不伪造照片归档或图片哈希。"
+}
