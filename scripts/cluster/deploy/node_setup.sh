@@ -7,6 +7,7 @@ CTL_IP=$1
 ROLE=${2:-compute}
 DISK=/dev/vdb
 export DEBIAN_FRONTEND=noninteractive
+apt() { apt-get -o DPkg::Lock::Timeout=900 "$@"; }  # the cloud's host-security agent runs apt upgrades on its own
 
 if ! mountpoint -q /scratch; then
   label=$(blkid -o value -s LABEL "$DISK" 2>/dev/null || true)
@@ -23,12 +24,12 @@ fi
 mkdir -p /scratch/cache /scratch/jobs
 chmod 1777 /scratch/cache /scratch/jobs
 
-apt-get install -y -q munge nfs-common iperf3 jq >/dev/null
+apt install -y -q munge nfs-common iperf3 jq >/dev/null
 # what users' own environments need: venv/ensurepip, headers and cmake for source wheels, EGL/OSMesa for MuJoCo
-apt-get install -y -q python3-venv python3-dev python3-pip cmake libegl1 libgles2 libosmesa6 vulkan-tools >/dev/null
+apt install -y -q python3-venv python3-dev python3-pip cmake libegl1 libgles2 libosmesa6 vulkan-tools >/dev/null
 
 if [ "$ROLE" = controller ]; then
-  apt-get install -y -q nfs-kernel-server >/dev/null
+  apt install -y -q nfs-kernel-server >/dev/null
   mkdir -p /scratch/shared/{logs,code,bin}
   chmod 1777 /scratch/shared/logs /scratch/shared/code
   grep -q '^/scratch/shared ' /etc/exports ||

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Give the GPU hosts the OBS credentials and check them against the bucket.
-#   Slurm nodes (5090-10..15):
+#   Slurm nodes (5090-7..15):
 #     - /etc/robodojo-cluster/obsutil.conf and the key material obsutil keeps beside it in .obsutilAppData/,
 #       root:rjob, so only cluster users read them (robodojo-job's inputs and outputs);
 #     - mounts /obs/Public and /obs/Employee for the rjob group, block cache on /scratch.
@@ -15,8 +15,8 @@ shift || true
 REGION=$(echo "$EP" | sed -E 's/^obs\.([^.]+)\..*/\1/')
 RCLONE_VER=v1.75.2
 : "${HUAWEI_OBS_AK:?set HUAWEI_OBS_AK}" "${HUAWEI_OBS_SK:?set HUAWEI_OBS_SK}"
-NODES=(5090-10 5090-11 5090-12 5090-13 5090-14 5090-15)
-MOUNT_ONLY=(5090-1 5090-2 5090-3 5090-4 5090-5 5090-6 rtx5090-162 rtx5090-180 rtx5090-138)
+NODES=(5090-10 5090-11 5090-12 5090-13 5090-14 5090-7 5090-8 5090-9 5090-15)
+MOUNT_ONLY=(5090-1 5090-2 5090-3 5090-4 5090-5 5090-6)
 HOSTS=("$@")
 [ ${#HOSTS[@]} -gt 0 ] || HOSTS=("${NODES[@]}" "${MOUNT_ONLY[@]}")
 

@@ -13,7 +13,7 @@ Project conventions, layout, eval commands, and validation loops live in `CLAUDE
 
 ## GPU Servers for Simulation
 
-`5090-1` … `5090-15` (15 hosts on one `192.168.0.x` intranet, 8 × RTX 5090, 32 GB each, shared with other users) can all run simulation and data collection in parallel; run dirs go under `/data/robodojo-runs/` on each. `5090-7`/`8`/`9` are the former `rtx5090-138`/`162`/`180`; `5090-10` … `15` also host the Slurm pilot cluster (see `HANDOFF.md`).
+`5090-1` … `5090-15` (15 hosts on one `192.168.0.x` intranet, 8 × RTX 5090, 32 GB each, shared with other users). `5090-7` … `14` are the Slurm cluster (`5090-7`/`8`/`9`, the former `rtx5090-138`/`162`/`180`, joined 2026-11-11): no processes outside Slurm there, submit from the login node `5090-10` (`scripts/cluster/SKILL.md`). `5090-1` … `6` and `5090-15` run simulation and data collection directly; run dirs go under `/data/robodojo-runs/` on each.
 
 - Budget by free memory, at most 4 sim processes per GPU: one takes ~6.5 GB (g1d_pour_beans_plus, 11-04), and 8 fill a card and hang (11-02, `scripts/datagen/SKILL.md`). Look first (`nvidia-smi --query-compute-apps=gpu_bus_id --format=csv,noheader | sort | uniq -c`, bus `05:0N` is GPU N−1, and `--query-gpu=index,memory.used`) and leave cards others use alone.
 - Large collection output goes to the host with disk to spare (11-04: `5090-6`, ~180 GB free; `5090-1`'s, `5090-2`'s and `5090-5`'s `/data` are nearly full): collect there, or rsync finished batches there from the other hosts. Check `df -h /data` before a batch.
