@@ -239,7 +239,8 @@ def test_gateway_in_front_of_both_backends(tmp_path):
 
         ann, bob = Client(port).login("ann", "password1"), Client(port).login("bob", "password1")
         assert ann("GET", "/api/me")[1]["name"] == "安"
-        assert ann("GET", "/api/info")[1] == {"root": str(tmp_path), "asset_release": None}  # the sim backend's
+        info = {"root": str(tmp_path), "asset_release": None, "scene_libraries": server.scene_libraries()}
+        assert ann("GET", "/api/info")[1] == info  # the sim backend's
         assert ann("GET", "/api/backends")[1]["sim"]["ok"] and ann("GET", "/api/backends")[1]["data"]["ok"]
         status, doc = ann("PUT", "/api/items?kind=episode&id=e1", {"qa": "pass", "_by": "forged"})
         assert status == 200 and doc["_by"] == "安" and doc["_creator"] == "ann"  # stamped from the signed identity

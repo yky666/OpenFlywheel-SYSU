@@ -102,6 +102,9 @@ SCENE_ID = re.compile(r"real_scene\d+_[a-z0-9_]+")  # directory under real2sim/s
 SCENE_CFG_DIR = ROOT / "env_cfg" / "scene"  # the benchmark's own scenes, shown as robodojo_<name>
 BENCH_SCENES_DIR = ROOT / "real2sim" / "benchmark_scenes"  # <name>/preview/render/: their card renders
 BENCH_SCENE_NAMES = {"default": "RoboDojo 默认桌面", "conveyor": "RoboDojo 传送带"}
+# open-source scene libraries (scripts/scenes/open_scenes.py): <lib>/library.json, <lib>/scenes.json and
+# <lib>/preview/<scene>/ renders; the scenes themselves stay on dsw-1's NAS, not on this machine
+SCENE_LIBS_DIR = ROOT / "real2sim" / "scene_libraries"
 TASKS_DIR = ROOT / "real2sim" / "tasks"  # <task>/registration.json: a task registered on the platform
 TASK_ID = re.compile(r"[A-Za-z]\w*")  # task module name
 EMBODIMENTS_DIR = ROOT / "real2sim" / "embodiments"  # <id>/registration.json and reference/ photos of a robot body
@@ -402,6 +405,36 @@ def scan_benchmark_scenes(tasks):
             "tasks": users,
             "renders": images(BENCH_SCENES_DIR / name / "preview" / "render"),
         }
+    return found
+
+
+def scene_libraries():
+    """library.json of each open-source scene library, with its scene count."""
+    libs = []
+    for path in sorted(SCENE_LIBS_DIR.glob("*/library.json")):
+        meta = load_json(path) or {}
+        libs.append({**meta, "id": path.parent.name, "scenes": len(load_json(path.parent / "scenes.json") or [])})
+    return libs
+
+
+def scan_library_scenes():
+    """The scenes of the open-source scene libraries as <lib>/<scene>: not twins, never reviewed or built here."""
+    found = {}
+    for path in sorted(SCENE_LIBS_DIR.glob("*/scenes.json")):
+        lib = path.parent
+        if not (lib / "library.json").is_file():
+            continue
+        for scene in load_json(path) or []:
+            sid = str(scene.get("id", ""))
+            if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", sid):
+                continue
+            found[f"{lib.name}/{sid}"] = {
+                **{k: v for k, v in scene.items() if k != "id"},
+                "source": "library",
+                "library": lib.name,
+                "scene": sid,
+                "renders": images(lib / "preview" / sid),
+            }
     return found
 
 
@@ -1144,7 +1177,7 @@ def scan(store, assets, eval_roots):
         p.relative_to(OBJECTS_DIR).as_posix() for p in OBJECTS_DIR.glob("*/*/*") if p.is_dir()
     ]  # have photos or renders
     found = {
-        "scene": scan_scenes() | scan_benchmark_scenes(tasks),
+        "scene": scan_scenes() | scan_benchmark_scenes(tasks) | scan_library_scenes(),
         "task": tasks,
         "object": scan_objects(assets, custom, keep),
         "episode": scan_episodes(eval_roots),
@@ -1326,7 +1359,7 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         elif url.path == "/api/info":
             release = library_release(self.scan_args[0])
             mirror = {k: release.get(k) for k in ("release", "at", "synced_at")} if release else None
-            self.send_json({**self.info, "asset_release": mirror})
+            self.send_json({**self.info, "asset_release": mirror, "scene_libraries": scene_libraries()})
         elif url.path == "/api/materials":
             self.send_json(material_library())
         elif url.path == "/api/clutter":
@@ -1911,6 +1944,8 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
                 return self.send_json({"error": "只有仿真平台管理员可以删除场景"}, 403)
             if (SCENE_CFG_DIR / f"{id_.removeprefix('robodojo_')}.yml").is_file() and id_.startswith("robodojo_"):
                 return self.send_json({"error": "RoboDojo 自带场景在 env_cfg/scene/ 里，请在仓库里改"}, 409)
+            if (SCENE_LIBS_DIR / id_.split("/")[0] / "library.json").is_file() and "/" in id_:
+                return self.send_json({"error": "开源场景库的场景由 real2sim/scene_libraries/ 管理，请在仓库里改"}, 409)
             folder = build_asset.SCENES_DIR / id_
             if SCENE_ID.fullmatch(id_) and folder.is_dir():
                 in_code = id_ in {scene for scene, *_ in build_asset.SCENES.values()}
