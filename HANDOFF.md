@@ -55,6 +55,7 @@
 - **真机模型的仿真评测**：Motus eps222 / eps380、EWAM 在量杯倒豆上都是 0 成功，原因没拆开；桌高 0.775–0.865 m 待实测。
 - **资产库**（`BanzhiFlywheelWeb/asset_store.py`）：`check()` 平方级，一次改上千个物体会超过网关 120 s 报 502，但提交其实已存下，先查 `GET /api/assets/submissions` 再决定是否重提；SimReady 的「没有 USD」警告是误报。
 - **柔性物体**：抽出或抬起夹片会把布带走，接折叠 / 擦桌任务时要处理释放；材料没做实物标定。
+- **刚体豆物理 11-10 改了**：`g1d_beans_rigid_sim` 从 8 改 32 个 GPU 约束分区，之前的刚体豆数据和评测都是 8 分区；`mug/00005`、`mug/00012` 仍会有豆子卡进杯壁；杯子剖面在内收 / 偏心杯上有误差，`feasibility.json` 的漏豆排除要重评。
 - **共享库倒豆布局**：`g1d`、`g1d_counter`、`g1d_lab` 的旧倒水 / 杯对杯布局是 4 mm 豆子参数，和当前 `build_asset.py`（5.6 mm）不一致。
 - **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`、`rtx5090-180`（`5090-9`）tmux `ewam-8121`。
 - 精简前的完整状态、风险和下一会话清单在 `docs/history/handoff/status-snapshot-2026-11-08.md`，其中仍可能有没搬过来的长尾条目。
@@ -70,6 +71,9 @@
 
 ## 最近任务
 
+- **2026-11-10/11 倒豆子刚体豆穿杯壁**（`chongzheng/beans-wall-penetration`）：根因是 PhysX GPU 约束分区默认 8，杯子同时接触几百颗豆时接触解不住，豆子被豆堆压着每步挤进 2–4 mm 杯壁 0.4–1 mm，最后从壁或底穿出（杯子静止时也会，不集中在手指处）。CCD、杯 contactOffset、SDF、1/1200 s 步长、64 次迭代、16 分区都不行。`g1d_beans_rigid_sim.yml` 改 32 分区（最大值），慢约 1.1–1.2 倍；倾倒探针（`rigid_bean_probe.py --partitions`）出豆角度 8 / 32 一样、和真机一致。32 分区豆堆更硬，浅杯会整块滑出、飞过 B 杯远端杯沿，专家改成按涌出量最多回收 4 倍速率、杯口降到最低（`PLUS_SURGE_BACK`）。插件 `g1d_pour_beans_plus` 加 `escapes` / `leaks`（豆子从杯口、杯壁、杯底离开的计数，不参与验收）。
+  验证（`5090-2:/data/robodojo-runs/bean-wall-20261110/`，seed 9100 布局）：69 个布局成对比较，8 分区旧专家 → 32 分区新专家：合格 28 → 35，源杯穿壁 / 底 179 → 84 颗（有穿出的布局 24 → 13），杯外豆 4727 → 3190；4 个穿模最重的布局 71 → 6。剩下的穿出集中在 `mug/00005`、`mug/00012`（convexDecomposition，豆子停在剖面外 1–2 mm 不动，像是卡进分解凸包之间）。`g1d_pour_beans_plus_v2` 插件 8 个布局：合格 4 → 5，源杯穿出 18 → 0；但 38、48、53 这三个浅杯雪崩布局在 v2 下仍洒 15–24 颗（8 分区时都合格）。本机 `check.sh`（按 CI 装四手资产）353 passed。
+  遗留：已有刚体豆数据（倒豆子 Plus 各份含 `v2_505`、倒半杯刚体）是 8 分区，CONTRACT 已记；B 杯「漏豆」里有一部分是剖面误差（酒杯 `simready_dishware_glass_wine_a01` 的内收、`mug/00013` 偏心腔），`feasibility.json` 排除的 28 只杯子混着这类误判，值得重评；专家 v4 已登记，下批采集用它。
 - **2026-11-10 倒豆子 Plus v2 发布**（`chongzheng/datagen-beans-plus-v2-release`）：第二批 13:44 采满（r3，配方 10 个 folder 各达 target），`g1d_pour_beans_plus_v2_505` 登记为 `released`：505 条 / 384962 帧，audit 重算 `plus_v2` 505/505、布局不重复；OSS tar 16877486080 B（sha256 `f5004c5a…`，读回一致，dsw-share1 写），ModelScope `ChongZheng/g1d_pour_beans_plus_v2_505` revision `47396aea…`（99 文件逐个核对），OBS `datasets/g1d_pour_beans_plus_v2_505/` 和 `_qc_eval_result/`；质检视频 1515 个 mp4 已 `r2s publish` 到 `eval_result`。轮次 `real2sim/collections/g1d_pour_beans_plus-r3/` 写了 `result.json`（OBS 质检单计 1220 次尝试 575 合格）。
   修了两处：`export.py` 把 LeRobot 流式编码器的队列改成不限长（16 核 Slurm 作业 306 上 AV1 跟不上，0.1 s 满队列就丢帧，363 处丢帧到最后读回才报 `FrameTimestampError`；32 核重导 346 零丢帧，1 h 38 min）；`pull_dataset.py` 的 sha256 不再用 Python 3.11 才有的 `hashlib.file_digest`（DSW 是 3.10）。
   `~/bp-r1/` 已由存储清理会话打包到 OBS 后删除（见下一段），导出 venv 的基础 python 随之没了：venv 改指 Isaac 镜像里的 `/root/miniconda3/envs/RoboDojo`（`pyvenv.cfg.bak-1110` 是原配置），审计和质检视频在镜像里跑（`~/bp-v2/jobs/release_tail.sbatch`，要 `-B /obs`）。

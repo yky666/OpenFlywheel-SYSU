@@ -24,6 +24,9 @@ COUNT_KEYS = ("total", "source", "target", "outside")
 UPRIGHT_DEG = 15
 REST_M = 0.01
 MOVED_M = 0.02
+EXITS = ("mouth", "wall", "floor")
+MOUTH_M = 0.01  # a bean leaving a cup from this far under its spill level or higher left over the rim
+OUT_M = 0.001  # past a cup's outer wall, under its underside or over its top by this, a bean has left it
 
 
 def plain(value):
@@ -50,6 +53,33 @@ def count(points, poses, cups):
         target=int(target.sum()),
         outside=int((~source & ~target).sum()),
     )
+
+
+def homes(points, poses, cups, home):
+    """Each bean's cup (0 A, 1 B, -1 neither) after a frame, from its cup `home` before: a bean in a cavity is that
+    cup's; one out of the cavity stays its cup's until it is past the cup's outer wall, under its underside or over
+    its top (a bean in a corner of a square cup, or squeezed into the wall, has not left it yet)."""
+    out = np.where(home >= 0, home, -1)
+    for k, (label, p) in enumerate(zip(LABELS, poses)):
+        cup, scale = cups[label]
+        local = cup_profile.local_points(points, p[:3], p[3:], scale)
+        d = np.hypot(local[:, 0] - cup["axis"][0], local[:, 1] - cup["axis"][1])
+        body = np.interp(local[:, 2], cup["body"]["z"], cup["body"]["r"])
+        gone = (d > body + OUT_M) | (local[:, 2] < cup["bottom"] - OUT_M) | (local[:, 2] > cup["top"] + OUT_M)
+        out[(home == k) & gone] = -1
+    for k, (label, p) in enumerate(zip(LABELS, poses)):
+        out[cup_profile.in_cavity(points, p[:3], p[3:], *cups[label])] = k
+    return out
+
+
+def exit_kind(before, after, pose_before, pose_after, cup, scale):
+    """How beans left a cup between two frames (positions and the cup's pose before and after): 0 over the rim, from
+    MOUTH_M under its spill level or higher; else 2 under its underside, 1 through its wall."""
+    a = cup_profile.local_points(before, pose_before[:3], pose_before[3:], scale)
+    b = cup_profile.local_points(after, pose_after[:3], pose_after[3:], scale)
+    kind = np.where(b[:, 2] < cup["bottom"], 2, 1)
+    kind[np.maximum(a[:, 2], b[:, 2]) >= cup["z"][-1] - MOUTH_M] = 0
+    return kind
 
 
 def touching(poses, cups):
@@ -87,6 +117,9 @@ class Episode:
         self.start_distractors = self.distractor_poses()
         self.initial_counts = self.final_counts = count(self.initial, self.start, self.cups)
         self.touched, self.moved = False, 0.0
+        self.home, self.last = np.zeros(len(self.initial), int), (self.initial, self.start)
+        self.escapes = {label: [0] * len(EXITS) for label in LABELS}
+        self.leaks = []  # [frame, cup (0 A, 1 B), exit (EXITS index)] of each bean out through a wall or floor
         ok = self.initial_counts["source"] == len(self.initial)
         self.reject = None if ok else "beans not all inside the source cup at the start"
         self.history = dict(particles=[], cup_poses=[], counts=[], distractor_poses=[])
@@ -121,7 +154,20 @@ class Episode:
         self.history["cup_poses"].append(poses.astype(np.float32))
         self.history["counts"].append([self.final_counts[k] for k in COUNT_KEYS])
         self.history["distractor_poses"].append(others.astype(np.float32))
+        self.track_exits(points, poses)
         return settled(self.final_counts, poses, self.start_z) and not self.touched and self.moved <= MOVED_M
+
+    def track_exits(self, points, poses):
+        """Count the beans that left a cup since the last frame by how they left it (EXITS)."""
+        home = homes(points, poses, self.cups, self.home)
+        (before, poses_before), frame = self.last, len(self.history["particles"])
+        for k, label in enumerate(LABELS):
+            left = np.flatnonzero((self.home == k) & (home != k))
+            kind = exit_kind(before[left], points[left], poses_before[k], poses[k], *self.cups[label])
+            for e in range(len(EXITS)):
+                self.escapes[label][e] += int((kind == e).sum())
+            self.leaks += [[frame, k, int(e)] for e in kind[kind > 0]]
+        self.home, self.last = home, (points, poses)
 
     def privileged(self):
         """Per frame after its action: bean positions (T, N, 3), cup poses (T, 2, 7), counts (T, 4) in COUNT_KEYS,
@@ -139,6 +185,8 @@ class Episode:
             cups={label: {"cavity": cup, "scale": scale} for label, (cup, scale) in self.cups.items()},
             start_z=self.start_z.round(6).tolist(),
             touched=self.touched,
+            escapes={label: dict(zip(EXITS, n)) for label, n in self.escapes.items()},
+            leaks=self.leaks,
             distractors=self.distractors,
             distractor_moved_m=round(self.moved, 4),
             upright_limit_degrees=UPRIGHT_DEG,

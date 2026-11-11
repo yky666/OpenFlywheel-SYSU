@@ -8,3 +8,10 @@ use_fabric: true
 scene:
   num_envs: 1
   env_spacing: 7
+# A cup touches hundreds of beans at once. With PhysX's default 8 GPU constraint partitions those contacts do not
+# hold: beans pressed by the heap creep up to 1 mm an action into a 2-4 mm cup wall and are pushed out through it, the cup
+# at rest (g1d_pour_beans_plus probe layouts 9100, 2026-11-10: 71 beans out through the source cups' walls and floors
+# in 4 layouts, 6 with 32). CCD, a smaller step, more solver iterations or larger cup contact offsets did not do it.
+# 32 is the maximum.
+physx:
+  gpu_max_num_partitions: 32
