@@ -147,6 +147,14 @@ class RecorderTests(unittest.TestCase):
                 v2.audit(dict(grip_command=grip), quality)
         self.assertEqual(v2.gripper_keys(dict.fromkeys(KEYS)), ["left_ee_joint_state", "right_ee_joint_state"])
 
+    def test_export_shards_cover_every_episode_once_in_order(self):
+        from scripts.datagen import export
+
+        for count, shards in ((5000, 32), (10, 3), (7, 7), (3, 8)):
+            slices = export.shard_slices(count, shards)
+            self.assertLessEqual(len(slices), shards)
+            self.assertEqual([i for a, b in slices for i in range(a, b)], list(range(count)))
+
     def test_export_takes_accepted_episodes_with_distinct_layouts(self):
         with tempfile.TemporaryDirectory() as directory:
             raw = Path(directory) / "seed100"
@@ -321,6 +329,67 @@ class ContractTests(unittest.TestCase):
         beans[-1, 1] = [0.0, 0.0, 0.0]  # one bean on the table in the last frame
         with self.assertRaises(AssertionError):
             plugin.audit(privileged, quality)
+
+    def test_pick_anything_audit_checks_lift_others_and_name(self):
+        from scripts.datagen.plugins import g1d_pick_anything as plugin
+
+        hold, up = plugin.HOLD, [1.0, 0, 0, 0]
+        start = [[0.2, -0.4, 0.75], [0.0, -0.4, 0.76], [-0.2, -0.4, 0.74]]
+        poses = np.array([[*start[0], *up], [0.0, -0.4, 0.76 + 0.12, *up], [*start[2], *up]])
+        privileged = dict(object_poses=np.tile(poses, (hold, 1, 1)), gripper_openness=np.zeros((hold, 2)))
+        quality = dict(
+            task=plugin.TASK,
+            frames=hold,
+            labels=["distractor_0", "target", "distractor_1"],
+            start=start,
+            usable_names=dict(zh=["红色杯子"], en=["red cup"]),
+            instruction="Pick up the red cup.",
+        )
+        self.assertAlmostEqual(plugin.audit(privileged, quality)["lift_m"], 0.12, places=4)
+        low, pushed = privileged["object_poses"].copy(), privileged["object_poses"].copy()
+        low[-1, 1, 2] = 0.76 + 0.05  # the target slipped down in the last frame
+        pushed[-1, 2, 0] += 0.04  # a distractor dragged along
+        for changed in (dict(privileged, object_poses=low), dict(privileged, object_poses=pushed)):
+            with self.assertRaises(AssertionError):
+                plugin.audit(changed, quality)
+        with self.assertRaises(AssertionError):
+            plugin.audit(privileged, dict(quality, instruction="Pick up the cup."))
+
+    def test_pick_anything_names_and_layouts(self):
+        import random
+
+        from scripts.objects import pick_anything as pa
+
+        own = ["cup", "paper cup", "red paper cup", "red paper cup with a white rim"]
+        self.assertEqual(pa.usable_names(own, [["cup", "mug"]]), own[1:])
+        self.assertEqual(pa.usable_names(own, [["paper cup", "blue paper cup"]]), own[2:])  # "cup" is in "paper cup"
+        self.assertEqual(pa.usable_names(["x", "y"], [["x", "y"]]), ["y"])
+        pool = pa.load_pool()
+        self.assertEqual(len({(o["cat"], o["idx"]) for o in pool}), len(pool))
+        self.assertTrue(all(pa.graspable(o["size"], o["mass"]) for o in pool))
+        order, targets = pa.pool_order(pool), set()
+
+        def entry(cat, idx, label, xy, yaw):
+            return dict(c=cat, j=idx, label=label, xy=xy, yaw=yaw)
+
+        from scripts.objects import block_patterns
+
+        for i in range(60):
+            rigid = pa.layout(random.Random(f"t/{i}"), i, entry, pool)
+            placed = [e for es in rigid.values() for e in es]
+            target = next(e for e in placed if e["label"] == "target")
+            obj = pool[order[i]]
+            self.assertEqual((target["c"], target["j"]), (obj["cat"], obj["idx"]))
+            # the narrow side lies across the grip yaw of its spot, within GRASP_YAW, either way round
+            across = target["yaw"] + (0.0 if obj["size"][0] <= obj["size"][1] else 90.0)
+            off = (across - block_patterns.grip_yaw(*target["xy"]) + 90.0) % 180.0 - 90.0
+            self.assertLessEqual(abs(off), pa.GRASP_YAW + 1e-9)
+            self.assertTrue(pa.DISTRACTORS[0] <= len(placed) - 1 <= pa.DISTRACTORS[1])
+            self.assertEqual(len({(e["c"], e["j"]) for e in placed}), len(placed))
+            self.assertTrue(pa.TARGET_MID_GAP <= abs(target["xy"][0]) <= pa.TARGET_X[1])
+            self.assertTrue(pa.TARGET_Y[0] <= target["xy"][1] <= pa.TARGET_Y[1])
+            targets.add((target["c"], target["j"]))
+        self.assertEqual(len(targets), 60)
 
     def test_block_pattern_audit_recomputes_the_pattern(self):
         from scipy.spatial.transform import Rotation

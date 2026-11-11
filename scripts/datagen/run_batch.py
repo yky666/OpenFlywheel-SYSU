@@ -273,6 +273,7 @@ def main():
                 name = f"{seed}_{ids[0]}"
                 exits.setdefault(name, []).append(proc.returncode)
                 del active[slot]
+                starting.pop(slot, None)  # it can exit between the startup check above and here
                 left = [i for i in remaining(args, seed) if i in ids and f"{seed}_{i}" not in skipped]
                 retry = proc.returncode == 0 or (slot in hung and hangs[name] < START_TRIES)
                 if retry and not stop.exists() and left:

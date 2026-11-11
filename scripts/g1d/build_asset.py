@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
-from scripts.objects import block_atomic  # noqa: E402  (stdlib only at import)
+from scripts.objects import block_atomic, pick_anything  # noqa: E402  (stdlib only at import)
 
 UNITREE_RAW = "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/"
 V4_URDF = "g1_d_full_dex1_v4.urdf"
@@ -843,6 +843,16 @@ def block_atomic_layout(task):
     return make
 
 
+def pick_anything_layout(assets, room, room_pos, params, rng, index):
+    """g1d_pick_anything: a pool object (target) among 3-5 others (scripts/objects/pick_anything.py)."""
+    top = params["table"]["top_z"]
+
+    def entry(cat, idx, label, xy, yaw):
+        return table_entry(assets, top, cat, idx, label, xy, yaw)
+
+    return {"Rigid": pick_anything.layout(rng, index, entry), "Room": room_entry(room, room_pos, top)}
+
+
 def pick_bucket_layout(assets, room, room_pos, params, rng, index):
     from scripts.g1d.pick_bucket_alignment import layout
 
@@ -858,6 +868,7 @@ PATTERN_TASKS = {
         "g1d_sort_blocks_by_color": block_sort_layout("color"),
         "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
         **{task: block_atomic_layout(task) for task in block_atomic.TASKS},
+        "g1d_pick_anything": pick_anything_layout,
     },
 }
 
