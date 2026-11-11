@@ -98,9 +98,10 @@ def shard_slices(count, shards):
     return [(i, min(i + size, count)) for i in range(0, count, size)]
 
 
-def convert_shards(name, task, chosen, output, shards):
-    """The converter on contiguous slices of `chosen` in parallel, joined into <output>/<name> by LeRobot's
-    aggregate_datasets (as rsi_release.convert)."""
+def convert_shards(name, task, chosen, output, shards, workers):
+    """The converter on contiguous slices of `chosen`, `workers` at a time, joined into <output>/<name> by LeRobot's
+    aggregate_datasets (as rsi_release.convert). The converter's encoder queues are unbounded, so a converter's memory
+    grows with its slice (5056 episodes in 48 slices on 96 cores passed 400 GB): keep slices short."""
     from concurrent.futures import ProcessPoolExecutor
     import multiprocessing
 
@@ -111,7 +112,8 @@ def convert_shards(name, task, chosen, output, shards):
         stage(ROOT / "data" / names[-1], task, chosen[start:end])
         jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work))
     # Not multiprocessing.Pool: its daemonic workers cannot start LeRobot's image writer processes.
-    with ProcessPoolExecutor(len(jobs), mp_context=multiprocessing.get_context("spawn")) as pool:
+    spawn = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(min(workers, len(jobs)), mp_context=spawn, max_tasks_per_child=1) as pool:
         list(pool.map(convert, *zip(*jobs, strict=True)))
     from lerobot.datasets.aggregate import aggregate_datasets
 
@@ -201,7 +203,8 @@ def main():
     parser.add_argument("--episodes", type=int, required=True)
     parser.add_argument("--name", required=True, help="dataset name (LeRobot repo id)")
     parser.add_argument("--output", type=Path, help="default <first run>/lerobot; the dataset goes to <output>/<name>")
-    parser.add_argument("--shards", type=int, default=1, help="converter processes in parallel (each AV1-encodes)")
+    parser.add_argument("--shards", type=int, default=1, help="slices converted separately, then joined")
+    parser.add_argument("--workers", type=int, help="converters at a time (default --shards; each AV1-encodes)")
     args = parser.parse_args()
     output = (args.output or args.run[0] / "lerobot").resolve()
     dataset_dir = output / args.name
@@ -218,7 +221,7 @@ def main():
         stage(staging, task, chosen)
         convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
     else:
-        convert_shards(args.name, task, chosen, output, args.shards)
+        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards)
     verification = verify(dataset_dir, args.name, chosen)
     shutil.rmtree(staging, ignore_errors=True)
     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")
