@@ -8,6 +8,7 @@ from omegaconf import DictConfig
 from pxr import Gf
 import torch
 
+from env import sim_backend
 from env.environment.isaac.isaac_rl_env import IsaacRLEnv
 from env.global_configs import *
 from env.scene_manager.layout_manager import LayoutManager
@@ -57,6 +58,11 @@ class SceneManager:
         self.background_config = DictConfig({})
         self.num_envs = num_envs
         self.device = torch.device(device)
+        # GPU PhysX cannot add bodies to a running simulation, so rigid objects are spawned once and relocated; Newton
+        # re-imports the stage on every reload, so they are respawned (as on CPU) and retired ones deleted, not hidden.
+        self._newton = sim_backend.current() == sim_backend.ISAACLAB_NEWTON
+        self._persistent_bodies = self.device.type == "cuda" and not self._newton
+        self._delete_retired = self.device.type == "cuda" or self._newton
         self.env_spacing = env_spacing
         self.use_fabric = use_fabric
         self.stage = get_current_stage()
@@ -104,6 +110,9 @@ class SceneManager:
             "fluid",
         ]
 
+    def is_path_taken(self, prim_path: str) -> bool:
+        return is_prim_path_valid(prim_path)
+
     def update_env_seeds(self, seeds: Sequence[int] | None):
         """Update per-environment seed list."""
         if seeds is None:
@@ -127,7 +136,7 @@ class SceneManager:
 
         for env_idx in range(self.num_envs):
             self._set_env_seed(env_idx)
-            if self.device.type == "cuda":
+            if self._persistent_bodies:
                 # Create dynamic and articulation objects for CUDA
                 self.spawn_scene_objects(
                     env_id=env_idx,
@@ -146,6 +155,8 @@ class SceneManager:
         Initialize objects created in the initialize() method here.
         For CUDA devices, initialize rigid and articulation objects here.
         """
+        if self._newton:  # reload_envs initializes them once the rebuilt model has their bodies
+            return
         for env_id in range(self.num_envs):
             # Initialize rigid and articulation objects
             for obj_dict in [
@@ -176,6 +187,10 @@ class SceneManager:
         Args:
             env_ids: Sequence of environment IDs to reset
         """
+        if self._newton:
+            from env.backends.newton import physics
+
+            physics.begin_reload()
         if self._background and not self.setup_scene:
             self.reload_background()
 
@@ -187,6 +202,8 @@ class SceneManager:
             self._set_env_seed(env_id)
             self.reload_env_scene(env_id)
 
+        if self._newton:
+            physics.rebuild()
         for obj in self.pending_initialization:
             obj.initialize()
         self.pending_initialization.clear()
@@ -241,7 +258,7 @@ class SceneManager:
         self.reload_room(env_id)
         self.reload_table(env_id)
 
-        if self.device.type == "cuda":
+        if self._persistent_bodies:
             self.relocate_stale_objects(env_id, ["rigid", "articulation"])
             # Clear existing objects (based on exclude_types)
             self.clear_scene_objects(env_id, exclude_types=["rigid", "articulation"])
@@ -672,6 +689,8 @@ class SceneManager:
             for obj_key, obj in list(obj_dict.items()):
                 self.delete_scene_object(obj)
                 del obj_dict[obj_key]
+                if self._newton and obj in self.pending_initialization:
+                    self.pending_initialization.remove(obj)
 
     def relocate_stale_objects(self, env_id: int, obj_types: List[str] = None):
         """Relocate stale scene objects offscreen and clear their velocities without deleting prims.
@@ -698,7 +717,7 @@ class SceneManager:
         Args:
             obj: Object instance to delete
         """
-        if self.device.type == "cuda":
+        if self._delete_retired:
             if isinstance(obj, GarmentObject):
                 if hasattr(obj, "usd_prim_path") and is_prim_path_valid(obj.usd_prim_path):
                     delete_prim(obj.usd_prim_path)

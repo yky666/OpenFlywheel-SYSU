@@ -143,6 +143,8 @@ Unitree G1-D · Isaac Sim 5.1 / IsaacLab 2.3 · 基于 <a href="https://github.c
 
 **运行环境**：Linux 与 NVIDIA GPU（Isaac Sim 5.1），需预先安装 `git-lfs`。macOS 与云端 CPU 环境仅支持 CPU 检查与平台本地开发，不运行 GPU 仿真。
 
+**仿真后端**：默认 `isaacsim`（Isaac Sim 5.1 + IsaacLab 2.3，PhysX）。另有 `mujoco`（MuJoCo 4.0，CPU 即可运行 G1-D 刚体任务，`pip install -r scripts/requirements-mujoco.txt`）和 `isaaclab_newton`（Isaac Sim 6.2 + IsaacLab 3.0，Newton 物理）；用 `--sim-backend <名称>` 或 `ROBODOJO_SIM_BACKEND` 选择，说明和限制见 [`env/backends/README.md`](env/backends/README.md)。
+
 资产分为两部分，安装顺序为**先拉取代码，再下载官方资产，最后在资产目录中生成自建内容**：
 
 - `real2sim/`（随仓库，二进制走 Git LFS）：重建场景、场景包、机器人 URDF 等无法重新生成的自建资产。

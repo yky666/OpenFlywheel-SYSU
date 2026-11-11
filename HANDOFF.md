@@ -17,6 +17,7 @@
 - **物体**：来源和匹配程度看 `real2sim/ASSETS.md`；按平台登记建模走 `scripts/objects/SKILL.md`。共享库有 Real2Sim 孪生、积木库 `Object/Blocks/`、RoboDojo 官方、NVIDIA SimReady、AgiBot GenieSim；FMB 插块与装配 `Object/FMB/`（452 件，`scripts/objects/fmb.py`，资产库 release 15，平台「FMB 插块与装配」库）；指令名称（大类 + 中英各 3 级）在 `scripts/objects/object_names.json`，覆盖共享库全部物体。Sand3D 公开刚体（`scripts/objects/sand3d.py`，`Object/RoboDojo/Rigid/sand3d_<family>/`，质量和凸包是估计值，`runtime_ready` false）：1389 件登记在平台「Sand3D」分组，其中通过落地检查的 967 件已入资产库（release 13），422 件待复核。倒豆可用杯子：138 件里 128 件能装豆。豆子有两种：PBD 粒子，以及刚体椭球 `granular`（变体任务 `g1d_pour_beans_half_cup_rigid`）。
 - **任务**：G1-D 自定义任务约 20 个（`task/RoboDojo/tasks/g1d_*`），脚本专家 `scripts/g1d/scripted_demo.py`；平台上的任务定义、指令和采集轮次在 `real2sim/tasks/`、`real2sim/collections/`。主力是倒豆系列（量杯、倒半杯、Plus）和积木系列（照图搭积木 10 个造型、6 个原子任务、按卡片分拣）。
 - **数据**：全部登记在 `scripts/datagen/registry.json`（含位置、发布地址、验收、专家版本 `expert`）。专家版本登记在 `scripts/datagen/experts.json`；平台不做人工质检，合格就是严格判据成功且没被标记问题。最近的是 `g1d_pour_beans_plus_1000`、`g1d_pour_beans_plus_narrow_1000`、`g1d_pour_beans_plus_v2_505`（ModelScope 私有 + OSS tar）；积木 7 份、分拣 2 份还没上传（`incomplete`）。
+- **仿真后端**（`env/backends/README.md`）：默认 `isaacsim`（Isaac Sim 5.1 + PhysX，数据集和成绩都用它，行为未变）；`mujoco`（MuJoCo 4.0，CPU，仅 G1-D 刚体任务）；`isaaclab_newton`（Isaac Sim 6.2 + IsaacLab 3.0，Newton + MuJoCo-Warp，环境 `5090-2:/data/robodojo-runs/isaacsim6-spike-20261102/env`）。`--sim-backend` / `ROBODOJO_SIM_BACKEND` / sim 配置 `backend:` 选择。
 - **测试基准**（平台「评测 · 测试基准」）：`pour_beans_plus@v1`（325 个布局，seed 1320–1328，清单 `real2sim/tasks/g1d_pour_beans_plus/benchmark.json`；子集 G0–G3 计分，5 个单维诊断不计分，取代按组的 9 个 `pour_beans_plus_*@v1`）、`block_pattern@v1`、`block_sort@v1`、`pour_beans@v1/v2`、`pour_mcups_eps380@v1`、`robodojo@v1`（上游 54 任务）。
 - **平台 BanzhiFlywheel**（`src/real2sim_platform/`，页面 / 网关 / 账号 / 数据后端 / 资产库在子模块 `BanzhiFlywheelWeb/`）：阿里云网关 `r2s-gateway` + `5090-2` 仿真后端（`r2s deploy <sha>`，只读 release + 状态目录 `/data/r2s-platform/state/`，每小时备份到 `dsw-1`）+ `dsw-1` 数据后端和长期资产库（`split.sh gateway|data <sha>`）。新资产走 `asset_client.py submit` → 管理员在「资产 · 资产入库」审核 → `ssh 5090-2 r2s sync-assets`（10 分钟定时器也会同步）。**11-06 16:54 起网关 10081 只放行 WireGuard**：`5090-2` 和本机直连会被 reset，脚本调 API 要走 `Aliyun` 上的 `127.0.0.1:10081` 或 SSH 转发（做法见归档 11-06 办公室第三版）。详细规则见 `AGENTS.md`「Data Platform on `5090-2`」。
 
@@ -57,6 +58,7 @@
 - **柔性物体**：抽出或抬起夹片会把布带走，接折叠 / 擦桌任务时要处理释放；材料没做实物标定。
 - **刚体豆物理 11-10 改了**：`g1d_beans_rigid_sim` 从 8 改 32 个 GPU 约束分区，之前的刚体豆数据和评测都是 8 分区；`mug/00005`、`mug/00012` 仍会有豆子卡进杯壁；杯子剖面在内收 / 偏心杯上有误差，`feasibility.json` 的漏豆排除要重评。
 - **共享库倒豆布局**：`g1d`、`g1d_counter`、`g1d_lab` 的旧倒水 / 杯对杯布局是 4 mm 豆子参数，和当前 `build_asset.py`（5.6 mm）不一致。
+- **Newton 后端抓取不稳**：MuJoCo-Warp 没有 noslip，捏半圆柱积木会被挤出；分拣专家布局 0 成功，布局 1、2 各丢一块，布局 2 还出现过一次求解发散（零四元数；评估客户端现在把这种回合记成 unstable 并结束，CPU 测试覆盖，Newton 上未复现验证）。用 Newton 采数据或评测前先看 `env/backends/README.md`「isaaclab_newton」末段。
 - **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`。
 - 精简前的完整状态、风险和下一会话清单在 `docs/history/handoff/status-snapshot-2026-11-08.md`，其中仍可能有没搬过来的长尾条目。
 
@@ -70,6 +72,11 @@
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+- **2026-11-11 可切换仿真后端**（`fredrichie/env-sim-backends`）：`env/sim_backend.py` 选后端（`--sim-backend` > `ROBODOJO_SIM_BACKEND` > sim 配置 `backend:` > `isaacsim`），任务、布局、判据、评估客户端各后端共用。新增 `mujoco`（`env/backends/mujoco/`，MuJoCo 4.0，CPU、`mujoco.Renderer`，G1-D 参数抽到 `g1d_spec.py`）和 `isaaclab_newton`（IsaacLab 3 + Newton：`env/backends/newton/physics.py` 负责复制/重建模型、PhysX 视图替身、雅可比、接触属性、关节限速，`isaaclab_compat.py` 处理 xyzw 四元数，`g1d._repair_imported_usd` 把碰撞 API 移到网格上，tiled capture 自己驱动 RTX）。
+  验证：`check.sh` 357 passed（含 `env/backends/mujoco` 9 个，端到端分拣）；`5090-2:/data/robodojo-runs/sim-backends-20261110/`：IsaacLab 2 回归布局 0/1/2 全成功；Newton 布局 0 成功、1/2 各 3/4，头部和手腕 RTX 画面正常，雅可比和有限差分一致。
+  非 isaacsim 后端求解发散的回合记 unstable（`EvalEnv._end_diverged_envs`）。
+  遗留：Newton 抓取不稳（见「剩余事项」）；Newton 不支持柔性/颗粒/流体和 Isaac 铰接物体，MuJoCo 只支持 G1-D 刚体任务；`g1_d_jiuhuashan` 在 MuJoCo 后端没有模型。
 
 ### 物体分支整合验证（2026-11-11）
 

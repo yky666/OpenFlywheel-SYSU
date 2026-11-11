@@ -14,13 +14,13 @@ from isaacsim.core.utils.prims import (
 )
 from isaacsim.core.utils.stage import get_current_stage
 from isaacsim.core.utils.string import find_unique_string_name
-from isaacsim.replicator.behavior.utils.scene_utils import create_mdl_material
 import numpy as np
 from omegaconf import DictConfig
 import omni.kit.commands
 from pxr import Gf, Sdf, UsdGeom, UsdShade
 
 from env.global_configs import *
+from env.scene_manager.objects.mdl_material import create_mdl_material
 from env.scene_manager.objects.physics_material import PhysicsMaterial
 
 
