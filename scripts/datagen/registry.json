@@ -685,6 +685,30 @@
       "expert": "g1d_pour_beans_plus@v3"
     },
     {
+      "name": "g1d_pick_anything_5056",
+      "status": "released",
+      "created": "2026-11-11",
+      "task": "g1d_pick_anything",
+      "scene": "g1d (office desk): the named target among 3-5 distractors (4-6 objects; about half of the layouts with 1-2 of the target's family)",
+      "env_cfg": "g1d (5056 episodes), physics 1/300 s, actions 30 Hz",
+      "episodes": 5056,
+      "frames": 1165481,
+      "fps": 30,
+      "format": "LeRobot v3.0 from scripts/datagen/export.py --shards 160 --workers 40 (XPolicyLab converter, slices joined by aggregate_datasets); 3642 distinct instructions naming the target by its family or a 3-level name (short / middle / long, Chinese or English) no other object on the table shares",
+      "acceptance": "pick_anything_v1 (scripts.datagen.plugins.g1d_pick_anything): for the last 30 frames the target's centre at least 8 cm above where it lay and every distractor within 3 cm of its start horizontally, 2 cm vertically; 5063 of 6074 attempts with a sidecar accepted, 7 of them set aside (cluster lanes before the sources fix, see assets)",
+      "assets": "pool scripts/objects/pick_anything_pool.json: 551 named graspable objects of the shared library, 44 families (at most 4 per family and English name); 464 were the target of an accepted episode (all 44 families), 544 appear in one; the 87 never picked are mostly wide or tall blocks and bottles the top grasp fails on. The Slurm mirror lacks the agibot geniesim and 2 simready sources: cluster lanes ran with a merged copy of them from 5090-2 bound over /data/robodojo-assets/sources (read-only), and the 7 episodes collected before that, with an object that did not load, are not in the release",
+      "code": "08f7c7d (collection, expert v2); export 4073b06 (branch chongzheng/datagen-pick-anything)",
+      "layouts": "pick_anything.py layouts: candidate folders 720-735 of 551 layouts each (layout i targets the pool's fixed shuffle at i mod 551, so a folder names every pool object once), sharded into seeds 72000-73510 (11 x 50 per folder, split=train), target 313 per folder; collected on Slurm (720-729, 734) and 5090-2 (730-733, 735)",
+      "location": {
+        "host": "Huawei OBS",
+        "run": "/obs/Employee/chongzheng/datasets",
+        "path": "g1d_pick_anything_5056"
+      },
+      "published": "ModelScope dataset ChongZheng/g1d_pick_anything_5056 (private, anonymous 404), revision 56d5c0a63eb0928c9ae2aff3bff756ce09af92b2, 253 files checked against local size and sha256 (uploaded from the Slurm cluster on 2026-11-12); Huawei OBS Employee/chongzheng/datasets/g1d_pick_anything_5056/ and the QC videos in datasets/g1d_pick_anything_5056_qc_eval_result/ (15168 mp4, r2s publish to eval_result, round g1d_pick_anything-r1); raw HDF5 on OBS raw/pick-anything-20261111/ (5090-2 lanes) and the Slurm /shared/tmp/chongzheng/pick-anything-20261111/pa-72?, pa-734 (cleaned after 3 days)",
+      "validation": "export read-back 5056 / 1165481 frames frame by frame; audit.py recomputed acceptance pick_anything_v1 for 5056/5056, distinct layouts; final_validation.json and sha256.json in the dataset; exported and audited on the Slurm cluster (CPU job); no open-loop replay check",
+      "expert": "g1d_pick_anything@v2"
+    },
+    {
       "name": "robodojo_official_arrange_largest_number_100",
       "status": "released",
       "task": "arrange_largest_number",

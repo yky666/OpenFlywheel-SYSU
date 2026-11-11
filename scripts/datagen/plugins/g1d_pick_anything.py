@@ -1,5 +1,5 @@
 """scripts/datagen plugin for g1d_pick_anything (按名称拿起任意物体): the scripted expert is
-scripted_demo.pickup_actions (top grasp across the target's narrow side, lift 15 cm), through its Limiter.
+scripted_demo.pick_anything_actions (top grasp across the target's narrow side, lift 13 cm), through its Limiter.
 
 Acceptance pick_anything_v1, held for HOLD frames in a row: the target's centre at least LIFT above where it lay at the
 start; every distractor's centre within STAY of its start horizontally and within STAY_Z of it vertically (not pushed,
