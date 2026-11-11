@@ -1,6 +1,6 @@
 ---
 name: robodojo-slurm-ops
-description: 运营和维护 5090 Slurm 集群（5090-10～14，40 张 RTX 5090，登录机 5090-10，看板在阿里云面板）：日常巡检、加用户和发 token、配额和节点上下线、排查作业排队 / 卡死 / 渲染 / NCCL / OBS 问题、修改配置并用 deploy.sh 部署、同步看板和用户 skill。以管理员身份（root）处理 Slurm 集群时使用；普通用户提交作业用 robodojo-slurm。
+description: 运营和维护 5090 Slurm 集群（5090-7～14 共 8 台，64 张 RTX 5090，登录机 5090-10，看板在阿里云面板）：日常巡检、加用户和发 token、配额和节点上下线、排查作业排队 / 卡死 / 渲染 / NCCL / OBS 问题、修改配置并用 deploy.sh 部署、同步看板和用户 skill。以管理员身份（root）处理 Slurm 集群时使用；普通用户提交作业用 robodojo-slurm。
 disable-model-invocation: true
 ---
 
@@ -19,14 +19,14 @@ disable-model-invocation: true
 | 别名（root） | 角色 | 服务 |
 | :-- | :-- | :-- |
 | `5090-10`（`ecs-5090-cb2-0035-0001`，内网 192.168.0.24） | 控制节点 + 登录机 + 计算节点 | `slurmctld` `slurmdbd` `mariadb` `slurmrestd` `robodojo-slurm-gateway` `docker-registry`（内网 Docker Hub 镜像源 :5000）`nfs-server`（`/scratch/shared` 导出为 `/shared`）`slurmd` |
-| `5090-11`～`5090-14`（`...0002`～`0005`） | 计算节点 | `slurmd`、`robodojo-obs@Public`、`robodojo-obs@Employee`（`/obs` 挂载） |
+| `5090-11`～`5090-14`（`...0002`～`0005`）、`5090-7`/`8`/`9`（`ecs-5090-40-0005`/`0003`/`0004`，内网 .138/.162/.180） | 计算节点 | `slurmd`、`robodojo-obs@Public`、`robodojo-obs@Employee`（`/obs` 挂载） |
 | `Aliyun`（123.56.183.38） | 看板面板 | `dsw_gpu_panel`（Flask，`/root/dsw-management-panel/`）、`slurm-tunnel`（SSH 转发到 5090-10:6821） |
 | `dsw-1` | PAI-DLC 看板的数据推送 | `/root/dlc-push/dlc_push.py`（`setsid nohup`，日志 `push.log`；实例重建后要重新起） |
 
-- 所有 5090 节点的 ssh 都是 `116.63.180.90` 上的不同端口（34152～34156）。公网端口常被暴力破解，连接偶尔会断：ssh 返回 255 时命令**可能已经执行了**，重试前先查结果（比如 `squeue`），不要重复提交。
+- 所有 5090 节点的 ssh 都是 `116.63.180.90` 上的不同端口（5090-10～14 是 34152～34156，5090-7/8/9 是 34135/34133/34134）。公网端口常被暴力破解，连接偶尔会断：ssh 返回 255 时命令**可能已经执行了**，重试前先查结果（比如 `squeue`），不要重复提交。
 - 只能用密钥登录。密钥失效时，用华为云控制台的 VNC 进去。
 - `5090-15` 已经移出集群，上面只留了账号和 `/obs` 挂载。`5090-1`～`5090-6` 不在集群里，是其他人的机器；`5090-2` 上跑着数据平台，**不要碰**（见仓库 `AGENTS.md`）。
-- 用户只能 ssh 到 5090-10（`ssh -p 34152 <用户>@116.63.180.90`）。5090-11～14 的 sshd 设了 `DenyGroups rjob`，用户进不去，作业只能经 Slurm 调度。
+- 用户只能 ssh 到 5090-10（`ssh -p 34152 <用户>@116.63.180.90`）。其余 7 台的 sshd 设了 `DenyGroups rjob`，用户进不去，作业只能经 Slurm 调度。
 
 ## 巡检
 

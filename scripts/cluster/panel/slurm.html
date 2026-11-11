@@ -54,7 +54,7 @@ main { padding: 32px var(--gutter) 72px; display: grid; gap: 20px; }
     <div class="ph">
         <div>
             <h1>Slurm 集群</h1>
-            <p>自建 RTX 5090 集群（训练节点 5090-11～14，开发机 5090-10）的作业运行、排队与完成情况。本页只读，作业在开发机上提交，方法见下方分布式训练指南。</p>
+            <p>自建 RTX 5090 集群（训练节点 5090-7～9、5090-11～14，开发机 5090-10）的作业运行、排队与完成情况。本页只读，作业在开发机上提交，方法见下方分布式训练指南。</p>
         </div>
         <div class="ph-actions"><span class="muted small" id="updated"></span><button class="btn" id="refresh" type="button">刷新</button></div>
     </div>
@@ -70,7 +70,7 @@ main { padding: 32px var(--gutter) 72px; display: grid; gap: 20px; }
                 <h3><i>2</i>交互调试（每人 4 卡、24 小时，优先用 5090-10 的卡，满了自动去训练节点）</h3>
                 <code class="block">rdev 2 8                  # 2 卡、8 小时的 shell，退出即释放
 rdev 1 4 python train.py  # 直接跑一条命令</code>
-                <h3><i>3</i>排队训练（每人 16 卡、单任务 7 天，5 台 40 卡统一调度，先排满 5090-11～14）</h3>
+                <h3><i>3</i>排队训练（每人 16 卡、单任务 7 天，8 台 64 卡统一调度，先排满训练节点）</h3>
                 <code class="block">sbatch -p gpu --gres=gpu:4 -t 2-00:00:00 train.sbatch
 rjob submit --gpus 4 --code ~/code/proj --output obs://yw-2030-extern/Employee/$USER/runs/x/ -- python train.py
 squeue -u $USER    # 我的排队 / 运行

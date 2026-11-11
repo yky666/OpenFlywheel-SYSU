@@ -1,6 +1,6 @@
 # Project Handoff
 
-更新时间：2026-11-10
+更新时间：2026-11-11
 
 本文件只放**当前状态、待办和下一步入口**。每个会话结束时在「最近任务」顶部加一段（5 行以内，写分支 / PR、结果、验证、遗留），并更新受影响的状态和待办；超过一周的任务段落连同细节移到 `docs/history/handoff/<周>.md`（见文末「历史归档」）。和代码、Git、测试结果冲突时以后者为准，并改正本文件。平台运维细节（端口、账号、隧道）在本机 `.agent/ops.local.md`，不入库。
 
@@ -22,9 +22,9 @@
 
 ## 服务器
 
-- **GPU**：`5090-1` … `5090-15` 共 15 台同一内网（`192.168.0.x`）的 8 × RTX 5090，与别人共用；`5090-7/8/9` 即 `rtx5090-138/162/180`。每卡最多 4 个仿真进程（每个约 6.5 GB），先看 `nvidia-smi` 再用；停进程按 `/proc/<pid>/cwd` 只停自己运行目录里的。运行目录 `/data/robodojo-runs/<批次>/`。
+- **GPU**：`5090-1` … `5090-15` 共 15 台同一内网（`192.168.0.x`）的 8 × RTX 5090。`5090-7`～`14` 是 Slurm 集群（`5090-7/8/9` 即原 `rtx5090-138/162/180`，11-11 清空后加入），只经 Slurm 用；`5090-1`～`6`、`5090-15` 与别人共用、直接跑。每卡最多 4 个仿真进程（每个约 6.5 GB），先看 `nvidia-smi` 再用；停进程按 `/proc/<pid>/cwd` 只停自己运行目录里的。运行目录 `/data/robodojo-runs/<批次>/`。
 - **磁盘**：`5090-1/2/5` 的 `/data` 快满（`5090-5` 约 3 GB，仿真自己写的回合视频会涨），大批输出先 `df -h /data`。原始数据可直接写华为 OBS：15 台挂载了 `/obs/Public`、`/obs/Employee`（key 不能删除，只写终版文件）。
-- **Slurm 集群**（运维 `scripts/cluster/README.md`，交给运营 agent 的 skill `scripts/cluster/OPS_SKILL.md`，用户和 agent 看 `scripts/cluster/SKILL.md`，看板 <http://123.56.183.38:10100/slurm>，登录后也在 10081「计算平台」）：`5090-10`～`14` 共 40 卡一个卡池（5090-15 11-09 移出）；`5090-10` 是登录兼开发机，用户 `ssh -p 34152 <拼音>@116.63.180.90`，`rdev` 交互（`debug`：每人 4 卡、24 h），`sbatch` / `rjob` 排队（`gpu`：每人 16 卡、7 天）；节点上只有 Slurm 作业，别直接在这 5 台上起进程。镜像 `rimg`（Apptainer），仿真用 `/shared/images/common/sim-base-v1.sif`，nvcc 在 `/shared/opt/cuda-12.8`。
+- **Slurm 集群**（运维 `scripts/cluster/README.md`，交给运营 agent 的 skill `scripts/cluster/OPS_SKILL.md`，用户和 agent 看 `scripts/cluster/SKILL.md`，看板 <http://123.56.183.38:10100/slurm>，登录后也在 10081「计算平台」）：`5090-7`～`9`、`5090-10`～`14` 共 8 台 64 卡一个卡池（5090-15 11-09 移出）；`5090-10` 是登录兼开发机，用户 `ssh -p 34152 <拼音>@116.63.180.90`，`rdev` 交互（`debug`：每人 4 卡、24 h），`sbatch` / `rjob` 排队（`gpu`：每人 16 卡、7 天）；节点上只有 Slurm 作业，别直接在这 8 台上起进程。镜像 `rimg`（Apptainer），仿真用 `/shared/images/common/sim-base-v1.sif`，nvcc 在 `/shared/opt/cuda-12.8`。
 - **平台和共享库**：平台在 `5090-2`；共享资产库 `5090-2:/data/robodojo-assets/Assets` 是长期资产库的同步副本，直接改动会被换回。别的机器没有共享库和 `/data/robodojo-assets/sources`（SimReady / GenieSim 杯子会是断链空壳），运行目录的 `Assets/` 要从共享库按需拷。
 - **环境**：仿真 `/root/miniconda3/envs/RoboDojo`（Isaac Sim 5.1），导出 `robodojo-lerobot`（lerobot 0.4.4），上传 `/data/robodojo-runs/ms-venv`。`dsw-share1/2`（8 × H20）也能跑 Isaac，安装包备份在 NAS（归档 11-03 dsw-share1）。服务器 `/usr/local/bin/ffmpeg` 不带 libx264，新环境要链系统 ffmpeg。
 
@@ -56,7 +56,7 @@
 - **资产库**（`BanzhiFlywheelWeb/asset_store.py`）：`check()` 平方级，一次改上千个物体会超过网关 120 s 报 502，但提交其实已存下，先查 `GET /api/assets/submissions` 再决定是否重提；SimReady 的「没有 USD」警告是误报。
 - **柔性物体**：抽出或抬起夹片会把布带走，接折叠 / 擦桌任务时要处理释放；材料没做实物标定。
 - **共享库倒豆布局**：`g1d`、`g1d_counter`、`g1d_lab` 的旧倒水 / 杯对杯布局是 4 mm 豆子参数，和当前 `build_asset.py`（5.6 mm）不一致。
-- **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`、`rtx5090-180`（`5090-9`）tmux `ewam-8121`。
+- **可能残留的占卡进程**（来自旧记录，用前确认）：`5090-6` tmux `motus380-8111`。
 - 精简前的完整状态、风险和下一会话清单在 `docs/history/handoff/status-snapshot-2026-11-08.md`，其中仍可能有没搬过来的长尾条目。
 
 ## 下一会话
@@ -70,6 +70,9 @@
 
 ## 最近任务
 
+- **2026-11-11 5090-7/8/9 清空后加入 Slurm**（`chongzheng/cluster-add-7-8-9`）：用户确认各人已备份、任务可停。三台（`ecs-5090-40-0005/0003/0004`）停掉 Slurm 外的全部进程和服务（tmux、nohup 守护、supervisor、xshshuo 的 fastego/egoviz 网页服务、wuruihan 的占卡脚本、Cursor/Codex 服务端、docker、tailscale、mihomo、5090-9 的 NFS 导出），root `authorized_keys` 换成和 5090-11 一样的 2 把（旧的留 `authorized_keys.bak-20261111`），删掉本地用户 yuxi/jun/maliang/sarah 和系统盘上的个人目录（`/root`、`/home/work` 等，系统盘降到 11–15%），数据盘 `wipefs` 后由 `node_setup.sh` 格式化为 `/scratch`；操作记录在各机 `/var/log/robodojo-node-reset-20261111.log`，`/etc/fstab.bak-20261111`。7、8 卸载后盘仍被占（挂到已停 NFS 的 hard 挂载、系统服务的挂载命名空间），重启解决。`/boot`（488 MB）满导致 dpkg 卡住：7 卸了内核 152、补 186 的 initrd；9 卸了 157/186/190/191、给 198 编了 nvidia DKMS（GRUB 默认 198，原来没有它的驱动，重启会丢 GPU）。9 的 GPU 4/5 一直 100%/0 MiB（11-04 起有 Xid 31/109），停华为云监控 `telescope` 后 `nvidia-smi -r` 复位成功。
+  仓库：三个部署脚本的 `NODES` 加上 5090-7/8/9（`obs_setup.sh` 从 MOUNT_ONLY 移入），修了 `deploy.sh` 两个让重跑失败的问题（Vulkan 绑定循环在已配置时返回 1；ControlPersist 300 s 在长步骤后过期、新连接被公网防爆破掐断，改 3600），`node_setup.sh` 的 apt 等锁 900 s（主机安全 agent 会自己跑 apt 升级）；README 加「加节点」一行，SKILL / OPS_SKILL / 看板指南 / AGENTS 改成 8 台 64 卡。已部署：`deploy.sh` 全量（slurmctld、各 slurmd 重启，运行中作业不受影响）、`obs_setup.sh 5090-7 5090-8 5090-9`、`deploy.sh tools`、阿里云 `slurm.html` / `slurm_skill.md`（md5 一致）。阿里云看板 11:03 被别的会话用 nohup 手动起了一份，systemd 服务从那时起一直 `Address already in use` 重启（1538 次）；已结束手动进程交回 systemd。
+  验证：`sinfo` 8 台 `gpu:rtx5090:8`；三台和 5090-11 对照 vulkaninfo 各 8 张 RTX 5090、`/scratch` 2 T、`/shared`、OBS 挂载参数（gid 19999、缓存在 `/scratch/rclone-cache`）、`DenyGroups rjob` 一致；demo 作业 495（5090-8，1 卡）GPU / 驱动 580 / Vulkan / `sim-base-v1.sif` 里 torch CUDA / `/obs` 通过；chongzheng 的 Isaac 采集 `451_*` 在 5090-8、9 上跑出批次（`451_2` 的失败是 `run_batch.py` 槽位 `KeyError: (0, 2)`，与节点无关）。5090-7 的 8 卡被 wuruihan 的 pilot 作业占着（脚本在 sleep 等任务），demo 作业 497 排在那里，跑完日志在 `5090-10:/shared/home/demo/t/n789/`。`test_cluster.py`、ruff、`bash -n`、`git diff --check`。
 - **2026-11-10 倒豆子 Plus v2 发布**（`chongzheng/datagen-beans-plus-v2-release`）：第二批 13:44 采满（r3，配方 10 个 folder 各达 target），`g1d_pour_beans_plus_v2_505` 登记为 `released`：505 条 / 384962 帧，audit 重算 `plus_v2` 505/505、布局不重复；OSS tar 16877486080 B（sha256 `f5004c5a…`，读回一致，dsw-share1 写），ModelScope `ChongZheng/g1d_pour_beans_plus_v2_505` revision `47396aea…`（99 文件逐个核对），OBS `datasets/g1d_pour_beans_plus_v2_505/` 和 `_qc_eval_result/`；质检视频 1515 个 mp4 已 `r2s publish` 到 `eval_result`。轮次 `real2sim/collections/g1d_pour_beans_plus-r3/` 写了 `result.json`（OBS 质检单计 1220 次尝试 575 合格）。
   修了两处：`export.py` 把 LeRobot 流式编码器的队列改成不限长（16 核 Slurm 作业 306 上 AV1 跟不上，0.1 s 满队列就丢帧，363 处丢帧到最后读回才报 `FrameTimestampError`；32 核重导 346 零丢帧，1 h 38 min）；`pull_dataset.py` 的 sha256 不再用 Python 3.11 才有的 `hashlib.file_digest`（DSW 是 3.10）。
   `~/bp-r1/` 已由存储清理会话打包到 OBS 后删除（见下一段），导出 venv 的基础 python 随之没了：venv 改指 Isaac 镜像里的 `/root/miniconda3/envs/RoboDojo`（`pyvenv.cfg.bak-1110` 是原配置），审计和质检视频在镜像里跑（`~/bp-v2/jobs/release_tail.sbatch`，要 `-B /obs`）。

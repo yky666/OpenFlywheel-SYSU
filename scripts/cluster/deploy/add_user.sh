@@ -10,7 +10,7 @@ ACCOUNT=${2:-robodojo}
 DAYS=${3:-30}
 CTL=5090-10
 LOGIN=5090-10
-NODES=(5090-10 5090-11 5090-12 5090-13 5090-14)
+NODES=(5090-10 5090-11 5090-12 5090-13 5090-14 5090-7 5090-8 5090-9)
 HOME_DIR=/shared/home/$NAME
 [[ $NAME =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "bad user name $NAME" >&2; exit 1; }
 on() {  # retry only failed connections (255): sshd on the public ports drops logins under internet brute force
