@@ -322,6 +322,27 @@
           "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
           "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
         }
+      },
+      {
+        "version": "v4",
+        "plugin": "g1d_pour_beans_plus_v2",
+        "acceptance": "plus_v2",
+        "commit": "c5e0ad8c1018c5d9f641d159bbef483f34eea295",
+        "created": "2026-11-11",
+        "summary": "v3 加刚体豆 32 分区下的雪崩回收：涌出时按涌出量回收最多 4 倍速率、杯口降到最低；插件记录豆子从杯口 / 杯壁 / 杯底离开的计数（不参与验收）。用 32 分区的 g1d_beans_rigid_sim 采",
+        "sources": {
+          "scripts/datagen/plugins/g1d_pour_beans_plus.py": "72a3de992dfc2a9d23d598be0d96e392d8004a30ae22eff5f8cf777affe8cd71",
+          "scripts/datagen/plugins/g1d_pour_beans_plus_v2.py": "f2cccf6991440898ece4f1022147dd220f5e8fb0b2e455e4915c4bc774b8c19c",
+          "scripts/g1d/pick_bucket_demo.py": "6eed5d7e56e126bb162f1e7d5b1db527c84db3626ff7be147950f4e54a4270b3",
+          "scripts/g1d/scripted_demo.py": "d6b65ee4fbdaad5d252c9b924fa26a28a8a6a48d0b0ca65dedbdb9ab19a364da",
+          "scripts/objects/block_atomic.py": "3eabd449afdeb2f254b744c864c8a006830f99c9d2a7cb64c268d3b25034ae33",
+          "scripts/objects/block_patterns.py": "b30cee0ee446cab1e10979b19d78c93de0b1e93c53806e04f15ededfc8c02c0e",
+          "scripts/objects/block_sorting.py": "04342fd9b883168ca61afc3a59d81cee3fecfc45d5071647ccfd6475d8f29279",
+          "scripts/objects/cup_profile.py": "6b4a39a49b503a4e04315059f6bfc176c7c4393804741455c82270a86a9c5592",
+          "scripts/objects/measuring_cup_shape.py": "174645f262ea7942d0efdf1bd0c4a2215ae8902d84550d7e63f3164fa264fc3e",
+          "scripts/objects/plastic_mug_shape.py": "44f8998d407afd42157fce5753ec251a3aec5c6b4ac6316a8bb010119e4e78e2",
+          "scripts/objects/round_cup_shape.py": "a35ba6721059955fad84ffe5bee8766b74684216d93360ce3a9aaaa4e1e38fa5"
+        }
       }
     ],
     "g1d_pour_beans_half_cup_rigid": [

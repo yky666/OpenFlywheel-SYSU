@@ -153,6 +153,11 @@ PLUS_PITCHES, PLUS_ROLL_NEED, PLUS_ROLL_SPARE, PLUS_ROLL_MAX = (25, 20), 160.0, 
 # PLUS_SLOW_RATE of C2C_TILT_RATE
 PLUS_SURGE_MOUTH, PLUS_SURGE_GRAINS, PLUS_WEAK = 0.045, (1.5, 12.0), 0.25
 PLUS_SLOW, PLUS_SLOW_RATE = np.deg2rad(95), 0.5
+# A surge rolls the cup back C2C_TILT_RATE times how many surges leave per action, at most PLUS_SURGE_BACK times, and
+# drops the lip to PLUS_CLEAR_MIN over the rim: a heap that slides at once (rigid beans, 32 GPU partitions,
+# 2026-11-10: 5 -> 45 grains an action in 4 actions at a steady 99 deg) outran a back-off of one rate and flew over
+# the far rim
+PLUS_SURGE_BACK = 4.0
 # Spills (privileged: a grain out of both cavities, PLUS_SPILL_DROP under the target rim, off its mouth): each new one
 # rolls the cup back PLUS_SPILL_BACK and holds the tilt PLUS_SPILL_CALM actions, lowers the lip PLUS_SPILL_LOWER (to
 # PLUS_CLEAR_MIN over the rim) and moves the lip target PLUS_AIM_GAIN of the spill's offset along the pour back toward
@@ -757,7 +762,8 @@ def cup_to_cup_actions(
         elif now - prev < flow:  # tilt further only while the stream is weak
             theta = min(theta + rate, most)
         elif profiles and now - prev > surge:  # and back while it surges: a slug splashes off the target mouth
-            theta = max(theta - rate, lowest)
+            theta = max(theta - C2C_TILT_RATE * min((now - prev) / surge, PLUS_SURGE_BACK), lowest)
+            clear = PLUS_CLEAR_MIN
         prev = now
         best, stall = (now, 0) if now > best or theta < most else (best, stall + 1)
         if profiles and stall > PLUS_STALL:

@@ -483,6 +483,46 @@ class ContractTests(unittest.TestCase):
         fails(distractor_poses=pushed)
         fails(initial_particles=column + b)  # beans not in A at the start
 
+    def test_pour_beans_plus_counts_how_beans_leave_a_cup(self):
+        from scripts.datagen.plugins import g1d_pour_beans_plus as plugin
+        from scripts.objects.test_cup_profile import straight_cup
+
+        cup = straight_cup()
+        a, b = np.array([-0.15, -0.33, 0.8]), np.array([0.15, -0.33, 0.8])
+        poses = np.array([[*a, 1.0, 0.0, 0.0, 0.0], [*b, 1.0, 0.0, 0.0, 0.0]])
+        r = cup["r"][len(cup["r"]) // 2]
+        wall = cup["body"]["r"][len(cup["body"]["r"]) // 2]
+        top, bottom = cup["z"][-1], cup["bottom"]
+        start = np.array([
+            [0.0, 0.0, top - 0.005],  # over the rim into B
+            [0.0, 0.0, top - 0.005],  # over the rim onto the desk
+            [r - 0.003, 0.0, 0.0],  # through the wall
+            [0.0, 0.0, cup["z"][0] + 0.003],  # through the floor
+            [r - 0.003, 0.0, 0.0],  # into the wall, then through it a frame later
+        ]) + a  # fmt: skip
+        ep = object.__new__(plugin.Episode)
+        ep.cups = {label: (cup, 1.0) for label in plugin.LABELS}
+        ep.home, ep.last = np.zeros(len(start), int), (start, poses)
+        ep.escapes = {label: [0] * len(plugin.EXITS) for label in plugin.LABELS}
+        ep.leaks, ep.history = [], dict(particles=[start])
+        after = start.copy()
+        after[0] = b + [0.0, 0.0, 0.0]
+        after[1] = a + [0.0, 0.0, cup["top"] + 0.01]
+        after[2] = a + [wall + 0.002, 0.0, 0.0]
+        after[3] = a + [0.0, 0.0, bottom - 0.002]
+        after[4] = a + [(r + plugin.cup_profile.SLACK + wall + plugin.OUT_M) / 2, 0.0, 0.0]
+        ep.track_exits(after, poses)
+        self.assertEqual(ep.home.tolist(), [1, -1, -1, -1, 0])
+        self.assertEqual(ep.escapes["source_cup"], [2, 1, 1])
+        self.assertEqual(ep.leaks, [[1, 0, 1], [1, 0, 2]])
+        ep.history["particles"].append(after)
+        later = after.copy()
+        later[4] = a + [wall + 0.005, 0.0, -0.01]
+        ep.track_exits(later, poses)
+        self.assertEqual(ep.escapes["source_cup"], [2, 2, 1])
+        self.assertEqual(ep.leaks[-1], [2, 0, 1])
+        self.assertEqual(ep.escapes["target_cup"], [0, 0, 0])
+
     def test_pour_beans_plus_grip_avoids_a_cone(self):
         from scripts.g1d import scripted_demo as demo
 
