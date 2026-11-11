@@ -704,7 +704,7 @@
         "run": "/obs/Employee/chongzheng/datasets",
         "path": "g1d_pick_anything_5056"
       },
-      "published": "ModelScope dataset ChongZheng/g1d_pick_anything_5056 (private, anonymous 404), revision 56d5c0a63eb0928c9ae2aff3bff756ce09af92b2, 253 files checked against local size and sha256 (uploaded from the Slurm cluster on 2026-11-12); Huawei OBS Employee/chongzheng/datasets/g1d_pick_anything_5056/ and the QC videos in datasets/g1d_pick_anything_5056_qc_eval_result/ (15168 mp4, r2s publish to eval_result, round g1d_pick_anything-r1); raw HDF5 on OBS raw/pick-anything-20261111/ (5090-2 lanes) and the Slurm /shared/tmp/chongzheng/pick-anything-20261111/pa-72?, pa-734 (cleaned after 3 days)",
+      "published": "ModelScope dataset ChongZheng/g1d_pick_anything_5056 (private, anonymous 404), revision 56d5c0a63eb0928c9ae2aff3bff756ce09af92b2, 253 files checked against local size and sha256 (uploaded from the Slurm cluster on 2026-11-12); Huawei OBS Employee/chongzheng/datasets/g1d_pick_anything_5056/ and the QC videos in datasets/g1d_pick_anything_5056_qc_eval_result/ (15168 mp4, r2s publish to eval_result, round g1d_pick_anything-r1); raw tree of all 16 lanes (accepted HDF5, every sidecar, collection_config.json, status.json; 225 GB) on OBS raw/pick-anything-20261111/pa-720 ... pa-735",
       "validation": "export read-back 5056 / 1165481 frames frame by frame; audit.py recomputed acceptance pick_anything_v1 for 5056/5056, distinct layouts; final_validation.json and sha256.json in the dataset; exported and audited on the Slurm cluster (CPU job); no open-loop replay check",
       "expert": "g1d_pick_anything@v2"
     },
