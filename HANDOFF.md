@@ -76,7 +76,7 @@
 - **2026-11-13 RoboRSR 三手型 30Hz 试验**（roborsr/dex30）：复用学校登记的三款本体，准备60组合，15组双杯倒豆可执行，45组缺任务/专家/私有道具待恢复。
   使用头部双目、54/58维绝对关节动作，记录原始时间戳，保留失败回放；标准QA需接触审计、原生重放及官方导出审计。运行根目录 runs/roborsr-dex30-20261113。
   记录/视频回归2项通过，task inventory检查通过。全仓check.sh已执行，迁移源缺qc_lerobot与Inspire测试资产导致收集失败，日志在运行根目录。
-  GPU必须空闲且取得租约才启动；当前未有新物理成功。平台进度使用r2s publish发布，/roborsr公开只读。
+  GPU必须空闲且取得租约才启动；15个真实单回合队列已启动等待，当前未有新物理成功。部署重启导致发布扫描失败后会自动重试，记录/发布恢复测试3项通过。平台进度使用r2s publish发布，/roborsr公开只读。
 
 
 - **2026-11-11/12 按名字拿任意物体 `g1d_pick_anything_5056` 发布**（`chongzheng/datagen-pick-anything`，[PR #241](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/241)）：任务、物体池（共享库有三级名字的可抓物体 551 件、44 大类，`scripts/objects/pick_anything_pool.json`）、布局（目标 + 3–5 件干扰物，约一半含同大类；布局 i 的目标是固定洗牌的第 i mod 551 件）、专家 v2（`pick_anything_actions`：顶部抓到物体顶下 1.2 cm、慢下降，目标离开中线）、验收 `pick_anything_v1`（最后 30 帧目标抬高 ≥8 cm，干扰物水平 <3 cm、竖直 <2 cm）。16 个候选 folder（720–735，各 551 布局、target 313）在 Slurm 11 路 + `5090-2` 5 路采集，6074 次尝试 5063 合格；导出 5056 条 / 1165481 帧、3642 种指令，464 件物体当过目标（44 大类全覆盖），87 件抓不起来（宽 / 高的积木和瓶子）。

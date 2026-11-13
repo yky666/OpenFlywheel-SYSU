@@ -47,7 +47,8 @@ class CupPour:
         delta = target - self.hold[arm.arm_key]
         desired = np.sign(delta) * np.minimum(0.4, np.sqrt(2 * 0.6 * np.abs(delta)))
         velocity = np.clip(
-            desired, self.velocity[arm.arm_key] - 0.6 / 30,
+            desired,
+            self.velocity[arm.arm_key] - 0.6 / 30,
             self.velocity[arm.arm_key] + 0.6 / 30,
         )
         self.velocity[arm.arm_key] = velocity
@@ -58,9 +59,7 @@ class CupPour:
     def move(self, arm, point, rotation, hand, frames, phase):
         self.phase = phase
         hand_start = self.hand[arm.grip_key].copy()
-        waypoints = demo.waypoints(
-            arm.grasp_point(), arm.pose()[1], [(np.asarray(point), rotation, None, frames)]
-        )
+        waypoints = demo.waypoints(arm.grasp_point(), arm.pose()[1], [(np.asarray(point), rotation, None, frames)])
         for index, (position, orientation, _) in enumerate(waypoints, 1):
             fraction = index / frames
             blend = fraction * fraction * (3 - 2 * fraction)
@@ -111,7 +110,9 @@ def eval_one_episode(env, model_client):
                 states[key].append(np.asarray(observation["state"][key]).reshape(-1))
                 actions[key].append(np.asarray(action[key]).reshape(-1))
             for camera in images:
-                images[camera].append(encode_image_bit(np.asarray(observation["vision"][camera]["color"], dtype=np.uint8)))
+                images[camera].append(
+                    encode_image_bit(np.asarray(observation["vision"][camera]["color"], dtype=np.uint8))
+                )
             cup_poses.append([expert.object(label)[0].tolist() for label in expert.objects])
             env.take_action(action)
             observation = env.get_obs()
@@ -123,22 +124,48 @@ def eval_one_episode(env, model_client):
         native_success = bool(env.task_success[0]) and error is None
         dimension = sum(len(rows[0]) for rows in states.values()) if timestamps else 0
         result = {
-            "task": env.task_name, "embodiment": expert.model, "frames": len(timestamps),
-            "action_dimension": dimension, "requested_hz": 30,
-            "native_task_success": native_success, "standard_qa_passed": False,
-            "collection_qualified": False, "error": error,
-            "last_phase": expert.phase, "cameras": list(images),
+            "task": env.task_name,
+            "embodiment": expert.model,
+            "frames": len(timestamps),
+            "action_dimension": dimension,
+            "requested_hz": 30,
+            "native_task_success": native_success,
+            "standard_qa_passed": False,
+            "collection_qualified": False,
+            "error": error,
+            "last_phase": expert.phase,
+            "cameras": list(images),
             "action_semantics": "absolute joint targets in rad; state and RGB precede the action at time_s",
         }
         if timestamps:
             write_trajectory(
-                output / "episode_000000.hdf5", str(observation["instruction"]),
-                {"frequency": 30, "embodiment": expert.model, "action_dimension": dimension},
-                states, actions, images,
+                output / "episode_000000.hdf5",
+                str(observation["instruction"]),
+                dict(
+                    frequency=30,
+                    embodiment=expert.model,
+                    action_dimension=dimension,
+                    physics_dt=env.dt,
+                    case=json.loads(os.environ["ROBORSR_CASE_JSON"]),
+                    state_keys=keys,
+                    joint_names={
+                        name: list(joints)
+                        for robot in expert.robots
+                        for name, joints in [
+                            (expert.manager.process_name(robot.arm_name), robot.arm_joints_name),
+                            (expert.manager.process_name(robot.gripper_name), robot.gripper_joints_name),
+                        ]
+                    },
+                ),
+                states,
+                actions,
+                images,
                 {"time_s": timestamps, "cup_centres": cup_poses},
             )
         (output / "phases.json").write_text(json.dumps(phases))
-        (output / "result.json").write_text(json.dumps(result, indent=2))
+        temporary = output / "result.tmp.json"
+        temporary.write_text(json.dumps(result, indent=2))
+        temporary.replace(output / "result.json")
         env.success[0], env.end_flag[0] = native_success, True
 
 

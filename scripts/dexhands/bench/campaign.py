@@ -1,11 +1,12 @@
 """Prepare and dispatch the registered three-hand, four-task, five-scene pilot."""
 
 import argparse
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -29,7 +30,7 @@ SCENES = {
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary = path.with_name(path.name + f".{os.getpid()}.tmp")
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
     temporary.replace(path)
 
@@ -45,17 +46,25 @@ def prepare():
     for model in ["g1d", *MODELS]:
         destination = assets / "Robots" / model
         if not destination.exists():
-            subprocess.run(["cp", "-a", "--reflink=auto", str(source / "Assets/Robots" / model), str(destination)], check=True)
+            subprocess.run(
+                ["cp", "-a", "--reflink=auto", str(source / "Assets/Robots" / model), str(destination)], check=True
+            )
     for name in ["XPolicyLab", "BanzhiFlywheelWeb", "third_party"]:
         destination = ROOT / name
         if destination.is_dir() and not list(destination.iterdir()):
             destination.rmdir()
         if not destination.exists():
             destination.symlink_to(source / name, target_is_directory=True)
-    (ROOT / "env_cfg/sim/roborsr_dex30.yml").write_text(yaml.safe_dump({
-        "decimation": 1, "dt": 1 / 600, "render_interval": 20,
-        "scene": {"num_envs": 1, "env_spacing": 7},
-    }))
+    (ROOT / "env_cfg/sim/roborsr_dex30.yml").write_text(
+        yaml.safe_dump(
+            {
+                "decimation": 1,
+                "dt": 1 / 600,
+                "render_interval": 20,
+                "scene": {"num_envs": 1, "env_spacing": 7},
+            }
+        )
+    )
     cases = []
     for model in MODELS:
         model_root = source / "Assets/Robots" / model
@@ -73,10 +82,14 @@ def prepare():
             config["observation"]["collect_freq"] = 30
             config["observation"]["vision"]["cameras"] = ["cam_head", "cam_head_right"]
             (ROOT / "env_cfg" / (config_id + ".yml")).write_text(yaml.safe_dump(config))
-            foundation = sorted((source / "Assets/Eval_Layout/RoboDojo" / scene).glob("*/g1d_pour_beans_cup_to_cup_0.json"))
+            foundation = sorted(
+                (source / "Assets/Eval_Layout/RoboDojo" / scene).glob("*/g1d_pour_beans_cup_to_cup_0.json")
+            )
             fallback_layout = not foundation
             if fallback_layout:
-                foundation = sorted((source / "Assets/Eval_Layout/RoboDojo/g1d").glob("*/g1d_pour_beans_cup_to_cup_0.json"))
+                foundation = sorted(
+                    (source / "Assets/Eval_Layout/RoboDojo/g1d").glob("*/g1d_pour_beans_cup_to_cup_0.json")
+                )
             layout = json.loads(foundation[0].read_text())
             room = layout["Room"]
             room["default"] = scene_id.rsplit("_", 1)[0]
@@ -97,25 +110,41 @@ def prepare():
             write_json(layout_file, layout)
             for task in TASKS:
                 ready = task == "g1d_pour_beans_cup_to_cup"
-                cases.append({
-                    "id": model + "__" + scene + "__" + task,
-                    "embodiment": model, "scene": scene_id, "scene_name": scene_name,
-                    "task": task, "env_cfg": config_id, "seed": 3400,
-                    "control_hz": 30, "action_dimension": dimension,
-                    "asset_urdf_sha256": hashlib.sha256((model_root / "robot.urdf").read_bytes()).hexdigest(),
-                    "layout_sha256": hashlib.sha256(layout_file.read_bytes()).hexdigest() if ready else None,
-                    "status": "ready" if ready else "blocked_dependencies",
-                    "blocker": None if ready else "Task module, hand-specific expert and private task props require restoration after migration",
-                    "native_task_success": None, "standard_qa_passed": None, "media": [],
-                })
+                cases.append(
+                    {
+                        "id": model + "__" + scene + "__" + task,
+                        "embodiment": model,
+                        "scene": scene_id,
+                        "scene_name": scene_name,
+                        "task": task,
+                        "env_cfg": config_id,
+                        "seed": 3400,
+                        "control_hz": 30,
+                        "action_dimension": dimension,
+                        "asset_urdf_sha256": hashlib.sha256((model_root / "robot.urdf").read_bytes()).hexdigest(),
+                        "layout_sha256": hashlib.sha256(layout_file.read_bytes()).hexdigest() if ready else None,
+                        "status": "ready" if ready else "blocked_dependencies",
+                        "blocker": None if ready else "等待恢复任务模块、灵巧手专家与专用资产",
+                        "native_task_success": None,
+                        "standard_qa_passed": None,
+                        "media": [],
+                    }
+                )
     expert_files = [
-        "scripts/dexhands/bench/beans_demo.py", "scripts/dexhands/cup_grasp_demo.py",
-        "scripts/g1d/scripted_demo.py", "task/RoboDojo/tasks/g1d_pour_beans_cup_to_cup.py",
+        "scripts/dexhands/bench/beans_demo.py",
+        "scripts/dexhands/cup_grasp_demo.py",
+        "scripts/g1d/scripted_demo.py",
+        "task/RoboDojo/tasks/g1d_pour_beans_cup_to_cup.py",
     ]
     source_hashes = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in expert_files}
-    write_json(RUN / "manifest.json", {
-        "schema": "roborsr.dex30.v1", "cases": cases, "expert_sha256": source_hashes,
-    })
+    write_json(
+        RUN / "manifest.json",
+        {
+            "schema": "roborsr.dex30.v1",
+            "cases": cases,
+            "expert_sha256": source_hashes,
+        },
+    )
     refresh()
 
 
@@ -139,7 +168,7 @@ def refresh():
             case["standard_qa_passed"] = report["standard_qa_passed"]
             case["pending_qa"] = report["pending_qa"]
             case["media"] = report["media"]
-    manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
+    manifest["updated_at"] = datetime.now(UTC).isoformat()
     write_json(RUN / "progress.json", manifest)
     return manifest
 
@@ -150,30 +179,55 @@ def run_one(case_id):
     for name, digest in manifest["expert_sha256"].items():
         if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
             raise RuntimeError("Frozen expert source changed: " + name)
+    case["expert_sha256"] = manifest["expert_sha256"]
+    case["source_commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     directory = RUN / "episodes" / case_id
     if directory.exists():
         raise FileExistsError(directory)
     environment = dict(os.environ)
     environment.update(
-        ROBORSR_EPISODE_DIR=str(directory), ROBODOJO_RUN_ID=case_id,
+        ROBORSR_EPISODE_DIR=str(directory),
+        ROBORSR_CASE_JSON=json.dumps(case),
+        ROBODOJO_RUN_ID=case_id,
         PYTHONPATH=str(ROOT) + ":" + str(ROOT / "XPolicyLab"),
-        OMNI_KIT_ACCEPT_EULA="YES", PYTHONNOUSERSITE="1", EVAL_NUM="1",
+        OMNI_KIT_ACCEPT_EULA="YES",
+        PYTHONNOUSERSITE="1",
+        EVAL_NUM="1",
     )
     cache = RUN / "cache" / case_id
     cache.mkdir(parents=True, exist_ok=True)
-    for variable, name in [("XDG_CACHE_HOME", "cache"), ("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("TMPDIR", "tmp")]:
+    for variable, name in [
+        ("XDG_CACHE_HOME", "cache"),
+        ("XDG_CONFIG_HOME", "config"),
+        ("XDG_DATA_HOME", "data"),
+        ("TMPDIR", "tmp"),
+    ]:
         path = cache / name
         path.mkdir(exist_ok=True)
         environment[variable] = str(path)
     gpu = environment.get("ROBODOJO_GPU_INDEX", "0")
     command = [
-        sys.executable, "-u", str(ROOT / "scripts/dexhands/bench/beans_demo.py"),
-        "--task_name", case["task"], "--env_cfg_type", case["env_cfg"],
-        "--seed", str(case["seed"]), "--layout_ids", "0", "--device", "cuda:" + gpu,
-        "--device_id", gpu,
+        sys.executable,
+        "-u",
+        str(ROOT / "scripts/dexhands/bench/beans_demo.py"),
+        "--task_name",
+        case["task"],
+        "--env_cfg_type",
+        case["env_cfg"],
+        "--seed",
+        str(case["seed"]),
+        "--layout_ids",
+        "0",
+        "--device",
+        "cuda:" + gpu,
+        "--device_id",
+        gpu,
     ]
     result = subprocess.run(command, cwd=ROOT, env=environment)
-    write_json(directory / "execution.json", {"status": "executed" if result.returncode == 0 else "execution_failed", "returncode": result.returncode})
+    write_json(
+        directory / "execution.json",
+        {"status": "executed" if result.returncode == 0 else "execution_failed", "returncode": result.returncode},
+    )
     if (directory / "episode_000000.hdf5").exists():
         report = subprocess.run([sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)])
         if report.returncode:
@@ -186,9 +240,14 @@ def queue():
     manifest = json.loads((RUN / "manifest.json").read_text())
     python = BASE / "envs/RoboDojo/bin/python"
     runner = ROOT / "scripts/dexhands/bench/idle_gpu_runner.py"
-    ordered = sorted(manifest["cases"], key=lambda case: (
-        case["scene"] != "real_scene5_shenzhen_lab", case["scene"], case["embodiment"],
-    ))
+    ordered = sorted(
+        manifest["cases"],
+        key=lambda case: (
+            case["scene"] != "real_scene5_shenzhen_lab",
+            case["scene"],
+            case["embodiment"],
+        ),
+    )
     for case in ordered:
         if case["status"] != "ready":
             continue
@@ -197,10 +256,26 @@ def queue():
             continue
         status.parent.mkdir(parents=True, exist_ok=True)
         command = [
-            str(python), str(runner), "--status", str(status), "--cwd", str(ROOT),
-            "--lease-dir", str(BASE / "runs/gpu-leases"), "--gpus", "0,1,2,3",
-            "--log", str(status.with_suffix(".job.log")), "--job-timeout", "10800", "--",
-            str(python), str(Path(__file__)), "one", "--case", case["id"],
+            str(python),
+            str(runner),
+            "--status",
+            str(status),
+            "--cwd",
+            str(ROOT),
+            "--lease-dir",
+            str(BASE / "runs/gpu-leases"),
+            "--gpus",
+            "0,1,2,3",
+            "--log",
+            str(status.with_suffix(".job.log")),
+            "--job-timeout",
+            "10800",
+            "--",
+            str(python),
+            str(Path(__file__)),
+            "one",
+            "--case",
+            case["id"],
         ]
         with status.with_suffix(".scheduler.log").open("x") as log:
             process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -221,18 +296,37 @@ def watch():
             staging.mkdir(parents=True, exist_ok=True)
             for name in ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]:
                 if (source / name).is_file():
-                    import shutil
-
                     shutil.copy2(source / name, staging / name)
-            subprocess.run([
-                str(publisher), "publish", str(staging), "output/roborsr_bench/episodes/" + case["id"],
-            ], check=True)
-            published_media.add(case["id"])
-        subprocess.run([
-            str(publisher), "publish", str(RUN / "progress.json"), "output/roborsr_bench/progress.json",
-        ], check=True)
-        active = any(case["status"] in ["ready", "waiting_idle_gpu", "starting_job", "running_job"] for case in progress["cases"])
-        if not active:
+            published = subprocess.run(
+                [
+                    str(publisher),
+                    "publish",
+                    str(staging),
+                    "output/roborsr_bench/episodes/" + case["id"],
+                ]
+            )
+            if published.returncode == 0:
+                published_media.add(case["id"])
+        published = subprocess.run(
+            [
+                str(publisher),
+                "publish",
+                str(RUN / "progress.json"),
+                "output/roborsr_bench/progress.json",
+            ]
+        )
+        write_json(
+            RUN / "publication_status.json",
+            {
+                "returncode": published.returncode,
+                "updated_at": datetime.now(UTC).isoformat(),
+                "retry_pending": published.returncode != 0,
+            },
+        )
+        active = any(
+            case["status"] in ["ready", "waiting_idle_gpu", "starting_job", "running_job"] for case in progress["cases"]
+        )
+        if not active and published.returncode == 0:
             break
         time.sleep(60)
 

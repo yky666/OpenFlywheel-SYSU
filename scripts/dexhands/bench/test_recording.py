@@ -18,7 +18,9 @@ class RecordingChecks(unittest.TestCase):
         frames = 4
         dimension = 14 + 2 * hand_joints
         result = {
-            "frames": frames, "action_dimension": dimension, "native_task_success": True,
+            "frames": frames,
+            "action_dimension": dimension,
+            "native_task_success": True,
             "cameras": ["cam_head", "cam_head_right"],
         }
         (root / "result.json").write_text(json.dumps(result))
