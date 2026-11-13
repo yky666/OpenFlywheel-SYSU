@@ -11,6 +11,19 @@ from scripts.dexhands.bench import campaign
 
 
 class PublisherRecovery(unittest.TestCase):
+    def test_zero_exit_without_episode_is_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = {"id": "init-error", "task": "test", "env_cfg": "test", "seed": 0}
+            campaign.write_json(root / "manifest.json", {"cases": [case], "expert_sha256": {}})
+            with patch.object(campaign, "RUN", root), patch.object(campaign, "preflight_case"):
+                with patch.object(campaign.subprocess, "check_output", return_value="test-commit"):
+                    with patch.object(campaign.subprocess, "run", return_value=SimpleNamespace(returncode=0)):
+                        self.assertEqual(campaign.run_one(case["id"]), 2)
+            execution = json.loads((root / "episodes/init-error/execution.json").read_text())
+            self.assertEqual(execution["status"], "initialization_failed")
+            self.assertFalse(execution["artifacts_complete"])
+
     def test_publish_failure_is_retried(self):
         snapshots = [
             {"cases": [{"id": "test", "status": "waiting_idle_gpu", "media": []}]},

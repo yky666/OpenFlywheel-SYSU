@@ -35,6 +35,17 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def preflight_case(case):
+    config = yaml.safe_load((ROOT / "env_cfg" / (case["env_cfg"] + ".yml")).read_text())
+    info = json.loads((ROOT / "env_cfg/robot/_robot_info.json").read_text())
+    action = info[config["config"]["robot"]]
+    assert action["arm_dim"] == [7, 7]
+    assert sum(action["arm_dim"] + action["ee_dim"]) == case["action_dimension"]
+    assert config["observation"]["collect_freq"] == 30
+    assert config["observation"]["vision"]["cameras"] == ["cam_head", "cam_head_right"]
+    return action
+
+
 def prepare():
     source = BASE / "repo"
     assets = ROOT / "Assets"
@@ -66,12 +77,15 @@ def prepare():
         )
     )
     cases = []
+    action_info_path = ROOT / "env_cfg/robot/_robot_info.json"
+    action_info = json.loads(action_info_path.read_text())
     for model in MODELS:
         model_root = source / "Assets/Robots" / model
         contract = json.loads((model_root / "model_contract.json").read_text())
         dimension = 14 + sum(len(hand["joints"]) for hand in contract["hands"].values())
         for scene, (scene_id, scene_name, room_position, shift) in SCENES.items():
             config_id = "rsr30_" + scene + "_" + model.removeprefix("g1d_")
+            action_info[config_id] = action_info[model]
             robot = yaml.safe_load((source / "env_cfg/robot" / (scene + ".yml")).read_text())
             robot["robots"][0]["robot_name"] = model
             robot["robots"][0].setdefault("init_joint_pos", {})["torso_Joint"] = 0.25
@@ -130,7 +144,9 @@ def prepare():
                         "media": [],
                     }
                 )
+    write_json(action_info_path, action_info)
     expert_files = [
+        "env_cfg/robot/_robot_info.json",
         "scripts/dexhands/bench/beans_demo.py",
         "scripts/dexhands/cup_grasp_demo.py",
         "scripts/g1d/scripted_demo.py",
@@ -176,6 +192,7 @@ def refresh():
 def run_one(case_id):
     manifest = json.loads((RUN / "manifest.json").read_text())
     case = next(case for case in manifest["cases"] if case["id"] == case_id)
+    preflight_case(case)
     for name, digest in manifest["expert_sha256"].items():
         if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
             raise RuntimeError("Frozen expert source changed: " + name)
@@ -224,16 +241,27 @@ def run_one(case_id):
         gpu,
     ]
     result = subprocess.run(command, cwd=ROOT, env=environment)
+    complete = (directory / "result.json").is_file() and (directory / "episode_000000.hdf5").is_file()
+    returncode = result.returncode if result.returncode != 0 or complete else 2
+    status = "executed" if complete and returncode == 0 else "execution_failed"
+    if not complete:
+        status = "initialization_failed"
     write_json(
         directory / "execution.json",
-        {"status": "executed" if result.returncode == 0 else "execution_failed", "returncode": result.returncode},
+        {
+            "status": status,
+            "returncode": returncode,
+            "process_returncode": result.returncode,
+            "artifacts_complete": complete,
+            "error": None if complete else "No physical episode or trajectory was produced",
+        },
     )
     if (directory / "episode_000000.hdf5").exists():
         report = subprocess.run([sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)])
         if report.returncode:
             write_json(directory / "postprocess_error.json", {"returncode": report.returncode})
     refresh()
-    return result.returncode
+    return returncode
 
 
 def queue():
@@ -251,6 +279,7 @@ def queue():
     for case in ordered:
         if case["status"] != "ready":
             continue
+        preflight_case(case)
         status = RUN / "queues" / (case["id"] + ".json")
         if status.exists():
             continue

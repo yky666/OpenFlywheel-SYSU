@@ -250,3 +250,6 @@ check_object 4/4通过。缺背面/底面，外观待审核，真实摩擦/材�
 | `status-snapshot-2026-11-08.md` | 精简前的「项目状态」「剩余事项与风险」「下一会话」原文 |
 
 更早的逐次实验细节：`git show 4fb9290:HANDOFF.md`。
+
+## 2026-11-14 pilot initialization repair
+15 runtime aliases now preserve canonical 54/58 dimensions in _robot_info.json. Preflight checks 30 Hz and camera names before leasing a GPU. Exit zero without result and HDF5 is initialization_failed, never a physical completion. Twelve original logs are archived under runs/roborsr-dex30-20261113/archive/20261114_missing_robot_info; all 15 jobs await idle GPUs.
