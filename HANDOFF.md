@@ -1,0 +1,4 @@
+# School Web handoff
+
+2026-11-13 RoboRSR read-only progress and media routes. Public /roborsr displays 60 three-hand/task/scene combinations, execution state, native TaskEnv verdict and standard-QA state from r2s-published output. Media filenames and case IDs are constrained to this campaign. Existing authenticated platform APIs retain their route and identity handling. Added homepage link. Source is in branch roborsr/bench, previous live commit cbbb077bebfae364356e6672ccccef316af99a97.
+Validation: route tests and existing account/member suites pass. Progress is published through r2s, including dependency-blocked cases. No native or QA passes are claimed before recorded evidence.

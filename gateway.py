@@ -42,6 +42,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import core
+import roborsr
 from workspaces import Workspaces, WorkspaceError
 from member_ssh_access import MemberSSH
 
@@ -210,7 +211,8 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
         if length < 0 or length > limit:
             self.send_json({"error": "请求大小超过该接口的限制"}, 413, close=True)
             return False
-        if not self.authenticate() and path not in ("/", "/api/login", "/api/register"):
+        public_bench = self.command == "GET" and path in roborsr.PUBLIC_PATHS
+        if not self.authenticate() and path not in ("/", "/api/login", "/api/register") and not public_bench:
             self.send_json({"error": "请先登录"}, 401, close=True)
             return False
         if refusal := self.key_refusal():
@@ -226,6 +228,8 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
         if self.member_ssh.route(self):
             return
         if self.account_route():
+            return
+        if roborsr.route(self):
             return
         if self.workspaces and self.workspaces.route(self):
             return
@@ -285,8 +289,8 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
                 out[name] = {"ok": False, "error": type(exc).__name__}
         return out
 
-    def send_page(self):
-        path = HERE / "index.html"
+    def send_page(self, filename="index.html"):
+        path = HERE / filename
         st = path.stat()
         etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
         if self.not_modified(etag, "no-cache"):
