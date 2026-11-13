@@ -70,6 +70,16 @@ class MemberSSHTests(unittest.TestCase):
         self.assertEqual(handler.result[0], 400)
         self.assertFalse(staged[0].exists())
 
+    def test_gpu_permission_requires_boolean_and_uses_fixed_arguments(self):
+        handler = Handler(self.owner, 'PUT', '/api/member-ssh?username=member', {'gpu_access': 'yes'})
+        self.service.route(handler)
+        self.assertEqual(handler.result[0], 400)
+        self.service.execute.assert_not_called()
+        handler = Handler(self.owner, 'PUT', '/api/member-ssh?username=member', {'gpu_access': True})
+        self.service.route(handler)
+        self.service.execute.assert_called_once_with('gpu', 'member', 'idle')
+        self.assertEqual(handler.result[0], 200)
+
     def test_revoke_uses_fixed_argument_list(self):
         handler = Handler(self.owner, 'DELETE', '/api/member-ssh?username=member')
         self.service.route(handler)

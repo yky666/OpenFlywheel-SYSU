@@ -121,7 +121,43 @@ def rewrite_keys(config):
     atomic(path, unmanaged.rstrip('\n') + '\n' + BEGIN + '\n' + ''.join(rows) + END + '\n')
 
 
-def sandbox(member, command):
+def gpu_inventory():
+    output = subprocess.check_output(['nvidia-smi', '--query-gpu=index,uuid,memory.used,utilization.gpu',
+                                      '--format=csv,noheader,nounits'], text=True, timeout=10)
+    rows = []
+    for line in output.splitlines():
+        index, identity, memory, utilization = [part.strip() for part in line.split(',')]
+        if not re.fullmatch(r'GPU-[0-9a-fA-F-]+', identity):
+            raise ValueError('Invalid GPU identity')
+        processes = subprocess.check_output(['nvidia-smi', '-i', index, '--query-compute-apps=pid',
+                                             '--format=csv,noheader'], text=True, timeout=10).strip()
+        rows.append({'index': int(index), 'uuid': identity, 'idle': not processes and int(memory) <= 512 and int(utilization) <= 5})
+    return rows
+
+
+def choose_gpu(config, member, active):
+    if not config['members'][member].get('gpu_access'):
+        raise ValueError('GPU access is disabled; ask the platform administrator to enable it')
+    if any(item['member'] == member and item.get('gpu') for item in active):
+        raise ValueError('Only one GPU session per member is allowed')
+    reserved = {item['gpu']['uuid'] for item in active if item.get('gpu')}
+    # Existing web CPU/GPU jobs use a separate namespace; avoid their queued/running devices too.
+    web_reserved = set()
+    database_path = BASE / 'platform/state/workspaces.sqlite3'
+    if database_path.exists():
+        with sqlite3.connect('file:' + str(database_path) + '?mode=ro', uri=True, timeout=3) as database:
+            for row in database.execute("SELECT doc FROM records WHERE kind='job'"):
+                job = json.loads(row[0])
+                if job.get('status') in ('queued', 'running'):
+                    web_reserved.add(job.get('gpu'))
+    for candidate in gpu_inventory():
+        if candidate['idle'] and candidate['uuid'] not in reserved and candidate['index'] not in web_reserved:
+            if all(Path('/dev', name).exists() for name in ['nvidiactl', 'nvidia-uvm', 'nvidia' + str(candidate['index'])]):
+                return candidate
+    raise ValueError('No idle GPU is available; other users GPUs will not be assigned. Retry later')
+
+
+def sandbox(member, command, gpu=None):
     python = BASE / 'envs/RoboDojo/bin/python'
     result = [str(INSTALL / 'bwrap'), '--unshare-all', '--unshare-user', '--disable-userns',
               '--assert-userns-disabled', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
@@ -129,7 +165,7 @@ def sandbox(member, command):
               '--setenv', 'USER', member, '--setenv', 'LOGNAME', member,
               '--setenv', 'TERM', os.environ.get('TERM', 'xterm-256color'),
               '--setenv', 'LANG', 'C.UTF-8', '--setenv', 'TMPDIR', '/tmp',
-              '--setenv', 'PYTHONDONTWRITEBYTECODE', '1', '--setenv', 'CUDA_VISIBLE_DEVICES', '',
+              '--setenv', 'PYTHONDONTWRITEBYTECODE', '1', '--setenv', 'CUDA_VISIBLE_DEVICES', gpu['uuid'] if gpu else '',
               '--setenv', 'OPENBLAS_NUM_THREADS', '2', '--setenv', 'OMP_NUM_THREADS', '2',
               '--setenv', 'MKL_NUM_THREADS', '2', '--setenv', 'GIT_AUTHOR_NAME', member,
               '--setenv', 'GIT_COMMITTER_NAME', member, '--setenv', 'GIT_AUTHOR_EMAIL', member + '@school.local',
@@ -141,8 +177,15 @@ def sandbox(member, command):
     for path in [BASE / 'python', BASE / 'envs/RoboDojo']:
         result += ['--ro-bind', str(path), str(path)]
     result += ['--proc', '/proc', '--dev', '/dev', '--size', '134217728', '--tmpfs', '/tmp',
-               '--bind', str(WORKSPACE), '/workspace', '--remount-ro', '/', '--chdir', '/workspace',
-               '/bin/bash', '--noprofile', '--norc']
+               '--bind', str(WORKSPACE), '/workspace']
+    if gpu:
+        for name in ['nvidiactl', 'nvidia-uvm', 'nvidia-uvm-tools', 'nvidia-modeset', 'nvidia' + str(gpu['index'])]:
+            path = '/dev/' + name
+            if Path(path).exists():
+                result += ['--dev-bind', path, path]
+        result += ['--ro-bind-try', '/etc/vulkan', '/etc/vulkan',
+                   '--ro-bind-try', '/usr/share/vulkan', '/usr/share/vulkan']
+    result += ['--remount-ro', '/', '--chdir', '/workspace', '/bin/bash', '--noprofile', '--norc']
     if command:
         result += ['-c', command]
     return result
@@ -159,19 +202,27 @@ def serve(member):
     identifier = uuid.uuid4().hex
     unit = 'banzhi-ssh-' + identifier
     session_file = STATE / ('session-' + identifier + '.json')
+    gpu_requested = original == 'banzhi-gpu' or original.startswith('banzhi-gpu ')
+    if gpu_requested:
+        original = original[len('banzhi-gpu'):].lstrip()
     with locked():
-        if not allowed(configuration(), member):
+        config = configuration()
+        if not allowed(config, member):
             raise ValueError('Member access is disabled or awaiting platform approval')
         active = sessions()
         if len(active) >= 8 or sum(item['member'] == member for item in active) >= 4:
             raise ValueError('SSH session limit reached')
-        item = {'member': member, 'pid': os.getpid(), 'unit': unit, 'started': time.time()}
+        gpu = choose_gpu(config, member, active) if gpu_requested else None
+        item = {'member': member, 'pid': os.getpid(), 'unit': unit, 'started': time.time(), 'gpu': gpu}
         atomic(session_file, json.dumps(item))
+    if gpu:
+        print('Assigned idle GPU ' + str(gpu['index']) + ' (' + gpu['uuid'] + '); visible inside as CUDA device 0', file=sys.stderr)
     execution = ['systemd-run', '--user', '--quiet', '--wait', '--collect', '--unit=' + unit,
                  '--pty' if sys.stdin.isatty() else '--pipe',
-                 '-p', 'MemoryMax=4G', '-p', 'CPUQuota=200%', '-p', 'TasksMax=128',
+                 '-p', 'MemoryMax=32G' if gpu else 'MemoryMax=4G',
+                 '-p', 'CPUQuota=400%' if gpu else 'CPUQuota=200%', '-p', 'TasksMax=256' if gpu else 'TasksMax=128',
                  '-p', 'RuntimeMaxSec=28800', '-p', 'UMask=0077',
-                 '--', *sandbox(member, original)]
+                 '--', *sandbox(member, original, gpu)]
     process = None
     interrupted = False
 
@@ -186,7 +237,8 @@ def serve(member):
         process = subprocess.Popen(execution)
         while process.poll() is None:
             try:
-                valid = allowed(configuration(), member)
+                config = configuration()
+                valid = allowed(config, member) and (not gpu or config['members'][member].get('gpu_access'))
             except (OSError, sqlite3.Error, ValueError):
                 valid = False
             if interrupted or not valid or shutil.disk_usage(WORKSPACE).free < 20 * 1024**3:
@@ -264,6 +316,10 @@ def main():
     add = commands.add_parser('add')
     add.add_argument('member')
     add.add_argument('public_key', type=Path)
+    add.add_argument('--gpu', choices=['idle', 'off'])
+    gpu_command = commands.add_parser('gpu')
+    gpu_command.add_argument('member')
+    gpu_command.add_argument('mode', choices=['idle', 'off'])
     for action in ['list', 'sessions', 'snapshot']:
         commands.add_parser(action)
     arguments = parser.parse_args()
@@ -279,13 +335,28 @@ def main():
     with locked():
         config = configuration()
         if arguments.action == 'list':
-            print(json.dumps({name: {'enabled': record['enabled'], 'fingerprint': record['fingerprint']}
+            print(json.dumps({name: {'enabled': record['enabled'], 'fingerprint': record['fingerprint'],
+                                    'gpu_access': bool(record.get('gpu_access'))}
                               for name, record in config['members'].items()}, indent=2))
             return 0
         member = arguments.member
         key_changed = False
         if not MEMBER.fullmatch(member):
             raise ValueError('Invalid member name')
+        if arguments.action == 'gpu':
+            if member not in config['members']:
+                raise ValueError('Register the member SSH key first')
+            if arguments.mode == 'idle' and not account_enabled(member):
+                raise ValueError('Approve a non-guest platform account first')
+            config['members'][member]['gpu_access'] = arguments.mode == 'idle'
+            save(config)
+            if arguments.mode == 'off':
+                for item in sessions():
+                    if item['member'] == member and item.get('gpu'):
+                        stop(item['unit'])
+            audit('member_gpu', member=member, enabled=arguments.mode == 'idle')
+            print(json.dumps({'member': member, 'gpu_access': arguments.mode == 'idle'}))
+            return 0
         if arguments.action == 'add':
             key = arguments.public_key.read_text().strip()
             if '\n' in key or not re.fullmatch(r'(ssh-ed25519|ssh-rsa) [A-Za-z0-9+/=]+(?: [^\r\n]*)?', key):
@@ -298,7 +369,10 @@ def main():
                     raise ValueError('This public key is already assigned to another member')
             previous = config['members'].get(member)
             key_changed = bool(previous and previous['key'].split()[1] != key.split()[1])
-            config['members'][member] = {'key': key, 'fingerprint': checked, 'enabled': True}
+            gpu_access = previous.get('gpu_access', False) if previous else False
+            if arguments.gpu is not None:
+                gpu_access = arguments.gpu == 'idle'
+            config['members'][member] = {'key': key, 'fingerprint': checked, 'enabled': True, 'gpu_access': gpu_access}
         else:
             if member not in config['members']:
                 raise ValueError('Member key is not registered')

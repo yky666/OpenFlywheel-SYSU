@@ -25,6 +25,9 @@ vm.runInContext(html.slice(html.indexOf('async function createUser()'), html.ind
   assert.equal(JSON.parse(calls[0].options.body).ssh_public_key, undefined);
   assert.equal(calls[1].url, '/api/member-ssh?username=member');
   assert.equal(JSON.parse(calls[1].options.body).public_key, state.ssh_public_key);
+  assert.equal(JSON.parse(calls[1].options.body).gpu_access, true);
+  await vm.runInContext("setMemberGPU('member', true)", ctx);
+  assert.ok(calls.some(c => c.options?.body && JSON.parse(c.options.body).gpu_access === true));
   assert.match(ctx.UI.cred.text, /SSH/);
   failSSH = true; ctx.UI.nu = {...state};
   await vm.runInContext('createUser()', ctx);
