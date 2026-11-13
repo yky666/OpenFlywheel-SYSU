@@ -1,0 +1,6 @@
+*.key
+*.pub
+verification_inputs.json
+*.batch
+*-download.txt
+sftp-probe.txt
