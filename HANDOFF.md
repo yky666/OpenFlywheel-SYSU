@@ -4,3 +4,6 @@
 Validation: route tests and existing account/member suites pass. Progress is published through r2s, including dependency-blocked cases. No native or QA passes are claimed before recorded evidence.
 
 Live integration repair: the backend gateway identity permits member-list synchronization only. RoboRSR now reads only its fixed r2s-published output directory on this consolidated host. Video Range responses and traversal rejection are tested. Web/account/member tests 23 passed.
+
+## 2026-11-14 pilot failure visibility
+Show initialization_failed explicitly and count archived startup failures separately from physical episodes. No missing-frame runs count as native or QA success.
