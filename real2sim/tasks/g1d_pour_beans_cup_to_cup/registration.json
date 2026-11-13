@@ -1,0 +1,114 @@
+{
+  "task": "g1d_pour_beans_cup_to_cup",
+  "existing": true,
+  "name": "双手杯对杯倒红豆",
+  "name_en": "Bimanual Cup-to-Cup Bean Pour",
+  "definition": "两手各拿一只杯子并抬离桌面，在空中将源杯红豆倒入接收杯，再使源杯恢复直立。复用现有g1d_pour_beans_cup_to_cup原任务，不用旧g1d_pour_beans_return替代。",
+  "instructions": {
+    "count": 5,
+    "languages": [
+      "zh",
+      "en"
+    ]
+  },
+  "success": "原注册任务判据保持：至少60%的豆子离开源杯，离开部分至少90%进入接收杯；源杯回到30°以内直立时触发验收。离散粒子过滤最多2%，沿用12mm连接半径/最小连通7粒；不增设源杯归位，不改成45–55%剂量判据。双杯腾空、真实双指接触及安全审计由benchmark额外核对。",
+  "hand": "both",
+  "horizon_s": 20,
+  "owner": {
+    "username": "liuxiaofan",
+    "name": "刘小凡"
+  },
+  "objects": [
+    {
+      "label": "source_cup",
+      "candidates": [
+        "Rigid/plastic_cup/00000"
+      ],
+      "count": 1
+    },
+    {
+      "label": "target_cup",
+      "candidates": [
+        "Rigid/plastic_cup/00000"
+      ],
+      "count": 1
+    },
+    {
+      "label": "beans",
+      "candidates": [
+        "Fluid/wuliangye/00000"
+      ],
+      "count": 1
+    }
+  ],
+  "distractors": {
+    "count": [
+      0,
+      0
+    ]
+  },
+  "scenes": {
+    "train": [
+      {
+        "scene": "real_scene1_office",
+        "env_cfg": [
+          "g1d",
+          "g1d_aurora_lite_ws",
+          "g1d_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene2_counter",
+        "env_cfg": [
+          "g1d_counter",
+          "g1d_counter_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene5_shenzhen_lab",
+        "env_cfg": [
+          "g1d_shenzhen_lab"
+        ]
+      },
+      {
+        "scene": "real_scene3_lab",
+        "env_cfg": [
+          "g1d_lab"
+        ]
+      },
+      {
+        "scene": "real_scene4_school",
+        "env_cfg": [
+          "g1d_school"
+        ]
+      }
+    ]
+  },
+  "generalization": {
+    "spatial": {
+      "max": 0
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 0
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "grades": {
+    "G0": 50
+  },
+  "diagnostic": 3,
+  "extra_generalization": "保留原任务资产和数值判据；benchmark新双杯腾空专家仍待完成，不统计旧单杯/接收杯放桌面的结果。",
+  "expert": "/root/RoboDojo/scripts/g1d/scripted_demo.py:cup_to_cup_actions",
+  "requirements": "固定底盘；保留G1-D/Dex1名义模型与原任务物理。记录头部、左腕、右腕三路RGB和16维双臂/夹爪状态动作；时间戳及动作语义明确。成功、数据合格和模型闭环效果分别记录；不得放宽接触/碰撞限值或复制轨迹凑数。\n2026-10-30用户最新范围：四任务均适配深圳办公室(real_scene1_office/g1d)、深圳茶水间(real_scene2_counter/g1d_counter)、深圳实验室(real_scene5_shenzhen_lab/g1d_shenzhen_lab)、上海实验室(real_scene3_lab/g1d_lab)、绿幕实验室(real_scene4_school/g1d_school)五个原平台场景。按各场景原模型、桌高、固定底盘站位和当前登记资产重新求解专家轨迹，不用旧Benchmark桌面配置替代。每个任务×场景分别完成原生完整执行、三路RGB、独立几何/接触/运动审计和录制动作回放；未通过的组合不得计为正确轨迹。任务成功、数据合格、模型闭环结果分别记录。此项为开发适配和逐组合验证，批量采集保持关闭。",
+  "notes": "现有原生任务和资产直接复用。最新双杯腾空整任务尚未验证；标准数采器未接入本工况。旧倒豆数据集的100/500条属于其他任务配置，不自动计入本条。\n2026-10-30范围更新：上述旧两场景进度保留为历史；当前须验证五个原场景，历史或替代场景成功不自动准入。",
+  "updated_by": "杨开元（Codex，按用户明确要求统一四任务五场景）",
+  "updated_at": "2026-10-30 01:56:00"
+}

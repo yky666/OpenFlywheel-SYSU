@@ -1,0 +1,103 @@
+{
+  "task": "g1d_folder_return",
+  "name": "资料夹归位",
+  "name_en": "Return Folder to Original Position",
+  "definition": "用真实双指接触抓持资料夹，完整抬离支撑面至少3厘米，搬运后放回原位容差区域，松手并撤离。本次采用原位模式；放入资料架是另一个尚未验收模式。",
+  "instructions": {
+    "count": 5,
+    "languages": [
+      "zh",
+      "en"
+    ]
+  },
+  "success": "原benchmark判据：完整资料夹抬离至少3厘米且保持15帧；完整模型进入原位目标区并受支撑；松手、稳定、完整保持最后30帧。碰撞、掉落、底盘运动、非任务手臂漂移或运动限值违规判失败。",
+  "hand": "right",
+  "horizon_s": 90,
+  "owner": {
+    "username": "liuxiaofan",
+    "name": "刘小凡"
+  },
+  "objects": [
+    {
+      "label": "folder",
+      "count": 1
+    },
+    {
+      "label": "folder_home",
+      "candidates": [
+        "Geometry/rsr_folder_home/00000"
+      ],
+      "count": 1
+    }
+  ],
+  "distractors": {
+    "count": [
+      0,
+      0
+    ]
+  },
+  "scenes": {
+    "train": [
+      {
+        "scene": "real_scene1_office",
+        "env_cfg": [
+          "g1d",
+          "g1d_aurora_lite_ws",
+          "g1d_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene2_counter",
+        "env_cfg": [
+          "g1d_counter",
+          "g1d_counter_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene5_shenzhen_lab",
+        "env_cfg": [
+          "g1d_shenzhen_lab"
+        ]
+      },
+      {
+        "scene": "real_scene3_lab",
+        "env_cfg": [
+          "g1d_lab"
+        ]
+      },
+      {
+        "scene": "real_scene4_school",
+        "env_cfg": [
+          "g1d_school"
+        ]
+      }
+    ]
+  },
+  "generalization": {
+    "spatial": {
+      "max": 0
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 0
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "grades": {
+    "G0": 50
+  },
+  "diagnostic": 3,
+  "extra_generalization": "当前仅L0原位模式有部分证据；每个任务场景开发3布局、正式50布局×3次均为计划，未完成。",
+  "expert": "/root/robodojo-pro_benchmark/runtime/rsr/tabletop_folder.py",
+  "requirements": "固定底盘；保留G1-D/Dex1名义模型与原任务物理。记录头部、左腕、右腕三路RGB和16维双臂/夹爪状态动作；时间戳及动作语义明确。成功、数据合格和模型闭环效果分别记录；不得放宽接触/碰撞限值或复制轨迹凑数。\n2026-10-30用户最新范围：四任务均适配深圳办公室(real_scene1_office/g1d)、深圳茶水间(real_scene2_counter/g1d_counter)、深圳实验室(real_scene5_shenzhen_lab/g1d_shenzhen_lab)、上海实验室(real_scene3_lab/g1d_lab)、绿幕实验室(real_scene4_school/g1d_school)五个原平台场景。按各场景原模型、桌高、固定底盘站位和当前登记资产重新求解专家轨迹，不用旧Benchmark桌面配置替代。每个任务×场景分别完成原生完整执行、三路RGB、独立几何/接触/运动审计和录制动作回放；未通过的组合不得计为正确轨迹。任务成功、数据合格、模型闭环结果分别记录。此项为开发适配和逐组合验证，批量采集保持关闭。\n2026-10-30??????????? rsr_a4_folder ???????? folder ???????????????/?????????????????????? benchmark ????????????",
+  "notes": "吧台原位模式：冻结原生回放1260帧完整成功。办公室尚无完整成功；标准数采器尚未接入。资料夹是235×320×16mm、180g估计模型，不是已实测孪生。\n2026-10-30范围更新：上述旧两场景进度保留为历史；当前须验证五个原场景，历史或替代场景成功不自动准入。\n2026-10-30??????????? rsr_a4_folder ???????? folder ???????????????/?????????????????????? benchmark ????????????",
+  "updated_by": "管理员",
+  "updated_at": "2026-10-30 10:29:09"
+}

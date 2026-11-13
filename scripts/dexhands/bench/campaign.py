@@ -1,0 +1,247 @@
+"""Prepare and dispatch the registered three-hand, four-task, five-scene pilot."""
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+BASE = Path.home() / "BanzhiFlywheel-data"
+RUN = BASE / "runs/roborsr-dex30-20261113"
+MODELS = ["g1d_wuji_hand2_2", "g1d_sharpa_wave", "g1d_wuji_hand2_1"]
+TASKS = ["g1d_put_phone_into_the_box", "g1d_bimanual_unscrew", "g1d_pour_beans_cup_to_cup", "g1d_folder_return"]
+SCENES = {
+    "g1d": ("real_scene1_office", "深圳办公室", [0, -0.305, 0], [0, 0]),
+    "g1d_counter": ("real_scene2_counter", "深圳茶水间", [-0.35, -0.32, 0], [0, -0.07]),
+    "g1d_shenzhen_lab": ("real_scene5_shenzhen_lab", "深圳实验室", [0, -0.30, 0], [0, 0]),
+    "g1d_lab": ("real_scene3_lab", "上海实验室", [0, -0.257, 0], [0, 0]),
+    "g1d_school": ("real_scene4_school", "绿幕实验室", [0.0828, -0.302, 0], [0, -0.06]),
+}
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    temporary.replace(path)
+
+
+def prepare():
+    source = BASE / "repo"
+    assets = ROOT / "Assets"
+    assets.mkdir(exist_ok=True)
+    for item in (source / "Assets").iterdir():
+        if item.name not in ["Robots", "Eval_Layout"] and not (assets / item.name).exists():
+            (assets / item.name).symlink_to(item, target_is_directory=item.is_dir())
+    (assets / "Robots").mkdir(exist_ok=True)
+    for model in ["g1d", *MODELS]:
+        destination = assets / "Robots" / model
+        if not destination.exists():
+            subprocess.run(["cp", "-a", "--reflink=auto", str(source / "Assets/Robots" / model), str(destination)], check=True)
+    for name in ["XPolicyLab", "BanzhiFlywheelWeb", "third_party"]:
+        destination = ROOT / name
+        if destination.is_dir() and not list(destination.iterdir()):
+            destination.rmdir()
+        if not destination.exists():
+            destination.symlink_to(source / name, target_is_directory=True)
+    (ROOT / "env_cfg/sim/roborsr_dex30.yml").write_text(yaml.safe_dump({
+        "decimation": 1, "dt": 1 / 600, "render_interval": 20,
+        "scene": {"num_envs": 1, "env_spacing": 7},
+    }))
+    cases = []
+    for model in MODELS:
+        model_root = source / "Assets/Robots" / model
+        contract = json.loads((model_root / "model_contract.json").read_text())
+        dimension = 14 + sum(len(hand["joints"]) for hand in contract["hands"].values())
+        for scene, (scene_id, scene_name, room_position, shift) in SCENES.items():
+            config_id = "rsr30_" + scene + "_" + model.removeprefix("g1d_")
+            robot = yaml.safe_load((source / "env_cfg/robot" / (scene + ".yml")).read_text())
+            robot["robots"][0]["robot_name"] = model
+            robot["robots"][0].setdefault("init_joint_pos", {})["torso_Joint"] = 0.25
+            (ROOT / "env_cfg/robot" / (config_id + ".yml")).write_text(yaml.safe_dump(robot))
+            config = yaml.safe_load((source / "env_cfg" / (model + ".yml")).read_text())
+            config["config_name"] = config_id
+            config["config"].update(robot=config_id, sim="roborsr_dex30")
+            config["observation"]["collect_freq"] = 30
+            config["observation"]["vision"]["cameras"] = ["cam_head", "cam_head_right"]
+            (ROOT / "env_cfg" / (config_id + ".yml")).write_text(yaml.safe_dump(config))
+            foundation = sorted((source / "Assets/Eval_Layout/RoboDojo" / scene).glob("*/g1d_pour_beans_cup_to_cup_0.json"))
+            fallback_layout = not foundation
+            if fallback_layout:
+                foundation = sorted((source / "Assets/Eval_Layout/RoboDojo/g1d").glob("*/g1d_pour_beans_cup_to_cup_0.json"))
+            layout = json.loads(foundation[0].read_text())
+            room = layout["Room"]
+            room["default"] = scene_id.rsplit("_", 1)[0]
+            room["default_pos"] = room_position
+            parameters = json.loads((source / "real2sim/scenes" / scene_id / "usd/build_params.json").read_text())
+            top = float(parameters["table"]["top_z"])
+            room["table_height"] = top
+            cups = [entry for entries in layout["Rigid"].values() for entry in entries]
+            previous_bottom = min(entry["default_pos"][2] - entry["physics"]["size"][2] / 2 for entry in cups)
+            dz = top + 0.0001 - previous_bottom
+            for section in ["Rigid", "Fluid"]:
+                for entries in layout.get(section, {}).values():
+                    for entry in entries:
+                        entry["default_pos"][2] += dz
+                        if fallback_layout:
+                            entry["default_pos"][1] += shift[1]
+            layout_file = assets / "Eval_Layout/RoboDojo" / config_id / "3400/g1d_pour_beans_cup_to_cup_0.json"
+            write_json(layout_file, layout)
+            for task in TASKS:
+                ready = task == "g1d_pour_beans_cup_to_cup"
+                cases.append({
+                    "id": model + "__" + scene + "__" + task,
+                    "embodiment": model, "scene": scene_id, "scene_name": scene_name,
+                    "task": task, "env_cfg": config_id, "seed": 3400,
+                    "control_hz": 30, "action_dimension": dimension,
+                    "asset_urdf_sha256": hashlib.sha256((model_root / "robot.urdf").read_bytes()).hexdigest(),
+                    "layout_sha256": hashlib.sha256(layout_file.read_bytes()).hexdigest() if ready else None,
+                    "status": "ready" if ready else "blocked_dependencies",
+                    "blocker": None if ready else "Task module, hand-specific expert and private task props require restoration after migration",
+                    "native_task_success": None, "standard_qa_passed": None, "media": [],
+                })
+    expert_files = [
+        "scripts/dexhands/bench/beans_demo.py", "scripts/dexhands/cup_grasp_demo.py",
+        "scripts/g1d/scripted_demo.py", "task/RoboDojo/tasks/g1d_pour_beans_cup_to_cup.py",
+    ]
+    source_hashes = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in expert_files}
+    write_json(RUN / "manifest.json", {
+        "schema": "roborsr.dex30.v1", "cases": cases, "expert_sha256": source_hashes,
+    })
+    refresh()
+
+
+def refresh():
+    manifest = json.loads((RUN / "manifest.json").read_text())
+    for case in manifest["cases"]:
+        directory = RUN / "episodes" / case["id"]
+        for filename in ["execution.json", "result.json"]:
+            path = directory / filename
+            if path.exists():
+                case.update(json.loads(path.read_text()))
+        scheduler = RUN / "queues" / (case["id"] + ".json")
+        if scheduler.exists() and not (directory / "execution.json").exists():
+            state = json.loads(scheduler.read_text())
+            case["status"] = state["status"]
+            case["scheduler_checked_at"] = state.get("updated_at")
+        qa = directory / "qa.json"
+        if qa.exists():
+            report = json.loads(qa.read_text())
+            case["recording_integrity_passed"] = report["recording_integrity_passed"]
+            case["standard_qa_passed"] = report["standard_qa_passed"]
+            case["pending_qa"] = report["pending_qa"]
+            case["media"] = report["media"]
+    manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
+    write_json(RUN / "progress.json", manifest)
+    return manifest
+
+
+def run_one(case_id):
+    manifest = json.loads((RUN / "manifest.json").read_text())
+    case = next(case for case in manifest["cases"] if case["id"] == case_id)
+    for name, digest in manifest["expert_sha256"].items():
+        if hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
+            raise RuntimeError("Frozen expert source changed: " + name)
+    directory = RUN / "episodes" / case_id
+    if directory.exists():
+        raise FileExistsError(directory)
+    environment = dict(os.environ)
+    environment.update(
+        ROBORSR_EPISODE_DIR=str(directory), ROBODOJO_RUN_ID=case_id,
+        PYTHONPATH=str(ROOT) + ":" + str(ROOT / "XPolicyLab"),
+        OMNI_KIT_ACCEPT_EULA="YES", PYTHONNOUSERSITE="1", EVAL_NUM="1",
+    )
+    cache = RUN / "cache" / case_id
+    cache.mkdir(parents=True, exist_ok=True)
+    for variable, name in [("XDG_CACHE_HOME", "cache"), ("XDG_CONFIG_HOME", "config"), ("XDG_DATA_HOME", "data"), ("TMPDIR", "tmp")]:
+        path = cache / name
+        path.mkdir(exist_ok=True)
+        environment[variable] = str(path)
+    gpu = environment.get("ROBODOJO_GPU_INDEX", "0")
+    command = [
+        sys.executable, "-u", str(ROOT / "scripts/dexhands/bench/beans_demo.py"),
+        "--task_name", case["task"], "--env_cfg_type", case["env_cfg"],
+        "--seed", str(case["seed"]), "--layout_ids", "0", "--device", "cuda:" + gpu,
+        "--device_id", gpu,
+    ]
+    result = subprocess.run(command, cwd=ROOT, env=environment)
+    write_json(directory / "execution.json", {"status": "executed" if result.returncode == 0 else "execution_failed", "returncode": result.returncode})
+    if (directory / "episode_000000.hdf5").exists():
+        report = subprocess.run([sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)])
+        if report.returncode:
+            write_json(directory / "postprocess_error.json", {"returncode": report.returncode})
+    refresh()
+    return result.returncode
+
+
+def queue():
+    manifest = json.loads((RUN / "manifest.json").read_text())
+    python = BASE / "envs/RoboDojo/bin/python"
+    runner = ROOT / "scripts/dexhands/bench/idle_gpu_runner.py"
+    ordered = sorted(manifest["cases"], key=lambda case: (
+        case["scene"] != "real_scene5_shenzhen_lab", case["scene"], case["embodiment"],
+    ))
+    for case in ordered:
+        if case["status"] != "ready":
+            continue
+        status = RUN / "queues" / (case["id"] + ".json")
+        if status.exists():
+            continue
+        status.parent.mkdir(parents=True, exist_ok=True)
+        command = [
+            str(python), str(runner), "--status", str(status), "--cwd", str(ROOT),
+            "--lease-dir", str(BASE / "runs/gpu-leases"), "--gpus", "0,1,2,3",
+            "--log", str(status.with_suffix(".job.log")), "--job-timeout", "10800", "--",
+            str(python), str(Path(__file__)), "one", "--case", case["id"],
+        ]
+        with status.with_suffix(".scheduler.log").open("x") as log:
+            process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        write_json(status.with_suffix(".launch.json"), {"pid": process.pid, "case": case["id"]})
+    refresh()
+
+
+def watch():
+    publisher = BASE / "migration-tools/r2s"
+    published_media = set()
+    while not (RUN / "stop-publisher").exists():
+        progress = refresh()
+        for case in progress["cases"]:
+            if not case.get("media") or case["id"] in published_media:
+                continue
+            source = RUN / "episodes" / case["id"]
+            staging = RUN / "publication" / case["id"]
+            staging.mkdir(parents=True, exist_ok=True)
+            for name in ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]:
+                if (source / name).is_file():
+                    import shutil
+
+                    shutil.copy2(source / name, staging / name)
+            subprocess.run([
+                str(publisher), "publish", str(staging), "output/roborsr_bench/episodes/" + case["id"],
+            ], check=True)
+            published_media.add(case["id"])
+        subprocess.run([
+            str(publisher), "publish", str(RUN / "progress.json"), "output/roborsr_bench/progress.json",
+        ], check=True)
+        active = any(case["status"] in ["ready", "waiting_idle_gpu", "starting_job", "running_job"] for case in progress["cases"])
+        if not active:
+            break
+        time.sleep(60)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("operation", choices=["prepare", "queue", "refresh", "one", "watch"])
+    parser.add_argument("--case")
+    args = parser.parse_args()
+    if args.operation == "one":
+        sys.exit(run_one(args.case))
+    {"prepare": prepare, "queue": queue, "refresh": refresh, "watch": watch}[args.operation]()

@@ -1,0 +1,6 @@
+decimation: 1
+dt: 0.0016666666666666668
+render_interval: 20
+scene:
+  env_spacing: 7
+  num_envs: 1

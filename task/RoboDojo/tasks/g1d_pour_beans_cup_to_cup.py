@@ -51,7 +51,12 @@ class G1dPourBeansCupToCupCommon:
         )
 
     def gen_instruction(self, env_idx):
-        return ["Pick up both cups and pour the red beans from one cup into the other."]
+        import json
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parents[3] / "real2sim/tasks/g1d_pour_beans_cup_to_cup/instructions.json"
+        instructions = json.loads(path.read_text())
+        return [sentence for language in ("zh", "en") for sentence in instructions.get(language, [])]
 
 
 class g1d_pour_beans_cup_to_cup(G1dPourBeansCupToCupCommon, TaskEnv):
