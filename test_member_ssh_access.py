@@ -77,7 +77,7 @@ class MemberSSHTests(unittest.TestCase):
         self.service.execute.assert_not_called()
         handler = Handler(self.owner, 'PUT', '/api/member-ssh?username=member', {'gpu_access': True})
         self.service.route(handler)
-        self.service.execute.assert_called_once_with('gpu', 'member', 'idle')
+        self.service.execute.assert_called_once_with('gpu', 'member', 'all')
         self.assertEqual(handler.result[0], 200)
 
     def test_revoke_uses_fixed_argument_list(self):

@@ -5304,15 +5304,15 @@ function memberSSHCell(u) {
   const state = MEMBER_SSH.members[u.username];
   const status = state?.effective ? '已开通' : state?.enabled ? '账号停用 / 访客，SSH 已阻止' : state ? '已撤销' : '未开通';
   return `<div><b>${status}</b>${state ? `<div class="mono" style="max-width:250px;overflow-wrap:anywhere">${esc(state.fingerprint)}</div>` : ''}
-    <button class="btn" type="button" onclick="UI.sshUser = this.closest('tr').dataset.user; UI.sshKey = ''; UI.sshError = ''; UI.sshGPU = Boolean(MEMBER_SSH.members[this.closest('tr').dataset.user]?.gpu_access); render()">${state ? '更换 / 重新开通公钥' : '登记公钥'}</button>
-    ${state?.enabled ? `<label class="nowrap"><input type="checkbox" ${state.gpu_access ? 'checked' : ''} onchange="setMemberGPU(this.closest('tr').dataset.user, this.checked)"> 允许申请空闲 GPU</label><button class="btn" type="button" onclick="revokeMemberSSH(this.closest('tr').dataset.user)">撤销 SSH</button>` : ''}</div>`;
+    <button class="btn" type="button" onclick="UI.sshUser = this.closest('tr').dataset.user; UI.sshKey = ''; UI.sshError = ''; UI.sshGPU = MEMBER_SSH.members[this.closest('tr').dataset.user]?.gpu_access !== false; render()">${state ? '更换 / 重新开通公钥' : '登记公钥'}</button>
+    ${state?.enabled ? `<label class="nowrap"><input type="checkbox" ${state.gpu_access ? 'checked' : ''} onchange="setMemberGPU(this.closest('tr').dataset.user, this.checked)"> 允许直接使用 GPU</label><button class="btn" type="button" onclick="revokeMemberSSH(this.closest('tr').dataset.user)">撤销 SSH</button>` : ''}</div>`;
 }
 function memberSSHEditor() {
   if (!UI.sshUser) return '';
   return `<section class="card" style="margin-top:18px"><div class="card-h"><h2>${esc(UI.sshUser)} · 受控 SSH</h2></div><div class="card-b">
     <form class="stack" onsubmit="event.preventDefault(); saveMemberSSH()">
       <label class="field">SSH 公钥<textarea rows="3" maxlength="16384" spellcheck="false" oninput="UI.sshKey = this.value" placeholder="ssh-ed25519 AAAA... 或 ssh-rsa AAAA...">${esc(UI.sshKey || '')}</textarea></label>
-      <label class="nowrap"><input type="checkbox" ${UI.sshGPU ? 'checked' : ''} onchange="UI.sshGPU = this.checked"> 允许申请使用空闲 GPU（最多一张，不分配忙卡）</label>
+      <label class="nowrap"><input type="checkbox" ${UI.sshGPU !== false ? 'checked' : ''} onchange="UI.sshGPU = this.checked"> 允许直接使用全部 GPU（默认开启，无每人卡数限制）</label>
       <p>仅提交公钥，成员保留自己的私钥。开通后终端和 SFTP 限制在共享 /workspace，正式发布仍需管理员审核；更换公钥会结束该成员现有会话。</p>
       <p class="field-error" role="alert">${esc(UI.sshError || '')}</p>
       <div><button class="btn btn-primary" type="submit" ${UI.sshBusy ? 'disabled' : ''}>保存并开通 SSH</button>
@@ -5323,7 +5323,7 @@ async function saveMemberSSH() {
   if (UI.sshBusy) return;
   UI.sshBusy = true; UI.sshError = ''; render();
   try {
-    await api(`/api/member-ssh?username=${encodeURIComponent(UI.sshUser)}`, {method: 'PUT', body: JSON.stringify({public_key: UI.sshKey || '', gpu_access: Boolean(UI.sshGPU)})});
+    await api(`/api/member-ssh?username=${encodeURIComponent(UI.sshUser)}`, {method: 'PUT', body: JSON.stringify({public_key: UI.sshKey || '', gpu_access: UI.sshGPU !== false})});
     UI.sshUser = null; UI.sshKey = ''; await loadMemberSSH(); toast('受控 SSH 已开通');
   } catch (err) { UI.sshError = err.message; }
   finally { UI.sshBusy = false; render(); }
@@ -5332,7 +5332,7 @@ async function setMemberGPU(username, enabled) {
   if (!enabled && !confirm(`关闭 ${username} 的 GPU 权限？现有 GPU 会话将结束。`)) { render(); return; }
   try {
     await api(`/api/member-ssh?username=${encodeURIComponent(username)}`, {method: 'PUT', body: JSON.stringify({gpu_access: enabled})});
-    await loadMemberSSH(); render(); toast(enabled ? '已允许申请空闲 GPU' : '已关闭 GPU 权限');
+    await loadMemberSSH(); render(); toast(enabled ? '已允许直接使用 GPU' : '已关闭 GPU 权限');
   } catch (err) { reportError(err, err.message); render(); }
 }
 async function revokeMemberSSH(username) {
@@ -5384,13 +5384,13 @@ function viewUsers() {
         <label class="nowrap"><input type="checkbox" ${nu.admin ? 'checked' : ''} onchange="UI.nu.admin = this.checked; render()"> 系统管理员<small class="muted">（管理账号，两个板块都是管理员）</small></label>
         ${nu.admin ? '' : seg('sim', SIM_ROLES, '仿真平台') + seg('datasets', DS_ROLES, '数据平台')}
         <label class="field">受控 SSH 公钥（可选）<textarea rows="3" maxlength="16384" spellcheck="false" oninput="UI.nu.ssh_public_key = this.value" placeholder="粘贴组员一行 ssh-ed25519 或 ssh-rsa 公钥">${esc(nu.ssh_public_key || '')}</textarea><small>留空仅创建网页账号；填写后创建账号并登记受控 SSH，失败时保留网页账号，可在成员行重试。</small></label>
-        <label class="nowrap"><input type="checkbox" ${nu.gpu_access !== false ? 'checked' : ''} onchange="UI.nu.gpu_access = this.checked"> 受控 SSH 允许申请空闲 GPU（需填写公钥）</label>
+        <label class="nowrap"><input type="checkbox" ${nu.gpu_access !== false ? 'checked' : ''} onchange="UI.nu.gpu_access = this.checked"> 受控 SSH 允许直接使用 GPU（需填写公钥）</label>
         <p id="nu-err" class="field-error" role="alert"></p>
         <button class="btn btn-primary" type="submit">${ic('plus')}创建账号</button>
       </form></div></section>
   </div>
   ${MEMBER_SSH_ERROR ? `<div class="callout">SSH 状态读取失败：${esc(MEMBER_SSH_ERROR)}</div>` : ''}
-  <section class="card" style="margin-top:18px"><div class="card-h"><h2>受控 SSH 连接说明</h2></div><div class="card-b"><pre>ssh -p 21197 -i &quot;&lt;private-key-path&gt;&quot; yangkaiyuan@121.46.19.2</pre><p>成员登录目录 /workspace；管理员对应 ~/BanzhiFlywheel-team。共享源码修改不会自动发布。停用或删除网页账号会阻止 SSH 并终止现有会话。当前支持终端、SFTP、CPU 及已授权的空闲 GPU；网络和端口转发未开放。申请 GPU 终端：<code>ssh -t -p 21197 -i &quot;&lt;private-key-path&gt;&quot; yangkaiyuan@121.46.19.2 banzhi-gpu</code>。没有空闲卡时申请失败，普通 CPU 登录仍可用。GPU 会话可用最多 4 CPU / 32 GiB 主存 / 8 小时，最多一张卡；使用结束请退出会话。</p></div></section>
+  <section class="card" style="margin-top:18px"><div class="card-h"><h2>受控 SSH 连接说明</h2></div><div class="card-b"><pre>ssh -p 21197 -i &quot;&lt;private-key-path&gt;&quot; yangkaiyuan@121.46.19.2</pre><p>成员登录目录 /workspace；管理员对应 ~/BanzhiFlywheel-team。共享源码修改不会自动发布。停用或删除网页账号会阻止 SSH 并终止现有会话。普通受控 SSH 默认直接开放全部 GPU，无需申请或使用 banzhi-gpu，也不限制每人使用几张卡。管理员可关闭某成员 GPU 权限。共享目录与发布审核规则保持不变，网络和端口转发仍隔离。GPU 可见并不等于显卡空闲，请先查看 nvidia-smi；现有其他用户的进程不会被自动终止。GPU 会话最多 4 CPU / 32 GiB 主存 / 8 小时。</p></div></section>
   ${memberSSHEditor()}
   <section class="card" style="margin-top:18px"><div class="card-h"><h2>操作记录</h2></div><div class="card-b">${auditSection()}</div></section></div>`;
 }

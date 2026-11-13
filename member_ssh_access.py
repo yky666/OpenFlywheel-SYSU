@@ -53,7 +53,7 @@ class MemberSSH:
                     if body and 'gpu_access' in body and type(body['gpu_access']) is not bool:
                         raise ValueError('GPU 权限必须是 true 或 false')
                     if body and 'public_key' not in body and 'gpu_access' in body:
-                        result = self.execute('gpu', name, 'idle' if body['gpu_access'] else 'off')
+                        result = self.execute('gpu', name, 'all' if body['gpu_access'] else 'off')
                         handler.send_json(result)
                         return True
                     if not body or not isinstance(body.get('public_key'), str):
@@ -68,7 +68,7 @@ class MemberSSH:
                             output.write(public_key)
                         arguments = ['add', name, temporary]
                         if 'gpu_access' in body:
-                            arguments += ['--gpu', 'idle' if body['gpu_access'] else 'off']
+                            arguments += ['--gpu', 'all' if body['gpu_access'] else 'off']
                         result = self.execute(*arguments)
                     finally:
                         Path(temporary).unlink(missing_ok=True)
