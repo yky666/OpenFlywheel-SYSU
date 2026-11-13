@@ -43,6 +43,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import core
 from workspaces import Workspaces, WorkspaceError
+from member_ssh_access import MemberSSH
 
 LOCAL = {"/", "/api/backends", "/api/audit"}  # besides core.AccountRoutes' endpoints
 LABELS = {"sim": "仿真平台", "data": "数据平台"}
@@ -95,6 +96,7 @@ def call(backend, method, target, user, body=None, timeout=5, content_type="appl
 
 
 class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
+    member_ssh = MemberSSH()
     workspaces = None
     store, failures, backends, audit = None, {}, {}, None  # backends: name -> (host, port, secret)
     members_changed = threading.Event()
@@ -204,7 +206,7 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
         except ValueError:
             self.send_json({"error": "Content-Length 格式错误"}, 400, close=True)
             return False
-        limit = 65536 if path in {"/api/login", "/api/register", "/api/password", "/api/users", "/api/keys"} else 2 * 1024**3
+        limit = 65536 if path in {"/api/login", "/api/register", "/api/password", "/api/users", "/api/keys", "/api/member-ssh"} else 2 * 1024**3
         if length < 0 or length > limit:
             self.send_json({"error": "请求大小超过该接口的限制"}, 413, close=True)
             return False
@@ -221,6 +223,8 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
 
     def handle_any(self):
         url = urlparse(self.path)
+        if self.member_ssh.route(self):
+            return
         if self.account_route():
             return
         if self.workspaces and self.workspaces.route(self):

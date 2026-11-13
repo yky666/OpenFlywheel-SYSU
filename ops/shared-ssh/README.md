@@ -64,3 +64,11 @@ r2s deploy <已审核并合并到管理员主仓-main-的提交>
 验证覆盖实际 SSH/SFTP 的共享增删查改、私有路径隐藏、根与系统目录只读、符号链接越界、网络隔离、GPU 隐藏、嵌套命名空间拒绝、端口转发拒绝、PTY、cgroup、平台停用终止会话、公钥撤销、管理员登录、公共网页源码修改的发布隔离、私有只读审核快照。结果在 `migration-tools/shared-ssh`。
 
 跨主机 NFS 的数字 UID 冲突仍存在，21197 的 `yangkaiyuan` 为 UID 1019，21231 的 UID 1019 对应 `manager`，21231 的 `yangkaiyuan` 为 UID 1021。该共享存储身份映射需主机管理员统一。受限入口使用的宿主可信程序与授权登记已放在 21197 本地 HOME。
+
+## Web member management integration
+
+The system administrator opens #users to create a Web account with an optional SSH public key, or manages SSH in an existing member row. Status displays the key fingerprint and effective access. Replacing a key closes existing sessions; revoke removes SSH access while preserving the Web account. Account suspension/deletion/guest conversion is enforced by the trusted helper on every session. Only admin browser sessions may use /api/member-ssh; API keys are refused. Private keys are rejected and key input is excluded from request audit bodies. Account creation and SSH enrollment are separate operations: if enrollment fails, the account remains and the UI presents retry.
+
+This server Web Git repository is school-web without a remote; repo has the upstream GitHub origin. Runtime serves only explicit immutable releases selected by r2s-web COMMIT. Member source changes need owner review and merge before deployment.
+
+Validation: 33 Python account/workspace/SSH tests and four Node frontend suites. Live API/SSH smoke results are stored privately under migration-tools after deployment.

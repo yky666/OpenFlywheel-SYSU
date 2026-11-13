@@ -5293,6 +5293,47 @@ const DS_ROLE_HINT = {viewer: '只能查看数据集', admin: '编辑、新增�
 const simRole = (u) => (u.sim_admin ? 'admin' : u.guest ? 'guest' : 'member');
 const dsRole = (u) => (u.ds_admin ? 'admin' : 'viewer');
 const roleText = (u) => (u.admin ? '系统管理员' : `仿真平台${SIM_ROLES[simRole(u)].replace('（只读）', '')} · 数据平台${DS_ROLES[dsRole(u)]}`);
+let MEMBER_SSH = {members: {}}, MEMBER_SSH_ERROR = '';
+async function loadMemberSSH() {
+  if (!ME?.admin) return;
+  try { MEMBER_SSH = await api('/api/member-ssh'); MEMBER_SSH_ERROR = ''; }
+  catch (err) { MEMBER_SSH = {members: {}}; MEMBER_SSH_ERROR = err.message; }
+}
+function memberSSHCell(u) {
+  if (u.username === ME.username) return '<span class="muted">管理员独立入口</span>';
+  const state = MEMBER_SSH.members[u.username];
+  const status = state?.effective ? '已开通' : state?.enabled ? '账号停用 / 访客，SSH 已阻止' : state ? '已撤销' : '未开通';
+  return `<div><b>${status}</b>${state ? `<div class="mono" style="max-width:250px;overflow-wrap:anywhere">${esc(state.fingerprint)}</div>` : ''}
+    <button class="btn" type="button" onclick="UI.sshUser = this.closest('tr').dataset.user; UI.sshKey = ''; UI.sshError = ''; render()">${state ? '更换 / 重新开通公钥' : '登记公钥'}</button>
+    ${state?.enabled ? `<button class="btn" type="button" onclick="revokeMemberSSH(this.closest('tr').dataset.user)">撤销 SSH</button>` : ''}</div>`;
+}
+function memberSSHEditor() {
+  if (!UI.sshUser) return '';
+  return `<section class="card" style="margin-top:18px"><div class="card-h"><h2>${esc(UI.sshUser)} · 受控 SSH</h2></div><div class="card-b">
+    <form class="stack" onsubmit="event.preventDefault(); saveMemberSSH()">
+      <label class="field">SSH 公钥<textarea rows="3" maxlength="16384" spellcheck="false" oninput="UI.sshKey = this.value" placeholder="ssh-ed25519 AAAA... 或 ssh-rsa AAAA...">${esc(UI.sshKey || '')}</textarea></label>
+      <p>仅提交公钥，成员保留自己的私钥。开通后终端和 SFTP 限制在共享 /workspace，正式发布仍需管理员审核；更换公钥会结束该成员现有会话。</p>
+      <p class="field-error" role="alert">${esc(UI.sshError || '')}</p>
+      <div><button class="btn btn-primary" type="submit" ${UI.sshBusy ? 'disabled' : ''}>保存并开通 SSH</button>
+      <button class="btn" type="button" onclick="UI.sshUser = null; UI.sshKey = ''; render()">关闭</button></div>
+    </form></div></section>`;
+}
+async function saveMemberSSH() {
+  if (UI.sshBusy) return;
+  UI.sshBusy = true; UI.sshError = ''; render();
+  try {
+    await api(`/api/member-ssh?username=${encodeURIComponent(UI.sshUser)}`, {method: 'PUT', body: JSON.stringify({public_key: UI.sshKey || ''})});
+    UI.sshUser = null; UI.sshKey = ''; await loadMemberSSH(); toast('受控 SSH 已开通');
+  } catch (err) { UI.sshError = err.message; }
+  finally { UI.sshBusy = false; render(); }
+}
+async function revokeMemberSSH(username) {
+  if (!confirm(`撤销 ${username} 的 SSH？其现有受限会话将结束，网页账号保持不变。`)) return;
+  try {
+    await api(`/api/member-ssh?username=${encodeURIComponent(username)}`, {method: 'DELETE'});
+    await loadMemberSSH(); render(); toast('已撤销 SSH');
+  } catch (err) { reportError(err, err.message); }
+}
 function viewUsers() {
   if (!ME?.admin) return `<div class="page">${pageHead('成员管理', '')}<div class="card">${empty('users', '需要系统管理员权限', '账号由系统管理员创建和管理')}</div></div>`;
   const nu = UI.nu ||= newUserForm();
@@ -5312,6 +5353,7 @@ function viewUsers() {
       ${[['sim', '仿真平台', SIM_ROLES, simRole(u)], ['datasets', '数据平台', DS_ROLES, dsRole(u)]].map(([k, label, roles, v]) =>
         `<td><select aria-label="${who} 的${label}角色" ${u.admin ? 'disabled title="系统管理员在各板块都是管理员"' : ''}
           onchange="editUser(this.closest('tr').dataset.user, {${k}: this.value})">${opts(roles, v)}</select></td>`).join('')}
+      <td>${memberSSHCell(u)}</td>
       <td class="nowrap">${access}<button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
         onclick="resetPassword(this.closest('tr').dataset.user)">${ic('key')}重置密码</button>
         <button class="btn btn-icon" type="button" aria-label="删除 ${who}" title="删除账号" ${self ? 'disabled' : ''}
@@ -5323,7 +5365,7 @@ function viewUsers() {
   const pending = USERS.filter((u) => !u.approved).length;
   return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号${pending ? ` · ${pending} 个未启用` : ''}，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
   ${cred}<div class="grid users">
-    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>状态</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>状态</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>受控 SSH</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
     <section class="card"><div class="card-h"><h2>新建账号</h2></div><div class="card-b">
       <form class="stack" onsubmit="event.preventDefault(); createUser()">
         <label class="field">用户名<input id="nu-user" value="${esc(nu.username)}" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"
@@ -5333,10 +5375,14 @@ function viewUsers() {
           <button class="btn btn-icon" type="button" aria-label="换一个随机密码" title="换一个随机密码" onclick="UI.nu.password = $('#nu-pw').value = randomPassword()">${ic('refresh')}</button></span></label>
         <label class="nowrap"><input type="checkbox" ${nu.admin ? 'checked' : ''} onchange="UI.nu.admin = this.checked; render()"> 系统管理员<small class="muted">（管理账号，两个板块都是管理员）</small></label>
         ${nu.admin ? '' : seg('sim', SIM_ROLES, '仿真平台') + seg('datasets', DS_ROLES, '数据平台')}
+        <label class="field">受控 SSH 公钥（可选）<textarea rows="3" maxlength="16384" spellcheck="false" oninput="UI.nu.ssh_public_key = this.value" placeholder="粘贴组员一行 ssh-ed25519 或 ssh-rsa 公钥">${esc(nu.ssh_public_key || '')}</textarea><small>留空仅创建网页账号；填写后创建账号并登记受控 SSH，失败时保留网页账号，可在成员行重试。</small></label>
         <p id="nu-err" class="field-error" role="alert"></p>
         <button class="btn btn-primary" type="submit">${ic('plus')}创建账号</button>
       </form></div></section>
   </div>
+  ${MEMBER_SSH_ERROR ? `<div class="callout">SSH 状态读取失败：${esc(MEMBER_SSH_ERROR)}</div>` : ''}
+  <section class="card" style="margin-top:18px"><div class="card-h"><h2>受控 SSH 连接说明</h2></div><div class="card-b"><pre>ssh -p 21197 -i &quot;&lt;private-key-path&gt;&quot; yangkaiyuan@121.46.19.2</pre><p>成员登录目录 /workspace；管理员对应 ~/BanzhiFlywheel-team。共享源码修改不会自动发布。停用或删除网页账号会阻止 SSH 并终止现有会话。当前支持终端、SFTP 与隔离 CPU，网络、GPU 和端口转发未开放。</p></div></section>
+  ${memberSSHEditor()}
   <section class="card" style="margin-top:18px"><div class="card-h"><h2>操作记录</h2></div><div class="card-b">${auditSection()}</div></section></div>`;
 }
 
@@ -5429,6 +5475,7 @@ async function logout() {
   await fetch('/api/logout', {method: 'POST'}).catch(() => null);
   KINDS.forEach((k) => { S[k] = []; });
   USERS = [];
+  MEMBER_SSH = {members: {}}; MEMBER_SSH_ERROR = ''; UI.sshUser = null; UI.sshKey = '';
   KEYS = UI.newKey = AUDIT = AS = null;
   UI.loaded = false;
   UI.cred = UI.nu = null;
@@ -5439,6 +5486,7 @@ async function enter() {
   document.querySelector('.app').hidden = false;
   INFO = await api('/api/info').catch(() => ({}));  // load() tells the simulation backend is down
   USERS = ME.admin ? await api('/api/users') : [];
+  await loadMemberSSH();
   renderNav();
   await load();
 }
@@ -5526,9 +5574,18 @@ const userApi = (username, options) => api(`/api/users?username=${encodeURICompo
 async function createUser() {
   const n = UI.nu = {...newUserForm(), ...UI.nu, username: $('#nu-user').value.trim(), name: $('#nu-name').value.trim(), password: $('#nu-pw').value};
   try {
-    USERS = await api('/api/users', {method: 'POST', body: JSON.stringify(n)});
+    USERS = await api('/api/users', {method: 'POST', body: JSON.stringify({...n, ssh_public_key: undefined})});
     UI.cred = {text: `账号 ${n.username} 已创建`, username: n.username, password: n.password};
     UI.nu = newUserForm();
+    if (n.ssh_public_key?.trim()) {
+      try {
+        await api(`/api/member-ssh?username=${encodeURIComponent(n.username)}`, {method: 'PUT', body: JSON.stringify({public_key: n.ssh_public_key.trim()})});
+        UI.cred.text += '，受控 SSH 已开通';
+      } catch (err) {
+        UI.sshUser = n.username; UI.sshKey = n.ssh_public_key; UI.sshError = '网页账号已创建，SSH 未开通：' + err.message;
+      }
+    }
+    await loadMemberSSH();
     render();
   } catch (err) { $('#nu-err').textContent = err.message; }
 }
@@ -5536,6 +5593,7 @@ async function editUser(username, patch) {
   try {
     USERS = await userApi(username, {method: 'PUT', body: JSON.stringify(patch)});
     if (username === ME.username) ME = {...ME, ...USERS.find((u) => u.username === username)};
+    await loadMemberSSH();
     toast('已保存');
   } catch (err) { reportError(err, `保存失败：${err.message}`); }
   render();
@@ -5561,6 +5619,7 @@ async function setUserAccess(username, approved) {
   if (!approved && !confirm(`停用 ${username}？该账号的网页会话和 API key 将立即失去访问权限。`)) return;
   try {
     USERS = await userApi(username, {method: 'PUT', body: JSON.stringify({approved})});
+    await loadMemberSSH();
     toast(`${username} 已${approved ? '启用' : '停用'}`);
     renderNav();
     render();
@@ -5574,6 +5633,7 @@ async function load() {
     data(api('/api/items?kind=dataset').then((x) => { DS_EDITS = x; })),
     sim(api('/api/materials').then((m) => { MATS = m; })), ...['train', 'exam'].map((p) => api(`/api/rsi-options?pool=${p}`).then((o) => { RSI_OPTS[p] = o; }).catch(() => {})),
     loadStatus(), loadAssetStore()]);
+  if (ME.admin && UI.tab === 'users') await loadMemberSSH();
   if (ME.admin && UI.tab === 'users') AUDIT = null;  // reread on every sync
   dsMergeEdits();
   UI.loaded = true;
