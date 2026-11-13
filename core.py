@@ -638,6 +638,8 @@ class AccountRoutes(Replies):
         username = str(data.get("username", "")).strip() if method == "POST" else target
         name = str(data.get("name") or "").strip()[:32] or None
         password = str(data.get("password") or "") or None
+        if method == "POST" and "password" not in data:
+            password = "12345678"
         admin = None if data.get("admin") is None else bool(data["admin"])
         approved = None if data.get("approved") is None else bool(data["approved"])
         guest = sim_admin = ds_admin = None

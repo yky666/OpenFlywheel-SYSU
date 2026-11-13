@@ -5167,7 +5167,7 @@ function randomPassword() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   return Array.from(crypto.getRandomValues(new Uint32Array(12)), (x) => abc[x % abc.length]).join('');
 }
-const newUserForm = () => ({username: '', name: '', password: randomPassword(), admin: false, sim: 'member', datasets: 'viewer'});
+const newUserForm = () => ({username: '', name: '', password: '12345678', admin: false, sim: 'member', datasets: 'viewer'});
 // rights per product; a system admin manages accounts and is admin of both products
 const SIM_ROLES = {member: '成员', admin: '管理员', guest: '访客（只读）'};
 const DS_ROLES = {viewer: '查看', admin: '管理员'};

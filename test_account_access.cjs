@@ -20,6 +20,8 @@ const context = vm.createContext({
 });
 const start = html.indexOf('const simRole =');
 const end = html.indexOf('// ---------- actions ----------', start);
+vm.runInContext(html.match(/^const newUserForm = .*$/m)[0], context);
+assert.equal(vm.runInContext('newUserForm().password', context), '12345678');
 vm.runInContext(html.slice(start, end), context);
 const rendered = vm.runInContext('viewUsers()', context);
 const ownerRow = rendered.match(/<tr data-user="owner">[\s\S]*?<\/tr>/)[0];

@@ -88,6 +88,23 @@ class AccountAccessTests(unittest.TestCase):
         self.assertEqual(handler.result[0], 200)
         self.assertFalse(self.store.check("visitor", "Visitor-password-123")["guest"])
 
+    def test_admin_creation_uses_requested_default_password(self):
+        handler = AccountHandler(self.store, self.owner, "POST", "/api/users", {
+            "username": "new_member", "sim": "member", "datasets": "viewer",
+        })
+        handler.accounts("POST")
+        self.assertEqual(handler.result[0], 200)
+        user = self.store.check("new_member", "12345678")
+        self.assertIsNotNone(user)
+        self.assertFalse(user["admin"])
+
+    def test_explicit_empty_password_is_rejected(self):
+        handler = AccountHandler(self.store, self.owner, "POST", "/api/users", {
+            "username": "empty_password", "password": "",
+        })
+        handler.accounts("POST")
+        self.assertEqual(handler.result[0], 400)
+
 
 if __name__ == "__main__":
     unittest.main()
