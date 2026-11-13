@@ -326,7 +326,7 @@ class Store:
         with self.lock:
             row = self.db.execute(
                 f"SELECT {self._user_cols()}, k.scope, k.hash, k.last_used FROM api_keys k "
-                "JOIN users u USING (username) WHERE k.id = ? AND k.expires > ?",
+                "JOIN users u USING (username) WHERE k.id = ? AND k.expires > ? AND u.approved = 1",
                 (m[1], now),
             ).fetchone()
         if not row or not hmac.compare_digest(row[-2], token_key(m[2])):
@@ -658,8 +658,8 @@ class AccountRoutes(Replies):
                 username, password, name, bool(admin), bool(guest), bool(sim_admin), bool(ds_admin), approved=True
             ):
                 return fail(f"用户名 {username} 已存在", 409)
-        elif username == self.user["username"] and (method == "DELETE" or admin is False):
-            return fail("不能删除自己，也不能取消自己的系统管理员权限")
+        elif username == self.user["username"] and (method == "DELETE" or admin is False or approved is False):
+            return fail("不能删除、停用自己，也不能取消自己的系统管理员权限")
         elif method == "PUT":
             if not self.store.edit_user(username, name, password, admin, guest, sim_admin, ds_admin, approved):
                 return fail(f"没有账号 {username}", 404)

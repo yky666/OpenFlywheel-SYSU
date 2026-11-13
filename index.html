@@ -5184,8 +5184,8 @@ function viewUsers() {
     <button class="btn btn-icon btn-ghost" type="button" aria-label="关闭" onclick="UI.cred = null; render()">${ic('close')}</button></div>` : '';
   const rows = USERS.map((u) => {
     const self = u.username === ME.username, who = esc(u.username);
-    const status = u.approved ? '<span class="st ok">已通过</span>' : '<span class="st bad">待审核</span>';
-    const approve = u.approved ? '' : `<button class="btn btn-ok" type="button" onclick="approveUser(this.closest('tr').dataset.user)">${ic('check')}通过审核</button> `;
+    const status = u.approved ? '<span class="st ok">已启用</span>' : '<span class="st bad">未启用</span>';
+    const access = self ? '' : `<button class="btn" type="button" onclick="setUserAccess(this.closest('tr').dataset.user, ${!u.approved})">${u.approved ? '停用账号' : '启用账号'}</button> `;
     return `<tr data-user="${who}"><td><span class="mono t-main">${who}</span>${self ? ' <span class="tag">你</span>' : ''}</td>
       <td><input type="text" value="${esc(u.name)}" maxlength="32" aria-label="${who} 的显示名" style="width:100%;max-width:220px"
         onchange="editUser(this.closest('tr').dataset.user, {name: this.value})"></td>
@@ -5195,7 +5195,7 @@ function viewUsers() {
       ${[['sim', '仿真平台', SIM_ROLES, simRole(u)], ['datasets', '数据平台', DS_ROLES, dsRole(u)]].map(([k, label, roles, v]) =>
         `<td><select aria-label="${who} 的${label}角色" ${u.admin ? 'disabled title="系统管理员在各板块都是管理员"' : ''}
           onchange="editUser(this.closest('tr').dataset.user, {${k}: this.value})">${opts(roles, v)}</select></td>`).join('')}
-      <td class="nowrap">${approve}<button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
+      <td class="nowrap">${access}<button class="btn" type="button" ${self ? 'disabled title="修改自己的密码用侧栏的钥匙按钮"' : ''}
         onclick="resetPassword(this.closest('tr').dataset.user)">${ic('key')}重置密码</button>
         <button class="btn btn-icon" type="button" aria-label="删除 ${who}" title="删除账号" ${self ? 'disabled' : ''}
         onclick="deleteUser(this.closest('tr').dataset.user)">${ic('trash')}</button></td></tr>`;
@@ -5204,7 +5204,7 @@ function viewUsers() {
     `<button type="button" aria-pressed="${nu[k] === v}" onclick="UI.nu.${k} = '${v}'; render()">${text}</button>`).join('')}</div>
     <small>${(k === 'sim' ? SIM_ROLE_HINT : DS_ROLE_HINT)[nu[k]]}</small></div>`;
   const pending = USERS.filter((u) => !u.approved).length;
-  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号${pending ? ` · ${pending} 个待审核` : ''}，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
+  return `<div class="page">${pageHead('成员管理', `${USERS.length} 个账号${pending ? ` · ${pending} 个未启用` : ''}，仿真平台和数据平台通用、权限分开 · 系统管理员管理账号，在两个板块都是管理员；其他账号在每个板块单独设角色。录入和质检结论按显示名署名；改名或删号不会改动已有记录上的署名`)}
   ${cred}<div class="grid users">
     <div class="table-wrap"><table><thead><tr><th>账号</th><th>显示名</th><th>状态</th><th>系统</th><th>仿真平台</th><th>数据平台</th><th>操作</th></tr></thead><tbody>${rows}</tbody></table></div>
     <section class="card"><div class="card-h"><h2>新建账号</h2></div><div class="card-b">
@@ -5425,13 +5425,14 @@ async function deleteUser(username) {
     render();
   } catch (err) { toast(`删除失败：${err.message}`, true); }
 }
-async function approveUser(username) {
+async function setUserAccess(username, approved) {
+  if (!approved && !confirm(`停用 ${username}？该账号的网页会话和 API key 将立即失去访问权限。`)) return;
   try {
-    USERS = await userApi(username, {method: 'PUT', body: JSON.stringify({approved: true})});
-    toast(`已通过 ${username} 的注册审核`);
+    USERS = await userApi(username, {method: 'PUT', body: JSON.stringify({approved})});
+    toast(`${username} 已${approved ? '启用' : '停用'}`);
     renderNav();
     render();
-  } catch (err) { toast(`审核失败：${err.message}`, true); }
+  } catch (err) { toast(`设置失败：${err.message}`, true); }
 }
 async function load() {
   DOWN = {};
