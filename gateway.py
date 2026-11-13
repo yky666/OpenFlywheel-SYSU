@@ -30,6 +30,7 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -41,6 +42,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import core
+from workspaces import Workspaces, WorkspaceError
 
 LOCAL = {"/", "/api/backends", "/api/audit"}  # besides core.AccountRoutes' endpoints
 LABELS = {"sim": "仿真平台", "data": "数据平台"}
@@ -75,14 +77,16 @@ def moment(text, end=False):
         return None
 
 
-def call(backend, method, target, user, body=None, timeout=5):
+def call(backend, method, target, user, body=None, timeout=5, content_type="application/json"):
     """One small signed request to a backend: (status, body bytes)."""
     host, port, secret = backend
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
         headers = core.sign_identity(secret, method, target, user)
         if body is not None:
-            headers["Content-Type"] = "application/json"
+            headers["Content-Type"] = content_type
+            if hasattr(body, "fileno"):
+                headers["Content-Length"] = str(os.fstat(body.fileno()).st_size)
         conn.request(method, target, body, headers)
         resp = conn.getresponse()
         return resp.status, resp.read()
@@ -91,10 +95,16 @@ def call(backend, method, target, user, body=None, timeout=5):
 
 
 class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
+    workspaces = None
     store, failures, backends, audit = None, {}, {}, None  # backends: name -> (host, port, secret)
     members_changed = threading.Event()
     protocol_version = "HTTP/1.1"
     timeout = 60
+
+    def send_json(self, obj, status=200, cookie=None, close=False):
+        if cookie and self.headers.get("X-Forwarded-Proto") == "https":
+            cookie += "; Secure"
+        return super().send_json(obj, status, cookie, close)
 
     def handle_one_request(self):
         self.command = self.user = self.audit_note = self.request_json = self.status_sent = None
@@ -189,6 +199,15 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
             self.end_headers()
             return False
         path = urlparse(self.path).path
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self.send_json({"error": "Content-Length 格式错误"}, 400, close=True)
+            return False
+        limit = 65536 if path in {"/api/login", "/api/register", "/api/password", "/api/users", "/api/keys"} else 2 * 1024**3
+        if length < 0 or length > limit:
+            self.send_json({"error": "请求大小超过该接口的限制"}, 413, close=True)
+            return False
         if not self.authenticate() and path not in ("/", "/api/login", "/api/register"):
             self.send_json({"error": "请先登录"}, 401, close=True)
             return False
@@ -204,6 +223,8 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if self.account_route():
             return
+        if self.workspaces and self.workspaces.route(self):
+            return
         if (self.command, url.path) == ("GET", "/"):
             return self.send_page()
         if (self.command, url.path) == ("GET", "/api/backends"):
@@ -212,6 +233,39 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
             return self.send_audit(url.query)
         if url.path in LOCAL:
             return self.send_error(405)
+        if self.workspaces and self.command not in ("GET", "HEAD") and not self.user.get("admin") and url.path != "/api/scan":
+            query = parse_qs(url.query)
+            if url.path in {"/api/photo", "/api/mesh", "/api/task-video"} and self.command == "POST":
+                try:
+                    proposal = self.workspaces.submit_upload(self.user, self.path, self.headers.get("Content-Type", "application/octet-stream"), self.rfile, int(self.headers.get("Content-Length", 0)))
+                    self.request_json = {"upload": proposal["patch"]}
+                    return self.send_json({"pending_review": True, "submission": proposal}, 202)
+                except WorkspaceError as error:
+                    return self.send_json({"error": str(error)}, error.status, close=True)
+            if url.path == "/api/items" and self.command in ("PUT", "DELETE"):
+                try:
+                    if int(self.headers.get("Content-Length", 0)) > 131072:
+                        raise WorkspaceError("登记字段超过 128 KiB", 413)
+                    fields = self.body() if self.command == "PUT" else {}
+                    if fields is None:
+                        raise WorkspaceError("登记字段需要 JSON 对象")
+                    proposal = self.workspaces.submit(self.user, query.get("kind", [""])[0], query.get("id", [""])[0], fields, self.command)
+                    return self.send_json({"pending_review": True, "submission": proposal}, 202)
+                except WorkspaceError as error:
+                    return self.send_json({"error": str(error)}, error.status, close=True)
+            if self.command in {"POST", "DELETE"}:
+                try:
+                    if int(self.headers.get("Content-Length", 0)) > 1024 * 1024:
+                        raise WorkspaceError("JSON 操作请求超过 1 MiB", 413)
+                    fields = self.body() if self.command == "POST" else {}
+                    if fields is None:
+                        raise WorkspaceError("操作请求需要 JSON 对象")
+                    payload = json.dumps(fields).encode()
+                    proposal = self.workspaces.submit_upload(self.user, self.path, "application/json", io.BytesIO(payload), len(payload), fields, self.command)
+                    return self.send_json({"pending_review": True, "submission": proposal}, 202)
+                except WorkspaceError as error:
+                    return self.send_json({"error": str(error)}, error.status, close=True)
+            return self.send_json({"error": "正式平台变更需管理员审核，请在工作区提交登记内容"}, 403, close=True)
         self.proxy(backend_of(url.path, url.query))
 
     do_GET = do_HEAD = do_POST = do_PUT = do_DELETE = handle_any
@@ -377,6 +431,7 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to serve the public")
     parser.add_argument("--port", type=int, default=10081)
     parser.add_argument("--db", type=Path, required=True, help="accounts, sessions and API keys")
+    parser.add_argument("--workspace-base", type=Path, help="enable isolated member workspaces and reviewed platform writes")
     parser.add_argument("--audit-db", type=Path, help="the audit log (default: audit.sqlite3 next to --db)")
     parser.add_argument("--audit-keep-days", type=int, default=365, help="audit rows older than this are pruned")
     for name in LABELS:
@@ -417,6 +472,13 @@ def main():
         if where:
             Gateway.backends[name] = (*where, secret.read_bytes().strip())
     Gateway.store = store
+    workspace_base = args.workspace_base or os.environ.get("BANZHI_WORKSPACE_BASE")
+    if workspace_base:
+        def workspace_call(method, target, user, body, content_type="application/json"):
+            parsed = urlparse(target)
+            backend = Gateway.backends[backend_of(parsed.path, parsed.query)]
+            return call(backend, method, target, user, body, timeout=120, content_type=content_type)
+        Gateway.workspaces = Workspaces(workspace_base, store, workspace_call)
     Gateway.audit = core.AuditLog(args.audit_db or args.db.with_name("audit.sqlite3"), args.audit_keep_days)
     threading.Thread(target=push_members, args=(store, Gateway.backends), daemon=True).start()
     threading.Thread(target=prune_audit, args=(Gateway.audit,), daemon=True).start()

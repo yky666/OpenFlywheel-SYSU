@@ -775,6 +775,8 @@ table.plain th, table.plain td { position: static; padding: 7px 8px; background:
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+.workspace-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(0,3fr); gap:18px; }
+@media (max-width:760px) { .workspace-grid { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -1234,7 +1236,7 @@ window.addEventListener('resize', () => segSlide());
 // are hidden (actions, uploads, bulk ticks) or locked (record fields stay readable and copyable)
 const GUEST_HIDE = /^(setQA|reviewRecord|reviewSubmission|bulk\w+|save\w+|remove\w+|delete\w+|gen\w+|unregisterTask|toggleTag|sync|setReal|resetPassword|openNew\w+|confirmObjectModeling|lockTask|forkBench|addBuiltScenes|discardDraft)\(/;
 function guestLock(root) {
-  if (!ME?.guest || !root || (UI.tab === 'datasets' && ME.ds_admin)) return;  // a guest here may still run the datasets
+  if (!ME?.guest || !root || UI.tab === 'workspace' || (UI.tab === 'datasets' && ME.ds_admin)) return;
   root.querySelectorAll('button[onclick]').forEach((b) => { if (GUEST_HIDE.test(b.getAttribute('onclick'))) b.hidden = true; });
   root.querySelectorAll('[data-open^="new-"], [data-open="libraries"], input[type=file], .osel, [data-sel], [data-ids]').forEach((el) => { (el.closest('label') || el).hidden = true; });
   root.querySelectorAll('[data-f]').forEach((el) => {
@@ -1331,6 +1333,115 @@ function gallery(key, paths = [], limit = 24) {
     <img loading="lazy" decoding="async" src="${small(p, 320)}" alt=""></button>`).join('')}</div>${more}`;
 }
 
+// ---------- member workspaces ----------
+let WS_DATA = null, WS_LOADING = false, WS_ERROR = '', WS_USER = '', WS_PATH = '';
+let WS_FILE = 'main.py', WS_TEXT = "print('hello from my workspace')\n", WS_ARGS = '[]', WS_GPU = '';
+let WS_KIND = 'task', WS_TARGET = '', WS_PATCH = '{}', WS_LOG_ID = '', WS_LOG = '', WS_TIMER;
+const wsQuery = () => `username=${encodeURIComponent(WS_USER || ME.username)}`;
+async function wsRefresh() {
+  if (WS_LOADING) return;
+  WS_LOADING = true;
+  try {
+    WS_DATA = await api(`/api/workspaces/state?${wsQuery()}&path=${encodeURIComponent(WS_PATH)}`);
+    if (WS_LOG_ID) WS_LOG = (await api(`/api/workspaces/job-log?${wsQuery()}&id=${encodeURIComponent(WS_LOG_ID)}`)).log;
+    WS_ERROR = '';
+  } catch (error) { WS_ERROR = error.message; }
+  WS_LOADING = false;
+  if (UI.tab === 'workspace') {
+    const active = document.activeElement;
+    const cursor = active?.id?.startsWith('ws-') ? {id: active.id, start: active.selectionStart, end: active.selectionEnd} : null;
+    render();
+    const input = cursor && document.getElementById(cursor.id);
+    if (input) { input.focus(); if (cursor.start !== null) input.setSelectionRange(cursor.start, cursor.end); }
+  }
+}
+async function wsOpen(path) {
+  try { WS_TEXT = (await api(`/api/workspaces/file?${wsQuery()}&path=${encodeURIComponent(path)}`)).content; WS_FILE = path; render(); }
+  catch (error) { reportError(error); }
+}
+async function wsSave() {
+  await api(`/api/workspaces/file?${wsQuery()}`, {method: 'PUT', body: JSON.stringify({path: WS_FILE, content: WS_TEXT})});
+}
+async function wsAction(action) {
+  try {
+    if (action === 'save') { await wsSave(); toast('文件已保存到个人工作区'); }
+    if (action === 'directory') {
+      const name = prompt('新建子目录的相对路径');
+      if (!name) return;
+      await api(`/api/workspaces/directory?${wsQuery()}`, {method: 'POST', body: JSON.stringify({path: name})});
+    }
+    if (action === 'delete') {
+      if (!confirm(`删除工作区文件 ${WS_FILE}？`)) return;
+      await api(`/api/workspaces/file?${wsQuery()}&path=${encodeURIComponent(WS_FILE)}`, {method: 'DELETE'});
+      WS_TEXT = '';
+    }
+    if (action === 'run') {
+      await wsSave();
+      const job = await api('/api/workspaces/jobs', {method: 'POST', body: JSON.stringify({script: WS_FILE, arguments: JSON.parse(WS_ARGS), gpu: WS_GPU === '' ? null : Number(WS_GPU)})});
+      WS_LOG_ID = job.id;
+      toast(job.status === 'pending_gpu_review' ? 'GPU 作业已提交，等待管理员批准' : '作业已排队');
+    }
+    if (action === 'submit') {
+      await api('/api/workspaces/submissions', {method: 'POST', body: JSON.stringify({kind: WS_KIND, id: WS_TARGET, patch: JSON.parse(WS_PATCH)})});
+      toast('已提交管理员审核，通过后写入正式平台');
+    }
+    await wsRefresh();
+  } catch (error) { reportError(error); }
+}
+async function wsJob(id, action) {
+  try { await api('/api/workspaces/job-action', {method: 'POST', body: JSON.stringify({id, action})}); await wsRefresh(); }
+  catch (error) { reportError(error); }
+}
+async function wsReview(id, approved, resolution = null) {
+  try { await api('/api/workspaces/review', {method: 'POST', body: JSON.stringify({id, approved, resolution})}); await wsRefresh(); toast(resolution ? '已记录核对结果' : approved ? '已审核并应用到正式平台' : '已驳回'); }
+  catch (error) { reportError(error); await wsRefresh(); }
+}
+function viewWorkspace() {
+  if (!WS_DATA && !WS_LOADING && !WS_ERROR) wsRefresh();
+  clearTimeout(WS_TIMER);
+  const data = WS_DATA || {files: [], jobs: [], proposals: []};
+  if (data.jobs.some((job) => ['queued', 'running'].includes(job.status))) WS_TIMER = setTimeout(() => { if (UI.tab === 'workspace') wsRefresh(); }, 2000);
+  const selected = WS_USER || ME.username;
+  const own = selected === ME.username;
+  const join = (name) => WS_PATH ? `${WS_PATH}/${name}` : name;
+  const status = {queued: '排队中', running: '运行中', pending_gpu_review: 'GPU 待审核', done: '完成', failed: '失败', cancelled: '已取消', interrupted: '已中断', pending: '待审核', applying: '应用中', apply_failed: '应用失败', apply_unknown: '结果待核实', approved: '已通过', rejected: '已驳回'};
+  const files = data.files.map((file) => `<div><button class="btn btn-ghost" data-path="${esc(join(file.name))}" onclick="${file.directory ? "WS_PATH=this.dataset.path; wsRefresh()" : 'wsOpen(this.dataset.path)'}">${ic(file.directory ? 'layers' : 'list')}${esc(file.name)}</button></div>`).join('');
+  const jobs = data.jobs.map((job) => `<tr><td>${esc(job.owner)}</td><td>${esc(job.script)}</td><td>${job.gpu === null ? 'CPU' : `GPU ${job.gpu}`}</td><td>${esc(status[job.status] || job.status)}${job.reason ? `<div class="small">${esc(job.reason)}</div>` : ''}</td><td>
+    <button class="btn" data-id="${esc(job.id)}" onclick="WS_LOG_ID=this.dataset.id; wsRefresh()">日志</button>
+    ${ME.admin && job.status === 'pending_gpu_review' ? `<button class="btn" data-id="${esc(job.id)}" onclick="wsJob(this.dataset.id,'approve')">批准 GPU 作业</button>` : ''}
+    ${['queued', 'running', 'pending_gpu_review'].includes(job.status) ? `<button class="btn" data-id="${esc(job.id)}" onclick="wsJob(this.dataset.id,'cancel')">取消</button>` : ''}</td></tr>`).join('');
+  const proposals = data.proposals.map((proposal) => `<div class="card" style="margin-bottom:12px"><div class="card-b"><b>${esc(proposal.operation || 'PUT')} ${esc(proposal.kind)} / ${esc(proposal.target)}</b> · ${esc(proposal.owner)} · ${esc(status[proposal.status] || proposal.status)}
+    <details><summary>查看提交字段</summary><pre style="white-space:pre-wrap">${esc(JSON.stringify(proposal.patch, null, 2))}</pre></details>
+    ${proposal.kind === 'upload' ? `<p><a class="btn" href="/api/workspaces/upload-preview?id=${encodeURIComponent(proposal.id)}" target="_blank" rel="noopener">查看提交文件</a></p>${/\.(jpe?g|png|webp|gif)$/i.test(proposal.patch.filename) ? `<img loading="lazy" style="max-width:100%;max-height:280px" alt="待审核图片" src="/api/workspaces/upload-preview?id=${encodeURIComponent(proposal.id)}">` : ''}` : ''}
+    ${proposal.reason ? `<p class="field-error">${esc(proposal.reason)}</p>` : ''}
+    ${ME.admin && ['pending', 'apply_failed'].includes(proposal.status) ? `<button class="btn btn-primary" data-id="${esc(proposal.id)}" onclick="wsReview(this.dataset.id,true)">通过并应用</button> <button class="btn" data-id="${esc(proposal.id)}" onclick="wsReview(this.dataset.id,false)">驳回</button>` : ''}
+    ${ME.admin && proposal.status === 'apply_unknown' ? `<p class="small">请先到正式平台核对文件是否已经应用。</p><button class="btn" data-id="${esc(proposal.id)}" onclick="wsReview(this.dataset.id,true,'applied')">确认已应用</button> <button class="btn" data-id="${esc(proposal.id)}" onclick="wsReview(this.dataset.id,false,'not_applied')">确认未应用，恢复待审核</button>` : ''}</div></div>`).join('');
+  return `<div class="page">${pageHead('开发工作区', '文件在个人目录中编辑，Python 作业在隔离环境运行。提交正式平台的登记内容由管理员审核后应用。')}
+    ${WS_ERROR ? `<p class="field-error">${esc(WS_ERROR)}</p>` : ''}
+    <div class="toolbar">${ME.admin ? `<label>工作区 <select onchange="WS_USER=this.value; WS_PATH=''; WS_LOG_ID=''; wsRefresh()">${USERS.map((user) => `<option value="${esc(user.username)}" ${user.username === selected ? 'selected' : ''}>${esc(user.name)} (${esc(user.username)})</option>`).join('')}</select></label>` : ''}
+      <button class="btn" onclick="wsRefresh()">刷新</button></div>
+    <div class="workspace-grid">
+      <section class="card"><div class="card-h"><h2>个人文件</h2></div><div class="card-b">
+        <p class="mono">/${esc(WS_PATH)}</p><button class="btn" onclick="WS_PATH=WS_PATH.split('/').slice(0,-1).join('/'); wsRefresh()">上级目录</button>
+        ${!ME.guest ? `<button class="btn" onclick="wsAction('directory')">新建目录</button>` : ''}${files || '<p class="muted">目录为空</p>'}</div></section>
+      <section class="card"><div class="card-h"><h2>编辑文件</h2></div><div class="card-b stack">
+        <label class="field">相对路径<input id="ws-file" class="mono" value="${esc(WS_FILE)}" oninput="WS_FILE=this.value"></label>
+        <textarea id="ws-content" class="mono" style="width:100%;min-height:360px;tab-size:4" spellcheck="false" aria-label="文件内容" ${ME.guest ? 'readonly' : ''} oninput="WS_TEXT=this.value">${esc(WS_TEXT)}</textarea>
+        ${!ME.guest ? `<div><button class="btn btn-primary" onclick="wsAction('save')">保存文件</button> <button class="btn" onclick="wsAction('delete')">删除文件</button></div>
+        ${own ? `<label class="field">Python 参数数组<input class="mono" value="${esc(WS_ARGS)}" oninput="WS_ARGS=this.value"></label>
+        <label class="field">执行设备<select onchange="WS_GPU=this.value"><option value="" ${WS_GPU === '' ? 'selected' : ''}>CPU</option>${[0,1,2,3].map((gpu) => `<option value="${gpu}" ${WS_GPU === String(gpu) ? 'selected' : ''}>GPU ${gpu}</option>`).join('')}</select></label>
+        <button class="btn" onclick="wsAction('run')">保存并运行 Python</button><p class="small">每人同时一个作业，全局最多两个。单作业 2 CPU、4 GiB 内存、32 个进程、10 分钟，工作区 1 GiB。GPU 作业先由管理员批准。</p>` : ''}` : ''}
+      </div></section></div>
+    <section class="card" style="margin-top:18px"><div class="card-h"><h2>作业</h2></div><div class="table-wrap"><table><thead><tr><th>成员</th><th>脚本</th><th>设备</th><th>状态</th><th>操作</th></tr></thead><tbody>${jobs}</tbody></table></div>
+      ${WS_LOG_ID ? `<div class="card-b"><pre style="white-space:pre-wrap;max-height:360px;overflow:auto">${esc(WS_LOG || '等待作业日志')}</pre></div>` : ''}</section>
+    ${!ME.guest ? `<section class="card" style="margin-top:18px"><div class="card-h"><h2>提交正式平台审核</h2></div><div class="card-b stack">
+      <label class="field">登记类型<select onchange="WS_KIND=this.value">${['task','scene','object','collection','embodiment','prototype','model','evaluation','benchmark','simdataset'].map((kind) => `<option ${kind === WS_KIND ? 'selected' : ''}>${kind}</option>`).join('')}</select></label>
+      <label class="field">登记编号<input value="${esc(WS_TARGET)}" oninput="WS_TARGET=this.value"></label>
+      <label class="field">JSON 字段<textarea class="mono" style="min-height:140px" oninput="WS_PATCH=this.value">${esc(WS_PATCH)}</textarea></label>
+      <button class="btn btn-primary" onclick="wsAction('submit')">提交审核</button></div></section>` : ''}
+    <section style="margin-top:18px"><h2>${ME.admin ? '成员提交审核' : '我的提交'}</h2>${proposals || '<p class="muted">暂无提交</p>'}</section></div>`;
+}
+
 // ---------- navigation ----------
 // the simulation platform's three parts, each with its pages; a part opens on the page last open in it
 const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', ['scenes', 'objects', 'robots', 'prototypes', 'assetstore']],
@@ -1339,11 +1450,11 @@ const NAV_GROUPS = [['overview', '总览', ['overview']], ['assets', '资产', [
 const DATA_PAGES = [['data-dash', '看板'], ['datasets', '数据集'], ['data-qa', '质检'], ['data-query', '查询']];
 function renderNav() {
   // the data platform and accounts sit above the simulation platform: they leave its sub-navigation out
-  const ds = DATA_PAGES.some(([tab]) => tab === UI.tab), top = ds || UI.tab === 'users';
+  const ds = DATA_PAGES.some(([tab]) => tab === UI.tab), top = ds || ['users', 'workspace'].includes(UI.tab);
   if (ds) UI.navLast.dataPlatform = UI.tab;
   $('.app').classList.toggle('no-sub', top);
-  document.title = `BanzhiFlywheel · ${ds ? '数据平台' : top ? '成员管理' : '仿真平台'}`;
-  $('#products').innerHTML = [['overview', '仿真平台', !top], [UI.navLast.dataPlatform || 'datasets', '数据平台', ds]].map(([tab, label, on]) =>
+  document.title = `BanzhiFlywheel · ${ds ? '数据平台' : UI.tab === 'workspace' ? '开发工作区' : top ? '成员管理' : '仿真平台'}`;
+  $('#products').innerHTML = [['overview', '仿真平台', !top], [UI.navLast.dataPlatform || 'datasets', '数据平台', ds], ['workspace', '开发工作区', UI.tab === 'workspace']].map(([tab, label, on]) =>
     `<a class="product" href="#${tab}" ${on ? 'aria-current="page"' : ''}>${label}</a>`).join('');
   const pending = live(S.episode).filter((e) => !e.qa || e.qa === 'pending').length;
   const review = (n) => (ME?.sim_admin ? n : 0);
@@ -1522,7 +1633,7 @@ async function reviewSubmission(id, verdict) {
   if (verdict === 'approve' && !confirm(`通过提交 ${id}，发布为资产库的新版本？`)) return;
   try {
     await api(`/api/assets/submissions/${encodeURIComponent(id)}/${verdict}`, {method: 'POST', body: JSON.stringify({note})});
-  } catch (err) { return toast(`审核失败：${err.message}`, true); }
+  } catch (err) { return reportError(err, `审核失败：${err.message}`); }
   await loadAssetStore();
   toast(verdict === 'approve' ? '已入库' : '已驳回');
   render();
@@ -1544,7 +1655,7 @@ async function loadAudit(more = false) {
     const rows = await api(`/api/audit?${p}`);
     AUDIT = more ? [...AUDIT, ...rows] : rows;
     UI.auMore = rows.length === 200;
-  } catch (err) { AUDIT = []; toast(`读取操作记录失败：${err.message}`, true); }
+  } catch (err) { AUDIT = []; reportError(err, `读取操作记录失败：${err.message}`); }
   render();
 }
 function auditSection() {
@@ -2359,7 +2470,7 @@ async function saveAppearance(id) {
     S.scene[S.scene.findIndex((x) => x.id === id)] = doc;
     toast(doc.auto.appearance ? '已保存到 appearance.json' : '已清空，场景按原样使用');
     render();
-  } catch (err) { toast(`保存失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `保存失败：${err.message}`); }
 }
 function drawerBenchScene(d) {
   const a = d.auto, cfg = rel(a.path), name = base(a.path).replace(/\.yml$/, '');
@@ -2784,7 +2895,7 @@ async function saveModelVersion(id, ver, patch) {
     return true;
   } catch (err) {
     if (row) Object.assign(row, backup);
-    toast(`保存失败：${err.message}`, true);
+    reportError(err, `保存失败：${err.message}`);
     renderDrawer();
     return false;
   }
@@ -3320,7 +3431,7 @@ async function benchBaseline(id) {  // an evaluation request for the scripted ex
     await sync(true);
     openDrawer('evaluation', eid);
     toast(`已提交 ${eid}：复制抽屉顶部的测试 Prompt，交给你自己的 coding agent 运行`);
-  } catch (err) { toast(`提交失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `提交失败：${err.message}`); }
 }
 async function forkBench(id) {
   try {
@@ -3328,11 +3439,11 @@ async function forkBench(id) {
     S.benchmark.push(doc);
     openDrawer('benchmark', doc.id);
     toast(`已新建 ${doc.id}（草稿）：改好任务条目后把状态改成「启用」`);
-  } catch (err) { toast(`新建版本失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `新建版本失败：${err.message}`); }
 }
 async function saveBenchJobs(id) {
   let jobs;
-  try { jobs = JSON.parse($('#bench-jobs').value); } catch (err) { return toast(`任务条目不是合法 JSON：${err.message}`, true); }
+  try { jobs = JSON.parse($('#bench-jobs').value); } catch (err) { return reportError(err, `任务条目不是合法 JSON：${err.message}`); }
   if (await save('benchmark', id, {jobs})) toast('任务条目已保存');
 }
 function drawerBench(b) {
@@ -3445,7 +3556,7 @@ async function forkSimds(id) {
     S.simdataset.push(doc);
     openDrawer('simdataset', doc.id);
     toast(`已新建 ${doc.id}（草稿）：改好组成后把状态改成「已发布」`);
-  } catch (err) { toast(`新建版本失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `新建版本失败：${err.message}`); }
 }
 function drawerNewSimds() {
   return {
@@ -3648,7 +3759,7 @@ async function bulkDelete() {
       S.object = S.object.filter((x) => x.id !== d.id);
       UI.osel.delete(d.id);
       ok += 1;
-    } catch (err) { toast(`删除 ${d.id} 失败：${err.message}`, true); }
+    } catch (err) { reportError(err, `删除 ${d.id} 失败：${err.message}`); }
   }
   render();
   if (ok) toast(ok === docs.length ? `已删除 ${ok} 件物体` : `${ok}/${docs.length} 件已删除，其余失败`, ok !== docs.length);
@@ -3769,7 +3880,7 @@ async function addLibrary() {
 }
 async function removeLibrary(id) {
   if (!confirm(`删除资产库 ${id}？只删分组，不动任何物体。`)) return;
-  try { await api(`/api/items?kind=library&id=${encodeURIComponent(id)}`, {method: 'DELETE'}); } catch (err) { return toast(`删除失败：${err.message}`, true); }
+  try { await api(`/api/items?kind=library&id=${encodeURIComponent(id)}`, {method: 'DELETE'}); } catch (err) { return reportError(err, `删除失败：${err.message}`); }
   S.library = S.library.filter((l) => l.id !== id);
   $('#drawer').dataset.k = '';
   render();
@@ -4066,12 +4177,15 @@ function renderNewMeshes() {
 }
 async function uploadMeshes(id, files) {
   let n = 0;
+  const pending = [];
   for (const f of files) {
     toast(`正在上传网格 ${f.name}（${fileSize(f.size)}）…`);
     const r = await fetch(`/api/mesh?id=${encodeURIComponent(id)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
+    if (r.status === 202) { pending.push((await r.json()).submission.id); continue; }
     if (!r.ok) throw new Error(`${f.name}：${(await r.json().catch(() => ({}))).error || r.status}`);
     n++;
   }
+  if (pending.length) throw new ReviewPendingError(pending);
   return n;
 }
 async function uploadSceneMeshes(input) {
@@ -4082,7 +4196,7 @@ async function uploadSceneMeshes(input) {
     const n = await uploadMeshes(input.dataset.id, files);
     await sync(true);
     toast(`已上传 ${n} 个网格文件`);
-  } catch (err) { toast(`上传失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `上传失败：${err.message}`); }
 }
 function sceneMeshes(d) {
   const meshes = d.auto.meshes || [];
@@ -4303,7 +4417,7 @@ async function saveRandomization(id, clear = false) {
     if (clear) RS = null;
     toast(doc.auto.randomization ? '已保存到 randomization.json' : '已清除随机方案');
     render();
-  } catch (err) { toast(`保存失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `保存失败：${err.message}`); }
 }
 function drawerTask(d) {
   const a = d.auto, eps = EP_BY_TASK[d.id] || [], rs = evalStages(TASK_STAGES, d);
@@ -4514,12 +4628,15 @@ function renderNewVideos() {
 }
 async function uploadVideos(id, files) {
   let n = 0;
+  const pending = [];
   for (const f of files) {
     toast(`正在上传视频 ${f.name}（${fileSize(f.size)}）…`);
     const r = await fetch(`/api/task-video?id=${encodeURIComponent(id)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
+    if (r.status === 202) { pending.push((await r.json()).submission.id); continue; }
     if (!r.ok) throw new Error(`${f.name}：${(await r.json().catch(() => ({}))).error || r.status}`);
     n++;
   }
+  if (pending.length) throw new ReviewPendingError(pending);
   return n;
 }
 async function uploadTaskVideos(input) {
@@ -4530,7 +4647,7 @@ async function uploadTaskVideos(input) {
     const n = await uploadVideos(input.dataset.id, files);
     await sync(true);
     toast(`已上传 ${n} 条视频`);
-  } catch (err) { toast(`上传失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `上传失败：${err.message}`); }
 }
 function taskVideos(d) {  // the drawer's example videos, with upload and delete
   const vids = d.auto.videos || [];
@@ -4768,7 +4885,7 @@ async function unregisterTask(id) {
   if (!d?.auto.module) {
     try {
       await api(`/api/items?kind=task&id=${encodeURIComponent(id)}`, {method: 'DELETE'});
-    } catch (err) { return toast(`删除失败：${err.message}`, true); }
+    } catch (err) { return reportError(err, `删除失败：${err.message}`); }
     await sync(true);
     closeDrawer();
   } else if (!await save('task', id, {registered: false, reg: null})) return;
@@ -4809,7 +4926,7 @@ async function lockTask(id, action) {
     S.task[S.task.findIndex((x) => x.id === id)] = doc;
     toast(action === 'lock' ? '定义已锁定' : '已解锁，改完记得再锁定');
     render();
-  } catch (err) { toast(`操作失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `操作失败：${err.message}`); }
 }
 
 // ---------- collection rounds ----------
@@ -5026,7 +5143,7 @@ async function createRound(btn) {
     delete DRAFTS['new-round'];
     toast(`已提交 ${id}；采集任务在抽屉顶部`);
   } catch (err) {
-    toast(`提交失败：${err.message}`, true);
+    reportError(err, `提交失败：${err.message}`);
     btn.disabled = false;
     btn.lastChild.textContent = '重试提交';
   }
@@ -5171,7 +5288,7 @@ const newUserForm = () => ({username: '', name: '', password: '12345678', admin:
 // rights per product; a system admin manages accounts and is admin of both products
 const SIM_ROLES = {member: '成员', admin: '管理员', guest: '访客（只读）'};
 const DS_ROLES = {viewer: '查看', admin: '管理员'};
-const SIM_ROLE_HINT = {member: '录入、质检和提交评测', admin: '另外审核物体和场景、删除记录、管理资产库', guest: '只能查看，不能修改'};
+const SIM_ROLE_HINT = {member: '工作区开发和运行作业，正式平台提交由管理员审核', admin: '另外审核物体和场景、删除记录、管理资产库', guest: '只能查看，不能修改'};
 const DS_ROLE_HINT = {viewer: '只能查看数据集', admin: '编辑、新增和删除数据集条目'};
 const simRole = (u) => (u.sim_admin ? 'admin' : u.guest ? 'guest' : 'member');
 const dsRole = (u) => (u.ds_admin ? 'admin' : 'viewer');
@@ -5225,14 +5342,29 @@ function viewUsers() {
 
 // ---------- actions ----------
 async function api(url, options = {}) {
-  if (ME?.guest && (options.method || 'GET') !== 'GET' && !['/api/logout', '/api/password'].includes(url) && !url.startsWith('/api/items?kind=dataset&') && !url.startsWith('/api/keys')) {
+  if (ME?.guest && (options.method || 'GET') !== 'GET' && !['/api/logout', '/api/password'].includes(url) && !url.startsWith('/api/items?kind=dataset&') && !url.startsWith('/api/keys') && !url.startsWith('/api/workspaces/')) {
     toast('访客账号只能查看，不能修改', true);
     throw new Error('访客账号只能查看');
   }
   const r = await fetch(url, {headers: {'Content-Type': 'application/json'}, ...options});
+  if (r.status === 202) {
+    const result = await r.json();
+    if (result.pending_review) {
+      const error = new ReviewPendingError(result.submission.id);
+      toast(error.message);
+      throw error;
+    }
+    return result;
+  }
   if (r.status === 401 && ME && url !== '/api/password') { showLogin('登录已过期，请重新登录'); throw new Error('请先登录'); }
   if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || `${r.status} ${r.statusText}`);
   return r.json();
+}
+class ReviewPendingError extends Error {
+  constructor(id) { const ids = Array.isArray(id) ? id : [id]; super(ids.length > 1 ? `已提交 ${ids.length} 个文件等待管理员审核，请在开发工作区查看` : `已提交管理员审核，提交号 ${ids[0]}`); this.pendingReview = true; this.submissionIds = ids; }
+}
+function reportError(error, message = error.message) {
+  toast(error.pendingReview ? error.message : message, !error.pendingReview);
 }
 function showLogin(message = '') {
   ME = null;
@@ -5371,7 +5503,7 @@ function redrawAccount() {
   renderDrawer();
 }
 async function loadKeys() {
-  try { KEYS = await api(`/api/keys${UI.keysAll ? '?all=1' : ''}`); } catch (err) { KEYS = []; toast(`读取 key 失败：${err.message}`, true); }
+  try { KEYS = await api(`/api/keys${UI.keysAll ? '?all=1' : ''}`); } catch (err) { KEYS = []; reportError(err, `读取 key 失败：${err.message}`); }
   redrawAccount();
 }
 async function createKey() {
@@ -5385,7 +5517,7 @@ async function createKey() {
 }
 async function revokeKey(id) {
   if (!confirm(`撤销 key「${KEYS.find((k) => k.id === id)?.name || id}」？用它的脚本会立刻失去访问权限。`)) return;
-  try { await api(`/api/keys?id=${encodeURIComponent(id)}`, {method: 'DELETE'}); } catch (err) { return toast(`撤销失败：${err.message}`, true); }
+  try { await api(`/api/keys?id=${encodeURIComponent(id)}`, {method: 'DELETE'}); } catch (err) { return reportError(err, `撤销失败：${err.message}`); }
   KEYS = null;
   redrawAccount();
   toast('已撤销');
@@ -5405,7 +5537,7 @@ async function editUser(username, patch) {
     USERS = await userApi(username, {method: 'PUT', body: JSON.stringify(patch)});
     if (username === ME.username) ME = {...ME, ...USERS.find((u) => u.username === username)};
     toast('已保存');
-  } catch (err) { toast(`保存失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `保存失败：${err.message}`); }
   render();
 }
 async function resetPassword(username) {
@@ -5415,7 +5547,7 @@ async function resetPassword(username) {
     USERS = await userApi(username, {method: 'PUT', body: JSON.stringify({password})});
     UI.cred = {text: `${username} 的密码已重置`, username, password};
     render();
-  } catch (err) { toast(`重置失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `重置失败：${err.message}`); }
 }
 async function deleteUser(username) {
   if (!confirm(`删除账号 ${username}？已有记录上的署名保留。`)) return;
@@ -5423,7 +5555,7 @@ async function deleteUser(username) {
     USERS = await userApi(username, {method: 'DELETE'});
     toast(`已删除 ${username}`);
     render();
-  } catch (err) { toast(`删除失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `删除失败：${err.message}`); }
 }
 async function setUserAccess(username, approved) {
   if (!approved && !confirm(`停用 ${username}？该账号的网页会话和 API key 将立即失去访问权限。`)) return;
@@ -5432,7 +5564,7 @@ async function setUserAccess(username, approved) {
     toast(`${username} 已${approved ? '启用' : '停用'}`);
     renderNav();
     render();
-  } catch (err) { toast(`设置失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `设置失败：${err.message}`); }
 }
 async function load() {
   DOWN = {};
@@ -5494,7 +5626,7 @@ async function sync(quiet = false) {
     const n = await api('/api/scan', {method: 'POST'});
     await load();
     if (!quiet) toast(`同步完成：场景 ${n.scene} · 物体 ${n.object} · 本体 ${n.embodiment} · 任务 ${n.task} · 回合 ${n.episode}`);
-  } catch (err) { toast(`同步失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `同步失败：${err.message}`); }
   UI.syncing = false;
   renderNav();
 }
@@ -5505,13 +5637,13 @@ async function save(kind, id, patch, quiet = false) {
     if (i >= 0) S[kind][i] = doc; else S[kind].push(doc);
     if (!quiet) render();
     return true;
-  } catch (err) { toast(`保存失败：${err.message}`, true); return false; }
+  } catch (err) { reportError(err, `保存失败：${err.message}`); return false; }
 }
 async function removeDoc(kind, id) {
   if (!confirm(`删除 ${id} 的登记和录入内容？`)) return;
   try {
     await api(`/api/items?kind=${kind}&id=${encodeURIComponent(id)}`, {method: 'DELETE'});
-  } catch (err) { return toast(`删除失败：${err.message}`, true); }
+  } catch (err) { return reportError(err, `删除失败：${err.message}`); }
   S[kind] = S[kind].filter((x) => x.id !== id);
   closeDrawer();
   toast('已删除');
@@ -5520,7 +5652,7 @@ async function removeObject(id) {
   if (!confirm(`删除物体 ${id}？登记信息和 real2sim/objects/${id}/ 下的照片、渲染图会一起删除，不能恢复。`)) return;
   try {
     await api(`/api/items?kind=object&id=${encodeURIComponent(id)}`, {method: 'DELETE'});
-  } catch (err) { return toast(`删除失败：${err.message}`, true); }
+  } catch (err) { return reportError(err, `删除失败：${err.message}`); }
   S.object = S.object.filter((x) => x.id !== id);
   closeDrawer();
   toast(`已删除物体 ${id}`);
@@ -5529,14 +5661,14 @@ async function removeScene(id) {
   if (!confirm(`删除场景 ${id}？登记信息和 real2sim/scenes/${id}/ 下的照片会一起删除，不能恢复。`)) return;
   try {
     await api(`/api/items?kind=scene&id=${encodeURIComponent(id)}`, {method: 'DELETE'});
-  } catch (err) { return toast(`删除失败：${err.message}`, true); }
+  } catch (err) { return reportError(err, `删除失败：${err.message}`); }
   S.scene = S.scene.filter((x) => x.id !== id);
   closeDrawer();
   toast(`已删除场景 ${id}`);
 }
 let NEW_PHOTOS = [], NEW_MESHES = [], WIZ_AT = 0, WZ = null;  // the open registration wizard: photos picked so far, current step, {steps, check}
 async function openNewObject(btn) {
-  try { IDX = await api('/api/object-indices'); } catch (err) { return toast(`读取编号失败：${err.message}`, true); }
+  try { IDX = await api('/api/object-indices'); } catch (err) { return reportError(err, `读取编号失败：${err.message}`); }
   if (restoreDraft('new-object', btn)) return;
   NEW_PHOTOS = [];
   WZ = {steps: WIZ, check: wizError, idCheck: objIdError};
@@ -5723,12 +5855,15 @@ async function createObject(btn) {
 }
 async function uploadFiles(id, files, kind = 'object') {
   let n = 0;
+  const pending = [];
   for (const f of files) {
     if (f.size > 25 * 1024 * 1024) { toast(`${f.name} 超过 25 MB，已跳过`, true); continue; }
     const r = await fetch(`/api/photo?kind=${kind}&id=${encodeURIComponent(id)}&name=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
+    if (r.status === 202) { pending.push((await r.json()).submission.id); continue; }
     if (!r.ok) throw new Error(`${f.name}：${r.status}`);
     n++;
   }
+  if (pending.length) throw new ReviewPendingError(pending);
   return n;
 }
 async function uploadPhotos(input) {
@@ -5739,7 +5874,7 @@ async function uploadPhotos(input) {
     const n = await uploadFiles(input.dataset.id, files, input.dataset.kind);
     await sync(true);
     toast(`已上传 ${n} 张照片`);
-  } catch (err) { toast(`上传失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `上传失败：${err.message}`); }
 }
 async function deletePhoto(path, what = '照片') {
   if (!confirm(`删除${what} ${base(path)}？`)) return;
@@ -5747,7 +5882,7 @@ async function deletePhoto(path, what = '照片') {
     await api(`/api/photo?path=${encodeURIComponent(path)}`, {method: 'DELETE'});
     await sync(true);
     toast(`${what}已删除`);
-  } catch (err) { toast(`删除失败：${err.message}`, true); }
+  } catch (err) { reportError(err, `删除失败：${err.message}`); }
 }
 function fieldPatch(doc, field, value) {
   const [root, ...keys] = field.split('.');
@@ -6222,7 +6357,7 @@ function onClick(ev) {
 }
 
 // ---------- render ----------
-const VIEWS = {overview: viewOverview, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, models: viewModels, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, assetstore: viewAssetStore, users: viewUsers, datasets: viewDatasets,
+const VIEWS = {overview: viewOverview, workspace: viewWorkspace, scenes: viewScenes, objects: viewObjects, robots: viewRobots, tasks: viewTasks, qa: viewQA, models: viewModels, evals: viewEvals, benchmarks: viewBenchmarks, collections: viewRounds, simdatasets: viewSimDatasets, prototypes: viewPrototypes, assetstore: viewAssetStore, users: viewUsers, datasets: viewDatasets,
   ...Object.fromEntries(Object.keys(DATA_TODO).map((tab) => [tab, () => viewDataTodo(tab)]))};
 function render() {
   EP_BY_TASK = group(live(S.episode), (e) => e.auto.task);
@@ -6300,7 +6435,7 @@ fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
   if (!me) return showLogin();
   ME = me;
   return enter();
-}).catch((err) => toast(`加载失败：${err.message}`, true));
+}).catch((err) => reportError(err, `加载失败：${err.message}`));
 </script>
 </body>
 </html>
