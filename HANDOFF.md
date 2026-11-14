@@ -1,3 +1,8 @@
+## 2026-11-15 Folder support-clearing motion
+- Seed 5715 grasp and lift endpoint admitted; the joint-space chord failed carried-folder/table clearance.
+- Added local-branch 4/8/12/20 mm vertical waypoints before transfer; original collision margin and native judge retained.
+- Phone near-COM full closure pushed the prop; closure refinement pending native validation.
+
 ## 2026-11-15 Folder placement proposal
 - Seeded live-revalidated arm branches and whole-shape compensated 10-degree wrist tilt preserve 30 mm bottom clearance.
 - Isolated +40 mm x debug layout avoids initial waist proximity; original task judge and frozen layouts unchanged.

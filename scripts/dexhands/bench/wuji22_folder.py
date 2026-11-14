@@ -13,6 +13,14 @@ from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.wuji22_phone import PhoneTask
 
 
+def vertical_lift_waypoints(start, goal):
+    """Clear initial support vertically before allowing the transfer's XY motion."""
+    start, goal = np.asarray(start, float), np.asarray(goal, float)
+    if start.shape != (3,) or goal.shape != (3,) or not np.isfinite([start, goal]).all():
+        raise ValueError("Finite Cartesian lift endpoints required")
+    return [start + [0, 0, dz] for dz in [0.004, 0.008, 0.012, 0.02] if start[2] + dz < goal[2]] + [goal]
+
+
 def placement_transform(points, home, home_rotation, local_rpy_deg):
     """Tilt the held prop while keeping its whole geometry 30 mm above support."""
     angles = np.asarray(local_rpy_deg, dtype=float)
@@ -47,6 +55,17 @@ class FolderTask(PhoneTask):
         proposal = self.case.get("folder_arm_goals", {}).get(alias)
         if proposal is not None:
             self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(proposal, dtype=float)]
+        if phase == "lift_verified_folder":
+            arm, point, rotation, hand = args[:4]
+            planner = self.planners[arm.arm_key]
+            waypoints = vertical_lift_waypoints(arm.grasp_point().copy(), point)
+            for index, waypoint in enumerate(waypoints):
+                # Keep the local IK branch while clearing the tabletop; a long
+                # joint-space chord otherwise drags the held folder sideways.
+                planner.preferred_seeds = [arm.q().copy()]
+                planner.previous_goal = arm.q().copy()
+                yield from self.move(arm, waypoint, rotation, hand, 12, phase + "_vertical_" + str(index))
+            return
         guard = self.arm_mesh_guard
         folder = object_hull(self, "folder")
         supports = [self.table_hull, object_hull(self, "folder_home")]
