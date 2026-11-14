@@ -32,6 +32,7 @@ class PosePlanner:
         self.last_report = {}
         self.previous_goal = None
         self.preferred_seeds = []
+        self.solution_filter = None
 
     def solve(self, point, rotation):
         q = self.arm.q().copy()
@@ -59,7 +60,11 @@ class PosePlanner:
             result = least_squares(residual, start, bounds=(self.lower, self.upper), max_nfev=100)
             if best is None or np.linalg.norm(result.fun[:6]) < np.linalg.norm(best.fun[:6]):
                 best = result
-            if np.linalg.norm(best.fun[:3]) < 0.002 and np.linalg.norm(best.fun[3:6]) < 0.01:
+            valid_candidate = np.linalg.norm(result.fun[:3]) <= 0.004 and np.linalg.norm(
+                result.fun[3:6]
+            ) <= 0.3 * np.radians(4)
+            if valid_candidate and (self.solution_filter is None or self.solution_filter(result.x)):
+                best = result
                 break
         error = residual(best.x)
         self.last_report = dict(
@@ -71,6 +76,8 @@ class PosePlanner:
             measured_seed_rad=q.tolist(),
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
+        if valid and self.solution_filter is not None:
+            valid = bool(self.solution_filter(best.x))
         if valid:
             self.previous_goal = best.x.copy()
         return best.x.copy() if valid else None

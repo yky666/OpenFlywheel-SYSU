@@ -45,6 +45,12 @@ class PhoneTask(JointSegments, PropProbe):
         if "shoulder_roll_upper_rad" in self.pinch_plan:
             planner = self.planners[self.active_arm.arm_key]
             planner.upper[1] = min(planner.upper[1], float(self.pinch_plan["shoulder_roll_upper_rad"]))
+        from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
+
+        self.arm_mesh_guard = ArmMeshGuard(self)
+        self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
+            self.active_arm, q
+        )[0]
 
     def object(self, label):
         return super().object(self.prop_label if label == "target" else label)

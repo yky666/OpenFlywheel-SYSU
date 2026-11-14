@@ -36,12 +36,16 @@ def face_planes(equations):
 
 
 class RobotGeometry:
-    def __init__(self, urdf, margin=0.003):
+    def __init__(self, urdf, margin=0.003, physics_contract=None):
         self.urdf = Path(urdf)
         self.margin = float(margin)
         self.root = ET.parse(urdf).getroot()
         self.parents = {j.find("child").get("link"): j for j in self.root.findall("joint")}
-        contract = json.loads((self.urdf.parent / "physics_contract.json").read_text())
+        contract = (
+            physics_contract
+            if physics_contract is not None
+            else json.loads((self.urdf.parent / "physics_contract.json").read_text())
+        )
         self.filtered = {frozenset((a, b)) for a, bs in contract["filtered_pairs"].items() for b in bs}
         self.fixed = {}
         self.colliders = []

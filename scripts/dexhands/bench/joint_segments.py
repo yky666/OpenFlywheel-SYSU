@@ -27,6 +27,11 @@ class JointSegments:
 
             raise GraspFailure("segment_endpoint_unreachable_" + phase)
         hand_start = self.hand[arm.grip_key].copy()
-        for target, blend in segment_references(arm.q().copy(), goal, frames):
-            self.check_held()
-            yield self.command(arm, point, rotation, hand_start + blend * (hand - hand_start), target)
+        guard = getattr(self, "arm_mesh_guard", None)
+        goals = guard.path(arm, arm.q().copy(), goal) if guard is not None else [goal]
+        if guard is not None:
+            self.planning_reports[phase + "_mesh_sweep"] = guard.report
+        for waypoint in goals:
+            for target, blend in segment_references(arm.q().copy(), waypoint, frames):
+                self.check_held()
+                yield self.command(arm, point, rotation, hand_start + blend * (hand - hand_start), target)
