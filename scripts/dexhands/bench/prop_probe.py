@@ -9,7 +9,7 @@ import numpy as np
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
-from scripts.dexhands.bench.contact_control import ContactClosure
+from scripts.dexhands.bench.contact_control import ContactClosure, grasp_feature_relative
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.dexhands.cup_grasp_demo import HANDS, HandArm
@@ -47,13 +47,18 @@ class PropTelemetry:
         arm = self.expert.active_arm
         point, hand_rotation = arm.pose()
         digits = finger_contacts(self.contacts.active, self.path, "right", self.robot_root, self.mapping)
+        local_feature = self.expert.case.get("pinch_plan", {}).get("object_point_local_m", [0, 0, 0])
+        feature_relative = grasp_feature_relative(centre, rotation, local_feature, point, hand_rotation)
         row = dict(
             cup_centre_world=centre.tolist(),
             tcp_world=arm.grasp_point().tolist(),
             fingers=sorted(digits),
             sensor_error=payload["sensor_error"],
             height=float(bottom - self.expert.table),
-            relative=hand_rotation.inv().apply(centre - point).tolist(),
+            relative=feature_relative.tolist(),
+            relative_centroid_to_hand=hand_rotation.inv().apply(centre - point).tolist(),
+            grasp_feature_local_m=local_feature,
+            object_rotation_xyzw=rotation.as_quat().tolist(),
             upright_deg=float(np.degrees(np.arccos(np.clip(rotation.apply([0, 0, 1])[2], -1, 1)))),
         )
         self.rows, self.step = {"target": row}, step

@@ -30,6 +30,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.pour_alignment = case.get("pour_alignment", {})
         self.case_frames = case.get("cup_pinch_frames", {})
         self.open_by_arm, self.closed_by_arm = {}, {}
+        self.collision_local = {}
         self.hand_screens = {}
         self.closure_paths = {}
         self.table_hull, self.table_paths = native_table(self)
@@ -57,24 +58,62 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
 
+    def collision_hulls(self, label):
+        """Keep each original convex collision piece; do not fill cup cavities."""
+        from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+        if label not in self.collision_local:
+            import omni.usd
+            from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+            lm = self.layout
+            obj = lm.get_scene_object(0, lm.get_instance_name(0, label))
+            stage = omni.usd.get_context().get_stage()
+            root = stage.GetPrimAtPath(obj.usd_prim_path)
+            transforms = UsdGeom.XformCache()
+            root_world = transforms.GetLocalToWorldTransform(root)
+            inverse = root_world.GetInverse()
+            scale = np.asarray(Gf.Transform(root_world).GetScale(), float)
+            pieces = []
+            for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+                if not prim.HasAPI(UsdPhysics.CollisionAPI):
+                    continue
+                if not UsdPhysics.CollisionAPI(prim).GetCollisionEnabledAttr().Get():
+                    continue
+                if not prim.IsA(UsdGeom.Mesh):
+                    raise GraspFailure("unsupported_original_cup_collider_" + str(prim.GetPath()))
+                transform = transforms.GetLocalToWorldTransform(prim)
+                points = [
+                    np.asarray(inverse.Transform(transform.Transform(Gf.Vec3d(*point))), float) * scale
+                    for point in UsdGeom.Mesh(prim).GetPointsAttr().Get()
+                ]
+                pieces.append(np.asarray(points))
+            if not pieces:
+                raise GraspFailure("missing_original_cup_collision_pieces_" + label)
+            self.collision_local[label] = pieces
+        native_p, native_q = self.layout.get_instance_pose(0, label=label)
+        position = base.demo.as_np(native_p).reshape(3)
+        rotation = base.demo.from_wxyz(base.demo.as_np(native_q).reshape(4))
+        return [RobotGeometry.hull(label, rotation.apply(points) + position) for points in self.collision_local[label]]
+
     def refresh_scene_guard(self, active_arm):
         guard = self.arm_mesh_guard
-        hulls = {label: object_hull(self, label) for label in self.objects}
+        hulls = {label: self.collision_hulls(label) for label in self.objects}
         guard.scene_carried = []
         if active_arm.arm_key in self.grasp_hand:
             label = self.objects[self.arms.index(active_arm)]
             position, rotation = active_arm.pose()
-            held = hulls.pop(label)
+            held_vertices = np.concatenate([piece["vertices"] for piece in hulls.pop(label)])
+            # A conservative outer bound is enough for the moving cup. Preserve
+            # the stationary cup's separate walls so its empty opening stays free.
             guard.scene_carried = [
                 dict(
                     name=label,
                     anchor_link=active_arm.robot.ee_link_name,
-                    vertices_local=rotation.inv().apply(held["vertices"] - position),
+                    vertices_local=rotation.inv().apply(held_vertices - position),
                 )
             ]
-        # The active held cup follows FK during planning. The other arm's
-        # cup stays in the scene, so cup/cup and cross-hand contacts are screened.
-        guard.scene_obstacles = [self.table_hull] + list(hulls.values())
+        guard.scene_obstacles = [self.table_hull] + [piece for pieces in hulls.values() for piece in pieces]
         allowed = []
         for arm, label, prefix in zip(self.arms, self.objects, ["l_", "r_"]):
             if arm.arm_key not in self.grasp_hand:

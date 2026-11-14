@@ -1,3 +1,8 @@
+## 2026-11-15 Wuji2.2 native grasp debugging
+- Track registered material grasp points for thin-prop slip; retain centroid/rotation traces and 10 mm bound.
+- Cup scene planning keeps original collision pieces for passive hollow cups; held cup remains conservative.
+- No full-task native success or standard QA yet; official 54D/two-head format fixture passes only format checks.
+
 2026-11-15 Folder closed-pad-frame retry reached stable grip, then swept lift rejected (789 frames); move held folder with FK and preserve only its initial stationary support contact during lift-off. Native gates unchanged.
 2026-11-15 Wuji2.2: both cups physically grasped/lifted (1562-frame attempt), then pour alignment IK failed. Plan active held-cup geometry with FK, keep other cup as obstacle; independent QA environment import verified.
 2026-11-15 Wuji2.2 af9fce7: cup 640 pushed >10 mm; phone 862 lost opposed contact at lift; folder 899 slipped at lift, original judge not terminal. New bounded opposed-pad closure paths require native retries.

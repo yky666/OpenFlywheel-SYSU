@@ -3,6 +3,15 @@
 import numpy as np
 
 
+def grasp_feature_relative(centre, object_rotation, local_feature, hand_position, hand_rotation):
+    """Track the registered material grasp point, retaining rotation about it."""
+    feature = np.asarray(local_feature, dtype=float)
+    if feature.shape != (3,) or not np.isfinite(feature).all():
+        raise ValueError("A finite registered object grasp point is required")
+    world = np.asarray(centre, dtype=float) + object_rotation.apply(feature)
+    return hand_rotation.inv().apply(world - np.asarray(hand_position, dtype=float))
+
+
 def tracking_bias(previous, commanded, measured):
     # Estimate the position-servo load error, never change the actuator itself.
     residual = np.asarray(commanded) - np.asarray(measured)

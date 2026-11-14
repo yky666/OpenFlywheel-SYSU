@@ -2,10 +2,34 @@ import unittest
 
 import numpy as np
 
-from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure, tracking_bias
+from scripts.dexhands.bench.contact_control import (
+    ClosureTrajectory,
+    ContactClosure,
+    grasp_feature_relative,
+    tracking_bias,
+)
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_material_grasp_anchor_distinguishes_pivot_from_slip(self):
+        from scipy.spatial.transform import Rotation
+
+        local = np.array([0, -0.04, 0.002])
+        hand = Rotation.from_euler("z", 35, degrees=True)
+        point = np.array([0.1, -0.4, 0.8])
+        initial = Rotation.identity()
+        pivot = np.array([0.13, -0.39, 0.82])
+        centre = pivot - local
+        reference = grasp_feature_relative(centre, initial, local, point, hand)
+        rotated = Rotation.from_euler("x", 25, degrees=True)
+        rotated_centre = pivot - rotated.apply(local)
+        np.testing.assert_allclose(
+            grasp_feature_relative(rotated_centre, rotated, local, point, hand), reference, atol=1e-12
+        )
+        self.assertGreater(np.linalg.norm(rotated_centre - centre), 0.01)
+        slipped = grasp_feature_relative(rotated_centre + [0.012, 0, 0], rotated, local, point, hand)
+        self.assertAlmostEqual(float(np.linalg.norm(slipped - reference)), 0.012)
+
     def test_closure_trajectory_follows_intermediate_pose_not_endpoint_blend(self):
         contract = dict(
             joints=["thumb", "index"], limits={name: dict(lower=-1, upper=1) for name in ["thumb", "index"]}
