@@ -103,6 +103,7 @@ def contract_fingerprints():
         "scripts/datagen/original_phone_contacts.py",
         "env/scene_manager/objects/rigid.py",
         "scripts/dexhands/bench/postprocess.py",
+        "scripts/dexhands/bench/native_trace_audit.py",
         "scripts/dexhands/bench/test_entry_contract.py",
         "scripts/dexhands/cup_grasp_demo.py",
         "scripts/g1d/scripted_demo.py",

@@ -51,7 +51,7 @@ class PosePlanner:
         starts = [seed, np.clip(seed + np.array([0, 0, 0.3, -0.3, 0, 0, 0]), self.lower, self.upper)]
         if self.previous_goal is not None:
             starts.insert(0, self.previous_goal)
-        starts.extend(self.preferred_seeds)
+        starts = list(self.preferred_seeds) + starts
         rng = np.random.default_rng(601)
         starts.extend(rng.uniform(self.lower, self.upper) for _ in range(4))
         for start in starts:

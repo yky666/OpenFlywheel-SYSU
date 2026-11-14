@@ -38,6 +38,9 @@ class PhoneTask(JointSegments, PropProbe):
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
         if self.expected_task == "g1d_put_phone_into_the_box":
             env.phone_monitor.update()
+        if "shoulder_yaw_upper_rad" in self.pinch_plan:
+            planner = self.planners[self.active_arm.arm_key]
+            planner.upper[2] = min(planner.upper[2], float(self.pinch_plan["shoulder_yaw_upper_rad"]))
         if "shoulder_roll_upper_rad" in self.pinch_plan:
             planner = self.planners[self.active_arm.arm_key]
             planner.upper[1] = min(planner.upper[1], float(self.pinch_plan["shoulder_roll_upper_rad"]))
@@ -73,7 +76,9 @@ class PhoneTask(JointSegments, PropProbe):
         self.phase = "plan_full_phone_task"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
         centre, object_rotation, extent, _, _ = self.object("target")
-        point = centre + object_rotation.apply([extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
+        point = centre + object_rotation.apply(
+            self.pinch_plan.get("object_point_local_m", [extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
+        )
         hover_height = float(self.pinch_plan.get("hover_height_m", 0.07))
         lift_height = float(self.pinch_plan.get("lift_height_m", 0.12))
         rotation = None
@@ -111,7 +116,18 @@ class PhoneTask(JointSegments, PropProbe):
         self.planning_reports["lateral_phone_pinch"] = dict(proposals=reports, native_validated=False)
         if rotation is None:
             raise GraspFailure("no_reachable_lateral_phone_pinch")
-        yield from self.move(arm, arm.grasp_point().copy(), arm.pose()[1], self.open_hand, 60, "preshape_phone_at_home")
+        self.phase = "preshape_phone_at_home"
+        hand_start = self.hand[arm.grip_key].copy()
+        home_q = arm.q().copy()
+        for index in range(60):
+            self.check_held()
+            yield self.command(
+                arm,
+                arm.grasp_point(),
+                arm.pose()[1],
+                hand_start + (index + 1) / 60 * (self.open_hand - hand_start),
+                joint_target=home_q,
+            )
         for goal, phase, frames in [
             (approach + [0, 0, hover_height], "hover_phone", 120),
             (approach, "approach_phone_edge", 90),
