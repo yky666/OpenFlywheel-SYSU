@@ -80,7 +80,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         start = self.hand[arm.grip_key].copy()
         target = self.closed_by_arm[arm.arm_key]
         anchor = self.object(label)[0].copy()
-        closure = ContactClosure(arm.robot.gripper_joints_name)
+        closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
         for index in range(90):
             if np.linalg.norm(self.object(label)[0][:2] - anchor[:2]) > 0.01:
                 raise GraspFailure("cup_displaced_during_opposed_pinch_" + label)

@@ -22,7 +22,10 @@ def digit_indices(names):
 
 
 class ContactClosure:
-    def __init__(self, names):
+    def __init__(self, names, preload_rad=0.0):
+        if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
+            raise ValueError("Bounded closure preload required")
+        self.preload_rad = float(preload_rad)
         self.indices = digit_indices(names)
         self.counts = {digit: 0 for digit in self.indices}
         self.latched = {}
@@ -36,5 +39,7 @@ class ContactClosure:
             if self.counts[digit] >= 2 and digit not in self.latched:
                 self.latched[digit] = np.asarray(previous)[indices].copy()
             if digit in self.latched:
-                target[indices] = self.latched[digit]
+                target[indices] = self.latched[digit] + np.clip(
+                    target[indices] - self.latched[digit], -self.preload_rad, self.preload_rad
+                )
         return target

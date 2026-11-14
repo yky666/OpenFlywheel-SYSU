@@ -35,6 +35,17 @@ class ContactControlTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             closure.update(third, third, [], "missing")
 
+    def test_optional_preload_stays_between_contact_latch_and_requested_target(self):
+        closure = ContactClosure(["thumb", "index", "middle", "ring", "pinky"], preload_rad=0.06)
+        first = closure.update(np.ones(5) * 0.3, np.ones(5) * 0.2, ["thumb", "index"])
+        second = closure.update(np.ones(5) * 0.5, first, ["thumb", "index"])
+        np.testing.assert_allclose(second[:2], 0.36)
+        self.assertTrue(np.all(second <= 0.5))
+        third = closure.update(np.ones(5) * 0.32, second, ["thumb", "index"])
+        np.testing.assert_allclose(third[:2], 0.32)
+        with self.assertRaises(ValueError):
+            ContactClosure(["thumb"], preload_rad=0.2)
+
     def test_unknown_joint_is_rejected(self):
         with self.assertRaises(ValueError):
             ContactClosure(["palm_motor"])

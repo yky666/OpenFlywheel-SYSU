@@ -58,6 +58,8 @@ class PosePlanner:
             angle_error_deg=float(np.degrees(np.linalg.norm(error[3:6]) / 0.3)),
             goal_rad=best.x.tolist(),
             native_validated=False,
+            calibrated_chain_frame=frame.tolist(),
+            measured_seed_rad=q.tolist(),
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
         return best.x.copy() if valid else None

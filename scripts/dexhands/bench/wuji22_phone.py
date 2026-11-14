@@ -63,23 +63,27 @@ class PhoneTask(JointSegments, PropProbe):
         point = centre + object_rotation.apply([extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
         rotation = None
         reports = []
-        for angle in [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]:
-            tangent = Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
-            _, candidate = wrist_target(self.case["hand_proposal"], point, [0, 0, 1], tangent, [0, 0, -1])
-            for offset in [[0.07, 0, 0], [0, -0.07, 0]]:
-                approach = point + offset
-                targets = [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
-                accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
-                reports.append(
-                    dict(
-                        yaw_deg=angle,
-                        approach_offset_m=offset,
-                        accepted=accepted,
-                        **self.planners[arm.arm_key].last_report,
+        for sign in [-1, 1]:
+            for angle in [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]:
+                tangent = Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
+                _, candidate = wrist_target(self.case["hand_proposal"], point, [0, 0, sign], tangent, [0, 0, -1])
+                for offset in [[0, -0.07, 0], [0.07, 0, 0]]:
+                    approach = point + offset
+                    targets = [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+                    accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
+                    reports.append(
+                        dict(
+                            axis_sign=sign,
+                            yaw_deg=angle,
+                            approach_offset_m=offset,
+                            accepted=accepted,
+                            **self.planners[arm.arm_key].last_report,
+                        )
                     )
-                )
-                if accepted:
-                    rotation = candidate
+                    if accepted:
+                        rotation = candidate
+                        break
+                if rotation is not None:
                     break
             if rotation is not None:
                 break
@@ -95,7 +99,7 @@ class PhoneTask(JointSegments, PropProbe):
             yield from self.move(arm, goal, rotation, self.open_hand, frames, phase)
             yield from self.wait_pose(arm, "target", goal, rotation)
         self.phase = "close_phone_thumb_index"
-        closure = ContactClosure(arm.robot.gripper_joints_name)
+        closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
         anchor = self.object("target")[0].copy()
         for index in range(90):
             if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
