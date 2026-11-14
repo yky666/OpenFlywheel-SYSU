@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -320,6 +321,13 @@ def refresh():
             state = json.loads(scheduler.read_text())
             case["status"] = state["status"]
             case["scheduler_checked_at"] = state.get("updated_at")
+            log = scheduler.with_suffix(".job.log")
+            if state["status"] == "running_job" and log.exists():
+                with log.open("rb") as stream:
+                    stream.seek(max(0, log.stat().st_size - 65536))
+                    steps = re.findall(rb"env0 step: \x1b\[[0-9;]*m([0-9]+) /", stream.read())
+                if steps:
+                    case["live_frames"] = int(steps[-1])
         qa = directory / "qa.json"
         if qa.exists():
             report = json.loads(qa.read_text())
@@ -499,6 +507,12 @@ def watch():
     published_media = {}
     while not (RUN / "stop-publisher").exists():
         progress = refresh()
+        # Copy a whole update once so the platform rescans once per batch,
+        # rather than once for each camera/result pair while progress goes stale.
+        batch = RUN / "publication_batches" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        batch.mkdir(parents=True)
+        write_json(batch / "progress.json", progress)
+        changed = {}
         for case in progress["cases"]:
             if not case.get("media"):
                 continue
@@ -518,36 +532,22 @@ def watch():
             ):
                 published_media[case["id"]] = digest
                 continue
-            staging = RUN / "publication" / case["id"]
-            staging.mkdir(parents=True, exist_ok=True)
-            for name in ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]:
-                if (source / name).is_file():
-                    shutil.copy2(source / name, staging / name)
-            published = subprocess.run(
-                [
-                    str(publisher),
-                    "publish",
-                    str(staging),
-                    "output/roborsr_grasp_v4/episodes/" + case["id"],
-                ]
-            )
-            if published.returncode == 0:
-                published_media[case["id"]] = digest
-        published = subprocess.run(
-            [
-                str(publisher),
-                "publish",
-                str(RUN / "progress.json"),
-                "output/roborsr_grasp_v4/progress.json",
-            ]
-        )
+            staging = batch / "episodes" / case["id"]
+            staging.mkdir(parents=True)
+            for name in digest:
+                shutil.copy2(source / name, staging / name)
+            changed[case["id"]] = digest
+        published = subprocess.run([str(publisher), "publish", str(batch), "output/roborsr_grasp_v4"])
+        if published.returncode == 0:
+            published_media.update(changed)
         write_json(
             RUN / "publication_status.json",
-            {
-                "returncode": published.returncode,
-                "updated_at": datetime.now(UTC).isoformat(),
-                "retry_pending": published.returncode != 0,
-            },
+            dict(
+                returncode=published.returncode,
+                updated_at=datetime.now(UTC).isoformat(),
+                retry_pending=published.returncode != 0,
+                batched_episodes=len(changed),
+            ),
         )
         active = any(
             case["status"] in ["ready", "waiting_idle_gpu", "waiting_shared_gpu0", "starting_job", "running_job"]

@@ -69,8 +69,11 @@ class PublisherRecovery(unittest.TestCase):
                         campaign.subprocess, "run", return_value=SimpleNamespace(returncode=0)
                     ) as publish:
                         campaign.watch()
-            self.assertEqual(publish.call_count, 3)  # two progress snapshots and exactly one changed video
-            self.assertEqual((root / "publication/test/cam_head.mp4").read_bytes(), b"new-attempt")
+            self.assertEqual(publish.call_count, 2)  # each snapshot and all changed media are published together
+            self.assertEqual(
+                (Path(publish.call_args_list[-1].args[0][2]) / "episodes/test/cam_head.mp4").read_bytes(),
+                b"new-attempt",
+            )
 
     def test_publish_failure_is_retried(self):
         snapshots = [
