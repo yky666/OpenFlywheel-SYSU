@@ -31,3 +31,6 @@ Current recovery snapshot also exposes the nine manufacturer-frame prop plans an
 V4 reads a separate r2s output root, selected by default with V2/V3 history retained. School V2/V3 clips explicitly identify the stale USD; V4 identifies GLB-recovered four-panel geometry and pending new collision/native validation. Source GLB, metre/table check and unchanged shared library are disclosed.
 
 V4 verification: 48 Web/account/member/workspace tests passed; inline JavaScript syntax passed. New-scene native validation remains pending.
+
+## 2026-11-14 retained failed attempts and GPU continuity
+V4 retests preserve prior failure clips in a timestamp-constrained history root, with explicit previous-failure buttons and independent native/QA verdicts. Added continuous GPU reservation status; waiting is never presented as running. Validation: 49 Web/account/member/workspace checks passed; inline JavaScript syntax passed. Deploy through r2s-web only.

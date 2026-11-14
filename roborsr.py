@@ -156,7 +156,14 @@ def route(handler):
         if not re.fullmatch(r"[a-z0-9_]+", case_id):
             handler.send_json({"error": "回放编号无效"}, 400)
             return True
-        target = root / "episodes" / case_id / (camera + ".mp4")
+        history = query.get("history", [""])[0]
+        if history:
+            if attempt != "grasp-v4" or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", history):
+                handler.send_json({"error": "历史回放编号无效"}, 400)
+                return True
+            target = root / "history" / case_id / history / (camera + ".mp4")
+        else:
+            target = root / "episodes" / case_id / (camera + ".mp4")
         send_media(handler, target, root=root)
         return True
     try:

@@ -48,6 +48,28 @@ class CandidateIsolation(unittest.TestCase):
                 self.assertEqual(bad.response[0], 400)
 
 
+class RevisionHistory(unittest.TestCase):
+    def test_history_video_range_and_traversal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_wuji_hand2_2__g1d_school__g1d_pour_beans_cup_to_cup"
+            stamp = "20261114T134211Z"
+            directory = root / "history" / case / stamp
+            directory.mkdir(parents=True)
+            (directory / "cam_head.mp4").write_bytes(b"previous-failure")
+            with patch.object(roborsr, "CANDIDATE_V4_ROOT", root):
+                url = "/roborsr/media?attempt=grasp-v4&case=" + case + "&camera=cam_head&history="
+                handler = Handler(url + stamp)
+                handler.headers["Range"] = "bytes=0-3"
+                roborsr.route(handler)
+                self.assertEqual(handler.response[0], 206)
+                self.assertEqual(handler.wfile.getvalue(), b"prev")
+                for invalid in ["../accounts.sqlite3", "%2e%2e%2fprivate", "unknown"]:
+                    handler = Handler(url + invalid)
+                    roborsr.route(handler)
+                    self.assertEqual(handler.response[0], 400)
+
+
 class LegacyArchive(unittest.TestCase):
     def test_archived_page_data_video_and_traversal(self):
         with tempfile.TemporaryDirectory() as temporary:
