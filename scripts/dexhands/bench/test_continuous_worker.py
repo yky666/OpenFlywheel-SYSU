@@ -3,11 +3,18 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from scripts.dexhands.bench.continuous_worker import next_cases, reservation_ready
+from scripts.dexhands.bench.continuous_worker import next_cases, reservation_ready, source_admitted
 
 
 class ContinuousWorkerTests(unittest.TestCase):
+    def test_source_refresh_window_waits_instead_of_crashing_the_dispatcher(self):
+        with patch("scripts.dexhands.bench.campaign.check_contract_receipt", side_effect=RuntimeError("stale")):
+            self.assertFalse(source_admitted())
+        with patch("scripts.dexhands.bench.campaign.check_contract_receipt", return_value=None):
+            self.assertTrue(source_admitted())
+
     def test_does_not_repeat_completed_or_unimplemented_tasks(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

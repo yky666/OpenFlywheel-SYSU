@@ -64,6 +64,14 @@ def reservation_ready(root, gpu):
         return False
 
 
+def source_admitted():
+    try:
+        campaign.check_contract_receipt()
+        return True
+    except (FileNotFoundError, RuntimeError):
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--gpu", type=int, required=True)
@@ -123,7 +131,14 @@ def main():
                     )
                     if free < 8000:
                         break
-                    campaign.check_contract_receipt()
+                    if not source_admitted():
+                        write_status(
+                            status,
+                            dict(
+                                status="waiting_for_source_admission", gpu=args.gpu, owner=os.getpid(), case=case["id"]
+                            ),
+                        )
+                        break
                     state_path = root / "queues" / (case["id"] + ".json")
                     stop_waiter(state_path, case["id"])
                     env = bound_environment(card)
