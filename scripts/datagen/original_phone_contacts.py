@@ -26,6 +26,8 @@ def forbidden_impulse(batches, identity, baseline_active):
             intended = False
             for robot, other in ((a, b), (b, a)):
                 finger = robot.split("/")[-1].startswith(("right_dex1_finger_link_1", "right_dex1_finger_link_2"))
+                if "finger_groups" in identity:
+                    finger = identity["finger_groups"].get(robot) in {"thumb", "index"}
                 intended |= robot in robots and finger and other == identity["phone_path"]
             if intended:
                 continue
@@ -62,7 +64,7 @@ def replay_events(active, batches, previous_id=0):
     return active, callback_id
 
 
-def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path):
+def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path, finger_groups=None):
     phone_box = False
     phone_robot = False
     box_robot = False
@@ -80,12 +82,23 @@ def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path):
                 for index in (1, 2):
                     if path.split("/")[-1].startswith("right_dex1_finger_link_" + str(index)):
                         right_fingers.add(index)
+    if finger_groups is not None:
+        digits = {
+            finger_groups.get(path)
+            for row in active.values()
+            if phone_path in (row["actor0"], row["actor1"])
+            for path in (row["actor0"], row["actor1"])
+            if path in robot_paths
+        }
+        held = {"thumb", "index"} <= digits
+    else:
+        held = right_fingers == {1, 2}
     return dict(
         phone_box_contact=bool(phone_box),
         phone_robot_contact=bool(phone_robot),
         box_robot_contact=bool(box_robot),
         phone_cradle_contact=bool(phone_cradle),
-        held=right_fingers == {1, 2},
+        held=held,
     )
 
 

@@ -68,7 +68,8 @@ def scene_spec(env_cfg, root=ROOT, *, assets=None):
     """Read geometry/height and station from the original source, never a substitute."""
     from scripts.g1d.build_asset import SCENES as sources
 
-    canonical = STATION_VARIANTS.get(env_cfg, env_cfg)
+    hand_stations = {"rsr30_" + scene + "_wuji_hand2_2": scene for scene in SCENES}
+    canonical = hand_stations.get(env_cfg, STATION_VARIANTS.get(env_cfg, env_cfg))
     if canonical not in SCENES:
         raise ValueError(f"Original fixed-base Dex1 environment required: {env_cfg}")
     root = Path(root)

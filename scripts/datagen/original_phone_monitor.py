@@ -81,6 +81,12 @@ class Monitor:
         self.key = rm.robot_key[rm.robot_list.index(self.right_robot)]
         self.left_key = rm.robot_key[rm.robot_list.index(self.left_robot)]
         self.origin = as_np(env.scene_manager.env_origins[0]).reshape(3)
+        self.native_hand = None
+        if self.right_robot.asset_name == "g1d_wuji_hand2_2":
+            from scripts.g1d.native_hand import NativeHand
+
+            self.native_hand = NativeHand(env, self.right_robot, "right")
+            self.identity["finger_groups"] = self.native_hand.contact_groups(self.contacts.robot_paths)
         self.initial = self.last = None
         self.last_step = -1
         self.stable_frames = 0
@@ -103,6 +109,11 @@ class Monitor:
         fingers = as_np(self.key.data.joint_pos[0, list(robot.gripper_joint_indices)])
         # G1-D's fixed two-finger mapping: -0.02 open, +0.0245 closed.
         opening = float(np.clip((0.0245 - fingers.mean()) / 0.0445, 0, 1))
+        grasp_point = ee[:3] - self.origin + shape.rotation(ee[3:]).apply([0.12, 0, 0])
+        if self.native_hand is not None:
+            # Measured thumb/index query separation, not the commanded posture.
+            opening = float(np.clip((self.native_hand.gap() - 0.0112) / 0.022, 0, 1))
+            grasp_point = self.native_hand.midpoint()
         velocities = []
         for label in ("phone", "box"):
             obj = self.objects[label]
@@ -119,7 +130,7 @@ class Monitor:
             physics_time_s=float(self.env.sim.sim.current_time),
             right_gripper_open=opening,
             finger_positions=fingers,
-            right_grasp_point=ee[:3] - self.origin + shape.rotation(ee[3:]).apply([0.12, 0, 0]),
+            right_grasp_point=grasp_point,
             left_arm_joints=as_np(self.left_key.data.joint_pos[0, list(self.left_robot.arm_joint_indices)]),
             right_arm_joints=as_np(self.key.data.joint_pos[0, list(self.right_robot.arm_joint_indices)]),
             robot_root_pose=root,
