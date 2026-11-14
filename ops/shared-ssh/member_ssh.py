@@ -258,7 +258,7 @@ def serve(member):
     execution = ['systemd-run', '--user', '--quiet', '--wait', '--collect', '--unit=' + unit,
                  '--pty' if sys.stdin.isatty() else '--pipe',
                  '-p', 'MemoryMax=32G' if gpu else 'MemoryMax=4G',
-                 '-p', 'CPUQuota=400%' if gpu else 'CPUQuota=200%', '-p', 'TasksMax=256' if gpu else 'TasksMax=128',
+                 '-p', 'CPUQuota=400%' if gpu else 'CPUQuota=200%', '-p', 'TasksMax=1024' if gpu else 'TasksMax=128',
                  '-p', 'RuntimeMaxSec=28800', '-p', 'UMask=0077',
                  '--', '/usr/bin/python3', '-I', str(INSTALL / 'member_ssh.py'),
                  'sandbox-exec', member, json.dumps(gpu), original]
