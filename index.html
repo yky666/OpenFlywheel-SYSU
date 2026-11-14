@@ -5693,7 +5693,16 @@ async function sync(quiet = false) {
   UI.syncing = true;
   renderNav();
   try {
-    const n = await api('/api/scan', {method: 'POST'});
+    let job = await api('/api/scan', {method: 'POST'});
+    if (job.running && !quiet) toast('已开始后台同步，完成后会更新结果。');
+    while (job.running) {
+      await new Promise(resolve => setTimeout(resolve, 5000));
+      const info = await api('/api/info');
+      if (!info.inventory_scan) throw new Error('后台未返回同步状态，请刷新后重试');
+      job = info.inventory_scan;
+    }
+    if (job.error) throw new Error(job.error);
+    const n = job.result || job;
     await load();
     if (!quiet) toast(`同步完成：场景 ${n.scene} · 物体 ${n.object} · 本体 ${n.embodiment} · 任务 ${n.task} · 回合 ${n.episode}`);
   } catch (err) { reportError(err, `同步失败：${err.message}`); }

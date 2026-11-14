@@ -1,5 +1,7 @@
 # School Web handoff
 
+2026-11-15 roborsr/bench: wait for the simulation backend’s explicit asynchronous scan status before showing sync totals; preserve legacy synchronous responses. In-flight/zero-frame Bench cases show pending verdicts rather than archived failure values.
+
 2026-11-15 roborsr/bench: focus the live page on Wuji2.2; expose the five independent QA stages and omit video buttons for zero-frame initialization failures. Historical physical failures remain playable. Native and standard-QA success still require separate evidence. Validation: JS syntax and RoboRSR/account route tests pass; broader suites hit existing low-disk upload rejections and member-sim 30 s timeout.
 
 2026-11-13 RoboRSR read-only progress and media routes. Public /roborsr displays 60 three-hand/task/scene combinations, execution state, native TaskEnv verdict and standard-QA state from r2s-published output. Media filenames and case IDs are constrained to this campaign. Existing authenticated platform APIs retain their route and identity handling. Added homepage link. Source is in branch roborsr/bench, previous live commit cbbb077bebfae364356e6672ccccef316af99a97.
