@@ -13,6 +13,7 @@ from scipy.spatial.transform import Rotation
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
 from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.g1d.dexterous_prop_adapter import wrist_target
@@ -25,11 +26,18 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             raise ValueError("Only Wuji2.2 is currently admitted")
         self.proposals = json.loads(os.environ["ROBORSR_CASE_JSON"])["cup_pinch_proposals"]
         self.open_by_arm, self.closed_by_arm = {}, {}
+        self.hand_screens = {}
+        self.table_hull, self.table_paths = native_table(self)
         for arm, side in zip(self.arms, ["left", "right"]):
             proposal = self.proposals[side]
             arm.REACH = np.asarray(proposal["open"]["pinch_midpoint_hand_frame_m"])
             self.open_by_arm[arm.arm_key] = np.asarray(proposal["open"]["positions_rad"])
             self.closed_by_arm[arm.arm_key] = np.asarray(proposal["closed"]["positions_rad"])
+            from pathlib import Path
+
+            root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+            contract = json.loads((root / "model_contract.json").read_text())
+            self.hand_screens[arm.arm_key] = HandMeshScreen(root / "robot.urdf", contract["hands"][side])
         self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
 
     def wait_pose(self, arm, label, point, rotation, frames=450):
@@ -54,6 +62,33 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                         tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
                         _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
                         approach = point + [side * 0.07, 0, 0]
+                        obstacles = [self.table_hull] + [object_hull(self, item) for item in self.objects]
+                        screen = self.hand_screens[arm.arm_key]
+                        open_clear, why = screen.clear(point, rotation, proposals["open"], obstacles)
+                        closed_clear, why_closed = screen.clear(
+                            point,
+                            rotation,
+                            proposals["closed"],
+                            obstacles,
+                            allowed_label=label,
+                            reach=proposals["open"]["pinch_midpoint_hand_frame_m"],
+                        )
+                        if not open_clear or not closed_clear:
+                            reports.append(
+                                dict(
+                                    height_m=height,
+                                    axis_sign=sign,
+                                    yaw_deg=yaw,
+                                    swivel_deg=swivel,
+                                    accepted=False,
+                                    mesh_rejection=why or why_closed,
+                                    native_validated=False,
+                                )
+                            )
+                            self.planning_reports[label + "_pinch_frame"] = dict(
+                                proposals=reports, native_validated=False
+                            )
+                            continue
                         accepted = all(
                             self.planners[arm.arm_key].solve(p, rotation) is not None
                             for p in [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
@@ -168,6 +203,8 @@ def eval_one_episode(TASK_ENV, model_client):
 if __name__ == "__main__":
     gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
     base.demo.main(
-        extra_kit_args=f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}",
+        extra_kit_args=(
+            f"--/app/extensions/fsWatcherEnabled=false --/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+        ),
         policy_module="scripts.dexhands.bench.wuji22_pinch_pour",
     )

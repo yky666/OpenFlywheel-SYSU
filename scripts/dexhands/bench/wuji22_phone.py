@@ -46,7 +46,12 @@ class PhoneTask(JointSegments, PropProbe):
             planner = self.planners[self.active_arm.arm_key]
             planner.upper[1] = min(planner.upper[1], float(self.pinch_plan["shoulder_roll_upper_rad"]))
         from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
+        from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table
 
+        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+        contract = json.loads((root / "model_contract.json").read_text())
+        self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])
+        self.table_hull, self.table_paths = native_table(self)
         self.arm_mesh_guard = ArmMeshGuard(self)
         self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
             self.active_arm, q
@@ -111,6 +116,37 @@ class PhoneTask(JointSegments, PropProbe):
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):
                     approach = point + offset
+                    from scripts.dexhands.bench.hand_mesh_screen import object_hull
+
+                    labels = (
+                        [self.prop_label, "box", "cradle"]
+                        if self.expected_task.endswith("box")
+                        else [self.prop_label, "folder_home"]
+                    )
+                    obstacles = [self.table_hull] + [object_hull(self, label) for label in labels]
+                    open_clear, why = self.hand_mesh_screen.clear(
+                        point, candidate, self.case["hand_proposal"], obstacles
+                    )
+                    closed_clear, why_closed = self.hand_mesh_screen.clear(
+                        point,
+                        candidate,
+                        self.case["closed_proposal"],
+                        obstacles,
+                        allowed_label=self.prop_label,
+                        reach=self.case["hand_proposal"]["pinch_midpoint_hand_frame_m"],
+                    )
+                    if not open_clear or not closed_clear:
+                        reports.append(
+                            dict(
+                                axis_sign=sign,
+                                yaw_deg=angle,
+                                approach_offset_m=offset,
+                                accepted=False,
+                                mesh_rejection=why or why_closed,
+                                native_validated=False,
+                            )
+                        )
+                        continue
                     targets = [point, approach, approach + [0, 0, hover_height], point + [0, 0, lift_height]]
                     accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
                     reports.append(
@@ -232,6 +268,8 @@ def eval_one_episode(TASK_ENV, model_client):
 if __name__ == "__main__":
     gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
     base.demo.main(
-        extra_kit_args=f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}",
+        extra_kit_args=(
+            f"--/app/extensions/fsWatcherEnabled=false --/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+        ),
         policy_module="scripts.dexhands.bench.wuji22_phone",
     )

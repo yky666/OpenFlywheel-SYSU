@@ -83,6 +83,8 @@ def eval_one_episode(TASK_ENV, model_client):
 if __name__ == "__main__":
     gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
     base.demo.main(
-        extra_kit_args=f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}",
+        extra_kit_args=(
+            f"--/app/extensions/fsWatcherEnabled=false --/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+        ),
         policy_module="scripts.dexhands.bench.wuji22_folder",
     )
