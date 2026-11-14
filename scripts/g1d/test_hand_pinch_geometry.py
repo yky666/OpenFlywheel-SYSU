@@ -3,9 +3,11 @@
 import json
 from pathlib import Path
 import unittest
+
 import numpy as np
-from scripts.g1d.hand_pinch_geometry import HandPinchGeometry
+
 from scripts.dexhands.cup_grasp_demo import HANDS
+from scripts.g1d.hand_pinch_geometry import HandPinchGeometry
 
 
 class PinchGeometryTest(unittest.TestCase):
@@ -25,6 +27,35 @@ class PinchGeometryTest(unittest.TestCase):
                 self.assertFalse(result["collision_validated"])
             with self.assertRaises(ValueError):
                 geometry.points([float("nan")] * 20)
+
+
+class NativeContactIdentityTest(unittest.TestCase):
+    def test_only_registered_opposed_digits_credit_phone_grasp(self):
+        from scripts.datagen.original_phone_contacts import contact_metrics
+
+        identity = dict(
+            phone_path="/phone",
+            box_path="/box",
+            cradle_path="/cradle",
+            robot_paths=["/robot/r_thumb", "/robot/r_index", "/robot/r_middle"],
+        )
+        groups = {"/robot/r_thumb": "thumb", "/robot/r_index": "index", "/robot/r_middle": "middle"}
+
+        def rows(*actors):
+            return {i: dict(actor0="/phone", actor1=actor) for i, actor in enumerate(actors)}
+
+        self.assertFalse(
+            contact_metrics(rows("/robot/r_index", "/robot/r_middle"), **identity, finger_groups=groups)["held"]
+        )
+        self.assertTrue(
+            contact_metrics(rows("/robot/r_thumb", "/robot/r_index"), **identity, finger_groups=groups)["held"]
+        )
+        self.assertFalse(
+            contact_metrics(rows("/foreign/r_thumb", "/robot/r_index"), **identity, finger_groups=groups)["held"]
+        )
+        # Existing Dex1 callers retain the original bilateral-link requirement.
+        identity["robot_paths"] = ["/robot/right_dex1_finger_link_1", "/robot/right_dex1_finger_link_2"]
+        self.assertTrue(contact_metrics(rows(*identity["robot_paths"]), **identity)["held"])
 
 
 if __name__ == "__main__":

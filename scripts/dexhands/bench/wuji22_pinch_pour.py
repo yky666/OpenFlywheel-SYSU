@@ -45,19 +45,34 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         centre, _, _, bottom, _ = self.object(label)
         side = -1 if index == 0 else 1
         proposals = self.proposals["left" if index == 0 else "right"]
+        reports = []
         for height in [0.065, 0.075, 0.055]:
             point = np.r_[centre[:2], bottom + height]
-            for yaw in [0, -15, 15, -30, 30]:
-                axis = Rotation.from_euler("z", yaw, degrees=True).apply([side, 0, 0])
-                _, rotation = wrist_target(proposals["open"], point, axis, [0, 0, -1], [0, 0, -1])
-                approach = point + [side * 0.07, 0, 0]
-                if all(
-                    self.planners[arm.arm_key].solve(p, rotation) is not None
-                    for p in [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
-                ):
-                    self.planning_reports[label] = dict(height_m=height, yaw_deg=yaw, native_validated=False)
-                    self.grip_height[label] = height
-                    return point, rotation, approach
+            for sign in [1, -1]:
+                for yaw in [0, -30, 30, -60, 60, 90]:
+                    axis = Rotation.from_euler("z", yaw, degrees=True).apply([side * sign, 0, 0])
+                    for swivel in [0, -30, 30, -60, 60, -90, 90, 180]:
+                        tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
+                        _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
+                        approach = point + [side * 0.07, 0, 0]
+                        accepted = all(
+                            self.planners[arm.arm_key].solve(p, rotation) is not None
+                            for p in [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+                        )
+                        reports.append(
+                            dict(
+                                height_m=height,
+                                axis_sign=sign,
+                                yaw_deg=yaw,
+                                swivel_deg=swivel,
+                                accepted=accepted,
+                                **self.planners[arm.arm_key].last_report,
+                            )
+                        )
+                        self.planning_reports[label] = dict(proposals=reports, native_validated=False)
+                        if accepted:
+                            self.grip_height[label] = height
+                            return point, rotation, approach
         raise GraspFailure("no_reachable_opposed_cup_pinch_" + label)
 
     def close_pinch(self, arm, label, point, rotation):

@@ -1,0 +1,151 @@
+"""Wuji2.2 phone grasp, lift, place and release under the original native judge."""
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from scripts.dexhands.bench import beans_demo as base
+from scripts.dexhands.bench.contact_control import ContactClosure
+from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.joint_segments import JointSegments
+from scripts.dexhands.bench.prop_probe import PropProbe
+from scripts.g1d.dexterous_prop_adapter import wrist_target
+
+
+class PhoneTask(JointSegments, PropProbe):
+    prop_label = "phone"
+
+    def __init__(self, env):
+        super().__init__(env)
+        if self.model != "g1d_wuji_hand2_2" or env.task_name != "g1d_put_phone_into_the_box":
+            raise ValueError("Only the original phone task with Wuji2.2 is admitted")
+        self.released = self.verified_lift = False
+        for arm in self.arms:
+            self.hand[arm.grip_key] = base.demo.as_np(
+                arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]
+            ).copy()
+
+    def object(self, label):
+        return super().object("phone" if label == "target" else label)
+
+    @property
+    def grasp_validated(self):
+        return self.verified_lift
+
+    def check_held(self):
+        if self.env.phone_monitor.safety_violation:
+            raise GraspFailure("original_phone_safety: " + self.env.phone_monitor.safety_violation)
+        row = self.telemetry.sample()["target"]
+        if self.gate.acquired and not self.released and not {"thumb", "index"} <= set(row["fingers"]):
+            raise GraspFailure("opposed_phone_contact_lost")
+        if not self.released:
+            super().check_held()
+
+    def finish_check(self):
+        if not self.verified_lift or not self.env.phone_monitor.update() or not bool(self.env.task_success[0]):
+            raise GraspFailure("original_phone_complete_task_not_passed")
+
+    def actions(self):
+        arm = self.active_arm
+        self.phase = "plan_full_phone_task"
+        yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+        centre, object_rotation, extent, _, _ = self.object("target")
+        point = centre + object_rotation.apply([extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
+        rotation = None
+        for angle in [0, -15, 15, -30, 30]:
+            tangent = Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
+            _, candidate = wrist_target(self.case["hand_proposal"], point, [0, 0, 1], tangent, [0, 0, -1])
+            approach = point + [0.07, 0, 0]
+            targets = [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+            if all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets):
+                rotation = candidate
+                self.planning_reports["lateral_phone_pinch"] = dict(yaw_deg=angle, native_validated=False)
+                break
+        if rotation is None:
+            raise GraspFailure("no_reachable_lateral_phone_pinch")
+        yield from self.move(arm, arm.grasp_point().copy(), arm.pose()[1], self.open_hand, 60, "preshape_phone_at_home")
+        for goal, phase, frames in [
+            (approach + [0, 0, 0.07], "hover_phone", 120),
+            (approach, "approach_phone_edge", 90),
+            (point, "align_phone_pinch", 90),
+        ]:
+            yield from self.move(arm, goal, rotation, self.open_hand, frames, phase)
+            yield from self.wait_pose(arm, "target", goal, rotation)
+        self.phase = "close_phone_thumb_index"
+        closure = ContactClosure(arm.robot.gripper_joints_name)
+        anchor = self.object("target")[0].copy()
+        for index in range(90):
+            if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
+                raise GraspFailure("phone_displaced_during_close")
+            self.check_held()
+            row = self.telemetry.sample()["target"]
+            fraction = (index + 1) / 90
+            hand = closure.update(
+                self.open_hand + fraction * (self.closed_hand - self.open_hand),
+                self.hand[arm.grip_key],
+                row["fingers"],
+                row["sensor_error"],
+            )
+            yield self.command(arm, point, rotation, hand)
+        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
+        lift = point + [0, 0, 0.12]
+        yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_phone")
+        yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
+        self.verified_lift = True
+        # Compensate the measured object-to-hand transform, not an assumed TCP centre.
+        phone_centre, phone_rotation, _, _, _ = self.object("target")
+        box_centre, _, _, _, box_top = self.object("box")
+        goal_centre = np.r_[box_centre[:2], box_top + 0.04]
+        delta = Rotation.identity() * phone_rotation.inv()
+        goal_rotation = delta * arm.pose()[1]
+        goal = goal_centre + delta.apply(arm.grasp_point() - phone_centre)
+        yield from self.move(arm, goal + [0, 0, 0.06], goal_rotation, self.closed_hand, 150, "transfer_phone_above_box")
+        yield from self.wait_pose(arm, "target", goal + [0, 0, 0.06], goal_rotation)
+        yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
+        yield from self.wait_pose(arm, "target", goal, goal_rotation)
+        self.released = True
+        self.gate.acquired.clear()
+        self.gate.lifted.clear()
+        self.grasp_hand.pop(arm.arm_key, None)
+        start = self.hand[arm.grip_key].copy()
+        self.phase = "release_phone_into_box"
+        for index in range(60):
+            self.check_held()
+            yield self.command(arm, goal, goal_rotation, start + (index + 1) / 60 * (self.open_hand - start))
+        retreat = goal + [0.10, 0, 0.14]
+        yield from self.move(arm, retreat, goal_rotation, self.open_hand, 120, "withdraw_phone_hand")
+        yield from self.wait_pose(arm, "target", retreat, goal_rotation)
+        self.phase = "original_phone_final_stability"
+        for _ in range(120):
+            self.check_held()
+            if self.env.phone_monitor.update():
+                return
+            yield self.command(arm, retreat, goal_rotation, self.open_hand)
+        raise GraspFailure("original_phone_final_stability_not_met")
+
+
+def eval_one_episode(TASK_ENV, model_client):
+    original = base.CupPour
+    try:
+        base.CupPour = PhoneTask
+        return base.eval_one_episode(TASK_ENV, model_client)
+    finally:
+        base.CupPour = original
+        monitor = TASK_ENV.phone_monitor
+        output = Path(os.environ["ROBORSR_EPISODE_DIR"])
+        if monitor is not None and output.exists():
+            (output / "original_phone_summary.json").write_text(json.dumps(monitor.summary(), indent=2))
+            if monitor.frames:
+                np.savez_compressed(output / "original_phone_native.npz", **monitor.privileged())
+
+
+if __name__ == "__main__":
+    gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
+    base.demo.main(
+        extra_kit_args=f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}",
+        policy_module="scripts.dexhands.bench.wuji22_phone",
+    )

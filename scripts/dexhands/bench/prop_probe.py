@@ -23,7 +23,9 @@ class PropTelemetry:
 
         self.expert = expert
         lm = expert.layout
-        self.path = lm.get_scene_object(0, lm.get_instance_name(0, "target")).usd_prim_path
+        self.path = lm.get_scene_object(
+            0, lm.get_instance_name(0, getattr(expert, "prop_label", "target"))
+        ).usd_prim_path
         if expert.case["task"] == "g1d_bimanual_unscrew":
             self.path += "/cap"
         self.contacts = NativeContacts(expert.env, self.path, self.path, "/no_cradle")

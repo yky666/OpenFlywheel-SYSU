@@ -75,6 +75,7 @@ def contract_fingerprints():
         "scripts/dexhands/bench/prop_signed.py",
         "scripts/dexhands/bench/wuji22_refine.py",
         "scripts/dexhands/bench/wuji22_pinch_pour.py",
+        "scripts/dexhands/bench/wuji22_phone.py",
         "scripts/g1d/hand_pinch_geometry.py",
         "scripts/g1d/native_hand.py",
         "scripts/datagen/original_phone_monitor.py",
@@ -291,6 +292,7 @@ def prepare():
         "scripts/dexhands/bench/prop_signed.py",
         "scripts/dexhands/bench/wuji22_refine.py",
         "scripts/dexhands/bench/wuji22_pinch_pour.py",
+        "scripts/dexhands/bench/wuji22_phone.py",
         "scripts/g1d/hand_pinch_geometry.py",
         "scripts/g1d/native_hand.py",
         "scripts/datagen/original_phone_monitor.py",
@@ -424,6 +426,7 @@ def run_one(case_id):
         "prop_signed_frame_v1": "prop_signed.py",
         "wuji22_joint_segments_v1": "wuji22_refine.py",
         "wuji22_opposed_pinch_pour_v1": "wuji22_pinch_pour.py",
+        "wuji22_phone_full_v1": "wuji22_phone.py",
         "expanded_grasp_search_v1": "beans_search.py",
     }
     if variant not in entries:
