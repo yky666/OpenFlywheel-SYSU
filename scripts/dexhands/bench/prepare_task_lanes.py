@@ -25,6 +25,12 @@ ASSETS = [
 def prepare(props_only=False):
     root, run = campaign.ROOT, campaign.RUN
     manifest = json.loads((run / "manifest.json").read_text())
+    alias = root / "Assets/Object/RoboDojo/Articulation/rsr_nongfu_native_bottle"
+    alias.mkdir(exist_ok=True)
+    if not (alias / "00000").exists():
+        (alias / "00000").symlink_to(
+            root / "Assets/Object/RoboDojo/Articulation/plastic_bottle/00000", target_is_directory=True
+        )
     queued = []
     for model in ["g1d_wuji_hand2_2", "g1d_wuji_hand2_1", "g1d_sharpa_wave"]:
         cup = next(
@@ -49,7 +55,7 @@ def prepare(props_only=False):
             destination = root / "Assets/Eval_Layout/RoboDojo" / cup["env_cfg"] / str(seed)
             destination.mkdir(parents=True, exist_ok=True)
             item = copy.deepcopy(template["Rigid"]["plastic_cup"][0])
-            category = asset.parent.name
+            category = "rsr_nongfu_native_bottle" if index == 2 else asset.parent.name
             half_z = float(meta["physics"]["size"][2]) / 2
             room = root / "Assets/Room" / template["Room"]["default"]
             usd = next(room.glob("*.usd"))

@@ -70,6 +70,7 @@ def contract_fingerprints():
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
         "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/prop_search.py",
         "scripts/dexhands/bench/beans_search.py",
         "scripts/dexhands/bench/contact_control.py",
         "scripts/dexhands/bench/continuous_worker.py",
@@ -277,6 +278,7 @@ def prepare():
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
         "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/prop_search.py",
         "scripts/dexhands/bench/beans_search.py",
         "scripts/dexhands/bench/contact_control.py",
         "scripts/dexhands/bench/continuous_worker.py",
@@ -391,6 +393,7 @@ def run_one(case_id):
         "wuji_thumb_first_v1": "beans_thumbfirst.py",
         "native_feedback_v1": "beans_feedback.py",
         "prop_pinch_probe_v1": "prop_probe.py",
+        "prop_frame_search_v1": "prop_search.py",
         "expanded_grasp_search_v1": "beans_search.py",
     }
     if variant not in entries:

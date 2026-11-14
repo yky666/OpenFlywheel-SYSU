@@ -4,6 +4,9 @@ import ast
 from pathlib import Path
 import unittest
 
+import numpy as np
+from scipy.spatial.transform import Rotation
+
 
 class PropScopeTests(unittest.TestCase):
     def test_probe_recorder_always_marks_full_task_and_qa_false(self):
@@ -21,6 +24,17 @@ class PropScopeTests(unittest.TestCase):
             if keyword.arg in {"native_task_success", "standard_qa_passed", "collection_qualified"}
         }
         self.assertEqual(fields, dict(native_task_success=False, standard_qa_passed=False, collection_qualified=False))
+
+    def test_swivel_search_preserves_the_thickness_axis_and_orthogonality(self):
+        tree = ast.parse(Path(__file__).with_name("prop_search.py").read_text())
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "candidate_tangents")
+        namespace = dict(np=np, Rotation=Rotation)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "candidate-frame", "exec"), namespace)
+        candidates = namespace["candidate_tangents"]([0, 0, 1], [0, 1, 0])
+        self.assertEqual(len(candidates), 8)
+        for _, tangent in candidates:
+            self.assertAlmostEqual(float(np.linalg.norm(tangent)), 1.0)
+            self.assertAlmostEqual(float(tangent[2]), 0.0)
 
     def test_cap_probe_returns_before_any_lift_or_twist(self):
         tree = ast.parse(Path(__file__).with_name("prop_probe.py").read_text())
