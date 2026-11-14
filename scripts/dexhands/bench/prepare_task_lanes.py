@@ -3,11 +3,11 @@
 Layouts are diagnostic proposals, not frozen benchmark or training admission.
 """
 
+import argparse
 import copy
 from datetime import UTC, datetime
 import hashlib
 import json
-from pathlib import Path
 import subprocess
 
 from scripts.dexhands.bench import campaign
@@ -22,7 +22,7 @@ ASSETS = [
 ]
 
 
-def prepare():
+def prepare(props_only=False):
     root, run = campaign.ROOT, campaign.RUN
     manifest = json.loads((run / "manifest.json").read_text())
     queued = []
@@ -45,13 +45,25 @@ def prepare():
                 continue
             asset = root / "Assets/Object" / asset_name
             meta = json.loads((asset / "metadata.json").read_text())
-            seed = 5100 + index
+            seed = 5300 + index
             destination = root / "Assets/Eval_Layout/RoboDojo" / cup["env_cfg"] / str(seed)
             destination.mkdir(parents=True, exist_ok=True)
             item = copy.deepcopy(template["Rigid"]["plastic_cup"][0])
             category = asset.parent.name
             half_z = float(meta["physics"]["size"][2]) / 2
-            table = template["Rigid"]["plastic_cup"][0]["default_pos"][2]
+            room = root / "Assets/Room" / template["Room"]["default"]
+            usd = next(room.glob("*.usd"))
+            code = (
+                "from pxr import Usd,UsdGeom; import sys; s=Usd.Stage.Open(sys.argv[1]); "
+                'p=next(p for p in s.Traverse() if p.GetName()=="Table"); '
+                'c=UsdGeom.BBoxCache(Usd.TimeCode.Default(),["default","render","proxy"]); '
+                "print(c.ComputeWorldBound(p).ComputeAlignedRange().GetMax()[2])"
+            )
+            table = float(
+                subprocess.check_output(
+                    [str(campaign.BASE / "envs/asset-tools/bin/python"), "-c", code, str(usd)], text=True
+                ).strip()
+            ) + float(template["Room"].get("default_pos", [0, 0, 0])[2])
             centre = [0.15, -0.48 if index == 1 else -0.42, table + (0 if index == 2 else half_z) + 0.001]
             item.update(
                 category=category,
@@ -109,6 +121,8 @@ def prepare():
                 layout_sha256=hashlib.sha256((destination / (task + "_0.json")).read_bytes()).hexdigest(),
             )
             queued.append(case["id"])
+        if props_only:
+            continue
         # Expanded search on the counter tests previous unreachable proposals with unchanged native gates.
         case = next(
             c
@@ -151,4 +165,7 @@ def prepare():
 
 
 if __name__ == "__main__":
-    print(json.dumps(prepare(), indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--props-only", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(prepare(props_only=args.props_only), indent=2))
