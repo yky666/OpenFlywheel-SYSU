@@ -68,6 +68,9 @@ def contract_fingerprints():
         "scripts/dexhands/bench/grasp_gate.py",
         "scripts/dexhands/bench/pose_plan.py",
         "scripts/dexhands/bench/beans_thumbfirst.py",
+        "scripts/dexhands/bench/beans_feedback.py",
+        "scripts/dexhands/bench/contact_control.py",
+        "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
         "scripts/g1d/dexterous_contacts.py",
@@ -129,6 +132,7 @@ def contract_preflight():
             "scripts.dexhands.bench.test_entry_contract",
             "scripts.dexhands.bench.test_measured_hands",
             "scripts.dexhands.bench.test_grasp_gate",
+            "scripts.dexhands.bench.test_contact_control",
         ],
         cwd=ROOT,
         capture_output=True,
@@ -256,6 +260,9 @@ def prepare():
         "scripts/dexhands/bench/grasp_gate.py",
         "scripts/dexhands/bench/pose_plan.py",
         "scripts/dexhands/bench/beans_thumbfirst.py",
+        "scripts/dexhands/bench/beans_feedback.py",
+        "scripts/dexhands/bench/contact_control.py",
+        "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
         "scripts/g1d/dexterous_contacts.py",
@@ -344,7 +351,11 @@ def run_one(case_id):
     environment["ROBORSR_USD_CACHE_DIR"] = str(usd_cache)
     gpu = environment.get("ROBODOJO_GPU_INDEX", "0")
     variant = case.get("expert_variant", "default")
-    entries = {"default": "beans_demo.py", "wuji_thumb_first_v1": "beans_thumbfirst.py"}
+    entries = {
+        "default": "beans_demo.py",
+        "wuji_thumb_first_v1": "beans_thumbfirst.py",
+        "native_feedback_v1": "beans_feedback.py",
+    }
     if variant not in entries:
         raise ValueError("Unknown frozen expert variant")
     command = [
