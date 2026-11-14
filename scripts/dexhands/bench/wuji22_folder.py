@@ -84,7 +84,9 @@ if __name__ == "__main__":
     gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
     base.demo.main(
         extra_kit_args=(
-            f"--/app/extensions/fsWatcherEnabled=false --/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
+            f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
         ),
         policy_module="scripts.dexhands.bench.wuji22_folder",
     )

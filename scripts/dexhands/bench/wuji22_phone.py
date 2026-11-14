@@ -93,8 +93,17 @@ class PhoneTask(JointSegments, PropProbe):
         )
         hover_height = float(self.pinch_plan.get("hover_height_m", 0.07))
         lift_height = float(self.pinch_plan.get("lift_height_m", 0.12))
+        self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_hand
         rotation = None
         reports = []
+        from scripts.dexhands.bench.hand_mesh_screen import object_hull
+
+        labels = (
+            [self.prop_label, "box", "cradle"]
+            if self.expected_task.endswith("box")
+            else [self.prop_label, "folder_home"]
+        )
+        obstacles = [self.table_hull] + [object_hull(self, label) for label in labels]
         for sign in [self.pinch_plan["axis_sign"]] if self.pinch_plan else [-1, 1]:
             for angle in (
                 [self.pinch_plan["yaw_deg"]]
@@ -116,14 +125,6 @@ class PhoneTask(JointSegments, PropProbe):
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):
                     approach = point + offset
-                    from scripts.dexhands.bench.hand_mesh_screen import object_hull
-
-                    labels = (
-                        [self.prop_label, "box", "cradle"]
-                        if self.expected_task.endswith("box")
-                        else [self.prop_label, "folder_home"]
-                    )
-                    obstacles = [self.table_hull] + [object_hull(self, label) for label in labels]
                     open_clear, why = self.hand_mesh_screen.clear(
                         point, candidate, self.case["hand_proposal"], obstacles
                     )
@@ -168,6 +169,7 @@ class PhoneTask(JointSegments, PropProbe):
         self.planning_reports["lateral_phone_pinch"] = dict(proposals=reports, native_validated=False)
         if rotation is None:
             raise GraspFailure("no_reachable_lateral_phone_pinch")
+        self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
         self.phase = "preshape_phone_at_home"
         hand_start = self.hand[arm.grip_key].copy()
         home_q = arm.q().copy()
@@ -269,7 +271,9 @@ if __name__ == "__main__":
     gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
     base.demo.main(
         extra_kit_args=(
-            f"--/app/extensions/fsWatcherEnabled=false --/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
+            f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
         ),
         policy_module="scripts.dexhands.bench.wuji22_phone",
     )

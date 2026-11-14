@@ -43,12 +43,13 @@ def source_filters(urdf, contract):
 class ArmMeshGuard:
     def __init__(self, expert):
         self.expert = expert
-        self.key = expert.active_arm.key
+        self.key = getattr(expert, "active_arm", expert.arms[0]).key
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / expert.model
         self.urdf = root / "robot.urdf"
         contract = json.loads((root / "model_contract.json").read_text())
         self.geometry = RobotGeometry(self.urdf, physics_contract=source_filters(self.urdf, contract))
         self.report = {}
+        self.planning_hand_targets = {}
 
     def snapshot(self, arm):
         from scripts.g1d.scripted_demo import as_np
@@ -57,24 +58,26 @@ class ArmMeshGuard:
         base = as_np(self.key.data.body_link_pose_w[0, self.key.body_names.index("AGV_link")]).copy()
         # Geometry is evaluated in the same world frame as the measured base.
         for other in self.expert.arms:
-            joints.update(zip(other.robot.gripper_joints_name, self.expert.hand[other.grip_key].tolist()))
+            if other.grip_key in self.planning_hand_targets:
+                joints.update(zip(other.robot.gripper_joints_name, self.planning_hand_targets[other.grip_key].tolist()))
         return joints, base.tolist()
 
     def clear(self, arm, target):
         joints, base = self.snapshot(arm)
         joints.update(zip(arm.robot.arm_joints_name, np.asarray(target).tolist()))
-        return self.geometry.clear(joints, base, "right")
+        return self.geometry.clear(joints, base, "left" if arm.arm_key.startswith("left") else "right")
 
     def path(self, arm, start, goal):
         joints, base = self.snapshot(arm)
         names = arm.robot.arm_joints_name
+        side = "left" if arm.arm_key.startswith("left") else "right"
 
         def state(q):
             return joints | dict(zip(names, np.asarray(q).tolist()))
 
         def coarse(a, b):
             for u in np.linspace(0, 1, 17):
-                if not self.geometry.clear(state(a + u * (b - a)), base, "right")[0]:
+                if not self.geometry.clear(state(a + u * (b - a)), base, side)[0]:
                     return False
             return True
 
@@ -83,14 +86,14 @@ class ArmMeshGuard:
             for pitch in [-0.3, 0.3, -0.7]:
                 bridge = np.asarray(start).copy()
                 bridge[0] = pitch
-                bridge[1] = roll
+                bridge[1] = -roll if side == "left" else roll
                 paths.append([bridge, np.asarray(goal)])
         for path in paths:
             if not all(coarse(a, b) for a, b in zip([np.asarray(start)] + path, path)):
                 continue
             reports = []
             for a, b in zip([np.asarray(start)] + path, path):
-                ok, report = self.geometry.certify_segment(state(a), state(b), base, "right")
+                ok, report = self.geometry.certify_segment(state(a), state(b), base, side)
                 reports.append(report)
                 if not ok:
                     break

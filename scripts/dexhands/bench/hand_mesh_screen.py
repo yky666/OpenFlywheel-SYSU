@@ -108,13 +108,46 @@ class HandMeshScreen:
 
 
 def object_hull(expert, label):
-    centre, rotation, extent, _, _ = expert.object(label)
-    points = np.array(
-        [
-            [x, y, z]
-            for x in [-extent[0] / 2, extent[0] / 2]
-            for y in [-extent[1] / 2, extent[1] / 2]
-            for z in [-extent[2] / 2, extent[2] / 2]
-        ]
-    )
-    return RobotGeometry.hull(label, rotation.apply(points) + centre)
+    import omni.usd
+    from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+    lm = expert.layout
+    obj = lm.get_scene_object(0, lm.get_instance_name(0, label))
+    stage = omni.usd.get_context().get_stage()
+    root = stage.GetPrimAtPath(obj.usd_prim_path)
+    transforms = UsdGeom.XformCache()
+    root_world = transforms.GetLocalToWorldTransform(root)
+    inverse_root = root_world.GetInverse()
+    scale = np.asarray(Gf.Transform(root_world).GetScale(), float)
+    native_p, native_q = lm.get_instance_pose(0, label=label)
+    from scripts.g1d.scripted_demo import as_np, from_wxyz
+
+    native_p = as_np(native_p).reshape(3)
+    native_r = from_wxyz(as_np(native_q).reshape(4))
+    vertices = []
+    for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+        if (
+            not prim.HasAPI(UsdPhysics.CollisionAPI)
+            or not UsdPhysics.CollisionAPI(prim).GetCollisionEnabledAttr().Get()
+        ):
+            continue
+        if prim.IsA(UsdGeom.Mesh):
+            points = UsdGeom.Mesh(prim).GetPointsAttr().Get()
+        elif prim.IsA(UsdGeom.Cube):
+            half = float(UsdGeom.Cube(prim).GetSizeAttr().Get()) / 2
+            points = [[x, y, z] for x in [-half, half] for y in [-half, half] for z in [-half, half]]
+        else:
+            continue
+        transform = transforms.GetLocalToWorldTransform(prim)
+        vertices.extend(
+            [
+                native_p
+                + native_r.apply(
+                    np.asarray(inverse_root.Transform(transform.Transform(Gf.Vec3d(*point))), float) * scale
+                )
+                for point in points
+            ]
+        )
+    if not vertices:
+        raise ValueError("No original native collider geometry for " + label)
+    return RobotGeometry.hull(label, np.asarray(vertices))

@@ -20,10 +20,23 @@ class ContinuousWorkerTests(unittest.TestCase):
             self.assertEqual([case["id"] for case in next_cases(root)], ["wuji22"])
 
     def test_source_refresh_window_waits_instead_of_crashing_the_dispatcher(self):
-        with patch("scripts.dexhands.bench.campaign.check_contract_receipt", side_effect=RuntimeError("stale")):
-            self.assertFalse(source_admitted())
-        with patch("scripts.dexhands.bench.campaign.check_contract_receipt", return_value=None):
-            self.assertTrue(source_admitted())
+        with patch("scripts.dexhands.bench.continuous_worker.importlib.reload", side_effect=lambda module: module):
+            with patch("scripts.dexhands.bench.campaign.check_contract_receipt", side_effect=RuntimeError("stale")):
+                self.assertFalse(source_admitted())
+            with patch("scripts.dexhands.bench.campaign.check_contract_receipt", return_value=None):
+                self.assertTrue(source_admitted())
+
+    def test_added_source_files_are_read_before_the_next_admission(self):
+        from scripts.dexhands.bench import campaign
+
+        with patch.object(campaign, "check_contract_receipt", side_effect=RuntimeError("old source list")):
+
+            def reload_source(module):
+                module.check_contract_receipt = lambda: None
+                return module
+
+            with patch("scripts.dexhands.bench.continuous_worker.importlib.reload", side_effect=reload_source):
+                self.assertTrue(source_admitted())
 
     def test_does_not_repeat_completed_or_unimplemented_tasks(self):
         with tempfile.TemporaryDirectory() as temporary:

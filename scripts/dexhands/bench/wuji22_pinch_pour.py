@@ -24,7 +24,9 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         super().__init__(env)
         if self.model != "g1d_wuji_hand2_2":
             raise ValueError("Only Wuji2.2 is currently admitted")
-        self.proposals = json.loads(os.environ["ROBORSR_CASE_JSON"])["cup_pinch_proposals"]
+        case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+        self.proposals = case["cup_pinch_proposals"]
+        self.case_frames = case.get("cup_pinch_frames", {})
         self.open_by_arm, self.closed_by_arm = {}, {}
         self.hand_screens = {}
         self.table_hull, self.table_paths = native_table(self)
@@ -39,6 +41,11 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             contract = json.loads((root / "model_contract.json").read_text())
             self.hand_screens[arm.arm_key] = HandMeshScreen(root / "robot.urdf", contract["hands"][side])
         self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
+        from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
+
+        self.arm_mesh_guard = ArmMeshGuard(self)
+        for arm in self.arms:
+            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
 
     def wait_pose(self, arm, label, point, rotation, frames=450):
         profile = self.profile
@@ -49,20 +56,23 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.profile = profile
 
     def plan(self, index, arm, label):
+        self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_by_arm[arm.arm_key]
         centre, _, _, bottom, _ = self.object(label)
         side = -1 if index == 0 else 1
         proposals = self.proposals["left" if index == 0 else "right"]
         reports = []
-        for height in [0.065, 0.075, 0.055]:
+        obstacles = [self.table_hull] + [object_hull(self, item) for item in self.objects]
+        preferred = self.case_frames.get(label) if hasattr(self, "case_frames") else None
+        heights = [preferred["height_m"]] if preferred else [0.085, 0.065, 0.075, 0.055]
+        for height in heights:
             point = np.r_[centre[:2], bottom + height]
-            for sign in [1, -1]:
-                for yaw in [0, -30, 30, -60, 60, 90]:
+            for sign in [preferred["axis_sign"]] if preferred else [1, -1]:
+                for yaw in [preferred["yaw_deg"]] if preferred else [0, -30, 30, -60, 60, 90]:
                     axis = Rotation.from_euler("z", yaw, degrees=True).apply([side * sign, 0, 0])
-                    for swivel in [0, -30, 30, -60, 60, -90, 90, 180]:
+                    for swivel in [preferred["swivel_deg"]] if preferred else [0, -30, 30, -60, 60, -90, 90, 180]:
                         tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
                         _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
                         approach = point + [side * 0.07, 0, 0]
-                        obstacles = [self.table_hull] + [object_hull(self, item) for item in self.objects]
                         screen = self.hand_screens[arm.arm_key]
                         open_clear, why = screen.clear(point, rotation, proposals["open"], obstacles)
                         closed_clear, why_closed = screen.clear(
@@ -106,6 +116,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                         self.planning_reports[label + "_pinch_frame"] = dict(proposals=reports, native_validated=False)
                         if accepted:
                             self.grip_height[label] = height
+                            self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
                             return point, rotation, approach
         raise GraspFailure("no_reachable_opposed_cup_pinch_" + label)
 
@@ -137,9 +148,18 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             point, rotation, approach = self.plan(index, arm, label)
             self.rotations[index] = rotation
             hand = self.open_by_arm[arm.arm_key]
-            yield from self.move(
-                arm, arm.grasp_point().copy(), arm.pose()[1], hand, 60, "preshape_opposed_pinch_" + label
-            )
+            self.phase = "preshape_opposed_pinch_" + label
+            hand_start = self.hand[arm.grip_key].copy()
+            home_q = arm.q().copy()
+            for step in range(60):
+                self.check_held()
+                yield self.command(
+                    arm,
+                    arm.grasp_point(),
+                    arm.pose()[1],
+                    hand_start + (step + 1) / 60 * (hand - hand_start),
+                    joint_target=home_q,
+                )
             for goal, phase, frames in [
                 (approach + [0, 0, 0.07], "hover_", 120),
                 (approach, "approach_", 90),
@@ -204,7 +224,9 @@ if __name__ == "__main__":
     gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
     base.demo.main(
         extra_kit_args=(
-            f"--/app/extensions/fsWatcherEnabled=false --/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
+            f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
         ),
         policy_module="scripts.dexhands.bench.wuji22_pinch_pour",
     )

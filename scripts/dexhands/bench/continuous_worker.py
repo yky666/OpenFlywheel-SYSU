@@ -6,6 +6,7 @@ The reservation is started explicitly by the operator, with a bounded TTL.
 
 import argparse
 import fcntl
+import importlib
 import json
 import os
 from pathlib import Path
@@ -66,6 +67,8 @@ def reservation_ready(root, gpu):
 
 
 def source_admitted():
+    # Refresh the source list only between trials; running children stay frozen.
+    importlib.reload(campaign)
     try:
         campaign.check_contract_receipt()
         return True
@@ -149,6 +152,8 @@ def main():
                     env = bound_environment(card)
                     env["ROBODOJO_GPU_LEASE_FD"] = str(lease.fileno())
                     with state_path.with_suffix(".job.log").open("a") as log:
+                        log.seek(0, os.SEEK_END)
+                        log_start_offset = log.tell()
                         child = subprocess.Popen(
                             [sys.executable, "-u", "scripts/dexhands/bench/campaign.py", "one", "--case", case["id"]],
                             cwd=campaign.ROOT,
@@ -164,6 +169,7 @@ def main():
                             child_pid=child.pid,
                             gpu=args.gpu,
                             continuity_reserved=True,
+                            log_start_offset=log_start_offset,
                             task_success=None,
                         )
                         write_status(state_path, state)

@@ -102,6 +102,10 @@ def contract_fingerprints():
         "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
+        "scripts/dexhands/bench/test_continuous_worker.py",
+        "scripts/dexhands/bench/test_progress_freshness.py",
+        "scripts/dexhands/bench/test_arm_mesh_guard.py",
+        "scripts/g1d/test_hand_pinch_geometry.py",
         "scripts/g1d/dexterous_contacts.py",
         "scripts/g1d/cup_hold.py",
         "scripts/datagen/original_phone_contacts.py",
@@ -175,6 +179,10 @@ def contract_preflight():
             "scripts.dexhands.bench.test_measured_hands",
             "scripts.dexhands.bench.test_grasp_gate",
             "scripts.dexhands.bench.test_contact_control",
+            "scripts.dexhands.bench.test_continuous_worker",
+            "scripts.dexhands.bench.test_progress_freshness",
+            "scripts.dexhands.bench.test_arm_mesh_guard",
+            "scripts.g1d.test_hand_pinch_geometry",
         ],
         cwd=ROOT,
         capture_output=True,
@@ -334,6 +342,10 @@ def prepare():
         "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
+        "scripts/dexhands/bench/test_continuous_worker.py",
+        "scripts/dexhands/bench/test_progress_freshness.py",
+        "scripts/dexhands/bench/test_arm_mesh_guard.py",
+        "scripts/g1d/test_hand_pinch_geometry.py",
         "scripts/g1d/dexterous_contacts.py",
         "scripts/g1d/cup_hold.py",
         "scripts/datagen/original_phone_contacts.py",
@@ -384,7 +396,7 @@ def refresh():
             log = scheduler.with_suffix(".job.log")
             if state["status"] == "running_job" and log.exists():
                 with log.open("rb") as stream:
-                    stream.seek(max(0, log.stat().st_size - 65536))
+                    stream.seek(max(int(state.get("log_start_offset", 0)), log.stat().st_size - 65536))
                     steps = re.findall(rb"env0 step: \x1b\[[0-9;]*m([0-9]+) /", stream.read())
                 if steps:
                     case["live_frames"] = int(steps[-1])
@@ -445,8 +457,18 @@ def run_one(case_id):
         PYTHONNOUSERSITE="1",
         EVAL_NUM="1",
     )
-    cache = RUN / "cache" / case_id
-    cache.mkdir(parents=True, exist_ok=True)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", case_id):
+        raise ValueError("Unsafe case cache key")
+    scratch = Path("/tmp") / ("roborsr-" + str(os.getuid()))
+    scratch.mkdir(mode=0o700, exist_ok=True)
+    if scratch.stat().st_uid != os.getuid():
+        raise RuntimeError("Runtime scratch directory has a different owner")
+    scratch.chmod(0o700)
+    cache = scratch / case_id
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # One exclusive episode writer; postprocessing starts only after it closes.
+    # Avoid distributed HDF5 locks on the NFS artifact directory.
+    environment["HDF5_USE_FILE_LOCKING"] = "FALSE"
     for variable, name in [
         ("XDG_CACHE_HOME", "cache"),
         ("XDG_CONFIG_HOME", "config"),
@@ -456,6 +478,14 @@ def run_one(case_id):
         path = cache / name
         path.mkdir(exist_ok=True)
         environment[variable] = str(path)
+    kit_user = cache / "config/kit-user.json"
+    baseline = Path(sys.prefix) / "lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json"
+    if not kit_user.exists():
+        if baseline.is_file():
+            shutil.copy2(baseline, kit_user)
+        else:
+            kit_user.write_text("{}")
+    environment["ROBORSR_KIT_USER_CONFIG"] = str(kit_user)
     usd_cache = cache / "robot-usd"
     model_cache = usd_cache / case["embodiment"]
     if not model_cache.exists():
@@ -512,7 +542,9 @@ def run_one(case_id):
         },
     )
     if (directory / "episode_000000.hdf5").exists():
-        report = subprocess.run([sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)])
+        report = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)], env=environment
+        )
         if report.returncode:
             write_json(directory / "postprocess_error.json", {"returncode": report.returncode})
     refresh()

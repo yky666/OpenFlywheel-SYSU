@@ -24,8 +24,9 @@ class ProgressFreshnessTest(unittest.TestCase):
                 standard_qa_passed=True,
             )
             (run / "manifest.json").write_text(json.dumps(dict(cases=[case])))
-            (run / "queues/test.json").write_text(json.dumps(dict(status="running_job")))
-            (run / "queues/test.job.log").write_bytes(b"env0 step: \x1b[92m42 / 2700\x1b[0m\n")
+            old = b"env0 step: \x1b[92m664 / 2700\x1b[0m\n"
+            (run / "queues/test.json").write_text(json.dumps(dict(status="running_job", log_start_offset=len(old))))
+            (run / "queues/test.job.log").write_bytes(old + b"env0 step: \x1b[92m42 / 2700\x1b[0m\n")
             with patch.object(campaign, "RUN", run):
                 result = campaign.refresh()["cases"][0]
             self.assertNotIn("frames", result)
@@ -34,6 +35,10 @@ class ProgressFreshnessTest(unittest.TestCase):
             self.assertFalse(result["native_task_success"])
             self.assertFalse(result["standard_qa_passed"])
             self.assertEqual(result["media"], [])
+            (run / "queues/test.job.log").write_bytes(old)
+            with patch.object(campaign, "RUN", run):
+                starting = campaign.refresh()["cases"][0]
+            self.assertNotIn("live_frames", starting)
 
 
 if __name__ == "__main__":
