@@ -121,7 +121,7 @@ def main():
                             text=True,
                         ).strip()
                     )
-                    if free < 8500:
+                    if free < 8000:
                         break
                     campaign.check_contract_receipt()
                     state_path = root / "queues" / (case["id"] + ".json")
