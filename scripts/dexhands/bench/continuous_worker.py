@@ -1,0 +1,131 @@
+"""Drain real pending trials while a separately owned GPU reservation persists.
+
+A single lease stays held across episode boundaries. No foreign job is signalled.
+The reservation is started explicitly by the operator, with a bounded TTL.
+"""
+
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+
+from scripts.dexhands.bench import campaign
+from scripts.dexhands.bench.idle_gpu_runner import acquire_lease, bound_environment, snapshot, write_status
+
+
+def next_cases(root):
+    manifest = json.loads((root / "manifest.json").read_text())
+    return [
+        case
+        for case in manifest["cases"]
+        if case["task"] == "g1d_pour_beans_cup_to_cup"
+        and case.get("status") == "ready"
+        and not (root / "episodes" / case["id"]).exists()
+    ]
+
+
+def stop_waiter(status, case_id):
+    if not status.exists():
+        return
+    state = json.loads(status.read_text())
+    if state.get("status") not in {"waiting_idle_gpu", "interrupted"}:
+        raise RuntimeError("Case is not an unstarted waiter: " + case_id)
+    process = Path("/proc") / str(state.get("owner", 0))
+    if process.exists():
+        command = (process / "cmdline").read_bytes().replace(b"\0", b" ").decode()
+        if process.stat().st_uid != os.getuid() or "idle_gpu_runner.py" not in command or case_id not in command:
+            raise RuntimeError("Unexpected process owns the case")
+        os.kill(int(state["owner"]), signal.SIGTERM)
+        for _ in range(50):
+            if not process.exists() or ") Z " in (process / "stat").read_text():
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("Waiter has not stopped")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--gpu", type=int, required=True)
+    parser.add_argument("--ttl", type=int, default=21600)
+    args = parser.parse_args()
+    root = campaign.RUN
+    status = root / "card_holds" / ("worker" + str(args.gpu) + ".json")
+    card = next(card for card in snapshot()[0] if card.index == args.gpu)
+    lease = None
+    deadline = time.monotonic() + args.ttl
+    while time.monotonic() < deadline:
+        lease = acquire_lease(campaign.BASE / "runs/gpu-leases", card)
+        if lease is not None:
+            break
+        time.sleep(1)
+    if lease is None:
+        return 75
+    with lease:
+        while time.monotonic() < deadline:
+            write_status(status, dict(status="waiting_for_queued_trials", gpu=args.gpu, owner=os.getpid()))
+            for case in next_cases(root):
+                lock_dir = root / "case-leases"
+                lock_dir.mkdir(exist_ok=True)
+                with (lock_dir / (case["id"] + ".lock")).open("a+") as lock:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        continue
+                    if (root / "episodes" / case["id"]).exists():
+                        continue
+                    # Real free memory includes the continuity reservation.
+                    free = int(
+                        subprocess.check_output(
+                            [
+                                "nvidia-smi",
+                                "--id=" + str(args.gpu),
+                                "--query-gpu=memory.free",
+                                "--format=csv,noheader,nounits",
+                            ],
+                            text=True,
+                        ).strip()
+                    )
+                    if free < 10000:
+                        break
+                    campaign.check_contract_receipt()
+                    state_path = root / "queues" / (case["id"] + ".json")
+                    stop_waiter(state_path, case["id"])
+                    env = bound_environment(card)
+                    env["ROBODOJO_GPU_LEASE_FD"] = str(lease.fileno())
+                    with state_path.with_suffix(".job.log").open("a") as log:
+                        child = subprocess.Popen(
+                            [sys.executable, "-u", "scripts/dexhands/bench/campaign.py", "one", "--case", case["id"]],
+                            cwd=campaign.ROOT,
+                            env=env,
+                            stdout=log,
+                            stderr=subprocess.STDOUT,
+                            pass_fds=(lease.fileno(),),
+                        )
+                        state = dict(
+                            status="running_job",
+                            owner=os.getpid(),
+                            child_pid=child.pid,
+                            gpu=args.gpu,
+                            continuity_reserved=True,
+                            task_success=None,
+                        )
+                        write_status(state_path, state)
+                        write_status(status, state | dict(case=case["id"]))
+                        rc = child.wait()
+                    write_status(
+                        state_path,
+                        state | dict(status="command_succeeded" if rc == 0 else "command_failed", returncode=rc),
+                    )
+                    campaign.refresh()
+            time.sleep(2)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
