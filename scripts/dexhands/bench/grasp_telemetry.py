@@ -1,5 +1,6 @@
 """Native callback ledger and read-only cup/hand measurements for phase gates."""
 
+import gzip
 import json
 from pathlib import Path, PurePosixPath
 
@@ -30,7 +31,7 @@ class GraspTelemetry:
             raise ValueError("Native robot contact actors do not share the expected root")
         self.table = float(lm.table_info[0]["height"])
         self.last_step, self.rows = None, None
-        self.log = (Path(output) / "native_grasp_measurements.jsonl").open("w")
+        self.log = gzip.open(Path(output) / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
 
     def sample(self):
         step = int(self.expert.env.take_action_cnt[0])
@@ -45,6 +46,8 @@ class GraspTelemetry:
                 finger_contacts(self.contacts.active, self.paths[label], side, self.robot_root, self.mapping)
             )
             rows[label] = dict(
+                cup_centre_world=centre.tolist(),
+                tcp_world=arm.grasp_point().tolist(),
                 fingers=digits,
                 sensor_error=contacts["sensor_error"],
                 height=float(bottom - self.table),

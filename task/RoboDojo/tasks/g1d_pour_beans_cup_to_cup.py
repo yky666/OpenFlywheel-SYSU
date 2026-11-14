@@ -14,6 +14,7 @@ class G1dPourBeansCupToCupCommon:
     """
 
     def __init__(self, config, app, **kwargs):
+        self.cup_hold = None
         super().__init__(config, app, **kwargs)
         self.reward_manager = RewardManager(self.num_envs)
         self.step_lim = 600  # ~200 actions to pick and lift both cups, the rest to pour and come back upright
@@ -29,7 +30,13 @@ class G1dPourBeansCupToCupCommon:
         self.reward_manager.initialize(self)
 
     def reset(self, seed=None, options=None):
+        if self.cup_hold is not None:
+            self.cup_hold.close()
+        self.cup_hold = None
         super().reset(seed=seed, options=options)
+        from scripts.g1d.cup_hold import NativeCupHold
+
+        self.cup_hold = NativeCupHold(self, float(self.scene_manager.layout_manager.table_info[0]["height"]))
         self.reward_manager.reset()
 
     def pour_check(self):
@@ -49,12 +56,19 @@ class G1dPourBeansCupToCupCommon:
         )
 
     def run_reward(self):
+        self.reward_manager.func_parser.native_cup_hold = lambda args: bool(self.cup_hold and self.cup_hold.update())
         # checked each time the source cup comes back upright
         self.reward_manager.trigger_check(
-            [self.reward_manager.is_axis_up(label="source_cup", axis=[0, 0, 1], threshold=30)],
+            [("native_cup_hold", {}), self.reward_manager.is_axis_up(label="source_cup", axis=[0, 0, 1], threshold=30)],
             [self.pour_check()],
             trigger_mode="rising_edge",
         )
+
+    def close(self):
+        if self.cup_hold is not None:
+            self.cup_hold.close()
+            self.cup_hold = None
+        super().close()
 
     def gen_instruction(self, env_idx):
         import json

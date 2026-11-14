@@ -43,6 +43,20 @@ class NativeCupHold:
             self.paths[label] = self.lm.get_scene_object(0, name).usd_prim_path
             self.bboxes[label] = as_np(self.lm.get_instance_bbox_vertices(name, 0)).reshape(-1, 3)
         self.contacts = NativeContacts(env, self.paths["source_cup"], self.paths["target_cup"], "/no_cradle")
+        self.finger_map = None
+        model = next(r.asset_name for r in env.robot_manager.robot_list if r.type == "target")
+        if model in {"g1d_wuji_hand2_2", "g1d_wuji_hand2_1", "g1d_sharpa_wave"}:
+            import json
+            from pathlib import Path
+
+            from scripts.g1d.dexterous_contacts import build_finger_links
+
+            root = Path(__file__).resolve().parents[2] / "Assets/Robots" / model
+            vendor = json.loads((root / "vendor_dynamics.json").read_text())
+            self.finger_map = build_finger_links(
+                (root / "robot.urdf").read_text(), {side: d["rigid_bodies"] for side, d in vendor.items()}
+            )
+            self.robot_root = str(Path(self.contacts.robot_paths[0]).parent)
         self.seen_airborne = False
         self.failed = False
         self.last_step = None
@@ -65,10 +79,20 @@ class NativeCupHold:
             if set(self.assignment.values()) != {"left", "right"}:
                 raise ValueError("The two registered cups require distinct arms")
         self.last_payload = self.contacts.sample()
-        held = all(
-            finger_hold(self.contacts.active, path, self.assignment[label], self.contacts.robot_paths)
-            for label, path in self.paths.items()
-        )
+        if getattr(self, "finger_map", None) is None:
+            held = all(
+                finger_hold(self.contacts.active, path, self.assignment[label], self.contacts.robot_paths)
+                for label, path in self.paths.items()
+            )
+        else:
+            self.table = float(self.lm.table_info[0]["height"])
+            from scripts.g1d.dexterous_contacts import finger_contacts
+
+            groups = [
+                finger_contacts(self.contacts.active, path, self.assignment[label], self.robot_root, self.finger_map)
+                for label, path in self.paths.items()
+            ]
+            held = all("thumb" in digits and len(digits) >= 2 for digits in groups)
         airborne = True
         for label in self.paths:
             pos, quat = self.lm.get_instance_pose(0, label=label)

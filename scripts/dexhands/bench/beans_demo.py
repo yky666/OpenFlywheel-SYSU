@@ -75,9 +75,9 @@ class CupPour:
         return self.gate.lifted == set(self.objects)
 
     def check_held(self):
+        rows = self.telemetry.sample()
         if not self.gate.acquired:
             return
-        rows = self.telemetry.sample()
         for label in self.gate.acquired:
             self.gate.require_held(label, rows[label], airborne=label in self.gate.lifted)
 
@@ -91,6 +91,20 @@ class CupPour:
             self.check_held()
             yield self.command(arm, point, rotation, self.profile.closed)
         raise GraspFailure("native_grasp_not_confirmed_" + stage + "_" + label)
+
+    def wait_pose(self, arm, label, point, rotation, frames=150):
+        self.phase = "verify_pose_" + label
+        stable = 0
+        position_error = angular_error = float("inf")
+        for _ in range(frames):
+            position_error = float(np.linalg.norm(arm.grasp_point() - point))
+            angular_error = float(np.degrees((rotation * arm.pose()[1].inv()).magnitude()))
+            stable = stable + 1 if position_error <= 0.006 and angular_error <= 6 else 0
+            if stable >= 3:
+                return
+            self.check_held()
+            yield self.command(arm, point, rotation, self.profile.preshape)
+        raise GraspFailure(f"grasp_pose_not_reached_{label}: {position_error:.4f}m {angular_error:.1f}deg")
 
     def close_live(self, arm, label, rotation, target, frames, phase):
         self.phase = phase
@@ -110,6 +124,9 @@ class CupPour:
             yield from self.move(arm, approach + [0, 0, 0.06], rotation, self.profile.preshape, 90, "hover_" + label)
             yield from self.move(arm, approach, rotation, self.profile.preshape, 60, "approach_" + label)
             yield from self.move(arm, point, rotation, self.profile.preshape, 90, "slide_" + label)
+            centre, _, _, bottom, _ = self.object(label)
+            point = np.r_[centre[:2], bottom + 0.065]
+            yield from self.wait_pose(arm, label, point, rotation)
             k = self.profile.thumb_first
             if k:
                 thumb_first = np.r_[self.profile.closed[:k], self.profile.preshape[k:]]
@@ -190,7 +207,9 @@ def eval_one_episode(TASK_ENV, model_client):
             "error": error,
             "last_phase": expert.phase,
             "grasp_gate_passed": bool(expert.grasp_validated and error is None),
-            "guarded_expert": "native_grasp_v2",
+            "guarded_expert": "native_grasp_v2_pose_refined",
+            "source_commit": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("source_commit"),
+            "expert_sha256": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("expert_sha256"),
             "control_failure": error,
             "cameras": list(images),
             "action_semantics": "absolute joint targets in rad; state and RGB precede the action at time_s",

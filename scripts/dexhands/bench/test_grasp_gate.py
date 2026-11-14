@@ -1,7 +1,12 @@
 """Missed, tossed or slipping cups must never admit the pour phase."""
 
+from types import SimpleNamespace
 import unittest
 
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from scripts.dexhands.bench.beans_demo import CupPour
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 
 
@@ -16,6 +21,20 @@ def row(height=0.0, fingers=None, relative=None):
 
 
 class GateTests(unittest.TestCase):
+    def test_hand_pose_must_converge_before_closing(self):
+        expert = SimpleNamespace(
+            phase="initial",
+            check_held=lambda: None,
+            profile=SimpleNamespace(preshape=np.zeros(20)),
+            command=lambda *args: {},
+        )
+        arm = SimpleNamespace(grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity()))
+        with self.assertRaisesRegex(GraspFailure, "grasp_pose_not_reached"):
+            list(CupPour.wait_pose(expert, arm, "source_cup", np.ones(3) * 0.1, Rotation.identity(), frames=3))
+        self.assertEqual(expert.phase, "verify_pose_source_cup")
+        actions = list(CupPour.wait_pose(expert, arm, "source_cup", np.zeros(3), Rotation.identity(), frames=3))
+        self.assertEqual(len(actions), 2)
+
     def test_airborne_cup_without_contact_is_not_a_grasp(self):
         gate = GraspGate()
         for step in range(30):
