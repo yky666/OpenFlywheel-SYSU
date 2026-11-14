@@ -1,0 +1,9 @@
+# RoboRSR historical recovery, 2026-11-14
+
+This branch recovers 127 complete added files from byte-verified historical patches and ports seven framework integration files into current origin/main. It is a recovery baseline, not the latest historically validated snapshot. Current platform registration files take precedence over historical registrations.
+
+The private bottle adapter was regenerated from the unchanged canonical Nongfu assembly. Its topology, two turns / 5.4 mm lift, preserved total mass, source hash and output hash are in recovery_20261114.json. USD-only inspection does not establish native physical success. The regenerated USD lives outside Git under ~/BanzhiFlywheel-data/runs/roborsr-recovery-20261114/assets/. Shared assets were not changed.
+
+The original Dex1 cup native-contact check was restored here; it cannot be used for dexterous hands without an explicit finger-contact mapping. Recovered tasks are not yet admitted to the three-hand pilot: scene aliases and task experts still need adaptation. Folder, home marker and phone cradle source assets have not been located. Never substitute guessed primitives for the original validated props.
+
+Validation: task inventory passes; 113 recovered CPU tests and 19 subtests pass. Standard QA and native physical validation remain pending. Original patches and local-source hash inventory are retained in recovery-inputs and the local audit artifact. No generated or CPU fixture videos are physical evidence.

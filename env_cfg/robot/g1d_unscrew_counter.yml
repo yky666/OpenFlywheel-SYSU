@@ -1,0 +1,36 @@
+robots:
+- robot_type: arm
+  robot_name: g1d
+  coupled: true
+  need_planner: false
+  default_root_pos:
+  - 0.0
+  - -0.88
+  - 0.1115
+  default_root_rot:
+  - 0.7071067811865476
+  - 0
+  - 0
+  - 0.7071067811865476
+  replace_init_joint_pos: true
+  init_joint_pos:
+    LZ_mt_Joint: 0.05
+    LZ_it_Joint: 0.05
+    Yaw_Joint: 0.0
+    torso_Joint: 0.0
+    .*_dex1_finger_joint_.*: -0.02
+    left_shoulder_pitch_joint: 0.9
+    left_shoulder_roll_joint: 0.25
+    left_shoulder_yaw_joint: 0.0
+    left_elbow_joint: 0.5
+    left_wrist_roll_joint: 0.0
+    left_wrist_pitch_joint: 0.0
+    left_wrist_yaw_joint: 0.0
+    right_shoulder_pitch_joint: 0.9
+    right_shoulder_roll_joint: -0.25
+    right_shoulder_yaw_joint: 0.0
+    right_elbow_joint: 0.5
+    right_wrist_roll_joint: 0.0
+    right_wrist_pitch_joint: 0.0
+    right_wrist_yaw_joint: 0.0
+  reset_full_joint_state: true

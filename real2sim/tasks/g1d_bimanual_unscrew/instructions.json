@@ -1,0 +1,16 @@
+{
+  "zh": [
+    "左手握稳<bottle>的瓶身，右手双指逆时针拧开并取下瓶盖，再把瓶盖放到<cap_zone>。",
+    "用左手扶稳<bottle>，右手逆时针拧下瓶盖，放入<cap_zone>。",
+    "双手配合打开<bottle>：左手持瓶，右手旋开并取下瓶盖，放到<cap_zone>。",
+    "左手保持<bottle>稳定，右手拧松并取下瓶盖，再放到<cap_zone>。",
+    "先用左手握住<bottle>，再用右手拧开并分离瓶盖，最后把瓶盖放进<cap_zone>。"
+  ],
+  "en": [
+    "Hold the <bottle> steady with your left hand, grip its cap with two fingers of your right hand, unscrew it counterclockwise, and place the cap in the <cap_zone>.",
+    "Steady the <bottle> with your left hand and turn its cap counterclockwise with your right hand, then put the cap in the <cap_zone>.",
+    "Use both hands to open the <bottle>: hold it with your left hand, unscrew and remove the cap with your right hand, then place the cap in the <cap_zone>.",
+    "Keep the <bottle> stable with your left hand while your right hand unscrews and removes its cap, then set the cap in the <cap_zone>.",
+    "Grip the <bottle> with your left hand, twist off its cap with your right hand, and release the cap in the <cap_zone>."
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "runtime/rsr/tabletop_folder_expert.py": "ca39c265955e021f7a2f67fe3a3c3b48ea345fbf8932e415875f7c72b7781933",
+  "runtime/rsr/tabletop_folder.py": "46e61ab96f65115930f548a5c984b12e8b0619e40dfa66ee83ca90e4100b273f",
+  "runtime/rsr/tabletop_substep_contacts.py": "93c889d923bc890a42a69ee2063a4948d94559c2ddcb3d6937199fd621636072",
+  "benchmark/folder_shape.py": "2c00f8fe2ea8fcd76bb11eceef5e354adb5c6de88d66de5c1dea6378d848095d",
+  "runtime/rsr/folder_motion.py": "6d4a656c04567bcf06d0efb06f388a4ee1798cef6d28ab2cb9fb20f61cfff962",
+  "runtime/rsr/phone.py": "007ca8a06149ce9f292d8406bd28af539830bbec8f9d008517441ca0c8991d48",
+  "configs/tasks/g1d_folder_return.json": "7be436cd514922859460ef04f4abce34dc534e0d0cdf8bb404fa624ed3d3ec4c",
+  "configs/tabletop/folder_assets.json": "0a0ffe0172be6478c45a8dd50ff890056714b0464941141653d19e00ca1e4c51"
+}

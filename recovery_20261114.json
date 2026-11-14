@@ -1,0 +1,62 @@
+{
+  "schema": "roborsr.recovery.v2",
+  "date": "2026-11-14",
+  "source": "historical local implementation.patch and RoboDojo_four_tasks.patch, Git-blob verified before integration",
+  "complete_legacy_files": 127,
+  "framework_files_integrated": [
+    "env/scene_manager/objects/rigid.py",
+    "env/scene_manager/objects/room.py",
+    "env/scene_manager/scene_manager.py",
+    "scripts/datagen/collect.py",
+    "scripts/datagen/replay.py",
+    "scripts/internal/task_inventory.py",
+    "task/RoboDojo/tasks/g1d_pour_beans_cup_to_cup.py"
+  ],
+  "cpu_tests": {
+    "passed": 113,
+    "subtests": 19
+  },
+  "inventory_check": true,
+  "shared_assets_modified": false,
+  "private_bottle_adapter": {
+    "source_sha256": "e2111e1e1f22b9cee75f4b72f8e655826eee0b8b08622a70e1b494786afbd926",
+    "adapter_sha256": "e4d2d26c693a592def0b0d8f915b9c578700a5ee4e8019cbc394cdea60bf6bda",
+    "source_mass": 0.01800000102230115,
+    "adapter_mass": 0.01800000102230115,
+    "release_turns": 2,
+    "release_lift_m": 0.0054,
+    "shared_source_unchanged": true,
+    "usd_structure_checked": true,
+    "native_physics_validated": false,
+    "metadata": {
+      "source_id": "Articulation/plastic_bottle/00000",
+      "source_sha256": "e2111e1e1f22b9cee75f4b72f8e655826eee0b8b08622a70e1b494786afbd926",
+      "source_pitch_m": 0.0027,
+      "release_lift_m": 0.0054,
+      "release_turns": 2,
+      "origin": "bottom_rebased",
+      "cap_geometry": "unscaled original",
+      "total_mass_unchanged": true,
+      "thread_friction_profile": "user_approved_original_benchmark_v1",
+      "thread_friction": {
+        "staticFrictionEffort": 0.0002,
+        "dynamicFrictionEffort": 0.00015,
+        "viscousFrictionCoefficient": 5e-06
+      },
+      "adaptation": "original joint travel with measured-end native cap release; robot validation pending"
+    }
+  },
+  "native_physics_validated": false,
+  "standard_qa_passed": false,
+  "missing_private_assets": [
+    "Rigid/rsr_a4_folder/00000",
+    "Geometry/rsr_folder_home/00000",
+    "Geometry/rsr_phone_cradle/00000"
+  ],
+  "pending": [
+    "latest old-server source/evidence not accessible",
+    "old scripted_demo/build_asset dispatch merge",
+    "three dexterous hands still require task-specific planning and contact mapping",
+    "native validation, replay and standard QA"
+  ]
+}

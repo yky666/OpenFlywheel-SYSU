@@ -1,0 +1,20 @@
+{
+  "schema": "g1d.tabletop.folder_assets.v1",
+  "profiles": {
+    "synthetic_a4_hard_v2": {
+      "id": "synthetic_a4_hard_v2",
+      "object_file": "Object/RoboDojo/Rigid/rsr_a4_folder/00000/object.usdz",
+      "object_sha256": "9c9e5e03ae49d7f14dd2ab11e16fd9dca7fd782f1128b7b0b4c679ab6e496669",
+      "geometry_file": "Object/RoboDojo/Rigid/rsr_a4_folder/00000/GEOMETRY.json",
+      "geometry_sha256": "a10f49b96f0bab6c4372f7b8668ed775e2d371987a3359eedf514e0539a61541",
+      "size_m": [
+        0.235,
+        0.32,
+        0.016
+      ],
+      "mass_kg": 0.18,
+      "parameter_source": "user-selected synthetic prop; design estimates, not measured twin",
+      "target_mode": "original_pose"
+    }
+  }
+}

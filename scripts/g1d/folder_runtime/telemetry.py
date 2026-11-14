@@ -1,0 +1,107 @@
+"""Native A4 hard-folder tabletop telemetry. Robot/object states are read only."""
+
+import numpy as np
+
+from scripts.g1d import scripted_demo as demo
+from scripts.g1d.unscrew_runtime.judge import Judge
+
+from .pose import Telemetry
+from .protocol import load
+from .shape import load_profile, reconstruct
+from .substeps import FolderSubstepContacts
+
+
+class FolderTelemetry(Telemetry):
+    def __init__(self, env, table):
+        self.env = env
+        self.robot = demo.Robot(env)
+        self.initial = self.pose("folder")
+        self.table = table
+        self.profile = load_profile()
+        self.contact = FolderSubstepContacts(env)
+        self.contact.configure(env, "folder")
+        self.judge = Judge(load("g1d_folder_return"))
+        self.last = -1
+        self.frames = []
+        self.key = self.robot.arms[0].key
+        self.home = {a.arm_key: a.q().copy() for a in self.robot.arms}
+        self.initial_base = demo.as_np(self.key.data.body_link_pose_w[0, self.key.body_names.index("AGV_link")])
+        self.rate_step = -1
+        self.previous_velocity = np.zeros(7)
+        self.rate_invalid = False
+
+    def measure(self):
+        lm = self.env.scene_manager.layout_manager
+        obj = lm.get_scene_object(0, lm.get_instance_name(0, "folder"))
+        contact = self.env.rsr_contacts
+        contact.sample()
+        fingers = [
+            float(demo.as_np(a.key.data.joint_pos[0, list(a.robot.gripper_joint_indices)]).mean())
+            for a in self.robot.arms
+        ]
+        raw = dict(
+            geometry_profile_id=self.profile["id"],
+            folder_geometry_sha256=self.profile["sha256"],
+            table_top_m=self.table,
+            folder_pose=self.pose("folder").tolist(),
+            folder_home_pose=self.pose("folder_home").tolist(),
+            initial_folder_pose=self.initial.tolist(),
+            linear_velocity=demo.as_np(obj.get_linear_velocity()).tolist(),
+            angular_velocity=demo.as_np(obj.get_angular_velocity()).tolist(),
+            finger_positions=fingers,
+            active_gripper_contacts=contact.phone_contacts(),
+            target_net_impulse=contact.target_net_impulse,
+            robot_target_impulse=contact.robot_target_impulse,
+            contact_reporting_seen=contact.seen,
+            max_forbidden_impulse=contact.max_forbidden_impulse,
+            target_max_impulse=contact.phone_max_impulse,
+            contact_sensor_error=contact.error,
+            forbidden_link=contact.forbidden_link,
+            torso_robot_contacts=contact.torso_pairs,
+            forbidden_robot_contacts=contact.forbidden_pairs,
+        )
+        key = self.key
+        arm = next(a for a in self.robot.arms if a.arm_key.startswith("right"))
+        base = demo.as_np(key.data.body_link_pose_w[0, key.body_names.index("AGV_link")])
+        velocity = demo.as_np(key.data.joint_vel[0, arm.cols])
+        step = int(self.env.take_action_cnt[0]) - 1
+        if step != self.rate_step:
+            acceleration = (velocity - self.previous_velocity) * 30
+            self.previous_velocity = velocity.copy()
+            self.rate_step = step
+            self.last_acceleration = acceleration
+            self.rate_invalid = self.rate_invalid or bool(
+                np.max(np.abs(velocity)) > 1.2 or np.max(np.abs(acceleration)) > 4.001
+            )
+        raw.update(
+            physics_dt=contact.dt,
+            expected_physics_steps=contact.expected,
+            substep_contacts=contact.substeps,
+            base_pose=base.tolist(),
+            initial_base_pose=self.initial_base.tolist(),
+            actual_arm_positions={a.arm_key: a.q().tolist() for a in self.robot.arms},
+            initial_arm_positions={k: v.tolist() for k, v in self.home.items()},
+            active_joint_velocity=velocity.tolist(),
+            active_joint_acceleration=getattr(self, "last_acceleration", np.zeros(7)).tolist(),
+        )
+        raw["motion_limit_latched"] = bool(self.rate_invalid)
+        return dict(raw=raw, **reconstruct(raw, self.profile))
+
+    def update(self):
+        step = int(self.env.take_action_cnt[0]) - 1
+        if step == self.last:
+            return self.judge.success
+        if step < 0:
+            return False
+        self.last = step
+        frame = self.measure()
+        self.judge.update(frame, step)
+        # A freshly reset prop can be above the contact offset during its first
+        # control sample. Allow at most one second to observe a real contact.
+        # No stage may be credited before the sensor has produced an impulse.
+        if not self.env.rsr_contacts.seen and (step >= 30 or self.judge.stage > 0):
+            self.judge.fail("contact_sensor_unverified_after_settle")
+        self.frames.append(dict(step=step, metrics=frame, judgement=self.judge.result()))
+        if self.judge.terminal and not self.judge.success:
+            self.env.success[0] = False
+        return self.judge.success

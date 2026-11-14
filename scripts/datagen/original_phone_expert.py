@@ -1,0 +1,366 @@
+"""Right-hand phone pick/place through the existing G1-D motor-action interface.
+
+Only motor targets are yielded. The original platform scene, robot reset,
+actuator profile and three camera mounts are used without substitution.
+"""
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from scripts.datagen.original_phone_geometry import cloud, resting_support, rotation
+from scripts.datagen.original_phone_monitor import read_state
+from scripts.g1d.scripted_demo import TOP_ROT, Limiter, Robot, as_np
+
+
+class Expert:
+    def __init__(self, env):
+        self.env = env
+        self.robot = Robot(env)
+        self.arm = next(a for a in self.robot.arms if a.arm_key.startswith("right"))
+        self.limit = Limiter(env)
+        self.count = 0
+        self.phase = "initializing"
+        self.grip = 1.0
+        self.initial_left = None
+        self.root = Path(os.environ.get("ORIGINAL_PHONE_RUN", str(Path(__file__).resolve().parents[3])))
+        self.monitor = env.phone_monitor
+        from scripts.g1d.bounded_cup_expert import ContinuousArm, Safety
+
+        original_arm = self.arm
+        self.arm = ContinuousArm(env, original_arm.robot)
+        self.robot.arms = [self.arm if arm.arm_key == original_arm.arm_key else arm for arm in self.robot.arms]
+        self.safety = Safety(
+            env, self.monitor.contacts, labels=("phone", "box", "cradle"), assignment={"phone": "right"}
+        )
+        env.original_phone_safety = self.safety
+        for arm in self.robot.arms:
+            r = arm.robot
+            lo, hi = r.gripper_scale
+            value = float(as_np(arm.key.data.joint_pos[0, list(r.gripper_joint_indices)]).mean())
+            opening = (value - lo) / (hi - lo) if r.gripper_move["sign"] == 1 else (hi - value) / (hi - lo)
+            self.robot.grip[arm.grip_key] = [float(np.clip(opening, 0, 1))]
+            if arm.arm_key.startswith("left"):
+                self.initial_left = self.robot.hold[arm.arm_key].copy()
+        self.grip = self.robot.grip[self.arm.grip_key][0]
+
+    def state(self):
+        state = read_state(self.env)
+        if state.get("sensor_error"):
+            raise RuntimeError("Native sensor failed: " + str(state["sensor_error"]))
+        if state.get("safety_violation"):
+            raise RuntimeError("Measured safety violation: " + str(state["safety_violation"]))
+        return state
+
+    def report(self, **values):
+        state = self.state()
+        report = dict(
+            phase=self.phase,
+            step=self.count,
+            phone_pose=np.asarray(state["phone_pose"]).tolist(),
+            box_pose=np.asarray(state["box_pose"]).tolist(),
+            held=bool(state["held"]),
+            **values,
+        )
+        self.env.original_phone_expert_phase = self.phase
+        p = self.root / "expert_phase.json"
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(report, indent=2) + "\n")
+        tmp.replace(p)
+        print("[original phone]", json.dumps(report), flush=True)
+
+    def emit(self, action):
+        if self.count >= 1450:
+            raise RuntimeError("Expert exhausted the registered action budget")
+        self.state()
+        # Keep the idle arm and gripper at their original measured reset. Only
+        # the right arm is passed through the existing standard joint limiter.
+        active = {self.arm.arm_key: action[self.arm.arm_key], self.arm.grip_key: action[self.arm.grip_key]}
+        bounded = self.limit(active)
+        if self.phase == "initial_joint_margin_entry":
+            # The measured reset is inside Safety's unchanged 0.025 rad margin.
+            # Do not replace the certified gradual recovery with Limiter's
+            # instantaneous 0.05 rad clamp. Normal commands keep that clamp.
+            bounded[self.arm.arm_key] = np.asarray(active[self.arm.arm_key]).copy()
+            self.limit.q[self.arm.arm_key] = bounded[self.arm.arm_key].copy()
+        result = {k: np.asarray(v).copy() for k, v in (self.robot.hold | self.robot.grip).items()}
+        result.update(bounded)
+        result = self.safety.check(result)
+        self.robot.hold[self.arm.arm_key] = np.asarray(result[self.arm.arm_key]).copy()
+        self.robot.grip[self.arm.grip_key] = [float(result[self.arm.grip_key][0])]
+        self.grip = float(result[self.arm.grip_key][0])
+        self.count += 1
+        before = int(self.env.take_action_cnt[0])
+        try:
+            yield result
+        finally:
+            if int(self.env.take_action_cnt[0]) > before:
+                self.safety.observe()
+
+    def hold(self, steps, phase, grip=None):
+        self.phase = phase
+        if grip is not None:
+            self.robot.grip[self.arm.grip_key] = [float(grip)]
+        for _ in range(steps):
+            yield from self.emit(self.robot.hold | self.robot.grip)
+        self.report()
+
+    def move(self, point, hand, steps, phase, grip=None, tolerance=0.004, release_opening=None):
+        self.phase = phase
+        grip = self.grip if grip is None else float(grip)
+        from scripts.g1d.unscrew_runtime.tabletop_planner import TabletopPlanner
+
+        obstacles, carried = self.safety.planning_geometry()
+        key = self.arm.key
+        planner = TabletopPlanner(
+            self.safety.geometry,
+            self.safety.previous,
+            self.safety.root_pose(),
+            "right",
+            obstacles,
+            carried=carried,
+            wrist_caps=None,
+            velocity=0.6,
+            acceleration=2.0,
+            native_limits=dict(zip(key.joint_names, as_np(key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())),
+        )
+        planner.prev_velocity = self.safety.guard.prev_velocity[self.arm.arm_key].copy()
+        if phase == "approach":
+            from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
+
+            seed = np.array([planner.q[name] for name in planner.names])
+            target, error = planner.chain.solve(
+                seed,
+                planner.br.inv().apply(np.asarray(point) - planner.bp),
+                planner.br.inv() * hand,
+                planner.limits[:, 0],
+                planner.limits[:, 1],
+                restarts=True,
+            )
+            endpoint, rotation_goal = planner.tcp(target)
+            if (
+                error > 0.002
+                or np.linalg.norm(endpoint - point) > 0.002
+                or (rotation_goal * hand.inv()).magnitude() > np.deg2rad(2)
+            ):
+                raise RuntimeError("Phone approach endpoint unreachable")
+            plan = plan_joint_entry(planner, target, previous_velocity=planner.prev_velocity, allow_rrt=True)
+        else:
+            plan = planner.plan([(np.asarray(point), hand, steps)], allowed_pairs=self.safety.allowed)
+        if release_opening is not None:
+            closed = dict(planner.q)
+            closed.update(zip(planner.names, plan["motor"][-1]))
+            opened = dict(closed)
+            r = self.arm.robot
+            lo, hi = r.gripper_scale
+            value = (
+                lo + release_opening * (hi - lo) if r.gripper_move["sign"] == 1 else hi - release_opening * (hi - lo)
+            )
+            opened.update(
+                zip(
+                    [key.joint_names[i] for i in r.gripper_joint_indices],
+                    [value, value * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]],
+                )
+            )
+            ok, why = self.safety.geometry.certify_segment(
+                closed, opened, self.safety.root_pose(), "right", obstacles, self.safety.allowed, carried
+            )
+            if not ok:
+                raise RuntimeError("Release opening geometry rejected: " + str(why))
+        self.report(planned_controls=len(plan["motor"]))
+        for target in plan["motor"]:
+            self.robot.hold[self.arm.arm_key] = np.asarray(target).copy()
+            self.robot.grip[self.arm.grip_key] = [grip]
+            yield from self.emit(self.robot.hold | self.robot.grip)
+        self.arm.previous_goal = np.asarray(plan["motor"][-1]).copy()
+        for _ in range(25):
+            error = float(np.linalg.norm(self.arm.grasp_point() - point))
+            angle = float((self.arm.pose()[1] * hand.inv()).magnitude())
+            if error <= tolerance and angle <= np.deg2rad(2):
+                break
+            yield from self.emit(self.robot.hold | self.robot.grip)
+        error = float(np.linalg.norm(self.arm.grasp_point() - point))
+        self.report(target=np.asarray(point).tolist(), tcp_error_m=error)
+        if error > tolerance:
+            raise RuntimeError("Measured waypoint was not reached: " + phase + " " + str(error))
+
+    def vertical_centred(self, point, hand, phase, grip=None, release_opening=None):
+        """Follow a rate-constrained continuous vertical leg, then verify centering."""
+        steps = max(60, int(np.ceil(np.linalg.norm(self.arm.grasp_point() - point) / 0.001)))
+        yield from self.move(point, hand, steps, phase, grip=grip, tolerance=0.0006, release_opening=release_opening)
+        xy_error = float(np.linalg.norm(self.arm.grasp_point()[:2] - np.asarray(point)[:2]))
+        angle = float((self.arm.pose()[1] * hand.inv()).magnitude())
+        if xy_error > 0.0005 or angle > np.deg2rad(0.7):
+            raise RuntimeError(f"{phase} final centering rejected: {xy_error=}, {angle=}")
+
+    def clearance_move(self, point, hand, steps, phase, heights, **kwargs):
+        """Choose a certified clearance before dispatch; never retry executed motion."""
+        proposals = []
+        for height in heights:
+            before = int(self.env.take_action_cnt[0])
+            try:
+                yield from self.move(np.asarray(point) + [0, 0, float(height)], hand, steps, phase, **kwargs)
+            except Exception as exc:
+                if int(self.env.take_action_cnt[0]) != before:
+                    raise
+                proposals.append(dict(clearance_m=float(height), admitted=False, failure=repr(exc)))
+                continue
+            proposals.append(dict(clearance_m=float(height), admitted=True))
+            self.report(clearance_proposals=proposals)
+            return
+        self.report(clearance_proposals=proposals)
+        raise RuntimeError("No certified phone clearance for " + phase)
+
+    def run(self):
+        initial = self.safety.guard.prev[self.arm.arm_key].copy()
+        limits = as_np(self.arm.key.data.soft_joint_pos_limits[0, self.arm.cols]).reshape(-1, 2)
+        goal = np.clip(initial, *self.limit.lim[self.arm.arm_key].T)
+        if np.max(np.abs(goal - initial)) * 30**2 > self.safety.guard.acceleration:
+            from scripts.g1d.rate_bounds import margin_entry
+
+            path = margin_entry(initial, limits)
+            target = dict(self.safety.previous)
+            target.update(zip([self.arm.key.joint_names[i] for i in self.arm.cols], path[-1]))
+            obstacles, carried = self.safety.planning_geometry()
+            ok, reason = self.safety.geometry.certify_segment(
+                self.safety.previous,
+                target,
+                self.safety.root_pose(),
+                "right",
+                obstacles,
+                self.safety.allowed,
+                carried,
+            )
+            if not ok:
+                raise RuntimeError("Initial joint margin entry rejected: " + str(reason))
+            self.phase = "initial_joint_margin_entry"
+            for joints in path:
+                self.robot.hold[self.arm.arm_key] = joints
+                yield from self.emit(self.robot.hold | self.robot.grip)
+            self.report(initial_joint_margin_entry=True, controls=len(path))
+        yield from self.hold(12, "initial_observation")
+        state = self.state()
+        phone = np.asarray(state["phone_pose"])
+        points = cloud(np.asarray(self.monitor.phone["points_local"]), phone)
+        bottom, top = float(points[:, 2].min()), float(points[:, 2].max())
+        # The registered narrow cradle gives the pads clearance below a thin
+        # phone. Compute the pinch height from actual phone geometry after reset.
+        # Native Counter/School probes verified a higher real pinch, allowing
+        # lower release without finger/rim interference and persistent rocking.
+        canonical = self.env.phone_scene["canonical_env_cfg"]
+        pinch_height = 0.023 if canonical in ("g1d_counter", "g1d_school") else 0.018
+        grasp = np.array([phone[0], phone[1], bottom + pinch_height])
+        hand = rotation(phone[3:]) * TOP_ROT
+        self.report(phone_bottom_m=bottom, phone_top_m=top, pinch_height_above_bottom_m=pinch_height)
+        yield from self.clearance_move(grasp, hand, 180, "approach", (0.12, 0.10, 0.08, 0.06, 0.04), grip=1.0)
+        yield from self.move(grasp, hand, 110, "descend", grip=1.0, tolerance=0.003)
+        self.phase = "close_grip"
+        start = self.grip
+        for u in np.linspace(0, 1, 55):
+            s = u**3 * (10 + u * (-15 + 6 * u))
+            self.robot.grip[self.arm.grip_key] = [float(start * (1 - s))]
+            yield from self.emit(self.robot.hold | self.robot.grip)
+            if self.state()["held"]:
+                break
+        # Small real motor-pressure advance, bounded by the measured jaw width.
+        fingers = as_np(self.arm.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)])
+        lo, hi = self.arm.robot.gripper_scale
+        pressed = float(fingers.mean() + 0.0015)
+        close = float(np.clip((hi - pressed) / (hi - lo), 0, 1))
+        yield from self.hold(15, "pinch_settle", grip=close)
+        if not self.state()["held"]:
+            raise RuntimeError("No native bilateral phone contact; stop before lifting")
+        initial = np.asarray(self.state()["phone_pose"]).copy()
+        yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
+        yield from self.hold(15, "lift_dwell")
+        state = self.state()
+        if not state["held"] or np.asarray(state["phone_pose"])[2] < initial[2] + 0.05:
+            raise RuntimeError("Phone was not actually held and lifted")
+        phone = np.asarray(state["phone_pose"])
+        box = np.asarray(state["box_pose"])
+        actual_hand = self.arm.pose()[1]
+        offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
+        relative_rotation = actual_hand.inv() * rotation(phone[3:])
+        reference = np.asarray(self.safety.reference["objects"]["phone"])
+        inverse = rotation(reference[3:]).inv()
+        physical_points = np.concatenate(
+            [
+                inverse.apply(np.asarray(c["vertices"]) - reference[:3])
+                for c in self.safety.world["colliders"]
+                if c["label"] == "phone"
+            ]
+        )
+        lm = self.env.scene_manager.layout_manager
+        obj = lm.get_scene_object(0, lm.get_instance_name(0, "phone"))
+        native_com, _ = obj.get_com()
+        native_com = as_np(native_com).reshape(3)
+        support, proposal = resting_support(physical_points, center_of_mass=native_com)
+        proposal["geometry_source"] = "actual native USD collision vertices"
+        desired_phone = rotation(box[3:]) * Rotation.from_euler("z", -90, degrees=True) * support
+        self.report(placement_support_proposal=proposal)
+        desired_hand = desired_phone * relative_rotation.inv()
+        local_points = desired_phone.apply(np.asarray(self.monitor.phone["points_local"]))
+        floor = box[2] + float(self.monitor.box["floor_top_m"])
+        # The fixed Dex1 fingertips extend below the held phone. Keep their
+        # measured convex geometry clear of the floor, release inside the
+        # cavity starting at 8 mm above it. The bounded geometry search selects
+        # the lowest fully admissible release; final support gap stays <=1 mm.
+        desired_centre = np.array([box[0], box[1], floor + 0.008 - local_points[:, 2].min()])
+        place = desired_centre - desired_hand.apply(offset)
+        yield from self.clearance_move(place, desired_hand, 150, "transfer", (0.12, 0.10, 0.08, 0.06))
+        if not self.state()["held"]:
+            raise RuntimeError("Measured grip lost during transfer")
+        proposals = []
+        for release_height in np.arange(0.008, 0.0641, 0.004):
+            candidate = place + [0, 0, float(release_height - 0.008)]
+            before = int(self.env.take_action_cnt[0])
+            try:
+                yield from self.vertical_centred(candidate, desired_hand, "insert_centred", release_opening=0.875)
+            except Exception as exc:
+                if int(self.env.take_action_cnt[0]) != before:
+                    raise  # Never retry an executed trajectory or hide a native failure.
+                proposals.append(dict(height_m=float(release_height), admitted=False, failure=repr(exc)))
+                self.report(release_height_proposals=proposals)
+                continue
+            proposals.append(dict(height_m=float(release_height), admitted=True))
+            self.report(release_height_proposals=proposals, release_height_m=float(release_height))
+            break
+        else:
+            raise RuntimeError("No bounded insertion and release sweep clears the original box")
+        yield from self.hold(12, "insertion_dwell")
+        for _ in range(3):
+            actual_phone = rotation(np.asarray(self.state()["phone_pose"])[3:])
+            correction = desired_phone * actual_phone.inv()
+            if correction.magnitude() <= np.deg2rad(0.1):
+                break
+            target_hand = correction * self.arm.pose()[1]
+            yield from self.move(self.arm.grasp_point(), target_hand, 35, "align_support_plane", tolerance=0.001)
+        if (desired_phone * rotation(np.asarray(self.state()["phone_pose"])[3:]).inv()).magnitude() > np.deg2rad(0.2):
+            raise RuntimeError("Measured phone support plane is not aligned before release")
+        self.phase = "release"
+        start = self.grip
+        for u in np.linspace(0, 1, 45):
+            s = u**3 * (10 + u * (-15 + 6 * u))
+            # Release inside the cavity with a smaller opening; fully open
+            # above the rim after withdrawing. Actual contact determines release.
+            self.robot.grip[self.arm.grip_key] = [float(start + (0.875 - start) * s)]
+            yield from self.emit(self.robot.hold | self.robot.grip)
+        yield from self.vertical_centred(
+            self.arm.grasp_point() + [0, 0, 0.14], desired_hand, "withdraw_centred", grip=0.875
+        )
+        yield from self.hold(15, "open_above_rim", grip=1.0)
+        yield from self.hold(300, "final_stability", grip=1.0)
+
+
+def actions(env):
+    expert = Expert(env)
+    try:
+        yield from expert.run()
+    except Exception as exc:
+        env.original_phone_expert_failure = repr(exc)
+        print("[original phone failure]", repr(exc), flush=True)
+        env.success[0] = False
+        env.end_flag[0] = True

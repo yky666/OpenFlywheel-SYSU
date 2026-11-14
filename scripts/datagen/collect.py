@@ -173,6 +173,8 @@ def record_episode(env, plugin, output, cfg):
         if action is None and last is None:
             raise RuntimeError("Expert produced no actions")
         action = last = action if action is not None else last
+        if hasattr(episode, "before_action"):
+            episode.before_action(action)
         for key in keys:
             states[key].append(np.asarray(obs["state"][key], dtype=np.float32).reshape(-1))
             actions[key].append(np.asarray(action[key], dtype=np.float32).reshape(-1))
