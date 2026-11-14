@@ -187,7 +187,7 @@ def contract_preflight():
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=300,
     )
     (RUN / "cpu_contract.log").write_text(result.stdout + result.stderr)
     result.check_returncode()

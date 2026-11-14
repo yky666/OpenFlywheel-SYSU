@@ -73,6 +73,8 @@
 
 ## 最近任务
 
+- 2026-11-15 `roborsr/recovery-20261114`：CPU admission import on NFS can exceed 60 s before tests start; allow 300 s for this check only. All 29 assertions remain mandatory; native episode duration, physics and success criteria are unchanged.
+
 - 2026-11-15 · roborsr/recovery-20261114：确认本轮HDF5临时文件和Kit启动出现NFS RPC等待，运行缓存/临时目录转节点本地独占scratch；原轨迹/视频目录保留；HDF5单写者、关闭后后处理路径禁用分布式锁。
   Kit持久配置隔离复制并停用自动写回，不改物理参数；将错峰启动三路，完整成功及标准QA仍待通过。
 
