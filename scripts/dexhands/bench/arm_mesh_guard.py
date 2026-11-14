@@ -52,6 +52,7 @@ class ArmMeshGuard:
         self.planning_hand_targets = {}
         self.scene_obstacles = ()
         self.scene_allowed_pairs = ()
+        self.scene_carried = ()
         # Registered dexterous links use l_/r_, rather than left_/right_.
         # Include them in scene sweeps without changing native collision filters.
         for side, prefix in [("left", "l_"), ("right", "r_")]:
@@ -83,6 +84,7 @@ class ArmMeshGuard:
             "left" if arm.arm_key.startswith("left") else "right",
             obstacles=getattr(self, "scene_obstacles", ()),
             allowed_pairs=getattr(self, "scene_allowed_pairs", ()),
+            carried=getattr(self, "scene_carried", ()),
         )
 
     def path(self, arm, start, goal):
@@ -94,7 +96,9 @@ class ArmMeshGuard:
             return joints | dict(zip(names, np.asarray(q).tolist()))
 
         context = dict(
-            obstacles=getattr(self, "scene_obstacles", ()), allowed_pairs=getattr(self, "scene_allowed_pairs", ())
+            obstacles=getattr(self, "scene_obstacles", ()),
+            allowed_pairs=getattr(self, "scene_allowed_pairs", ()),
+            carried=getattr(self, "scene_carried", ()),
         )
 
         def coarse(a, b):

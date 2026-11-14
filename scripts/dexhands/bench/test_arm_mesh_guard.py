@@ -30,6 +30,36 @@ class ArmMeshGuardTest(unittest.TestCase):
             self.assertFalse((Path(tmp) / "physics_contract.json").exists())
             self.assertEqual(path.read_text(), source)
 
+    def test_held_object_can_leave_its_initial_support_but_cannot_pass_another_object(self):
+        source = """<robot name="fixture"><link name="AGV_link"/>
+<link name="torso_link"/><joint name="fixed" type="fixed"><parent link="AGV_link"/>
+<child link="torso_link"/></joint><link name="right_arm"><collision><origin xyz="0 0 .05"/>
+<geometry><box size=".02 .02 .02"/></geometry></collision></link>
+<joint name="right_slide" type="prismatic"><parent link="torso_link"/><child link="right_arm"/>
+<origin xyz="0.4 0 0.2"/><axis xyz="0 0 1"/>
+<limit lower="0" upper="0.2" effort="1" velocity="1"/></joint></robot>"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "robot.urdf"
+            path.write_text(source)
+            geometry = RobotGeometry(path, physics_contract=dict(filtered_pairs={}))
+            vertices = np.array([[x, y, z] for x in [-0.1, 0.1] for y in [-0.1, 0.1] for z in [-0.2, 0]])
+            floor = geometry.hull("floor", np.array([[x, y, z] for x in [-1, 1] for y in [-1, 1] for z in [-0.02, 0]]))
+            held = dict(
+                name="held",
+                anchor_link="right_arm",
+                vertices_local=vertices,
+                support_contacts=dict(floor=dict(initial_bottom_z=0, until_bottom_z=0.006, initial_center_xy=[0.4, 0])),
+            )
+            base = [0, 0, 0, 1, 0, 0, 0]
+            valid, reason = geometry.certify_segment(
+                dict(right_slide=0), dict(right_slide=0.05), base, "right", obstacles=[floor], carried=[held]
+            )
+            self.assertTrue(valid, reason)
+            blocker = geometry.hull("blocker", vertices + [0.4, 0, 0.2])
+            self.assertFalse(
+                geometry.clear(dict(right_slide=0.05), base, "right", obstacles=[blocker], carried=[held])[0]
+            )
+
     def test_held_fingers_use_measured_state_unless_an_explicit_preshape_is_proposed(self):
         key = SimpleNamespace(
             joint_names=["thumb"],
@@ -53,18 +83,21 @@ class ArmMeshGuardTest(unittest.TestCase):
         guard.snapshot = lambda arm: (dict.fromkeys(arm.robot.arm_joints_name, 0.0), [0, 0, 0, 1, 0, 0, 0])
         guard.scene_obstacles = [dict(name="cup")]
         guard.scene_allowed_pairs = [("r_thumb_tip", "cup")]
+        guard.scene_carried = [dict(name="held_cup", anchor_link="right_palm", vertices_local=[[0, 0, 0]])]
         guard.geometry = SimpleNamespace(
             clear=Mock(return_value=(True, None)),
             certify_segment=Mock(return_value=(False, dict(reason="scene collision"))),
         )
         guard.clear(arm, np.zeros(7))
         self.assertEqual(guard.geometry.clear.call_args.kwargs["obstacles"], guard.scene_obstacles)
+        self.assertEqual(guard.geometry.clear.call_args.kwargs["carried"], guard.scene_carried)
         with self.assertRaisesRegex(RuntimeError, "No source-mesh-clear"):
             guard.path(arm, np.zeros(7), np.ones(7) * 0.1)
         self.assertGreater(guard.geometry.certify_segment.call_count, 0)
         for call in guard.geometry.certify_segment.call_args_list:
             self.assertEqual(call.kwargs["obstacles"], guard.scene_obstacles)
             self.assertEqual(call.kwargs["allowed_pairs"], guard.scene_allowed_pairs)
+            self.assertEqual(call.kwargs["carried"], guard.scene_carried)
 
     def test_prior_pose_branch_is_reused_but_live_geometry_is_rechecked(self):
         from scipy.spatial.transform import Rotation

@@ -24,8 +24,29 @@ class FolderTask(PhoneTask):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
 
         guard = self.arm_mesh_guard
-        guard.scene_obstacles = [self.table_hull, object_hull(self, "folder"), object_hull(self, "folder_home")]
-        allow_target_contact = self.active_arm.arm_key in self.grasp_hand or self.released
+        folder = object_hull(self, "folder")
+        supports = [self.table_hull, object_hull(self, "folder_home")]
+        held = self.active_arm.arm_key in self.grasp_hand
+        guard.scene_obstacles = supports if held else supports + [folder]
+        guard.scene_carried = []
+        if held:
+            position, rotation = self.active_arm.pose()
+            guard.scene_carried = [
+                dict(
+                    name="folder",
+                    anchor_link=self.active_arm.robot.ee_link_name,
+                    vertices_local=rotation.inv().apply(folder["vertices"] - position),
+                    support_contacts={
+                        body["name"]: dict(
+                            initial_bottom_z=float(folder["lo"][2]),
+                            until_bottom_z=float(body["hi"][2] + 2 * guard.geometry.margin),
+                            initial_center_xy=folder["vertices"].mean(0)[:2].tolist(),
+                        )
+                        for body in supports
+                    },
+                )
+            ]
+        allow_target_contact = held or self.released
         guard.scene_allowed_pairs = [
             (name, "folder")
             for name, *_ in guard.geometry.colliders

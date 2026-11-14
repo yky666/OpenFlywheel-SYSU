@@ -1,3 +1,5 @@
+2026-11-15 Folder closed-pad-frame retry reached stable grip, then swept lift rejected (789 frames); move held folder with FK and preserve only its initial stationary support contact during lift-off. Native gates unchanged.
+2026-11-15 Wuji2.2: both cups physically grasped/lifted (1562-frame attempt), then pour alignment IK failed. Plan active held-cup geometry with FK, keep other cup as obstacle; independent QA environment import verified.
 2026-11-15 Wuji2.2 af9fce7: cup 640 pushed >10 mm; phone 862 lost opposed contact at lift; folder 899 slipped at lift, original judge not terminal. New bounded opposed-pad closure paths require native retries.
 2026-11-15 Wuji2.2: corrected middle-phalanx digit attribution (27 focused tests passed); folder pregrasp hover CPU-IK accepted at 0.22 m, native retry required.
 # Project Handoff
