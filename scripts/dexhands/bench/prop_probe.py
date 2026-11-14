@@ -26,7 +26,7 @@ class PropTelemetry:
         self.path = lm.get_scene_object(0, lm.get_instance_name(0, "target")).usd_prim_path
         if expert.case["task"] == "g1d_bimanual_unscrew":
             self.path += "/cap"
-        self.contacts = NativeContacts(expert.env, self.path, "/no_box", "/no_cradle")
+        self.contacts = NativeContacts(expert.env, self.path, self.path, "/no_cradle")
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / expert.model
         dynamics = json.loads((root / "vendor_dynamics.json").read_text())
         self.mapping = build_finger_links(

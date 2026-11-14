@@ -121,7 +121,7 @@ def main():
                             text=True,
                         ).strip()
                     )
-                    if free < 10000:
+                    if free < 8500:
                         break
                     campaign.check_contract_receipt()
                     state_path = root / "queues" / (case["id"] + ".json")
@@ -136,6 +136,7 @@ def main():
                             stdout=log,
                             stderr=subprocess.STDOUT,
                             pass_fds=(lease.fileno(),),
+                            start_new_session=True,
                         )
                         state = dict(
                             status="running_job",
@@ -147,6 +148,24 @@ def main():
                         )
                         write_status(state_path, state)
                         write_status(status, state | dict(case=case["id"]))
+                        while child.poll() is None:
+                            remaining = int(
+                                subprocess.check_output(
+                                    [
+                                        "nvidia-smi",
+                                        "--id=" + str(args.gpu),
+                                        "--query-gpu=memory.free",
+                                        "--format=csv,noheader,nounits",
+                                    ],
+                                    text=True,
+                                ).strip()
+                            )
+                            if remaining < 2048:
+                                # Terminate this trial's process group only; holders and other jobs remain.
+                                os.killpg(child.pid, signal.SIGTERM)
+                                state["stop_reason"] = "trial_free_memory_below_2048_mib"
+                                break
+                            time.sleep(2)
                         rc = child.wait()
                     write_status(
                         state_path,
