@@ -21,3 +21,6 @@ Publish guarded-grasp snapshots and video under a separate fixed root and public
 
 ## 2026-11-14 current candidate snapshot
 Show the guarded revision timestamp and its source-bound recovery/CPU metadata separately from historical pilot data. Nine other-task preshapes remain explicitly unvalidated physical proposals.
+
+## 2026-11-14 Dex1 archive and grasp-v3
+Serve the deployed Sites v16 static Dex1 replay/QA snapshot under /roborsr/dex1/ from r2s-published read-only output. Historical 20/20 counts, media and campaign snapshot stay isolated from new dexterous trials; console links use the current platform. V3 and V2 candidate routes/media roots remain separately selectable. 47 Web/account/member/workspace tests passed using a temporary directory on the data volume (root /tmp is full); JavaScript syntax passed. Range and traversal checks cover the archive.

@@ -48,6 +48,56 @@ class CandidateIsolation(unittest.TestCase):
                 self.assertEqual(bad.response[0], 400)
 
 
+class LegacyArchive(unittest.TestCase):
+    def test_archived_page_data_video_and_traversal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "data").mkdir()
+            (root / "media").mkdir()
+            (root / "index.html").write_bytes(b"<h1>Dex1 archive</h1>")
+            (root / "data/qa-results.json").write_text('{"cases": []}')
+            (root / "media/folder.mp4").write_bytes(b"frozen-dex1-video")
+            with patch.object(roborsr, "LEGACY_ROOT", root):
+                page = Handler("/roborsr/dex1/?scene=office")
+                self.assertTrue(roborsr.route(page))
+                self.assertEqual(page.response[0], 200)
+                self.assertIn(b"Dex1 archive", page.wfile.getvalue())
+                media = Handler("/roborsr/dex1/media/folder.mp4")
+                media.headers["Range"] = "bytes=0-5"
+                roborsr.route(media)
+                self.assertEqual(media.response[0], 206)
+                self.assertEqual(media.wfile.getvalue(), b"frozen")
+                for path in ["../accounts.sqlite3", "%2e%2e/accounts.sqlite3", "console.html", "data/secret.json"]:
+                    bad = Handler("/roborsr/dex1/" + path)
+                    roborsr.route(bad)
+                    self.assertEqual(bad.response[0], 400)
+
+    def test_redirect_preserves_scene_and_other_apis_stay_private(self):
+        handler = Handler("/roborsr/dex1?scene=office")
+        self.assertTrue(roborsr.route(handler))
+        self.assertEqual(handler.response_headers["Location"], "/roborsr/dex1/?scene=office")
+        self.assertTrue(roborsr.is_public_path("/roborsr/dex1/media/folder.mp4"))
+        self.assertFalse(roborsr.is_public_path("/api/assets"))
+        handler.command = "POST"
+        self.assertFalse(roborsr.route(handler))
+
+    def test_v3_isolated_status_and_media_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_wuji_hand2_1__g1d__g1d_pour_beans_cup_to_cup"
+            episode = root / "episodes" / case
+            episode.mkdir(parents=True)
+            (episode / "cam_head.mp4").write_bytes(b"version-three")
+            (root / "progress.json").write_text('{"revision": "v3"}')
+            with patch.object(roborsr, "CANDIDATE_V3_ROOT", root):
+                status = Handler("/api/roborsr/grasp-v3")
+                roborsr.route(status)
+                self.assertEqual(status.response, (200, {"revision": "v3"}))
+                media = Handler("/roborsr/media?attempt=grasp-v3&case=" + case + "&camera=cam_head")
+                roborsr.route(media)
+                self.assertEqual(media.wfile.getvalue(), b"version-three")
+
+
 class Handler:
     command = "GET"
     user = None

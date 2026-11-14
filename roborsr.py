@@ -2,13 +2,17 @@
 
 from pathlib import Path
 import json
+import mimetypes
 import re
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, unquote
 
 PUBLIC_PATHS = {
     "/roborsr",
     "/api/roborsr/status",
     "/api/roborsr/grasp-v2",
+    "/api/roborsr/grasp-v3",
+    "/api/roborsr/dex1",
+    "/roborsr/dex1",
     "/roborsr/media",
 }
 MODELS = {"g1d_wuji_hand2_2", "g1d_wuji_hand2_1", "g1d_sharpa_wave"}
@@ -22,6 +26,47 @@ TASKS = {
 OUTPUT_ROOT = Path.home() / "BanzhiFlywheel-data/platform/state/output/roborsr_bench"
 
 CANDIDATE_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v2")
+CANDIDATE_V3_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v3")
+LEGACY_ROOT = OUTPUT_ROOT.with_name("roborsr_dex1")
+
+
+def is_public_path(path):
+    return path in PUBLIC_PATHS or path.startswith("/roborsr/dex1/")
+
+
+def legacy_route(handler, url):
+    if url.path == "/roborsr/dex1":
+        handler.send_response(302)
+        handler.send_header("Location", "/roborsr/dex1/" + ("?" + url.query if url.query else ""))
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
+        return
+    relative = unquote(url.path.removeprefix("/roborsr/dex1/")) or "index.html"
+    parts = relative.split("/")
+    allowed = relative in {"index.html", "app.js", "style.css", "favicon.svg", "migration.json"}
+    allowed |= len(parts) == 2 and (
+        parts[0] == "data" and parts[1] in {"benchmark.json", "media.json", "campaign.json", "qa-results.json"}
+        or parts[0] == "media" and bool(re.fullmatch(r"[a-zA-Z0-9_.-]+\.(mp4|jpg|png)", parts[1]))
+    )
+    target = LEGACY_ROOT / relative
+    if not allowed or not target.resolve().is_relative_to(LEGACY_ROOT.resolve()):
+        handler.send_json({"error": "历史回放文件路径无效"}, 400)
+        return
+    if not target.is_file():
+        handler.send_json({"error": "历史回放文件尚未发布"}, 404)
+        return
+    if target.suffix == ".mp4":
+        send_media(handler, target, root=LEGACY_ROOT)
+        return
+    content = target.read_bytes()
+    handler.send_response(200)
+    content_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+    handler.send_header("Content-Type", content_type + ("; charset=utf-8" if target.suffix in {".html", ".js", ".css", ".json"} else ""))
+    handler.send_header("Content-Length", str(len(content)))
+    handler.send_header("Cache-Control", "no-cache")
+    handler.end_headers()
+    handler.wfile.write(content)
+
 
 
 def send_media(handler, path, root=None):
@@ -71,20 +116,25 @@ def send_media(handler, path, root=None):
 
 def route(handler):
     url = urlparse(handler.path)
-    if handler.command != "GET" or url.path not in PUBLIC_PATHS:
+    if handler.command != "GET" or not is_public_path(url.path):
         return False
+    if url.path == "/roborsr/dex1" or url.path.startswith("/roborsr/dex1/"):
+        legacy_route(handler, url)
+        return True
     if url.path == "/roborsr":
         handler.send_page("roborsr.html")
         return True
     root = CANDIDATE_ROOT if url.path == "/api/roborsr/grasp-v2" else OUTPUT_ROOT
-    target = root / "progress.json"
+    if url.path == "/api/roborsr/grasp-v3":
+        root = CANDIDATE_V3_ROOT
+    target = LEGACY_ROOT / "data/benchmark.json" if url.path == "/api/roborsr/dex1" else root / "progress.json"
     if url.path == "/roborsr/media":
         query = parse_qs(url.query)
         attempt = query.get("attempt", ["baseline"])[0]
-        if attempt not in {"baseline", "grasp-v2"}:
+        if attempt not in {"baseline", "grasp-v2", "grasp-v3"}:
             handler.send_json({"error": "回放版本无效"}, 400)
             return True
-        root = CANDIDATE_ROOT if attempt == "grasp-v2" else OUTPUT_ROOT
+        root = {"baseline": OUTPUT_ROOT, "grasp-v2": CANDIDATE_ROOT, "grasp-v3": CANDIDATE_V3_ROOT}[attempt]
         case_id = query.get("case", [""])[0]
         camera = query.get("camera", [""])[0]
         parts = case_id.split("__")

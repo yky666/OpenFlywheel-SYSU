@@ -211,7 +211,7 @@ class Gateway(core.AccountRoutes, BaseHTTPRequestHandler):
         if length < 0 or length > limit:
             self.send_json({"error": "请求大小超过该接口的限制"}, 413, close=True)
             return False
-        public_bench = self.command == "GET" and path in roborsr.PUBLIC_PATHS
+        public_bench = self.command == "GET" and roborsr.is_public_path(path)
         if not self.authenticate() and path not in ("/", "/api/login", "/api/register") and not public_bench:
             self.send_json({"error": "请先登录"}, 401, close=True)
             return False
