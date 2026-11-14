@@ -30,6 +30,8 @@ class PosePlanner:
         limits = array(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2)
         self.lower, self.upper = limits[:, 0] + 0.025, limits[:, 1] - 0.025
         self.last_report = {}
+        self.previous_goal = None
+        self.preferred_seeds = []
 
     def solve(self, point, rotation):
         q = self.arm.q().copy()
@@ -46,7 +48,14 @@ class PosePlanner:
             return np.r_[error, 0.0001 * (candidate - seed)]
 
         best = None
-        for start in [seed, np.clip(seed + np.array([0, 0, 0.3, -0.3, 0, 0, 0]), self.lower, self.upper)]:
+        starts = [seed, np.clip(seed + np.array([0, 0, 0.3, -0.3, 0, 0, 0]), self.lower, self.upper)]
+        if self.previous_goal is not None:
+            starts.insert(0, self.previous_goal)
+        starts.extend(self.preferred_seeds)
+        rng = np.random.default_rng(601)
+        starts.extend(rng.uniform(self.lower, self.upper) for _ in range(4))
+        for start in starts:
+            start = np.clip(start, self.lower + 1e-7, self.upper - 1e-7)
             result = least_squares(residual, start, bounds=(self.lower, self.upper), max_nfev=100)
             if best is None or np.linalg.norm(result.fun[:6]) < np.linalg.norm(best.fun[:6]):
                 best = result
@@ -62,6 +71,8 @@ class PosePlanner:
             measured_seed_rad=q.tolist(),
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
+        if valid:
+            self.previous_goal = best.x.copy()
         return best.x.copy() if valid else None
 
     def choose_grasp(self, centre, bottom, top, rotation, side):

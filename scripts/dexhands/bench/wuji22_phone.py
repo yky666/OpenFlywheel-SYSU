@@ -24,6 +24,9 @@ class PhoneTask(JointSegments, PropProbe):
         if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False
+        self.pinch_plan = self.case.get("pinch_plan", {})
+        if "goal" in self.pinch_plan:
+            self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(self.pinch_plan["goal"])]
         for arm in self.arms:
             self.hand[arm.grip_key] = base.demo.as_np(
                 arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]
@@ -61,15 +64,23 @@ class PhoneTask(JointSegments, PropProbe):
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
         centre, object_rotation, extent, _, _ = self.object("target")
         point = centre + object_rotation.apply([extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
+        hover_height = float(self.pinch_plan.get("hover_height_m", 0.07))
+        lift_height = float(self.pinch_plan.get("lift_height_m", 0.12))
         rotation = None
         reports = []
-        for sign in [-1, 1]:
-            for angle in [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]:
+        for sign in [self.pinch_plan["axis_sign"]] if self.pinch_plan else [-1, 1]:
+            for angle in (
+                [self.pinch_plan["yaw_deg"]]
+                if self.pinch_plan
+                else [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]
+            ):
                 tangent = Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
                 _, candidate = wrist_target(self.case["hand_proposal"], point, [0, 0, sign], tangent, [0, 0, -1])
-                for offset in [[0, -0.07, 0], [0.07, 0, 0]]:
+                for offset in (
+                    [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
+                ):
                     approach = point + offset
-                    targets = [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+                    targets = [point, approach, approach + [0, 0, hover_height], point + [0, 0, lift_height]]
                     accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
                     reports.append(
                         dict(
@@ -92,7 +103,7 @@ class PhoneTask(JointSegments, PropProbe):
             raise GraspFailure("no_reachable_lateral_phone_pinch")
         yield from self.move(arm, arm.grasp_point().copy(), arm.pose()[1], self.open_hand, 60, "preshape_phone_at_home")
         for goal, phase, frames in [
-            (approach + [0, 0, 0.07], "hover_phone", 120),
+            (approach + [0, 0, hover_height], "hover_phone", 120),
             (approach, "approach_phone_edge", 90),
             (point, "align_phone_pinch", 90),
         ]:
@@ -116,7 +127,7 @@ class PhoneTask(JointSegments, PropProbe):
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
-        lift = point + [0, 0, 0.12]
+        lift = point + [0, 0, lift_height]
         yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_phone")
         yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
         self.verified_lift = True
