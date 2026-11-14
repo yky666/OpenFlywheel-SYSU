@@ -20,6 +20,22 @@ from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.g1d.dexterous_prop_adapter import wrist_target
 
 
+def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, angle_deg, spin_deg):
+    """Move the real rigid grasp around the rim; axial spin leaves a round rim invariant."""
+    axis = cup_rotation.apply(np.cross([0, 0, 1], np.asarray(rim) * [1, 1, 0]))
+    axis /= np.linalg.norm(axis)
+    tilt = Rotation.from_rotvec(axis * np.radians(angle_deg))
+    spin = Rotation.from_rotvec(cup_rotation.apply([0, 0, 1]) * np.radians(spin_deg))
+    turn = tilt * spin
+    desired_centre = np.asarray(goal_lip) - tilt.apply(cup_rotation.apply(rim))
+    return (
+        desired_centre + turn.apply(np.asarray(tcp) - centre),
+        turn * hand_rotation,
+        desired_centre,
+        turn * cup_rotation,
+    )
+
+
 class OpposedPinchPour(JointSegments, FeedbackPour):
     def __init__(self, env):
         super().__init__(env)
@@ -232,6 +248,80 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
 
+    def low_lip_pour(self):
+        source, receiver = self.arms
+        profile = self.pour_alignment
+        receiver_centre = self.object("target_cup")[0]
+        destination = np.asarray(profile["receiver_centre_world_m"], float)
+        yaw = float(profile["receiver_yaw_deg"])
+        if destination.shape != (3,) or not np.isfinite(destination).all() or not np.isfinite(yaw):
+            raise GraspFailure("invalid_compound_receiver_pose")
+        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < self.table + 0.06:
+            raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
+        turn = Rotation.from_euler("z", yaw, degrees=True)
+        goal = destination + turn.apply(receiver.grasp_point() - receiver_centre)
+        rotation = turn * receiver.pose()[1]
+        if "receiver_goal" in profile:
+            self.planners[receiver.arm_key].preferred_seeds = [np.asarray(profile["receiver_goal"], float)]
+        yield from self.move(
+            receiver, goal, rotation, self.grasp_hand[receiver.arm_key], 100, "align_receiver_for_pour"
+        )
+        yield from self.wait_pose(receiver, "target_cup", goal, rotation)
+        centre, cup_rotation, extent, _, _ = self.object("source_cup")
+        target, _, _, _, top = self.object("target_cup")
+        tcp, hand_rotation = source.grasp_point().copy(), source.pose()[1]
+        angles = np.asarray(profile.get("angles_deg", [0, 15, 30, 45, 60, 75, 90, 105]), float)
+        spins = np.asarray(profile["source_spins_deg"], float)
+        clearance = float(profile["lip_clearance_m"])
+        outside_start = float(profile["lip_outside_start_m"])
+        outside_end = float(profile["lip_outside_end_m"])
+        azimuth = float(profile["azimuth_deg"])
+        if (
+            angles.shape != (8,)
+            or spins.shape != angles.shape
+            or not np.isfinite(np.r_[angles, spins, clearance, outside_start, outside_end, azimuth]).all()
+            or not np.all(np.diff(angles) > 0)
+            or angles[0] != 0
+            or not 90 <= angles[-1] <= 110
+            or not 0.006 <= clearance <= 0.15
+            or not 0 <= outside_end <= outside_start <= 0.08
+        ):
+            raise GraspFailure("invalid_compound_lip_profile")
+        direction = Rotation.from_euler("z", azimuth, degrees=True)
+        rim = direction.apply([extent[0] / 2, 0, extent[2] / 2])
+        outward = cup_rotation.apply(direction.apply([1, 0, 0]))
+        self.planning_reports["pour_alignment"] = dict(profile, native_validated=False)
+
+        def pose(index):
+            outside = max(outside_end, outside_start - (outside_start - outside_end) * angles[index] / 45)
+            lip = np.r_[target[:2] - outward[:2] * outside, top + clearance]
+            return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])[
+                :2
+            ]
+
+        for index in range(len(angles)):
+            point, rotation = pose(index)
+            if "source_goals" in profile:
+                self.planners[source.arm_key].preferred_seeds = [np.asarray(profile["source_goals"][index], float)]
+            yield from self.move(
+                source, point, rotation, self.grasp_hand[source.arm_key], 30, "lip_pour_" + str(angles[index])
+            )
+            yield from self.wait_pose(source, "source_cup", point, rotation)
+        self.phase = "pour_hold"
+        for _ in range(90):
+            self.gate.require_pour(self.telemetry.sample())
+            yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
+        for index in reversed(range(len(angles) - 1)):
+            point, rotation = pose(index)
+            yield from self.move(
+                source, point, rotation, self.grasp_hand[source.arm_key], 30, "return_upright_" + str(angles[index])
+            )
+            yield from self.wait_pose(source, "source_cup", point, rotation)
+        self.phase = "final_hold"
+        for _ in range(30):
+            self.gate.require_pour(self.telemetry.sample())
+            yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
+
     def actions(self):
         for index, (arm, label) in enumerate(zip(self.arms, self.objects)):
             self.phase = "plan_opposed_pinch_" + label
@@ -272,6 +362,9 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield from self.move(arm, lift, rotation, hand, 120, "lift_" + label)
             yield from self.wait_for_grasp(arm, label, rotation, lift, "lift")
         self.gate.require_pour(self.telemetry.sample())
+        if self.pour_alignment.get("profile") == "compound_low_lip_v1":
+            yield from self.low_lip_pour()
+            return
         source, receiver = self.arms
         offset = np.asarray(self.pour_alignment.get("receiver_offset_m", [0, 0, 0]), float)
         if offset.shape != (3,) or not np.isfinite(offset).all():

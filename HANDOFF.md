@@ -1,3 +1,8 @@
+## 2026-11-15 Compound low-lip pour candidate
+- Optional rigid-grasp rim trajectory uses original hollow collision pieces, explicit receiver pose and axial cup spin.
+- Lower lip height changes the motion proposal only; original CAD margin, physical contacts and native reward stay fixed.
+- CPU endpoint certificates remain proposals; no complete Wuji2.2 task success or standard QA yet.
+
 ## 2026-11-15 Folder support-clearing motion
 - Seed 5715 grasp and lift endpoint admitted; the joint-space chord failed carried-folder/table clearance.
 - Added local-branch 4/8/12/20 mm vertical waypoints before transfer; original collision margin and native judge retained.

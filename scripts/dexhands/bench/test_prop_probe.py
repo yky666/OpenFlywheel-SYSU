@@ -9,6 +9,23 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_pour_pose_keeps_a_rigid_grasp_and_requested_lip(self):
+        tree = ast.parse(Path(__file__).with_name("wuji22_pinch_pour.py").read_text())
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "compound_pour_pose")
+        namespace = dict(np=np, Rotation=Rotation)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "pour-rigid-grasp", "exec"), namespace)
+        centre = np.array([-0.12, -0.33, 0.87])
+        cup = Rotation.from_euler("xyz", [3, 2, 10], degrees=True)
+        hand = Rotation.from_euler("xyz", [30, -10, 50], degrees=True)
+        tcp = centre + [0.01, 0.02, 0.04]
+        rim, lip = np.array([0.036, 0, 0.0475]), np.array([0, -0.4, 0.93])
+        for angle, spin in [(0, 0), (45, -30), (105, -60)]:
+            p, r, c, cr = namespace["compound_pour_pose"](centre, cup, tcp, hand, rim, lip, angle, spin)
+            np.testing.assert_allclose(r.inv().apply(p - c), hand.inv().apply(tcp - centre), atol=1e-12)
+            self.assertLess(float(((cr.inv() * r) * (cup.inv() * hand).inv()).magnitude()), 1e-12)
+            tilt = Rotation.from_rotvec(cup.apply([0, 1, 0]) * np.radians(angle))
+            np.testing.assert_allclose(c + tilt.apply(cup.apply(rim)), lip, atol=1e-12)
+
     def test_folder_lift_clears_support_before_any_lateral_transfer(self):
         tree = ast.parse(Path(__file__).with_name("wuji22_folder.py").read_text())
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "vertical_lift_waypoints")
