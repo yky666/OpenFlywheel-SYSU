@@ -472,13 +472,28 @@ def queue():
 
 def watch():
     publisher = BASE / "migration-tools/r2s"
-    published_media = set()
+    published_media = {}
     while not (RUN / "stop-publisher").exists():
         progress = refresh()
         for case in progress["cases"]:
-            if not case.get("media") or case["id"] in published_media:
+            if not case.get("media"):
                 continue
             source = RUN / "episodes" / case["id"]
+            names = ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]
+            digest = {
+                name: hashlib.sha256((source / name).read_bytes()).hexdigest()
+                for name in names
+                if (source / name).is_file()
+            }
+            if published_media.get(case["id"]) == digest:
+                continue
+            existing = BASE / "platform/state/output/roborsr_grasp_v4/episodes" / case["id"]
+            if digest and all(
+                (existing / name).is_file() and hashlib.sha256((existing / name).read_bytes()).hexdigest() == value
+                for name, value in digest.items()
+            ):
+                published_media[case["id"]] = digest
+                continue
             staging = RUN / "publication" / case["id"]
             staging.mkdir(parents=True, exist_ok=True)
             for name in ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]:
@@ -493,7 +508,7 @@ def watch():
                 ]
             )
             if published.returncode == 0:
-                published_media.add(case["id"])
+                published_media[case["id"]] = digest
         published = subprocess.run(
             [
                 str(publisher),
