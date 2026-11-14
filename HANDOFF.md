@@ -40,3 +40,6 @@ Public candidate panel displays GPU1 cup/cap, GPU2 phone, GPU3 folder, Wuji2.2â†
 
 ## 2026-11-14 live control steps
 Running candidate rows display live log-derived control steps while the final recording is still pending. Complete-episode counts and QA use the finished artifact only.
+
+## 2026-11-15 Wuji2.2-only admission
+Candidate panel obeys the active embodiment and explicitly pauses Wuji2.1/Sharpa. Complete-task native success and independent QA are required before discussing expansion; stage contact/lift probes do not meet that condition. Historical evidence remains available in the published archive.
