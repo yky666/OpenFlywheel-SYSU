@@ -1,3 +1,8 @@
+## 2026-11-15 Folder placement proposal
+- Seeded live-revalidated arm branches and whole-shape compensated 10-degree wrist tilt preserve 30 mm bottom clearance.
+- Isolated +40 mm x debug layout avoids initial waist proximity; original task judge and frozen layouts unchanged.
+- All native and standard QA results remain pending/failed until full physical completion.
+
 ## 2026-11-15 Wuji2.2 native grasp debugging
 - Track registered material grasp points for thin-prop slip; retain centroid/rotation traces and 10 mm bound.
 - Cup scene planning keeps original collision pieces for passive hollow cups; held cup remains conservative.

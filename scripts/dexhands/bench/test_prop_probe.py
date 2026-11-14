@@ -9,6 +9,19 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_tilted_folder_keeps_whole_shape_release_clearance(self):
+        tree = ast.parse(Path(__file__).with_name("wuji22_folder.py").read_text())
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "placement_transform")
+        namespace = dict(np=np, Rotation=Rotation)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "folder-placement", "exec"), namespace)
+        points = np.array([[x, y, z] for x in [-0.1175, 0.1175] for y in [-0.16, 0.16] for z in [-0.008, 0.008]])
+        home = np.array([0.3, -0.4, 0.71675])
+        for angles in [[0, 0, 0], [-10, 0, 0], [0, 20, 0]]:
+            centre, rotation = namespace["placement_transform"](points, home, Rotation.identity(), angles)
+            self.assertAlmostEqual(float((rotation.apply(points) + centre)[:, 2].min()), home[2] + 0.00075 + 0.03)
+        with self.assertRaises(ValueError):
+            namespace["placement_transform"](points, home, Rotation.identity(), [40, 0, 0])
+
     def test_probe_recorder_always_marks_full_task_and_qa_false(self):
         source = Path(__file__).with_name("prop_probe.py").read_text()
         tree = ast.parse(source)

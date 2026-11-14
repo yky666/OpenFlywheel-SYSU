@@ -6,10 +6,22 @@ import os
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+
+def placement_transform(points, home, home_rotation, local_rpy_deg):
+    """Tilt the held prop while keeping its whole geometry 30 mm above support."""
+    angles = np.asarray(local_rpy_deg, dtype=float)
+    if angles.shape != (3,) or not np.isfinite(angles).all() or np.max(np.abs(angles)) > 30:
+        raise ValueError("A finite bounded placement orientation is required")
+    desired = home_rotation * Rotation.from_euler("xyz", angles, degrees=True)
+    minimum = float((home_rotation.inv() * desired).apply(points)[:, 2].min())
+    centre = home + home_rotation.apply([0, 0, 0.00075 - minimum + 0.03])
+    return centre, desired
 
 
 class FolderTask(PhoneTask):
@@ -23,6 +35,18 @@ class FolderTask(PhoneTask):
     def move(self, *args, **kwargs):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
 
+        phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        alias = {
+            "hover_folder": "hover",
+            "approach_folder_edge": "approach",
+            "align_folder_pinch": "grip",
+            "lift_verified_folder": "lift",
+            "transfer_folder_to_home": "transfer",
+            "lower_folder_above_home": "lower",
+        }.get(phase)
+        proposal = self.case.get("folder_arm_goals", {}).get(alias)
+        if proposal is not None:
+            self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(proposal, dtype=float)]
         guard = self.arm_mesh_guard
         folder = object_hull(self, "folder")
         supports = [self.table_hull, object_hull(self, "folder_home")]
@@ -71,11 +95,15 @@ class FolderTask(PhoneTask):
         arm, lift, rotation = yield from self.grip_actions()
         centre, object_rotation, _, _, _ = self.object("target")
         home, home_rotation, _, _, top = self.object("folder_home")
-        delta = home_rotation * object_rotation.inv()
-        # Whole-geometry target and actual object/hand transform, with 30 mm
-        # release clearance; the original support/impact judge remains decisive.
-        minimum = self.env.rsr_telemetry.profile["points"][:, 2].min()
-        goal_centre = home + home_rotation.apply([0, 0, 0.00075 - minimum + 0.03])
+        # Compensate the rotated whole geometry instead of increasing the drop.
+        # Native impact, support, release and final orientation gates are unchanged.
+        goal_centre, desired_rotation = placement_transform(
+            self.env.rsr_telemetry.profile["points"],
+            home,
+            home_rotation,
+            self.case.get("folder_place_rpy_deg", [0, 0, 0]),
+        )
+        delta = desired_rotation * object_rotation.inv()
         goal = goal_centre + delta.apply(arm.grasp_point() - centre)
         goal_rotation = delta * arm.pose()[1]
         yield from self.move(arm, goal + [0, 0, 0.08], goal_rotation, self.closed_hand, 150, "transfer_folder_to_home")
