@@ -70,6 +70,7 @@ def contract_fingerprints():
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
         "scripts/dexhands/bench/contact_control.py",
+        "scripts/dexhands/bench/continuous_worker.py",
         "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
@@ -262,6 +263,7 @@ def prepare():
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
         "scripts/dexhands/bench/contact_control.py",
+        "scripts/dexhands/bench/continuous_worker.py",
         "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
@@ -305,6 +307,23 @@ def refresh():
             case["standard_qa_passed"] = report["standard_qa_passed"]
             case["pending_qa"] = report["pending_qa"]
             case["media"] = report["media"]
+    continuity = []
+    for gpu in [1, 2, 3]:
+        hold_path = RUN / "card_holds" / ("gpu" + str(gpu) + ".json")
+        worker_path = RUN / "card_holds" / ("worker" + str(gpu) + ".json")
+        if hold_path.exists():
+            hold = json.loads(hold_path.read_text())
+            worker = json.loads(worker_path.read_text()) if worker_path.exists() else {}
+            continuity.append(
+                dict(
+                    gpu=gpu,
+                    phase=hold.get("phase"),
+                    reserved_mib=hold.get("reserved_mib", 0),
+                    worker_status=worker.get("status"),
+                    case=worker.get("case"),
+                )
+            )
+    manifest["gpu_continuity"] = continuity
     manifest["updated_at"] = datetime.now(UTC).isoformat()
     write_json(RUN / "progress.json", manifest)
     return manifest
