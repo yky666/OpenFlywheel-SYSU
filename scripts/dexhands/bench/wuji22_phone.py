@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench.contact_control import ContactClosure
+from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.prop_probe import PropProbe
@@ -50,6 +50,13 @@ class PhoneTask(JointSegments, PropProbe):
 
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
         contract = json.loads((root / "model_contract.json").read_text())
+        self.closure_path = (
+            ClosureTrajectory(
+                self.case["closure_path_rad"], contract["hands"]["right"], self.open_hand, self.closed_hand
+            )
+            if self.case.get("closure_path_rad") is not None
+            else None
+        )
         self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])
         self.table_hull, self.table_paths = native_table(self)
         self.arm_mesh_guard = ArmMeshGuard(self)
@@ -198,12 +205,19 @@ class PhoneTask(JointSegments, PropProbe):
             self.check_held()
             row = self.telemetry.sample()["target"]
             fraction = (index + 1) / 90
-            hand = closure.update(
-                self.open_hand + fraction * (self.closed_hand - self.open_hand),
-                self.hand[arm.grip_key],
-                row["fingers"],
-                row["sensor_error"],
-            )
+            if row["sensor_error"]:
+                raise GraspFailure("native_contact_sensor_unavailable_" + self.prop_label)
+            if self.closure_path is not None:
+                # Preserve the opposed pad path through contact; latching every
+                # digit joint at first touch prevented the final pad orientation.
+                hand = self.closure_path.target(fraction)
+            else:
+                hand = closure.update(
+                    self.open_hand + fraction * (self.closed_hand - self.open_hand),
+                    self.hand[arm.grip_key],
+                    row["fingers"],
+                    row["sensor_error"],
+                )
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")

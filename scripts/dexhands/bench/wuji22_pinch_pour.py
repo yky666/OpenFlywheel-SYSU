@@ -12,6 +12,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
+from scripts.dexhands.bench.contact_control import ClosureTrajectory
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
 from scripts.dexhands.bench.joint_segments import JointSegments
@@ -29,6 +30,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.case_frames = case.get("cup_pinch_frames", {})
         self.open_by_arm, self.closed_by_arm = {}, {}
         self.hand_screens = {}
+        self.closure_paths = {}
         self.table_hull, self.table_paths = native_table(self)
         for arm, side in zip(self.arms, ["left", "right"]):
             proposal = self.proposals[side]
@@ -40,6 +42,13 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
             contract = json.loads((root / "model_contract.json").read_text())
             self.hand_screens[arm.arm_key] = HandMeshScreen(root / "robot.urdf", contract["hands"][side])
+            if proposal.get("closure_path_rad") is not None:
+                self.closure_paths[arm.arm_key] = ClosureTrajectory(
+                    proposal["closure_path_rad"],
+                    contract["hands"][side],
+                    self.open_by_arm[arm.arm_key],
+                    self.closed_by_arm[arm.arm_key],
+                )
         self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
         from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
 
@@ -163,7 +172,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             # Keep approaching the bounded opposed target after initial touch.
             # The original vendor drives cap the physical effort; freezing at
             # first contact left the thumb without load during the lift.
-            hand = start + blend * (target - start)
+            path = self.closure_paths.get(arm.arm_key)
+            hand = path.target(blend) if path is not None else start + blend * (target - start)
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
 

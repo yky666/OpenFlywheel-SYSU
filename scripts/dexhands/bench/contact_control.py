@@ -43,3 +43,28 @@ class ContactClosure:
                     target[indices] - self.latched[digit], -self.preload_rad, self.preload_rad
                 )
         return target
+
+
+class ClosureTrajectory:
+    """Interpolate a prescreened full-hand path inside manufacturer joint limits."""
+
+    def __init__(self, waypoints, contract, opened, closed):
+        from scripts.g1d.dexterous_prop_adapter import validate_hand_target
+
+        values = np.asarray(waypoints, float)
+        if values.ndim != 2 or len(values) < 2 or values.shape[1] != len(contract["joints"]):
+            raise ValueError("Full-hand closure waypoints required")
+        self.values = np.asarray(
+            [validate_hand_target(dict(joints=contract["joints"], positions_rad=row), contract) for row in values]
+        )
+        if not np.allclose(self.values[0], opened, rtol=0, atol=1e-6) or not np.allclose(
+            self.values[-1], closed, rtol=0, atol=1e-6
+        ):
+            raise ValueError("Closure endpoints must match the admitted preshape and closed pose")
+
+    def target(self, fraction):
+        if not np.isfinite(fraction) or not 0 <= fraction <= 1:
+            raise ValueError("Closure fraction must be in [0, 1]")
+        position = float(fraction) * (len(self.values) - 1)
+        index = min(int(position), len(self.values) - 2)
+        return self.values[index] + (position - index) * (self.values[index + 1] - self.values[index])

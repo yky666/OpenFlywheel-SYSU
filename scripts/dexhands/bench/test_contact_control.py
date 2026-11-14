@@ -2,10 +2,26 @@ import unittest
 
 import numpy as np
 
-from scripts.dexhands.bench.contact_control import ContactClosure, tracking_bias
+from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure, tracking_bias
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_closure_trajectory_follows_intermediate_pose_not_endpoint_blend(self):
+        contract = dict(
+            joints=["thumb", "index"], limits={name: dict(lower=-1, upper=1) for name in ["thumb", "index"]}
+        )
+        path = ClosureTrajectory([[0, 0], [0.2, -0.4], [0.6, 0.2]], contract, [0, 0], [0.6, 0.2])
+        np.testing.assert_allclose(path.target(0.5), [0.2, -0.4])
+        np.testing.assert_allclose(path.target(0.75), [0.4, -0.1])
+        np.testing.assert_allclose(path.target(1), [0.6, 0.2])
+        for values in [[[0, 0], [2, 0.2]], [[0, 0], [float("nan"), 0.2]], [[0, 0]]]:
+            with self.assertRaises(ValueError):
+                ClosureTrajectory(values, contract, [0, 0], [0.6, 0.2])
+        with self.assertRaises(ValueError):
+            ClosureTrajectory([[0, 0], [0.6, 0.3]], contract, [0, 0], [0.6, 0.2])
+        with self.assertRaises(ValueError):
+            path.target(1.01)
+
     def test_load_error_compensation_converges_without_changing_drives(self):
         goal, load, bias = np.zeros(7), np.array([0, -0.14, 0, 0, 0, 0, 0]), np.zeros(7)
         commanded = goal.copy()
