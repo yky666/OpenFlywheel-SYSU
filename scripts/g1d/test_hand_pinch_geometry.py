@@ -107,5 +107,21 @@ class FolderNativeHandTest(unittest.TestCase):
         self.assertFalse(reconstruct(raw, profile)["folder"]["inside_target"])
 
 
+class PadOppositionTest(unittest.TestCase):
+    def test_source_pad_normals_oppose_on_both_registered_hands(self):
+        from scripts.g1d.hand_pad_geometry import HandPadGeometry
+
+        root = Path(__file__).resolve().parents[2] / "Assets/Robots/g1d_wuji_hand2_2"
+        contract = json.loads((root / "model_contract.json").read_text())
+        for side, y in [("left", -0.06), ("right", 0.06)]:
+            geometry = HandPadGeometry(root / "robot.urdf", contract["hands"][side])
+            for gap in [0.085, 0.06]:
+                result = geometry.solve(HANDS["g1d_wuji_hand2_2"].closed, gap, [0.02, y, -0.10])
+                self.assertLess(max(result["pad_normal_errors_deg"]), 15)
+                self.assertLess(abs(result["query_gap_m"] - gap), 0.002)
+                self.assertTrue(result["in_manufacturer_joint_limits"])
+                self.assertFalse(result["native_grasp_validated"])
+
+
 if __name__ == "__main__":
     unittest.main()
