@@ -48,15 +48,13 @@
   },
   "native_physics_validated": false,
   "standard_qa_passed": false,
-  "missing_private_assets": [
-    "Rigid/rsr_a4_folder/00000",
-    "Geometry/rsr_folder_home/00000"
-  ],
+  "missing_private_assets": [],
   "pending": [
     "latest old-server source/evidence not accessible",
     "old scripted_demo/build_asset dispatch merge",
     "three dexterous hands still require task-specific planning and contact mapping",
-    "native validation, replay and standard QA"
+    "native validation, replay and standard QA",
+    "new A4 source-recovered asset profile must pass fresh native settle/grasp/full-task and QA; legacy frozen profile remains unchanged"
   ],
   "private_phone_cradle": {
     "source_host": "sys01@100.74.87.113",
@@ -75,5 +73,48 @@
     "shared_assets_modified": false,
     "native_validated": false
   },
-  "old_reference_files_verified": 95
+  "old_reference_files_verified": 95,
+  "folder_recovered_candidate": {
+    "source_generator_sha256": "cc3cf4ad99007c8730bbe343aa3a860414040338a7952638d0fa166ff848d66d",
+    "source_installer_sha256": "160a4b6d32b3dfadaa4600fd092981e545cb7f9ce1e27da2593810faf8b1bb96",
+    "geometry_sha256": "a10f49b96f0bab6c4372f7b8668ed775e2d371987a3359eedf514e0539a61541",
+    "frozen_geometry_match": true,
+    "object_sha256": "244560c9c409266e0eb9a6b18c3f2cfaba7d5d4cef3fe7f5960cb393f646ec40",
+    "frozen_object_sha256": "9c9e5e03ae49d7f14dd2ab11e16fd9dca7fd782f1128b7b0b4c679ab6e496669",
+    "object_bytes_match": false,
+    "size_m": [
+      0.23499999940395355,
+      0.3199999928474426,
+      0.01600000075995922
+    ],
+    "mass_kg": 0.18000000715255737,
+    "folder_home_files": {
+      "object.usd": "cc661817c93ec719af2326b83675b6b6cf4a33691019ff7e019f16e88563ac20",
+      "description.json": "334c4feeb2510785ce44eebd3369e752810d9804998fba33aad056c5886c4fc0",
+      "metadata.json": "8502e8b48797b153f289e9eadaf7f423e82cba3e5ddb35baea4e646ef7cfa9a0"
+    },
+    "private_only": true,
+    "native_physics_validated": false,
+    "cpu_only": true
+  },
+  "folder_home_original_usd_byte_verified": true,
+  "missing_historical_artifacts": [
+    "original packaged A4 object.usdz matching 9c9e5e03ae49d7f14dd2ab11e16fd9dca7fd782f1128b7b0b4c679ab6e496669"
+  ],
+  "dexterous_finger_map_checked": true,
+  "contact_map_physical_link_counts": {
+    "g1d_wuji_hand2_2": [
+      21,
+      21
+    ],
+    "g1d_wuji_hand2_1": [
+      16,
+      16
+    ],
+    "g1d_sharpa_wave": [
+      25,
+      25
+    ]
+  },
+  "contact_provenance_tests_passed": 3
 }

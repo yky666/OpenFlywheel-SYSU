@@ -73,6 +73,10 @@
 
 ## 最近任务
 
+- **2026-11-14 三手接触适配基础**：原生接触 actor 按已登记 URDF 实碰撞 link 映射五指，三本体双手映射均已校验；3项测试排除同指重复接触、错对象/错机器人、掌部及无几何查询帧。仅为接触来源适配，不代表抓稳、原生或QA成功；接口 scripts/g1d/dexterous_contacts.py。
+
+- **2026-11-14 A4/原位标记源代码恢复**：找到原生成器和安装器；原位标记 USD 与旧哈希完全一致，A4 原代码重建的完整几何哈希一致但 USDZ 字节不同。仅私有安装新候选并新增 source_recovered_v1 严格哈希配置，未改旧冻结配置；新物理/QA待验，旧A4封包仍待取回。来源见 docs/recovery/roborsr_original_sources。
+
 - **2026-11-14 sys01 asset recovery**：旧 Tailscale 入口恢复可读，95 个旧基准源码/配置逐 SHA 校验；手机托架原 USD/metadata/description 已私有恢复，共享库未改。A4 资料夹及原位标记仍缺，旧小资料夹不得替代；记录见 `recovery_20261114.json`。
 
 - **2026-11-14 RoboRSR recovery baseline**（`roborsr/recovery-20261114`）：恢复 127 个历史文件并接回 7 处框架文件；113 CPU tests + 19 subtests、inventory 通过。私有原瓶螺纹 USD 已生成并检查 2 圈/5.4 mm、质量和源哈希；未做物理通过声明。资料夹/归位标记/托架原资产及三手专家适配仍待；入口见 `docs/roborsr-recovery-20261114.md`。
