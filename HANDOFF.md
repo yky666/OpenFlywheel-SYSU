@@ -34,3 +34,6 @@ V4 verification: 48 Web/account/member/workspace tests passed; inline JavaScript
 
 ## 2026-11-14 retained failed attempts and GPU continuity
 V4 retests preserve prior failure clips in a timestamp-constrained history root, with explicit previous-failure buttons and independent native/QA verdicts. Added continuous GPU reservation status; waiting is never presented as running. Validation: 49 Web/account/member/workspace checks passed; inline JavaScript syntax passed. Deploy through r2s-web only.
+
+## 2026-11-14 dedicated task lanes
+Public candidate panel displays GPU1 cup/cap, GPU2 phone, GPU3 folder, Wuji2.2→Wuji2.1→Sharpa order. Explicit stage-only label for native_grasp_lift_probe; full-task/native audit/standard QA remain independent. No synthetic trajectory or kinematic endpoint is counted as a full task.
