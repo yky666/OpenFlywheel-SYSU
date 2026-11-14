@@ -47,6 +47,7 @@ def preflight_case(case):
     action = info[config["config"]["robot"]]
     assert action["arm_dim"] == [7, 7]
     assert sum(action["arm_dim"] + action["ee_dim"]) == case["action_dimension"]
+    assert config["config_name"] == case["env_cfg"], "Layout lookup follows config_name; aliases must match"
     assert config["observation"]["collect_freq"] == 30
     assert config["observation"]["vision"]["cameras"] == ["cam_head", "cam_head_right"]
     layout = json.loads(

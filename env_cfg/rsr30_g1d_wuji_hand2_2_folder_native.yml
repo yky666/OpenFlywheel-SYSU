@@ -3,7 +3,7 @@ config:
   robot: rsr30_g1d_wuji_hand2_2
   scene: default
   sim: roborsr_folder_native30
-config_name: rsr30_g1d_wuji_hand2_2
+config_name: rsr30_g1d_wuji_hand2_2_folder_native
 observation:
   collect_freq: 30
   robot:

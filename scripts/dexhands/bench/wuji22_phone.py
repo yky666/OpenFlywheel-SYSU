@@ -62,15 +62,28 @@ class PhoneTask(JointSegments, PropProbe):
         centre, object_rotation, extent, _, _ = self.object("target")
         point = centre + object_rotation.apply([extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
         rotation = None
-        for angle in [0, -15, 15, -30, 30]:
+        reports = []
+        for angle in [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]:
             tangent = Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
             _, candidate = wrist_target(self.case["hand_proposal"], point, [0, 0, 1], tangent, [0, 0, -1])
-            approach = point + [0.07, 0, 0]
-            targets = [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
-            if all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets):
-                rotation = candidate
-                self.planning_reports["lateral_phone_pinch"] = dict(yaw_deg=angle, native_validated=False)
+            for offset in [[0.07, 0, 0], [0, -0.07, 0]]:
+                approach = point + offset
+                targets = [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+                accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
+                reports.append(
+                    dict(
+                        yaw_deg=angle,
+                        approach_offset_m=offset,
+                        accepted=accepted,
+                        **self.planners[arm.arm_key].last_report,
+                    )
+                )
+                if accepted:
+                    rotation = candidate
+                    break
+            if rotation is not None:
                 break
+        self.planning_reports["lateral_phone_pinch"] = dict(proposals=reports, native_validated=False)
         if rotation is None:
             raise GraspFailure("no_reachable_lateral_phone_pinch")
         yield from self.move(arm, arm.grasp_point().copy(), arm.pose()[1], self.open_hand, 60, "preshape_phone_at_home")
