@@ -33,8 +33,9 @@ class PhoneTask(JointSegments, PropProbe):
             ).copy()
         # Unused digits stay at their measured reset posture. The previous
         # generic tucked posture produced a native ring/pinky self-collision.
-        self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
-        self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+        if self.case.get("preserve_unused_reset", True):
+            self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+            self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
         if self.expected_task == "g1d_put_phone_into_the_box":
             env.phone_monitor.update()

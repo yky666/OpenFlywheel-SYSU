@@ -12,7 +12,6 @@ from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
-from scripts.dexhands.bench.contact_control import ContactClosure
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.pose_plan import PosePlanner
@@ -80,7 +79,6 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         start = self.hand[arm.grip_key].copy()
         target = self.closed_by_arm[arm.arm_key]
         anchor = self.object(label)[0].copy()
-        closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
         for index in range(90):
             if np.linalg.norm(self.object(label)[0][:2] - anchor[:2]) > 0.01:
                 raise GraspFailure("cup_displaced_during_opposed_pinch_" + label)
@@ -88,12 +86,12 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.check_held()
             fraction = (index + 1) / 90
             blend = fraction * fraction * (3 - 2 * fraction)
-            hand = closure.update(
-                start + blend * (target - start),
-                self.hand[arm.grip_key],
-                rows[label]["fingers"],
-                rows[label]["sensor_error"],
-            )
+            if rows[label]["sensor_error"]:
+                raise GraspFailure("native_contact_sensor_unavailable_" + label)
+            # Keep approaching the bounded opposed target after initial touch.
+            # The original vendor drives cap the physical effort; freezing at
+            # first contact left the thumb without load during the lift.
+            hand = start + blend * (target - start)
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
 
