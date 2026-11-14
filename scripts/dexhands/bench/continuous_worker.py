@@ -24,6 +24,7 @@ def next_cases(root):
         case
         for case in manifest["cases"]
         if case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup")
+        and not case.get("dispatch_paused", False)
         and case.get("status") == "ready"
         and not (root / "episodes" / case["id"]).exists()
     ]
@@ -77,6 +78,7 @@ def main():
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--ttl", type=int, default=21600)
     parser.add_argument("--tasks", default="")
+    parser.add_argument("--models", default="")
     args = parser.parse_args()
     root = campaign.RUN
     status = root / "card_holds" / ("worker" + str(args.gpu) + ".json")
@@ -103,7 +105,10 @@ def main():
                 next_cases(root),
                 key=lambda case: (models.get(case["embodiment"], 99), case.get("lane_order", 0), case["id"]),
             )
+            allowed_models = set(args.models.split(",")) if args.models else set()
             for case in cases:
+                if allowed_models and case["embodiment"] not in allowed_models:
+                    continue
                 if tasks and case["task"] not in tasks:
                     continue
                 if not reservation_ready(root, args.gpu):

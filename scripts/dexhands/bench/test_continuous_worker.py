@@ -9,6 +9,16 @@ from scripts.dexhands.bench.continuous_worker import next_cases, reservation_rea
 
 
 class ContinuousWorkerTests(unittest.TestCase):
+    def test_paused_model_cannot_be_dispatched_even_if_a_snapshot_marks_it_ready(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cases = [
+                dict(id="paused", task="g1d_pour_beans_cup_to_cup", status="ready", dispatch_paused=True),
+                dict(id="wuji22", task="g1d_pour_beans_cup_to_cup", status="ready"),
+            ]
+            (root / "manifest.json").write_text(json.dumps(dict(cases=cases)))
+            self.assertEqual([case["id"] for case in next_cases(root)], ["wuji22"])
+
     def test_source_refresh_window_waits_instead_of_crashing_the_dispatcher(self):
         with patch("scripts.dexhands.bench.campaign.check_contract_receipt", side_effect=RuntimeError("stale")):
             self.assertFalse(source_admitted())

@@ -73,6 +73,8 @@ def contract_fingerprints():
         "scripts/dexhands/bench/prop_probe.py",
         "scripts/dexhands/bench/prop_search.py",
         "scripts/dexhands/bench/prop_signed.py",
+        "scripts/dexhands/bench/wuji22_refine.py",
+        "scripts/dexhands/bench/joint_segments.py",
         "scripts/dexhands/bench/beans_search.py",
         "scripts/dexhands/bench/contact_control.py",
         "scripts/dexhands/bench/continuous_worker.py",
@@ -282,6 +284,8 @@ def prepare():
         "scripts/dexhands/bench/prop_probe.py",
         "scripts/dexhands/bench/prop_search.py",
         "scripts/dexhands/bench/prop_signed.py",
+        "scripts/dexhands/bench/wuji22_refine.py",
+        "scripts/dexhands/bench/joint_segments.py",
         "scripts/dexhands/bench/beans_search.py",
         "scripts/dexhands/bench/contact_control.py",
         "scripts/dexhands/bench/continuous_worker.py",
@@ -335,6 +339,9 @@ def refresh():
             case["standard_qa_passed"] = report["standard_qa_passed"]
             case["pending_qa"] = report["pending_qa"]
             case["media"] = report["media"]
+    for case in manifest["cases"]:
+        if case.get("dispatch_paused"):
+            case["status"] = "paused_until_wuji22_success"
     continuity = []
     for gpu in [1, 2, 3]:
         hold_path = RUN / "card_holds" / ("gpu" + str(gpu) + ".json")
@@ -405,6 +412,7 @@ def run_one(case_id):
         "prop_pinch_probe_v1": "prop_probe.py",
         "prop_frame_search_v1": "prop_search.py",
         "prop_signed_frame_v1": "prop_signed.py",
+        "wuji22_joint_segments_v1": "wuji22_refine.py",
         "expanded_grasp_search_v1": "beans_search.py",
     }
     if variant not in entries:
