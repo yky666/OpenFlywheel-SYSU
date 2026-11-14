@@ -1,5 +1,6 @@
 """Bimanual dexterous-hand cup pour through the existing TaskEnv entry point."""
 
+from collections import deque
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ from scipy.spatial.transform import Rotation
 from scripts.datagen.collect import state_keys, write_trajectory
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.grasp_telemetry import GraspTelemetry
+from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.dexhands.cup_grasp_demo import HANDS, HandArm, side_grasp
 from scripts.g1d import scripted_demo as demo
 
@@ -37,6 +39,9 @@ class CupPour:
         self.hold = {arm.arm_key: arm.q().copy() for arm in self.arms}
         self.hand = {arm.grip_key: self.profile.open.copy() for arm in self.arms}
         self.velocity = {arm.arm_key: np.zeros(7) for arm in self.arms}
+        self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
+        self.grip_height = {label: 0.065 for label in self.objects}
+        self.planning_reports = {}
         self.phase = "initial"
         self.gate = GraspGate()
         self.telemetry = GraspTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
@@ -44,8 +49,8 @@ class CupPour:
     def object(self, label):
         return demo.Robot.object(SimpleNamespace(lm=self.layout), label)
 
-    def command(self, arm, point, rotation, hand):
-        target = arm.ik(point, rotation)
+    def command(self, arm, point, rotation, hand, joint_target=None):
+        target = arm.ik(point, rotation) if joint_target is None else np.asarray(joint_target)
         limits = demo.as_np(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2)
         target = np.clip(target, limits[:, 0] + 0.025, limits[:, 1] - 0.025)
         delta = target - self.hold[arm.arm_key]
@@ -97,6 +102,13 @@ class CupPour:
     def wait_pose(self, arm, label, point, rotation, frames=450):
         self.phase = "verify_pose_" + label
         stable = 0
+        progress = deque(maxlen=90)
+        planner = getattr(self, "planners", {}).get(getattr(arm, "arm_key", ""))
+        joint_target = planner.solve(point, rotation) if planner is not None else None
+        if planner is not None:
+            self.planning_reports[label] = planner.last_report
+            if joint_target is None:
+                raise GraspFailure("grasp_pose_unreachable_" + label)
         position_error = angular_error = float("inf")
         for _ in range(frames):
             position_error = float(np.linalg.norm(arm.grasp_point() - point))
@@ -105,14 +117,17 @@ class CupPour:
             if stable >= 3:
                 return
             self.check_held()
-            yield self.command(arm, point, rotation, self.profile.preshape)
+            progress.append(position_error + 0.3 * np.radians(angular_error))
+            if len(progress) == progress.maxlen and min(list(progress)[-30:]) >= progress[0] - 0.0005:
+                raise GraspFailure(f"pose_progress_stalled_{label}: {position_error:.4f}m {angular_error:.1f}deg")
+            yield self.command(arm, point, rotation, self.profile.preshape, joint_target)
         raise GraspFailure(f"grasp_pose_not_reached_{label}: {position_error:.4f}m {angular_error:.1f}deg")
 
     def close_live(self, arm, label, rotation, target, frames, phase):
         self.phase = phase
         start = self.hand[arm.grip_key].copy()
         centre, _, _, bottom, _ = self.object(label)
-        anchor = np.r_[centre[:2], bottom + 0.065]
+        anchor = np.r_[centre[:2], bottom + getattr(self, "grip_height", {}).get(label, 0.065)]
         for index in range(1, frames + 1):
             centre, _, _, bottom, _ = self.object(label)
             if np.linalg.norm(centre[:2] - anchor[:2]) > 0.01:
@@ -124,8 +139,15 @@ class CupPour:
 
     def actions(self):
         for index, (arm, label, rotation) in enumerate(zip(self.arms, self.objects, self.rotations)):
-            centre, _, _, bottom, _ = self.object(label)
-            point = np.r_[centre[:2], bottom + 0.065]
+            self.phase = "plan_grasp_" + label
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+            centre, _, _, bottom, top = self.object(label)
+            planned = self.planners[arm.arm_key].choose_grasp(centre, bottom, top, rotation, -1 if index == 0 else 1)
+            self.planning_reports[label] = self.planners[arm.arm_key].last_report
+            if planned is None:
+                raise GraspFailure("no_reachable_grasp_candidate_" + label)
+            point, rotation, self.grip_height[label] = planned
+            self.rotations[index] = rotation
             approach = point + [-0.07 if index == 0 else 0.07, 0, 0]
             yield from self.move(arm, approach + [0, 0, 0.06], rotation, self.profile.preshape, 90, "hover_" + label)
             yield from self.wait_pose(arm, label, approach + [0, 0, 0.06], rotation)
@@ -133,7 +155,7 @@ class CupPour:
             yield from self.wait_pose(arm, label, approach, rotation)
             yield from self.move(arm, point, rotation, self.profile.preshape, 90, "slide_" + label)
             centre, _, _, bottom, _ = self.object(label)
-            point = np.r_[centre[:2], bottom + 0.065]
+            point = np.r_[centre[:2], bottom + getattr(self, "grip_height", {}).get(label, 0.065)]
             yield from self.wait_pose(arm, label, point, rotation)
             k = self.profile.thumb_first
             if k:
@@ -141,7 +163,7 @@ class CupPour:
                 yield from self.close_live(arm, label, rotation, thumb_first, 30, "thumb_first_" + label)
             yield from self.close_live(arm, label, rotation, self.profile.closed, 90, "close_" + label)
             centre, _, _, bottom, _ = self.object(label)
-            point = np.r_[centre[:2], bottom + 0.065]
+            point = np.r_[centre[:2], bottom + getattr(self, "grip_height", {}).get(label, 0.065)]
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
             lift = point + [0, 0, 0.12]
             yield from self.move(arm, lift, rotation, self.profile.closed, 120, "lift_" + label)
@@ -215,9 +237,10 @@ def eval_one_episode(TASK_ENV, model_client):
             "error": error,
             "last_phase": expert.phase,
             "grasp_gate_passed": bool(expert.grasp_validated and error is None),
-            "guarded_expert": "native_grasp_v3_segmented_anchor",
+            "guarded_expert": "native_grasp_v4_replanned_pose",
             "source_commit": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("source_commit"),
             "expert_sha256": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("expert_sha256"),
+            "planning_reports": getattr(expert, "planning_reports", {}),
             "control_failure": error,
             "cameras": list(images),
             "action_semantics": "absolute joint targets in rad; state and RGB precede the action at time_s",

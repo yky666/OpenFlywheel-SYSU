@@ -1,0 +1,82 @@
+"""Bounded arm replanning in the measured manufacturer hand-root frame.
+
+The calibrated URDF solve proposes motor goals only. Native contact, lift,
+collision and task gates remain independent and mandatory.
+"""
+
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+import numpy as np
+from scipy.optimize import least_squares
+from scipy.spatial.transform import Rotation
+
+from scripts.g1d.unscrew_runtime.kinematics import Chain
+
+
+def array(value):
+    return np.asarray(value.detach().cpu() if hasattr(value, "detach") else value, dtype=float)
+
+
+class PosePlanner:
+    def __init__(self, arm, model):
+        self.arm = arm
+        urdf = Path(__file__).resolve().parents[3] / "Assets/Robots" / model / "robot.urdf"
+        root = ET.parse(urdf).getroot()
+        joints = {j.get("name"): j for j in root.findall("joint")}
+        names = list(arm.robot.arm_joints_name)
+        base = joints[names[0]].find("parent").get("link")
+        self.chain = Chain(urdf, base, arm.robot.ee_link_name, names)
+        limits = array(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2)
+        self.lower, self.upper = limits[:, 0] + 0.025, limits[:, 1] - 0.025
+        self.last_report = {}
+
+    def solve(self, point, rotation):
+        q = self.arm.q().copy()
+        position, measured_rotation = self.arm.pose()
+        measured = np.eye(4)
+        measured[:3, :3], measured[:3, 3] = measured_rotation.as_matrix(), position
+        frame = measured @ np.linalg.inv(self.chain.fk(q))
+        seed = np.clip(q, self.lower + 1e-7, self.upper - 1e-7)
+
+        def residual(candidate):
+            pose = frame @ self.chain.fk(candidate)
+            r = Rotation.from_matrix(pose[:3, :3])
+            error = np.r_[pose[:3, 3] + r.apply(self.arm.REACH) - point, 0.3 * (rotation * r.inv()).as_rotvec()]
+            return np.r_[error, 0.0001 * (candidate - seed)]
+
+        best = None
+        for start in [seed, np.clip(seed + np.array([0, 0, 0.3, -0.3, 0, 0, 0]), self.lower, self.upper)]:
+            result = least_squares(residual, start, bounds=(self.lower, self.upper), max_nfev=100)
+            if best is None or np.linalg.norm(result.fun[:6]) < np.linalg.norm(best.fun[:6]):
+                best = result
+            if np.linalg.norm(best.fun[:3]) < 0.002 and np.linalg.norm(best.fun[3:6]) < 0.01:
+                break
+        error = residual(best.x)
+        self.last_report = dict(
+            position_error_m=float(np.linalg.norm(error[:3])),
+            angle_error_deg=float(np.degrees(np.linalg.norm(error[3:6]) / 0.3)),
+            goal_rad=best.x.tolist(),
+            native_validated=False,
+        )
+        valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
+        return best.x.copy() if valid else None
+
+    def choose_grasp(self, centre, bottom, top, rotation, side):
+        """Search nearby grasp orientations/heights, never loosen arrival limits."""
+        attempts = []
+        for height in [0.065, 0.075, 0.085]:
+            if bottom + height > top - 0.009:
+                continue
+            for pitch in [0, -12, 12]:
+                candidate_rotation = Rotation.from_euler("x", pitch, degrees=True) * rotation
+                point = np.r_[centre[:2], bottom + height]
+                if self.solve(point, candidate_rotation) is None:
+                    attempts.append(dict(height_m=height, pitch_deg=pitch, **self.last_report))
+                    continue
+                approach = point + [side * 0.07, 0, 0]
+                if all(self.solve(p, candidate_rotation) is not None for p in [approach, approach + [0, 0, 0.06]]):
+                    self.last_report = dict(grip_height_m=height, pitch_deg=pitch, native_validated=False)
+                    return point, candidate_rotation, height
+        self.last_report = dict(rejected_candidates=attempts, native_validated=False)
+        return None

@@ -61,6 +61,19 @@ class PolicyContract(unittest.TestCase):
                     patch.object(beans_demo, "HandArm", Arm),
                     patch.object(beans_demo.CupPour, "object", return_value=shape),
                     patch.object(beans_demo, "GraspTelemetry", MissingContacts),
+                    patch.object(
+                        beans_demo,
+                        "PosePlanner",
+                        return_value=SimpleNamespace(
+                            choose_grasp=lambda centre, bottom, top, rotation, side: (
+                                np.r_[centre[:2], bottom + 0.065],
+                                rotation,
+                                0.065,
+                            ),
+                            solve=lambda *args: np.zeros(7),
+                            last_report={},
+                        ),
+                    ),
                 ):
                     expert = beans_demo.CupPour(env)
                     env.take_action_cnt = [0]
@@ -75,7 +88,7 @@ class PolicyContract(unittest.TestCase):
                             self.assertTrue(all(np.isfinite(x).all() for x in action.values()))
                             count += 1
                             env.take_action_cnt[0] += 1
-                    self.assertLess(count, 600)
+                    self.assertLess(count, 700)
 
     def test_policy_records_and_renders_success_and_failure_at_30_hz(self):
         for hand_dim in [20, 22]:
