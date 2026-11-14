@@ -99,6 +99,14 @@ def reconstruct(raw, profile=None):
     )
     links = [pair[0].split("/")[-1] for pair in raw["active_gripper_contacts"]]
     held = all(any(n.startswith("right_dex1_finger_link_" + str(i)) for n in links) for i in (1, 2))
+    released_hand = all(x < -0.009 for x in raw["finger_positions"]) if "dexterous_finger_groups" not in raw else False
+    if "dexterous_finger_groups" in raw:
+        digits = {raw["dexterous_finger_groups"].get(pair[0]) for pair in raw["active_gripper_contacts"]}
+        held = {"thumb", "index"} <= digits
+        gaps = np.asarray(raw["measured_pinch_gaps_m"], float)
+        if gaps.shape != (2,) or not np.isfinite(gaps).all():
+            raise ValueError("Missing measured full-hand release geometry")
+        released_hand = bool(np.all(gaps >= 0.035))
     # Pair forces are reported on the robot; Newton's third law removes its
     # contribution from the target's net contact impulse. This leaves support.
     support = np.asarray(raw["target_net_impulse"]) + np.asarray(raw["robot_target_impulse"])
@@ -125,7 +133,7 @@ def reconstruct(raw, profile=None):
         initial,
         v,
         w,
-        raw["finger_positions"],
+        np.asarray(raw["finger_positions"]).ravel(),
         support,
         raw["max_forbidden_impulse"],
         raw["target_max_impulse"],
@@ -141,7 +149,7 @@ def reconstruct(raw, profile=None):
             held=held,
             lift_m=float(world[:, 2].min() - start[:, 2].min()),
             inside_target=bool(complete and position <= 0.02 and yaw <= 5 and tilt <= 5),
-            released=bool(not raw["active_gripper_contacts"] and all(x < -0.009 for x in raw["finger_positions"])),
+            released=bool(not raw["active_gripper_contacts"] and released_hand),
             supported=supported,
             stable=bool(np.linalg.norm(v) < 0.02 and np.linalg.norm(w) < 0.15),
             intact=bool(raw["target_max_impulse"] < 0.5),

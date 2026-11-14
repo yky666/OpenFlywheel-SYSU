@@ -58,5 +58,54 @@ class NativeContactIdentityTest(unittest.TestCase):
         self.assertTrue(contact_metrics(rows(*identity["robot_paths"]), **identity)["held"])
 
 
+class FolderNativeHandTest(unittest.TestCase):
+    def test_folder_contact_and_release_keep_geometry_and_support_gates(self):
+        from scripts.g1d.folder_runtime.shape import reconstruct
+
+        points = np.array([[x, y, z] for x in [-0.1175, 0.1175] for y in [-0.16, 0.16] for z in [-0.008, 0.008]])
+        pose = [0, 0, 0.00875, 1, 0, 0, 0]
+        base = [0, 0, 0, 1, 0, 0, 0]
+        profile = dict(id="test", sha256="test", points=points)
+        raw = dict(
+            geometry_profile_id="test",
+            folder_geometry_sha256="test",
+            folder_pose=pose,
+            folder_home_pose=[0, 0, 0, 1, 0, 0, 0],
+            initial_folder_pose=pose,
+            active_gripper_contacts=[["/r/thumb", "/folder"], ["/r/index", "/folder"]],
+            target_net_impulse=[0, 0, 0.001],
+            robot_target_impulse=[0, 0, 0],
+            linear_velocity=[0, 0, 0],
+            angular_velocity=[0, 0, 0],
+            base_pose=base,
+            initial_base_pose=base,
+            active_joint_velocity=[0] * 7,
+            active_joint_acceleration=[0] * 7,
+            actual_arm_positions={"left": [0] * 7, "right": [0] * 7},
+            initial_arm_positions={"left": [0] * 7, "right": [0] * 7},
+            finger_positions=[[0] * 20, [0] * 20],
+            max_forbidden_impulse=0,
+            target_max_impulse=0.01,
+            motion_limit_latched=False,
+            table_top_m=0,
+            contact_sensor_error=None,
+            dexterous_finger_groups={"/r/thumb": "thumb", "/r/index": "index", "/r/middle": "middle"},
+            measured_pinch_gaps_m=[0.04, 0.036],
+        )
+        metrics = reconstruct(raw, profile)["folder"]
+        self.assertTrue(metrics["held"])
+        self.assertTrue(metrics["inside_target"])
+        self.assertTrue(metrics["supported"])
+        self.assertFalse(metrics["released"])
+        raw["active_gripper_contacts"] = [["/r/index", "/folder"], ["/r/middle", "/folder"]]
+        self.assertFalse(reconstruct(raw, profile)["folder"]["held"])
+        raw["active_gripper_contacts"] = []
+        self.assertTrue(reconstruct(raw, profile)["folder"]["released"])
+        raw["measured_pinch_gaps_m"] = [0.04, 0.014]
+        self.assertFalse(reconstruct(raw, profile)["folder"]["released"])
+        raw["folder_pose"] = [0.021, 0, 0.00875, 1, 0, 0, 0]
+        self.assertFalse(reconstruct(raw, profile)["folder"]["inside_target"])
+
+
 if __name__ == "__main__":
     unittest.main()

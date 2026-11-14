@@ -17,10 +17,11 @@ from scripts.g1d.dexterous_prop_adapter import wrist_target
 
 class PhoneTask(JointSegments, PropProbe):
     prop_label = "phone"
+    expected_task = "g1d_put_phone_into_the_box"
 
     def __init__(self, env):
         super().__init__(env)
-        if self.model != "g1d_wuji_hand2_2" or env.task_name != "g1d_put_phone_into_the_box":
+        if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False
         for arm in self.arms:
@@ -29,15 +30,15 @@ class PhoneTask(JointSegments, PropProbe):
             ).copy()
 
     def object(self, label):
-        return super().object("phone" if label == "target" else label)
+        return super().object(self.prop_label if label == "target" else label)
 
     @property
     def grasp_validated(self):
         return self.verified_lift
 
     def check_held(self):
-        if self.env.phone_monitor.safety_violation:
-            raise GraspFailure("original_phone_safety: " + self.env.phone_monitor.safety_violation)
+        if self.native_safety():
+            raise GraspFailure("original_task_safety: " + self.native_safety())
         row = self.telemetry.sample()["target"]
         if self.gate.acquired and not self.released and not {"thumb", "index"} <= set(row["fingers"]):
             raise GraspFailure("opposed_phone_contact_lost")
@@ -45,10 +46,16 @@ class PhoneTask(JointSegments, PropProbe):
             super().check_held()
 
     def finish_check(self):
-        if not self.verified_lift or not self.env.phone_monitor.update() or not bool(self.env.task_success[0]):
+        if not self.verified_lift or not self.native_passed() or not bool(self.env.task_success[0]):
             raise GraspFailure("original_phone_complete_task_not_passed")
 
-    def actions(self):
+    def native_safety(self):
+        return self.env.phone_monitor.safety_violation
+
+    def native_passed(self):
+        return self.env.phone_monitor.update()
+
+    def grip_actions(self):
         arm = self.active_arm
         self.phase = "plan_full_phone_task"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
@@ -96,6 +103,10 @@ class PhoneTask(JointSegments, PropProbe):
         yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_phone")
         yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
         self.verified_lift = True
+        return arm, lift, rotation
+
+    def actions(self):
+        arm, lift, rotation = yield from self.grip_actions()
         # Compensate the measured object-to-hand transform, not an assumed TCP centre.
         phone_centre, phone_rotation, _, _, _ = self.object("target")
         box_centre, _, _, _, box_top = self.object("box")

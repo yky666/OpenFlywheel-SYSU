@@ -17,7 +17,16 @@ class FolderTelemetry(Telemetry):
         self.robot = demo.Robot(env)
         self.initial = self.pose("folder")
         self.table = table
-        self.profile = load_profile()
+        robots = [r for r in env.robot_manager.robot_list if r.type == "target"]
+        self.native_hands = []
+        if robots[0].asset_name == "g1d_wuji_hand2_2":
+            from scripts.g1d.native_hand import NativeHand
+
+            self.native_hands = [
+                NativeHand(env, next(r for r in robots if r.arm_name.startswith(side)), side)
+                for side in ["left", "right"]
+            ]
+        self.profile = load_profile("synthetic_a4_hard_source_recovered_v1") if self.native_hands else load_profile()
         self.contact = FolderSubstepContacts(env)
         self.contact.configure(env, "folder")
         self.judge = Judge(load("g1d_folder_return"))
@@ -84,6 +93,10 @@ class FolderTelemetry(Telemetry):
             active_joint_velocity=velocity.tolist(),
             active_joint_acceleration=getattr(self, "last_acceleration", np.zeros(7)).tolist(),
         )
+        if self.native_hands:
+            raw["dexterous_finger_groups"] = dict(contact.hand_groups)
+            raw["finger_positions"] = [hand.positions().tolist() for hand in self.native_hands]
+            raw["measured_pinch_gaps_m"] = [hand.gap() for hand in self.native_hands]
         raw["motion_limit_latched"] = bool(self.rate_invalid)
         return dict(raw=raw, **reconstruct(raw, self.profile))
 

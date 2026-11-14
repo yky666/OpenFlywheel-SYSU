@@ -33,6 +33,20 @@ class ContactReports:
         lm = env.scene_manager.layout_manager
         obj = lm.get_scene_object(0, lm.get_instance_name(0, label))
         self.phone_path = obj.usd_prim_path
+        self.hand_groups = None
+        robots = [r for r in env.robot_manager.robot_list if r.type == "target"]
+        if robots and robots[0].asset_name == "g1d_wuji_hand2_2":
+            from scripts.g1d.native_hand import NativeHand
+
+            self.hand_groups = {}
+            for side in ["left", "right"]:
+                robot = next(r for r in robots if r.arm_name.startswith(side))
+                hand = NativeHand(env, robot, side)
+                for path in self.robot_paths:
+                    digit = hand.links.get(path.rsplit("/", 1)[-1])
+                    if digit is not None:
+                        self.hand_groups[path] = digit if side == "right" else "left_" + digit
+
         import omni.usd
         from pxr import PhysxSchema
 
@@ -74,7 +88,11 @@ class ContactReports:
             for i, path in enumerate(self.view.sensor_paths):
                 impulse = float(np.linalg.norm(pair[i]))
                 intentional = "dex1" in path or "finger" in path
-                if intentional and impulse > 1e-06:
+                hand_contact = intentional
+                if self.hand_groups is not None:
+                    intentional = self.hand_groups.get(path) in {"thumb", "index"}
+                    hand_contact = path in self.hand_groups
+                if hand_contact and impulse > 1e-06:
                     self.pairs[path, self.phone_path] = impulse
                 if "Wheel" not in path:
                     forbidden = net[i] - pair[i] if intentional else net[i]
