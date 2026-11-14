@@ -1,0 +1,63 @@
+"""Missed, tossed or slipping cups must never admit the pour phase."""
+
+import unittest
+
+from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
+
+
+def row(height=0.0, fingers=None, relative=None):
+    return dict(
+        height=height,
+        fingers=["thumb", "index"] if fingers is None else fingers,
+        relative=[0, 0, 0.065] if relative is None else relative,
+        upright_deg=0.0,
+        sensor_error=None,
+    )
+
+
+class GateTests(unittest.TestCase):
+    def test_airborne_cup_without_contact_is_not_a_grasp(self):
+        gate = GraspGate()
+        for step in range(30):
+            self.assertFalse(gate.sample("source_cup", step, row(0.15, fingers=[]), "grip"))
+        self.assertFalse(gate.acquired)
+        with self.assertRaises(GraspFailure):
+            gate.require_pour({"source_cup": row(0.15), "target_cup": row(0.15)})
+
+    def test_duplicate_measurements_do_not_create_a_stable_window(self):
+        gate = GraspGate()
+        for _ in range(30):
+            self.assertFalse(gate.sample("source_cup", 0, row(), "grip"))
+        self.assertFalse(gate.acquired)
+
+    def test_both_native_holds_and_measured_lifts_are_required(self):
+        gate = GraspGate()
+        for label in ["source_cup", "target_cup"]:
+            for step in range(15):
+                gate.sample(label, step, row(), "grip")
+            for step in range(15, 30):
+                gate.sample(label, step, row(0.06), "lift")
+            if label == "source_cup":
+                with self.assertRaises(GraspFailure):
+                    gate.require_pour({label: row(0.06)})
+        gate.require_pour({label: row(0.06) for label in gate.lifted})
+        with self.assertRaises(GraspFailure):
+            gate.require_held("source_cup", row(0.06, fingers=[]), airborne=True)
+        with self.assertRaises(GraspFailure):
+            gate.require_held("source_cup", row(0.06, relative=[0.02, 0, 0.065]), airborne=True)
+
+    def test_contact_sensor_failure_and_insufficient_lift_are_rejected(self):
+        gate = GraspGate()
+        bad = row()
+        bad["sensor_error"] = "missing native callbacks"
+        for step in range(20):
+            self.assertFalse(gate.sample("source_cup", step, bad, "grip"))
+        for step in range(20, 40):
+            gate.sample("source_cup", step, row(), "grip")
+        for step in range(40, 70):
+            self.assertFalse(gate.sample("source_cup", step, row(0.003), "lift"))
+        self.assertFalse(gate.lifted)
+
+
+if __name__ == "__main__":
+    unittest.main()
