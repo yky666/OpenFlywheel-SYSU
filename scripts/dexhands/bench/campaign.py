@@ -70,6 +70,10 @@ def contract_fingerprints():
         "scripts/dexhands/cup_grasp_demo.py",
         "scripts/g1d/scripted_demo.py",
         "scripts/datagen/collect.py",
+        "env/observation_manager/obs_manager.py",
+        "env/robot_manager/robot_config/_g1d_dexhands.py",
+        "scripts/dexhands/bench/test_measured_hands.py",
+        "scripts/dexhands/bench/shared_gpu_once.py",
         "env_cfg/robot/_robot_info.json",
     }
     manifest = json.loads((RUN / "manifest.json").read_text())
@@ -98,7 +102,13 @@ def contract_preflight():
     receipt = RUN / "cpu_contract.json"
     receipt.unlink(missing_ok=True)
     result = subprocess.run(
-        [sys.executable, "-m", "unittest", "scripts.dexhands.bench.test_entry_contract"],
+        [
+            sys.executable,
+            "-m",
+            "unittest",
+            "scripts.dexhands.bench.test_entry_contract",
+            "scripts.dexhands.bench.test_measured_hands",
+        ],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -297,6 +307,11 @@ def run_one(case_id):
         path = cache / name
         path.mkdir(exist_ok=True)
         environment[variable] = str(path)
+    usd_cache = cache / "robot-usd"
+    model_cache = usd_cache / case["embodiment"]
+    if not model_cache.exists():
+        shutil.copytree(ROOT / "Assets/Robots" / case["embodiment"] / "usd", model_cache)
+    environment["ROBORSR_USD_CACHE_DIR"] = str(usd_cache)
     gpu = environment.get("ROBODOJO_GPU_INDEX", "0")
     command = [
         sys.executable,
@@ -432,7 +447,8 @@ def watch():
             },
         )
         active = any(
-            case["status"] in ["ready", "waiting_idle_gpu", "starting_job", "running_job"] for case in progress["cases"]
+            case["status"] in ["ready", "waiting_idle_gpu", "waiting_shared_gpu0", "starting_job", "running_job"]
+            for case in progress["cases"]
         )
         if not active and published.returncode == 0:
             break

@@ -29,7 +29,7 @@ class PublisherRecovery(unittest.TestCase):
     def test_zero_exit_without_episode_is_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            case = {"id": "init-error", "task": "test", "env_cfg": "test", "seed": 0}
+            case = {"id": "init-error", "embodiment": "g1d_wuji_hand2_2", "task": "test", "env_cfg": "test", "seed": 0}
             campaign.write_json(root / "manifest.json", {"cases": [case], "expert_sha256": {}})
             with (
                 patch.object(campaign, "RUN", root),
