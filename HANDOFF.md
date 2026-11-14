@@ -18,3 +18,6 @@ Readiness distinguishes byte-identical home USD from source-regenerated A4 candi
 
 ## 2026-11-14 guarded grasp revision
 Publish guarded-grasp snapshots and video under a separate fixed root and public read-only endpoint. Baseline failure clips are retained. Six route tests include candidate/baseline isolation and invalid revision rejection; inline JavaScript syntax checked.
+
+## 2026-11-14 current candidate snapshot
+Show the guarded revision timestamp and its source-bound recovery/CPU metadata separately from historical pilot data. Nine other-task preshapes remain explicitly unvalidated physical proposals.
