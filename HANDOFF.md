@@ -12,3 +12,6 @@ Show initialization_failed explicitly and count archived startup failures separa
 Public Bench separates TaskEnv verdict, native contact/collision audit and standard QA. It shows source-bound CPU admission and historical recovery/USD-only checks with no physical success credit. Synthetic fixture videos remain private and temporary.
 
 Phone cradle readiness now follows the recovery snapshot; never keep a recovered prop in the missing-assets label.
+
+## 2026-11-14 physical failure and asset recovery update
+Readiness distinguishes byte-identical home USD from source-regenerated A4 candidate. Failed episode detail exposes hand-state semantic limitations. Recording structure is counted separately from native/standard QA. GPU0-sharing wait status is explicit.
