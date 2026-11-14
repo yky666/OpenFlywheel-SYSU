@@ -46,6 +46,13 @@ class GraspGate:
         (self.acquired if stage == "grip" else self.lifted).add(label)
         return True
 
+    def require_present(self, label, row):
+        # Before acquisition, never chase an object that has left the table.
+        if not np.isfinite(row["height"]) or row["height"] < -0.02:
+            raise GraspFailure("cup_fallen_or_nonfinite_" + label)
+        if label not in self.acquired and row["upright_deg"] > 30:
+            raise GraspFailure("unheld_cup_tipped_" + label)
+
     def require_held(self, label, row, airborne=False):
         if not self.contact_ok(row):
             raise GraspFailure("native_finger_contact_lost_" + label)

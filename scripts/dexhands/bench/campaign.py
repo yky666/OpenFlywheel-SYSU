@@ -16,7 +16,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = Path.home() / "BanzhiFlywheel-data"
-RUN = BASE / "runs/roborsr-grasp-v2-20261114"
+RUN = BASE / "runs/roborsr-grasp-v3-20261114"
 MODELS = ["g1d_wuji_hand2_2", "g1d_sharpa_wave", "g1d_wuji_hand2_1"]
 TASKS = ["g1d_put_phone_into_the_box", "g1d_bimanual_unscrew", "g1d_pour_beans_cup_to_cup", "g1d_folder_return"]
 SCENES = {
@@ -440,7 +440,7 @@ def watch():
                     str(publisher),
                     "publish",
                     str(staging),
-                    "output/roborsr_grasp_v2/episodes/" + case["id"],
+                    "output/roborsr_grasp_v3/episodes/" + case["id"],
                 ]
             )
             if published.returncode == 0:
@@ -450,7 +450,7 @@ def watch():
                 str(publisher),
                 "publish",
                 str(RUN / "progress.json"),
-                "output/roborsr_grasp_v2/progress.json",
+                "output/roborsr_grasp_v3/progress.json",
             ]
         )
         write_json(

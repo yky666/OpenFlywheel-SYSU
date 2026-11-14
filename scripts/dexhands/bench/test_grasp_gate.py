@@ -21,6 +21,53 @@ def row(height=0.0, fingers=None, relative=None):
 
 
 class GateTests(unittest.TestCase):
+    def test_close_anchors_arm_and_rejects_a_displaced_cup(self):
+        centres = iter([np.zeros(3), np.zeros(3), np.array([0.02, 0, 0])])
+        points = []
+        expert = SimpleNamespace(
+            phase="initial",
+            hand={"hand": np.zeros(20)},
+            check_held=lambda: None,
+            object=lambda _: (next(centres), None, None, 0.0, None),
+            command=lambda arm, point, *args: points.append(point.copy()) or {},
+        )
+        actions = CupPour.close_live(
+            expert, SimpleNamespace(grip_key="hand"), "source_cup", Rotation.identity(), np.ones(20), 3, "close"
+        )
+        next(actions)
+        with self.assertRaisesRegex(GraspFailure, "cup_displaced_during_close"):
+            next(actions)
+        np.testing.assert_allclose(points[0], [0, 0, 0.065])
+
+    def test_fallen_or_tipped_unheld_cup_stops_immediately(self):
+        gate = GraspGate()
+        with self.assertRaisesRegex(GraspFailure, "cup_fallen"):
+            gate.require_present("target_cup", row(-0.1))
+        tipped = row()
+        tipped["upright_deg"] = 45
+        with self.assertRaisesRegex(GraspFailure, "unheld_cup_tipped"):
+            gate.require_present("target_cup", tipped)
+        gate.require_present("source_cup", row(0.13))
+
+    def test_position_servo_settles_without_limit_relaxation(self):
+        expert = SimpleNamespace(hold={"arm": np.zeros(7)}, hand={}, velocity={"arm": np.zeros(7)})
+        arm = SimpleNamespace(
+            arm_key="arm",
+            grip_key="hand",
+            cols=list(range(7)),
+            key=SimpleNamespace(data=SimpleNamespace(soft_joint_pos_limits=np.array([[[-3.0, 3.0]] * 7]))),
+            ik=lambda *args: np.ones(7) * 0.3,
+        )
+        previous_velocity = np.zeros(7)
+        for _ in range(300):
+            CupPour.command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+            velocity = expert.velocity["arm"]
+            self.assertLessEqual(np.abs(velocity).max(), 0.4 + 1e-9)
+            self.assertLessEqual(np.abs(velocity - previous_velocity).max(), 0.6 / 30 + 1e-9)
+            self.assertLessEqual(expert.hold["arm"].max(), 0.3 + 1e-9)
+            previous_velocity = velocity.copy()
+        np.testing.assert_allclose(expert.hold["arm"], 0.3, atol=1e-5)
+
     def test_hand_pose_must_converge_before_closing(self):
         expert = SimpleNamespace(
             phase="initial",

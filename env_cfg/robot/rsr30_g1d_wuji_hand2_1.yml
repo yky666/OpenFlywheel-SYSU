@@ -10,8 +10,8 @@ robots:
   - 0
   - 0.707
   init_joint_pos:
-    LZ_it_Joint: 0.0175
-    LZ_mt_Joint: 0.0175
+    LZ_it_Joint: 0.0
+    LZ_mt_Joint: 0.0
     torso_Joint: 0.25
   need_planner: false
   robot_name: g1d_wuji_hand2_1

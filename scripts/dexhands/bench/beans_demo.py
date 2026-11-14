@@ -49,7 +49,7 @@ class CupPour:
         limits = demo.as_np(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2)
         target = np.clip(target, limits[:, 0] + 0.025, limits[:, 1] - 0.025)
         delta = target - self.hold[arm.arm_key]
-        desired = np.sign(delta) * np.minimum(0.4, np.sqrt(2 * 0.6 * np.abs(delta)))
+        desired = np.clip(1.5 * delta, -0.4, 0.4)
         velocity = np.clip(
             desired,
             self.velocity[arm.arm_key] - 0.6 / 30,
@@ -76,6 +76,8 @@ class CupPour:
 
     def check_held(self):
         rows = self.telemetry.sample()
+        for label, row in rows.items():
+            self.gate.require_present(label, row)
         if not self.gate.acquired:
             return
         for label in self.gate.acquired:
@@ -92,7 +94,7 @@ class CupPour:
             yield self.command(arm, point, rotation, self.profile.closed)
         raise GraspFailure("native_grasp_not_confirmed_" + stage + "_" + label)
 
-    def wait_pose(self, arm, label, point, rotation, frames=150):
+    def wait_pose(self, arm, label, point, rotation, frames=450):
         self.phase = "verify_pose_" + label
         stable = 0
         position_error = angular_error = float("inf")
@@ -109,12 +111,16 @@ class CupPour:
     def close_live(self, arm, label, rotation, target, frames, phase):
         self.phase = phase
         start = self.hand[arm.grip_key].copy()
+        centre, _, _, bottom, _ = self.object(label)
+        anchor = np.r_[centre[:2], bottom + 0.065]
         for index in range(1, frames + 1):
             centre, _, _, bottom, _ = self.object(label)
+            if np.linalg.norm(centre[:2] - anchor[:2]) > 0.01:
+                raise GraspFailure("cup_displaced_during_close_" + label)
             fraction = index / frames
             blend = fraction * fraction * (3 - 2 * fraction)
             self.check_held()
-            yield self.command(arm, np.r_[centre[:2], bottom + 0.065], rotation, start + blend * (target - start))
+            yield self.command(arm, anchor, rotation, start + blend * (target - start))
 
     def actions(self):
         for index, (arm, label, rotation) in enumerate(zip(self.arms, self.objects, self.rotations)):
@@ -122,7 +128,9 @@ class CupPour:
             point = np.r_[centre[:2], bottom + 0.065]
             approach = point + [-0.07 if index == 0 else 0.07, 0, 0]
             yield from self.move(arm, approach + [0, 0, 0.06], rotation, self.profile.preshape, 90, "hover_" + label)
+            yield from self.wait_pose(arm, label, approach + [0, 0, 0.06], rotation)
             yield from self.move(arm, approach, rotation, self.profile.preshape, 60, "approach_" + label)
+            yield from self.wait_pose(arm, label, approach, rotation)
             yield from self.move(arm, point, rotation, self.profile.preshape, 90, "slide_" + label)
             centre, _, _, bottom, _ = self.object(label)
             point = np.r_[centre[:2], bottom + 0.065]
@@ -207,7 +215,7 @@ def eval_one_episode(TASK_ENV, model_client):
             "error": error,
             "last_phase": expert.phase,
             "grasp_gate_passed": bool(expert.grasp_validated and error is None),
-            "guarded_expert": "native_grasp_v2_pose_refined",
+            "guarded_expert": "native_grasp_v3_segmented_anchor",
             "source_commit": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("source_commit"),
             "expert_sha256": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("expert_sha256"),
             "control_failure": error,
