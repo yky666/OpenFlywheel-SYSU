@@ -98,6 +98,26 @@ class LegacyArchive(unittest.TestCase):
                 self.assertEqual(media.wfile.getvalue(), b"version-three")
 
 
+class V4SceneBinding(unittest.TestCase):
+    def test_v4_status_and_video_keep_their_own_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_wuji_hand2_2__g1d_school__g1d_pour_beans_cup_to_cup"
+            directory = root / "episodes" / case
+            directory.mkdir(parents=True)
+            (directory / "cam_head.mp4").write_bytes(b"new-school-v4")
+            (root / "progress.json").write_text('{"revision":"v4","scene_recovery":{"native_validated":false}}')
+            with patch.object(roborsr, "CANDIDATE_V4_ROOT", root):
+                handler = Handler("/api/roborsr/grasp-v4")
+                roborsr.route(handler)
+                self.assertEqual(handler.response[1]["revision"], "v4")
+                handler = Handler("/roborsr/media?attempt=grasp-v4&case=" + case + "&camera=cam_head")
+                handler.headers["Range"] = "bytes=0-2"
+                roborsr.route(handler)
+                self.assertEqual(handler.response[0], 206)
+                self.assertEqual(handler.wfile.getvalue(), b"new")
+
+
 class Handler:
     command = "GET"
     user = None

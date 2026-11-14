@@ -26,3 +26,8 @@ Show the guarded revision timestamp and its source-bound recovery/CPU metadata s
 Serve the deployed Sites v16 static Dex1 replay/QA snapshot under /roborsr/dex1/ from r2s-published read-only output. Historical 20/20 counts, media and campaign snapshot stay isolated from new dexterous trials; console links use the current platform. V3 and V2 candidate routes/media roots remain separately selectable. 47 Web/account/member/workspace tests passed using a temporary directory on the data volume (root /tmp is full); JavaScript syntax passed. Range and traversal checks cover the archive.
 
 Current recovery snapshot also exposes the nine manufacturer-frame prop plans and four targeted adapter/preshape CPU checks; no native or standard-QA qualification is inferred.
+
+## 2026-11-14 recovered school geometry and v4
+V4 reads a separate r2s output root, selected by default with V2/V3 history retained. School V2/V3 clips explicitly identify the stale USD; V4 identifies GLB-recovered four-panel geometry and pending new collision/native validation. Source GLB, metre/table check and unchanged shared library are disclosed.
+
+V4 verification: 48 Web/account/member/workspace tests passed; inline JavaScript syntax passed. New-scene native validation remains pending.

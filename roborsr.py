@@ -11,6 +11,7 @@ PUBLIC_PATHS = {
     "/api/roborsr/status",
     "/api/roborsr/grasp-v2",
     "/api/roborsr/grasp-v3",
+    "/api/roborsr/grasp-v4",
     "/api/roborsr/dex1",
     "/roborsr/dex1",
     "/roborsr/media",
@@ -27,6 +28,7 @@ OUTPUT_ROOT = Path.home() / "BanzhiFlywheel-data/platform/state/output/roborsr_b
 
 CANDIDATE_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v2")
 CANDIDATE_V3_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v3")
+CANDIDATE_V4_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v4")
 LEGACY_ROOT = OUTPUT_ROOT.with_name("roborsr_dex1")
 
 
@@ -48,6 +50,8 @@ def legacy_route(handler, url):
         parts[0] == "data" and parts[1] in {"benchmark.json", "media.json", "campaign.json", "qa-results.json"}
         or parts[0] == "media" and bool(re.fullmatch(r"[a-zA-Z0-9_.-]+\.(mp4|jpg|png)", parts[1]))
     )
+    if url.path == "/api/roborsr/grasp-v4":
+        root = CANDIDATE_V4_ROOT
     target = LEGACY_ROOT / relative
     if not allowed or not target.resolve().is_relative_to(LEGACY_ROOT.resolve()):
         handler.send_json({"error": "历史回放文件路径无效"}, 400)
@@ -127,14 +131,16 @@ def route(handler):
     root = CANDIDATE_ROOT if url.path == "/api/roborsr/grasp-v2" else OUTPUT_ROOT
     if url.path == "/api/roborsr/grasp-v3":
         root = CANDIDATE_V3_ROOT
+    if url.path == "/api/roborsr/grasp-v4":
+        root = CANDIDATE_V4_ROOT
     target = LEGACY_ROOT / "data/benchmark.json" if url.path == "/api/roborsr/dex1" else root / "progress.json"
     if url.path == "/roborsr/media":
         query = parse_qs(url.query)
         attempt = query.get("attempt", ["baseline"])[0]
-        if attempt not in {"baseline", "grasp-v2", "grasp-v3"}:
+        if attempt not in {"baseline", "grasp-v2", "grasp-v3", "grasp-v4"}:
             handler.send_json({"error": "回放版本无效"}, 400)
             return True
-        root = {"baseline": OUTPUT_ROOT, "grasp-v2": CANDIDATE_ROOT, "grasp-v3": CANDIDATE_V3_ROOT}[attempt]
+        root = {"baseline": OUTPUT_ROOT, "grasp-v2": CANDIDATE_ROOT, "grasp-v3": CANDIDATE_V3_ROOT, "grasp-v4": CANDIDATE_V4_ROOT}[attempt]
         case_id = query.get("case", [""])[0]
         camera = query.get("camera", [""])[0]
         parts = case_id.split("__")
