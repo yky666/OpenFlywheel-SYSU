@@ -49,6 +49,21 @@ def stop_waiter(status, case_id):
             raise RuntimeError("Waiter has not stopped")
 
 
+def reservation_ready(root, gpu):
+    path = root / "card_holds" / ("gpu" + str(gpu) + ".json")
+    if not path.exists():
+        return False
+    state = json.loads(path.read_text())
+    if state.get("uid") != os.getuid() or state.get("phase") != "held":
+        return False
+    process = Path("/proc") / str(state.get("pid", 0))
+    try:
+        ticks = (process / "stat").read_text().rsplit(")", 1)[1].split()[19]
+        return process.stat().st_uid == os.getuid() and ticks == state["start_ticks"]
+    except FileNotFoundError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--gpu", type=int, required=True)
@@ -60,6 +75,10 @@ def main():
     lease = None
     deadline = time.monotonic() + args.ttl
     while time.monotonic() < deadline:
+        if not reservation_ready(root, args.gpu):
+            write_status(status, dict(status="waiting_for_continuity_reservation", gpu=args.gpu, owner=os.getpid()))
+            time.sleep(2)
+            continue
         lease = acquire_lease(campaign.BASE / "runs/gpu-leases", card)
         if lease is not None:
             break
@@ -70,6 +89,8 @@ def main():
         while time.monotonic() < deadline:
             write_status(status, dict(status="waiting_for_queued_trials", gpu=args.gpu, owner=os.getpid()))
             for case in next_cases(root):
+                if not reservation_ready(root, args.gpu):
+                    break
                 lock_dir = root / "case-leases"
                 lock_dir.mkdir(exist_ok=True)
                 with (lock_dir / (case["id"] + ".lock")).open("a+") as lock:
