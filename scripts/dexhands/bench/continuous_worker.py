@@ -23,7 +23,7 @@ def next_cases(root):
     return [
         case
         for case in manifest["cases"]
-        if case["task"] == "g1d_pour_beans_cup_to_cup"
+        if case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup")
         and case.get("status") == "ready"
         and not (root / "episodes" / case["id"]).exists()
     ]
@@ -68,6 +68,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--ttl", type=int, default=21600)
+    parser.add_argument("--tasks", default="")
     args = parser.parse_args()
     root = campaign.RUN
     status = root / "card_holds" / ("worker" + str(args.gpu) + ".json")
@@ -88,7 +89,15 @@ def main():
     with lease:
         while time.monotonic() < deadline:
             write_status(status, dict(status="waiting_for_queued_trials", gpu=args.gpu, owner=os.getpid()))
-            for case in next_cases(root):
+            tasks = args.tasks.split(",") if args.tasks else []
+            models = {"g1d_wuji_hand2_2": 0, "g1d_wuji_hand2_1": 1, "g1d_sharpa_wave": 2}
+            cases = sorted(
+                next_cases(root),
+                key=lambda case: (models.get(case["embodiment"], 99), case.get("lane_order", 0), case["id"]),
+            )
+            for case in cases:
+                if tasks and case["task"] not in tasks:
+                    continue
                 if not reservation_ready(root, args.gpu):
                     break
                 lock_dir = root / "case-leases"

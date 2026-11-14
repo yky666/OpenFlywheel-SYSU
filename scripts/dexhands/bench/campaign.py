@@ -69,6 +69,8 @@ def contract_fingerprints():
         "scripts/dexhands/bench/pose_plan.py",
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
+        "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/beans_search.py",
         "scripts/dexhands/bench/contact_control.py",
         "scripts/dexhands/bench/continuous_worker.py",
         "scripts/dexhands/bench/test_contact_control.py",
@@ -91,7 +93,7 @@ def contract_fingerprints():
     }
     manifest = json.loads((RUN / "manifest.json").read_text())
     for case in manifest["cases"]:
-        if case["task"] != "g1d_pour_beans_cup_to_cup":
+        if not case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup"):
             continue
         names.add("env_cfg/" + case["env_cfg"] + ".yml")
         names.add("env_cfg/robot/" + case["env_cfg"] + ".yml")
@@ -106,6 +108,16 @@ def contract_fingerprints():
             if p.is_file() and p.suffix in {".usd", ".usda", ".usdc"}
         )
 
+        if case.get("runtime_task"):
+            names.add(
+                "Assets/Eval_Layout/RoboDojo/"
+                + case["env_cfg"]
+                + "/"
+                + str(case["seed"])
+                + "/"
+                + case["runtime_task"]
+                + "_0.json"
+            )
         names.add(
             "Assets/Eval_Layout/RoboDojo/" + case["env_cfg"] + "/" + str(case["seed"]) + "/" + case["task"] + "_0.json"
         )
@@ -120,7 +132,9 @@ def check_contract_receipt():
 
 def contract_preflight():
     manifest = json.loads((RUN / "manifest.json").read_text())
-    cases = [case for case in manifest["cases"] if case["task"] == "g1d_pour_beans_cup_to_cup"]
+    cases = [
+        case for case in manifest["cases"] if case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup")
+    ]
     for case in cases:
         preflight_case(case)
     receipt = RUN / "cpu_contract.json"
@@ -262,6 +276,8 @@ def prepare():
         "scripts/dexhands/bench/pose_plan.py",
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
+        "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/beans_search.py",
         "scripts/dexhands/bench/contact_control.py",
         "scripts/dexhands/bench/continuous_worker.py",
         "scripts/dexhands/bench/test_contact_control.py",
@@ -374,6 +390,8 @@ def run_one(case_id):
         "default": "beans_demo.py",
         "wuji_thumb_first_v1": "beans_thumbfirst.py",
         "native_feedback_v1": "beans_feedback.py",
+        "prop_pinch_probe_v1": "prop_probe.py",
+        "expanded_grasp_search_v1": "beans_search.py",
     }
     if variant not in entries:
         raise ValueError("Unknown frozen expert variant")
@@ -382,7 +400,7 @@ def run_one(case_id):
         "-u",
         str(ROOT / "scripts/dexhands/bench" / entries[variant]),
         "--task_name",
-        case["task"],
+        case.get("runtime_task", case["task"]),
         "--env_cfg_type",
         case["env_cfg"],
         "--seed",

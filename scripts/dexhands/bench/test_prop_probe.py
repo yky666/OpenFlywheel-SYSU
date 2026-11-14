@@ -1,0 +1,40 @@
+"""Probe admission cannot be promoted into a full-task certificate."""
+
+import ast
+from pathlib import Path
+import unittest
+
+
+class PropScopeTests(unittest.TestCase):
+    def test_probe_recorder_always_marks_full_task_and_qa_false(self):
+        source = Path(__file__).with_name("prop_probe.py").read_text()
+        tree = ast.parse(source)
+        updates = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "update"
+        ]
+        scope = next(node for node in updates if any(k.arg == "validation_scope" for k in node.keywords))
+        fields = {
+            keyword.arg: ast.literal_eval(keyword.value)
+            for keyword in scope.keywords
+            if keyword.arg in {"native_task_success", "standard_qa_passed", "collection_qualified"}
+        }
+        self.assertEqual(fields, dict(native_task_success=False, standard_qa_passed=False, collection_qualified=False))
+
+    def test_cap_probe_returns_before_any_lift_or_twist(self):
+        tree = ast.parse(Path(__file__).with_name("prop_probe.py").read_text())
+        actions = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "actions")
+        cap_gate = next(
+            node
+            for node in actions.body
+            if isinstance(node, ast.If)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "cap_probe"
+            and any(isinstance(child, ast.Return) for child in node.body)
+        )
+        self.assertIsInstance(cap_gate.body[-1], ast.Return)
+
+
+if __name__ == "__main__":
+    unittest.main()
