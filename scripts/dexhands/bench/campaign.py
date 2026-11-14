@@ -67,6 +67,7 @@ def contract_fingerprints():
         "scripts/dexhands/bench/beans_demo.py",
         "scripts/dexhands/bench/grasp_gate.py",
         "scripts/dexhands/bench/pose_plan.py",
+        "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
         "scripts/g1d/dexterous_contacts.py",
@@ -254,6 +255,7 @@ def prepare():
         "scripts/dexhands/bench/beans_demo.py",
         "scripts/dexhands/bench/grasp_gate.py",
         "scripts/dexhands/bench/pose_plan.py",
+        "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
         "scripts/dexhands/bench/test_grasp_gate.py",
         "scripts/g1d/dexterous_contacts.py",
@@ -341,10 +343,14 @@ def run_one(case_id):
         shutil.copytree(ROOT / "Assets/Robots" / case["embodiment"] / "usd", model_cache)
     environment["ROBORSR_USD_CACHE_DIR"] = str(usd_cache)
     gpu = environment.get("ROBODOJO_GPU_INDEX", "0")
+    variant = case.get("expert_variant", "default")
+    entries = {"default": "beans_demo.py", "wuji_thumb_first_v1": "beans_thumbfirst.py"}
+    if variant not in entries:
+        raise ValueError("Unknown frozen expert variant")
     command = [
         sys.executable,
         "-u",
-        str(ROOT / "scripts/dexhands/bench/beans_demo.py"),
+        str(ROOT / "scripts/dexhands/bench" / entries[variant]),
         "--task_name",
         case["task"],
         "--env_cfg_type",

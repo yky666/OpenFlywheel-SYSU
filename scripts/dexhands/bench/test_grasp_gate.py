@@ -68,6 +68,19 @@ class GateTests(unittest.TestCase):
             previous_velocity = velocity.copy()
         np.testing.assert_allclose(expert.hold["arm"], 0.3, atol=1e-5)
 
+    def test_thumb_first_profile_keeps_vendor_joint_targets_unchanged(self):
+        from scripts.dexhands.bench.beans_thumbfirst import profile_for
+        from scripts.dexhands.cup_grasp_demo import HANDS
+
+        for model in ["g1d_wuji_hand2_1", "g1d_wuji_hand2_2"]:
+            original = HANDS[model]
+            variant = profile_for(model, original)
+            self.assertEqual(variant.thumb_first, 4)
+            self.assertEqual(original.thumb_first, 0)
+            np.testing.assert_array_equal(variant.closed, original.closed)
+            np.testing.assert_array_equal(variant.preshape, original.preshape)
+        self.assertIs(profile_for("g1d_sharpa_wave", HANDS["g1d_sharpa_wave"]), HANDS["g1d_sharpa_wave"])
+
     def test_hand_pose_must_converge_before_closing(self):
         expert = SimpleNamespace(
             phase="initial",
