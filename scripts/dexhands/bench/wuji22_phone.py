@@ -85,7 +85,7 @@ class PhoneTask(JointSegments, PropProbe):
 
     def grip_actions(self):
         arm = self.active_arm
-        self.phase = "plan_full_phone_task"
+        self.phase = "plan_full_" + self.prop_label + "_task"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
         centre, object_rotation, extent, _, _ = self.object("target")
         point = centre + object_rotation.apply(
@@ -170,7 +170,7 @@ class PhoneTask(JointSegments, PropProbe):
         if rotation is None:
             raise GraspFailure("no_reachable_lateral_phone_pinch")
         self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
-        self.phase = "preshape_phone_at_home"
+        self.phase = "preshape_" + self.prop_label + "_at_home"
         hand_start = self.hand[arm.grip_key].copy()
         home_q = arm.q().copy()
         for index in range(60):
@@ -183,13 +183,13 @@ class PhoneTask(JointSegments, PropProbe):
                 joint_target=home_q,
             )
         for goal, phase, frames in [
-            (approach + [0, 0, hover_height], "hover_phone", 120),
-            (approach, "approach_phone_edge", 90),
-            (point, "align_phone_pinch", 90),
+            (approach + [0, 0, hover_height], "hover_" + self.prop_label, 120),
+            (approach, "approach_" + self.prop_label + "_edge", 90),
+            (point, "align_" + self.prop_label + "_pinch", 90),
         ]:
             yield from self.move(arm, goal, rotation, self.open_hand, frames, phase)
             yield from self.wait_pose(arm, "target", goal, rotation)
-        self.phase = "close_phone_thumb_index"
+        self.phase = "close_" + self.prop_label + "_thumb_index"
         closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
         anchor = self.object("target")[0].copy()
         for index in range(90):
@@ -208,7 +208,7 @@ class PhoneTask(JointSegments, PropProbe):
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
         lift = point + [0, 0, lift_height]
-        yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_phone")
+        yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_" + self.prop_label)
         yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
         self.verified_lift = True
         return arm, lift, rotation

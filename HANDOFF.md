@@ -1,3 +1,4 @@
+2026-11-15 Wuji2.2: corrected middle-phalanx digit attribution (27 focused tests passed); folder pregrasp hover CPU-IK accepted at 0.22 m, native retry required.
 # Project Handoff
 
 更新时间：2026-11-15
@@ -72,6 +73,10 @@
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+- 2026-11-15 `roborsr/recovery-20261114`：folder reached 198 steps; raw trace shows unplanned pinky/folder contact during low hover, then 6.34 rad/s² acceleration. Apply the existing full arm/hand scene sweep to folder motor segments and keep the original judge reason in failures. Raise only the pregrasp hover proposal; placement height and native thresholds unchanged.
+
+- 2026-11-15 `roborsr/recovery-20261114`：cup 616 / phone 769 stopped on legitimate index-middle contacts because the mapper treated `index_finger_middle` as two digit names and omitted it. Map the first registered digit token, keeping phalanx names subordinate; native collision thresholds and physical actors remain unchanged. Regression covers thumb/index/ring middle segments and exact robot/target attribution.
 
 - 2026-11-15 `roborsr/recovery-20261114`：phone pad candidate hit native ring/pinky contact at frame 54; stop the same known-invalid cup preshape before physics. Enforce the original native forbidden-contact impulse rule on cup trials too, exempting only assigned thumb/index-cup contacts and actual reset self/floor baseline. Add bounded per-case 2700–5400-step debug horizon; physics/30 Hz and success rules unchanged.
 

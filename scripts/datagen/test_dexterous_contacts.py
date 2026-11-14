@@ -49,3 +49,19 @@ def test_palm_and_geometry_free_query_frames_do_not_count_as_fingers():
         1: {"actor0": "/cap", "actor1": "/robot/l_index_tip_sensor_frame"},
     }
     assert finger_contacts(rows, "/cap", "left", "/robot", fixture()) == set()
+
+
+def test_middle_phalanx_keeps_its_parent_digit_identity():
+    names = [
+        "l_index_finger_middle",
+        "l_thumb_middle",
+        "l_ring_finger_middle",
+        "l_middle_finger_middle",
+        "r_index_finger_middle",
+    ]
+    text = "<robot>" + "".join('<link name="' + name + '"><collision/></link>' for name in names) + "</robot>"
+    links = build_finger_links(text, {"left": names[:-1], "right": names[-1:]})
+    assert links["left"] == dict(zip(names[:-1], ["index", "thumb", "ring", "middle"]))
+    assert links["right"][names[-1]] == "index"
+    contacts = {0: {"actor0": "/phone", "actor1": "/robot/l_index_finger_middle"}}
+    assert finger_contacts(contacts, "/phone", "left", "/robot", links) == {"index"}

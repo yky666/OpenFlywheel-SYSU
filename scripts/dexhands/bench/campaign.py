@@ -397,7 +397,12 @@ def refresh():
             if state["status"] == "running_job" and log.exists():
                 with log.open("rb") as stream:
                     stream.seek(max(int(state.get("log_start_offset", 0)), log.stat().st_size - 65536))
-                    steps = re.findall(rb"env0 step: \x1b\[[0-9;]*m([0-9]+) /", stream.read())
+                    tail = stream.read()
+                    steps = re.findall(rb"env0 step: \x1b\[[0-9;]*m([0-9]+) /", tail)
+                    phases = re.findall(rb"\[RoboRSR phase\] ([0-9]+) ([^\r\n]+)", tail)
+                    if phases:
+                        case["last_phase"] = phases[-1][1].decode("utf-8", errors="replace")
+                        case["phase_started_at_control_step"] = int(phases[-1][0])
                 if steps:
                     case["live_frames"] = int(steps[-1])
         qa = directory / "qa.json"

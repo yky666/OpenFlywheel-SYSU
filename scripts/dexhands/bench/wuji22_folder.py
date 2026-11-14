@@ -20,6 +20,24 @@ class FolderTask(PhoneTask):
         env.ensure_folder_measurements()
         super().__init__(env)
 
+    def move(self, *args, **kwargs):
+        from scripts.dexhands.bench.hand_mesh_screen import object_hull
+
+        guard = self.arm_mesh_guard
+        guard.scene_obstacles = [self.table_hull, object_hull(self, "folder"), object_hull(self, "folder_home")]
+        allow_target_contact = self.active_arm.arm_key in self.grasp_hand or self.released
+        guard.scene_allowed_pairs = [
+            (name, "folder")
+            for name, *_ in guard.geometry.colliders
+            if allow_target_contact and name.startswith(("r_thumb_", "r_index_"))
+        ]
+        yield from super().move(*args, **kwargs)
+
+    def finish_check(self):
+        if not self.verified_lift or not self.native_passed() or not bool(self.env.task_success[0]):
+            detail = self.env.rsr_telemetry.judge.result()
+            raise GraspFailure("original_folder_complete_task_not_passed: " + str(detail))
+
     def native_safety(self):
         telemetry = self.env.rsr_telemetry
         telemetry.update()

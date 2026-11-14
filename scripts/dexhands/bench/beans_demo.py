@@ -207,8 +207,12 @@ def eval_one_episode(TASK_ENV, model_client):
     timestamps, phases, cup_poses = [], [], []
     observation = env.get_obs()
     error = None
+    previous_phase = None
     try:
         for action in expert.actions():
+            if expert.phase != previous_phase:
+                print(f"[RoboRSR phase] {len(timestamps)} {expert.phase}", flush=True)
+                previous_phase = expert.phase
             timestamps.append(float(env.robot_manager.sim.sim.current_time))
             phases.append(expert.phase)
             for key in keys:

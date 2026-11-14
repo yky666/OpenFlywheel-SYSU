@@ -17,9 +17,10 @@ def build_finger_links(urdf_text, vendor_hand_bodies):
     for side, bodies in vendor_hand_bodies.items():
         mapping[side] = {}
         for link in set(bodies) & colliding:
-            groups = FINGERS & set(link.lower().split("_"))
-            if len(groups) == 1:
-                finger = groups.pop()
+            # Digit names precede phalanx names in registered hand links:
+            # index_finger_middle is the index digit's middle phalanx.
+            finger = next((part for part in link.lower().split("_") if part in FINGERS), None)
+            if finger is not None:
                 mapping[side][link] = "little" if finger == "pinky" else finger
     return mapping
 
