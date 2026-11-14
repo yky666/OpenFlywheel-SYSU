@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
 import numpy as np
 
@@ -43,6 +44,27 @@ class ArmMeshGuardTest(unittest.TestCase):
         self.assertAlmostEqual(guard.snapshot(arm)[0]["thumb"], 0.3)
         guard.planning_hand_targets["right_ee"] = np.array([0.8])
         self.assertAlmostEqual(guard.snapshot(arm)[0]["thumb"], 0.8)
+
+    def test_scene_obstacles_and_contact_allowlist_reach_the_full_motor_sweep(self):
+        arm = SimpleNamespace(
+            arm_key="right_arm", robot=SimpleNamespace(arm_joints_name=[f"right_{i}" for i in range(7)])
+        )
+        guard = ArmMeshGuard.__new__(ArmMeshGuard)
+        guard.snapshot = lambda arm: (dict.fromkeys(arm.robot.arm_joints_name, 0.0), [0, 0, 0, 1, 0, 0, 0])
+        guard.scene_obstacles = [dict(name="cup")]
+        guard.scene_allowed_pairs = [("r_thumb_tip", "cup")]
+        guard.geometry = SimpleNamespace(
+            clear=Mock(return_value=(True, None)),
+            certify_segment=Mock(return_value=(False, dict(reason="scene collision"))),
+        )
+        guard.clear(arm, np.zeros(7))
+        self.assertEqual(guard.geometry.clear.call_args.kwargs["obstacles"], guard.scene_obstacles)
+        with self.assertRaisesRegex(RuntimeError, "No source-mesh-clear"):
+            guard.path(arm, np.zeros(7), np.ones(7) * 0.1)
+        self.assertGreater(guard.geometry.certify_segment.call_count, 0)
+        for call in guard.geometry.certify_segment.call_args_list:
+            self.assertEqual(call.kwargs["obstacles"], guard.scene_obstacles)
+            self.assertEqual(call.kwargs["allowed_pairs"], guard.scene_allowed_pairs)
 
 
 if __name__ == "__main__":

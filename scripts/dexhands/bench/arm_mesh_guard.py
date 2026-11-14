@@ -50,6 +50,18 @@ class ArmMeshGuard:
         self.geometry = RobotGeometry(self.urdf, physics_contract=source_filters(self.urdf, contract))
         self.report = {}
         self.planning_hand_targets = {}
+        self.scene_obstacles = ()
+        self.scene_allowed_pairs = ()
+        # Registered dexterous links use l_/r_, rather than left_/right_.
+        # Include them in scene sweeps without changing native collision filters.
+        for side, prefix in [("left", "l_"), ("right", "r_")]:
+            self.geometry.active_indices[side] = np.asarray(
+                sorted(
+                    set(self.geometry.active_indices[side])
+                    | {i for i, collider in enumerate(self.geometry.colliders) if collider[0].startswith(prefix)}
+                ),
+                dtype=int,
+            )
 
     def snapshot(self, arm):
         from scripts.g1d.scripted_demo import as_np
@@ -65,7 +77,13 @@ class ArmMeshGuard:
     def clear(self, arm, target):
         joints, base = self.snapshot(arm)
         joints.update(zip(arm.robot.arm_joints_name, np.asarray(target).tolist()))
-        return self.geometry.clear(joints, base, "left" if arm.arm_key.startswith("left") else "right")
+        return self.geometry.clear(
+            joints,
+            base,
+            "left" if arm.arm_key.startswith("left") else "right",
+            obstacles=getattr(self, "scene_obstacles", ()),
+            allowed_pairs=getattr(self, "scene_allowed_pairs", ()),
+        )
 
     def path(self, arm, start, goal):
         joints, base = self.snapshot(arm)
@@ -75,9 +93,13 @@ class ArmMeshGuard:
         def state(q):
             return joints | dict(zip(names, np.asarray(q).tolist()))
 
+        context = dict(
+            obstacles=getattr(self, "scene_obstacles", ()), allowed_pairs=getattr(self, "scene_allowed_pairs", ())
+        )
+
         def coarse(a, b):
             for u in np.linspace(0, 1, 17):
-                if not self.geometry.clear(state(a + u * (b - a)), base, side)[0]:
+                if not self.geometry.clear(state(a + u * (b - a)), base, side, **context)[0]:
                     return False
             return True
 
@@ -93,7 +115,7 @@ class ArmMeshGuard:
                 continue
             reports = []
             for a, b in zip([np.asarray(start)] + path, path):
-                ok, report = self.geometry.certify_segment(state(a), state(b), base, side)
+                ok, report = self.geometry.certify_segment(state(a), state(b), base, side, **context)
                 reports.append(report)
                 if not ok:
                     break
@@ -101,7 +123,7 @@ class ArmMeshGuard:
                 self.report = dict(
                     passed=True,
                     segments=reports,
-                    scope="source arm/torso/idle-arm mesh sweep; native contact mandatory",
+                    scope="source arm/hand self and configured scene mesh sweep; native contact mandatory",
                 )
                 return path
         self.report = dict(passed=False, reason="no_source_mesh_clear_arm_path", scope="planning only")

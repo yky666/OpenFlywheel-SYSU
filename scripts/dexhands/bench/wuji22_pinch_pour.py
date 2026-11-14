@@ -47,6 +47,22 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
 
+    def refresh_scene_guard(self):
+        guard = self.arm_mesh_guard
+        guard.scene_obstacles = [self.table_hull] + [object_hull(self, label) for label in self.objects]
+        allowed = []
+        for arm, label, prefix in zip(self.arms, self.objects, ["l_", "r_"]):
+            if arm.arm_key not in self.grasp_hand:
+                continue
+            for name, *_ in guard.geometry.colliders:
+                if name.startswith((prefix + "thumb_", prefix + "index_")):
+                    allowed.append((name, label))
+        guard.scene_allowed_pairs = allowed
+
+    def move(self, *args, **kwargs):
+        self.refresh_scene_guard()
+        yield from super().move(*args, **kwargs)
+
     def wait_pose(self, arm, label, point, rotation, frames=450):
         profile = self.profile
         self.profile = profile._replace(preshape=self.open_by_arm[arm.arm_key])
@@ -56,6 +72,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.profile = profile
 
     def plan(self, index, arm, label):
+        self.refresh_scene_guard()
         self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_by_arm[arm.arm_key]
         centre, _, _, bottom, _ = self.object(label)
         side = -1 if index == 0 else 1
@@ -72,7 +89,11 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     for swivel in [preferred["swivel_deg"]] if preferred else [0, -30, 30, -60, 60, -90, 90, 180]:
                         tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
                         _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
-                        approach = point + [side * 0.07, 0, 0]
+                        approach = point + (
+                            preferred.get("approach_offset_m", [side * 0.07, 0, 0])
+                            if preferred
+                            else [side * 0.07, 0, 0]
+                        )
                         screen = self.hand_screens[arm.arm_key]
                         open_clear, why = screen.clear(point, rotation, proposals["open"], obstacles)
                         closed_clear, why_closed = screen.clear(
@@ -99,7 +120,12 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                                 proposals=reports, native_validated=False
                             )
                             continue
-                        accepted = all(
+                        path_clear = all(
+                            screen.clear(a + u * (b - a), rotation, proposals["open"], obstacles)[0]
+                            for a, b in [(approach + [0, 0, 0.07], approach), (approach, point)]
+                            for u in np.linspace(0, 1, 21)
+                        )
+                        accepted = path_clear and all(
                             self.planners[arm.arm_key].solve(p, rotation) is not None
                             for p in [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
                         )

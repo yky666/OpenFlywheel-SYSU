@@ -73,6 +73,8 @@
 
 ## 最近任务
 
+- 2026-11-15 `roborsr/recovery-20261114`：561-frame cup trial stopped before closure after index-middle swept into cup (31 mm shift). Add whole-hand scene geometry to actual motor-segment sweeps and screen full Cartesian approach proposals; search wider preshape and accessible approach. Native physics/limits unchanged; no native success yet.
+
 - 2026-11-15 `roborsr/recovery-20261114`：CPU admission import on NFS can exceed 60 s before tests start; allow 300 s for this check only. All 29 assertions remain mandatory; native episode duration, physics and success criteria are unchanged.
 
 - 2026-11-15 · roborsr/recovery-20261114：确认本轮HDF5临时文件和Kit启动出现NFS RPC等待，运行缓存/临时目录转节点本地独占scratch；原轨迹/视频目录保留；HDF5单写者、关闭后后处理路径禁用分布式锁。
