@@ -37,3 +37,6 @@ V4 retests preserve prior failure clips in a timestamp-constrained history root,
 
 ## 2026-11-14 dedicated task lanes
 Public candidate panel displays GPU1 cup/cap, GPU2 phone, GPU3 folder, Wuji2.2→Wuji2.1→Sharpa order. Explicit stage-only label for native_grasp_lift_probe; full-task/native audit/standard QA remain independent. No synthetic trajectory or kinematic endpoint is counted as a full task.
+
+## 2026-11-14 live control steps
+Running candidate rows display live log-derived control steps while the final recording is still pending. Complete-episode counts and QA use the finished artifact only.
