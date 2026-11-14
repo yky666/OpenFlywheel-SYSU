@@ -1,5 +1,7 @@
 """A platform restart must not terminate the experiment progress publisher."""
 
+import ast
+import inspect
 import json
 from pathlib import Path
 import tempfile
@@ -11,6 +13,19 @@ from scripts.dexhands.bench import campaign
 
 
 class PublisherRecovery(unittest.TestCase):
+    def test_scene_category_preserves_shenzhen_scene_number(self):
+        self.assertEqual(campaign.room_category("real_scene5_shenzhen_lab"), "real_scene5")
+        self.assertEqual(campaign.room_category("real_scene1_office"), "real_scene1")
+
+    def test_policy_accepts_framework_keyword_arguments(self):
+        tree = ast.parse((campaign.ROOT / "scripts/dexhands/bench/beans_demo.py").read_text())
+        entry = next(
+            node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "eval_one_episode"
+        )
+        namespace = {}
+        exec(compile(ast.Module(body=[entry], type_ignores=[]), "policy-entry", "exec"), namespace)
+        inspect.signature(namespace["eval_one_episode"]).bind(TASK_ENV=object(), model_client=None)
+
     def test_zero_exit_without_episode_is_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

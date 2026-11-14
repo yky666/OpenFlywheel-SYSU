@@ -87,7 +87,8 @@ class CupPour:
         yield from self.move(source, source_point, self.rotations[0], self.profile.closed, 30, "final_hold")
 
 
-def eval_one_episode(env, model_client):
+def eval_one_episode(TASK_ENV, model_client):
+    env = TASK_ENV
     from XPolicyLab.utils.process_data import encode_image_bit
 
     output = Path(os.environ["ROBORSR_EPISODE_DIR"])

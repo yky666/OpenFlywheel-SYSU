@@ -253,3 +253,6 @@ check_object 4/4通过。缺背面/底面，外观待审核，真实摩擦/材�
 
 ## 2026-11-14 pilot initialization repair
 15 runtime aliases now preserve canonical 54/58 dimensions in _robot_info.json. Preflight checks 30 Hz and camera names before leasing a GPU. Exit zero without result and HDF5 is initialization_failed, never a physical completion. Twelve original logs are archived under runs/roborsr-dex30-20261113/archive/20261114_missing_robot_info; all 15 jobs await idle GPUs.
+
+## 2026-11-14 09:30 CST entry repair
+Five retried jobs received GPUs but failed before motion: three policy TASK_ENV keyword mismatches and two Shenzhen scene category errors. Fix entry signature and derive real_scene5 instead of real_scene5_shenzhen. Preflight now verifies policy keyword and actual room USD for all fifteen layouts. Six focused tests pass; full gate remains blocked by missing migrated qc_lerobot. Preserve failures, then retry without changing physics.

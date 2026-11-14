@@ -1,6 +1,7 @@
 """Prepare and dispatch the registered three-hand, four-task, five-scene pilot."""
 
 import argparse
+import ast
 from datetime import UTC, datetime
 import hashlib
 import json
@@ -35,6 +36,10 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def room_category(scene_id):
+    return "_".join(scene_id.split("_")[:2])
+
+
 def preflight_case(case):
     config = yaml.safe_load((ROOT / "env_cfg" / (case["env_cfg"] + ".yml")).read_text())
     info = json.loads((ROOT / "env_cfg/robot/_robot_info.json").read_text())
@@ -43,6 +48,16 @@ def preflight_case(case):
     assert sum(action["arm_dim"] + action["ee_dim"]) == case["action_dimension"]
     assert config["observation"]["collect_freq"] == 30
     assert config["observation"]["vision"]["cameras"] == ["cam_head", "cam_head_right"]
+    layout = json.loads(
+        (
+            ROOT / "Assets/Eval_Layout/RoboDojo" / case["env_cfg"] / str(case["seed"]) / (case["task"] + "_0.json")
+        ).read_text()
+    )
+    room = ROOT / "Assets/Room" / layout["Room"]["default"]
+    assert room.is_dir() and list(room.glob("*.usd")), "Missing room USD: " + str(room)
+    policy = ast.parse((ROOT / "scripts/dexhands/bench/beans_demo.py").read_text())
+    entry = next(node for node in policy.body if isinstance(node, ast.FunctionDef) and node.name == "eval_one_episode")
+    assert "TASK_ENV" in [arg.arg for arg in entry.args.args], "TaskEnv policy keyword mismatch"
     return action
 
 
@@ -106,7 +121,7 @@ def prepare():
                 )
             layout = json.loads(foundation[0].read_text())
             room = layout["Room"]
-            room["default"] = scene_id.rsplit("_", 1)[0]
+            room["default"] = room_category(scene_id)
             room["default_pos"] = room_position
             parameters = json.loads((source / "real2sim/scenes" / scene_id / "usd/build_params.json").read_text())
             top = float(parameters["table"]["top_z"])
