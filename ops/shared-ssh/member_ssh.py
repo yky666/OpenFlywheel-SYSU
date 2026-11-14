@@ -134,7 +134,39 @@ def gpu_inventory():
     return rows
 
 
+class SandboxCommand(list):
+    """Keep dependency directories pinned until bubblewrap has mounted them."""
+    def __init__(self, values, descriptors):
+        super().__init__(values)
+        self.descriptors = descriptors
+
+    def close(self):
+        for descriptor in self.descriptors:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+        self.descriptors = []
+
+    def __del__(self):
+        self.close()
+
+
+def public_dependency(name):
+    descriptor = os.open(WORKSPACE, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for component in ['third_party', name]:
+            next_descriptor = os.open(component, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=descriptor)
+            os.close(descriptor)
+            descriptor = next_descriptor
+        return descriptor
+    except OSError:
+        os.close(descriptor)
+        raise ValueError('Development dependency must remain within the shared workspace') from None
+
+
 def sandbox(member, command, gpu=None):
+    descriptors = []
     python = BASE / 'envs/RoboDojo/bin/python'
     result = [str(INSTALL / 'bwrap'), '--unshare-all', '--unshare-user', '--disable-userns',
               '--assert-userns-disabled', '--die-with-parent', '--new-session', '--cap-drop', 'ALL', '--clearenv',
@@ -142,6 +174,9 @@ def sandbox(member, command, gpu=None):
               '--setenv', 'USER', member, '--setenv', 'LOGNAME', member,
               '--setenv', 'TERM', os.environ.get('TERM', 'xterm-256color'),
               '--setenv', 'LANG', 'C.UTF-8', '--setenv', 'TMPDIR', '/tmp',
+              '--setenv', 'OMNI_KIT_ACCEPT_EULA', 'YES',
+              '--setenv', 'PYTHONPATH', '/workspace:/workspace/XPolicyLab',
+              '--setenv', 'PXR_WORK_THREAD_LIMIT', '4',
               '--setenv', 'PYTHONDONTWRITEBYTECODE', '1', '--setenv', 'CUDA_VISIBLE_DEVICES', ','.join(item['uuid'] for item in gpu['devices']) if gpu else '',
               '--setenv', 'OPENBLAS_NUM_THREADS', '2', '--setenv', 'OMP_NUM_THREADS', '2',
               '--setenv', 'MKL_NUM_THREADS', '2', '--setenv', 'GIT_AUTHOR_NAME', member,
@@ -149,11 +184,30 @@ def sandbox(member, command, gpu=None):
               '--setenv', 'GIT_COMMITTER_EMAIL', member + '@school.local']
     for path in ['/usr', '/bin', '/lib']:
         result += ['--ro-bind', path, path]
-    for path in ['/lib64', '/etc/ld.so.cache', '/etc/passwd', '/etc/group', '/etc/nsswitch.conf', '/etc/localtime']:
+    for path in ['/lib64', '/etc/ld.so.cache', '/etc/passwd', '/etc/group', '/etc/nsswitch.conf', '/etc/localtime', '/etc/os-release']:
         result += ['--ro-bind-try', path, path]
     for path in [BASE / 'python', BASE / 'envs/RoboDojo']:
         result += ['--ro-bind', str(path), str(path)]
-    result += ['--proc', '/proc', '--dev', '/dev', '--size', '134217728', '--tmpfs', '/tmp',
+    # Editable installs retain their original absolute paths. Map those aliases to
+    # public development copies rather than exposing the administrator checkout.
+    for name in ['IsaacLab', 'curobo']:
+        try:
+            descriptor = public_dependency(name)
+        except ValueError:
+            for opened in descriptors:
+                os.close(opened)
+            raise
+        descriptors.append(descriptor)
+        result += ['--ro-bind-fd', str(descriptor), str(BASE / 'repo/third_party' / name)]
+    sim = BASE / 'envs/RoboDojo/lib/python3.11/site-packages/isaacsim'
+    urdf = BASE / 'dependencies/isaac-exts/isaacsim.asset.importer.urdf-2.4.31'
+    # Use the recovered, API-compatible extension only in this namespace. The
+    # shared pip environment keeps its original bundled 2.4.30 unchanged.
+    result += ['--ro-bind', str(urdf), str(sim / 'exts/isaacsim.asset.importer.urdf')]
+    for name in ['data', 'logs', 'cache']:
+        result += ['--size', '536870912', '--tmpfs', str(sim / 'kit' / name)]
+    result += ['--proc', '/proc', '--dev', '/dev', '--size', '536870912', '--tmpfs', '/dev/shm',
+               '--size', '1073741824', '--tmpfs', '/tmp',
                '--bind', str(WORKSPACE), '/workspace']
     if gpu:
         for name in ['nvidiactl', 'nvidia-uvm', 'nvidia-uvm-tools', 'nvidia-modeset'] + ['nvidia' + str(item['index']) for item in gpu['devices']]:
@@ -167,7 +221,7 @@ def sandbox(member, command, gpu=None):
     result += ['--remount-ro', '/', '--chdir', '/workspace', '/bin/bash', '--noprofile', '--norc']
     if command:
         result += ['-c', command]
-    return result
+    return SandboxCommand(result, descriptors)
 
 
 def serve(member):
@@ -204,9 +258,10 @@ def serve(member):
     execution = ['systemd-run', '--user', '--quiet', '--wait', '--collect', '--unit=' + unit,
                  '--pty' if sys.stdin.isatty() else '--pipe',
                  '-p', 'MemoryMax=32G' if gpu else 'MemoryMax=4G',
-                 '-p', 'CPUQuota=400%' if gpu else 'CPUQuota=200%', '-p', 'TasksMax=256' if gpu else 'TasksMax=128',
+                 '-p', 'CPUQuota=400%' if gpu else 'CPUQuota=200%', '-p', 'TasksMax=1024' if gpu else 'TasksMax=128',
                  '-p', 'RuntimeMaxSec=28800', '-p', 'UMask=0077',
-                 '--', *sandbox(member, original, gpu)]
+                 '--', '/usr/bin/python3', '-I', str(INSTALL / 'member_ssh.py'),
+                 'sandbox-exec', member, json.dumps(gpu), original]
     process = None
     interrupted = False
 
@@ -304,9 +359,18 @@ def main():
     gpu_command = commands.add_parser('gpu')
     gpu_command.add_argument('member')
     gpu_command.add_argument('mode', choices=['all', 'idle', 'off'])
+    child = commands.add_parser('sandbox-exec')
+    child.add_argument('member')
+    child.add_argument('gpu_json')
+    child.add_argument('command')
     for action in ['list', 'sessions', 'snapshot']:
         commands.add_parser(action)
     arguments = parser.parse_args()
+    if arguments.action == 'sandbox-exec':
+        command = sandbox(arguments.member, arguments.command, json.loads(arguments.gpu_json))
+        for descriptor in command.descriptors:
+            os.set_inheritable(descriptor, True)
+        os.execv(command[0], command)
     if arguments.action == 'serve':
         return serve(arguments.member)
     if arguments.action == 'snapshot':
