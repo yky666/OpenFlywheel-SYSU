@@ -7,8 +7,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench import prop_probe
+from scripts.dexhands.bench import beans_demo as base, prop_probe
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 
 
