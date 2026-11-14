@@ -90,6 +90,17 @@ def contract_fingerprints():
             continue
         names.add("env_cfg/" + case["env_cfg"] + ".yml")
         names.add("env_cfg/robot/" + case["env_cfg"] + ".yml")
+        layout_path = (
+            ROOT / "Assets/Eval_Layout/RoboDojo" / case["env_cfg"] / str(case["seed"]) / (case["task"] + "_0.json")
+        )
+        layout = json.loads(layout_path.read_text())
+        room_root = ROOT / "Assets/Room" / layout["Room"]["default"]
+        names.update(
+            str(p.relative_to(ROOT))
+            for p in room_root.rglob("*")
+            if p.is_file() and p.suffix in {".usd", ".usda", ".usdc"}
+        )
+
         names.add(
             "Assets/Eval_Layout/RoboDojo/" + case["env_cfg"] + "/" + str(case["seed"]) + "/" + case["task"] + "_0.json"
         )
