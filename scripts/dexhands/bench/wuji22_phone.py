@@ -31,6 +31,16 @@ class PhoneTask(JointSegments, PropProbe):
             self.hand[arm.grip_key] = base.demo.as_np(
                 arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]
             ).copy()
+        # Unused digits stay at their measured reset posture. The previous
+        # generic tucked posture produced a native ring/pinky self-collision.
+        self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+        self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+        self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
+        if self.expected_task == "g1d_put_phone_into_the_box":
+            env.phone_monitor.update()
+        if "shoulder_roll_upper_rad" in self.pinch_plan:
+            planner = self.planners[self.active_arm.arm_key]
+            planner.upper[1] = min(planner.upper[1], float(self.pinch_plan["shoulder_roll_upper_rad"]))
 
     def object(self, label):
         return super().object(self.prop_label if label == "target" else label)

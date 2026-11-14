@@ -69,7 +69,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                                 **self.planners[arm.arm_key].last_report,
                             )
                         )
-                        self.planning_reports[label] = dict(proposals=reports, native_validated=False)
+                        self.planning_reports[label + "_pinch_frame"] = dict(proposals=reports, native_validated=False)
                         if accepted:
                             self.grip_height[label] = height
                             return point, rotation, approach
@@ -114,6 +114,14 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             ]:
                 yield from self.move(arm, goal, rotation, hand, frames, phase + label)
                 yield from self.wait_pose(arm, label, goal, rotation)
+            current = self.object(label)[0]
+            correction = current[:2] - point[:2]
+            if np.linalg.norm(correction) > 0.02:
+                raise GraspFailure("cup_displaced_before_close_" + label)
+            if np.linalg.norm(correction) > 0.003:
+                point = np.r_[current[:2], point[2]]
+                yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
+                yield from self.wait_pose(arm, label, point, rotation)
             yield from self.close_pinch(arm, label, point, rotation)
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
             lift = point + [0, 0, 0.12]
