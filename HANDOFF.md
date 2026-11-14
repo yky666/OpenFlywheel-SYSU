@@ -7,3 +7,6 @@ Live integration repair: the backend gateway identity permits member-list synchr
 
 ## 2026-11-14 pilot failure visibility
 Show initialization_failed explicitly and count archived startup failures separately from physical episodes. No missing-frame runs count as native or QA success.
+
+## 2026-11-14 CPU readiness and recovery visibility
+Public Bench separates TaskEnv verdict, native contact/collision audit and standard QA. It shows source-bound CPU admission and historical recovery/USD-only checks with no physical success credit. Synthetic fixture videos remain private and temporary.
