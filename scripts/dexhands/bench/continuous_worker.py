@@ -148,7 +148,22 @@ def main():
                         )
                         break
                     state_path = root / "queues" / (case["id"] + ".json")
-                    stop_waiter(state_path, case["id"])
+                    try:
+                        stop_waiter(state_path, case["id"])
+                    except RuntimeError as exc:
+                        # A requeue can race the previous terminal queue write.
+                        # Keep the lane alive without signalling an unexpected owner.
+                        write_status(
+                            status,
+                            dict(
+                                status="waiting_for_case_queue",
+                                gpu=args.gpu,
+                                owner=os.getpid(),
+                                case=case["id"],
+                                reason=str(exc),
+                            ),
+                        )
+                        continue
                     env = bound_environment(card)
                     env["ROBODOJO_GPU_LEASE_FD"] = str(lease.fileno())
                     with state_path.with_suffix(".job.log").open("a") as log:

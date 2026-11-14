@@ -5,6 +5,7 @@ collision and task gates remain independent and mandatory.
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -33,6 +34,7 @@ class PosePlanner:
         self.previous_goal = None
         self.preferred_seeds = []
         self.solution_filter = None
+        self.goal_cache = {}
 
     def solve(self, point, rotation):
         q = self.arm.q().copy()
@@ -53,9 +55,27 @@ class PosePlanner:
         if self.previous_goal is not None:
             starts.insert(0, self.previous_goal)
         starts = list(self.preferred_seeds) + starts
+        # A previously admitted pose can have a different safe IK branch from
+        # the current arm posture. Re-solve it and apply the live filter again.
+        cache_key = tuple(np.round(np.r_[point, rotation.as_quat(), self.arm.REACH], 6))
+        cache = getattr(self, "goal_cache", {})
+        if cache_key in cache:
+            starts.insert(0, cache[cache_key])
         rng = np.random.default_rng(601)
         starts.extend(rng.uniform(self.lower, self.upper) for _ in range(4))
-        for start in starts:
+        cached_goal = cache.get(cache_key)
+        if cached_goal is not None and ((cached_goal >= self.lower) & (cached_goal <= self.upper)).all():
+            cached_error = residual(cached_goal)
+            if (
+                np.linalg.norm(cached_error[:3]) <= 0.004
+                and np.linalg.norm(cached_error[3:6]) <= 0.3 * np.radians(4)
+                and (self.solution_filter is None or self.solution_filter(cached_goal))
+            ):
+                # Revalidate the measured frame and live geometry before reuse.
+                # Optimizing an already valid solution can drift in null space.
+                best = SimpleNamespace(x=cached_goal.copy(), fun=cached_error)
+        reused_cached_goal = best is not None
+        for start in [] if reused_cached_goal else starts:
             start = np.clip(start, self.lower + 1e-7, self.upper - 1e-7)
             result = least_squares(residual, start, bounds=(self.lower, self.upper), max_nfev=100)
             if best is None or np.linalg.norm(result.fun[:6]) < np.linalg.norm(best.fun[:6]):
@@ -74,12 +94,17 @@ class PosePlanner:
             native_validated=False,
             calibrated_chain_frame=frame.tolist(),
             measured_seed_rad=q.tolist(),
+            reused_cached_goal=reused_cached_goal,
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
         if valid and self.solution_filter is not None:
             valid = bool(self.solution_filter(best.x))
         if valid:
             self.previous_goal = best.x.copy()
+            cache[cache_key] = best.x.copy()
+            if len(cache) > 64:
+                cache.pop(next(iter(cache)))
+            self.goal_cache = cache
         return best.x.copy() if valid else None
 
     def choose_grasp(self, centre, bottom, top, rotation, side):

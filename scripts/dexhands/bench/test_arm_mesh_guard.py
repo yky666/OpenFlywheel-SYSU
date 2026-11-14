@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -65,6 +65,41 @@ class ArmMeshGuardTest(unittest.TestCase):
         for call in guard.geometry.certify_segment.call_args_list:
             self.assertEqual(call.kwargs["obstacles"], guard.scene_obstacles)
             self.assertEqual(call.kwargs["allowed_pairs"], guard.scene_allowed_pairs)
+
+    def test_prior_pose_branch_is_reused_but_live_geometry_is_rechecked(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.pose_plan import PosePlanner
+
+        q = np.array([1.0, 0, 0, 0, 0, 0, 0])
+
+        def fk(values):
+            result = np.eye(4)
+            result[0, 3] = values[0]
+            return result
+
+        planner = PosePlanner.__new__(PosePlanner)
+        planner.arm = SimpleNamespace(
+            q=lambda: q.copy(), pose=lambda: (np.array([q[0], 0, 0]), Rotation.identity()), REACH=np.zeros(3)
+        )
+        planner.chain = SimpleNamespace(fk=fk)
+        planner.lower, planner.upper = np.full(7, -3.0), np.full(7, 3.0)
+        planner.previous_goal = None
+        planner.preferred_seeds = []
+        planner.solution_filter = lambda values: abs(values[1]) < 0.1
+
+        def solve(fun, start, **kwargs):
+            return SimpleNamespace(x=start.copy(), fun=fun(start))
+
+        with patch("scripts.dexhands.bench.pose_plan.least_squares", side_effect=solve):
+            self.assertIsNotNone(planner.solve(np.array([1.0, 0, 0]), Rotation.identity()))
+            q[1] = 1.0
+            planner.previous_goal = None
+            result = planner.solve(np.array([1.0, 0, 0]), Rotation.identity())
+            self.assertIsNotNone(result)
+            self.assertAlmostEqual(result[1], 0.0)
+            planner.solution_filter = lambda values: False
+            self.assertIsNone(planner.solve(np.array([1.0, 0, 0]), Rotation.identity()))
 
 
 if __name__ == "__main__":

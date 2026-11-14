@@ -73,6 +73,8 @@
 
 ## 最近任务
 
+- 2026-11-15 `roborsr/recovery-20261114`：432-frame wider-preshape cup trial stopped at align endpoint; both measured/commanded hand geometry identify torso/left-shoulder self-clearance rejection of a new IK branch. Cache admitted pose seeds, always re-solve/recheck live geometry. Keep dispatch lane alive across terminal/requeue races; full native/standard QA still pending.
+
 - 2026-11-15 `roborsr/recovery-20261114`：561-frame cup trial stopped before closure after index-middle swept into cup (31 mm shift). Add whole-hand scene geometry to actual motor-segment sweeps and screen full Cartesian approach proposals; search wider preshape and accessible approach. Native physics/limits unchanged; no native success yet.
 
 - 2026-11-15 `roborsr/recovery-20261114`：CPU admission import on NFS can exceed 60 s before tests start; allow 300 s for this check only. All 29 assertions remain mandatory; native episode duration, physics and success criteria are unchanged.
