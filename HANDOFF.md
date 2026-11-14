@@ -15,3 +15,6 @@ Phone cradle readiness now follows the recovery snapshot; never keep a recovered
 
 ## 2026-11-14 physical failure and asset recovery update
 Readiness distinguishes byte-identical home USD from source-regenerated A4 candidate. Failed episode detail exposes hand-state semantic limitations. Recording structure is counted separately from native/standard QA. GPU0-sharing wait status is explicit.
+
+## 2026-11-14 guarded grasp revision
+Publish guarded-grasp snapshots and video under a separate fixed root and public read-only endpoint. Baseline failure clips are retained. Six route tests include candidate/baseline isolation and invalid revision rejection; inline JavaScript syntax checked.

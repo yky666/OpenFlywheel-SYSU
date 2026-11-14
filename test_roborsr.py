@@ -10,6 +10,44 @@ from unittest.mock import patch
 import roborsr
 
 
+class CandidateIsolation(unittest.TestCase):
+    def test_candidate_media_does_not_read_baseline_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_wuji_hand2_2__g1d__g1d_pour_beans_cup_to_cup"
+            episode = root / "candidate/episodes" / case
+            episode.mkdir(parents=True)
+            (episode / "cam_head.mp4").write_bytes(b"candidate-media")
+            with (
+                patch.object(roborsr, "CANDIDATE_ROOT", root / "candidate"),
+                patch.object(roborsr, "OUTPUT_ROOT", root / "baseline"),
+            ):
+                handler = Handler(
+                    "/roborsr/media?attempt=grasp-v2&case=" + case + "&camera=cam_head"
+                )
+                handler.headers = {"Range": "bytes=0-3"}
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response[0], 206)
+                self.assertEqual(handler.wfile.getvalue(), b"cand")
+                baseline = Handler("/roborsr/media?case=" + case + "&camera=cam_head")
+                self.assertTrue(roborsr.route(baseline))
+                self.assertEqual(baseline.response[0], 404)
+
+    def test_candidate_snapshot_and_unknown_attempt_are_constrained(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "progress.json").write_text(json.dumps({"revision": "guarded"}))
+            with patch.object(roborsr, "CANDIDATE_ROOT", root):
+                handler = Handler("/api/roborsr/grasp-v2")
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response, (200, {"revision": "guarded"}))
+                bad = Handler(
+                    "/roborsr/media?attempt=../../private&case=x&camera=cam_head"
+                )
+                self.assertTrue(roborsr.route(bad))
+                self.assertEqual(bad.response[0], 400)
+
+
 class Handler:
     command = "GET"
     user = None

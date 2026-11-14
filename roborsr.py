@@ -5,15 +5,28 @@ import json
 import re
 from urllib.parse import parse_qs, urlparse
 
-PUBLIC_PATHS = {"/roborsr", "/api/roborsr/status", "/roborsr/media"}
+PUBLIC_PATHS = {
+    "/roborsr",
+    "/api/roborsr/status",
+    "/api/roborsr/grasp-v2",
+    "/roborsr/media",
+}
 MODELS = {"g1d_wuji_hand2_2", "g1d_wuji_hand2_1", "g1d_sharpa_wave"}
 SCENES = {"g1d", "g1d_counter", "g1d_shenzhen_lab", "g1d_lab", "g1d_school"}
-TASKS = {"g1d_put_phone_into_the_box", "g1d_bimanual_unscrew", "g1d_pour_beans_cup_to_cup", "g1d_folder_return"}
+TASKS = {
+    "g1d_put_phone_into_the_box",
+    "g1d_bimanual_unscrew",
+    "g1d_pour_beans_cup_to_cup",
+    "g1d_folder_return",
+}
 OUTPUT_ROOT = Path.home() / "BanzhiFlywheel-data/platform/state/output/roborsr_bench"
 
+CANDIDATE_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v2")
 
-def send_media(handler, path):
-    if not path.is_file() or not path.resolve().is_relative_to(OUTPUT_ROOT.resolve()):
+
+def send_media(handler, path, root=None):
+    root = OUTPUT_ROOT if root is None else root
+    if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
         handler.send_json({"error": "该回合录像尚未发布"}, 404)
         return
     size = path.stat().st_size
@@ -63,14 +76,24 @@ def route(handler):
     if url.path == "/roborsr":
         handler.send_page("roborsr.html")
         return True
-    root = OUTPUT_ROOT
+    root = CANDIDATE_ROOT if url.path == "/api/roborsr/grasp-v2" else OUTPUT_ROOT
     target = root / "progress.json"
     if url.path == "/roborsr/media":
         query = parse_qs(url.query)
+        attempt = query.get("attempt", ["baseline"])[0]
+        if attempt not in {"baseline", "grasp-v2"}:
+            handler.send_json({"error": "回放版本无效"}, 400)
+            return True
+        root = CANDIDATE_ROOT if attempt == "grasp-v2" else OUTPUT_ROOT
         case_id = query.get("case", [""])[0]
         camera = query.get("camera", [""])[0]
         parts = case_id.split("__")
-        valid = len(parts) == 3 and parts[0] in MODELS and parts[1] in SCENES and parts[2] in TASKS
+        valid = (
+            len(parts) == 3
+            and parts[0] in MODELS
+            and parts[1] in SCENES
+            and parts[2] in TASKS
+        )
         if not valid or camera not in {"cam_head", "cam_head_right"}:
             handler.send_json({"error": "回放参数无效"}, 400)
             return True
@@ -78,7 +101,7 @@ def route(handler):
             handler.send_json({"error": "回放编号无效"}, 400)
             return True
         target = root / "episodes" / case_id / (camera + ".mp4")
-        send_media(handler, target)
+        send_media(handler, target, root=root)
         return True
     try:
         data = json.loads(target.read_text())
