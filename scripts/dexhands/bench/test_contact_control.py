@@ -51,5 +51,38 @@ class ContactControlTests(unittest.TestCase):
             ContactClosure(["palm_motor"])
 
 
+class CupForbiddenContactTest(unittest.TestCase):
+    def test_only_assigned_native_finger_cup_contacts_are_exempted(self):
+        from scripts.dexhands.bench.grasp_telemetry import cup_forbidden_impulse
+
+        def row(a, b):
+            return dict(
+                actor0=a,
+                actor1=b,
+                collider0=a + "/shape",
+                collider1=b + "/shape",
+                event="found",
+                impulses=[[0.001, 0, 0]],
+            )
+
+        robots = ["/robot/left_thumb", "/robot/right_index", "/robot/r_ring", "/robot/r_pinky"]
+        intended = {tuple(sorted((robots[0], "/cup/source"))), tuple(sorted((robots[1], "/cup/target")))}
+        good = [row(robots[0], "/cup/source"), row(robots[1], "/cup/target")]
+        self.assertEqual(cup_forbidden_impulse([dict(contacts=good)], robots, {}, intended)[0], 0.0)
+        bad = good + [row(robots[0], "/cup/target"), row(robots[2], robots[3])]
+        original = len(bad)
+        self.assertGreater(cup_forbidden_impulse([dict(contacts=bad)], robots, {}, intended)[0], 1e-6)
+        self.assertEqual(len(bad), original)
+
+    def test_debug_horizon_is_finite_and_does_not_change_default(self):
+        from scripts.dexhands.bench.beans_demo import control_step_limit
+
+        self.assertEqual(control_step_limit({}), 2700)
+        self.assertEqual(control_step_limit(dict(control_step_limit=5400)), 5400)
+        for value in [0, 5401, True, 2700.0]:
+            with self.assertRaises(ValueError):
+                control_step_limit(dict(control_step_limit=value))
+
+
 if __name__ == "__main__":
     unittest.main()

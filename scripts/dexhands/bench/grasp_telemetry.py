@@ -1,5 +1,6 @@
 """Native callback ledger and read-only cup/hand measurements for phase gates."""
 
+import copy
 import gzip
 import json
 from pathlib import Path, PurePosixPath
@@ -9,6 +10,23 @@ import numpy as np
 from scripts.g1d.dexterous_contacts import build_finger_links, finger_contacts
 
 DIGITS = ["thumb", "index", "middle", "ring", "little"]
+
+
+def cup_forbidden_impulse(batches, robot_paths, baseline, intended_pairs):
+    """Original native forbidden-contact rule with both assigned finger/cup pairs."""
+    from scripts.datagen.original_phone_contacts import forbidden_impulse
+
+    filtered = [
+        dict(
+            batch,
+            contacts=[
+                row for row in batch["contacts"] if tuple(sorted((row["actor0"], row["actor1"]))) not in intended_pairs
+            ],
+        )
+        for batch in batches
+    ]
+    identity = dict(robot_paths=robot_paths, phone_path="/no_single_target", finger_groups={})
+    return forbidden_impulse(filtered, identity, baseline)
 
 
 class GraspTelemetry:
@@ -30,6 +48,14 @@ class GraspTelemetry:
         if not all(path.startswith(self.robot_root + "/") for path in self.contacts.robot_paths):
             raise ValueError("Native robot contact actors do not share the expected root")
         self.table = float(lm.table_info[0]["height"])
+        self.baseline = None
+        self.intended_pairs = {
+            tuple(sorted((self.robot_root + "/" + link, self.paths[label])))
+            for side, label in zip(["left", "right"], expert.objects)
+            for link, digit in self.mapping[side].items()
+            if digit in {"thumb", "index"}
+        }
+        self.max_forbidden_impulse = 0.0
         self.last_step, self.rows = None, None
         self.log = gzip.open(Path(output) / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
 
@@ -57,6 +83,18 @@ class GraspTelemetry:
         self.log.write(json.dumps(dict(step=step, measurements=rows, native_callbacks=contacts)) + "\n")
         self.log.flush()
         self.last_step, self.rows = step, rows
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+
+        if contacts["sensor_error"]:
+            raise GraspFailure("native_contact_sensor_unavailable")
+        if self.baseline is None:
+            self.baseline = copy.deepcopy(self.contacts.active)
+        impulse, pair = cup_forbidden_impulse(
+            contacts["batches"], self.contacts.robot_paths, self.baseline, self.intended_pairs
+        )
+        self.max_forbidden_impulse = max(self.max_forbidden_impulse, impulse)
+        if impulse > 1e-6:
+            raise GraspFailure("forbidden_native_cup_contact: " + str(pair))
         return rows
 
     def close(self):

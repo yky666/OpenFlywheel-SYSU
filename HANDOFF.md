@@ -73,6 +73,8 @@
 
 ## 最近任务
 
+- 2026-11-15 `roborsr/recovery-20261114`：phone pad candidate hit native ring/pinky contact at frame 54; stop the same known-invalid cup preshape before physics. Enforce the original native forbidden-contact impulse rule on cup trials too, exempting only assigned thumb/index-cup contacts and actual reset self/floor baseline. Add bounded per-case 2700–5400-step debug horizon; physics/30 Hz and success rules unchanged.
+
 - 2026-11-15 `roborsr/recovery-20261114`：432-frame wider-preshape cup trial stopped at align endpoint; both measured/commanded hand geometry identify torso/left-shoulder self-clearance rejection of a new IK branch. Cache admitted pose seeds, always re-solve/recheck live geometry. Keep dispatch lane alive across terminal/requeue races; full native/standard QA still pending.
 
 - 2026-11-15 `roborsr/recovery-20261114`：561-frame cup trial stopped before closure after index-middle swept into cup (31 mm shift). Add whole-hand scene geometry to actual motor-segment sweeps and screen full Cartesian approach proposals; search wider preshape and accessible approach. Native physics/limits unchanged; no native success yet.

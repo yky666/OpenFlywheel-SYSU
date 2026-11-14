@@ -45,6 +45,7 @@ class CupPour:
         self.phase = "initial"
         self.gate = GraspGate()
         self.telemetry = GraspTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
+        self.telemetry.sample()  # Native reset baseline before any hand preshape.
 
     def object(self, label):
         return demo.Robot.object(SimpleNamespace(lm=self.layout), label)
@@ -183,6 +184,13 @@ class CupPour:
         self.gate.require_pour(self.telemetry.sample())
 
 
+def control_step_limit(case):
+    limit = case.get("control_step_limit", 2700)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 2700 <= limit <= 5400:
+        raise ValueError("Control step limit must be an integer between 2700 and 5400")
+    return limit
+
+
 def eval_one_episode(TASK_ENV, model_client):
     env = TASK_ENV
     from XPolicyLab.utils.process_data import encode_image_bit
@@ -190,7 +198,7 @@ def eval_one_episode(TASK_ENV, model_client):
     output = Path(os.environ["ROBORSR_EPISODE_DIR"])
     output.mkdir(parents=True, exist_ok=False)
     env.end_on_success = False
-    env.step_lim = 2700
+    env.step_lim = control_step_limit(json.loads(os.environ["ROBORSR_CASE_JSON"]))
     expert = CupPour(env)
     keys = state_keys(env)
     states = {key: [] for key in keys}
