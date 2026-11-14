@@ -73,6 +73,8 @@
 
 ## 最近任务
 
+- **2026-11-14 sys01 asset recovery**：旧 Tailscale 入口恢复可读，95 个旧基准源码/配置逐 SHA 校验；手机托架原 USD/metadata/description 已私有恢复，共享库未改。A4 资料夹及原位标记仍缺，旧小资料夹不得替代；记录见 `recovery_20261114.json`。
+
 - **2026-11-14 RoboRSR recovery baseline**（`roborsr/recovery-20261114`）：恢复 127 个历史文件并接回 7 处框架文件；113 CPU tests + 19 subtests、inventory 通过。私有原瓶螺纹 USD 已生成并检查 2 圈/5.4 mm、质量和源哈希；未做物理通过声明。资料夹/归位标记/托架原资产及三手专家适配仍待；入口见 `docs/roborsr-recovery-20261114.md`。
 
 - **2026-11-11/12 按名字拿任意物体 `g1d_pick_anything_5056` 发布**（`chongzheng/datagen-pick-anything`，[PR #241](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/241)）：任务、物体池（共享库有三级名字的可抓物体 551 件、44 大类，`scripts/objects/pick_anything_pool.json`）、布局（目标 + 3–5 件干扰物，约一半含同大类；布局 i 的目标是固定洗牌的第 i mod 551 件）、专家 v2（`pick_anything_actions`：顶部抓到物体顶下 1.2 cm、慢下降，目标离开中线）、验收 `pick_anything_v1`（最后 30 帧目标抬高 ≥8 cm，干扰物水平 <3 cm、竖直 <2 cm）。16 个候选 folder（720–735，各 551 布局、target 313）在 Slurm 11 路 + `5090-2` 5 路采集，6074 次尝试 5063 合格；导出 5056 条 / 1165481 帧、3642 种指令，464 件物体当过目标（44 大类全覆盖），87 件抓不起来（宽 / 高的积木和瓶子）。

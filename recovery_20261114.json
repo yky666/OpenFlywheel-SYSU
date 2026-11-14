@@ -50,13 +50,30 @@
   "standard_qa_passed": false,
   "missing_private_assets": [
     "Rigid/rsr_a4_folder/00000",
-    "Geometry/rsr_folder_home/00000",
-    "Geometry/rsr_phone_cradle/00000"
+    "Geometry/rsr_folder_home/00000"
   ],
   "pending": [
     "latest old-server source/evidence not accessible",
     "old scripted_demo/build_asset dispatch merge",
     "three dexterous hands still require task-specific planning and contact mapping",
     "native validation, replay and standard QA"
-  ]
+  ],
+  "private_phone_cradle": {
+    "source_host": "sys01@100.74.87.113",
+    "source_path": "/mnt/data/yangky/RoboRSR_benchmark/runtime/Assets/Object/RoboDojo/Geometry/rsr_phone_cradle/00000",
+    "files": {
+      "object.usd": "8a7e0a2b138e477cd86fd53a9a46ccc15695261d8adf37ecd92668eeb099db50",
+      "description.json": "47027bde464a5570c850b1bba337d1b6fffa3aaedc2f7ceb00cc0b4420638460",
+      "metadata.json": "917f614372afb8f59b27167add68d1dfd00db354cda9a83f0196b535d55ceef9"
+    },
+    "size_m": [
+      0.08,
+      0.03,
+      0.03
+    ],
+    "private_install_only": true,
+    "shared_assets_modified": false,
+    "native_validated": false
+  },
+  "old_reference_files_verified": 95
 }
