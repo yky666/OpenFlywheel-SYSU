@@ -54,6 +54,8 @@ import threading
 import time
 from urllib.parse import parse_qs, unquote, urlparse
 
+from scan_jobs import ScanJobs
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 WEB = ROOT / "BanzhiFlywheelWeb"  # submodule: the page, core (accounts, signatures) and datasets
@@ -1359,7 +1361,14 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         elif url.path == "/api/info":
             release = library_release(self.scan_args[0])
             mirror = {k: release.get(k) for k in ("release", "at", "synced_at")} if release else None
-            self.send_json({**self.info, "asset_release": mirror, "scene_libraries": scene_libraries()})
+            self.send_json(
+                {
+                    **self.info,
+                    "asset_release": mirror,
+                    "scene_libraries": scene_libraries(),
+                    "inventory_scan": self.scan_jobs.status() if hasattr(self, "scan_jobs") else None,
+                }
+            )
         elif url.path == "/api/materials":
             self.send_json(material_library())
         elif url.path == "/api/clutter":
@@ -1397,6 +1406,9 @@ class Handler(core.AccountRoutes, datasets.DatasetRoutes, BaseHTTPRequestHandler
         if self.routed():
             return
         if url.path == "/api/scan":
+            if hasattr(self, "scan_jobs"):
+                self.scan_jobs.start()
+                return self.send_json(self.scan_jobs.status(), 202)
             return self.send_json(scan(self.store, *self.scan_args))
         if url.path in ("/api/benchmark-fork", "/api/simdataset-fork"):
             kind, what = ("benchmark", "基准") if url.path == "/api/benchmark-fork" else ("simdataset", "数据集")
@@ -2117,9 +2129,11 @@ def main():
         "datagen_parts": sim_datasets.parts(ROOT / "scripts" / "datagen" / "registry.json"),
         "experts": sim_datasets.experts(ROOT / "scripts" / "datagen" / "experts.json"),  # versions per task
     }
-    print(f"scanned {scan(store, assets, eval_roots)}", flush=True)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    Handler.scan_jobs = ScanJobs(lambda: scan(store, assets, eval_roots))
+    Handler.scan_jobs.start()
     print(f"Real2Sim platform on http://{args.host}:{args.port}", flush=True)
-    ThreadingHTTPServer((args.host, args.port), Handler).serve_forever()
+    server.serve_forever()
 
 
 if __name__ == "__main__":
