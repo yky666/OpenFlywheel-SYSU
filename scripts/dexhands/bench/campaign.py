@@ -357,6 +357,20 @@ def refresh():
         scheduler = RUN / "queues" / (case["id"] + ".json")
         if scheduler.exists() and not (directory / "execution.json").exists():
             state = json.loads(scheduler.read_text())
+            if not (directory / "result.json").exists():
+                for key in [
+                    "frames",
+                    "error",
+                    "control_failure",
+                    "last_phase",
+                    "grasp_gate_passed",
+                    "recording_integrity_passed",
+                    "qa_stages",
+                    "native_contact_geometry_audit",
+                    "live_frames",
+                ]:
+                    case.pop(key, None)
+                case.update(native_task_success=False, standard_qa_passed=False, collection_qualified=False, media=[])
             case["status"] = state["status"]
             case["scheduler_checked_at"] = state.get("updated_at")
             log = scheduler.with_suffix(".job.log")
@@ -372,6 +386,8 @@ def refresh():
             case["recording_integrity_passed"] = report["recording_integrity_passed"]
             case["standard_qa_passed"] = report["standard_qa_passed"]
             case["pending_qa"] = report["pending_qa"]
+            case["qa_stages"] = report.get("qa_stages", {})
+            case["native_contact_geometry_audit"] = report.get("native_contact_geometry_audit", {})
             case["media"] = report["media"]
     for case in manifest["cases"]:
         if case.get("dispatch_paused"):
