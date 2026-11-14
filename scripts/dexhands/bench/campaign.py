@@ -61,6 +61,65 @@ def preflight_case(case):
     return action
 
 
+def contract_fingerprints():
+    names = {
+        "scripts/dexhands/bench/campaign.py",
+        "scripts/dexhands/bench/beans_demo.py",
+        "scripts/dexhands/bench/postprocess.py",
+        "scripts/dexhands/bench/test_entry_contract.py",
+        "scripts/dexhands/cup_grasp_demo.py",
+        "scripts/g1d/scripted_demo.py",
+        "scripts/datagen/collect.py",
+        "env_cfg/robot/_robot_info.json",
+    }
+    manifest = json.loads((RUN / "manifest.json").read_text())
+    for case in manifest["cases"]:
+        if case["task"] != "g1d_pour_beans_cup_to_cup":
+            continue
+        names.add("env_cfg/" + case["env_cfg"] + ".yml")
+        names.add("env_cfg/robot/" + case["env_cfg"] + ".yml")
+        names.add(
+            "Assets/Eval_Layout/RoboDojo/" + case["env_cfg"] + "/" + str(case["seed"]) + "/" + case["task"] + "_0.json"
+        )
+    return {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest() for name in sorted(names)}
+
+
+def check_contract_receipt():
+    receipt = json.loads((RUN / "cpu_contract.json").read_text())
+    if receipt.get("passed") is not True or receipt["sha256"] != contract_fingerprints():
+        raise RuntimeError("CPU contract proof missing or stale; run campaign.py preflight before GPU admission")
+
+
+def contract_preflight():
+    manifest = json.loads((RUN / "manifest.json").read_text())
+    cases = [case for case in manifest["cases"] if case["task"] == "g1d_pour_beans_cup_to_cup"]
+    for case in cases:
+        preflight_case(case)
+    receipt = RUN / "cpu_contract.json"
+    receipt.unlink(missing_ok=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "unittest", "scripts.dexhands.bench.test_entry_contract"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    (RUN / "cpu_contract.log").write_text(result.stdout + result.stderr)
+    result.check_returncode()
+    write_json(
+        receipt,
+        dict(
+            passed=True,
+            sha256=contract_fingerprints(),
+            cases_checked=len(cases),
+            checked_at=datetime.now(UTC).isoformat(),
+            physics_success=False,
+            scope="CPU action/entry/recorder/30 Hz video fixtures; no physical success credit",
+        ),
+    )
+    return check_contract_receipt()
+
+
 def prepare():
     source = BASE / "repo"
     assets = ROOT / "Assets"
@@ -205,6 +264,7 @@ def refresh():
 
 
 def run_one(case_id):
+    check_contract_receipt()
     manifest = json.loads((RUN / "manifest.json").read_text())
     case = next(case for case in manifest["cases"] if case["id"] == case_id)
     preflight_case(case)
@@ -280,6 +340,10 @@ def run_one(case_id):
 
 
 def queue():
+    try:
+        check_contract_receipt()
+    except (FileNotFoundError, RuntimeError):
+        contract_preflight()
     manifest = json.loads((RUN / "manifest.json").read_text())
     python = BASE / "envs/RoboDojo/bin/python"
     runner = ROOT / "scripts/dexhands/bench/idle_gpu_runner.py"
@@ -377,9 +441,11 @@ def watch():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=["prepare", "queue", "refresh", "one", "watch"])
+    parser.add_argument("operation", choices=["prepare", "queue", "refresh", "one", "watch", "preflight"])
     parser.add_argument("--case")
     args = parser.parse_args()
     if args.operation == "one":
         sys.exit(run_one(args.case))
-    {"prepare": prepare, "queue": queue, "refresh": refresh, "watch": watch}[args.operation]()
+    {"prepare": prepare, "queue": queue, "refresh": refresh, "watch": watch, "preflight": contract_preflight}[
+        args.operation
+    ]()

@@ -31,7 +31,11 @@ class PublisherRecovery(unittest.TestCase):
             root = Path(temporary)
             case = {"id": "init-error", "task": "test", "env_cfg": "test", "seed": 0}
             campaign.write_json(root / "manifest.json", {"cases": [case], "expert_sha256": {}})
-            with patch.object(campaign, "RUN", root), patch.object(campaign, "preflight_case"):
+            with (
+                patch.object(campaign, "RUN", root),
+                patch.object(campaign, "preflight_case"),
+                patch.object(campaign, "check_contract_receipt"),
+            ):
                 with patch.object(campaign.subprocess, "check_output", return_value="test-commit"):
                     with patch.object(campaign.subprocess, "run", return_value=SimpleNamespace(returncode=0)):
                         self.assertEqual(campaign.run_one(case["id"]), 2)
