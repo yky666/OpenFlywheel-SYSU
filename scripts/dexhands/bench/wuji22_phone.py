@@ -90,8 +90,17 @@ class PhoneTask(JointSegments, PropProbe):
                 if self.pinch_plan
                 else [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]
             ):
-                tangent = Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
-                _, candidate = wrist_target(self.case["hand_proposal"], point, [0, 0, sign], tangent, [0, 0, -1])
+                tangent = (
+                    object_rotation.apply(self.pinch_plan["finger_tangent_object"])
+                    if "finger_tangent_object" in self.pinch_plan
+                    else Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
+                )
+                closing_axis = (
+                    object_rotation.apply(self.pinch_plan["closing_axis_object"])
+                    if "closing_axis_object" in self.pinch_plan
+                    else [0, 0, sign]
+                )
+                _, candidate = wrist_target(self.case["hand_proposal"], point, closing_axis, tangent, [0, 0, -1])
                 for offset in (
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):
@@ -164,9 +173,14 @@ class PhoneTask(JointSegments, PropProbe):
         arm, lift, rotation = yield from self.grip_actions()
         # Compensate the measured object-to-hand transform, not an assumed TCP centre.
         phone_centre, phone_rotation, _, _, _ = self.object("target")
-        box_centre, _, _, _, box_top = self.object("box")
+        box_centre, box_rotation, _, _, box_top = self.object("box")
         goal_centre = np.r_[box_centre[:2], box_top + 0.04]
-        delta = Rotation.identity() * phone_rotation.inv()
+        from scripts.datagen.original_phone_geometry import resting_support
+
+        support, support_report = resting_support(np.asarray(self.env.phone_monitor.phone["points_local"]))
+        self.planning_reports["phone_resting_support"] = support_report
+        desired_phone = box_rotation * Rotation.from_euler("z", -90, degrees=True) * support
+        delta = desired_phone * phone_rotation.inv()
         goal_rotation = delta * arm.pose()[1]
         goal = goal_centre + delta.apply(arm.grasp_point() - phone_centre)
         yield from self.move(arm, goal + [0, 0, 0.06], goal_rotation, self.closed_hand, 150, "transfer_phone_above_box")

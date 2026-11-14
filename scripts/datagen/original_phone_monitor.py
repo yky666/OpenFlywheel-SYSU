@@ -1,6 +1,7 @@
 """Strict runtime measurement; the auditor reconstructs it from saved raw data."""
 
 import json
+import os
 
 import numpy as np
 
@@ -87,6 +88,14 @@ class Monitor:
 
             self.native_hand = NativeHand(env, self.right_robot, "right")
             self.identity["finger_groups"] = self.native_hand.contact_groups(self.contacts.robot_paths)
+        self.hand_open_calibration_m = [0.0112, 0.0332]
+        if self.native_hand is not None and os.environ.get("ROBORSR_CASE_JSON"):
+            case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+            low = float(case.get("hand_closed_gap_m", 0.0112))
+            high = float(case.get("hand_release_gap_m", 0.0332))
+            if not np.isfinite([low, high]).all() or not 0 < low < high < 0.15:
+                raise ValueError("Invalid measured-gap calibration")
+            self.hand_open_calibration_m = [low, high]
         self.initial = self.last = None
         self.last_step = -1
         self.stable_frames = 0
@@ -112,7 +121,8 @@ class Monitor:
         grasp_point = ee[:3] - self.origin + shape.rotation(ee[3:]).apply([0.12, 0, 0])
         if self.native_hand is not None:
             # Measured thumb/index query separation, not the commanded posture.
-            opening = float(np.clip((self.native_hand.gap() - 0.0112) / 0.022, 0, 1))
+            low, high = self.hand_open_calibration_m
+            opening = float(np.clip((self.native_hand.gap() - low) / (high - low), 0, 1))
             grasp_point = self.native_hand.midpoint()
         velocities = []
         for label in ("phone", "box"):
@@ -183,6 +193,7 @@ class Monitor:
         return dict(
             asset_sha256=self.asset_sha256,
             contact_identity=self.identity,
+            hand_open_calibration_m=self.hand_open_calibration_m,
             final_metrics=self.metrics,
             strict_stable_frames=self.stable_frames,
             contact_sensor_error=self.contacts.error,
