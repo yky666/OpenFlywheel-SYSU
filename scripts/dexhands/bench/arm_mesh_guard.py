@@ -47,22 +47,17 @@ class ArmMeshGuard:
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / expert.model
         self.urdf = root / "robot.urdf"
         contract = json.loads((root / "model_contract.json").read_text())
-        self.geometry = RobotGeometry(self.urdf, physics_contract=source_filters(self.urdf, contract))
+        self.geometry = RobotGeometry(
+            self.urdf,
+            physics_contract=source_filters(self.urdf, contract),
+            active_prefixes={"left": ("left_", "l_"), "right": ("right_", "r_")},
+        )
         self.report = {}
         self.planning_hand_targets = {}
         self.scene_obstacles = ()
         self.scene_allowed_pairs = ()
         self.scene_carried = ()
-        # Registered dexterous links use l_/r_, rather than left_/right_.
-        # Include them in scene sweeps without changing native collision filters.
-        for side, prefix in [("left", "l_"), ("right", "r_")]:
-            self.geometry.active_indices[side] = np.asarray(
-                sorted(
-                    set(self.geometry.active_indices[side])
-                    | {i for i, collider in enumerate(self.geometry.colliders) if collider[0].startswith(prefix)}
-                ),
-                dtype=int,
-            )
+        # Both scene and self-pair coverage include registered l_/r_ hand links.
 
     def snapshot(self, arm):
         from scripts.g1d.scripted_demo import as_np

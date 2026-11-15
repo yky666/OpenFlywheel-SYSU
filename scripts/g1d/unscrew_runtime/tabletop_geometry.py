@@ -36,7 +36,7 @@ def face_planes(equations):
 
 
 class RobotGeometry:
-    def __init__(self, urdf, margin=0.003, physics_contract=None):
+    def __init__(self, urdf, margin=0.003, physics_contract=None, active_prefixes=None):
         self.urdf = Path(urdf)
         self.margin = float(margin)
         self.root = ET.parse(urdf).getroot()
@@ -97,7 +97,7 @@ class RobotGeometry:
         self.self_pairs = {}
         self.active_indices = {}
         for side in ("left", "right"):
-            prefix = side + "_"
+            prefix = (active_prefixes or {}).get(side, side + "_")
             pairs = []
             self.active_indices[side] = np.asarray(
                 [i for i, c in enumerate(self.colliders) if c[0].startswith(prefix)], dtype=int

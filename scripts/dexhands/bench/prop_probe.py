@@ -528,6 +528,7 @@ class BimanualScrewProbe(PropProbe):
                 )
                 yield self.command(arm, point, rotation, hand)
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+            self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
             if side == "left":
                 yield from self.wait_for_bottle_stability(arm, point, rotation)

@@ -1,5 +1,5 @@
-## 2026-11-15 Latch cylindrical contacts at measured native joint positions
-- Three 100 mm low body wraps reached real thumb+middle/ring contact but failed the 10 mm displacement gate before stable acquisition. Higher wraps hit the cap; all nine new failures are retained with actual video and QA status.
-- Native HDF5 proves motor targets lead measured finger state by ~20 mrad at first contact. Cylindrical mode now latches measured state on first touch with only 5 mrad bounded preload; other closure modes retain their prior semantics.
-- Next run three measured-contact wraps on GPUs 1–3. GPU0 remains released; private bottle x=0. Full twist/release/place controller draft exists only in isolated run dir and is not admitted; full native and standard QA still unpassed.
-- Validation pending updated contact and prop regression suite. Missing qc_lerobot in web export still prevents full repository test collection. Public history is synchronized through r2s.
+## 2026-11-15 Include Wuji finger links in source self-collision planning
+- All three measured-position wraps pass continuous native left-body contact and original body-speed stability. Right approach then failed at 777/716 frames (thumb vs torso/head) and 610 frames (endpoint blocked).
+- Root cause: RobotGeometry self pairs only used left_/right_ prefixes. Added opt-in registered l_/r_ coverage for both self pairs and scene indices, preserving original filters and 3 mm margin. Acquired hands now use measured closure geometry during opposite-arm planning.
+- Next replan right outer-palm routes with the corrected geometry, retaining the proven left wrap. Full twist/release/place draft remains isolated; complete native and standard QA are still unpassed. GPU0 remains released; private bottle x=0.
+- Web 72eb7b8 now shows live candidate phases/steps with verified runners; nine failed videos and QA states published. Updated arm/prop/contact CPU tests pending. Full repo check still lacks qc_lerobot in web export.

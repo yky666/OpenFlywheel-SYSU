@@ -13,6 +13,29 @@ from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 
 class ArmMeshGuardTest(unittest.TestCase):
+    def test_registered_hand_prefixes_are_in_self_pairs_as_well_as_scene_indices(self):
+        source = """<robot name="fixture"><link name="AGV_link"/>
+<link name="torso_link"><collision><geometry><box size=".1 .1 .1"/></geometry></collision></link>
+<joint name="fixed" type="fixed"><parent link="AGV_link"/><child link="torso_link"/></joint>
+<link name="right_arm"/><joint name="right_slide" type="prismatic"><parent link="torso_link"/>
+<child link="right_arm"/><origin xyz=".4 0 0"/><axis xyz="1 0 0"/>
+<limit lower="-.4" upper="0" effort="1" velocity="1"/></joint>
+<link name="r_thumb_distal"><collision><geometry><box size=".1 .1 .1"/></geometry></collision></link>
+<joint name="r_thumb_slide" type="prismatic"><parent link="right_arm"/><child link="r_thumb_distal"/>
+<axis xyz="1 0 0"/><limit lower="0" upper=".1" effort="1" velocity="1"/></joint></robot>"""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "robot.urdf"
+            path.write_text(source)
+            geometry = RobotGeometry(
+                path, physics_contract=dict(filtered_pairs={}), active_prefixes={"right": ("right_", "r_")}
+            )
+            base = [0, 0, 0, 1, 0, 0, 0]
+            self.assertTrue(geometry.clear(dict(right_slide=0, r_thumb_slide=0), base, "right")[0])
+            passed, reason = geometry.clear(dict(right_slide=-0.4, r_thumb_slide=0), base, "right")
+            self.assertFalse(passed)
+            self.assertEqual({reason["a"], reason["b"]}, {"torso_link", "r_thumb_distal"})
+            self.assertIn("r_thumb_distal", {geometry.colliders[i][0] for i in geometry.active_indices["right"]})
+
     def test_asymmetric_cup_support_uses_same_convex_vertices_as_the_sweep(self):
         from copy import deepcopy
 
