@@ -55,6 +55,27 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_reset_wrapper_forwards_layout_joint_configuration(self):
+        import ast
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        source = Path(__file__).resolve().parents[3] / "task/RoboDojo/tasks/g1d_bimanual_unscrew.py"
+        tree = ast.parse(source.read_text())
+        method = next(
+            node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "restore_reset_pose"
+        )
+        original = Mock()
+        namespace = dict(original_reset=original, self=SimpleNamespace(robot_manager=SimpleNamespace(robot_key=[])))
+        exec(
+            compile(ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[])), str(source), "exec"),
+            namespace,
+        )
+        layout_joints = [{"left_arm": [0] * 7}]
+        namespace["restore_reset_pose"](layout_joints, preserve=True)
+        original.assert_called_once_with(layout_joints, preserve=True)
+
     def test_only_assigned_opposing_digits_count_and_swapping_hands_fails(self):
         raw, geometry = fixture()
         self.assertEqual(

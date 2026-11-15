@@ -60,8 +60,8 @@ class G1dBimanualUnscrewCommon:
         )
         original_reset = self.robot_manager.set_robot_init_pose
 
-        def restore_reset_pose():
-            original_reset()
+        def restore_reset_pose(*args, **kwargs):
+            original_reset(*args, **kwargs)
             # Reset-only state initialization avoids sweeping the arms through
             # the counter while they drive from the USD's imported zero pose.
             # The ordinary motor targets and all native dynamics remain intact.
