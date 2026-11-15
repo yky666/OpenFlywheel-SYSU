@@ -1,5 +1,5 @@
-## 2026-11-15 Correct the left cylindrical wrap before right-cap approach
-- Latest native failures are 629 frames (index/middle self contact) and 719 frames (middle touched early, thumb never acquired). Full task and standard QA remain unpassed.
-- Added validated cylindrical grasp references and explicit outer-palm frames. Bounded power closure keeps moving the thumb after another finger touches; original native collision, 10 mm displacement and 15 degree tilt gates remain active throughout approach.
-- Three source-mesh screened power-wrap candidates are ready for native runs on GPUs 1–3. CPU prop tests pass 28/28; these candidates carry no native-success credit. Private bottle x=0, GPU0 stays released.
-- Next run the three candidates, confirm continuous left-body hold and stability, then right outer cap grasp, native screw release/place and independent standard QA. Global check still has missing qc_lerobot in web export.
+## 2026-11-15 Latch each body finger after contact during cylindrical wrap
+- Three native power wraps failed at 467/484/506 frames: little finger pushed the bottle beyond 10 mm before thumb opposition. No right approach occurred; full native task and standard QA remain unpassed.
+- Cylindrical contact-latched mode retains the screened final alignment but freezes each digit on native contact while the others continue closing. Collision, body-speed, displacement and tilt limits remain unchanged.
+- Right outer-palm endpoint checks with all three held-left postures pass CPU geometry only. Next run three native contact-latched wraps on GPUs 1–3, then connect real twist/release/place and independent QA. GPU0 remains released; private bottle x=0.
+- Validation: prior prop regression suite 28/28; new mode recheck pending. Global repo check still lacks qc_lerobot from web export. Videos and exact failed-result status publish through r2s.

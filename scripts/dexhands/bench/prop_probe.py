@@ -462,7 +462,7 @@ class BimanualScrewProbe(PropProbe):
                 point[2] = self.table + frame.get("height_m", self.case.get("bottle_grasp_height_m", 0.11))
             rotation, arm.REACH = screw_grasp_frame(self.proposals[side]["open"], point, side, frame)
             closure_mode = frame.get("closure_mode", "contact_latched")
-            if closure_mode not in {"contact_latched", "bounded_power_wrap"}:
+            if closure_mode not in {"contact_latched", "bounded_power_wrap", "cylindrical_contact_latched"}:
                 raise ValueError("Unknown native screw hand closure mode")
             self.planners[arm.arm_key].preferred_seeds = [np.asarray(q) for q in frame.get("goals", {}).values()]
             sign = -1 if side == "left" else 1
@@ -492,7 +492,7 @@ class BimanualScrewProbe(PropProbe):
                 yield from self.wait_pose(arm, label, destination, rotation)
             self.precontact_side = None
             self.set_contact_scope(side)
-            if closure_mode == "bounded_power_wrap":
+            if closure_mode in {"bounded_power_wrap", "cylindrical_contact_latched"}:
                 # An enveloping grasp can touch with a middle finger before the
                 # thumb arrives. Preserve the screened cylinder reference while
                 # native displacement and forbidden-contact gates stay active.
