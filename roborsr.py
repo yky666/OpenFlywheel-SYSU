@@ -152,6 +152,7 @@ def route(handler):
         tasks = TASKS | {"g1d_fold_towel_twice"} if attempt == "aurora" else TASKS
         cameras = {"cam_head", "cam_head_right"}
         if attempt == "aurora":
+            cameras.add("cam_third")
             cameras |= {f"tactile_{arm}_{pad}" for arm in ("left", "right") for pad in ("positive", "negative")}
         valid = (
             len(parts) == 3
