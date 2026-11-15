@@ -124,7 +124,7 @@ class BalancedContactClosure:
                 self.latched[digit] = np.asarray(previous)[self.indices[digit]].copy()
         for digit, anchor in self.latched.items():
             indices = self.indices[digit]
-            if self.bilateral:
+            if self.bilateral or digit == "thumb":
                 preload = anchor + np.clip(target[indices] - anchor, -0.06, 0.06)
                 target[indices] = np.asarray(previous)[indices] + np.clip(
                     preload - np.asarray(previous)[indices], -0.02, 0.02

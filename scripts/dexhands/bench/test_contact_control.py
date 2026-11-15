@@ -171,6 +171,19 @@ class CupForbiddenContactTest(unittest.TestCase):
 
 
 class BalancedClosureTests(unittest.TestCase):
+    def test_thumb_applies_bounded_preload_before_index_closes(self):
+        from scripts.dexhands.bench.contact_control import BalancedContactClosure
+
+        names = [digit + "_joint" for digit in ["thumb", "index", "middle", "ring", "little"]]
+        control = BalancedContactClosure(names)
+        requested, current = np.array([1, 0, 0, 0, 0], float), np.zeros(5)
+        for _ in range(100):
+            previous = current.copy()
+            current = control.update(requested, previous, ["thumb"])
+            self.assertLessEqual(abs(current[0] - previous[0]), 0.02 + 1e-12)
+            self.assertEqual(current[1], 0)
+        self.assertAlmostEqual(current[0], 0.06)
+
     def test_first_digit_waits_for_real_opposing_contact_then_tightens_gradually(self):
         from scripts.dexhands.bench.contact_control import BalancedContactClosure
 
