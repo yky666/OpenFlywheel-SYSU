@@ -176,10 +176,185 @@ class PropProbe(FeedbackPour):
         raise GraspFailure("grasp_probe_only_full_task_trajectory_pending")
 
 
+def outer_palm_target(proposal, point, side):
+    """Use each registered hand's own palm normal and approach from its outer side."""
+    if side not in {"left", "right"}:
+        raise ValueError("Registered left or right hand required")
+    sign = -1 if side == "left" else 1
+    position, rotation = wrist_target(proposal, point, [0, -1, 0], [-sign, 0, 0], [0, sign, 0])
+    if sign * (position[0] - point[0]) <= 0:
+        raise ValueError("Pinch proposal places the palm on the inner side")
+    return position, rotation
+
+
+class BimanualScrewTelemetry:
+    """Separate native body/cap contacts and poses for the two assigned hands."""
+
+    def __init__(self, expert, output):
+        from scripts.datagen.original_phone_contacts import NativeContacts
+
+        self.expert = expert
+        self.obj = expert.layout.get_scene_object(0, expert.layout.get_instance_name(0, "target"))
+        self.paths = {
+            label: self.obj.usd_prim_path + "/" + body for label, body in [("bottle", "bottle"), ("target", "cap")]
+        }
+        self.contacts = NativeContacts(expert.env, self.paths["bottle"], self.paths["target"], "/no_cradle")
+        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / expert.model
+        dynamics = json.loads((root / "vendor_dynamics.json").read_text())
+        self.mapping = build_finger_links(
+            (root / "robot.urdf").read_text(), {side: data["rigid_bodies"] for side, data in dynamics.items()}
+        )
+        self.robot_root = str(Path(self.contacts.robot_paths[0]).parent)
+        self.intended_pairs = {
+            tuple(sorted((self.robot_root + "/" + link, self.paths[label])))
+            for side, label in [("left", "bottle"), ("right", "target")]
+            for link, digit in self.mapping[side].items()
+            if digit in {"thumb", "index"}
+        }
+        self.baseline = None
+        self.step, self.rows = None, None
+        self.log = gzip.open(output / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
+
+    def bodies(self):
+        poses = base.demo.as_np(self.obj.body_view.get_transforms()).reshape(-1, 7)
+        origin = base.demo.as_np(self.expert.env.scene_manager.env_origins[0])
+        return {
+            name: (pose[:3] - origin, base.demo.Rotation.from_quat(pose[3:]))
+            for name, pose in zip(self.obj.names, poses)
+        }
+
+    def sample(self):
+        import copy
+
+        from scripts.dexhands.bench.grasp_telemetry import cup_forbidden_impulse
+
+        step = int(self.expert.env.take_action_cnt[0])
+        if step == self.step:
+            return self.rows
+        payload = self.contacts.sample()
+        if payload["sensor_error"]:
+            raise GraspFailure("native_contact_sensor_unavailable")
+        if self.baseline is None:
+            self.baseline = copy.deepcopy(self.contacts.active)
+        impulse, pair = cup_forbidden_impulse(
+            payload["batches"], self.contacts.robot_paths, self.baseline, self.intended_pairs
+        )
+        if impulse > 1e-6:
+            raise GraspFailure("forbidden_native_screw_contact: " + str(pair))
+        bodies, rows = self.bodies(), {}
+        for side, label, body in [("left", "bottle", "bottle"), ("right", "target", "cap")]:
+            arm = self.expert.arm_by_side[side]
+            centre, rotation = bodies[body]
+            point, hand_rotation = arm.pose()
+            digits = finger_contacts(self.contacts.active, self.paths[label], side, self.robot_root, self.mapping)
+            rows[label] = dict(
+                cup_centre_world=centre.tolist(),
+                object_rotation_xyzw=rotation.as_quat().tolist(),
+                tcp_world=arm.grasp_point().tolist(),
+                fingers=sorted(digits),
+                sensor_error=None,
+                height=float(centre[2] - self.expert.table),
+                relative=hand_rotation.inv().apply(centre - point).tolist(),
+                upright_deg=float(np.degrees(np.arccos(np.clip(rotation.apply([0, 0, 1])[2], -1, 1)))),
+            )
+        self.step, self.rows = step, rows
+        self.log.write(json.dumps(dict(step=step, measurements=rows, native_callbacks=payload)) + "\n")
+        self.log.flush()
+        return rows
+
+    def close(self):
+        self.contacts.close()
+        self.log.close()
+
+
+class BimanualScrewProbe(PropProbe):
+    """Verify left-body stabilization before the outer-palm right-cap approach."""
+
+    def __init__(self, env):
+        super().__init__(env)
+        self.telemetry.close()
+        self.objects = ["bottle", "target"]
+        self.arm_by_side = {
+            side: next(a for a in self.arms if a.arm_key.startswith(side)) for side in ["left", "right"]
+        }
+        self.proposals = {
+            "left": self.case["bottle_hand_proposals"],
+            "right": dict(open=self.case["hand_proposal"], closed=self.case["closed_proposal"]),
+        }
+        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+        contract = json.loads((root / "model_contract.json").read_text())
+        self.open_by_side, self.closed_by_side = {}, {}
+        for side, arm in self.arm_by_side.items():
+            poses = self.proposals[side]
+            self.open_by_side[side] = validate_hand_target(poses["open"], contract["hands"][side])
+            self.closed_by_side[side] = validate_hand_target(poses["closed"], contract["hands"][side])
+            arm.REACH = np.asarray(poses["open"]["pinch_midpoint_hand_frame_m"])
+        self.telemetry = BimanualScrewTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
+        from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
+        from scripts.dexhands.bench.hand_mesh_screen import native_table, object_hull
+
+        self.arm_mesh_guard = ArmMeshGuard(self)
+        table, _ = native_table(self)
+        self.arm_mesh_guard.scene_obstacles = (table, object_hull(self, "target"))
+        self.arm_mesh_guard.scene_allowed_pairs = tuple(
+            (name, "target")
+            for name, *_ in self.arm_mesh_guard.geometry.colliders
+            if name.startswith(("l_thumb_", "l_index_", "r_thumb_", "r_index_"))
+        )
+        for arm in self.arms:
+            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
+
+    def move(self, *args, **kwargs):
+        from scripts.dexhands.bench.joint_segments import JointSegments
+
+        yield from JointSegments.move(self, *args, **kwargs)
+
+    def actions(self):
+        self.phase = "plan_bimanual_outer_palm_grasps"
+        yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+        body_start = self.telemetry.bodies()["bottle"][0].copy()
+        for side, label in [("left", "bottle"), ("right", "target")]:
+            arm = self.arm_by_side[side]
+            open_hand, closed_hand = self.open_by_side[side], self.closed_by_side[side]
+            centre = self.telemetry.bodies()["bottle" if side == "left" else "cap"][0]
+            point = centre.copy()
+            if side == "left":
+                point[2] = self.table + self.case.get("bottle_grasp_height_m", 0.11)
+            _, rotation = outer_palm_target(self.proposals[side]["open"], point, side)
+            sign = -1 if side == "left" else 1
+            approach = point + [sign * 0.10, 0, 0]
+            self.profile = self.profile._replace(preshape=open_hand, closed=closed_hand)
+            for destination, phase in [(approach + [0, 0, 0.08], "hover"), (approach, "approach"), (point, "align")]:
+                self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
+                yield from self.move(arm, destination, rotation, open_hand, 90, phase + "_" + label)
+                yield from self.wait_pose(arm, label, destination, rotation)
+            self.phase = "close_native_" + label
+            closure = ContactClosure(arm.robot.gripper_joints_name)
+            for index in range(90):
+                if np.linalg.norm(self.telemetry.bodies()["bottle"][0] - body_start) > 0.01:
+                    raise GraspFailure("bottle_displaced_during_bimanual_grasp")
+                self.check_held()
+                row = self.telemetry.sample()[label]
+                target = open_hand + (index + 1) / 90 * (closed_hand - open_hand)
+                hand = closure.update(target, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+                yield self.command(arm, point, rotation, hand)
+            self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+            yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
+        self.phase = "verify_bimanual_body_and_cap_hold"
+        for _ in range(60):
+            self.check_held()
+            rows = self.telemetry.sample()
+            if rows["bottle"]["upright_deg"] > 15:
+                raise GraspFailure("bottle_tilt_exceeds_15_degrees")
+            yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+        self.phase = "bimanual_grasp_verified_unscrewing_trajectory_pending"
+
+
 def eval_one_episode(TASK_ENV, model_client):
     original = base.CupPour
     try:
-        base.CupPour = PropProbe
+        case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+        base.CupPour = BimanualScrewProbe if case.get("cap_bimanual_probe") else PropProbe
         return base.eval_one_episode(TASK_ENV, model_client)
     finally:
         base.CupPour = original
@@ -190,7 +365,9 @@ def eval_one_episode(TASK_ENV, model_client):
             result.update(
                 task=case["task"],
                 runtime_task=TASK_ENV.task_name,
-                validation_scope="native_grasp_lift_probe",
+                validation_scope="native_bimanual_grasp_probe"
+                if case.get("cap_bimanual_probe")
+                else "native_grasp_lift_probe",
                 native_task_success=False,
                 collection_qualified=False,
                 standard_qa_passed=False,

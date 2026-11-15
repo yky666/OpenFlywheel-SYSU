@@ -9,6 +9,64 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_cap_palm_stays_outside_and_uses_each_hands_own_normal(self):
+        from scripts.dexhands.bench.prop_probe import outer_palm_target
+
+        point = np.array([0.15, -0.42, 0.935])
+        for side, sign in [("left", -1), ("right", 1)]:
+            proposal = dict(
+                pinch_midpoint_hand_frame_m=[0.066, sign * 0.084, -0.117],
+                pinch_axis_hand_frame=[-0.202, -sign * 0.234, -0.951],
+            )
+            position, rotation = outer_palm_target(proposal, point, side)
+            self.assertGreater(sign * (position[0] - point[0]), 0.08)
+            self.assertGreater(np.dot(rotation.apply([0, sign, 0]), [-sign, 0, 0]), 0.9)
+            np.testing.assert_allclose(position + rotation.apply(proposal["pinch_midpoint_hand_frame_m"]), point)
+        with self.assertRaises(ValueError):
+            outer_palm_target(proposal, point, "unknown")
+
+    def test_unconfirmed_left_body_grasp_prevents_right_cap_approach(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+        names = ["l_thumb_cmc_flex", "l_index_finger_mcp_flex"]
+        left = SimpleNamespace(arm_key="left", grip_key="left_hand", robot=SimpleNamespace(gripper_joints_name=names))
+        right = SimpleNamespace(arm_key="right", grip_key="right_hand")
+        proposal = dict(
+            pinch_midpoint_hand_frame_m=[0.066, -0.084, -0.117], pinch_axis_hand_frame=[-0.202, 0.234, -0.951]
+        )
+        telemetry = SimpleNamespace(
+            bodies=lambda: {"bottle": (np.array([0.15, -0.42, 0.825]), Rotation.identity())},
+            sample=lambda: {"bottle": dict(fingers=["thumb", "index"], sensor_error=None)},
+        )
+        move = Mock(side_effect=lambda *args: iter(()))
+        expert = SimpleNamespace(
+            hold={"left": np.zeros(7)},
+            hand={"left_hand": np.zeros(2)},
+            grasp_hand={},
+            telemetry=telemetry,
+            table=0.715,
+            case={},
+            arm_by_side=dict(left=left, right=right),
+            proposals={"left": {"open": proposal}},
+            open_by_side={"left": np.zeros(2)},
+            closed_by_side={"left": np.ones(2)},
+            profile=SimpleNamespace(_replace=lambda **kwargs: None),
+            arm_mesh_guard=SimpleNamespace(planning_hand_targets={}),
+            move=move,
+            wait_pose=lambda *args: iter(()),
+            check_held=lambda: None,
+            command=lambda *args: {},
+            wait_for_grasp=Mock(side_effect=GraspFailure("left_body_not_stable")),
+        )
+        with self.assertRaisesRegex(GraspFailure, "left_body_not_stable"):
+            list(BimanualScrewProbe.actions(expert))
+        self.assertEqual(move.call_count, 3)
+        self.assertTrue(all(call.args[0] is left for call in move.call_args_list))
+
     def test_pour_pose_keeps_a_rigid_grasp_and_requested_lip(self):
         tree = ast.parse(Path(__file__).with_name("wuji22_pinch_pour.py").read_text())
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "compound_pour_pose")
