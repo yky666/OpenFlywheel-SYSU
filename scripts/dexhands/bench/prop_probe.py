@@ -328,7 +328,25 @@ class BimanualScrewProbe(PropProbe):
             if digit in SCREW_GRASP_DIGITS[side]
         )
         for arm in self.arms:
-            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
+            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.clear_planned_arm(a, q)
+
+    def clear_planned_arm(self, arm, target):
+        guard = self.arm_mesh_guard
+        okay, rejection = guard.clear(arm, target)
+        key = arm.arm_key + "_endpoint_geometry"
+        if key not in self.planning_reports:
+            joints, base_pose = guard.snapshot(arm)
+            self.planning_reports[key] = dict(
+                snapshot_joints=joints,
+                snapshot_base=base_pose,
+                obstacles=[dict(name=h["name"], vertices=h["vertices"].tolist()) for h in guard.scene_obstacles],
+                allowed_pairs=list(guard.scene_allowed_pairs),
+                queries=[],
+            )
+        queries = self.planning_reports[key]["queries"]
+        if len(queries) < 12:
+            queries.append(dict(goal_rad=np.asarray(target).tolist(), passed=okay, rejection=rejection))
+        return okay
 
     def check_held(self):
         super().check_held()
