@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import hashlib
 import json
 from pathlib import Path
+import re
 
 from env.robot_manager.aurora_contract import CHANNELS, MAX_OPENING_M
 from scripts.g1d.five_scene_tasks import SCENES, TASKS
@@ -46,6 +47,13 @@ def progress(run):
                 evidence = json.loads(receipt.read_text())
                 if evidence["id"] != identifier:
                     raise ValueError("Evidence belongs to another task/scene")
+                selected = evidence.get("attempt")
+                recording_directory = directory
+                if selected is not None:
+                    if not isinstance(selected, str) or not re.fullmatch(r"[a-z0-9_]+", selected):
+                        raise ValueError("Invalid Aurora recording attempt")
+                    recording_directory = directory / "attempts" / selected
+                    row["attempt"] = selected
                 for key in (
                     "status",
                     "frames",
@@ -58,8 +66,8 @@ def progress(run):
                 ):
                     if key in evidence:
                         row[key] = evidence[key]
-                tactile = directory / "tactile/report.json"
-                frames = directory / "recording/frames.jsonl"
+                tactile = recording_directory / "tactile/report.json"
+                frames = recording_directory / "recording/frames.jsonl"
                 if tactile.exists() and frames.exists():
                     report = json.loads(tactile.read_text())
                     matched = report["source_frames_sha256"] == hashlib.sha256(frames.read_bytes()).hexdigest()

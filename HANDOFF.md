@@ -1,7 +1,8 @@
-# 2026-11-16 Aurora fixed-mount contact correction
-Fixed-joint assemblies now receive transitive collision filters, preserving active wrists, opposing jaws and cross-arm collisions. Native office V7 removed the persistent wrist/base contact, with four real gel contact channels. Full cup task still fails from wrist motion/slip.
-Tactile export now validates frame continuity and executed action counts before creating output. Legacy completed receipts remain supported. Targeted tests and native evidence are in runs/aurora_bench_20261116.
-The additional task adapters and five-scene campaign remain in progress on feat/aurora-task-experts-20261116. V8 flat/.5 posture gripped both cups but failed on initial rotation; V9 introduces the existing continuous, rate-bounded IK with the source Aurora TCP. GPU0 excluded.
+# 2026-11-16 Aurora expert and tactile evidence
+PR7 merged fixed-mount collision filtering and executed-frame validation. PR8 Web 6984b96 is live with native third view and failure reasons;53 Web tests passed.
+Selected attempt evidence now resolves tactile hashes and frame counts inside that exact attempt, with a stale-root regression. Office V7 has559 aligned frames and7 decoded videos, native task/physics/QA failed, formal success0.
+Twenty initial layouts across five genuine scenes and seven frozen task assets are prepared privately. Five tasks plus towel two-fold remain25 expert/train candidates. Current V13 tests bounded original IK and macro retiming,40s control budget; other task adapters remain pending. GPU0 excluded.
+Branch feat/aurora-task-experts-20261116; evidence and operational generators in ~/BanzhiFlywheel-data/runs/aurora_bench_20261116. Primitive154-frame native pick/place passed, vendor FEM calibration remains pending.
 
 # 2026-11-16 Aurora Lite expert collection
 Registered full g1d_aurora_lite_ws verified and installed privately. Native dual-arm dynamic pick/place passed; 154 four-pad vendor FEM frames exported and independently read back. GPU0 excluded.
