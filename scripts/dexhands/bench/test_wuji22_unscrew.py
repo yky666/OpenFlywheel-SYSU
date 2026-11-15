@@ -222,7 +222,11 @@ class NativeWujiScrewTests(unittest.TestCase):
             gate=SimpleNamespace(acquired={"bottle"}),
             env=SimpleNamespace(dt=1 / 600, take_action_cnt=[12]),
             telemetry=SimpleNamespace(
-                contacts=SimpleNamespace(sample=Mock(return_value=payload)),
+                contacts=SimpleNamespace(
+                    sample=Mock(side_effect=AssertionError("contact events must not be drained twice"))
+                ),
+                sample=Mock(),
+                native_payload=payload,
                 paths={"bottle": "/bottle"},
                 robot_root="/robot",
                 mapping={"left": {"l_thumb": "thumb", "l_index": "index"}},
@@ -250,9 +254,55 @@ class NativeWujiScrewTests(unittest.TestCase):
             ScrewTask.maintain_bottle_grip(expert)
         np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.002])
         expert.case = {}
-        expert.telemetry.contacts.sample.reset_mock()
+        expert.telemetry.sample.reset_mock()
         ScrewTask.maintain_bottle_grip(expert)
-        expert.telemetry.contacts.sample.assert_not_called()
+        expert.telemetry.sample.assert_not_called()
+
+    def test_bimanual_telemetry_reuses_frozen_native_contact_payload(self):
+        from io import StringIO
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewTelemetry
+
+        payload = dict(sensor_error=None, batches=[dict(contacts=[]) for _ in range(20)])
+        contacts = SimpleNamespace(sample=Mock(return_value=payload), active={}, robot_paths=[])
+        arm = SimpleNamespace(pose=lambda: (np.zeros(3), Rotation.identity()), grasp_point=lambda: np.zeros(3))
+        telemetry = BimanualScrewTelemetry.__new__(BimanualScrewTelemetry)
+        telemetry.expert = SimpleNamespace(
+            env=SimpleNamespace(take_action_cnt=[1]),
+            arm_by_side={"left": arm, "right": arm},
+            table=0,
+            case={"expert_variant": "wuji22_unscrew_full_v1"},
+        )
+        telemetry.contacts = contacts
+        telemetry.paths = {"bottle": "/bottle", "target": "/cap"}
+        telemetry.mapping = {"left": {}, "right": {}}
+        telemetry.robot_root = "/robot"
+        telemetry.intended_pairs = set()
+        telemetry.baseline, telemetry.step, telemetry.rows, telemetry.native_payload = None, None, None, None
+        telemetry.bodies = lambda: {name: (np.zeros(3), Rotation.identity()) for name in ["bottle", "cap"]}
+        telemetry.obj = SimpleNamespace(
+            names=["bottle", "cap"],
+            body_view=SimpleNamespace(
+                get_velocities=lambda: np.zeros((2, 6)),
+            ),
+        )
+        telemetry.log = StringIO()
+        with patch("scripts.dexhands.bench.grasp_telemetry.cup_forbidden_impulse", return_value=(0, None)):
+            first = telemetry.sample()
+            self.assertIs(telemetry.native_payload, payload)
+            self.assertIs(telemetry.sample(), first)
+            self.assertEqual(contacts.sample.call_count, 1)
+            telemetry.expert.env.take_action_cnt[0] += 1
+            second_payload = dict(sensor_error=None, batches=[dict(contacts=[]) for _ in range(20)])
+            contacts.sample.return_value = second_payload
+            telemetry.sample()
+            self.assertIs(telemetry.native_payload, second_payload)
+            self.assertEqual(contacts.sample.call_count, 2)
 
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace

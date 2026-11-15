@@ -265,7 +265,8 @@ class ScrewTask(BimanualScrewProbe):
         step = int(self.env.take_action_cnt[0])
         if getattr(self, "bottle_force_feedback_step", -1) == step:
             return
-        payload = self.telemetry.contacts.sample()
+        self.telemetry.sample()
+        payload = self.telemetry.native_payload
         expected = round(1 / (30 * float(self.env.dt)))
         if payload["sensor_error"] or len(payload["batches"]) != expected:
             raise GraspFailure("bottle_force_feedback_missing_native_samples")

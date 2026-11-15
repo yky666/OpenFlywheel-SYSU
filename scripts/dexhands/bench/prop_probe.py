@@ -272,6 +272,7 @@ class BimanualScrewTelemetry:
             )
         self.baseline = None
         self.step, self.rows = None, None
+        self.native_payload = None
         self.log = gzip.open(output / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
 
     def bodies(self):
@@ -291,6 +292,7 @@ class BimanualScrewTelemetry:
         if step == self.step:
             return self.rows
         payload = self.contacts.sample()
+        self.native_payload = payload
         if payload["sensor_error"]:
             raise GraspFailure("native_contact_sensor_unavailable")
         if self.baseline is None:
