@@ -163,6 +163,32 @@ class PhonePivotTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 upright_release_target(centre, 0.776, points, rotation, 0.01, [1, 0, 0], offset)
 
+    def test_box_descent_retains_contact_and_slip_checks_after_verified_lift(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        row = dict(fingers=["thumb", "index"], height=0.01)
+        gate = SimpleNamespace(acquired={"target"}, require_present=Mock(), require_held=Mock())
+        expert = SimpleNamespace(
+            native_safety=lambda: None,
+            telemetry=SimpleNamespace(sample=lambda: {"target": row}),
+            gate=gate,
+            released=False,
+            verified_lift=True,
+            placement_descent=True,
+        )
+        PhoneTask.check_held(expert)
+        gate.require_held.assert_called_once_with("target", row, airborne=False)
+        gate.require_held.side_effect = GraspFailure("measured slip")
+        with self.assertRaisesRegex(GraspFailure, "measured slip"):
+            PhoneTask.check_held(expert)
+        row["fingers"] = ["index"]
+        with self.assertRaisesRegex(GraspFailure, "opposed_phone_contact_lost"):
+            PhoneTask.check_held(expert)
+
     def test_pivot_rejects_unknown_axis(self):
         from scipy.spatial.transform import Rotation
 

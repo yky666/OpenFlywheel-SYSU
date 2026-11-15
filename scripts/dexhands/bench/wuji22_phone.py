@@ -173,7 +173,11 @@ class PhoneTask(JointSegments, PropProbe):
         if self.gate.acquired and not self.released and not {"thumb", "index"} <= set(row["fingers"]):
             raise GraspFailure("opposed_phone_contact_lost")
         if not self.released:
-            super().check_held()
+            if self.verified_lift and getattr(self, "placement_descent", False):
+                self.gate.require_present("target", row)
+                self.gate.require_held("target", row, airborne=False)
+            else:
+                super().check_held()
 
     def finish_check(self):
         if not self.verified_lift or not self.native_passed() or not bool(self.env.task_success[0]):
@@ -410,9 +414,19 @@ class PhoneTask(JointSegments, PropProbe):
                 self.case.get("phone_tip_direction_world"),
                 self.case.get("phone_tip_offset_m"),
             )
+            floor_clearance = self.case.get("phone_release_bottom_above_floor_m")
+            if floor_clearance is not None:
+                from scripts.datagen.original_phone_geometry import profiles
+
+                floor_clearance = float(floor_clearance)
+                if not np.isfinite(floor_clearance) or not 0.006 <= floor_clearance <= 0.02:
+                    raise ValueError("Registered floor release clearance required")
+                floor = box_centre + box_rotation.apply([0, 0, profiles()[1]["floor_top_m"]])
+                goal_centre[2] = floor[2] + floor_clearance - desired_phone.apply(points)[:, 2].min()
             self.planning_reports["phone_release_proposal"] = dict(
                 mode="upright_release",
-                bottom_above_rim_m=clearance,
+                bottom_above_rim_m=clearance if floor_clearance is None else None,
+                bottom_above_floor_m=floor_clearance,
                 native_validated=False,
                 scope="physical release only; original final flat/containment/stability judge unchanged",
             )
@@ -431,6 +445,9 @@ class PhoneTask(JointSegments, PropProbe):
             above, goal_rotation = yield from self.recentre_phone(
                 arm, goal_centre + [0, 0, approach_height], "recentre_phone_above_box"
             )
+        # The original judge remembers the verified lift. Placement must then
+        # descend into the box while maintaining contact and material-point stability.
+        self.placement_descent = self.case.get("phone_release_bottom_above_floor_m") is not None
         goal = above - [0, 0, approach_height]
         yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
         yield from self.wait_pose(arm, "target", goal, goal_rotation)
@@ -442,9 +459,14 @@ class PhoneTask(JointSegments, PropProbe):
         self.grasp_hand.pop(arm.arm_key, None)
         start = self.hand[arm.grip_key].copy()
         self.phase = "release_phone_into_box"
-        for index in range(60):
+        release_frames = int(self.case.get("phone_release_frames", 60))
+        if not 15 <= release_frames <= 60:
+            raise ValueError("Bounded finger release duration required")
+        for index in range(release_frames):
             self.check_held()
-            yield self.command(arm, goal, goal_rotation, start + (index + 1) / 60 * (self.open_hand - start))
+            yield self.command(
+                arm, goal, goal_rotation, start + (index + 1) / release_frames * (self.open_hand - start)
+            )
         retreat = goal + [0.10, 0, 0.14]
         yield from self.move(arm, retreat, goal_rotation, self.open_hand, 120, "withdraw_phone_hand")
         yield from self.wait_pose(arm, "target", retreat, goal_rotation)

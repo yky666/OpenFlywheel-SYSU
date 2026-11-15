@@ -35,6 +35,11 @@ class PropTelemetry:
             (root / "robot.urdf").read_text(), {side: data["rigid_bodies"] for side, data in dynamics.items()}
         )
         self.robot_root = str(Path(self.contacts.robot_paths[0]).parent)
+        key = expert.active_arm.key
+        self.finger_body_names = [
+            name for name in key.body_names if self.mapping["right"].get(name) in {"thumb", "index"}
+        ]
+        self.finger_body_indices = [key.body_names.index(name) for name in self.finger_body_names]
         self.step, self.rows = None, None
         self.contact_anchor_local = None
         self.log = gzip.open(output / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
@@ -73,6 +78,9 @@ class PropTelemetry:
             object_rotation_xyzw=rotation.as_quat().tolist(),
             upright_deg=float(np.degrees(np.arccos(np.clip(rotation.apply([0, 0, 1])[2], -1, 1)))),
         )
+        body_poses = base.demo.as_np(arm.key.data.body_link_pose_w[0, self.finger_body_indices])
+        row["finger_body_poses_world"] = dict(zip(self.finger_body_names, body_poses.tolist()))
+        row["hand_root_pose_world"] = np.r_[point, hand_rotation.as_quat()].tolist()
         self.rows, self.step = {"target": row}, step
         self.log.write(json.dumps(dict(step=step, measurements=self.rows, native_callbacks=payload)) + "\n")
         self.log.flush()
