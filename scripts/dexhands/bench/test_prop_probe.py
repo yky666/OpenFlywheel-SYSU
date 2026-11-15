@@ -148,6 +148,21 @@ class PhonePivotTests(unittest.TestCase):
         np.testing.assert_allclose(samples[-1][0][:2], goal[:2], atol=1e-12)
         self.assertLess((samples[-1][1] * desired.inv()).magnitude(), 1e-12)
 
+    def test_measured_tipping_offset_stays_bounded_by_phone_length(self):
+        from scripts.dexhands.bench.wuji22_phone import upright_release_target
+
+        points = np.array(
+            [[x, y, z] for x in [-0.03945, 0.03945] for y in [-0.08175, 0.08175] for z in [-0.0066, 0.0066]]
+        )
+        centre = np.array([0.35, -0.4, 0.746])
+        rotation = Rotation.from_euler("x", 88, degrees=True)
+        goal = upright_release_target(centre, 0.776, points, rotation, 0.01, [1, 0, 0], 0.022)
+        np.testing.assert_allclose(goal[:2], [0.328, -0.4])
+        self.assertAlmostEqual(float((rotation.apply(points) + goal)[:, 2].min()), 0.786)
+        for offset in [-0.001, 0.09, float("nan")]:
+            with self.assertRaises(ValueError):
+                upright_release_target(centre, 0.776, points, rotation, 0.01, [1, 0, 0], offset)
+
     def test_pivot_rejects_unknown_axis(self):
         from scipy.spatial.transform import Rotation
 

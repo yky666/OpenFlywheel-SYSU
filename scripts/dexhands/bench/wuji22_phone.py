@@ -29,7 +29,7 @@ def pinch_tcp_target(opened, frame, material_point, closing_axis, tangent):
     return np.asarray(material_point) + rotation.apply(delta), rotation
 
 
-def upright_release_target(box_centre, box_top, points, rotation, clearance, tip_direction=None):
+def upright_release_target(box_centre, box_top, points, rotation, clearance, tip_direction=None, tip_offset=None):
     centre = np.asarray(box_centre, float).copy()
     if tip_direction is not None:
         direction = np.asarray(tip_direction, float)
@@ -42,7 +42,10 @@ def upright_release_target(box_centre, box_top, points, rotation, clearance, tip
             raise ValueError("Finite horizontal tipping direction required")
         # Place the lower end near the receiving floor edge so the expected
         # half-length displacement on tipping finishes near the box centre.
-        centre[:2] -= direction[:2] / np.linalg.norm(direction[:2]) * (float(np.ptp(points[:, 1])) / 2 - 0.003)
+        offset = float(np.ptp(points[:, 1])) / 2 - 0.003 if tip_offset is None else float(tip_offset)
+        if not np.isfinite(offset) or not 0 <= offset <= float(np.ptp(points[:, 1])) / 2:
+            raise ValueError("Tipping offset must stay within half the phone length")
+        centre[:2] -= direction[:2] / np.linalg.norm(direction[:2]) * offset
     centre[2] = box_top + clearance - rotation.apply(points)[:, 2].min()
     return centre
 
@@ -399,7 +402,13 @@ class PhoneTask(JointSegments, PropProbe):
                 raise ValueError("Bounded upright phone release proposal required")
             desired_phone = box_rotation * Rotation.from_euler("z", yaw, degrees=True) * phone_rotation
             goal_centre = upright_release_target(
-                box_centre, box_top, points, desired_phone, clearance, self.case.get("phone_tip_direction_world")
+                box_centre,
+                box_top,
+                points,
+                desired_phone,
+                clearance,
+                self.case.get("phone_tip_direction_world"),
+                self.case.get("phone_tip_offset_m"),
             )
             self.planning_reports["phone_release_proposal"] = dict(
                 mode="upright_release",

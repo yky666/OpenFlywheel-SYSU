@@ -57,18 +57,22 @@ class JointSegments:
         for index in range(900):
             self.check_held()
             row = self.telemetry.sample()[label]
-            if row["height"] >= minimum_height:
+            height_reached = row["height"] >= minimum_height
+            ready = getattr(self, "lift_ready", None)
+            if height_reached and (ready is None or ready(label, row)):
                 self.lift_hold_poses = getattr(self, "lift_hold_poses", {})
                 self.lift_hold_poses[label] = (arm.grasp_point().copy(), arm.pose()[1])
                 return
             current = arm.grasp_point().copy()
             heights.append(float(current[2]))
-            if len(heights) > 90 and heights[-1] - heights[-90] < 0.0005:
+            if not height_reached and len(heights) > 90 and heights[-1] - heights[-90] < 0.0005:
                 raise GraspFailure("cartesian_lift_stalled_" + label)
             if current[2] >= goal[2] - 0.001 and row["height"] < minimum_height:
                 raise GraspFailure("whole_object_lift_not_reached_" + label)
             refresh(arm)
-            requested = lift_reference(current, start[:2], goal[2], (index + 1) / 30)
+            requested = (
+                current.copy() if height_reached else lift_reference(current, start[:2], goal[2], (index + 1) / 30)
+            )
             if hasattr(self, "lift_pose_target"):
                 requested, orientation = self.lift_pose_target(arm, requested, orientation)
             measured = arm.q().copy()

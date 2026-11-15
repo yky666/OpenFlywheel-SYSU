@@ -84,6 +84,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
 
+    def lift_ready(self, label, row):
+        stable = self.gate.sample(label, int(self.env.take_action_cnt[0]), row, "lift")
+        return stable and row["upright_deg"] <= 11
+
     def lift_pose_target(self, arm, requested, initial_orientation):
         label = self.objects[self.arms.index(arm)]
         row = self.telemetry.sample()[label]
