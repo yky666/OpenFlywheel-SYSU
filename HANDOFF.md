@@ -1,5 +1,5 @@
-## 2026-11-15 Include Wuji finger links in source self-collision planning
-- All three measured-position wraps pass continuous native left-body contact and original body-speed stability. Right approach then failed at 777/716 frames (thumb vs torso/head) and 610 frames (endpoint blocked).
-- Root cause: RobotGeometry self pairs only used left_/right_ prefixes. Added opt-in registered l_/r_ coverage for both self pairs and scene indices, preserving original filters and 3 mm margin. Acquired hands now use measured closure geometry during opposite-arm planning.
-- Next replan right outer-palm routes with the corrected geometry, retaining the proven left wrap. Full twist/release/place draft remains isolated; complete native and standard QA are still unpassed. GPU0 remains released; private bottle x=0.
-- Web 72eb7b8 now shows live candidate phases/steps with verified runners; nine failed videos and QA states published. Updated arm/prop/contact CPU tests pending. Full repo check still lacks qc_lerobot in web export.
+## 2026-11-15 Match source screening to Wuji knuckle housing geometry
+- Measured native wraps pass left-body contact and speed stability. Right paths exposed missing l_/r_ self pairs, now covered. Pose planning must also use the actual held-left shape.
+- Source sweep of 36 MCP flex combinations shows adjacent proximal housings retain a 2.5 mm gap with zero intersections; uniform 3 mm hull inflation rejects every preshape. Only six adjacent Wuji proximal-housing pairs now use exact nonintersection. Other source pairs use 3 mm; raw native contacts are independently checked at 1e-6 Ns.
+- Next replan right outer approach with the corrected geometry and proven left grasp, then execute twist/release/place using the original native judge. Complete native and standard QA remain unpassed. GPU0 released; private bottle x=0.
+- Updated geometry tests pending; public web 72eb7b8 shows verified live candidates and all failed video histories. Full repo test collection still lacks qc_lerobot in web export.

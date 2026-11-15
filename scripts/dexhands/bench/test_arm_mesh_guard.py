@@ -36,6 +36,22 @@ class ArmMeshGuardTest(unittest.TestCase):
             self.assertEqual({reason["a"], reason["b"]}, {"torso_link", "r_thumb_distal"})
             self.assertIn("r_thumb_distal", {geometry.colliders[i][0] for i in geometry.active_indices["right"]})
 
+    def test_specific_knuckle_pair_checks_actual_overlap_and_keeps_other_pair_padding(self):
+        geometry = RobotGeometry.__new__(RobotGeometry)
+        geometry.margin = 0.003
+        geometry.pair_margins = {frozenset(("l_index_finger_proximal", "l_middle_finger_proximal")): 0.0}
+        geometry.self_pairs = {"left": np.array([[0, 1]])}
+        geometry.active_indices = {"left": np.array([0, 1])}
+        points = np.array([[x, y, z] for x in [0, 0.01] for y in [0, 0.01] for z in [0, 0.01]])
+        first = geometry.hull("l_index_finger_proximal", points)
+        second = geometry.hull("l_middle_finger_proximal", points + [0.0125, 0, 0])
+        geometry.world = lambda *args: ([first, second], {})
+        self.assertTrue(geometry.clear({}, None, "left")[0])
+        second = geometry.hull("l_middle_finger_proximal", points + [0.009, 0, 0])
+        self.assertFalse(geometry.clear({}, None, "left")[0])
+        second = geometry.hull("head_link", points + [0.0125, 0, 0])
+        self.assertFalse(geometry.clear({}, None, "left")[0])
+
     def test_asymmetric_cup_support_uses_same_convex_vertices_as_the_sweep(self):
         from copy import deepcopy
 

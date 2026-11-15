@@ -36,9 +36,12 @@ def face_planes(equations):
 
 
 class RobotGeometry:
-    def __init__(self, urdf, margin=0.003, physics_contract=None, active_prefixes=None):
+    def __init__(self, urdf, margin=0.003, physics_contract=None, active_prefixes=None, pair_margins=None):
         self.urdf = Path(urdf)
         self.margin = float(margin)
+        self.pair_margins = dict(pair_margins or {})
+        if any(not np.isfinite(value) or value < 0 for value in self.pair_margins.values()):
+            raise ValueError("Finite nonnegative source-pair clearance required")
         self.root = ET.parse(urdf).getroot()
         self.parents = {j.find("child").get("link"): j for j in self.root.findall("joint")}
         contract = (
@@ -214,8 +217,9 @@ class RobotGeometry:
         )
         for i, j in pairs[possible]:
             a, b = world[i], world[j]
-            if self.overlap(a, b, self.margin):
-                return False, dict(kind="robot_self_clearance", a=a["name"], b=b["name"], margin_m=self.margin)
+            margin = getattr(self, "pair_margins", {}).get(frozenset((a["name"], b["name"])), self.margin)
+            if self.overlap(a, b, margin):
+                return False, dict(kind="robot_self_clearance", a=a["name"], b=b["name"], margin_m=margin)
         if len(obstacles):
             oi = self.active_indices[active_side]
             elo = np.asarray([c["lo"] for c in obstacles])
