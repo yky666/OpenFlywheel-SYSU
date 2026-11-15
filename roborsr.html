@@ -111,9 +111,10 @@ async function refreshAurora() {
         const label = names[row.task] || (row.task === 'g1d_fold_towel_twice' ? '抹布横向、纵向两折' : row.task);
         const status = row.status === 'adapter_in_progress' ? '专家适配中' : statuses[row.status] || row.status;
         group.append(node('p', label + ' · ' + status + ' · ' + row.frames + ' 帧 · 任务 ' + episodeVerdict(row, 'native_task_success') + ' · 触觉关联 ' + (row.tactile_validated ? row.tactile_frames + ' 帧通过' : '待验证')));
+        if (row.error) group.append(node('p', row.error));
         for (const media of row.media || []) {
           const section = document.createElement('details');
-          section.append(node('summary', media.camera));
+          section.append(node('summary', media.camera === 'cam_third' ? '第三视角（仿真观察）' : media.camera));
           const video = document.createElement('video');
           video.controls = true;
           video.preload = 'none';

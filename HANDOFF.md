@@ -1,3 +1,7 @@
+# 2026-11-16 Aurora native review
+Aurora media now supports the recorded native third-person camera. Task failure reasons are shown alongside the native verdict and four tactile channels. Existing hand-task camera contracts remain covered by regression.
+Validation completed 53 Web tests and JavaScript syntax checking. Native office cup experts remain under repair, with failed evidence retained.
+
 2026-11-16 Added source-published Aurora Lite five-scene expert progress and four-pad video routes under an isolated output root. Shows actual task and frame-association verdicts. Twelve route tests and inline JavaScript syntax passed. Formal task execution remains in progress.
 
 2026-11-16 Replay detail always includes its actual terminal error alongside planning notes; explain left loaded-contact waits and the original bottle-tilt gate.

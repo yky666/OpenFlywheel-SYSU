@@ -220,6 +220,11 @@ class BenchRoutes(unittest.TestCase):
 
 
 class AuroraIsolation(unittest.TestCase):
+    def test_other_benchmark_camera_contract_is_preserved(self):
+        request = Handler('/roborsr/media?attempt=baseline&case=g1d_wuji_hand2_2__g1d_school__g1d_folder_return&camera=cam_third')
+        roborsr.route(request)
+        self.assertEqual(request.response[0], 400)
+
     def test_aurora_snapshot_and_four_pad_video_range(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -228,6 +233,7 @@ class AuroraIsolation(unittest.TestCase):
             episode.mkdir(parents=True)
             (root / "progress.json").write_text('{"embodiment":"g1d_aurora_lite_ws"}')
             (episode / "tactile_left_positive.mp4").write_bytes(b"four-pad-recording")
+            (episode / "cam_third.mp4").write_bytes(b"native-third-view")
             with patch.object(roborsr, "AURORA_ROOT", root):
                 status = Handler("/api/roborsr/aurora")
                 self.assertTrue(roborsr.route(status))
@@ -238,6 +244,11 @@ class AuroraIsolation(unittest.TestCase):
                 roborsr.route(media)
                 self.assertEqual(media.wfile.getvalue(), b"four")
                 self.assertEqual(media.response[0], 206)
+                third = Handler(path.replace("tactile_left_positive", "cam_third"))
+                third.headers["Range"] = "bytes=0-5"
+                roborsr.route(third)
+                self.assertEqual(third.response[0], 206)
+                self.assertEqual(third.wfile.getvalue(), b"native")
                 for bad_path in [path.replace("attempt=aurora", "attempt=baseline"), path + "&history=20261116T000000Z", path.replace("tactile_left_positive", "../../private")]:
                     bad = Handler(bad_path)
                     roborsr.route(bad)
