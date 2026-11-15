@@ -411,6 +411,8 @@ def refresh():
             path = directory / filename
             if path.exists():
                 case.update(json.loads(path.read_text()))
+                if filename == "result.json":
+                    case["result_updated_at"] = datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat()
         scheduler = RUN / "queues" / (case["id"] + ".json")
         if scheduler.exists() and not (directory / "execution.json").exists():
             state = json.loads(scheduler.read_text())
@@ -425,6 +427,7 @@ def refresh():
                     "qa_stages",
                     "native_contact_geometry_audit",
                     "live_frames",
+                    "result_updated_at",
                 ]:
                     case.pop(key, None)
                 case.update(native_task_success=False, standard_qa_passed=False, collection_qualified=False, media=[])

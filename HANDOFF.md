@@ -1,3 +1,4 @@
 Wuji full native still has no success. V26 fully open approach avoids initial bottle push, but first-finger preload drives the bottle away before opposition; original-open thumb closure also sweeps into the cap.
 Added opt-in balanced raw-contact closure: first touching finger holds measured angle with zero preload/recovery until thumb/index both contact. Real loaded contact floor 1e-6 Ns still gates grasp and original native judge. V27 will use collision-screened closure paths and balanced contacts on GPUs1–3; GPU0 released.
 Balanced closure keeps raw proximity contacts separate from loaded contacts; after bilateral proximity, unloaded digits bridge contact offset in bounded 3 mrad steps until real load is present.
+Published canonical result timestamps now distinguish a new current episode from an older archived replay; UI latest selection will use artifact result time.
