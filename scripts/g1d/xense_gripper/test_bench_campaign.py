@@ -8,6 +8,38 @@ from scripts.g1d.xense_gripper.bench_campaign import progress
 
 
 class AuroraCampaignTests(unittest.TestCase):
+    def test_selected_attempt_uses_its_own_tactile_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary)
+            first = progress(run)["cases"][0]
+            case = run / "cases" / first["id"]
+            case.mkdir(parents=True)
+            evidence = dict(id=first["id"], frames=1, attempt="v7")
+            (case / "evidence.json").write_text(json.dumps(evidence))
+            source = b'{"frame_id":0,"attempt":"v7"}\n'
+            report = dict(
+                source_frames_sha256=hashlib.sha256(source).hexdigest(),
+                status="completed",
+                all_outputs_finite=True,
+                frames=1,
+                channels=progress(run)["tactile_contract"]["channels"],
+            )
+            for folder in ("recording", "tactile"):
+                (case / folder).mkdir()
+            (case / "recording/frames.jsonl").write_bytes(source)
+            (case / "tactile/report.json").write_text(json.dumps(report))
+            self.assertFalse(progress(run)["cases"][0]["tactile_validated"])
+            attempt = case / "attempts/v7"
+            for folder in ("recording", "tactile"):
+                (attempt / folder).mkdir(parents=True)
+            (attempt / "recording/frames.jsonl").write_bytes(source)
+            (attempt / "tactile/report.json").write_text(json.dumps(report))
+            self.assertTrue(progress(run)["cases"][0]["tactile_validated"])
+            evidence["attempt"] = "../v7"
+            (case / "evidence.json").write_text(json.dumps(evidence))
+            with self.assertRaises(ValueError):
+                progress(run)
+
     def test_all_tasks_and_scenes_are_expert_training_candidates(self):
         with tempfile.TemporaryDirectory() as temporary:
             data = progress(Path(temporary))
