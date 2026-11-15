@@ -358,11 +358,12 @@ class ScrewTask(BimanualScrewProbe):
         start = self.hand[arm.grip_key].copy()
         from scripts.dexhands.bench.contact_control import ContactClosure
 
+        frame = self.case["cap_grasp_frames"]["right"]
         closure = ContactClosure(
             arm.robot.gripper_joints_name,
-            preload_rad=0.005,
+            preload_rad=frame.get("closure_preload_rad", 0.005),
             confirmation_frames=1,
-            recovery_step_rad=0.003,
+            recovery_step_rad=frame.get("closure_recovery_step_rad", 0.003),
             balance_digits=("thumb", "index"),
         )
         self.grasp_closures[arm.arm_key] = closure

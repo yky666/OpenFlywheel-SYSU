@@ -157,6 +157,36 @@ class NativeWujiScrewTests(unittest.TestCase):
                 next(ScrewTask.thread_stroke(expert, arm, np.radians(1), "rejected_twist"))
             self.assertIs(planner.solution_filter, original_filter)
 
+    def test_regrasp_retains_selected_closure_pressure(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        arm = SimpleNamespace(
+            grip_key="right_hand",
+            arm_key="right_arm",
+            robot=SimpleNamespace(
+                gripper_joints_name=["r_thumb_flex", "r_index_flex"],
+            ),
+        )
+        expert = SimpleNamespace(
+            case={"cap_grasp_frames": {"right": {"closure_preload_rad": 0.06, "closure_recovery_step_rad": 0.002}}},
+            arm_by_side={"right": arm},
+            hand={"right_hand": np.zeros(2)},
+            grasp_closures={},
+            set_contact_scope=Mock(),
+            check_held=Mock(side_effect=RuntimeError("stop before motor")),
+        )
+        with self.assertRaisesRegex(RuntimeError, "stop before motor"):
+            next(ScrewTask.close_cap(expert, np.zeros(3), Rotation.identity()))
+        closure = expert.grasp_closures["right_arm"]
+        self.assertEqual(closure.preload_rad, 0.06)
+        self.assertEqual(closure.recovery_step_rad, 0.002)
+
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace
 
