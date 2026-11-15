@@ -63,19 +63,28 @@ class PosePlanner:
             starts.insert(0, cache[cache_key])
         rng = np.random.default_rng(601)
         starts.extend(rng.uniform(self.lower, self.upper) for _ in range(4))
-        cached_goal = cache.get(cache_key)
-        if cached_goal is not None and ((cached_goal >= self.lower) & (cached_goal <= self.upper)).all():
-            cached_error = residual(cached_goal)
+        reused_cached_goal = reused_preferred_goal = False
+        candidates = [("cached", cache[cache_key])] if cache_key in cache else []
+        candidates.extend(("preferred", goal) for goal in self.preferred_seeds)
+        for kind, candidate in candidates:
+            candidate = np.asarray(candidate, dtype=float)
+            if candidate.shape != seed.shape or not np.isfinite(candidate).all():
+                continue
+            if not ((candidate >= self.lower) & (candidate <= self.upper)).all():
+                continue
+            candidate_error = residual(candidate)
             if (
-                np.linalg.norm(cached_error[:3]) <= 0.004
-                and np.linalg.norm(cached_error[3:6]) <= 0.3 * np.radians(4)
-                and (self.solution_filter is None or self.solution_filter(cached_goal))
+                np.linalg.norm(candidate_error[:3]) <= 0.004
+                and np.linalg.norm(candidate_error[3:6]) <= 0.3 * np.radians(4)
+                and (self.solution_filter is None or self.solution_filter(candidate))
             ):
                 # Revalidate the measured frame and live geometry before reuse.
                 # Optimizing an already valid solution can drift in null space.
-                best = SimpleNamespace(x=cached_goal.copy(), fun=cached_error)
-        reused_cached_goal = best is not None
-        for start in [] if reused_cached_goal else starts:
+                best = SimpleNamespace(x=candidate.copy(), fun=candidate_error)
+                reused_cached_goal = kind == "cached"
+                reused_preferred_goal = kind == "preferred"
+                break
+        for start in [] if best is not None else starts:
             start = np.clip(start, self.lower + 1e-7, self.upper - 1e-7)
             result = least_squares(residual, start, bounds=(self.lower, self.upper), max_nfev=100)
             if best is None or np.linalg.norm(result.fun[:6]) < np.linalg.norm(best.fun[:6]):
@@ -95,6 +104,7 @@ class PosePlanner:
             calibrated_chain_frame=frame.tolist(),
             measured_seed_rad=q.tolist(),
             reused_cached_goal=reused_cached_goal,
+            reused_preferred_goal=reused_preferred_goal,
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
         if valid and self.solution_filter is not None:

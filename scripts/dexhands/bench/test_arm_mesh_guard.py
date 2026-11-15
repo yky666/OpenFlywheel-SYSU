@@ -174,6 +174,42 @@ class ArmMeshGuardTest(unittest.TestCase):
             self.assertEqual(call.kwargs["allowed_pairs"], guard.scene_allowed_pairs)
             self.assertEqual(call.kwargs["carried"], guard.scene_carried)
 
+    def test_safe_preferred_pose_is_rechecked_without_optimizer_branch_drift(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.pose_plan import PosePlanner
+
+        def fk(values):
+            result = np.eye(4)
+            result[0, 3] = values[0]
+            return result
+
+        planner = PosePlanner.__new__(PosePlanner)
+        planner.arm = SimpleNamespace(
+            q=lambda: np.zeros(7), pose=lambda: (np.zeros(3), Rotation.identity()), REACH=np.zeros(3)
+        )
+        planner.chain = SimpleNamespace(fk=fk)
+        planner.lower, planner.upper = np.full(7, -3.0), np.full(7, 3.0)
+        planner.previous_goal, planner.goal_cache = None, {}
+        preferred = np.array([0.997, 0.2, 0, 0, 0, 0, 0])
+        planner.preferred_seeds = [preferred.copy()]
+        planner.solution_filter = Mock(side_effect=lambda values: abs(values[1] - 0.2) < 0.01)
+        target = np.array([1.0, 0, 0])
+        with patch("scripts.dexhands.bench.pose_plan.least_squares") as optimizer:
+            result = planner.solve(target, Rotation.identity())
+            optimizer.assert_not_called()
+        np.testing.assert_array_equal(result, preferred)
+        self.assertTrue(planner.last_report["reused_preferred_goal"])
+        self.assertGreater(planner.solution_filter.call_count, 0)
+        planner.goal_cache.clear()
+        planner.solution_filter = lambda values: False
+        with patch(
+            "scripts.dexhands.bench.pose_plan.least_squares",
+            side_effect=lambda fun, start, **kwargs: SimpleNamespace(x=start, fun=fun(start)),
+        ) as optimizer:
+            self.assertIsNone(planner.solve(target, Rotation.identity()))
+            self.assertGreater(optimizer.call_count, 0)
+
     def test_prior_pose_branch_is_reused_but_live_geometry_is_rechecked(self):
         from scipy.spatial.transform import Rotation
 

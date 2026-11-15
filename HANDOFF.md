@@ -1,5 +1,5 @@
-## 2026-11-15 Left-body hold before right-cap unscrewing
-- Archived 473-frame clip only probes right-cap contact and used the mirrored hand's wrong palm normal. Page labels and bilateral policy entry are corrected.
-- New 368-frame native trial moves the left hand first and keeps the right waiting. Left index pushed the bottle during approach, so it stopped before right approach. Rebuild lateral thumb/index preshapes to pinch horizontally, preserving outer palms and native clearances; Rebuilt lateral preshapes keep closure horizontal. Native left-body hold is verified first while CPU source-mesh search continues for the right outer approach; acquired bottle tilt is checked every frame.
-- Bottle/cap are read from one articulation. Private debug bottle x=0 instead of 0.15 m. Left assigned fingers may wrap body; right thumb/index are assigned only to cap.
-- Cup native retry continues; phone and folder still fail hold/placement. Full screw trajectory and standard QA remain pending. Focused CPU contracts pass; full repository checks fail collection on missing qc_lerobot in web export.
+## 2026-11-15 Reuse physically screened bottle-grasp branches
+- Corrected policy order is left-body hold first, right outer-side cap approach second. Full native screw task and standard QA remain unpassed.
+- Latest left-hold retry stopped at its first hover endpoint. Re-optimizing a valid preferred pose drifted wrist pitch from the screened 1.30 rad branch to a self-colliding 1.585 rad branch.
+- PosePlanner now rechecks preferred poses against current FK, nominal bounds, arrival tolerance and live geometry before reuse, sharing the existing cached-pose validation path. Focused regression covers reuse and collision rejection.
+- Rerun the lateral-preshape left hold on owned GPUs1–3, GPU0 released. Private bottle x=0. Original screw trajectory/judge integration and right approach remain pending; full repository collection lacks qc_lerobot in the web export.
