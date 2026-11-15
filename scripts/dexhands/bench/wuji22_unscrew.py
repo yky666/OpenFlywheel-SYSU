@@ -382,9 +382,84 @@ class ScrewTask(BimanualScrewProbe):
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
 
-    def actions(self):
+    def thread_stroke(self, arm, angle_rad, phase):
+        """Lead the measured cap along its screw axis without joint-space chords."""
+        from scripts.dexhands.bench.joint_segments import preview_motor_command
         from scripts.g1d.unscrew_runtime.tabletop_planner import axial_orbit
 
+        self.phase = phase
+        obj = self.telemetry.obj
+        before = float(obj.angle)
+        bodies = self.telemetry.bodies()
+        cap_point, cap_rotation = bodies["cap"]
+        point_offset = cap_rotation.inv().apply(arm.grasp_point() - cap_point)
+        rotation_offset = cap_rotation.inv() * arm.pose()[1]
+        planner = self.planners[arm.arm_key]
+        progress = []
+        budget = max(120, int(np.ceil(angle_rad / 0.15 * 30)) + 60)
+        for index in range(budget):
+            advanced = float(obj.angle) - before
+            if obj.release_events or advanced >= angle_rad - min(np.radians(0.25), angle_rad / 10):
+                return
+            self.check_held()
+            progress.append(advanced)
+            if len(progress) > 90 and progress[-1] - progress[-91] < np.radians(1):
+                raise GraspFailure("native_thread_did_not_advance")
+            bodies = self.telemetry.bodies()
+            cap_point, cap_rotation = bodies["cap"]
+            axis = bodies["bottle"][1].apply([0, 0, 1])
+            lead = min(angle_rad - advanced, np.radians(10) * min(1, (index + 1) / 20))
+            self.refresh_screw_geometry()
+            measured = arm.q().copy()
+            lower, upper, endpoint_filter = planner.lower.copy(), planner.upper.copy(), planner.solution_filter
+            planner.lower, planner.upper = np.maximum(lower, measured - 0.35), np.minimum(upper, measured + 0.35)
+            planner.solution_filter = None
+            admitted = None
+            try:
+                for scale in [1, 0.5, 0.25, 0.125]:
+                    turn = lead * scale
+                    point, rotation = axial_orbit(
+                        cap_point + cap_rotation.apply(point_offset),
+                        cap_rotation * rotation_offset,
+                        cap_point,
+                        axis,
+                        turn,
+                        0.0027 * turn / (2 * np.pi),
+                        1.0,
+                    )
+                    # A cached pose can differ by 4 mm / 4 degrees, enough to lose a cap.
+                    planner.preferred_seeds = []
+                    planner.previous_goal = measured.copy()
+                    planner.goal_cache.clear()
+                    target = planner.solve(point, rotation)
+                    if target is None:
+                        continue
+                    action, trial = preview_motor_command(
+                        self, arm, point, rotation, self.grasp_hand[arm.arm_key], target
+                    )
+                    if self.arm_mesh_guard.certify_direct(arm, measured, action[arm.arm_key]):
+                        admitted = action, trial
+                        break
+            finally:
+                planner.lower, planner.upper, planner.solution_filter = lower, upper, endpoint_filter
+            self.planning_reports[phase + "_feedback"] = dict(
+                frame=index,
+                measured_thread_advance_rad=advanced,
+                measured_cap_world_m=np.asarray(cap_point).tolist(),
+                desired_world_m=point.tolist(),
+                desired_lead_rad=turn,
+                pose=planner.last_report,
+                mesh=self.arm_mesh_guard.report,
+            )
+            if admitted is None:
+                raise GraspFailure("no_certified_native_thread_step")
+            action, trial = admitted
+            for name in ["hold", "hand", "bias", "velocity"]:
+                setattr(self, name, getattr(trial, name))
+            yield action
+        raise GraspFailure("native_thread_stroke_budget_exhausted")
+
+    def actions(self):
         yield from super().actions()
         right = self.arm_by_side["right"]
         reset_rotation = right.pose()[1]
@@ -425,24 +500,8 @@ class ScrewTask(BimanualScrewProbe):
             before_controls = int(self.env.take_action_cnt[0])
             candidates = sorted({min(requested, stroke) for stroke in [60, 45, 30, 15, 5, 2]}, reverse=True)
             for degrees in candidates:
-                point, rotation = axial_orbit(
-                    right.grasp_point(),
-                    right.pose()[1],
-                    cap,
-                    axis,
-                    np.radians(degrees),
-                    0.0027 * degrees / 360,
-                    1.0,
-                )
                 try:
-                    yield from self.move(
-                        right,
-                        point,
-                        rotation,
-                        self.grasp_hand[right.arm_key],
-                        45,
-                        "counterclockwise_thread_" + str(cycle),
-                    )
+                    yield from self.thread_stroke(right, np.radians(degrees), "counterclockwise_thread_" + str(cycle))
                 except RuntimeError as error:
                     planning_failure = "segment_endpoint_unreachable_" in str(
                         error
@@ -454,7 +513,6 @@ class ScrewTask(BimanualScrewProbe):
                     ):
                         raise
                     continue
-                yield from self.wait_pose(right, "target", point, rotation)
                 break
             yield from self.hold_native(5, "measure_thread_progress")
             if obj.release_events:

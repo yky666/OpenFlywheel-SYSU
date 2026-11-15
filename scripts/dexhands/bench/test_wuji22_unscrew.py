@@ -88,6 +88,75 @@ class NativeWujiScrewTests(unittest.TestCase):
             with self.assertRaisesRegex(GraspFailure, "no_source_clear_cap_grasp_servo"):
                 ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
 
+    def test_thread_stroke_uses_live_cap_orbit_and_actual_motor_clearance(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        obj = SimpleNamespace(angle=0.0, release_events=[])
+        cap = np.array([0.0, 0.0, 0.94])
+        planner = SimpleNamespace(
+            lower=-np.ones(7),
+            upper=np.ones(7),
+            solution_filter=object(),
+            preferred_seeds=[np.ones(7)],
+            previous_goal=None,
+            goal_cache={1: np.ones(7)},
+            solve=Mock(return_value=np.zeros(7)),
+            last_report={},
+        )
+        original_filter = planner.solution_filter
+        arm = SimpleNamespace(
+            arm_key="right_arm",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: np.array([0.001, 0.0, 0.94]),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        guard = SimpleNamespace(certify_direct=Mock(return_value=True), report={"passed": True})
+        expert = SimpleNamespace(
+            telemetry=SimpleNamespace(
+                obj=obj,
+                bodies=lambda: {
+                    "cap": (cap.copy(), Rotation.from_euler("z", obj.angle)),
+                    "bottle": (np.zeros(3), Rotation.identity()),
+                },
+            ),
+            planners={"right_arm": planner},
+            grasp_hand={"right_arm": np.zeros(20)},
+            check_held=Mock(),
+            refresh_screw_geometry=Mock(),
+            arm_mesh_guard=guard,
+            planning_reports={},
+        )
+        trial = SimpleNamespace(hold={}, hand={}, bias={}, velocity={})
+        action = {"right_arm": np.zeros(7)}
+        with patch("scripts.dexhands.bench.joint_segments.preview_motor_command", return_value=(action, trial)):
+            motion = ScrewTask.thread_stroke(expert, arm, np.radians(1), "twist")
+            next(motion)
+            first = planner.solve.call_args.args[0].copy()
+            obj.angle = np.radians(0.5)
+            cap[0] = 0.002
+            next(motion)
+            second = planner.solve.call_args.args[0].copy()
+            np.testing.assert_allclose(np.linalg.norm(first[:2]), 0.001, atol=1e-12)
+            np.testing.assert_allclose(np.linalg.norm(second[:2] - cap[:2]), 0.001, atol=1e-12)
+            self.assertLess(abs(second[2] - cap[2]), 0.00001)
+            self.assertEqual(planner.preferred_seeds, [])
+            self.assertIs(planner.solution_filter, original_filter)
+            self.assertEqual(guard.certify_direct.call_count, 2)
+            obj.angle = np.radians(1)
+            with self.assertRaises(StopIteration):
+                next(motion)
+            guard.certify_direct.return_value = False
+            with self.assertRaisesRegex(GraspFailure, "no_certified_native_thread_step"):
+                next(ScrewTask.thread_stroke(expert, arm, np.radians(1), "rejected_twist"))
+            self.assertIs(planner.solution_filter, original_filter)
+
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace
 
