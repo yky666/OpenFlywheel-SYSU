@@ -59,6 +59,8 @@ class FolderTask(PhoneTask):
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase == "align_folder_pinch" and self.pinch_plan.get("precurled_index"):
+            self.inserting_index = True
         alias = {
             "hover_folder": "hover",
             "approach_folder_edge": "approach",
@@ -135,7 +137,9 @@ class FolderTask(PhoneTask):
                     },
                 )
             ]
-        allow_target_contact = held or self.released
+        # The precurled index intentionally enters below its assigned folder.
+        # Native forces and all other robot/object collision checks stay active.
+        allow_target_contact = held or self.released or getattr(self, "inserting_index", False)
         guard.scene_allowed_pairs = [
             (name, "folder")
             for name, *_ in guard.geometry.colliders

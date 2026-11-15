@@ -239,7 +239,11 @@ class PhoneTask(JointSegments, PropProbe):
                 ):
                     approach = point + offset
                     open_clear, why = self.hand_mesh_screen.clear(
-                        point, candidate, self.case["hand_proposal"], obstacles
+                        point,
+                        candidate,
+                        self.case["hand_proposal"],
+                        obstacles,
+                        allowed_label=self.prop_label if self.pinch_plan.get("precurled_index") else None,
                     )
                     closed_clear, why_closed = self.hand_mesh_screen.clear(
                         point,
