@@ -106,6 +106,21 @@ class AuroraExpertTests(unittest.TestCase):
         np.testing.assert_allclose(history[-1], 0.08, atol=1e-6)
         self.assertTrue(arm.endpoint_reached)
 
+    def test_loaded_tracking_uses_the_existing_expert_settle_tolerance(self):
+        arm = AuroraArm.__new__(AuroraArm)
+        arm.previous_goal = np.zeros(7)
+        arm.previous_velocity = np.zeros(7)
+        arm.cols = list(range(7))
+        arm.key = SimpleNamespace(data=SimpleNamespace(soft_joint_pos_limits=np.array([[[-2.0, 2.0]] * 7])))
+        arm.grasp_point = lambda: np.array([0.0032, 0, 0])
+        arm.pose = lambda: (np.zeros(3), Rotation.identity())
+        with patch.object(demo.Arm, "ik", return_value=np.zeros(7)):
+            arm.ik(np.zeros(3), Rotation.identity())
+            self.assertFalse(arm.endpoint_reached)
+            arm.position_tolerance_m = demo.C2C_SETTLE_ERR
+            arm.ik(np.zeros(3), Rotation.identity())
+            self.assertTrue(arm.endpoint_reached)
+
     def test_registered_tcp_and_physical_opening(self):
         path = ROOT / "real2sim/robot/g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
         for side in ("left", "right"):

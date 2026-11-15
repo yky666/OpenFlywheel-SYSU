@@ -26,6 +26,22 @@ class NativeRgbAssociationTests(unittest.TestCase):
         capture_native_rgb(env, terminal=True)
         self.assertEqual(native_rgb_reference(env, 2.0333), dict(cam_head=7, cam_head_right=7, cam_third=7))
 
+    def test_native_terminal_capture_is_adopted_without_duplicate_frame(self):
+        env = self.fixture()
+        env.aurora_last_rgb_count = 7
+        env.end_flag = [True]
+        env.sim = SimpleNamespace(sim=SimpleNamespace(current_time=2.0333))
+        for writer in env.video_writers[0].values():
+            writer.n_frames = 8
+
+        def unexpected_capture(**kwargs):
+            self.fail("Native terminal observation was already appended")
+
+        env.get_obs_batch = unexpected_capture
+        capture_native_rgb(env)
+        self.assertEqual(native_rgb_reference(env, 2.0333), dict(cam_head=7, cam_head_right=7, cam_third=7))
+        self.assertEqual(env.aurora_last_rgb_count, 8)
+
     def test_render_sampling_opt_in_keeps_other_camera_frequencies(self):
         for frequency in (None, 20, 30, 60):
             for every_render in (False, True):

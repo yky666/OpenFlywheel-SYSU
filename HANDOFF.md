@@ -1,6 +1,6 @@
 # 2026-11-16 Aurora Lite expert collection
 Registered full g1d_aurora_lite_ws verified and installed privately. Native dual-arm dynamic pick/place passed; 154 four-pad vendor FEM frames exported and independently read back. GPU0 excluded.
-Added solver-particle tactile depth support and source-bound 25-case expert/train matrix for the four Bench tasks plus two-fold towel across all five scenes. Formal case adapters/runs remain pending. Merged Web eaa736e preserves concurrent replay fixes; 52 Web tests and public HTTP checks passed.
+Added solver-particle tactile depth support and source-bound 25-case expert/train matrix for the four Bench tasks plus two-fold towel across all five scenes. Native cup trials are implemented; formal acceptance and the remaining task adapters are pending. Merged Web eaa736e preserves concurrent replay fixes; 52 Web tests and public HTTP checks passed.
 Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Evidence and private runtime live in ~/BanzhiFlywheel-data/runs/aurora_bench_20261116 and private-vendor/xense. Entry point scripts/g1d/xense_gripper/bench_campaign.py.
 
 ## 2026-11-15 Receiver Cartesian alignment
@@ -83,11 +83,11 @@ Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Ev
 
 ## 最近任务
 
-### 2026-11-16 Aurora 原生倒豆与触觉接入
-- 分支 `feat/aurora-task-experts-20261116`；新增五场景30Hz配置、原生四胶垫接触/碰撞网格记录、三路RGB帧索引及终态证据，现仅倒豆专家可执行，其余三项与毛巾待适配。
-- V17确认10mm空中门限误触发；保留抬升准入、改用真实支撑接触检查落桌。V18实际回落碰桌；增加路径点减速及速度收敛，V19办公室2352帧/学校2314帧完成抬升搬运后因源杯滑转丢失接触失败；V20/学校V2试3mm夹持预载，连续参考追踪、阶段终点停稳。上海/深圳/柜台原生运行中，正式成功0。GPU0排除，诊断预算80秒，原任务20秒。
-- 40项针对性测试通过；`scripts/check.sh` lint/format通过，测试收集受已锁定Web缺失 `qc_lerobot` 的两处既有导入阻塞。PR7/8/9已合并；当前Web并行更新保持。
-- 证据入口 `~/BanzhiFlywheel-data/runs/aurora_bench_20261116`；柜台沿用已有后退至y=-.88m的避碰站位，25deg抓取CPU端点可行、原生待测；名义登记模型安装位姿/TCP和触觉光学标定待补，FEM为仿真单向输出，未连接硬件。
+### 2026-11-16 Aurora 原生任务与触觉接入
+- 分支 `feat/aurora-task-experts-20261116` / 草稿PR10。办公室1590帧、上海1558帧、深圳1578帧通过原生倒豆判据；诊断预算80秒、原任务20秒，正式验收0。办公室成功触发时杯倾27.8deg（原判据30deg）。
+- 学校与柜台继续适配。学校V3/柜台V2分别被新增2mm跟踪门限拦截，已让持物阶段复用原专家10mm收敛口径；学校V4、柜台V3原生重跑，原生持物与碰撞判据继续执行。柜台后退站位y=-.88、腰.3rad/pitch20deg；学校腰.25rad/pitch10deg。
+- 四胶垫力/摩擦力、FEM、三路RGB及明确帧索引已接通。办公室1590帧HDF5独立回读通过，7路视频已发布；终态重复RGB捕获已修复并加回归。已完成触觉包13.6GB逐文件哈希校验后转同机本地盘，原路径用链接访问。
+- 51项针对性CPU测试通过；完整check的lint/format通过，收集阶段仍有固定Web缺失qc_lerobot的两处既有导入错误。手机监测已适配真实双胶垫身份、实测开口与源TCP，手机专家、文件夹、拧瓶盖及毛巾专家待完成。所有场景expert/train，GPU0排除，登记模型安装/TCP与触觉光学标定待补。
 
 ### 2026-11-15 学校独立远端恢复
 - 新建独立私有仓库 `yky666/BanzhiFlywheel-SYSU`，不依赖原 fork 网络；保留备份中的主仓历史与许可证。

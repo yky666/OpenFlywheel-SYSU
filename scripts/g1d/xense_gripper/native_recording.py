@@ -222,6 +222,7 @@ class NativeTactileRecorder:
             simulation_time_s=timestamp,
             native_rgb_frame_indices=rgb_indices,
             phase=phase,
+            expert_reference=getattr(self.env, "aurora_expert_reference", None),
             joint_names=list(self.key.joint_names),
             joint_pos_m_or_rad=positions.tolist(),
             target_m_or_rad=targets.tolist(),

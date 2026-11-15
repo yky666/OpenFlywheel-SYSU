@@ -1,11 +1,14 @@
 """CPU-only independent audit tests; no simulator or expert trajectory claims."""
 
 import json
+from types import SimpleNamespace
 import unittest
 
 import numpy as np
 
 from scripts.datagen import original_phone_geometry as shape
+from scripts.datagen.original_phone_contacts import contact_metrics, forbidden_impulse
+from scripts.datagen.original_phone_monitor import Monitor
 from scripts.datagen.plugins.g1d_put_phone_into_the_box import audit as full_audit, audit_contact_geometry as audit
 
 
@@ -162,6 +165,73 @@ class OriginalPhoneAuditTest(unittest.TestCase):
         data["physics_time_s"][5] += 0.001
         with self.assertRaises(AssertionError):
             audit(data, quality)
+
+
+class AuroraPhoneContactTests(unittest.TestCase):
+    def contact_fixture(self):
+        links = ["/robot/right_aurora_" + pad + "_gel_link" for pad in ("positive", "negative")]
+        housing = "/robot/right_aurora_positive_sensor_link"
+        identity = dict(
+            phone_path="/phone",
+            box_path="/box",
+            cradle_path="/cradle",
+            robot_paths=links + [housing],
+            finger_prefixes=tuple(link.split("/")[-1] for link in links),
+        )
+        rows = [
+            dict(
+                actor0="/phone",
+                actor1=link,
+                collider0="/phone/collision",
+                collider1=link + "/collision",
+                event="found",
+                impulses=[[0, 0, 0.01]],
+            )
+            for link in links + [housing]
+        ]
+        return identity, rows
+
+    def test_only_two_actual_gels_establish_phone_hold(self):
+        identity, rows = self.contact_fixture()
+        self.assertTrue(contact_metrics(dict(enumerate(rows[:2])), **identity)["held"])
+        self.assertFalse(contact_metrics({0: rows[0]}, **identity)["held"])
+        self.assertFalse(contact_metrics(dict(enumerate([rows[0], rows[2]])), **identity)["held"])
+        rows[1]["actor0"] = "/box"
+        self.assertFalse(contact_metrics(dict(enumerate(rows[:2])), **identity)["held"])
+
+    def test_sensor_housing_contact_keeps_its_forbidden_impulse(self):
+        identity, rows = self.contact_fixture()
+        self.assertEqual(forbidden_impulse([dict(contacts=rows[:2])], identity, {})[0], 0)
+        self.assertAlmostEqual(forbidden_impulse([dict(contacts=rows)], identity, {})[0], 0.01)
+
+    def test_measured_opening_and_registered_tcp_match_aurora_model(self):
+        monitor = Monitor.__new__(Monitor)
+        robot = SimpleNamespace(
+            ee_link_name="right_aurora_mount_link", gripper_joint_indices=[0, 1], arm_joint_indices=list(range(2, 9))
+        )
+        data = SimpleNamespace(
+            body_link_pose_w=np.array([[[1, 2, 3, 1, 0, 0, 0]]]),
+            joint_pos=np.array([[0.02, 0.02] + [0] * 7]),
+            root_state_w=np.array([[0, 0, 0, 1, 0, 0, 0] + [0] * 6]),
+        )
+        monitor.right_robot = monitor.left_robot = robot
+        monitor.key = monitor.left_key = SimpleNamespace(body_names=[robot.ee_link_name], data=data)
+        monitor.env = SimpleNamespace(sim=SimpleNamespace(sim=SimpleNamespace(current_time=1)))
+        monitor.origin = np.zeros(3)
+        monitor.native_hand = None
+        monitor.aurora_tcp = np.array([0.146276923397, 0, 0])
+        obj = SimpleNamespace(get_linear_velocity=lambda: np.zeros(3), get_angular_velocity=lambda: np.zeros(3))
+        monitor.objects = dict(phone=obj, box=obj)
+        monitor.contacts = SimpleNamespace(error=None)
+        monitor.pose = lambda label: np.array([0, 0, 0, 1, 0, 0, 0])
+        state = monitor.measurement()
+        self.assertAlmostEqual(state["right_gripper_open"], 0.04 / 0.085)
+        np.testing.assert_allclose(state["right_grasp_point"], [1.146276923397, 2, 3])
+        monitor.aurora_tcp = None
+        data.joint_pos[0, :2] = -0.02
+        state = monitor.measurement()
+        self.assertAlmostEqual(state["right_gripper_open"], 1)
+        np.testing.assert_allclose(state["right_grasp_point"], [1.12, 2, 3])
 
 
 if __name__ == "__main__":

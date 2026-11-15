@@ -15,4 +15,4 @@ robots:
   init_joint_pos:
     LZ_mt_Joint: 0.0
     LZ_it_Joint: 0.0
-    Yaw_Joint: 0.2
+    Yaw_Joint: 0.25

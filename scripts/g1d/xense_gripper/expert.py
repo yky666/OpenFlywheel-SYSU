@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.aurora_contract import MAX_OPENING_M, normalized_action
+from env.robot_manager.aurora_contract import MAX_OPENING_M, normalized_action, registered_tcp_offset as tcp_offset
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.bounded_cup_expert import retimed_expert
 from scripts.g1d.cup_hold import finger_hold
@@ -19,19 +19,6 @@ from scripts.g1d.rate_bounds import braking_speed, float32_interior, interval
 from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 CUP_GRASP_PITCH_DEG = 15.0
-
-
-def tcp_offset(urdf, side):
-    joint = ET.parse(urdf).getroot().find(f"joint[@name='{side}_aurora_tcp_fixed']")
-    if joint is None or joint.find("parent").get("link") != f"{side}_aurora_mount_link":
-        raise ValueError("Aurora TCP does not belong to the registered mount")
-    origin = joint.find("origin")
-    if not np.allclose(np.fromstring(origin.get("rpy", "0 0 0"), sep=" "), 0):
-        raise ValueError("This arm adapter requires aligned mount/TCP axes")
-    value = np.fromstring(origin.get("xyz"), sep=" ")
-    if value.shape != (3,) or not np.isfinite(value).all():
-        raise ValueError("Invalid registered TCP offset")
-    return value
 
 
 def jaw_gap_step_limit(urdf):
@@ -75,7 +62,9 @@ class AuroraArm(demo.Arm):
         self.requested_point, self.requested_rotation = np.asarray(point).copy(), rotation
         self.position_error_m = float(np.linalg.norm(self.grasp_point() - point))
         self.rotation_error_deg = float(np.degrees((self.pose()[1] * rotation.inv()).magnitude()))
-        self.pose_reached = self.position_error_m < 0.002 and self.rotation_error_deg < 2
+        self.pose_reached = (
+            self.position_error_m < getattr(self, "position_tolerance_m", 0.002) and self.rotation_error_deg < 2
+        )
         self.endpoint_reached = bool(self.pose_reached and np.abs(self.previous_velocity).max() < 0.03)
         return target
 
@@ -95,6 +84,7 @@ def planning_contract(path):
 
 class SelfCollisionGuard:
     def __init__(self, env):
+        self.env = env
         robot = next(item for item in env.robot_manager.robot_list if item.type == "target")
         self.key = env.robot_manager.robot_key[env.robot_manager.robot_list.index(robot)]
         path = Path(ROBOTS_PATH) / robot.asset_name / (robot.asset_name + ".urdf")
@@ -127,6 +117,20 @@ class SelfCollisionGuard:
             for side in ("left", "right"):
                 clear, reason = self.geometry.clear(pose, root, side)
                 if not clear:
+                    rejection = dict(
+                        reason=reason,
+                        control_step=int(self.env.take_action_cnt[0]),
+                        fraction=float(fraction),
+                        measured={name: float(value) for name, value in measured.items()},
+                        target={name: float(value) for name, value in target.items()},
+                        root_pose=root.tolist(),
+                        dispatched=False,
+                        expert_reference=getattr(self.env, "aurora_expert_reference", None),
+                    )
+                    destination = Path(os.environ["AURORA_EPISODE_DIR"]) / "guard_rejection.json"
+                    temporary = destination.with_suffix(".pending")
+                    temporary.write_text(json.dumps(rejection, indent=2))
+                    temporary.replace(destination)
                     raise RuntimeError("Aurora sampled command self-collision rejected " + str(reason))
         return action
 
@@ -178,11 +182,18 @@ def native_bilateral_grip(env):
 def capture_native_rgb(env, terminal=False):
     writers = getattr(env, "video_writers", {}).get(0, {})
     previous = writers["cam_head"].n_frames if "cam_head" in writers else 0
+    last_count = getattr(env, "aurora_last_rgb_count", None)
+    if last_count is not None and previous > last_count and getattr(env, "end_flag", [False])[0]:
+        # EvalEnv.take_action already appended its terminal observation.
+        env.aurora_last_rgb_time_s = float(env.sim.sim.current_time)
+        env.aurora_last_rgb_count = previous
+        return
     env.get_obs_batch(env_idx_list=[0], last_frame=terminal)
     writers = getattr(env, "video_writers", {}).get(0, {})
     current = writers["cam_head"].n_frames if "cam_head" in writers else 0
     if current > previous:
         env.aurora_last_rgb_time_s = float(env.sim.sim.current_time)
+        env.aurora_last_rgb_count = current
 
 
 def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
@@ -210,6 +221,14 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
         nonlocal wait_at_endpoint, require_stop
         wait_at_endpoint = all(len(pose) == 3 or pose[3] for pose in (source, target))
         require_stop = all(len(pose) > 4 and pose[4] for pose in (source, target))
+        env.aurora_expert_reference = {
+            label: dict(
+                point_env_m=np.asarray(pose[0]).tolist(),
+                rotation_xyzw=pose[1].as_quat().tolist(),
+                opening=float(pose[2]),
+            )
+            for label, pose in (("source", source), ("target", target))
+        }
         env.aurora_expert_phase = "cup_waypoint_endpoint" if require_stop else "cup_reference_motion"
 
     def arm_factory(env, robot):
@@ -259,6 +278,8 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
             for _ in range(120):
                 if native_bilateral_grip(env):
                     grip_acquired = True
+                    for arm in driving_arms:
+                        arm.position_tolerance_m = demo.C2C_SETTLE_ERR
                     break
                 yield bounded_grippers(env, action | body, closure_step_m)
             else:
@@ -293,6 +314,8 @@ def eval_one_episode(TASK_ENV, model_client):
             waypoint_retiming_scope="pose tracking per manipulation reference; full stop at macro endpoints",
             full_opening_during_approach=True,
             native_bilateral_force_required_before_lift=True,
+            pre_grasp_position_tolerance_m=0.002,
+            post_grasp_position_tolerance_m=demo.C2C_SETTLE_ERR,
             pour_share_target=0.65,
             dry_tilt_deg_per_reference=1.0,
             pour_tilt_deg_per_reference=0.5,

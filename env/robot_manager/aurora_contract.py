@@ -34,6 +34,21 @@ CAD_TO_MOUNT_Z_M = 0.07850000009999997
 CHANNELS = tuple(f"{arm}_{finger}" for arm in ("left", "right") for finger in ("positive", "negative"))
 
 
+def registered_tcp_offset(urdf, side):
+    import numpy as np
+
+    joint = ET.parse(urdf).getroot().find(f"joint[@name='{side}_aurora_tcp_fixed']")
+    if joint is None or joint.find("parent").get("link") != f"{side}_aurora_mount_link":
+        raise ValueError("Aurora TCP does not belong to the registered mount")
+    origin = joint.find("origin")
+    if not np.allclose(np.fromstring(origin.get("rpy", "0 0 0"), sep=" "), 0):
+        raise ValueError("This arm adapter requires aligned mount/TCP axes")
+    value = np.fromstring(origin.get("xyz"), sep=" ")
+    if value.shape != (3,) or not np.isfinite(value).all():
+        raise ValueError("Invalid registered TCP offset")
+    return value
+
+
 def checked_opening(opening_m):
     value = float(opening_m)
     if not math.isfinite(value) or not 0.0 <= value <= MAX_OPENING_M:
