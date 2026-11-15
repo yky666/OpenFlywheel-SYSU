@@ -1,3 +1,8 @@
+## 2026-11-15 Variable-height pour proposal
+- Permit per-angle lip clearance to lift the source above the receiving hand after the upright approach.
+- Tilt endpoints are expert choices; unchanged task reward requires >=60% leave source and >=90% of poured beans captured, then upright return.
+- No native success is inferred from tilt, reachability or video.
+
 ## 2026-11-15 Match thin-prop lift semantics
 - Phone/folder pickup may pivot; the cup-only upright phase restriction no longer blocks their lifts. Actual angles remain recorded.
 - Folder minimum full-shape lift is read from its unchanged original task protocol (30 mm, 15 frames).

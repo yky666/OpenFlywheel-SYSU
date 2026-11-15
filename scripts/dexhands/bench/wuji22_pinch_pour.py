@@ -293,17 +293,19 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         angles = np.asarray(profile.get("angles_deg", [0, 15, 30, 45, 60, 75, 90, 105]), float)
         spins = np.asarray(profile["source_spins_deg"], float)
         clearance = float(profile["lip_clearance_m"])
+        clearances = np.asarray(profile.get("lip_clearances_m", [clearance] * len(angles)), float)
         outside_start = float(profile["lip_outside_start_m"])
         outside_end = float(profile["lip_outside_end_m"])
         azimuth = float(profile["azimuth_deg"])
         if (
             angles.shape != (8,)
             or spins.shape != angles.shape
-            or not np.isfinite(np.r_[angles, spins, clearance, outside_start, outside_end, azimuth]).all()
+            or clearances.shape != angles.shape
+            or not np.isfinite(np.r_[angles, spins, clearances, outside_start, outside_end, azimuth]).all()
             or not np.all(np.diff(angles) > 0)
             or angles[0] != 0
-            or not 90 <= angles[-1] <= 110
-            or not 0.006 <= clearance <= 0.15
+            or not 60 <= angles[-1] <= 110
+            or not np.all((0.006 <= clearances) & (clearances <= 0.15))
             or not 0 <= outside_end <= outside_start <= 0.08
         ):
             raise GraspFailure("invalid_compound_lip_profile")
@@ -314,7 +316,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
         def pose(index):
             outside = max(outside_end, outside_start - (outside_start - outside_end) * angles[index] / 45)
-            lip = np.r_[target[:2] - outward[:2] * outside, top + clearance]
+            lip = np.r_[target[:2] - outward[:2] * outside, top + clearances[index]]
             return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])[
                 :2
             ]
