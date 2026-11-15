@@ -56,6 +56,11 @@ def replay_events(active, batches, previous_id=0):
             values = np.asarray(row["impulses"], dtype=float).reshape(-1, 3)
             if not np.isfinite(values).all():
                 raise ValueError("Nonfinite native contact impulse")
+            for field in ("positions_world_m", "normals_world"):
+                if field in row:
+                    coordinates = np.asarray(row[field], dtype=float).reshape(-1, 3)
+                    if len(coordinates) != len(values) or not np.isfinite(coordinates).all():
+                        raise ValueError("Malformed native contact geometry")
             key = tuple(sorted((row["collider0"], row["collider1"])))
             if row["event"] == "lost":
                 active.pop(key, None)
@@ -158,6 +163,14 @@ class NativeContacts:
                         event=events[h.type],
                         impulses=[
                             list(map(float, data[i].impulse))
+                            for i in range(h.contact_data_offset, h.contact_data_offset + h.num_contact_data)
+                        ],
+                        positions_world_m=[
+                            list(map(float, data[i].position))
+                            for i in range(h.contact_data_offset, h.contact_data_offset + h.num_contact_data)
+                        ],
+                        normals_world=[
+                            list(map(float, data[i].normal))
                             for i in range(h.contact_data_offset, h.contact_data_offset + h.num_contact_data)
                         ],
                     )

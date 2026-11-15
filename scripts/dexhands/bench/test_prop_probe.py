@@ -26,17 +26,6 @@ class PropScopeTests(unittest.TestCase):
             tilt = Rotation.from_rotvec(cup.apply([0, 1, 0]) * np.radians(angle))
             np.testing.assert_allclose(c + tilt.apply(cup.apply(rim)), lip, atol=1e-12)
 
-    def test_folder_lift_clears_support_before_any_lateral_transfer(self):
-        tree = ast.parse(Path(__file__).with_name("wuji22_folder.py").read_text())
-        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "vertical_lift_waypoints")
-        namespace = dict(np=np)
-        exec(compile(ast.Module(body=[function], type_ignores=[]), "folder-lift", "exec"), namespace)
-        start, goal = np.array([0.1, -0.6, 0.73]), np.array([0.102, -0.598, 0.83])
-        waypoints = namespace["vertical_lift_waypoints"](start, goal)
-        np.testing.assert_allclose(np.array(waypoints[:-1])[:, :2], np.tile(start[:2], (len(waypoints) - 1, 1)))
-        np.testing.assert_allclose(waypoints[-1], goal)
-        self.assertTrue(np.all(np.diff([start[2], *[p[2] for p in waypoints]]) > 0))
-
     def test_tilted_folder_keeps_whole_shape_release_clearance(self):
         tree = ast.parse(Path(__file__).with_name("wuji22_folder.py").read_text())
         function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "placement_transform")

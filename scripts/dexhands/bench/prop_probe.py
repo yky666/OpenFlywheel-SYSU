@@ -9,7 +9,7 @@ import numpy as np
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
-from scripts.dexhands.bench.contact_control import ContactClosure, grasp_feature_relative
+from scripts.dexhands.bench.contact_control import ContactClosure, contact_patch_anchor, grasp_feature_relative
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.dexhands.cup_grasp_demo import HANDS, HandArm
@@ -36,6 +36,7 @@ class PropTelemetry:
         )
         self.robot_root = str(Path(self.contacts.robot_paths[0]).parent)
         self.step, self.rows = None, None
+        self.contact_anchor_local = None
         self.log = gzip.open(output / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
 
     def sample(self):
@@ -47,7 +48,14 @@ class PropTelemetry:
         arm = self.expert.active_arm
         point, hand_rotation = arm.pose()
         digits = finger_contacts(self.contacts.active, self.path, "right", self.robot_root, self.mapping)
-        local_feature = self.expert.case.get("pinch_plan", {}).get("object_point_local_m", [0, 0, 0])
+        planned_feature = self.expert.case.get("pinch_plan", {}).get("object_point_local_m", [0, 0, 0])
+        if self.contact_anchor_local is None and self.expert.phase.startswith("verify_grip_"):
+            anchor = contact_patch_anchor(self.contacts.active, self.path, self.mapping["right"], centre, rotation)
+            if anchor is not None:
+                if np.linalg.norm(anchor - planned_feature) > 0.04:
+                    raise ValueError("Native contact position is inconsistent with the registered grasp region")
+                self.contact_anchor_local = anchor.copy()
+        local_feature = self.contact_anchor_local.tolist() if self.contact_anchor_local is not None else planned_feature
         feature_relative = grasp_feature_relative(centre, rotation, local_feature, point, hand_rotation)
         row = dict(
             cup_centre_world=centre.tolist(),
@@ -58,6 +66,10 @@ class PropTelemetry:
             relative=feature_relative.tolist(),
             relative_centroid_to_hand=hand_rotation.inv().apply(centre - point).tolist(),
             grasp_feature_local_m=local_feature,
+            planned_grasp_feature_local_m=planned_feature,
+            grasp_feature_source="native_contact_patches"
+            if self.contact_anchor_local is not None
+            else "planned_feature",
             object_rotation_xyzw=rotation.as_quat().tolist(),
             upright_deg=float(np.degrees(np.arccos(np.clip(rotation.apply([0, 0, 1])[2], -1, 1)))),
         )

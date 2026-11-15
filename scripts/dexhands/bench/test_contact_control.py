@@ -5,12 +5,58 @@ import numpy as np
 from scripts.dexhands.bench.contact_control import (
     ClosureTrajectory,
     ContactClosure,
+    contact_patch_anchor,
     grasp_feature_relative,
     tracking_bias,
 )
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_contact_geometry_survives_replay_and_malformed_frames_fail(self):
+        from scripts.datagen.original_phone_contacts import replay_events
+
+        event = dict(
+            event="found",
+            actor0="/phone",
+            actor1="/robot/r_index",
+            collider0="/phone/shape",
+            collider1="/robot/r_index/shape",
+            impulses=[[0, 0, 0.01]],
+            positions_world_m=[[0, 0, 0.8]],
+            normals_world=[[0, 0, 1]],
+        )
+        active, count = replay_events({}, [dict(callback_id=1, contacts=[event])])
+        self.assertEqual(count, 1)
+        self.assertEqual(next(iter(active.values()))["positions_world_m"], [[0, 0, 0.8]])
+        with self.assertRaises(ValueError):
+            replay_events({}, [dict(callback_id=1, contacts=[event | dict(positions_world_m=[])])])
+        legacy = {k: v for k, v in event.items() if k not in ["positions_world_m", "normals_world"]}
+        self.assertEqual(replay_events({}, [dict(callback_id=1, contacts=[legacy])])[1], 1)
+
+    def test_native_contact_anchor_keeps_the_actual_edge_and_rejects_bad_positions(self):
+        from scipy.spatial.transform import Rotation
+
+        centre = np.array([0.2, -0.4, 0.8])
+        mapping = {"r_thumb": "thumb", "r_index": "index"}
+        active = {
+            "a": dict(
+                actor0="/folder", actor1="/robot/r_thumb", positions_world_m=[(centre + [0, -0.16, -0.008]).tolist()]
+            ),
+            "b": dict(
+                actor0="/robot/r_index", actor1="/folder", positions_world_m=[(centre + [0, -0.16, 0.008]).tolist()]
+            ),
+        }
+        anchor = contact_patch_anchor(active, "/folder", mapping, centre, Rotation.identity())
+        np.testing.assert_allclose(anchor, [0, -0.16, 0], atol=1e-12)
+        pivot = centre + anchor
+        rotated = Rotation.from_euler("x", 90, degrees=True)
+        moved_centre = pivot - rotated.apply(anchor)
+        np.testing.assert_allclose(moved_centre + rotated.apply(anchor), pivot, atol=1e-12)
+        self.assertIsNone(contact_patch_anchor({}, "/folder", mapping, centre, Rotation.identity()))
+        active["a"]["positions_world_m"] = [[float("nan"), 0, 0]]
+        with self.assertRaises(ValueError):
+            contact_patch_anchor(active, "/folder", mapping, centre, Rotation.identity())
+
     def test_material_grasp_anchor_distinguishes_pivot_from_slip(self):
         from scipy.spatial.transform import Rotation
 

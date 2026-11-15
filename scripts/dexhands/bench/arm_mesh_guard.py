@@ -87,6 +87,33 @@ class ArmMeshGuard:
             carried=getattr(self, "scene_carried", ()),
         )
 
+    def certify_direct(self, arm, start, goal):
+        joints, base = self.snapshot(arm)
+        names = arm.robot.arm_joints_name
+        side = "left" if arm.arm_key.startswith("left") else "right"
+
+        def state(q):
+            return joints | dict(zip(names, np.asarray(q).tolist()))
+
+        okay, report = self.geometry.certify_segment(
+            state(start),
+            state(goal),
+            base,
+            side,
+            obstacles=self.scene_obstacles,
+            allowed_pairs=self.scene_allowed_pairs,
+            carried=self.scene_carried,
+        )
+        self.report = dict(passed=okay, scope="direct feedback step; native contact mandatory", **report)
+        if not okay:
+            self.report.update(
+                snapshot_joints=joints,
+                snapshot_base=base,
+                start_rad=np.asarray(start).tolist(),
+                goal_rad=np.asarray(goal).tolist(),
+            )
+        return okay
+
     def path(self, arm, start, goal):
         joints, base = self.snapshot(arm)
         names = arm.robot.arm_joints_name

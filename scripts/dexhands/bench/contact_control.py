@@ -12,6 +12,26 @@ def grasp_feature_relative(centre, object_rotation, local_feature, hand_position
     return hand_rotation.inv().apply(world - np.asarray(hand_position, dtype=float))
 
 
+def contact_patch_anchor(active, target_path, digit_map, centre, object_rotation):
+    """Return the object material point between two measured contact patches."""
+    patches = {"thumb": [], "index": []}
+    for row in active.values():
+        if target_path not in (row["actor0"], row["actor1"]):
+            continue
+        for actor in (row["actor0"], row["actor1"]):
+            digit = digit_map.get(actor.rsplit("/", 1)[-1])
+            if digit not in patches:
+                continue
+            points = np.asarray(row.get("positions_world_m", []), dtype=float).reshape(-1, 3)
+            if not np.isfinite(points).all():
+                raise ValueError("Nonfinite measured contact position")
+            patches[digit].extend(points.tolist())
+    if not all(patches.values()):
+        return None
+    midpoint = np.mean([np.mean(patches[digit], axis=0) for digit in ["thumb", "index"]], axis=0)
+    return object_rotation.inv().apply(midpoint - np.asarray(centre, dtype=float))
+
+
 def tracking_bias(previous, commanded, measured):
     # Estimate the position-servo load error, never change the actuator itself.
     residual = np.asarray(commanded) - np.asarray(measured)
