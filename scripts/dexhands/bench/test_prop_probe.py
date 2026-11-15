@@ -251,6 +251,25 @@ class FolderFollowingTests(unittest.TestCase):
         self.assertLessEqual(np.degrees((rr * r.inv()).magnitude()), 0.5 + 1e-10)
 
 
+class SerialCupRouteTests(unittest.TestCase):
+    def test_route_requires_finite_single_arm_segments_and_an_interior_entry(self):
+        from scripts.dexhands.bench.wuji22_pinch_pour import serial_cup_route
+
+        values = np.zeros((4, 14))
+        values[1:, 0] = 0.1
+        values[2:, 7] = 0.2
+        values[3, 0] = 0.3
+        route, entry = serial_cup_route(dict(joint_waypoints_rad=values.tolist(), entry_index=1))
+        self.assertEqual(entry, 1)
+        np.testing.assert_array_equal(route, values)
+        for bad, entry in [(np.full((4, 14), np.nan), 1), (np.zeros((4, 13)), 1), (values, 0), (values, 3)]:
+            with self.assertRaises(ValueError):
+                serial_cup_route(dict(joint_waypoints_rad=bad.tolist(), entry_index=entry))
+        values[1, 7] = 0.1
+        with self.assertRaisesRegex(ValueError, "one arm"):
+            serial_cup_route(dict(joint_waypoints_rad=values.tolist(), entry_index=1))
+
+
 class CupUprightPoseTests(unittest.TestCase):
     def test_upright_compensation_reduces_tilt_and_keeps_cup_centroid_material_offset(self):
         from scipy.spatial.transform import Rotation

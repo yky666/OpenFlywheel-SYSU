@@ -46,6 +46,24 @@ def upright_lift_pose(tcp, hand_rotation, centre, cup_rotation, vertical_lead):
     return np.asarray(centre) + turn.apply(np.asarray(tcp) - centre) + [0, 0, vertical_lead], turn * hand_rotation
 
 
+def serial_cup_route(profile):
+    waypoints = np.asarray(profile["joint_waypoints_rad"], float)
+    entry = profile["entry_index"]
+    if (
+        waypoints.ndim != 2
+        or waypoints.shape[1] != 14
+        or not 3 <= len(waypoints) <= 400
+        or not np.isfinite(waypoints).all()
+        or type(entry) is not int
+        or not 0 < entry < len(waypoints) - 1
+    ):
+        raise ValueError("Finite serial two-arm cup route and entry index required")
+    for delta in np.diff(waypoints, axis=0):
+        if np.linalg.norm(delta[:7]) > 1e-8 and np.linalg.norm(delta[7:]) > 1e-8:
+            raise ValueError("Each certified route segment must move one arm")
+    return waypoints, entry
+
+
 class OpposedPinchPour(JointSegments, FeedbackPour):
     def __init__(self, env):
         super().__init__(env)
@@ -383,6 +401,69 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.gate.require_pour(self.telemetry.sample())
             yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
 
+    def execute_serial_cup_route(self):
+        waypoints, entry = serial_cup_route(self.pour_alignment)
+        frames = []
+        for arm in self.arms:
+            position, rotation = arm.pose()
+            pose = np.eye(4)
+            pose[:3, :3], pose[:3, 3] = rotation.as_matrix(), position
+            frames.append(pose @ np.linalg.inv(self.planners[arm.arm_key].chain.fk(arm.q())))
+
+        def target_pose(index, joints):
+            arm = self.arms[index]
+            pose = frames[index] @ self.planners[arm.arm_key].chain.fk(joints)
+            rotation = Rotation.from_matrix(pose[:3, :3])
+            return pose[:3, 3] + rotation.apply(arm.REACH), rotation
+
+        def move_target(target, previous, label):
+            for index, arm in enumerate(self.arms):
+                joints = target[index * 7 : (index + 1) * 7]
+                if previous is not None and np.linalg.norm(joints - previous[index * 7 : (index + 1) * 7]) <= 1e-8:
+                    continue
+                self.gate.require_pour(self.telemetry.sample())
+                point, rotation = target_pose(index, joints)
+                planner = self.planners[arm.arm_key]
+                planner.preferred_seeds = [joints.copy(), arm.q().copy()]
+                planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
+                # Recompute source-mesh sweeps against the current measured
+                # passive hand and cups before executing each admitted segment.
+                yield from self.move(
+                    arm, point, rotation, self.grasp_hand[arm.arm_key], 1, label + ("_left" if index == 0 else "_right")
+                )
+
+        def settle(target):
+            for index, arm in enumerate(self.arms):
+                point, rotation = target_pose(index, target[index * 7 : (index + 1) * 7])
+                yield from self.wait_pose(arm, self.objects[index], point, rotation)
+
+        def hold_target(target, phase, frames):
+            self.phase = phase
+            for _ in range(frames):
+                self.check_held()
+                self.gate.require_pour(self.telemetry.sample())
+                for index, arm in enumerate(self.arms):
+                    joints = target[index * 7 : (index + 1) * 7]
+                    point, rotation = target_pose(index, joints)
+                    action = self.command(arm, point, rotation, self.grasp_hand[arm.arm_key], joint_target=joints)
+                yield action
+
+        previous = None
+        for index, target in enumerate(waypoints):
+            yield from move_target(target, previous, "serial_cup_route_" + str(index))
+            if index == entry:
+                yield from settle(target)
+            previous = target
+        yield from settle(waypoints[-1])
+        yield from hold_target(waypoints[-1], "pour_hold", 120)
+        for index in range(len(waypoints) - 2, entry - 1, -1):
+            target = waypoints[index]
+            yield from move_target(target, previous, "return_upright_serial_" + str(index))
+            previous = target
+        yield from settle(waypoints[entry])
+        yield from hold_target(waypoints[entry], "final_hold", 90)
+
     def actions(self):
         for index, (arm, label) in enumerate(zip(self.arms, self.objects)):
             self.phase = "plan_opposed_pinch_" + label
@@ -423,6 +504,9 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield from self.move(arm, lift, rotation, hand, 120, "lift_" + label)
             yield from self.wait_for_grasp(arm, label, rotation, lift, "lift")
         self.gate.require_pour(self.telemetry.sample())
+        if self.pour_alignment.get("profile") == "serial_native_cup_route_v1":
+            yield from self.execute_serial_cup_route()
+            return
         if self.pour_alignment.get("profile") == "compound_low_lip_v1":
             yield from self.low_lip_pour()
             return

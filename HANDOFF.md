@@ -1,5 +1,5 @@
-## 2026-11-15 Under-edge folder insertion candidate
-- Repeated folder failures arise from the index middle phalanx pushing the edge while its fingertip curls. New candidate precurls the index, approaches 10 mm lower, inserts below the edge, then closes the thumb.
-- Planning recognises the existing assigned thumb/index-to-folder grasp contact during insertion. Original native collision/force limits, contact provenance, stable grip, whole-object lift and final judge remain mandatory.
-- Phone tests measured thumb-first detachment. Cup tests continuation after stable native lift; fine coupled pour path sweeps are being certified offline.
-- GPU0 remains excluded; lanes1/2/3 reserved for this account. Full native and standard QA remain pending.
+## 2026-11-15 Fine cup route native adapter
+- A measured two-arm offline route reaches a 90 degree pour with both full hands and original cup collision pieces. Serial segment sweep certification is running before queue admission.
+- Add a bounded serial route adapter reusing the native grasp gates, current measured passive-hand/cup mesh sweeps, conservative motor commands and original task reward. Offline geometry never sets native success.
+- Phone tests thumb-first release; folder tests precurled under-edge insertion. GPU0 excluded, GPU1-3 remain this account’s lanes.
+- Full native and standard QA remain pending. Prior focused tests passed; full check remains blocked by missing qc_lerobot.
