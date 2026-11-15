@@ -12,6 +12,19 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_balanced_closure_bridges_unloaded_contact_offset_in_small_steps(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(
+            names, preload_rad=0.005, confirmation_frames=1, recovery_step_rad=0.003, balance_digits=("thumb", "index")
+        )
+        actual = np.zeros(5)
+        first = closure.update(np.ones(5), actual, ["thumb", "index"], measured=actual, loaded_fingers=[])
+        second = closure.update(np.ones(5), first, ["thumb", "index"], measured=actual, loaded_fingers=[])
+        self.assertAlmostEqual(second[0], 0.008)
+        third = closure.update(np.ones(5), second, ["thumb", "index"], measured=actual, loaded_fingers=["thumb"])
+        self.assertAlmostEqual(third[0], second[0])
+        self.assertAlmostEqual(third[1] - second[1], 0.003)
+
     def test_balanced_closure_does_not_preload_the_first_finger_alone(self):
         names = ["thumb", "index", "middle", "ring", "pinky"]
         closure = ContactClosure(

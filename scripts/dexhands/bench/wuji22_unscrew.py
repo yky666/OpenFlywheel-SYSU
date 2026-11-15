@@ -283,6 +283,7 @@ class ScrewTask(BimanualScrewProbe):
                 else rows[label]["fingers"],
                 rows[label]["sensor_error"],
                 measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]),
+                loaded_fingers=rows[label]["fingers"],
             )
             self.grasp_hand[arm.arm_key] = hand.copy()
             yield self.command(arm, point, rotation, hand)
@@ -339,6 +340,7 @@ class ScrewTask(BimanualScrewProbe):
                 row.get("contact_fingers", row["fingers"]),
                 row["sensor_error"],
                 measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]),
+                loaded_fingers=row["fingers"],
             )
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()

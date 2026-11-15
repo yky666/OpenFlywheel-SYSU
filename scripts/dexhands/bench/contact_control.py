@@ -87,13 +87,14 @@ class ContactClosure:
         self.counts = {digit: 0 for digit in self.indices}
         self.latched = {}
 
-    def update(self, requested, previous, fingers, sensor_error=None, measured=None):
+    def update(self, requested, previous, fingers, sensor_error=None, measured=None, loaded_fingers=None):
         if sensor_error:
             raise RuntimeError("Native contact sensor unavailable during closure")
         target = np.asarray(requested, float).copy()
         anchor = np.asarray(previous if measured is None else measured, float)
         if anchor.shape != target.shape or not np.isfinite(anchor).all():
             raise ValueError("Complete finite native closure state required")
+        loaded = set(fingers if loaded_fingers is None else loaded_fingers)
         both = set(self.balance_digits) <= set(fingers)
         self.balanced_frames = self.balanced_frames + 1 if both else 0
         self.balanced |= self.balanced_frames >= 2
@@ -103,7 +104,8 @@ class ContactClosure:
             self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
             if self.counts[digit] >= self.confirmation_frames and digit not in self.latched:
                 self.latched[digit] = anchor[indices].copy()
-            if digit in self.latched and self.counts[digit] == 0:
+            missing_load = digit not in loaded if self.balance_digits else self.counts[digit] == 0
+            if digit in self.latched and missing_load:
                 self.latched[digit] += np.clip(target[indices] - self.latched[digit], -recovery, recovery)
             if digit in self.latched:
                 target[indices] = self.latched[digit] + np.clip(

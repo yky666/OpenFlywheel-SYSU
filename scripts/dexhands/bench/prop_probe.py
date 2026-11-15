@@ -625,6 +625,7 @@ class BimanualScrewProbe(PropProbe):
                         measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
                         if cylindrical
                         else None,
+                        loaded_fingers=row["fingers"],
                     )
                 )
                 yield self.command(arm, point, rotation, hand)
