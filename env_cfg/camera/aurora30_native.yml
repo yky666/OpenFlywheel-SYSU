@@ -28,3 +28,4 @@ cam_third:
     - 0.459
     - 0.6892
 default_frequency: null
+capture_every_render: true

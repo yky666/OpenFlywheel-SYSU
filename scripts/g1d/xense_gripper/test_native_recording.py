@@ -1,6 +1,9 @@
 from types import SimpleNamespace
 import unittest
 
+from omegaconf import OmegaConf
+
+from env.camera_manager.camera_pose import pop_capture_frequency, split_camera_config
 from scripts.g1d.xense_gripper.expert import capture_native_rgb
 from scripts.g1d.xense_gripper.native_recording import native_rgb_reference
 
@@ -22,6 +25,18 @@ class NativeRgbAssociationTests(unittest.TestCase):
             native_rgb_reference(env, 2.0333)
         capture_native_rgb(env, terminal=True)
         self.assertEqual(native_rgb_reference(env, 2.0333), dict(cam_head=7, cam_head_right=7, cam_third=7))
+
+    def test_render_sampling_opt_in_keeps_other_camera_frequencies(self):
+        for frequency in (None, 20, 30, 60):
+            for every_render in (False, True):
+                config = dict(default_frequency=frequency, capture_every_render=every_render, cam_head={})
+                expected = None if every_render else frequency
+                self.assertEqual(pop_capture_frequency(config), expected)
+                self.assertEqual(config, dict(cam_head={}))
+                cameras, _ = split_camera_config(
+                    OmegaConf.create(dict(default_frequency=frequency, capture_every_render=every_render, cam_head={}))
+                )
+                self.assertEqual(list(cameras), ["cam_head"])
 
     def fixture(self):
         return SimpleNamespace(

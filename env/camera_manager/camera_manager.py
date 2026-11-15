@@ -20,6 +20,7 @@ from env.camera_manager.camera_pose import (
     VISUAL_MAP,
     intrinsics,
     layout_offset,
+    pop_capture_frequency,
     pose_matrix,
     sample_camera_pose,
 )
@@ -171,7 +172,7 @@ class CameraManager:
                 config.pop("enable_tiled")
             if "colorize_depth" in config:
                 self.colorize_depth = config.pop("colorize_depth")
-            default_frequency = config.pop("default_frequency", None)
+            default_frequency = pop_capture_frequency(config)
             if "annotator" in config:
                 config.pop("annotator")
             random_config = config.pop("random", {})

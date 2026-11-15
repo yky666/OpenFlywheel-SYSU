@@ -85,9 +85,9 @@ Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Ev
 
 ### 2026-11-16 Aurora 原生倒豆与触觉接入
 - 分支 `feat/aurora-task-experts-20261116`；新增五场景30Hz配置、原生四胶垫接触/碰撞网格记录、三路RGB帧索引及终态证据，现仅倒豆专家可执行，其余三项与毛巾待适配。
-- V17确认10mm空中门限误触发；保留抬升准入、改用真实支撑接触检查落桌。V18实际回落碰桌；增加路径点减速及速度收敛，V19办公室/学校正在验证，正式成功0。GPU0排除，诊断预算80秒，原任务20秒。
-- 33项针对性测试通过；`scripts/check.sh` lint/format通过，测试收集受已锁定Web缺失 `qc_lerobot` 的两处既有导入阻塞。PR7/8/9已合并；当前Web并行更新保持。
-- 证据入口 `~/BanzhiFlywheel-data/runs/aurora_bench_20261116`；名义登记模型安装位姿/TCP和触觉光学标定待补，FEM为仿真单向输出，未连接硬件。
+- V17确认10mm空中门限误触发；保留抬升准入、改用真实支撑接触检查落桌。V18实际回落碰桌；增加路径点减速及速度收敛，V19办公室/学校已双杯抬升搬运，上海/深圳显式逐渲染帧相机配置重跑中，正式成功0。GPU0排除，诊断预算80秒，原任务20秒。
+- 39项针对性测试通过；`scripts/check.sh` lint/format通过，测试收集受已锁定Web缺失 `qc_lerobot` 的两处既有导入阻塞。PR7/8/9已合并；当前Web并行更新保持。
+- 证据入口 `~/BanzhiFlywheel-data/runs/aurora_bench_20261116`；柜台沿用已有后退至y=-.88m的避碰站位，25deg抓取CPU端点可行、原生待测；名义登记模型安装位姿/TCP和触觉光学标定待补，FEM为仿真单向输出，未连接硬件。
 
 ### 2026-11-15 学校独立远端恢复
 - 新建独立私有仓库 `yky666/BanzhiFlywheel-SYSU`，不依赖原 fork 网络；保留备份中的主仓历史与许可证。
