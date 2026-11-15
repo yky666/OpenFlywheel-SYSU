@@ -55,6 +55,20 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_full_native_uses_original_bottle_motion_rules(self):
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        self.assertEqual(BimanualScrewProbe.bottle_displacement_limit_m, 0.01)
+        self.assertIsNone(ScrewTask.bottle_displacement_limit_m)
+        raw, geometry = fixture()
+        for body in raw["bodies"].values():
+            body["pose"][0] += 0.02
+        judge = Judge(task_spec())
+        judge.update(registered_metrics(raw, geometry), 0)
+        self.assertFalse(judge.terminal)
+        self.assertFalse(judge.success)
+
     def test_full_grasp_gate_rejects_unloaded_contact_events(self):
         from scripts.dexhands.bench.grasp_gate import GraspFailure
         from scripts.dexhands.bench.prop_probe import loaded_screw_contacts

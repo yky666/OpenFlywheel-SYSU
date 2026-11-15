@@ -1,3 +1,2 @@
-Wuji2.2 full native gate rejects zero-load contact events using original 1e-6 Ns. V15 left first-touch latch lost index load during settling and stops before right approach.
-Added opt-in bounded 3 mrad/frame closure recovery toward nominal closed targets when loaded contact is lost; maintain the same closure during verification/regrasp. Native displacement/tilt/collision gates unchanged. V16 will compare 15/30/50 mrad initial preload on GPUs1–3. GPU0 released. Full native and standard QA pending.
-Focused regression imports are lint-clean; 82 focused tests passed before import-only cleanup.
+Full Wuji screw controller uses the original task specification for bottle motion. Removed inherited contact-probe-only 10 mm translation abort from full-task control; original loaded contacts, tilt, speed, thread, collision and motion rules stay in the native judge. Contact probes retain 10 mm debug cutoff.
+V22 source-screened same-height/diagonal opposed thumb-index grasps are running on GPUs1–3. V23 will compare low-preload original wrap under the actual full-task rules. GPU0 released. No full native or standard QA success yet.

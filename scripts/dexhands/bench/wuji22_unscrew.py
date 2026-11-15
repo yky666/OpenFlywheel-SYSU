@@ -158,6 +158,9 @@ def create_telemetry(env, world):
 
 class ScrewTask(BimanualScrewProbe):
     prop_label = "bottle"
+    # Full-task motion is judged by the original native specification.
+    # The separate contact probe has an extra 10 mm debugging cutoff.
+    bottle_displacement_limit_m = None
 
     def __init__(self, env):
         if env.task_name != "g1d_bimanual_unscrew":

@@ -340,6 +340,8 @@ class BimanualScrewTelemetry:
 class BimanualScrewProbe(PropProbe):
     """Verify left-body stabilization before the outer-palm right-cap approach."""
 
+    bottle_displacement_limit_m = 0.01
+
     def __init__(self, env):
         super().__init__(env)
         self.telemetry.close()
@@ -485,7 +487,12 @@ class BimanualScrewProbe(PropProbe):
         super().check_held()
         rows = self.telemetry.sample()
         start = getattr(self, "bottle_start", None)
-        if start is not None and np.linalg.norm(self.telemetry.bodies()["bottle"][0] - start) > 0.01:
+        limit = getattr(self, "bottle_displacement_limit_m", 0.01)
+        if (
+            limit is not None
+            and start is not None
+            and np.linalg.norm(self.telemetry.bodies()["bottle"][0] - start) > limit
+        ):
             raise GraspFailure("bottle_displaced_during_bimanual_grasp")
         if rows["bottle"]["upright_deg"] > 15:
             raise GraspFailure("bottle_tilt_exceeds_15_degrees")
@@ -598,7 +605,8 @@ class BimanualScrewProbe(PropProbe):
             )
             self.grasp_closures[arm.arm_key] = closure
             for index in range(90):
-                if np.linalg.norm(self.telemetry.bodies()["bottle"][0] - body_start) > 0.01:
+                limit = getattr(self, "bottle_displacement_limit_m", 0.01)
+                if limit is not None and np.linalg.norm(self.telemetry.bodies()["bottle"][0] - body_start) > limit:
                     raise GraspFailure("bottle_displaced_during_bimanual_grasp")
                 self.check_held()
                 row = self.telemetry.sample()[label]
