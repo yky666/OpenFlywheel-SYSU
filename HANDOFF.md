@@ -1,6 +1,5 @@
-## 2026-11-15 Correct mirrored right palm and require left stabilization
-- Existing 473-frame cap replay is right-hand contact probing only. It used the left palm normal for the mirrored right hand, putting the wrist on the inner side.
-- A first retry still selected the old signed-search entry and was stopped before grasp; bind the candidate to its bilateral entry and reject mismatches in preflight. New cap candidate uses hand-specific outer-palm poses, left-body contact verification before right-cap approach, separate native body/cap ledgers and unchanged forbidden-contact rules. It remains a bimanual-grasp probe until the screw trajectory and original success judge are integrated.
-- Cup table-height transition is fixed. Cup, phone and folder native trials continue on GPUs1–3; GPU0 stays excluded. Duplicate owned idle allocations were released through their normal stop files.
-- The bilateral recorder resolves bottle/cap from the existing articulation body view, with native body-local bounds, instead of looking up an unregistered second layout role.
-- Full native task success and standard QA remain pending. Repository-wide checks still fail collection because qc_lerobot is missing in the web export.
+## 2026-11-15 Bilateral outer-palm screw grasp debugging
+- The archived 473-frame clip only probes right-cap contact and uses the left palm normal for the mirrored right hand. Web labels now explain this scope.
+- Bind the new bilateral candidate to prop_pinch_probe_v1. Resolve bottle/cap from one native articulation, require left-body stability before right approach, and retain native contact/geometry limits. Replan reachable outer-palm swivel and hover from measured native frames. Left-body grasp uses assigned finger contacts; the right cap keeps thumb/index contact scope.
+- Cup and phone native trials continue on GPUs1–3; GPU0 remains released. Folder still loses opposed contact at lift. Serial cup trial failed at transfer endpoint; its two videos are archived on the page.
+- Full screw trajectory, original screw judge integration and standard QA remain pending. Focused CPU contracts pass; repository-wide collection lacks qc_lerobot in the web export.

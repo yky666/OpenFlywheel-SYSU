@@ -21,9 +21,21 @@ class PropScopeTests(unittest.TestCase):
             position, rotation = outer_palm_target(proposal, point, side)
             self.assertGreater(sign * (position[0] - point[0]), 0.08)
             self.assertGreater(np.dot(rotation.apply([0, sign, 0]), [-sign, 0, 0]), 0.9)
+            for swivel in [-180, -90, -30, 30, 90, 180]:
+                root, turned = outer_palm_target(proposal, point, side, swivel)
+                self.assertGreater(sign * (root[0] - point[0]), 0.08)
+                self.assertGreater(np.dot(turned.apply([0, sign, 0]), [-sign, 0, 0]), 0.9)
             np.testing.assert_allclose(position + rotation.apply(proposal["pinch_midpoint_hand_frame_m"]), point)
         with self.assertRaises(ValueError):
             outer_palm_target(proposal, point, "unknown")
+
+    def test_screw_body_wrap_and_two_digit_cap_keep_distinct_contact_scopes(self):
+        from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS
+
+        self.assertEqual(SCREW_GRASP_DIGITS["left"], {"thumb", "index", "middle", "ring", "little"})
+        self.assertEqual(SCREW_GRASP_DIGITS["right"], {"thumb", "index"})
+        self.assertNotIn("palm", set.union(*SCREW_GRASP_DIGITS.values()))
+        self.assertNotIn("wrist", set.union(*SCREW_GRASP_DIGITS.values()))
 
     def test_bimanual_recorder_reads_bodies_from_one_registered_assembly(self):
         from types import SimpleNamespace
@@ -75,6 +87,7 @@ class PropScopeTests(unittest.TestCase):
             open_by_side={"left": np.zeros(2)},
             closed_by_side={"left": np.ones(2)},
             profile=SimpleNamespace(_replace=lambda **kwargs: None),
+            planners={"left": SimpleNamespace(preferred_seeds=[])},
             arm_mesh_guard=SimpleNamespace(planning_hand_targets={}),
             move=move,
             wait_pose=lambda *args: iter(()),

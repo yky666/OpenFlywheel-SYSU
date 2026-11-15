@@ -16,6 +16,8 @@ from scripts.dexhands.cup_grasp_demo import HANDS, HandArm
 from scripts.g1d.dexterous_contacts import build_finger_links, finger_contacts
 from scripts.g1d.dexterous_prop_adapter import validate_hand_target, wrist_target
 
+SCREW_GRASP_DIGITS = {"left": {"thumb", "index", "middle", "ring", "little"}, "right": {"thumb", "index"}}
+
 
 class PropTelemetry:
     def __init__(self, expert, output):
@@ -176,12 +178,15 @@ class PropProbe(FeedbackPour):
         raise GraspFailure("grasp_probe_only_full_task_trajectory_pending")
 
 
-def outer_palm_target(proposal, point, side):
+def outer_palm_target(proposal, point, side, swivel_deg=0):
     """Use each registered hand's own palm normal and approach from its outer side."""
     if side not in {"left", "right"}:
         raise ValueError("Registered left or right hand required")
+    if not np.isfinite(swivel_deg) or abs(swivel_deg) > 180:
+        raise ValueError("Finite bounded outer-palm swivel required")
     sign = -1 if side == "left" else 1
-    position, rotation = wrist_target(proposal, point, [0, -1, 0], [-sign, 0, 0], [0, sign, 0])
+    axis = base.demo.Rotation.from_rotvec([np.radians(swivel_deg), 0, 0]).apply([0, -1, 0])
+    position, rotation = wrist_target(proposal, point, axis, [-sign, 0, 0], [0, sign, 0])
     if sign * (position[0] - point[0]) <= 0:
         raise ValueError("Pinch proposal places the palm on the inner side")
     return position, rotation
@@ -209,7 +214,7 @@ class BimanualScrewTelemetry:
             tuple(sorted((self.robot_root + "/" + link, self.paths[label])))
             for side, label in [("left", "bottle"), ("right", "target")]
             for link, digit in self.mapping[side].items()
-            if digit in {"thumb", "index"}
+            if digit in SCREW_GRASP_DIGITS[side]
         }
         import omni.usd
         from pxr import Usd, UsdGeom
@@ -312,8 +317,9 @@ class BimanualScrewProbe(PropProbe):
         self.arm_mesh_guard.scene_obstacles = (table, object_hull(self, "target"))
         self.arm_mesh_guard.scene_allowed_pairs = tuple(
             (name, "target")
-            for name, *_ in self.arm_mesh_guard.geometry.colliders
-            if name.startswith(("l_thumb_", "l_index_", "r_thumb_", "r_index_"))
+            for side in ["left", "right"]
+            for name, digit in self.telemetry.mapping[side].items()
+            if digit in SCREW_GRASP_DIGITS[side]
         )
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
@@ -339,13 +345,19 @@ class BimanualScrewProbe(PropProbe):
             open_hand, closed_hand = self.open_by_side[side], self.closed_by_side[side]
             centre = self.telemetry.bodies()["bottle" if side == "left" else "cap"][0]
             point = centre.copy()
+            frame = self.case.get("cap_grasp_frames", {}).get(side, {})
             if side == "left":
-                point[2] = self.table + self.case.get("bottle_grasp_height_m", 0.11)
-            _, rotation = outer_palm_target(self.proposals[side]["open"], point, side)
+                point[2] = self.table + frame.get("height_m", self.case.get("bottle_grasp_height_m", 0.11))
+            _, rotation = outer_palm_target(self.proposals[side]["open"], point, side, frame.get("swivel_deg", 0))
+            self.planners[arm.arm_key].preferred_seeds = [np.asarray(q) for q in frame.get("goals", {}).values()]
             sign = -1 if side == "left" else 1
-            approach = point + [sign * 0.10, 0, 0]
+            approach = point + [sign * frame.get("approach_m", 0.10), 0, 0]
             self.profile = self.profile._replace(preshape=open_hand, closed=closed_hand)
-            for destination, phase in [(approach + [0, 0, 0.08], "hover"), (approach, "approach"), (point, "align")]:
+            for destination, phase in [
+                (approach + [0, 0, frame.get("hover_m", 0.08)], "hover"),
+                (approach, "approach"),
+                (point, "align"),
+            ]:
                 self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
                 yield from self.move(arm, destination, rotation, open_hand, 90, phase + "_" + label)
                 yield from self.wait_pose(arm, label, destination, rotation)
