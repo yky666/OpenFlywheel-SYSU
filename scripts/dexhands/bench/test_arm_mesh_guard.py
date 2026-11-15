@@ -199,6 +199,12 @@ class ArmMeshGuardTest(unittest.TestCase):
             result = planner.solve(target, Rotation.identity())
             optimizer.assert_not_called()
         np.testing.assert_array_equal(result, preferred)
+        planner.goal_cache.clear()
+        planner.lower[1] = preferred[1] + 1e-8
+        with patch("scripts.dexhands.bench.pose_plan.least_squares") as optimizer:
+            result = planner.solve(target, Rotation.identity())
+            optimizer.assert_not_called()
+        self.assertGreaterEqual(result[1], planner.lower[1])
         self.assertTrue(planner.last_report["reused_preferred_goal"])
         self.assertGreater(planner.solution_filter.call_count, 0)
         planner.goal_cache.clear()

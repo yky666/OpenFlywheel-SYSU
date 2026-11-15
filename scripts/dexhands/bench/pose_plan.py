@@ -70,8 +70,10 @@ class PosePlanner:
             candidate = np.asarray(candidate, dtype=float)
             if candidate.shape != seed.shape or not np.isfinite(candidate).all():
                 continue
-            if not ((candidate >= self.lower) & (candidate <= self.upper)).all():
-                continue
+            # Model-file and native float32 bounds may differ by rounding.
+            # As with optimizer starts, project into the current native range,
+            # then recheck pose accuracy and geometry on that exact vector.
+            candidate = np.clip(candidate, self.lower, self.upper)
             candidate_error = residual(candidate)
             if (
                 np.linalg.norm(candidate_error[:3]) <= 0.004
