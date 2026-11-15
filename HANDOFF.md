@@ -1,5 +1,5 @@
-## 2026-11-15 Temporarily release GPU0
-- GPU0 main reservation released to classmates; stop stale legacy waiters that could reclaim it. GPUs1-3 remain assigned to this user.
-- Dispatch reads the explicit run GPU policy; legacy shared-GPU0 launcher fails before reservation when GPU0 is excluded.
-- Bench cup stays on GPU1; phone/folder share our own GPU2 with >=11 GiB start and 4 GiB free-memory stop; same-user towel jobs use GPU3.
-- Original native/QA criteria unchanged; all completed debug videos continue publishing.
+## 2026-11-15 Balanced opposed contact closure
+- Corrected folder geometry still moves forward during closure, leaving the top thumb outside the edge while the index remains in contact.
+- Optional balanced closure holds the first contacting digit until thumb/index both report contact twice, then returns toward the admitted path in <=0.02 rad increments.
+- Full native bilateral stability, slip, collision and whole-shape lift gates remain mandatory; phone default closure unchanged.
+- GPU0 stays excluded; folder retries share our GPU2 with free-memory protection and publish both real failure cameras.

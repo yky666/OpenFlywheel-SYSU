@@ -170,5 +170,23 @@ class CupForbiddenContactTest(unittest.TestCase):
                 control_step_limit(dict(control_step_limit=value))
 
 
+class BalancedClosureTests(unittest.TestCase):
+    def test_first_digit_waits_for_real_opposing_contact_then_tightens_gradually(self):
+        from scripts.dexhands.bench.contact_control import BalancedContactClosure
+
+        names = [digit + "_joint" for digit in ["thumb", "index", "middle", "ring", "little"]]
+        control = BalancedContactClosure(names)
+        first = control.update(np.ones(5), np.zeros(5), ["index"])
+        self.assertEqual(first[1], 0)
+        self.assertEqual(first[0], 1)
+        second = control.update(np.ones(5), first, ["index", "thumb"])
+        self.assertEqual(second[1], 0)
+        third = control.update(np.ones(5), second, ["index", "thumb"])
+        self.assertAlmostEqual(third[1], 0.02)
+        self.assertEqual(third[0], 1)
+        with self.assertRaisesRegex(RuntimeError, "sensor"):
+            control.update(np.ones(5), third, ["index", "thumb"], "disconnected")
+
+
 if __name__ == "__main__":
     unittest.main()

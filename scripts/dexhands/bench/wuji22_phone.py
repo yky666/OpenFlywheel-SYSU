@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
+from scripts.dexhands.bench.contact_control import BalancedContactClosure, ClosureTrajectory, ContactClosure
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.prop_probe import PropProbe
@@ -297,6 +297,11 @@ class PhoneTask(JointSegments, PropProbe):
             yield from self.wait_pose(arm, "target", goal, rotation)
         self.phase = "close_" + self.prop_label + "_thumb_index"
         closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
+        balanced = (
+            BalancedContactClosure(arm.robot.gripper_joints_name)
+            if self.pinch_plan.get("balance_contact_close")
+            else None
+        )
         anchor = self.object("target")[0].copy()
         for index in range(90):
             if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
@@ -317,6 +322,8 @@ class PhoneTask(JointSegments, PropProbe):
                     row["fingers"],
                     row["sensor_error"],
                 )
+            if balanced is not None:
+                hand = balanced.update(hand, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")

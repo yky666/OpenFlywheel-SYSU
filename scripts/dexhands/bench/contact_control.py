@@ -97,3 +97,32 @@ class ClosureTrajectory:
         position = float(fraction) * (len(self.values) - 1)
         index = min(int(position), len(self.values) - 2)
         return self.values[index] + (position - index) * (self.values[index + 1] - self.values[index])
+
+
+class BalancedContactClosure:
+    """Hold the first contacting digit until the opposing digit catches up."""
+
+    def __init__(self, names):
+        self.indices = digit_indices(names)
+        self.latched = {}
+        self.both_frames = 0
+        self.bilateral = False
+
+    def update(self, requested, previous, fingers, sensor_error=None):
+        if sensor_error:
+            raise RuntimeError("Native contact sensor unavailable during balanced closure")
+        target = np.asarray(requested, float).copy()
+        observed = {"thumb", "index"}.intersection(fingers)
+        self.both_frames = self.both_frames + 1 if len(observed) == 2 else 0
+        self.bilateral |= self.both_frames >= 2
+        if not self.bilateral and len(observed) == 1:
+            digit = next(iter(observed))
+            if digit not in self.latched:
+                self.latched[digit] = np.asarray(previous)[self.indices[digit]].copy()
+        for digit, anchor in self.latched.items():
+            indices = self.indices[digit]
+            if self.bilateral:
+                anchor = anchor + np.clip(target[indices] - anchor, -0.02, 0.02)
+                self.latched[digit] = anchor.copy()
+            target[indices] = anchor
+        return target
