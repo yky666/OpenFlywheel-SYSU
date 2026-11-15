@@ -1,3 +1,5 @@
+> **学校独立维护仓库（2026-11-15）**：本仓库由团队持有的 Git 备份恢复，不属于 GitHub fork 网络。保留原代码历史、许可证和署名。默认 `main` 是仿真主仓，`school-web` 分支是学校版独立 Web 源码；`BanzhiFlywheelWeb` 子模块指向本仓的该分支。现有服务器运行状态、数据集及共享 Assets 不随 Git 推送自动发布。
+
 <h1 align="center">BanzhiFlywheel</h1>
 
 <h3 align="center">基于多智能体的 Real2Sim2Real 闭环自进化平台</h3>
