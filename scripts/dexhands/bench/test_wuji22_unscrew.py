@@ -67,7 +67,17 @@ class NativeWujiScrewTests(unittest.TestCase):
             node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "restore_reset_pose"
         )
         original = Mock()
-        namespace = dict(original_reset=original, self=SimpleNamespace(robot_manager=SimpleNamespace(robot_key=[])))
+        positions, velocities = object(), object()
+        key = SimpleNamespace(
+            data=SimpleNamespace(
+                joint_pos_target=SimpleNamespace(clone=lambda: positions),
+                joint_vel_target=SimpleNamespace(clone=lambda: velocities),
+            ),
+            write_joint_state_to_sim=Mock(),
+        )
+        namespace = dict(
+            original_reset=original, self=SimpleNamespace(robot_manager=SimpleNamespace(robot_key=[key, key]))
+        )
         exec(
             compile(ast.fix_missing_locations(ast.Module(body=[method], type_ignores=[])), str(source), "exec"),
             namespace,
@@ -75,6 +85,7 @@ class NativeWujiScrewTests(unittest.TestCase):
         layout_joints = [{"left_arm": [0] * 7}]
         namespace["restore_reset_pose"](layout_joints, preserve=True)
         original.assert_called_once_with(layout_joints, preserve=True)
+        key.write_joint_state_to_sim.assert_called_once_with(positions, velocities)
 
     def test_only_assigned_opposing_digits_count_and_swapping_hands_fails(self):
         raw, geometry = fixture()

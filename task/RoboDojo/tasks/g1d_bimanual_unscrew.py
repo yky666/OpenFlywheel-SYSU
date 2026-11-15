@@ -70,7 +70,7 @@ class G1dBimanualUnscrewCommon:
                 if id(key) in seen:
                     continue
                 seen.add(id(key))
-                key.write_joint_state_to_sim(key.data.default_joint_pos.clone(), key.data.default_joint_vel.clone())
+                key.write_joint_state_to_sim(key.data.joint_pos_target.clone(), key.data.joint_vel_target.clone())
 
         self.robot_manager.set_robot_init_pose = restore_reset_pose
         original = self.take_action_batch

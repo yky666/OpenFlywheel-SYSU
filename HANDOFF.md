@@ -1,5 +1,5 @@
 ## 2026-11-15 Restore full native screw reset against current robot-manager API
-- Full Wuji trajectory and original TaskEnv reward binding are implemented. First full-entry startup exposed old restore_reset_pose wrapper missing current layout init_joints argument; it now forwards all arguments before reset-only native state restoration.
+- Full Wuji trajectory and original TaskEnv reward binding are implemented. First full-entry startup exposed old restore_reset_pose wrapper missing current layout init_joints argument; it now forwards all arguments and restores the resolved motor targets, including layout-specified joints, at reset only.
 - All prior measured-position wraps passed continuous native left-body contact and body-speed stability. Two tucked-right probes continue on GPUs2/3; requeue corrected full TaskEnv on GPU1. Full native success and standard QA are still pending.
 - Source hand self-collision coverage includes l_/r_. Adjacent Wuji knuckle housings use exact nonintersection; moving phalanges/head/torso/other-hand use 3 mm. Native contact audit threshold is 1e-6 Ns. GPU0 released; private bottle x=0.
 - Validation: focused suite previously 55/55; reset-forwarding regression now added. Public web 72eb7b8 shows live control steps, real failure histories and separate QA. Broader test collection has missing qc_lerobot in web export.
