@@ -1,7 +1,7 @@
-"""Orthographic ray observations of recorded analytic simulation fixtures.
+"""Orthographic observations of recorded simulation collision geometry.
 
-This observes the same sphere/box shapes and measured poses as PhysX. It does
-not invent contact masks or apply forces. +Z points from the gel into the gap.
+This observes sphere/box poses or native particle positions and collision radii.
+It does not apply forces. +Z points from the gel into the gap.
 The G1-WS effective FEM area is cropped from the CAD pad, without rescaling CAD.
 """
 
@@ -54,6 +54,33 @@ def depth_from_scene(pad_world, objects, geometry, *, include_clearance=False):
     nearest = np.full(len(origins), np.inf)
     for name, state in objects.items():
         geo = geometry[name]
+        if geo["kind"] == "particle_cloud":
+            # Use the recorded solver particles and explicitly supplied collision
+            # radius. A render mesh or an estimated fabric thickness is insufficient.
+            centres = np.asarray(state["particle_centres_world_m"], dtype=float)
+            radius = float(geo["collision_radius_m"])
+            if centres.ndim != 2 or centres.shape[1] != 3 or not np.isfinite(centres).all():
+                raise ValueError("Invalid recorded particle positions")
+            if not np.isfinite(radius) or radius <= 0:
+                raise ValueError("Invalid solver particle collision radius")
+            local = (centres - pad[:3, 3]) @ pad[:3, :3]
+            visible = (
+                (np.abs(local[:, 0]) <= ACTIVE_WIDTH_M / 2 + radius)
+                & (np.abs(local[:, 1]) <= ACTIVE_HEIGHT_M / 2 + radius)
+                & (local[:, 2] + radius >= -0.004)
+                & (local[:, 2] - radius <= 0.005)
+            )
+            for centre in local[visible]:
+                radial_squared = np.sum((origins[:, :2] - centre[:2]) ** 2, axis=1)
+                discriminant = radius**2 - radial_squared
+                half_chord = np.sqrt(np.maximum(discriminant, 0))
+                entry = centre[2] + 0.004 - half_chord
+                inside = (discriminant >= 0) & (entry < 0) & (entry + 2 * half_chord >= 0)
+                if np.any(inside):
+                    raise ValueError("Particle penetrates behind tactile ray origin")
+                valid = (discriminant >= 0) & (entry >= 0) & (entry <= 0.009)
+                nearest = np.minimum(nearest, np.where(valid, entry, np.inf))
+            continue
         t = object_matrix(state["pose_wxyz"])
         o = (world_origins - t[:3, 3]) @ t[:3, :3]
         d = world_dir @ t[:3, :3]

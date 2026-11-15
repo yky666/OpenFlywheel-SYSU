@@ -66,8 +66,12 @@ def main():
     sim = sim_utils.SimulationContext(sim_utils.SimulationCfg(dt=dt, device=args.device))
     cfg = sim_utils.DomeLightCfg(intensity=1800)
     cfg.func("/World/Light", cfg)
-    cfg = sim_utils.GroundPlaneCfg(color=(0.25, 0.28, 0.32))
-    cfg.func("/World/Floor", cfg)
+    cfg = sim_utils.CuboidCfg(
+        size=(100.0, 100.0, 0.02),
+        collision_props=sim_utils.CollisionPropertiesCfg(),
+        visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(0.25, 0.28, 0.32)),
+    )
+    cfg.func("/World/Floor", cfg, translation=(0, 0, -0.01))
     cfg = sim_utils.CuboidCfg(
         size=(0.55, 0.85, 0.04),
         collision_props=sim_utils.CollisionPropertiesCfg(),
