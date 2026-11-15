@@ -28,8 +28,10 @@ def lift_reference(current, origin_xy, ceiling_z, elapsed_s):
         or not np.isfinite(np.r_[current, origin_xy, ceiling_z, elapsed_s]).all()
     ):
         raise ValueError("Finite measured lift pose required")
+    # Invert the existing position-command gain (1.5/s). A one-frame
+    # lookahead yielded only 1.5/30 of the intended Cartesian speed.
     speed = min(0.04, 0.04 * max(0, elapsed_s))
-    return np.r_[origin_xy, min(float(ceiling_z), current[2] + speed / 30)]
+    return np.r_[origin_xy, min(float(ceiling_z), current[2] + speed / 1.5)]
 
 
 class JointSegments:

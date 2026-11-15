@@ -13,6 +13,50 @@ from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 
 class ArmMeshGuardTest(unittest.TestCase):
+    def test_asymmetric_cup_support_uses_same_convex_vertices_as_the_sweep(self):
+        from copy import deepcopy
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+        geometry = RobotGeometry.__new__(RobotGeometry)
+        geometry.margin = 0.003
+        geometry.colliders = []
+        geometry.self_pairs = {"left": np.empty((0, 2), dtype=int)}
+        geometry.active_indices = {"left": np.array([], dtype=int)}
+        pose = np.eye(4)
+        pose[:3, 3] = [0.4, 0, 0]
+        dummy = geometry.hull("distant_robot", np.array([[x, y, z] for x in [9, 10] for y in [9, 10] for z in [9, 10]]))
+        geometry.world = lambda *args: ([dummy], {"hand": pose})
+        vertices = np.array(
+            [
+                [x + 0.4, y, z]
+                for x, y in [(0.04, 0), (-0.02, 0.03), (-0.02, -0.03), (0.04, 0.015)]
+                for z in [0.002, 0.1]
+            ]
+        )
+        cup = geometry.hull("source_cup", vertices)
+        table = geometry.hull("table", np.array([[x, y, z] for x in [-1, 1] for y in [-1, 1] for z in [-0.02, 0]]))
+        arm = SimpleNamespace(
+            arm_key="left",
+            robot=SimpleNamespace(ee_link_name="hand"),
+            pose=lambda: (pose[:3, 3].copy(), Rotation.identity()),
+        )
+        expert = OpposedPinchPour.__new__(OpposedPinchPour)
+        expert.arms, expert.objects, expert.grasp_hand = [arm], ["source_cup"], {"left": np.zeros(20)}
+        expert.arm_mesh_guard = SimpleNamespace(geometry=geometry)
+        expert.table_hull = table
+        expert.collision_hulls = lambda label: [cup]
+        expert.refresh_scene_guard(arm)
+        carried = expert.arm_mesh_guard.scene_carried
+        self.assertTrue(geometry.clear({}, None, "left", obstacles=[table], carried=carried)[0])
+        wrong = deepcopy(carried)
+        wrong[0]["support_contacts"]["table"]["initial_center_xy"] = ((cup["lo"] + cup["hi"]) / 2)[:2].tolist()
+        self.assertFalse(geometry.clear({}, None, "left", obstacles=[table], carried=wrong)[0])
+        pose[0, 3] += 0.003
+        self.assertFalse(geometry.clear({}, None, "left", obstacles=[table], carried=carried)[0])
+
     def test_supplied_planning_contract_detects_overlap_without_asset_contract_write(self):
         source = """<robot name="fixture"><link name="AGV_link"/>
 <link name="torso_link"><collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision></link>

@@ -120,18 +120,21 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             label = self.objects[self.arms.index(active_arm)]
             position, rotation = active_arm.pose()
             held_vertices = np.concatenate([piece["vertices"] for piece in hulls.pop(label)])
+            local_hull = guard.geometry.hull(label, rotation.inv().apply(held_vertices - position))
+            measured_vertices = rotation.apply(local_hull["vertices"]) + position
             # A conservative outer bound is enough for the moving cup. Preserve
             # the stationary cup's separate walls so its empty opening stays free.
             guard.scene_carried = [
                 dict(
                     name=label,
                     anchor_link=active_arm.robot.ee_link_name,
-                    vertices_local=rotation.inv().apply(held_vertices - position),
+                    vertices_local=local_hull["vertices"],
+                    _local_hull=local_hull,
                     support_contacts={
                         self.table_hull["name"]: dict(
-                            initial_bottom_z=float(held_vertices[:, 2].min()),
+                            initial_bottom_z=float(measured_vertices[:, 2].min()),
                             until_bottom_z=float(self.table_hull["hi"][2] + 2 * guard.geometry.margin),
-                            initial_center_xy=((held_vertices.min(0) + held_vertices.max(0))[:2] / 2).tolist(),
+                            initial_center_xy=measured_vertices.mean(0)[:2].tolist(),
                         )
                     },
                 )

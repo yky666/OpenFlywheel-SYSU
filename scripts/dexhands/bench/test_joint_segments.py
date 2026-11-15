@@ -65,9 +65,17 @@ class JointSegmentsTests(unittest.TestCase):
         current = np.array([0.2, -0.6, 0.8])
         point = lift_reference(current, [0.2, -0.6], 0.801, 2)
         np.testing.assert_allclose(point, [0.2, -0.6, 0.801])
-        self.assertLessEqual(lift_reference(current, current[:2], 1.2, 1)[2] - current[2], 0.04 / 30 + 1e-12)
+        self.assertLessEqual(lift_reference(current, current[:2], 1.2, 1)[2] - current[2], 0.04 / 1.5 + 1e-12)
         with self.assertRaises(ValueError):
             lift_reference([0, 0, float("nan")], [0, 0], 1, 1)
+
+    def test_vertical_reference_accounts_for_existing_position_servo_gain(self):
+        position = np.array([0.2, -0.6, 0.8])
+        for index in range(180):
+            target = lift_reference(position, position[:2], 1.16, (index + 1) / 30)
+            position += 1.5 * (target - position) / 30
+        self.assertGreater(position[2] - 0.8, 0.20)
+        self.assertLess(position[2], 1.16)
 
     def test_nonfinite_or_wrong_dimension_is_rejected(self):
         for goal in [np.ones(6), np.full(7, np.nan)]:
