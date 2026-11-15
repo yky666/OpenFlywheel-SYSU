@@ -384,6 +384,37 @@ class PhoneTask(JointSegments, PropProbe):
             yield from self.wait_pose(arm, "target", point, orientation, frames=90)
         raise GraspFailure("measured_phone_centroid_not_arrived_" + phase)
 
+    def release_phone(self, arm, goal, goal_rotation):
+        start = self.hand[arm.grip_key].copy()
+        release_frames = int(self.case.get("phone_release_frames", 60))
+        if not 15 <= release_frames <= 60:
+            raise ValueError("Bounded finger release duration required")
+        order = self.case.get("phone_release_order", "simultaneous")
+        if order not in {"simultaneous", "thumb_first"}:
+            raise ValueError("Unknown physical finger release order")
+        targets = [self.open_hand]
+        if order == "thumb_first":
+            from scripts.dexhands.bench.contact_control import digit_indices
+
+            thumb = digit_indices(arm.robot.gripper_joints_name)["thumb"]
+            thumb_open = start.copy()
+            thumb_open[thumb] = self.open_hand[thumb]
+            targets.insert(0, thumb_open)
+        for stage, target in enumerate(targets):
+            self.phase = "release_phone_thumb" if len(targets) == 2 and stage == 0 else "release_phone_into_box"
+            start = self.hand[arm.grip_key].copy()
+            for index in range(release_frames):
+                self.check_held()
+                yield self.command(arm, goal, goal_rotation, start + (index + 1) / release_frames * (target - start))
+            if len(targets) == 2 and stage == 0:
+                for _ in range(45):
+                    self.check_held()
+                    if "thumb" not in self.telemetry.sample()["target"]["fingers"]:
+                        break
+                    yield self.command(arm, goal, goal_rotation, target)
+                else:
+                    raise GraspFailure("thumb_release_not_confirmed")
+
     def actions(self):
         arm, lift, rotation = yield from self.grip_actions()
         if self.case.get("phone_inhand_pivot_deg"):
@@ -457,16 +488,7 @@ class PhoneTask(JointSegments, PropProbe):
         self.gate.acquired.clear()
         self.gate.lifted.clear()
         self.grasp_hand.pop(arm.arm_key, None)
-        start = self.hand[arm.grip_key].copy()
-        self.phase = "release_phone_into_box"
-        release_frames = int(self.case.get("phone_release_frames", 60))
-        if not 15 <= release_frames <= 60:
-            raise ValueError("Bounded finger release duration required")
-        for index in range(release_frames):
-            self.check_held()
-            yield self.command(
-                arm, goal, goal_rotation, start + (index + 1) / release_frames * (self.open_hand - start)
-            )
+        yield from self.release_phone(arm, goal, goal_rotation)
         retreat = goal + [0.10, 0, 0.14]
         yield from self.move(arm, retreat, goal_rotation, self.open_hand, 120, "withdraw_phone_hand")
         yield from self.wait_pose(arm, "target", retreat, goal_rotation)

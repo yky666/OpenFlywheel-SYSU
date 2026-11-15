@@ -189,6 +189,44 @@ class PhonePivotTests(unittest.TestCase):
         with self.assertRaisesRegex(GraspFailure, "opposed_phone_contact_lost"):
             PhoneTask.check_held(expert)
 
+    def test_thumb_first_release_keeps_index_closed_until_thumb_detaches(self):
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        arm = SimpleNamespace(
+            grip_key="hand",
+            robot=SimpleNamespace(
+                gripper_joints_name=[digit + "_joint" for digit in ["thumb", "index", "middle", "ring", "little"]]
+            ),
+        )
+        actions = []
+        expert = SimpleNamespace(
+            case=dict(phone_release_frames=15, phone_release_order="thumb_first"),
+            hand={"hand": np.ones(5)},
+            open_hand=np.zeros(5),
+            check_held=lambda: None,
+        )
+
+        def command(arm, point, rotation, hand):
+            expert.hand["hand"] = hand.copy()
+            actions.append(hand.copy())
+            return {"hand": hand.copy()}
+
+        expert.command = command
+        expert.telemetry = SimpleNamespace(
+            sample=lambda: {"target": {"fingers": ["thumb"] if expert.hand["hand"][0] > 0.05 else []}}
+        )
+        list(PhoneTask.release_phone(expert, arm, np.zeros(3), Rotation.identity()))
+        self.assertEqual(len(actions), 30)
+        self.assertTrue(all(row[1] == 1 for row in actions[:15]))
+        np.testing.assert_array_equal(actions[-1], np.zeros(5))
+        expert.hand["hand"] = np.ones(5)
+        expert.telemetry.sample = lambda: {"target": {"fingers": ["thumb"]}}
+        with self.assertRaisesRegex(RuntimeError, "thumb_release_not_confirmed"):
+            list(PhoneTask.release_phone(expert, arm, np.zeros(3), Rotation.identity()))
+        self.assertEqual(expert.hand["hand"][1], 1)
+
     def test_pivot_rejects_unknown_axis(self):
         from scipy.spatial.transform import Rotation
 
