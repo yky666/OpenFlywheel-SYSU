@@ -56,8 +56,8 @@ def fixture():
 
 class NativeWujiScrewTests(unittest.TestCase):
     def test_full_grasp_gate_rejects_unloaded_contact_events(self):
-        from scripts.dexhands.bench.prop_probe import loaded_screw_contacts
         from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.prop_probe import loaded_screw_contacts
 
         contacts = {
             "empty": dict(impulses=[]),
@@ -71,6 +71,7 @@ class NativeWujiScrewTests(unittest.TestCase):
 
     def test_faster_references_fit_original_motion_limits(self):
         import numpy as np
+
         from scripts.dexhands.bench.joint_segments import segment_references
 
         start, end = np.zeros(7), np.ones(7)
