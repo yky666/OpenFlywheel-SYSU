@@ -38,11 +38,23 @@ def state_vector(frame, field):
     return np.array(result, dtype=np.float32)
 
 
+def verified_recording_frames(recording):
+    frames = [json.loads(line) for line in (recording / "frames.jsonl").read_text().splitlines()]
+    receipt = json.loads((recording / "recording_complete.json").read_text())
+    count = len(frames)
+    if receipt.get("frames") != count:
+        raise ValueError("Recording completion receipt differs from sampled frames")
+    if "executed_frames" in receipt and receipt["executed_frames"] != count:
+        raise ValueError("A sampled motor action was not executed")
+    if [frame["frame_id"] for frame in frames] != list(range(count)):
+        raise ValueError("Recording frame IDs are not contiguous")
+    return frames
+
+
 def export(recording, tactile, output, lerobot=False):
     import h5py
 
-    output.mkdir(parents=True, exist_ok=False)
-    frames = [json.loads(line) for line in (recording / "frames.jsonl").read_text().splitlines()]
+    frames = verified_recording_frames(recording)
     scene = json.loads((recording / "scene_schema.json").read_text())
     source_digest = hashlib.sha256((recording / "frames.jsonl").read_bytes()).hexdigest()
     tactile_report = json.loads((tactile / "report.json").read_text())
@@ -56,6 +68,7 @@ def export(recording, tactile, output, lerobot=False):
     action = np.stack([state_vector(f, "target_m_or_rad") for f in frames])
     if not scene.get("source_frames", "").startswith("pre-action"):
         raise ValueError("This exporter requires verified pre-action samples")
+    output.mkdir(parents=True, exist_ok=False)
     dataset = None
     if lerobot:
         from lerobot.datasets.lerobot_dataset import LeRobotDataset

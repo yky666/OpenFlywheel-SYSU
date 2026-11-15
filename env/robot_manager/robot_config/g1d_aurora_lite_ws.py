@@ -10,6 +10,7 @@ from isaaclab.sim.spawners.from_files import from_files
 from pxr import UsdPhysics, UsdShade
 
 from env.global_configs import ROBOTS_PATH
+from env.robot_manager.aurora_contract import fixed_assembly_pairs
 from env.robot_manager.robot_config.g1d import (
     LINK_MATERIALS,
     MATERIALS,
@@ -53,6 +54,7 @@ def _spawn_g1d_aurora(prim_path, cfg, *args, **kwargs):
     contract = json.loads(contract_path.read_text())
     pairs = [(a, b) for a, others in contract["filtered_pairs"].items() for b in others]
     pairs += contract["additional_internal_slider_carrier_pairs"]
+    pairs += fixed_assembly_pairs(Path(cfg.asset_path).read_text())
     for first, second in pairs:
         a, b = prim.GetChild(first), prim.GetChild(second)
         if not a.IsValid() or not b.IsValid():
