@@ -103,6 +103,37 @@ class ArmMeshGuardTest(unittest.TestCase):
             self.assertFalse(
                 geometry.clear(dict(right_slide=0.05), base, "right", obstacles=[blocker], carried=[held])[0]
             )
+            self.assertTrue(
+                geometry.clear(
+                    dict(right_slide=0.05),
+                    base,
+                    "right",
+                    obstacles=[blocker],
+                    allowed_pairs=[("held", "blocker")],
+                    carried=[held],
+                )[0]
+            )
+            self.assertFalse(
+                geometry.clear(
+                    dict(right_slide=0.05),
+                    base,
+                    "right",
+                    obstacles=[blocker],
+                    allowed_pairs=[("held", "other")],
+                    carried=[held],
+                )[0]
+            )
+            robot_blocker = geometry.hull("blocker", vertices + [0.4, 0, 0.4])
+            valid, reason = geometry.clear(
+                dict(right_slide=0.05),
+                base,
+                "right",
+                obstacles=[robot_blocker],
+                allowed_pairs=[("held", "blocker")],
+                carried=[held],
+            )
+            self.assertFalse(valid)
+            self.assertEqual(reason["kind"], "scene_clearance")
 
     def test_held_fingers_use_measured_state_unless_an_explicit_preshape_is_proposed(self):
         key = SimpleNamespace(

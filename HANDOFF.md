@@ -1,5 +1,5 @@
-## 2026-11-15 Preload the folder thumb before index insertion
-- Thumb-first closure showed only 0.001 Ns thumb impulse before the index arrived; after bilateral contact the index pushed the folder forward and the thumb was lost on lift.
-- Apply the existing bounded 0.06 rad gradual thumb preload while waiting for index contact. Original native force, slip, contact, motion and whole-object checks stay active.
-- Fine coupled cup route passed the full offline mesh sweeps for all 30 pour segments and its entry path; an isolated native candidate is running on GPU3. Other native cup/phone lanes continue.
-- GPU0 excluded. Native full-task success and standard QA remain pending.
+## 2026-11-15 Correct phone tipping direction and intended box contact
+- Thumb-first floor release tips the phone left; the current left-side release ends on the near rim. Next candidate releases near the right side, using measured tipping direction.
+- During verified placement descent only, planning recognises the task’s existing phone-to-box contact. Robot-to-box mesh clearance and the full native contact/force/containment/support/stability judge remain mandatory.
+- Folder thumb preload is prepared; isolated serial cup route is running after all entry/pour mesh sweeps passed. GPU0 excluded and GPU1-3 remain active.
+- Full native success and standard QA remain pending.

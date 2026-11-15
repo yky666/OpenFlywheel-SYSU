@@ -128,6 +128,13 @@ class PhoneTask(JointSegments, PropProbe):
             for name, *_ in guard.geometry.colliders
             if (held or self.released) and name.startswith(("r_thumb_", "r_index_"))
         ]
+        if (
+            held
+            and self.verified_lift
+            and getattr(self, "placement_descent", False)
+            and self.case.get("phone_box_placement_contact")
+        ):
+            guard.scene_allowed_pairs.append(("phone", "box"))
 
     def move(self, *args, **kwargs):
         if self.expected_task == "g1d_put_phone_into_the_box" and self.verified_lift:

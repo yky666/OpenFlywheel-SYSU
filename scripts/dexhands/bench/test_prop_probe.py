@@ -227,6 +227,40 @@ class PhonePivotTests(unittest.TestCase):
             list(PhoneTask.release_phone(expert, arm, np.zeros(3), Rotation.identity()))
         self.assertEqual(expert.hand["hand"][1], 1)
 
+    def test_phone_box_contact_is_planned_only_for_verified_placement_descent(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        arm = SimpleNamespace(
+            arm_key="right", robot=SimpleNamespace(ee_link_name="hand"), pose=lambda: (np.zeros(3), Rotation.identity())
+        )
+        guard = SimpleNamespace(geometry=SimpleNamespace(colliders=[("r_thumb_tip",), ("r_wrist",)]))
+        expert = SimpleNamespace(
+            arm_mesh_guard=guard,
+            table_hull={},
+            grasp_hand={"right": np.zeros(20)},
+            released=False,
+            verified_lift=True,
+            case=dict(phone_box_placement_contact=True),
+        )
+
+        def hull(expert, label, separate=False):
+            value = dict(name=label, vertices=np.zeros((4, 3)))
+            return [value] if separate else value
+
+        with patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", side_effect=hull):
+            PhoneTask.refresh_phone_guard(expert, arm)
+            self.assertNotIn(("phone", "box"), guard.scene_allowed_pairs)
+            expert.placement_descent = True
+            PhoneTask.refresh_phone_guard(expert, arm)
+            self.assertIn(("phone", "box"), guard.scene_allowed_pairs)
+            self.assertNotIn(("r_wrist", "box"), guard.scene_allowed_pairs)
+            expert.verified_lift = False
+            PhoneTask.refresh_phone_guard(expert, arm)
+            self.assertNotIn(("phone", "box"), guard.scene_allowed_pairs)
+
     def test_pivot_rejects_unknown_axis(self):
         from scipy.spatial.transform import Rotation
 

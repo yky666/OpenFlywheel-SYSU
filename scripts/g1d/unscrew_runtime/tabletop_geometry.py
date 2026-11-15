@@ -248,6 +248,8 @@ class RobotGeometry:
                         kind="carried_object_robot_clearance", a=body["name"], b=robot["name"], margin_m=self.margin
                     )
             for obstacle in obstacles:
+                if frozenset((body["name"], obstacle["name"])) in allowed:
+                    continue
                 label = obstacle.get("label", obstacle["name"].split("/")[0])
                 support = body.get("support_contacts", {}).get(
                     obstacle["name"], body.get("support_contacts", {}).get(label)
