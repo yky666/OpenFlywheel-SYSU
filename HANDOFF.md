@@ -1,5 +1,5 @@
-## 2026-11-15 Correct phone tipping direction and intended box contact
-- Thumb-first floor release tips the phone left; the current left-side release ends on the near rim. Next candidate releases near the right side, using measured tipping direction.
-- During verified placement descent only, planning recognises the task’s existing phone-to-box contact. Robot-to-box mesh clearance and the full native contact/force/containment/support/stability judge remain mandatory.
-- Folder thumb preload is prepared; isolated serial cup route is running after all entry/pour mesh sweeps passed. GPU0 excluded and GPU1-3 remain active.
-- Full native success and standard QA remain pending.
+## 2026-11-15 Avoid premature startup memory cancellation
+- Right-side phone retry was cancelled during USD import, before any native episode, by the steady-state 2 GiB memory guard despite later 14 GiB free. Record it as a resource interruption.
+- Use a separate 512 MiB startup floor until the native contact ledger has its first payload, then retain the existing 2 GiB running floor. No other GPU process is signalled.
+- Main and serial native cup trials continue. Folder preload candidate waits on owned GPU1. GPU0 stays excluded.
+- Native full-task success and standard QA remain pending; full repository checks still report missing qc_lerobot in the web checkout.

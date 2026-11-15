@@ -76,6 +76,12 @@ def source_admitted():
         return False
 
 
+def trial_free_memory_floor(episode):
+    trace = Path(episode) / "native_grasp_measurements.jsonl.gz"
+    initialized = trace.exists() and trace.stat().st_size > 100
+    return 2048 if initialized else 512
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--gpu", type=int, required=True)
@@ -201,10 +207,12 @@ def main():
                                     text=True,
                                 ).strip()
                             )
-                            if remaining < 2048:
-                                # Terminate this trial's process group only; holders and other jobs remain.
+                            floor = trial_free_memory_floor(root / "episodes" / case["id"])
+                            if remaining < floor:
+                                # Model import has a temporary memory peak before
+                                # recording starts. Keep its separate startup floor.
                                 os.killpg(child.pid, signal.SIGTERM)
-                                state["stop_reason"] = "trial_free_memory_below_2048_mib"
+                                state["stop_reason"] = "trial_free_memory_below_" + str(floor) + "_mib"
                                 break
                             time.sleep(2)
                         rc = child.wait()

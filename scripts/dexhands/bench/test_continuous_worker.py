@@ -48,6 +48,21 @@ class ContinuousWorkerTests(unittest.TestCase):
             (root / "episodes/done").mkdir(parents=True)
             self.assertEqual([case["id"] for case in next_cases(root)], ["pending"])
 
+    def test_startup_memory_floor_waits_for_native_recording_payload(self):
+        import gzip
+
+        from scripts.dexhands.bench.continuous_worker import trial_free_memory_floor
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.assertEqual(trial_free_memory_floor(root), 512)
+            with gzip.open(root / "native_grasp_measurements.jsonl.gz", "wt") as stream:
+                stream.flush()
+                self.assertEqual(trial_free_memory_floor(root), 512)
+                stream.write(json.dumps(dict(step=0, measurements=dict(values=list(range(200))))) + "\n")
+                stream.flush()
+                self.assertEqual(trial_free_memory_floor(root), 2048)
+
     def test_reservation_must_be_held_by_this_uid_and_live_pid(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
