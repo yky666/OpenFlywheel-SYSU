@@ -1,5 +1,6 @@
 """Joint-segment references with the existing conservative arm command limits."""
 
+import copy
 import math
 
 import numpy as np
@@ -34,6 +35,14 @@ def lift_reference(current, origin_xy, ceiling_z, elapsed_s):
     return np.r_[origin_xy, min(float(ceiling_z), current[2] + speed / 1.5)]
 
 
+def preview_motor_command(expert, arm, point, rotation, hand, target):
+    trial = copy.copy(expert)
+    for name in ["hold", "hand", "bias", "velocity"]:
+        setattr(trial, name, {key: value.copy() for key, value in getattr(expert, name).items()})
+    action = trial.command(arm, point, rotation, hand, joint_target=target)
+    return action, trial
+
+
 class JointSegments:
     def feedback_lift(self, arm, goal, hand, phase, label, refresh, minimum_height):
         """Follow short certified Cartesian steps without stopping at every waypoint."""
@@ -62,9 +71,14 @@ class JointSegments:
             requested = lift_reference(current, start[:2], goal[2], (index + 1) / 30)
             measured = arm.q().copy()
             lower, upper = planner.lower.copy(), planner.upper.copy()
+            endpoint_filter = planner.solution_filter
             planner.lower = np.maximum(lower, measured - 0.08)
             planner.upper = np.minimum(upper, measured + 0.08)
             admitted = None
+            guard.report = dict(passed=False, reason="no_motor_proposal_yet")
+            # The lead pose is a velocity reference, not an executed waypoint.
+            # Certify the actual rate-limited, bias-compensated motor target.
+            planner.solution_filter = None
             try:
                 for scale in [1, 0.5, 0.25, 0.125]:
                     point = current + scale * (requested - current)
@@ -72,11 +86,15 @@ class JointSegments:
                     planner.previous_goal = measured.copy()
                     planner.goal_cache.clear()
                     target = planner.solve(point, orientation)
-                    if target is not None and guard.certify_direct(arm, measured, target):
-                        admitted = point, target
+                    if target is None:
+                        continue
+                    action, trial = preview_motor_command(self, arm, point, orientation, hand, target)
+                    if guard.certify_direct(arm, measured, action[arm.arm_key]):
+                        admitted = action, trial
                         break
             finally:
                 planner.lower, planner.upper = lower, upper
+                planner.solution_filter = endpoint_filter
             self.planning_reports[phase + "_feedback"] = dict(
                 frame=index,
                 pose=planner.last_report,
@@ -85,8 +103,11 @@ class JointSegments:
             )
             if admitted is None:
                 raise GraspFailure("no_certified_cartesian_lift_step_" + label)
-            point, target = admitted
-            yield self.command(arm, point, orientation, hand, joint_target=target)
+            action, trial = admitted
+            for name in ["hold", "hand", "bias", "velocity"]:
+                setattr(self, name, getattr(trial, name))
+            self.planning_reports[phase + "_feedback"]["motor_target_rad"] = action[arm.arm_key].tolist()
+            yield action
         raise GraspFailure("cartesian_lift_budget_exhausted_" + label)
 
     def wait_for_grasp(self, arm, label, rotation, point, stage, frames=90):

@@ -92,7 +92,7 @@ class PolicyContract(unittest.TestCase):
 
     def test_policy_records_and_renders_success_and_failure_at_30_hz(self):
         for hand_dim in [20, 22]:
-            for success in [False, True]:
+            for success in [False, True, "operator_stop"]:
                 with self.subTest(hand_dim=hand_dim, success=success), tempfile.TemporaryDirectory() as temporary:
                     output = Path(temporary) / "episode"
                     robots = [
@@ -122,7 +122,7 @@ class PolicyContract(unittest.TestCase):
                         robot_manager=manager,
                         task_name="g1d_pour_beans_cup_to_cup",
                         success=[True],
-                        task_success=[success],
+                        task_success=[success is True],
                         end_flag=[False],
                         dt=1 / 600,
                         get_obs=lambda: observation,
@@ -145,7 +145,9 @@ class PolicyContract(unittest.TestCase):
                             self.objects = ["source_cup", "target_cup"]
 
                         def actions(self):
-                            for _ in range(4):
+                            for index in range(4):
+                                if success == "operator_stop" and index == 2:
+                                    (output / "stop-request.json").write_text('{"reason":"fixture"}')
                                 yield state
 
                         def object(self, label):
@@ -159,8 +161,10 @@ class PolicyContract(unittest.TestCase):
                         with patch.object(beans_demo, "CupPour", Expert):
                             beans_demo.eval_one_episode(TASK_ENV=env, model_client=None)
                     result = json.loads((output / "result.json").read_text())
-                    self.assertEqual(result["frames"], 4)
-                    self.assertEqual(result["native_task_success"], success)
+                    self.assertEqual(result["frames"], 2 if success == "operator_stop" else 4)
+                    self.assertEqual(result["native_task_success"], success is True)
+                    if success == "operator_stop":
+                        self.assertIn("operator_stop_requested", result["error"])
                     self.assertEqual(result["action_dimension"], 14 + 2 * hand_dim)
                     with h5py.File(output / "episode_000000.hdf5") as trajectory:
                         np.testing.assert_allclose(np.diff(trajectory["privileged/time_s"][:]), 1 / 30)

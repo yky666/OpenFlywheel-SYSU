@@ -210,6 +210,8 @@ def eval_one_episode(TASK_ENV, model_client):
     previous_phase = None
     try:
         for action in expert.actions():
+            if (output / "stop-request.json").is_file():
+                raise RuntimeError("operator_stop_requested")
             if expert.phase != previous_phase:
                 print(f"[RoboRSR phase] {len(timestamps)} {expert.phase}", flush=True)
                 previous_phase = expert.phase

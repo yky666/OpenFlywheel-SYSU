@@ -1,5 +1,5 @@
-## 2026-11-15 Native phone lift and in-hand pivot candidate
-- Native phone grip and 60 mm whole-object lift passed without forbidden contact; the phone pivoted 87 degrees before placement IK failed.
-- Optional measured-contact wrist pivot has guarded endpoints leading to a reachable placement; physics must validate retained contact and slip.
-- Post-lift planning preserves original box/cradle collision pieces and remeasures the carried phone; pickup/native final judge unchanged.
-- No complete native task or standard QA success yet; new phone trial plus continuing cup/folder validation.
+## 2026-11-15 Certify actual motor commands and preserve controlled stops
+- Feedback lift now certifies each bias-compensated, bounded motor command, rather than an unexecuted velocity-lead waypoint.
+- Rejected previews leave controller state unchanged; native collision/contact and original motor limits stay mandatory.
+- Add cooperative stop-request.json handling and rendered recorder regression, because Kit SIGINT bypassed final RGB flush.
+- Interrupted cup has telemetry only and is explicitly unqualified; folder rejected next lift step, phone pivot trial running.
