@@ -172,5 +172,24 @@ class FolderFollowingTests(unittest.TestCase):
         self.assertLessEqual(np.degrees((rr * r.inv()).magnitude()), 0.5 + 1e-10)
 
 
+class CupUprightPoseTests(unittest.TestCase):
+    def test_upright_compensation_reduces_tilt_and_keeps_cup_centroid_material_offset(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_pinch_pour import upright_lift_pose
+
+        tcp = np.array([0.13, -0.34, 0.88])
+        centre = np.array([0.128, -0.338, 0.87])
+        hand = Rotation.from_euler("xyz", [10, 20, 30], degrees=True)
+        cup = Rotation.from_euler("y", 17, degrees=True)
+        point, orientation = upright_lift_pose(tcp, hand, centre, cup, 0.001)
+        turn = orientation * hand.inv()
+        self.assertLess(np.degrees((turn * cup).magnitude()), 17)
+        self.assertLessEqual(np.degrees(turn.magnitude()), 0.5 + 1e-10)
+        np.testing.assert_allclose(
+            orientation.inv().apply(centre + [0, 0, 0.001] - point), hand.inv().apply(centre - tcp), atol=1e-12
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

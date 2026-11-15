@@ -36,6 +36,14 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
     )
 
 
+def upright_lift_pose(tcp, hand_rotation, centre, cup_rotation, vertical_lead):
+    turn, _ = Rotation.align_vectors(np.array([[0.0, 0.0, 1.0]]), cup_rotation.apply([[0, 0, 1]]))
+    angle = turn.magnitude()
+    if angle > np.radians(0.5):
+        turn = Rotation.from_rotvec(turn.as_rotvec() * (np.radians(0.5) / angle))
+    return np.asarray(centre) + turn.apply(np.asarray(tcp) - centre) + [0, 0, vertical_lead], turn * hand_rotation
+
+
 class OpposedPinchPour(JointSegments, FeedbackPour):
     def __init__(self, env):
         super().__init__(env)
@@ -73,6 +81,15 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.arm_mesh_guard = ArmMeshGuard(self)
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
+
+    def lift_pose_target(self, arm, requested, initial_orientation):
+        label = self.objects[self.arms.index(arm)]
+        row = self.telemetry.sample()[label]
+        if row["height"] < 0.02:
+            return requested, initial_orientation
+        centre, rotation, *_ = self.object(label)
+        tcp = arm.grasp_point().copy()
+        return upright_lift_pose(tcp, arm.pose()[1], centre, rotation, requested[2] - tcp[2])
 
     def collision_hulls(self, label):
         """Keep each original convex collision piece; do not fill cup cavities."""
