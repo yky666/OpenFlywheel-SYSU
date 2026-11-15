@@ -47,6 +47,43 @@ class FusionContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     conversion(value)
 
+    def test_recorded_particle_surface_matches_sphere(self):
+        centre = [0.004, 0, 0.003]
+        sphere = depth_from_scene(
+            np.eye(4),
+            {"p": dict(pose_wxyz=[*centre, 1, 0, 0, 0])},
+            {"p": dict(kind="sphere", radius_m=0.004)},
+            include_clearance=True,
+        )
+        particles = depth_from_scene(
+            np.eye(4),
+            {"p": dict(particle_centres_world_m=[centre])},
+            {"p": dict(kind="particle_cloud", collision_radius_m=0.004)},
+            include_clearance=True,
+        )
+        np.testing.assert_allclose(particles, sphere, atol=1e-6)
+
+    def test_particle_surface_tracks_deformation_and_world_transform(self):
+        geometry = {"cloth": dict(kind="particle_cloud", collision_radius_m=0.001)}
+        positions = np.array([[0, 0, 0.0008], [0.003, 0, 0.0009]])
+        objects = {"cloth": dict(particle_centres_world_m=positions)}
+        original = depth_from_scene(np.eye(4), objects, geometry)
+        pad = np.array([[0, 0, 1, 0.3], [1, 0, 0, 0.4], [0, 1, 0, 0.5], [0, 0, 0, 1.0]])
+        moved = positions @ pad[:3, :3].T + pad[:3, 3]
+        transformed = depth_from_scene(pad, {"cloth": dict(particle_centres_world_m=moved)}, geometry)
+        np.testing.assert_allclose(transformed, original, atol=1e-6)
+        objects["cloth"]["particle_centres_world_m"] = positions + [0, 0, 0.01]
+        self.assertFalse(np.any(depth_from_scene(np.eye(4), objects, geometry)))
+
+    def test_invalid_particle_geometry_rejected(self):
+        for positions, radius in [([[0, 0, float("nan")]], 0.001), ([[0, 0]], 0.001), ([[0, 0, 0]], 0)]:
+            with self.assertRaises(ValueError):
+                depth_from_scene(
+                    np.eye(4),
+                    {"p": dict(particle_centres_world_m=positions)},
+                    {"p": dict(kind="particle_cloud", collision_radius_m=radius)},
+                )
+
     def test_stale_observation_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

@@ -1,3 +1,8 @@
+# 2026-11-16 Aurora Lite expert collection
+Registered full g1d_aurora_lite_ws verified and installed privately. Native dual-arm dynamic pick/place passed; 154 four-pad vendor FEM frames exported and independently read back. GPU0 excluded.
+Added solver-particle tactile depth support and source-bound 25-case expert/train matrix for the four Bench tasks plus two-fold towel across all five scenes. Formal case adapters/runs remain pending.
+Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Evidence and private runtime live in ~/BanzhiFlywheel-data/runs/aurora_bench_20261116 and private-vendor/xense. Entry point scripts/g1d/xense_gripper/bench_campaign.py.
+
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
