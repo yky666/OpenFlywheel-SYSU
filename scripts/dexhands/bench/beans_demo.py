@@ -57,7 +57,7 @@ class CupPour:
         delta = target - self.hold[arm.arm_key]
         speed = getattr(self, "command_velocity_limit", 0.4)
         acceleration = getattr(self, "command_acceleration_limit", 0.6)
-        desired = np.clip(1.5 * delta, -speed, speed)
+        desired = np.clip(getattr(self, "command_position_gain", 1.5) * delta, -speed, speed)
         velocity = np.clip(
             desired,
             self.velocity[arm.arm_key] - acceleration / 30,

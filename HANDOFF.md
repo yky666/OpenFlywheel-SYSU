@@ -1,4 +1,4 @@
-Wuji2.2 full native/standard QA success remains zero. Best native thread advance is 1.916 degrees with real side contact; stronger grip can unload the bottle hand.
-V57 exposed a feedback bug: NativeContacts.sample drains callbacks. Bimanual telemetry now retains the already-frozen per-control payload for feedback; all substep coverage checks remain active. V61 requested to stop gracefully so its actual partial videos can finalize.
-Next native trials retry bounded left force feedback and source-admitted right forearm 5-degree candidates. GPUs1–3 only; GPU0 is for classmates.
-History publication distinguishes run directories; all finished videos and QA stages sync to /roborsr. Private layouts, actual 54D/30Hz/two head RGB.
+Wuji2.2 full native/standard QA success remains zero. V62_1 passes actual initial right-forearm quality (4.067 degrees); loaded rotation still loses right contact. Best native thread advance remains 1.916 degrees.
+V64 compares stronger/two-versus-three-finger bottle support. Optional smaller angular lead and higher position gain are prepared to reduce cap contact shear; original rate/acceleration clamps apply to resulting references.
+Contact feedback reuses the frozen native payload after fixing a repeated queue drain. Current data is genuine 54D/30Hz/two head RGB, with private candidate layouts.
+GPUs1–3 continue; GPU0 is for classmates. Run-directory-based publication recovers reused-case-ID videos and syncs actual native/QA outcomes to /roborsr.

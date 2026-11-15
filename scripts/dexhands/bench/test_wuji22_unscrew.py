@@ -304,6 +304,40 @@ class NativeWujiScrewTests(unittest.TestCase):
             self.assertIs(telemetry.native_payload, second_payload)
             self.assertEqual(contacts.sample.call_count, 2)
 
+    def test_position_gain_increases_response_with_bounded_motor_reference(self):
+        from types import SimpleNamespace
+
+        import numpy as np
+
+        from scripts.dexhands.bench.beans_demo import CupPour
+
+        arm = SimpleNamespace(
+            arm_key="right_arm",
+            grip_key="right_hand",
+            cols=list(range(7)),
+            key=SimpleNamespace(data=SimpleNamespace(soft_joint_pos_limits=np.array([[[-2, 2]] * 7]))),
+        )
+
+        def expert(gain):
+            return SimpleNamespace(
+                hold={"right_arm": np.zeros(7)},
+                velocity={"right_arm": np.zeros(7)},
+                hand={},
+                command_position_gain=gain,
+            )
+
+        slow, fast = expert(1.5), expert(4.5)
+        arguments = (arm, np.zeros(3), None, np.zeros(20))
+        a = CupPour.command(slow, *arguments, joint_target=np.ones(7) * 0.001)
+        b = CupPour.command(fast, *arguments, joint_target=np.ones(7) * 0.001)
+        np.testing.assert_allclose(b["right_arm"], 3 * a["right_arm"])
+        before_velocity = fast.velocity["right_arm"].copy()
+        for _ in range(150):
+            CupPour.command(fast, *arguments, joint_target=np.ones(7))
+            self.assertLessEqual(np.max(np.abs(fast.velocity["right_arm"])), 0.4 + 1e-12)
+            self.assertLessEqual(np.max(np.abs(fast.velocity["right_arm"] - before_velocity)) * 30, 0.6 + 1e-12)
+            before_velocity = fast.velocity["right_arm"].copy()
+
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace
 

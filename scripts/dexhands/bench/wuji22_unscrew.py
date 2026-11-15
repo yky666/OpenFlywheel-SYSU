@@ -171,6 +171,13 @@ class ScrewTask(BimanualScrewProbe):
         super().__init__(env)
         if self.model != "g1d_wuji_hand2_2" or self.case.get("cap_stop_after_bottle_hold"):
             raise ValueError("Complete Wuji 2.2 bilateral trajectory required")
+        self.thread_position_gain = float(self.case.get("thread_position_gain", 1.5))
+        self.thread_lead_rad = np.radians(float(self.case.get("thread_lead_deg", 10)))
+        if (
+            not np.isfinite([self.thread_position_gain, self.thread_lead_rad]).all()
+            or min(self.thread_position_gain, self.thread_lead_rad) <= 0
+        ):
+            raise ValueError("Positive finite thread position gain and angular lead required")
         self.native = env.ensure_measurements()
         self.telemetry.intended_colliders = self.native.intended_colliders
         self.empty_cap_reset = False
@@ -458,7 +465,9 @@ class ScrewTask(BimanualScrewProbe):
             bodies = self.telemetry.bodies()
             cap_point, cap_rotation = bodies["cap"]
             axis = bodies["bottle"][1].apply([0, 0, 1])
-            lead = min(angle_rad - advanced, np.radians(10) * min(1, (index + 1) / 20))
+            lead = min(
+                angle_rad - advanced, getattr(self, "thread_lead_rad", np.radians(10)) * min(1, (index + 1) / 20)
+            )
             self.refresh_screw_geometry()
             measured = arm.q().copy()
             lower, upper, endpoint_filter = planner.lower.copy(), planner.upper.copy(), planner.solution_filter
@@ -516,10 +525,13 @@ class ScrewTask(BimanualScrewProbe):
         self.phase = "native_bimanual_hold_before_twist"
         yield from self.hold_native(15, self.phase)
         self.command_velocity_limit, self.command_acceleration_limit = 0.8, 1.5
+        self.command_position_gain = self.thread_position_gain
         self.planning_reports["post_bimanual_motion_profile"] = dict(
             activated_at_control_step=int(self.env.take_action_cnt[0]),
             velocity_limit_rad_s=0.8,
             acceleration_limit_rad_s2=1.5,
+            position_gain=self.command_position_gain,
+            angular_lead_deg=float(np.degrees(self.thread_lead_rad)),
         )
         for cycle in range(self.env.step_lim):
             obj = self.telemetry.obj
