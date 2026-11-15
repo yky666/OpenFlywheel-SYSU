@@ -28,6 +28,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--case", required=True)
     args = parser.parse_args()
+    if 0 not in campaign.dispatch_gpus():
+        raise RuntimeError("GPU0 has been released by the user and cannot be reclaimed")
     campaign.check_contract_receipt()
     root = campaign.RUN
     status = root / "queues" / (args.case + ".json")

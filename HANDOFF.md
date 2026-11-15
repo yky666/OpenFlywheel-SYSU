@@ -1,5 +1,5 @@
-## 2026-11-15 Measured phone release positioning
-- Full release/withdraw ran to 1882 frames, but measured centroid was ~49 mm off before opening and the free phone tipped beyond the box.
-- Recenter from actual object pose before lowering and opening; fail if measured arrival is not obtained.
-- Use the original phone half-length to propose an offset release near the receiving edge for observed +X tipping; original physics/final judge unchanged.
-- CPU endpoint and feedback regressions pass; full native task and standard QA remain unpassed.
+## 2026-11-15 Temporarily release GPU0
+- GPU0 main reservation released to classmates; stop stale legacy waiters that could reclaim it. GPUs1-3 remain assigned to this user.
+- Dispatch reads the explicit run GPU policy; legacy shared-GPU0 launcher fails before reservation when GPU0 is excluded.
+- Bench cup stays on GPU1; phone/folder share our own GPU2 with >=11 GiB start and 4 GiB free-memory stop; same-user towel jobs use GPU3.
+- Original native/QA criteria unchanged; all completed debug videos continue publishing.

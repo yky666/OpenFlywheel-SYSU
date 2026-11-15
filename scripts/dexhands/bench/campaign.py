@@ -101,6 +101,7 @@ def contract_fingerprints():
         "scripts/dexhands/bench/test_prop_probe.py",
         "scripts/dexhands/bench/test_joint_segments.py",
         "scripts/dexhands/bench/test_motor_certificate.py",
+        "scripts/dexhands/bench/test_campaign.py",
         "scripts/dexhands/bench/continuous_worker.py",
         "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
@@ -188,6 +189,7 @@ def contract_preflight():
             "scripts.dexhands.bench.test_prop_probe",
             "scripts.dexhands.bench.test_joint_segments",
             "scripts.dexhands.bench.test_motor_certificate",
+            "scripts.dexhands.bench.test_campaign",
             "scripts.g1d.test_hand_pinch_geometry",
         ],
         cwd=ROOT,
@@ -347,6 +349,7 @@ def prepare():
         "scripts/dexhands/bench/test_prop_probe.py",
         "scripts/dexhands/bench/test_joint_segments.py",
         "scripts/dexhands/bench/test_motor_certificate.py",
+        "scripts/dexhands/bench/test_campaign.py",
         "scripts/dexhands/bench/continuous_worker.py",
         "scripts/dexhands/bench/test_contact_control.py",
         "scripts/dexhands/bench/grasp_telemetry.py",
@@ -565,6 +568,20 @@ def run_one(case_id):
     return returncode
 
 
+def dispatch_gpus():
+    policy_path = RUN / "gpu0_release_policy.json"
+    if not policy_path.exists():
+        return [0, 1, 2, 3]
+    policy = json.loads(policy_path.read_text())
+    allowed = policy.get("allowed_gpus", [1, 2, 3] if policy.get("gpu0_enabled") is False else [0, 1, 2, 3])
+    if not isinstance(allowed, list) or any(type(gpu) is not int or gpu not in range(4) for gpu in allowed):
+        raise ValueError("Invalid explicit GPU dispatch policy")
+    allowed = list(dict.fromkeys(gpu for gpu in allowed if gpu != 0 or policy.get("gpu0_enabled") is not False))
+    if not allowed:
+        raise ValueError("No GPUs permitted by explicit dispatch policy")
+    return allowed
+
+
 def queue():
     try:
         check_contract_receipt()
@@ -599,7 +616,7 @@ def queue():
             "--lease-dir",
             str(BASE / "runs/gpu-leases"),
             "--gpus",
-            "0,1,2,3",
+            ",".join(map(str, dispatch_gpus())),
             "--log",
             str(status.with_suffix(".job.log")),
             "--job-timeout",

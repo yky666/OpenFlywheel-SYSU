@@ -13,6 +13,24 @@ from scripts.dexhands.bench import campaign
 
 
 class PublisherRecovery(unittest.TestCase):
+    def test_user_release_excludes_gpu0_and_blocks_legacy_shared_launcher(self):
+        from scripts.dexhands.bench import shared_gpu_once
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "gpu0_release_policy.json").write_text(
+                json.dumps(dict(gpu0_enabled=False, allowed_gpus=[0, 1, 2, 3]))
+            )
+            with patch.object(campaign, "RUN", root):
+                self.assertEqual(campaign.dispatch_gpus(), [1, 2, 3])
+                with (
+                    patch.object(shared_gpu_once.sys, "argv", ["shared_gpu_once.py", "--case", "fixture"]),
+                    patch.object(campaign, "check_contract_receipt") as check,
+                ):
+                    with self.assertRaisesRegex(RuntimeError, "released by the user"):
+                        shared_gpu_once.main()
+                    check.assert_not_called()
+
     def test_scene_category_preserves_shenzhen_scene_number(self):
         self.assertEqual(campaign.room_category("real_scene5_shenzhen_lab"), "real_scene5")
         self.assertEqual(campaign.room_category("real_scene1_office"), "real_scene1")
