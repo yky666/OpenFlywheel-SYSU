@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.wuji22_phone import PhoneTask
 
 
@@ -40,6 +40,9 @@ class FolderTask(PhoneTask):
     def __init__(self, env):
         env.ensure_folder_measurements()
         super().__init__(env)
+        # The original folder lift requires real holding and full-shape clearance,
+        # not the cup-only upright constraint. Final placement uses its native judge.
+        self.gate = GraspGate(max_upright_deg=None)
 
     def move(self, *args, **kwargs):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
@@ -66,7 +69,7 @@ class FolderTask(PhoneTask):
                 planner.preferred_seeds = [arm.q().copy()]
                 planner.previous_goal = arm.q().copy()
                 planner.goal_cache.clear()
-                yield from self.move(arm, waypoint, rotation, hand, 12, phase + "_vertical_" + str(index))
+                yield from self.move(arm, waypoint, arm.pose()[1], hand, 12, phase + "_vertical_" + str(index))
             return
         guard = self.arm_mesh_guard
         folder = object_hull(self, "folder")

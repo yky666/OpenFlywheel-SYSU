@@ -101,9 +101,13 @@ class ArmMeshGuard:
             carried=getattr(self, "scene_carried", ()),
         )
 
+        rejections = []
+
         def coarse(a, b):
             for u in np.linspace(0, 1, 17):
-                if not self.geometry.clear(state(a + u * (b - a)), base, side, **context)[0]:
+                clear, why = self.geometry.clear(state(a + u * (b - a)), base, side, **context)
+                if not clear:
+                    rejections.append(dict(u=float(u), **(why or {})))
                     return False
             return True
 
@@ -122,6 +126,7 @@ class ArmMeshGuard:
                 ok, report = self.geometry.certify_segment(state(a), state(b), base, side, **context)
                 reports.append(report)
                 if not ok:
+                    rejections.append(report)
                     break
             if ok:
                 self.report = dict(
@@ -130,5 +135,7 @@ class ArmMeshGuard:
                     scope="source arm/hand self and configured scene mesh sweep; native contact mandatory",
                 )
                 return path
-        self.report = dict(passed=False, reason="no_source_mesh_clear_arm_path", scope="planning only")
+        self.report = dict(
+            passed=False, reason="no_source_mesh_clear_arm_path", rejections=rejections[:12], scope="planning only"
+        )
         raise RuntimeError("No source-mesh-clear arm path")

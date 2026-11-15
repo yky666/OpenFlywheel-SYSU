@@ -10,8 +10,9 @@ class GraspFailure(RuntimeError):
 
 
 class GraspGate:
-    def __init__(self, hold_frames=15, min_lift=0.05, max_slip=0.01):
+    def __init__(self, hold_frames=15, min_lift=0.05, max_slip=0.01, max_upright_deg=15):
         self.hold_frames, self.min_lift, self.max_slip = hold_frames, min_lift, max_slip
+        self.max_upright_deg = max_upright_deg
         self.history = {}
         self.reference = {}
         self.acquired = set()
@@ -27,7 +28,7 @@ class GraspGate:
         if self.last_step.get(key) == step:
             return len(self.history.get(key, [])) >= self.hold_frames
         self.last_step[key] = step
-        valid = self.contact_ok(row) and row["upright_deg"] <= 15
+        valid = self.contact_ok(row) and (self.max_upright_deg is None or row["upright_deg"] <= self.max_upright_deg)
         if stage == "lift":
             valid &= label in self.acquired and row["height"] >= self.min_lift
         history = self.history.setdefault(key, deque(maxlen=self.hold_frames))

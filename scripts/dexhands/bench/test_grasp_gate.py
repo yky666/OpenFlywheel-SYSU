@@ -21,6 +21,24 @@ def row(height=0.0, fingers=None, relative=None):
 
 
 class GateTests(unittest.TestCase):
+    def test_folder_can_hang_during_lift_but_contacts_and_clearance_still_required(self):
+        folder = GraspGate(hold_frames=3, max_upright_deg=None)
+        cup = GraspGate(hold_frames=3)
+        for gate in [folder, cup]:
+            for step in range(3):
+                gate.sample("target", step, row(), "grip")
+        hanging = row(height=0.06)
+        hanging["upright_deg"] = 80
+        for step in range(3, 6):
+            accepted = folder.sample("target", step, hanging, "lift")
+            self.assertFalse(cup.sample("target", step, hanging, "lift"))
+        self.assertTrue(accepted)
+        self.assertEqual(hanging["upright_deg"], 80)
+        weak = GraspGate(hold_frames=1, max_upright_deg=None)
+        weak.acquired.add("target")
+        self.assertFalse(weak.sample("target", 0, row(height=0.01), "lift"))
+        self.assertFalse(weak.sample("target", 1, row(height=0.06, fingers=["thumb"]), "lift"))
+
     def test_close_anchors_arm_and_rejects_a_displaced_cup(self):
         centres = iter([np.zeros(3), np.zeros(3), np.array([0.02, 0, 0])])
         points = []

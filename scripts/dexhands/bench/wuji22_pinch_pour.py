@@ -127,6 +127,13 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     name=label,
                     anchor_link=active_arm.robot.ee_link_name,
                     vertices_local=rotation.inv().apply(held_vertices - position),
+                    support_contacts={
+                        self.table_hull["name"]: dict(
+                            initial_bottom_z=float(held_vertices[:, 2].min()),
+                            until_bottom_z=float(self.table_hull["hi"][2] + 2 * guard.geometry.margin),
+                            initial_center_xy=((held_vertices.min(0) + held_vertices.max(0))[:2] / 2).tolist(),
+                        )
+                    },
                 )
             ]
         guard.scene_obstacles = [self.table_hull] + [piece for pieces in hulls.values() for piece in pieces]
@@ -140,6 +147,19 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         guard.scene_allowed_pairs = allowed
 
     def move(self, *args, **kwargs):
+        phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase in ["lift_source_cup", "lift_target_cup"]:
+            arm, goal, rotation, hand = args[:4]
+            start = arm.grasp_point().copy()
+            increments = [0.004, 0.008, 0.012, 0.02, *np.arange(0.03, max(0.03, goal[2] - start[2]), 0.01)]
+            points = [start + [0, 0, dz] for dz in increments if start[2] + dz < goal[2] - 1e-8] + [goal]
+            for index, point in enumerate(points):
+                planner = self.planners[arm.arm_key]
+                planner.preferred_seeds = [arm.q().copy()]
+                planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
+                yield from self.move(arm, point, arm.pose()[1], hand, 12, phase + "_vertical_" + str(index))
+            return
         self.refresh_scene_guard(args[0] if args else kwargs["arm"])
         yield from super().move(*args, **kwargs)
 

@@ -1,3 +1,9 @@
+## 2026-11-15 Support-aware lifts and exact retiming
+- Cup carried-body screen now models the initial tabletop support transition; small vertical lifts retain the same 3 mm mesh margin.
+- Cubic timing now uses exact extrema with unchanged 0.4 rad/s and 0.6 rad/s² caps; tiny segments run about 3x faster.
+- Folder lift uses measured wrist orientation and its original native holding/full-shape criteria; cup upright gate stays 15 degrees.
+- Preserve concrete mesh rejection reports on failure. All complete Wuji2.2 tasks and standard QA remain unpassed.
+
 ## 2026-11-15 Lower receiver grasp native trial
 - Receiver 55 mm body grasp passes CPU preshape, approach, hover and lift endpoint screens; native trial required.
 - Add raw cup quaternion traces to remove upright assumptions from subsequent planning/audit.
