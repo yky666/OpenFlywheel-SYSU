@@ -81,6 +81,11 @@ class PropScopeTests(unittest.TestCase):
             sample=lambda: {"bottle": dict(fingers=["thumb", "index"], sensor_error=None)},
         )
         move = Mock(side_effect=lambda *args: iter(()))
+
+        def align(arm, label, point, rotation, hand):
+            yield from move(arm, point, rotation, hand, 90, "align_" + label)
+            return point, rotation
+
         expert = SimpleNamespace(
             hold={"left": np.zeros(7)},
             hand={"left_hand": np.zeros(2)},
@@ -89,6 +94,8 @@ class PropScopeTests(unittest.TestCase):
             table=0.715,
             case={},
             arm_by_side=dict(left=left, right=right),
+            set_contact_scope=lambda *args: None,
+            align_first_contact=align,
             proposals={"left": {"open": proposal}},
             open_by_side={"left": np.zeros(2)},
             closed_by_side={"left": np.ones(2)},
@@ -105,6 +112,61 @@ class PropScopeTests(unittest.TestCase):
             list(BimanualScrewProbe.actions(expert))
         self.assertEqual(move.call_count, 3)
         self.assertTrue(all(call.args[0] is left for call in move.call_args_list))
+
+    def test_first_native_contact_stops_alignment_before_another_forward_command(self):
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+        row = dict(fingers=[])
+        contact_point = np.array([-0.02, -0.42, 0.845])
+        arm = SimpleNamespace(grasp_point=lambda: contact_point.copy(), pose=lambda: (np.zeros(3), Rotation.identity()))
+
+        def move(*args):
+            yield {"first": 1}
+            raise AssertionError("Alignment advanced after native contact")
+
+        def settle(*args):
+            yield from ()
+
+        expert = SimpleNamespace(
+            move=move,
+            wait_pose=settle,
+            telemetry=SimpleNamespace(sample=lambda: {"bottle": row}),
+            env=SimpleNamespace(take_action_cnt=[10]),
+            planning_reports={},
+        )
+        actions = BimanualScrewProbe.align_first_contact(
+            expert, arm, "bottle", np.zeros(3), Rotation.identity(), np.zeros(2)
+        )
+        self.assertEqual(next(actions), {"first": 1})
+        row["fingers"] = ["index"]
+        with self.assertRaises(StopIteration) as stopped:
+            next(actions)
+        np.testing.assert_array_equal(stopped.exception.value[0], contact_point)
+        self.assertEqual(expert.planning_reports["bottle_first_contact"]["fingers"], ["index"])
+
+    def test_precontact_scope_preserves_established_left_body_hold_only(self):
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+        expert = SimpleNamespace(
+            gate=SimpleNamespace(acquired=set()),
+            arm_mesh_guard=SimpleNamespace(),
+            telemetry=SimpleNamespace(
+                mapping={"left": {"l_thumb": "thumb"}, "right": {"r_index": "index", "r_wrist": "wrist"}}
+            ),
+        )
+        BimanualScrewProbe.set_contact_scope(expert)
+        self.assertEqual(expert.arm_mesh_guard.scene_allowed_pairs, ())
+        BimanualScrewProbe.set_contact_scope(expert, "left")
+        self.assertEqual(expert.arm_mesh_guard.scene_allowed_pairs, (("l_thumb", "target"),))
+        expert.gate.acquired.add("bottle")
+        BimanualScrewProbe.set_contact_scope(expert)
+        self.assertEqual(expert.arm_mesh_guard.scene_allowed_pairs, (("l_thumb", "target"),))
+        BimanualScrewProbe.set_contact_scope(expert, "right")
+        self.assertEqual(set(expert.arm_mesh_guard.scene_allowed_pairs), {("l_thumb", "target"), ("r_index", "target")})
 
     def test_pour_pose_keeps_a_rigid_grasp_and_requested_lip(self):
         tree = ast.parse(Path(__file__).with_name("wuji22_pinch_pour.py").read_text())

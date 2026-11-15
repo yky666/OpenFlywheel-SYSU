@@ -321,14 +321,46 @@ class BimanualScrewProbe(PropProbe):
         self.arm_mesh_guard = ArmMeshGuard(self)
         table, _ = native_table(self)
         self.arm_mesh_guard.scene_obstacles = (table, object_hull(self, "target"))
+        self.precontact_side = None
+        self.set_contact_scope()
+        for arm in self.arms:
+            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.clear_planned_arm(a, q)
+
+    def set_contact_scope(self, new_side=None):
         self.arm_mesh_guard.scene_allowed_pairs = tuple(
             (name, "target")
-            for side in ["left", "right"]
+            for side, label in [("left", "bottle"), ("right", "target")]
+            if label in self.gate.acquired or side == new_side
             for name, digit in self.telemetry.mapping[side].items()
             if digit in SCREW_GRASP_DIGITS[side]
         )
-        for arm in self.arms:
-            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.clear_planned_arm(a, q)
+
+    def align_first_contact(self, arm, label, point, rotation, hand):
+        motions = (
+            self.move(arm, point, rotation, hand, 90, "align_" + label),
+            self.wait_pose(arm, label, point, rotation),
+        )
+        for motion in motions:
+            try:
+                while True:
+                    row = self.telemetry.sample()[label]
+                    if row["fingers"]:
+                        contact_point, contact_rotation = arm.grasp_point().copy(), arm.pose()[1]
+                        self.planning_reports[label + "_first_contact"] = dict(
+                            control_step=int(self.env.take_action_cnt[0]),
+                            fingers=row["fingers"],
+                            tcp_world=contact_point.tolist(),
+                            hand_rotation_xyzw=contact_rotation.as_quat().tolist(),
+                        )
+                        return contact_point, contact_rotation
+                    try:
+                        action = next(motion)
+                    except StopIteration:
+                        break
+                    yield action
+            finally:
+                motion.close()
+        return point, rotation
 
     def clear_planned_arm(self, arm, target):
         guard = self.arm_mesh_guard
@@ -350,8 +382,13 @@ class BimanualScrewProbe(PropProbe):
 
     def check_held(self):
         super().check_held()
-        if "bottle" in self.gate.acquired and self.telemetry.sample()["bottle"]["upright_deg"] > 15:
+        rows = self.telemetry.sample()
+        if "bottle" in self.gate.acquired and rows["bottle"]["upright_deg"] > 15:
             raise GraspFailure("bottle_tilt_exceeds_15_degrees")
+        if self.precontact_side is not None:
+            label = "bottle" if self.precontact_side == "left" else "target"
+            if rows[label]["fingers"]:
+                raise GraspFailure("unexpected_precontact_finger_contact_" + label)
 
     def object(self, label):
         body = {"bottle": "bottle", "target": "cap"}[label]
@@ -385,14 +422,25 @@ class BimanualScrewProbe(PropProbe):
             yaw = base.demo.Rotation.from_euler("z", frame.get("yaw_deg", 0), degrees=True)
             approach = point + yaw.apply([sign * frame.get("approach_m", 0.10), 0, 0])
             self.profile = self.profile._replace(preshape=open_hand, closed=closed_hand)
+            self.precontact_side = side
+            self.set_contact_scope()
+            self.phase = "preshape_before_approach_" + label
+            start_hand = self.hand[arm.grip_key].copy()
+            for index in range(60):
+                self.check_held()
+                fraction = (index + 1) / 60
+                self.hand[arm.grip_key] = start_hand + fraction * (open_hand - start_hand)
+                yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+            self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
             for destination, phase in [
                 (approach + [0, 0, frame.get("hover_m", 0.08)], "hover"),
                 (approach, "approach"),
-                (point, "align"),
             ]:
-                self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
                 yield from self.move(arm, destination, rotation, open_hand, 90, phase + "_" + label)
                 yield from self.wait_pose(arm, label, destination, rotation)
+            self.precontact_side = None
+            self.set_contact_scope(side)
+            point, rotation = yield from self.align_first_contact(arm, label, point, rotation, open_hand)
             self.phase = "close_native_" + label
             closure = ContactClosure(arm.robot.gripper_joints_name)
             for index in range(90):

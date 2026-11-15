@@ -1,5 +1,5 @@
-## 2026-11-15 Reuse physically screened bottle-grasp branches
-- Corrected policy order is left-body hold first, right outer-side cap approach second. Full native screw task and standard QA remain unpassed.
-- Latest left-hold retry stopped at its first hover endpoint. Re-optimizing a valid preferred pose drifted wrist pitch from the screened 1.30 rad branch to a self-colliding 1.585 rad branch.
-- PosePlanner now rechecks preferred poses against current FK, nominal bounds, arrival tolerance and live geometry before reuse, sharing the existing cached-pose validation path. Focused regression covers reuse and collision rejection. Native rejection snapshots confirm optimizer wrist self-collision. Project preferred poses into current native bounds before rechecking, matching existing optimizer-start sanitation and handling model/native bound rounding.
-- Rerun the lateral-preshape left hold on owned GPUs1–3, GPU0 released. Private bottle x=0. Original screw trajectory/judge integration and right approach remain pending; full repository collection lacks qc_lerobot in the web export.
+## 2026-11-15 Prevent pregrasp finger pushes during bottle approach
+- Preferred-pose projection/reuse now passes the native hover planner. Latest 162-frame trial tipped the bottle during the joint-space hover sweep, before closure.
+- Precontact hover/approach now forbid finger/object contact, preshape at the stationary reset arm, and stop on unexpected native contact. Final alignment stops advancing at first assigned contact and closes at the measured hand pose.
+- Source-mesh no-contact hover path is CPU-certified. Left-body continuous hold precedes any right approach; right outer route has CPU endpoint checks only. Private bottle x=0, GPU0 stays released.
+- Full native screw task and standard QA remain pending. Run the revised native probe, publish actual videos; full repository collection still lacks qc_lerobot in web export.
