@@ -80,7 +80,7 @@ class G1dBimanualUnscrewCommon:
                 self.ensure_measurements()  # Subscribe before the first policy physics step.
             for action in actions:
                 if any(k in action for k in ("base_velocity", "waist_joint_state", "lift_joint_state")):
-                    raise ValueError("Fixed-base screw actions contain only the 16 arm/gripper channels")
+                    raise ValueError("Fixed-base screw actions contain only arm and hand joint targets")
             # Dispatch exactly the float32 commands stored by the standard recorder.
             # Rounding normalized gripper values after actuator conversion does not
             # commute with replaying a saved float32 normalized command.
@@ -92,8 +92,11 @@ class G1dBimanualUnscrewCommon:
         self.take_action_batch = record
 
     def _clear_measurements(self):
-        if self.rsr_telemetry is not None and hasattr(self.rsr_telemetry, "ledger"):
-            self.rsr_telemetry.ledger.close()
+        if self.rsr_telemetry is not None:
+            if hasattr(self.rsr_telemetry, "close"):
+                self.rsr_telemetry.close()
+            elif hasattr(self.rsr_telemetry, "ledger"):
+                self.rsr_telemetry.ledger.close()
         self.rsr_telemetry = None
         self.unscrew_world = None
         self.unscrew_action = {}
@@ -123,7 +126,13 @@ class G1dBimanualUnscrewCommon:
         base.mkdir(parents=True, exist_ok=True)
         self.unscrew_output = Path(tempfile.mkdtemp(dir=base))
         (self.unscrew_output / "input_world.json").write_text(json.dumps(self.unscrew_world))
-        self.rsr_telemetry = DesktopScrewTelemetry(self, self.unscrew_world)
+        model = next(robot.asset_name for robot in self.robot_manager.robot_list if robot.type == "target")
+        if model == "g1d_wuji_hand2_2":
+            from scripts.dexhands.bench.wuji22_unscrew import create_telemetry
+
+            self.rsr_telemetry = create_telemetry(self, self.unscrew_world)
+        else:
+            self.rsr_telemetry = DesktopScrewTelemetry(self, self.unscrew_world)
         return self.rsr_telemetry
 
     def _success(self):

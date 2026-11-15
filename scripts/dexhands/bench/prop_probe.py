@@ -226,7 +226,8 @@ class BimanualScrewTelemetry:
         from scripts.datagen.original_phone_contacts import NativeContacts
 
         self.expert = expert
-        self.obj = expert.layout.get_scene_object(0, expert.layout.get_instance_name(0, "target"))
+        asset_label = expert.case.get("screw_asset_label", "target")
+        self.obj = expert.layout.get_scene_object(0, expert.layout.get_instance_name(0, asset_label))
         self.paths = {
             label: self.obj.usd_prim_path + "/" + body for label, body in [("bottle", "bottle"), ("target", "cap")]
         }
@@ -345,7 +346,9 @@ class BimanualScrewProbe(PropProbe):
 
         self.arm_mesh_guard = ArmMeshGuard(self)
         table, _ = native_table(self)
-        self.arm_mesh_guard.scene_obstacles = (table, object_hull(self, "target"))
+        assembly = object_hull(self, self.case.get("screw_asset_label", "target"))
+        assembly["name"] = "target"
+        self.arm_mesh_guard.scene_obstacles = (table, assembly)
         self.precontact_side = None
         self.set_contact_scope()
         for arm in self.arms:

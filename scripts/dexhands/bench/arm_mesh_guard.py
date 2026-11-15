@@ -53,9 +53,11 @@ class ArmMeshGuard:
         knuckles = ["index_finger_proximal", "middle_finger_proximal", "ring_finger_proximal", "pinky_proximal"]
         pair_margins = (
             {
-                frozenset((prefix + first, prefix + second)): 0.0
+                frozenset((prefix + first + suffix_a, prefix + second + suffix_b)): 0.0
                 for prefix in ["l_", "r_"]
                 for first, second in zip(knuckles, knuckles[1:])
+                for suffix_a in ["", "_abd"]
+                for suffix_b in ["", "_abd"]
             }
             if expert.model == "g1d_wuji_hand2_2"
             else {}

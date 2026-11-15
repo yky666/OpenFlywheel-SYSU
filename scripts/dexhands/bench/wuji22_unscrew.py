@@ -1,0 +1,424 @@
+"""Native Wuji 2.2 screw-task continuation using the original screw judge."""
+
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+
+from scripts.dexhands.bench import beans_demo as base
+from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS, BimanualScrewProbe
+from scripts.g1d.dexterous_contacts import build_finger_links
+
+
+def assigned_contacts(pairs, mapping):
+    result = {}
+    for side, body in [("left", "bottle"), ("right", "cap")]:
+        digits = {
+            mapping[side].get(link.split("/")[-1]) for link, target in pairs if target == body
+        } & SCREW_GRASP_DIGITS[side]
+        result[body] = "thumb" in digits and len(digits) >= 2
+    return result
+
+
+def registered_metrics(raw, geometry):
+    from scripts.g1d.unscrew_runtime.tabletop_screw import reconstruct
+
+    if raw["hand_model"] != "g1d_wuji_hand2_2":
+        raise ValueError("Wuji 2.2 measured binding required")
+    result = reconstruct(raw, geometry)
+    held = assigned_contacts(raw["gripper_pairs"], raw["finger_link_mapping"])
+    for body in ["bottle", "cap"]:
+        result[body]["held"] = held[body]
+    result["mechanism"]["different_hands"] = held["bottle"] and held["cap"]
+    actual = np.asarray(raw["finger_joint_positions"]["right"], float)
+    tips = np.asarray(raw["right_fingertip_positions_world_m"], float)
+    if actual.shape != (20,) or tips.shape != (2, 3) or not np.isfinite(np.r_[actual, tips.ravel()]).all():
+        raise ValueError("Complete native right-hand state and fingertip poses required")
+    from scripts.g1d.unscrew_runtime.screw_profiles import profile
+
+    cap_diameter = 2 * profile(raw["mechanism_profile"])["cap_half_xy"]
+    result["cap"]["released"] = bool(
+        not any(body == "cap" for _, body in raw["gripper_pairs"]) and np.linalg.norm(tips[1] - tips[0]) > cap_diameter
+    )
+    result["safety"]["robot_collision"] = bool(raw["max_forbidden_impulse"] > 1e-6)
+    return result
+
+
+def create_telemetry(env, world):
+    from scripts.datagen.original_phone_contacts import NativeContacts
+    from scripts.dexhands.bench.grasp_telemetry import cup_forbidden_impulse
+    from scripts.g1d.unscrew_runtime.tabletop_unscrew import DesktopScrewTelemetry
+
+    class WujiScrewTelemetry(DesktopScrewTelemetry):
+        def __init__(self, environment, measured_world):
+            super().__init__(environment, measured_world)
+            self.contacts = NativeContacts(
+                environment, self.obj.usd_prim_path + "/bottle", self.obj.usd_prim_path + "/cap", "/no_cradle"
+            )
+            self.model = next(r.asset_name for r in environment.robot_manager.robot_list if r.type == "target")
+            if self.model != "g1d_wuji_hand2_2":
+                raise ValueError("Wuji 2.2 native task binding required")
+            root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+            urdf = (root / "robot.urdf").read_text()
+            dynamics = json.loads((root / "vendor_dynamics.json").read_text())
+            self.mapping = build_finger_links(urdf, {side: value["rigid_bodies"] for side, value in dynamics.items()})
+            self.urdf_sha256 = hashlib.sha256(urdf.encode()).hexdigest()
+            robot_root = str(Path(self.contacts.robot_paths[0]).parent)
+            self.intended = {
+                tuple(sorted((robot_root + "/" + link, self.obj.usd_prim_path + "/" + body)))
+                for side, body in [("left", "bottle"), ("right", "cap")]
+                for link, digit in self.mapping[side].items()
+                if digit in SCREW_GRASP_DIGITS[side]
+            }
+            self.baseline = None
+            self.right_tip_names = [
+                next(
+                    name
+                    for name, group in self.mapping["right"].items()
+                    if group == digit and name.endswith("_tip_sensor_frame")
+                )
+                for digit in ["thumb", "index"]
+            ]
+            self.previous_targets = {key: np.asarray(value).copy() for key, value in self.robot.hold.items()}
+
+        def measure(self):
+            frame = super().measure()
+            raw = frame["raw"]
+            payload = self.contacts.sample()
+            if self.baseline is None:
+                self.baseline = copy.deepcopy(self.contacts.active)
+            impulse, pair = cup_forbidden_impulse(
+                payload["batches"], self.contacts.robot_paths, self.baseline, self.intended
+            )
+            pairs = []
+            body_paths = {self.obj.usd_prim_path + "/" + body: body for body in ["bottle", "cap"]}
+            for row in self.contacts.active.values():
+                values = np.asarray(row["impulses"], float).reshape(-1, 3)
+                if np.linalg.norm(values, axis=1).sum() <= 1e-6:
+                    continue
+                for link, body in [(row["actor0"], row["actor1"]), (row["actor1"], row["actor0"])]:
+                    if link in self.contacts.robot_paths and body in body_paths:
+                        pairs.append((link, body_paths[body]))
+            moving = [
+                key.split("_")[0]
+                for key, value in self.robot.hold.items()
+                if np.max(np.abs(np.asarray(value) - self.previous_targets[key])) > 1e-7
+            ]
+            if len(moving) > 1:
+                raise ValueError("Screw phases must move one arm at a time")
+            if moving:
+                self.moving_side = moving[0]
+            self.previous_targets = {key: np.asarray(value).copy() for key, value in self.robot.hold.items()}
+            raw.update(
+                hand_model=self.model,
+                finger_link_mapping=self.mapping,
+                robot_urdf_sha256=self.urdf_sha256,
+                right_fingertip_positions_world_m=[raw["native_link_poses"][name][:3] for name in self.right_tip_names],
+                gripper_pairs=pairs,
+                max_forbidden_impulse=impulse,
+                forbidden_link=pair,
+                contact_sensor_error=payload["sensor_error"],
+                contact_reporting_seen=self.contacts.counter > 0,
+                native_contact_callbacks=payload,
+                moving_side=self.moving_side,
+                expected_physics_steps=round(1 / (30 * float(self.env.dt))),
+            )
+            if not raw["contact_reporting_seen"]:
+                raw["contact_sensor_error"] = "No native contact callback coverage"
+            return dict(**registered_metrics(raw, self.world["body_geometry"]), raw=raw)
+
+        def close(self):
+            self.contacts.close()
+            self.ledger.close()
+
+    return WujiScrewTelemetry(env, world)
+
+
+class ScrewTask(BimanualScrewProbe):
+    prop_label = "bottle"
+
+    def __init__(self, env):
+        if env.task_name != "g1d_bimanual_unscrew":
+            raise ValueError("Original native screw TaskEnv required")
+        super().__init__(env)
+        if self.model != "g1d_wuji_hand2_2" or self.case.get("cap_stop_after_bottle_hold"):
+            raise ValueError("Complete Wuji 2.2 bilateral trajectory required")
+        self.native = env.ensure_measurements()
+        self.empty_cap_reset = False
+        self.cap_carried = False
+        self.screw_new_side = None
+        geometry = self.arm_mesh_guard.geometry
+        table = self.arm_mesh_guard.scene_obstacles[0]
+        self.screw_static_obstacles = [table] + [
+            geometry.hull(collider["name"], collider["vertices"])
+            for collider in env.unscrew_world["colliders"]
+            if collider["label"] == "room"
+        ]
+        self.refresh_screw_geometry()
+
+    def set_contact_scope(self, new_side=None):
+        super().set_contact_scope(new_side)
+        if hasattr(self, "screw_static_obstacles"):
+            self.screw_new_side = new_side
+            self.refresh_screw_geometry()
+
+    def refresh_screw_geometry(self):
+        guard = self.arm_mesh_guard
+        geometry = guard.geometry
+        bodies = self.telemetry.bodies()
+        hulls = {}
+        for name in ["bottle", "cap"]:
+            position, rotation = bodies[name]
+            local = self.env.unscrew_world["body_geometry"][name]["points_body_local"]
+            hulls[name] = geometry.hull(name, rotation.apply(local) + position)
+        allowed = [
+            (name, body)
+            for side, label, body in [("left", "bottle", "bottle"), ("right", "target", "cap")]
+            if label in self.gate.acquired or (side == self.screw_new_side and not self.empty_cap_reset)
+            for name, digit in self.telemetry.mapping[side].items()
+            if digit in SCREW_GRASP_DIGITS[side]
+        ]
+        guard.scene_allowed_pairs = tuple(allowed)
+        guard.scene_obstacles = tuple(self.screw_static_obstacles + [hulls["bottle"]])
+        guard.scene_carried = ()
+        if self.cap_carried:
+            arm = self.arm_by_side["right"]
+            point, rotation = arm.pose()
+            cap = hulls["cap"]
+            carried = dict(
+                name="cap",
+                anchor_link=arm.robot.ee_link_name,
+                vertices_local=rotation.inv().apply(cap["vertices"] - point).tolist(),
+            )
+            if geometry.overlap(cap, hulls["bottle"], 0.006):
+                carried["support_contacts"] = {
+                    "bottle": dict(
+                        initial_bottom_z=float(cap["lo"][2]),
+                        until_bottom_z=float(hulls["bottle"]["hi"][2] + 2 * geometry.margin + 1e-6),
+                        initial_center_xy=cap["vertices"].mean(0)[:2].tolist(),
+                    )
+                }
+            guard.scene_carried = (carried,)
+        else:
+            guard.scene_obstacles += (hulls["cap"],)
+
+    def move(self, *args, **kwargs):
+        self.refresh_screw_geometry()
+        yield from super().move(*args, **kwargs)
+
+    def check_held(self):
+        super().check_held()
+        if getattr(self, "empty_cap_reset", False) and self.telemetry.sample()["target"]["fingers"]:
+            raise GraspFailure("right_cap_contact_during_empty_reset")
+
+    @property
+    def grasp_validated(self):
+        return bool(self.native.judge.success)
+
+    def finish_check(self):
+        self.native.update()
+        if not self.native.judge.success:
+            raise GraspFailure("original_native_screw_judge_not_successful")
+
+    def hold_native(self, frames, phase):
+        self.phase = phase
+        for _ in range(frames):
+            self.check_held()
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+
+    def open_cap(self, phase):
+        arm = self.arm_by_side["right"]
+        self.gate.acquired.discard("target")
+        self.grasp_hand.pop(arm.arm_key, None)
+        self.phase = phase
+        start = self.hand[arm.grip_key].copy()
+        for index in range(30):
+            self.check_held()
+            blend = (index + 1) / 30
+            yield self.command(
+                arm, arm.grasp_point(), arm.pose()[1], start + blend * (self.open_by_side["right"] - start)
+            )
+        yield from self.hold_native(5, phase + "_settle")
+        if self.telemetry.sample()["target"]["fingers"]:
+            raise GraspFailure("right_cap_contact_persists_after_open")
+        self.empty_cap_reset = True
+        self.cap_carried = False
+        self.set_contact_scope()
+
+    def close_cap(self, point, rotation):
+        self.empty_cap_reset = False
+        self.set_contact_scope("right")
+        arm = self.arm_by_side["right"]
+        self.phase = "right_cap_regrasp"
+        start = self.hand[arm.grip_key].copy()
+        from scripts.dexhands.bench.contact_control import ContactClosure
+
+        closure = ContactClosure(arm.robot.gripper_joints_name)
+        for index in range(60):
+            self.check_held()
+            row = self.telemetry.sample()["target"]
+            target = start + (index + 1) / 60 * (self.closed_by_side["right"] - start)
+            hand = closure.update(target, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+            yield self.command(arm, point, rotation, hand)
+        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
+
+    def actions(self):
+        from scripts.g1d.unscrew_runtime.tabletop_planner import axial_orbit
+
+        yield from super().actions()
+        right = self.arm_by_side["right"]
+        reset_rotation = right.pose()[1]
+        self.phase = "native_bimanual_hold_before_twist"
+        yield from self.hold_native(15, self.phase)
+        for cycle in range(32):
+            obj = self.telemetry.obj
+            if obj.release_events:
+                break
+            before = float(obj.angle)
+            if before + 1e-5 >= 4 * np.pi:
+                for _ in range(3):
+                    axis = self.telemetry.bodies()["bottle"][1].apply([0, 0, 1])
+                    yield from self.move(
+                        right,
+                        right.grasp_point() + axis * 0.001,
+                        right.pose()[1],
+                        self.grasp_hand[right.arm_key],
+                        30,
+                        "finish_native_thread_lift",
+                    )
+                    yield from self.hold_native(10, "measure_native_thread_end")
+                    if obj.release_events:
+                        break
+                if not obj.release_events:
+                    raise GraspFailure("native_thread_end_not_released_after_bounded_pull")
+                break
+            bodies = self.telemetry.bodies()
+            axis = bodies["bottle"][1].apply([0, 0, 1])
+            cap = bodies["cap"][0]
+            degrees = min(45, max(2, 720 - np.degrees(before) + 2))
+            point, rotation = axial_orbit(
+                right.grasp_point(), right.pose()[1], cap, axis, np.radians(degrees), 0.0027 * degrees / 360, 1.0
+            )
+            yield from self.move(
+                right, point, rotation, self.grasp_hand[right.arm_key], 90, "counterclockwise_thread_" + str(cycle)
+            )
+            yield from self.wait_pose(right, "target", point, rotation)
+            yield from self.hold_native(15, "measure_thread_progress")
+            if obj.release_events:
+                break
+            if obj.angle - before < np.radians(1):
+                raise GraspFailure("native_thread_did_not_advance")
+            yield from self.open_cap("right_open_for_regrasp")
+            point = right.grasp_point().copy()
+            yield from self.move(
+                right,
+                point + axis * 0.04,
+                right.pose()[1],
+                self.open_by_side["right"],
+                30,
+                "right_empty_reset_clearance",
+            )
+            cap = self.telemetry.bodies()["cap"][0]
+            yield from self.move(
+                right,
+                cap + axis * 0.04,
+                reset_rotation,
+                self.open_by_side["right"],
+                60,
+                "right_empty_reset_orientation",
+            )
+            yield from self.wait_pose(right, "target", cap + axis * 0.04, reset_rotation)
+            yield from self.move(right, cap, reset_rotation, self.open_by_side["right"], 30, "right_return_to_cap")
+            yield from self.wait_pose(right, "target", cap, reset_rotation)
+            yield from self.close_cap(cap, reset_rotation)
+        if not self.telemetry.obj.release_events:
+            raise GraspFailure("native_thread_end_not_reached")
+        self.cap_carried = True
+        yield from self.move(
+            right,
+            right.grasp_point() + [0, 0, 0.06],
+            right.pose()[1],
+            self.grasp_hand[right.arm_key],
+            60,
+            "separate_native_cap",
+        )
+        yield from self.hold_native(30, "verify_native_separation_and_body_stability")
+        if np.linalg.norm(self.telemetry.bodies()["cap"][0] - self.telemetry.bodies()["rotor"][0]) < 0.03:
+            raise GraspFailure("native_cap_separation_not_reached")
+        zone, _ = self.layout.get_instance_pose(0, label="cap_zone")
+        cap = self.telemetry.bodies()["cap"][0]
+        destination = right.grasp_point() + base.demo.as_np(zone) + [0, 0, 0.035] - cap
+        yield from self.move(
+            right,
+            destination + [0, 0, 0.04],
+            right.pose()[1],
+            self.grasp_hand[right.arm_key],
+            90,
+            "transfer_cap_above_zone",
+        )
+        yield from self.wait_pose(right, "target", destination + [0, 0, 0.04], right.pose()[1])
+        yield from self.move(
+            right, destination, right.pose()[1], self.grasp_hand[right.arm_key], 45, "lower_cap_into_zone"
+        )
+        yield from self.wait_pose(right, "target", destination, right.pose()[1])
+        yield from self.open_cap("release_cap_in_zone")
+        yield from self.move(
+            right,
+            right.grasp_point() + [0, 0, 0.06],
+            right.pose()[1],
+            self.open_by_side["right"],
+            45,
+            "right_retract_after_release",
+        )
+        yield from self.hold_native(90, "final_native_cap_settle")
+        self.finish_check()
+
+
+def eval_one_episode(TASK_ENV, model_client):
+    original = base.CupPour
+    try:
+        base.CupPour = ScrewTask
+        return base.eval_one_episode(TASK_ENV, model_client)
+    finally:
+        base.CupPour = original
+        output = Path(os.environ["ROBORSR_EPISODE_DIR"])
+        telemetry = TASK_ENV.rsr_telemetry
+        result_path = output / "result.json"
+        if result_path.exists() and telemetry is not None:
+            import shutil
+
+            from scripts.g1d.unscrew_runtime.motion_quality import initial_cap_grasp_quality
+
+            shutil.copyfile(telemetry.stream, output / "native_screw_measurements.jsonl")
+            (output / "native_screw_world.json").write_text(json.dumps(TASK_ENV.unscrew_world))
+            quality_frames = [
+                dict(
+                    step=frame["step"],
+                    metrics=frame["metrics"],
+                    native_link_poses=frame["metrics"]["raw"]["native_link_poses"],
+                )
+                for frame in telemetry.frames
+            ]
+            result = json.loads(result_path.read_text())
+            result.update(
+                validation_scope="original_native_complete_task_candidate",
+                native_judgement=telemetry.judge.result(),
+                native_cap_grasp_quality=initial_cap_grasp_quality(quality_frames),
+                guarded_expert="wuji22_original_native_screw_judge",
+                standard_qa_passed=False,
+                collection_qualified=False,
+            )
+            result_path.write_text(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
+    base.demo.main(
+        extra_kit_args=f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}",
+        policy_module="scripts.dexhands.bench.wuji22_unscrew",
+    )

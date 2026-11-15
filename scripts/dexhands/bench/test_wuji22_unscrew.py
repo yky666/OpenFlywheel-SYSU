@@ -1,0 +1,127 @@
+"""Registered hand contacts and release never replace the original screw criteria."""
+
+import copy
+import math
+import unittest
+
+from scripts.dexhands.bench.wuji22_unscrew import assigned_contacts, registered_metrics
+from scripts.g1d.unscrew_runtime.judge import Judge
+from scripts.g1d.unscrew_runtime.tabletop_screw import task_spec
+
+
+def fixture():
+    def body(z):
+        return dict(pose=[0, -0.42, z, 1, 0, 0, 0], linear_velocity=[0, 0, 0], angular_velocity=[0, 0, 0])
+
+    mapping = {
+        "left": {"l_thumb": "thumb", "l_middle": "middle"},
+        "right": {"r_thumb": "thumb", "r_index": "index", "r_palm": "palm"},
+    }
+    raw = dict(
+        hand_model="g1d_wuji_hand2_2",
+        finger_link_mapping=mapping,
+        mechanism_profile="nongfu_original_pitch_v1",
+        bodies={"bottle": body(0.82925), "slider": body(0.9407), "rotor": body(0.9407), "cap": body(0.9407)},
+        native_screw_joint_positions={"thread_lift": 0.0054},
+        unwrapped_angle_rad=4 * math.pi,
+        release_events=[dict(step=1, angle_rad=4 * math.pi, rise_m=0.0054)],
+        cap_coupler_enabled=False,
+        zone_pose=[0.3, -0.4, 0.717, 1, 0, 0, 0],
+        finger_positions=[0, 0],
+        gripper_pairs=[
+            ("/robot/l_thumb", "bottle"),
+            ("/robot/l_middle", "bottle"),
+            ("/robot/r_thumb", "cap"),
+            ("/robot/r_index", "cap"),
+        ],
+        max_forbidden_impulse=0,
+        contact_sensor_error=None,
+        table_top_m=0.715,
+        base_pose=[0, 0, 0, 1, 0, 0, 0],
+        initial_base_pose=[0, 0, 0, 1, 0, 0, 0],
+        moving_side="right",
+        arm_joint_velocity=[[0] * 7] * 2,
+        arm_joint_acceleration=[[0] * 7] * 2,
+        arm_positions={"left": [0] * 7, "right": [0] * 7},
+        arm_targets={"left": [0] * 7, "right": [0] * 7},
+        finger_joint_positions={"left": [0.5] * 20, "right": [0.5] * 20},
+        right_fingertip_positions_world_m=[[0, 0, 1], [0.053, 0, 1]],
+    )
+    geometry = {
+        name: dict(points_body_local=[[x, y, z] for x in [-0.01, 0.01] for y in [-0.01, 0.01] for z in [-0.008, 0.008]])
+        for name in ["bottle", "cap"]
+    }
+    return raw, geometry
+
+
+class NativeWujiScrewTests(unittest.TestCase):
+    def test_only_assigned_opposing_digits_count_and_swapping_hands_fails(self):
+        raw, geometry = fixture()
+        self.assertEqual(
+            assigned_contacts(raw["gripper_pairs"], raw["finger_link_mapping"]), {"bottle": True, "cap": True}
+        )
+        self.assertFalse(assigned_contacts(raw["gripper_pairs"][:-1], raw["finger_link_mapping"])["cap"])
+        raw["gripper_pairs"] = [(path, "cap" if body == "bottle" else "bottle") for path, body in raw["gripper_pairs"]]
+        metrics = registered_metrics(raw, geometry)
+        self.assertFalse(metrics["mechanism"]["different_hands"])
+
+    def test_release_requires_native_contact_clearance_and_measured_tip_separation(self):
+        raw, geometry = fixture()
+        self.assertFalse(registered_metrics(raw, geometry)["cap"]["released"])
+        raw["gripper_pairs"] = raw["gripper_pairs"][:2]
+        self.assertTrue(registered_metrics(raw, geometry)["cap"]["released"])
+        raw["right_fingertip_positions_world_m"][1][0] = 0.032
+        self.assertFalse(registered_metrics(raw, geometry)["cap"]["released"])
+        raw["right_fingertip_positions_world_m"][1][0] = 0.053
+        raw["gripper_pairs"].append(("/robot/r_palm", "cap"))
+        self.assertFalse(registered_metrics(raw, geometry)["cap"]["released"])
+        raw["finger_joint_positions"]["right"] = [0]
+        with self.assertRaises(ValueError):
+            registered_metrics(raw, geometry)
+
+    def test_contact_threshold_and_original_thread_joint_checks_reject_unsafe_claims(self):
+        raw, geometry = fixture()
+        raw["max_forbidden_impulse"] = 0.000002
+        self.assertTrue(registered_metrics(raw, geometry)["safety"]["robot_collision"])
+        raw["max_forbidden_impulse"] = 0
+        raw["native_screw_joint_positions"]["thread_lift"] = 0.005
+        with self.assertRaisesRegex(ValueError, "joint/pose"):
+            registered_metrics(raw, geometry)
+
+    def test_original_stages_need_real_release_zone_and_stability(self):
+        raw, geometry = fixture()
+        judge = Judge(task_spec())
+        metrics = registered_metrics(raw, geometry)
+        for step in range(60):
+            judge.update(metrics, step)
+        self.assertFalse(judge.success)
+        self.assertEqual(judge.stage, 2)
+        separated = copy.deepcopy(raw)
+        separated["bodies"]["cap"]["pose"][2] += 0.04
+        for step in range(60, 90):
+            judge.update(registered_metrics(separated, geometry), step)
+        self.assertEqual(judge.stage, 3)
+        released = copy.deepcopy(raw)
+        released["gripper_pairs"] = raw["gripper_pairs"][:2]
+        released["bodies"]["cap"]["pose"][:3] = [0.3, -0.4, 0.742]
+        metrics = registered_metrics(released, geometry)
+        for step in range(90, 180):
+            judge.update(metrics, step)
+        self.assertTrue(judge.success)
+        for error in ["body_motion", "base_motion", "missing_finger"]:
+            broken = copy.deepcopy(released)
+            if error == "body_motion":
+                broken["bodies"]["bottle"]["angular_velocity"] = [0, 0, 0.3]
+            elif error == "base_motion":
+                broken["base_pose"][0] = 0.002
+            else:
+                broken["gripper_pairs"] = broken["gripper_pairs"][:1]
+            trial = Judge(task_spec())
+            frame = registered_metrics(broken, geometry)
+            for step in range(150):
+                trial.update(frame, step)
+            self.assertFalse(trial.success)
+
+
+if __name__ == "__main__":
+    unittest.main()

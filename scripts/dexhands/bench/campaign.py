@@ -44,6 +44,11 @@ def room_category(scene_id):
 def preflight_case(case):
     if case.get("cap_bimanual_probe"):
         assert case.get("expert_variant") == "prop_pinch_probe_v1", "Bimanual cap probe requires its bilateral entry"
+    if case.get("expert_variant") == "wuji22_unscrew_full_v1":
+        assert case["embodiment"] == "g1d_wuji_hand2_2"
+        assert case.get("runtime_task", case["task"]) == "g1d_bimanual_unscrew"
+        assert case.get("screw_asset_label") == "bottle"
+        assert not case.get("cap_stop_after_bottle_hold")
     config = yaml.safe_load((ROOT / "env_cfg" / (case["env_cfg"] + ".yml")).read_text())
     info = json.loads((ROOT / "env_cfg/robot/_robot_info.json").read_text())
     action = info[config["config"]["robot"]]
@@ -77,6 +82,8 @@ def contract_fingerprints():
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
         "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/wuji22_unscrew.py",
+        "scripts/dexhands/bench/test_wuji22_unscrew.py",
         "scripts/dexhands/bench/prop_search.py",
         "scripts/dexhands/bench/prop_signed.py",
         "scripts/dexhands/bench/wuji22_refine.py",
@@ -128,6 +135,19 @@ def contract_fingerprints():
         "scripts/dexhands/bench/shared_gpu_once.py",
         "env_cfg/robot/_robot_info.json",
     }
+    names.update(
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "scripts/g1d/unscrew_runtime").rglob("*")
+        if path.is_file() and path.suffix in {".py", ".json"}
+    )
+    names.update(
+        {
+            "env/scene_manager/objects/screw.py",
+            "task/RoboDojo/tasks/g1d_bimanual_unscrew.py",
+            "task/RoboDojo/config/g1d_bimanual_unscrew.yml",
+            "real2sim/tasks/g1d_bimanual_unscrew/instructions.json",
+        }
+    )
     manifest = json.loads((RUN / "manifest.json").read_text())
     for case in manifest["cases"]:
         if not case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup"):
@@ -189,6 +209,7 @@ def contract_preflight():
             "scripts.dexhands.bench.test_progress_freshness",
             "scripts.dexhands.bench.test_arm_mesh_guard",
             "scripts.dexhands.bench.test_prop_probe",
+            "scripts.dexhands.bench.test_wuji22_unscrew",
             "scripts.dexhands.bench.test_joint_segments",
             "scripts.dexhands.bench.test_motor_certificate",
             "scripts.dexhands.bench.test_campaign",
@@ -325,6 +346,8 @@ def prepare():
         "scripts/dexhands/bench/beans_thumbfirst.py",
         "scripts/dexhands/bench/beans_feedback.py",
         "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/wuji22_unscrew.py",
+        "scripts/dexhands/bench/test_wuji22_unscrew.py",
         "scripts/dexhands/bench/prop_search.py",
         "scripts/dexhands/bench/prop_signed.py",
         "scripts/dexhands/bench/wuji22_refine.py",
@@ -517,6 +540,7 @@ def run_one(case_id):
         "wuji_thumb_first_v1": "beans_thumbfirst.py",
         "native_feedback_v1": "beans_feedback.py",
         "prop_pinch_probe_v1": "prop_probe.py",
+        "wuji22_unscrew_full_v1": "wuji22_unscrew.py",
         "prop_frame_search_v1": "prop_search.py",
         "prop_signed_frame_v1": "prop_signed.py",
         "wuji22_joint_segments_v1": "wuji22_refine.py",
