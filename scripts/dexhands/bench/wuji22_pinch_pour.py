@@ -151,6 +151,19 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase == "align_target_cup":
+            arm, goal, rotation, hand = args[:4]
+            start = arm.grasp_point().copy()
+            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.01)))
+            for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
+                planner = self.planners[arm.arm_key]
+                planner.preferred_seeds = [arm.q().copy()]
+                planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
+                self.refresh_scene_guard(arm)
+                yield from super().move(arm, point, rotation, hand, 6, phase + "_cartesian_" + str(index))
+                yield from self.wait_pose(arm, "target_cup", point, rotation, frames=120)
+            return
         if phase in ["lift_source_cup", "lift_target_cup"]:
             arm, goal, rotation, hand = args[:4]
             yield from self.feedback_lift(
