@@ -66,11 +66,14 @@ def preshape_waypoints(start, target, names, order):
 
 
 class ContactClosure:
-    def __init__(self, names, preload_rad=0.0, confirmation_frames=2):
+    def __init__(self, names, preload_rad=0.0, confirmation_frames=2, recovery_step_rad=0.0):
         if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
             raise ValueError("Bounded closure preload required")
         if type(confirmation_frames) is not int or confirmation_frames < 1:
             raise ValueError("Positive native contact confirmation count required")
+        if not np.isfinite(recovery_step_rad) or not 0 <= recovery_step_rad <= 0.01:
+            raise ValueError("Bounded lost-contact recovery step required")
+        self.recovery_step_rad = float(recovery_step_rad)
         self.confirmation_frames = confirmation_frames
         self.preload_rad = float(preload_rad)
         self.indices = digit_indices(names)
@@ -88,6 +91,10 @@ class ContactClosure:
             self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
             if self.counts[digit] >= self.confirmation_frames and digit not in self.latched:
                 self.latched[digit] = anchor[indices].copy()
+            if digit in self.latched and self.counts[digit] == 0:
+                self.latched[digit] += np.clip(
+                    target[indices] - self.latched[digit], -self.recovery_step_rad, self.recovery_step_rad
+                )
             if digit in self.latched:
                 target[indices] = self.latched[digit] + np.clip(
                     target[indices] - self.latched[digit], -self.preload_rad, self.preload_rad

@@ -354,6 +354,7 @@ class BimanualScrewProbe(PropProbe):
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
         contract = json.loads((root / "model_contract.json").read_text())
         self.open_by_side, self.closed_by_side = {}, {}
+        self.grasp_closures = {}
         for side, arm in self.arm_by_side.items():
             poses = self.proposals[side]
             self.open_by_side[side] = validate_hand_target(poses["open"], contract["hands"][side])
@@ -591,9 +592,11 @@ class BimanualScrewProbe(PropProbe):
             cylindrical = closure_mode == "cylindrical_contact_latched"
             closure = ContactClosure(
                 arm.robot.gripper_joints_name,
-                preload_rad=0.005 if cylindrical else 0,
+                preload_rad=frame.get("closure_preload_rad", 0.005) if cylindrical else 0,
                 confirmation_frames=1 if cylindrical else 2,
+                recovery_step_rad=frame.get("closure_recovery_step_rad", 0) if cylindrical else 0,
             )
+            self.grasp_closures[arm.arm_key] = closure
             for index in range(90):
                 if np.linalg.norm(self.telemetry.bodies()["bottle"][0] - body_start) > 0.01:
                     raise GraspFailure("bottle_displaced_during_bimanual_grasp")

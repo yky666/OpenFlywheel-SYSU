@@ -261,12 +261,27 @@ class ScrewTask(BimanualScrewProbe):
             )
 
     def wait_for_grasp(self, arm, label, rotation, point, stage, frames=90):
-        profile = self.profile
-        self.profile = profile._replace(closed=self.grasp_hand.get(arm.arm_key, profile.closed))
-        try:
+        if stage != "grip":
             yield from super().wait_for_grasp(arm, label, rotation, point, stage, frames)
-        finally:
-            self.profile = profile
+            return
+        self.phase = "verify_grip_" + label
+        side = "left" if arm.arm_key.startswith("left") else "right"
+        closure = self.grasp_closures[arm.arm_key]
+        for _ in range(frames):
+            rows = self.telemetry.sample()
+            if self.gate.sample(label, int(self.env.take_action_cnt[0]), rows[label], stage):
+                return
+            self.check_held()
+            hand = closure.update(
+                self.closed_by_side[side],
+                self.hand[arm.grip_key],
+                rows[label]["fingers"],
+                rows[label]["sensor_error"],
+                measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]),
+            )
+            self.grasp_hand[arm.arm_key] = hand.copy()
+            yield self.command(arm, point, rotation, hand)
+        raise GraspFailure("native_grasp_not_confirmed_" + stage + "_" + label)
 
     def hold_native(self, frames, phase):
         self.phase = phase
@@ -301,12 +316,21 @@ class ScrewTask(BimanualScrewProbe):
         start = self.hand[arm.grip_key].copy()
         from scripts.dexhands.bench.contact_control import ContactClosure
 
-        closure = ContactClosure(arm.robot.gripper_joints_name)
+        closure = ContactClosure(
+            arm.robot.gripper_joints_name, preload_rad=0.02, confirmation_frames=1, recovery_step_rad=0.003
+        )
+        self.grasp_closures[arm.arm_key] = closure
         for index in range(60):
             self.check_held()
             row = self.telemetry.sample()["target"]
             target = start + (index + 1) / 60 * (self.closed_by_side["right"] - start)
-            hand = closure.update(target, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+            hand = closure.update(
+                target,
+                self.hand[arm.grip_key],
+                row["fingers"],
+                row["sensor_error"],
+                measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]),
+            )
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")

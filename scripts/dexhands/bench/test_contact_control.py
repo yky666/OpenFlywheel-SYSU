@@ -12,6 +12,19 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_lost_loaded_contact_recovers_with_a_bounded_optional_step(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(names, preload_rad=0.02, confirmation_frames=1, recovery_step_rad=0.003)
+        first = closure.update(np.ones(5), np.zeros(5), ["thumb"], measured=np.zeros(5))
+        next_target = closure.update(np.ones(5), first, [])
+        self.assertAlmostEqual(next_target[0] - first[0], 0.003)
+        self.assertLessEqual(next_target[0], 1)
+        held = closure.update(np.ones(5), next_target, ["thumb"])
+        self.assertAlmostEqual(held[0], next_target[0])
+        for invalid in [-0.1, 0.02, float("nan")]:
+            with self.assertRaises(ValueError):
+                ContactClosure(names, recovery_step_rad=invalid)
+
     def test_ordered_preshape_tucks_unused_digits_before_the_pinch(self):
         from scripts.dexhands.bench.contact_control import preshape_waypoints
 

@@ -110,6 +110,7 @@ class PropScopeTests(unittest.TestCase):
             hold={"left": np.zeros(7)},
             hand={"left_hand": np.zeros(2)},
             grasp_hand={},
+            grasp_closures={},
             telemetry=telemetry,
             table=0.715,
             case={},
