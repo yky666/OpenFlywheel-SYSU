@@ -12,6 +12,22 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_balanced_closure_does_not_preload_the_first_finger_alone(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(
+            names, preload_rad=0.005, confirmation_frames=1, recovery_step_rad=0.003, balance_digits=("thumb", "index")
+        )
+        actual = np.array([0.1, 0.2, 0, 0, 0])
+        first = closure.update(np.ones(5), actual, ["thumb"], measured=actual)
+        self.assertAlmostEqual(first[0], actual[0])
+        waiting = closure.update(np.ones(5), first, [], measured=actual)
+        self.assertAlmostEqual(waiting[0], actual[0])
+        both = closure.update(np.ones(5), waiting, ["thumb", "index"], measured=actual)
+        self.assertFalse(closure.balanced)
+        held = closure.update(np.ones(5), both, ["thumb", "index"], measured=actual)
+        self.assertTrue(closure.balanced)
+        np.testing.assert_allclose(held[:2], actual[:2] + 0.005)
+
     def test_lost_loaded_contact_recovers_with_a_bounded_optional_step(self):
         names = ["thumb", "index", "middle", "ring", "pinky"]
         closure = ContactClosure(names, preload_rad=0.02, confirmation_frames=1, recovery_step_rad=0.003)

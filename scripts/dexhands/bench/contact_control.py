@@ -66,7 +66,7 @@ def preshape_waypoints(start, target, names, order):
 
 
 class ContactClosure:
-    def __init__(self, names, preload_rad=0.0, confirmation_frames=2, recovery_step_rad=0.0):
+    def __init__(self, names, preload_rad=0.0, confirmation_frames=2, recovery_step_rad=0.0, balance_digits=()):
         if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
             raise ValueError("Bounded closure preload required")
         if type(confirmation_frames) is not int or confirmation_frames < 1:
@@ -77,6 +77,13 @@ class ContactClosure:
         self.confirmation_frames = confirmation_frames
         self.preload_rad = float(preload_rad)
         self.indices = digit_indices(names)
+        self.balance_digits = tuple(balance_digits)
+        if len(set(self.balance_digits)) != len(self.balance_digits) or not set(self.balance_digits) <= set(
+            self.indices
+        ):
+            raise ValueError("Unique registered balance digits required")
+        self.balanced = not self.balance_digits
+        self.balanced_frames = 0
         self.counts = {digit: 0 for digit in self.indices}
         self.latched = {}
 
@@ -87,17 +94,20 @@ class ContactClosure:
         anchor = np.asarray(previous if measured is None else measured, float)
         if anchor.shape != target.shape or not np.isfinite(anchor).all():
             raise ValueError("Complete finite native closure state required")
+        both = set(self.balance_digits) <= set(fingers)
+        self.balanced_frames = self.balanced_frames + 1 if both else 0
+        self.balanced |= self.balanced_frames >= 2
+        preload = self.preload_rad if self.balanced else 0.0
+        recovery = self.recovery_step_rad if self.balanced else 0.0
         for digit, indices in self.indices.items():
             self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
             if self.counts[digit] >= self.confirmation_frames and digit not in self.latched:
                 self.latched[digit] = anchor[indices].copy()
             if digit in self.latched and self.counts[digit] == 0:
-                self.latched[digit] += np.clip(
-                    target[indices] - self.latched[digit], -self.recovery_step_rad, self.recovery_step_rad
-                )
+                self.latched[digit] += np.clip(target[indices] - self.latched[digit], -recovery, recovery)
             if digit in self.latched:
                 target[indices] = self.latched[digit] + np.clip(
-                    target[indices] - self.latched[digit], -self.preload_rad, self.preload_rad
+                    target[indices] - self.latched[digit], -preload, preload
                 )
         return target
 

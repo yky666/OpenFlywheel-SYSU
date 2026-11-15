@@ -312,6 +312,7 @@ class BimanualScrewTelemetry:
             centre, rotation = bodies[body]
             point, hand_rotation = arm.pose()
             active = self.contacts.active
+            contact_digits = finger_contacts(active, self.paths[label], side, self.robot_root, self.mapping)
             if self.expert.case.get("expert_variant") == "wuji22_unscrew_full_v1":
                 active = loaded_screw_contacts(active)
             digits = finger_contacts(active, self.paths[label], side, self.robot_root, self.mapping)
@@ -322,6 +323,7 @@ class BimanualScrewTelemetry:
                 linear_velocity_m_s=speeds[body][:3].tolist(),
                 angular_velocity_rad_s=speeds[body][3:].tolist(),
                 fingers=sorted(digits),
+                contact_fingers=sorted(contact_digits),
                 sensor_error=None,
                 height=float(centre[2] - self.expert.table),
                 relative=hand_rotation.inv().apply(centre - point).tolist(),
@@ -602,6 +604,7 @@ class BimanualScrewProbe(PropProbe):
                 preload_rad=frame.get("closure_preload_rad", 0.005) if cylindrical else 0,
                 confirmation_frames=1 if cylindrical else 2,
                 recovery_step_rad=frame.get("closure_recovery_step_rad", 0) if cylindrical else 0,
+                balance_digits=("thumb", "index") if frame.get("balanced_closure") else (),
             )
             self.grasp_closures[arm.arm_key] = closure
             for index in range(90):
@@ -617,7 +620,7 @@ class BimanualScrewProbe(PropProbe):
                     else closure.update(
                         target,
                         self.hand[arm.grip_key],
-                        row["fingers"],
+                        row.get("contact_fingers", row["fingers"]) if closure.balance_digits else row["fingers"],
                         row["sensor_error"],
                         measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
                         if cylindrical
