@@ -61,6 +61,55 @@ class JointSegmentsTests(unittest.TestCase):
                 )
             )
 
+    def test_settling_height_fluctuation_does_not_restart_initial_stall_detection(self):
+        from types import SimpleNamespace
+
+        from scipy.spatial.transform import Rotation
+
+        samples = {"count": 0}
+
+        def sample():
+            samples["count"] += 1
+            height = 0.1001 if samples["count"] in [1, 102] else 0.0999
+            return {"target": {"height": height}}
+
+        arm = SimpleNamespace(
+            arm_key="right",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: np.array([0, 0, 0.8]),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        planner = SimpleNamespace(
+            lower=np.full(7, -2.0),
+            upper=np.full(7, 2.0),
+            solution_filter=None,
+            goal_cache={},
+            last_report={},
+            solve=lambda *args: np.zeros(7),
+        )
+        guard = SimpleNamespace(report={}, certify_direct=lambda *args: True)
+        expert = SimpleNamespace(
+            planners={"right": planner},
+            arm_mesh_guard=guard,
+            grasp_hand={},
+            telemetry=SimpleNamespace(sample=sample),
+            check_held=lambda: None,
+            lift_ready=lambda *args: samples["count"] >= 102,
+            command=lambda *args, **kwargs: {"right": np.zeros(7)},
+            planning_reports={},
+            hold={},
+            hand={},
+            bias={},
+            velocity={},
+        )
+        actions = list(
+            JointSegments.feedback_lift(
+                expert, arm, np.array([0, 0, 1.2]), np.zeros(20), "lift", "target", lambda arm: None, 0.1
+            )
+        )
+        self.assertEqual(len(actions), 101)
+        self.assertIn("target", expert.lift_hold_poses)
+
     def test_feedback_lift_moves_vertically_with_bounded_lead_and_ceiling(self):
         current = np.array([0.2, -0.6, 0.8])
         point = lift_reference(current, [0.2, -0.6], 0.801, 2)

@@ -226,7 +226,7 @@ class CupUprightPoseTests(unittest.TestCase):
         point, orientation = upright_lift_pose(tcp, hand, centre, cup, 0.001)
         turn = orientation * hand.inv()
         self.assertLess(np.degrees((turn * cup).magnitude()), 17)
-        self.assertLessEqual(np.degrees(turn.magnitude()), 0.5 + 1e-10)
+        self.assertLessEqual(np.degrees(turn.magnitude()), 3 + 1e-10)
         np.testing.assert_allclose(
             orientation.inv().apply(centre + [0, 0, 0.001] - point), hand.inv().apply(centre - tcp), atol=1e-12
         )

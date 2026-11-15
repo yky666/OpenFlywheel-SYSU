@@ -53,11 +53,13 @@ class JointSegments:
         orientation = arm.pose()[1]
         planner, guard = self.planners[arm.arm_key], self.arm_mesh_guard
         heights = []
+        height_seen = False
         hand = self.grasp_hand.get(arm.arm_key, hand)
         for index in range(900):
             self.check_held()
             row = self.telemetry.sample()[label]
             height_reached = row["height"] >= minimum_height
+            height_seen |= height_reached
             ready = getattr(self, "lift_ready", None)
             if height_reached and (ready is None or ready(label, row)):
                 self.lift_hold_poses = getattr(self, "lift_hold_poses", {})
@@ -65,7 +67,7 @@ class JointSegments:
                 return
             current = arm.grasp_point().copy()
             heights.append(float(current[2]))
-            if not height_reached and len(heights) > 90 and heights[-1] - heights[-90] < 0.0005:
+            if not height_seen and len(heights) > 90 and heights[-1] - heights[-90] < 0.0005:
                 raise GraspFailure("cartesian_lift_stalled_" + label)
             if current[2] >= goal[2] - 0.001 and row["height"] < minimum_height:
                 raise GraspFailure("whole_object_lift_not_reached_" + label)
