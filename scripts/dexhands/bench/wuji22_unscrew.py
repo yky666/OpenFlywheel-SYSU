@@ -172,6 +172,7 @@ class ScrewTask(BimanualScrewProbe):
         self.telemetry.intended_colliders = self.native.intended_colliders
         self.empty_cap_reset = False
         self.cap_carried = False
+        self.cap_grasp_servo = None
         self.screw_new_side = None
         geometry = self.arm_mesh_guard.geometry
         table = self.arm_mesh_guard.scene_obstacles[0]
@@ -263,6 +264,40 @@ class ScrewTask(BimanualScrewProbe):
                 + str(self.native.judge.result().get("failure_reason") or "not_successful")
             )
 
+    def grasp_command(self, arm, point, rotation, hand):
+        if not arm.arm_key.startswith("right"):
+            return self.command(arm, point, rotation, hand)
+        from scripts.dexhands.bench.joint_segments import preview_motor_command
+
+        cap_point, cap_rotation = self.telemetry.bodies()["cap"]
+        if self.cap_grasp_servo is None:
+            self.cap_grasp_servo = (np.asarray(point).copy(), rotation, cap_rotation.inv() * rotation)
+        previous_point, previous_rotation, offset = self.cap_grasp_servo
+        delta = np.asarray(cap_point) - previous_point
+        distance = float(np.linalg.norm(delta))
+        target_point = previous_point + delta * min(1.0, 0.001 / max(distance, 1e-12))
+        desired_rotation = cap_rotation * offset
+        turn = (desired_rotation * previous_rotation.inv()).as_rotvec()
+        angle = float(np.linalg.norm(turn))
+        target_rotation = base.demo.Rotation.from_rotvec(turn * min(1.0, 0.005 / max(angle, 1e-12))) * previous_rotation
+        self.refresh_screw_geometry()
+        target = arm.ik(target_point, target_rotation)
+        action, trial = preview_motor_command(self, arm, target_point, target_rotation, hand, target)
+        clear = self.arm_mesh_guard.certify_direct(arm, arm.q().copy(), action[arm.arm_key])
+        self.planning_reports["measured_cap_grasp_servo"] = dict(
+            measured_cap_world_m=np.asarray(cap_point).tolist(),
+            target_world_m=target_point.tolist(),
+            max_translation_per_control_m=0.001,
+            max_rotation_per_control_rad=0.005,
+            source_motor_sweep=self.arm_mesh_guard.report,
+        )
+        if not clear:
+            raise GraspFailure("no_source_clear_cap_grasp_servo")
+        for name in ["hold", "hand", "bias", "velocity"]:
+            setattr(self, name, getattr(trial, name))
+        self.cap_grasp_servo = (target_point, target_rotation, offset)
+        return action
+
     def wait_for_grasp(self, arm, label, rotation, point, stage, frames=90):
         if stage != "grip":
             yield from super().wait_for_grasp(arm, label, rotation, point, stage, frames)
@@ -286,7 +321,7 @@ class ScrewTask(BimanualScrewProbe):
                 loaded_fingers=rows[label]["fingers"],
             )
             self.grasp_hand[arm.arm_key] = hand.copy()
-            yield self.command(arm, point, rotation, hand)
+            yield self.grasp_command(arm, point, rotation, hand)
         raise GraspFailure("native_grasp_not_confirmed_" + stage + "_" + label)
 
     def hold_native(self, frames, phase):
@@ -296,6 +331,7 @@ class ScrewTask(BimanualScrewProbe):
             yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
 
     def open_cap(self, phase):
+        self.cap_grasp_servo = None
         arm = self.arm_by_side["right"]
         self.gate.acquired.discard("target")
         self.grasp_hand.pop(arm.arm_key, None)
@@ -342,7 +378,7 @@ class ScrewTask(BimanualScrewProbe):
                 measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]),
                 loaded_fingers=row["fingers"],
             )
-            yield self.command(arm, point, rotation, hand)
+            yield self.grasp_command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
 

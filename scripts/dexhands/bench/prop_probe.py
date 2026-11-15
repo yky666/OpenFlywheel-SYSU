@@ -597,6 +597,7 @@ class BimanualScrewProbe(PropProbe):
                 yield from self.wait_pose(arm, label, point, rotation)
             else:
                 point, rotation = yield from self.align_first_contact(arm, label, point, rotation, open_hand)
+            self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
             self.phase = "close_native_" + label
             cylindrical = closure_mode == "cylindrical_contact_latched"
             closure = ContactClosure(
@@ -628,7 +629,8 @@ class BimanualScrewProbe(PropProbe):
                         loaded_fingers=row["fingers"],
                     )
                 )
-                yield self.command(arm, point, rotation, hand)
+                grasp_command = getattr(self, "grasp_command", self.command)
+                yield grasp_command(arm, point, rotation, hand)
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
             self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")

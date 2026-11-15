@@ -55,6 +55,39 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_cap_grasp_servo_slews_measured_pose_and_requires_motor_clearance(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        cap = [np.array([0.01, 0, 0]), Rotation.identity()]
+        arm = SimpleNamespace(arm_key="right_arm", ik=Mock(return_value=np.zeros(7)), q=lambda: np.zeros(7))
+        guard = SimpleNamespace(certify_direct=Mock(return_value=True), report=dict(passed=True))
+        expert = SimpleNamespace(
+            cap_grasp_servo=None,
+            telemetry=SimpleNamespace(bodies=lambda: {"cap": cap}),
+            refresh_screw_geometry=Mock(),
+            arm_mesh_guard=guard,
+            planning_reports={},
+        )
+        action = {"right_arm": np.zeros(7)}
+        trial = SimpleNamespace(hold={}, hand={}, bias={}, velocity={})
+        with patch("scripts.dexhands.bench.joint_segments.preview_motor_command", return_value=(action, trial)):
+            ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+            np.testing.assert_allclose(arm.ik.call_args.args[0], [0.001, 0, 0])
+            cap[1] = Rotation.from_euler("z", 0.02)
+            ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+            np.testing.assert_allclose(arm.ik.call_args.args[0], [0.002, 0, 0])
+            self.assertLessEqual(arm.ik.call_args.args[1].magnitude(), 0.005 + 1e-12)
+            guard.certify_direct.return_value = False
+            with self.assertRaisesRegex(GraspFailure, "no_source_clear_cap_grasp_servo"):
+                ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace
 

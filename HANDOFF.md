@@ -1,3 +1,4 @@
-Wuji2.2 native loaded-contact grasp still pending; newest forward-palm full-mesh profiles remove the earlier non-opposed finger geometry. Source checks stay separate from native success.
-Corrected original contact ledger to use actual 30 Hz substep count (300 Hz gives 10, nominal Wuji 600 Hz gives 20), preserving cross-frame/duplicate checks. Bound Wuji telemetry now forwards ledger errors.
-GPUs1–3 continue full-task candidates; GPU0 released. Four tasks have rendered success/failure routes but no Wuji full native or standard-QA pass yet.
+V36 candidates 0/2 genuinely pass loaded left thumb/index grip and original bottle stabilization. Candidate0 stops at right align IK clearance; candidate2 reaches cap closure but loses cap centering as bottle tilts slightly. Full native/QA success remains pending.
+Added bounded measured cap pose servo during right closure/regrasp, with actual measured hand geometry and certified next motor step. Translation <=1 mm and rotation <=5 mrad per 30 Hz control; original physical judge and contact limits apply.
+GPUs1–3 remain for native trials; GPU0 released. Web shows actual latest videos and terminal causes.
+Servo rejection reports include the actual source mesh pair before aborting; no motor command is emitted after a rejected proposal.
