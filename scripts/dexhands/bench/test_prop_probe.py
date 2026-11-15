@@ -146,6 +146,35 @@ class PropScopeTests(unittest.TestCase):
         np.testing.assert_array_equal(stopped.exception.value[0], contact_point)
         self.assertEqual(expert.planning_reports["bottle_first_contact"]["fingers"], ["index"])
 
+    def test_body_velocity_must_settle_before_right_cap_motion(self):
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+        row = dict(linear_velocity_m_s=[0, 0, 0], angular_velocity_rad_s=[0, 0, 0.3])
+        expert = SimpleNamespace(
+            check_held=lambda: None,
+            telemetry=SimpleNamespace(sample=lambda: {"bottle": row}),
+            gate=SimpleNamespace(hold_frames=2),
+            grasp_hand={"left": np.zeros(2)},
+            command=lambda *args: {},
+        )
+        arm = SimpleNamespace(arm_key="left")
+        with self.assertRaisesRegex(GraspFailure, "stability_not_confirmed"):
+            list(BimanualScrewProbe.wait_for_bottle_stability(expert, arm, np.zeros(3), Rotation.identity(), frames=3))
+        row["angular_velocity_rad_s"] = [0, 0, 0.1]
+        self.assertEqual(
+            len(
+                list(
+                    BimanualScrewProbe.wait_for_bottle_stability(
+                        expert, arm, np.zeros(3), Rotation.identity(), frames=3
+                    )
+                )
+            ),
+            1,
+        )
+
     def test_precontact_scope_preserves_established_left_body_hold_only(self):
         from types import SimpleNamespace
 

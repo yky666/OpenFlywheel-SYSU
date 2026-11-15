@@ -267,6 +267,8 @@ class BimanualScrewTelemetry:
         if impulse > 1e-6:
             raise GraspFailure("forbidden_native_screw_contact: " + str(pair))
         bodies, rows = self.bodies(), {}
+        velocities = base.demo.as_np(self.obj.body_view.get_velocities()).reshape(-1, 6)
+        speeds = dict(zip(self.obj.names, velocities))
         for side, label, body in [("left", "bottle", "bottle"), ("right", "target", "cap")]:
             arm = self.expert.arm_by_side[side]
             centre, rotation = bodies[body]
@@ -276,6 +278,8 @@ class BimanualScrewTelemetry:
                 cup_centre_world=centre.tolist(),
                 object_rotation_xyzw=rotation.as_quat().tolist(),
                 tcp_world=arm.grasp_point().tolist(),
+                linear_velocity_m_s=speeds[body][:3].tolist(),
+                angular_velocity_rad_s=speeds[body][3:].tolist(),
                 fingers=sorted(digits),
                 sensor_error=None,
                 height=float(centre[2] - self.expert.table),
@@ -390,6 +394,23 @@ class BimanualScrewProbe(PropProbe):
             if rows[label]["fingers"]:
                 raise GraspFailure("unexpected_precontact_finger_contact_" + label)
 
+    def wait_for_bottle_stability(self, arm, point, rotation, frames=90):
+        self.phase = "verify_native_bottle_stability"
+        stable = 0
+        for _ in range(frames):
+            self.check_held()
+            row = self.telemetry.sample()["bottle"]
+            # Same native body-speed thresholds used by unscrew_audit.reconstruct.
+            settled = (
+                np.linalg.norm(row["linear_velocity_m_s"]) < 0.03
+                and np.linalg.norm(row["angular_velocity_rad_s"]) < 0.2
+            )
+            stable = stable + 1 if settled else 0
+            if stable >= self.gate.hold_frames:
+                return
+            yield self.command(arm, point, rotation, self.grasp_hand[arm.arm_key])
+        raise GraspFailure("native_bottle_stability_not_confirmed")
+
     def object(self, label):
         body = {"bottle": "bottle", "target": "cap"}[label]
         position, rotation = self.telemetry.bodies()[body]
@@ -453,6 +474,8 @@ class BimanualScrewProbe(PropProbe):
                 yield self.command(arm, point, rotation, hand)
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
+            if side == "left":
+                yield from self.wait_for_bottle_stability(arm, point, rotation)
             if side == "left" and self.case.get("cap_stop_after_bottle_hold"):
                 self.phase = "verify_left_bottle_hold_before_right_planning"
                 for _ in range(60):
