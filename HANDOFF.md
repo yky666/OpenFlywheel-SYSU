@@ -1,3 +1,4 @@
+2026-11-15 RoboRSR opens the newest published native replay by default, sorts history newest first, labels each actual native verdict and distinguishes capacity/result waits. Native and standard QA remain separate recorded fields.
 # School Web handoff
 
 2026-11-15 Show source-published bilateral native candidate runs with observed control steps, phase and verified runner state. Expired reservation files no longer imply an experiment is waiting for GPU release. GPU0 remains for classmates. Route tests pass 11/11 with two subtests.
