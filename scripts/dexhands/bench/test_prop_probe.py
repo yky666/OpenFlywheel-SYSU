@@ -191,6 +191,21 @@ class CupUprightPoseTests(unittest.TestCase):
         )
 
 
+class CupUprightDeadbandTests(unittest.TestCase):
+    def test_already_valid_cup_is_not_continuously_rotated(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_pinch_pour import upright_lift_pose
+
+        tcp = np.array([0.1, -0.3, 0.9])
+        centre = np.array([0.1, -0.3, 0.85])
+        hand = Rotation.from_euler("xyz", [10, 20, 30], degrees=True)
+        for tilt in [0, 5, 10]:
+            point, rotation = upright_lift_pose(tcp, hand, centre, Rotation.from_euler("y", tilt, degrees=True), 0.001)
+            np.testing.assert_allclose(point, tcp + [0, 0, 0.001], atol=1e-12)
+            self.assertLess((rotation * hand.inv()).magnitude(), 1e-12)
+
+
 class PinchFrameTests(unittest.TestCase):
     def test_closed_pad_midpoint_lands_on_material_point_despite_open_tcp(self):
         from scripts.dexhands.bench.wuji22_phone import pinch_tcp_target

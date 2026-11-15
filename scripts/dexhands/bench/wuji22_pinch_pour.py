@@ -39,8 +39,10 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
 def upright_lift_pose(tcp, hand_rotation, centre, cup_rotation, vertical_lead):
     turn, _ = Rotation.align_vectors(np.array([[0.0, 0.0, 1.0]]), cup_rotation.apply([[0, 0, 1]]))
     angle = turn.magnitude()
-    if angle > np.radians(0.5):
-        turn = Rotation.from_rotvec(turn.as_rotvec() * (np.radians(0.5) / angle))
+    # Stay comfortably inside the unchanged 15-degree gate without winding
+    # the hand around a cup that is already stable at a small residual tilt.
+    correction = min(np.radians(0.5), max(0.0, angle - np.radians(10)))
+    turn = Rotation.identity() if angle < 1e-12 else Rotation.from_rotvec(turn.as_rotvec() * correction / angle)
     return np.asarray(centre) + turn.apply(np.asarray(tcp) - centre) + [0, 0, vertical_lead], turn * hand_rotation
 
 
