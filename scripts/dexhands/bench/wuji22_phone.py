@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
@@ -295,6 +295,33 @@ class PhoneTask(JointSegments, PropProbe):
         self.verified_lift = True
         return arm, lift, rotation
 
+    def transfer_phone(self, arm, centre_goal, desired_rotation):
+        from scripts.datagen.original_phone_geometry import profiles
+
+        centre_start, rotation_start, *_ = self.object("target")
+        points = np.asarray(profiles()[0]["points_local"])
+        distance = np.linalg.norm(centre_goal - centre_start)
+        angle = (desired_rotation * rotation_start.inv()).magnitude()
+        count = max(1, int(np.ceil(distance / 0.02)), int(np.ceil(angle / np.radians(8))))
+        rotations = Slerp([0, 1], Rotation.from_quat([rotation_start.as_quat(), desired_rotation.as_quat()]))
+        last = None
+        for index, fraction in enumerate(np.linspace(0, 1, count + 1)[1:]):
+            desired = rotations(fraction)
+            centre = centre_start + fraction * (centre_goal - centre_start)
+            centre[2] = max(centre[2], self.table + 0.07 - desired.apply(points)[:, 2].min())
+            measured_centre, measured_rotation, *_ = self.object("target")
+            turn = desired * measured_rotation.inv()
+            point = centre + turn.apply(arm.grasp_point() - measured_centre)
+            orientation = turn * arm.pose()[1]
+            planner = self.planners[arm.arm_key]
+            planner.preferred_seeds = [arm.q().copy()]
+            planner.previous_goal = arm.q().copy()
+            planner.goal_cache.clear()
+            yield from self.move(arm, point, orientation, self.closed_hand, 8, "transfer_phone_cartesian_" + str(index))
+            yield from self.wait_pose(arm, "target", point, orientation, frames=120)
+            last = point, orientation
+        return last
+
     def actions(self):
         arm, lift, rotation = yield from self.grip_actions()
         if self.case.get("phone_inhand_pivot_deg"):
@@ -318,10 +345,8 @@ class PhoneTask(JointSegments, PropProbe):
         approach_height = float(self.case.get("phone_approach_height_m", 0.06))
         if not np.isfinite(approach_height) or not 0.02 <= approach_height <= 0.10:
             raise ValueError("Bounded phone placement approach required")
-        yield from self.move(
-            arm, goal + [0, 0, approach_height], goal_rotation, self.closed_hand, 150, "transfer_phone_above_box"
-        )
-        yield from self.wait_pose(arm, "target", goal + [0, 0, approach_height], goal_rotation)
+        above, goal_rotation = yield from self.transfer_phone(arm, goal_centre + [0, 0, approach_height], desired_phone)
+        goal = above - [0, 0, approach_height]
         yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
         yield from self.wait_pose(arm, "target", goal, goal_rotation)
         self.released = True

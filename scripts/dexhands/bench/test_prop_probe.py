@@ -105,6 +105,49 @@ class PhonePivotTests(unittest.TestCase):
         np.testing.assert_allclose(new, old, atol=1e-12)
         np.testing.assert_allclose(np.linalg.norm(point - anchor), np.linalg.norm(tcp - anchor), atol=1e-12)
 
+    def test_cartesian_transfer_keeps_whole_phone_above_guard_height(self):
+        from types import SimpleNamespace
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.datagen.original_phone_geometry import profiles
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        state = {"centre": np.array([0.15, -0.45, 0.86]), "rotation": Rotation.identity()}
+        offset = np.array([0.02, 0.01, 0.1])
+        samples = []
+        points = np.asarray(profiles()[0]["points_local"])
+        arm = SimpleNamespace(
+            arm_key="right",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: state["centre"] + state["rotation"].apply(offset),
+            pose=lambda: (np.zeros(3), state["rotation"]),
+        )
+        planner = SimpleNamespace(goal_cache={})
+
+        def move(arm, point, rotation, *args):
+            state["centre"] = point - rotation.apply(offset)
+            state["rotation"] = rotation
+            samples.append((state["centre"].copy(), rotation))
+            return iter(())
+
+        expert = SimpleNamespace(
+            object=lambda label: (state["centre"].copy(), state["rotation"], None),
+            table=0.715,
+            closed_hand=np.zeros(20),
+            planners={"right": planner},
+            move=move,
+            wait_pose=lambda *args, **kwargs: iter(()),
+        )
+        goal = np.array([0.30, -0.40, 0.85])
+        desired = Rotation.from_euler("x", 85, degrees=True)
+        list(PhoneTask.transfer_phone(expert, arm, goal, desired))
+        self.assertGreater(len(samples), 8)
+        for centre, rotation in samples:
+            self.assertGreaterEqual((rotation.apply(points) + centre)[:, 2].min(), 0.715 + 0.07 - 1e-12)
+        np.testing.assert_allclose(samples[-1][0][:2], goal[:2], atol=1e-12)
+        self.assertLess((samples[-1][1] * desired.inv()).magnitude(), 1e-12)
+
     def test_pivot_rejects_unknown_axis(self):
         from scipy.spatial.transform import Rotation
 
