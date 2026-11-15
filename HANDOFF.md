@@ -1,5 +1,5 @@
-## 2026-11-15 Certify actual motor commands and preserve controlled stops
-- Feedback lift now certifies each bias-compensated, bounded motor command, rather than an unexecuted velocity-lead waypoint.
-- Rejected previews leave controller state unchanged; native collision/contact and original motor limits stay mandatory.
-- Add cooperative stop-request.json handling and rendered recorder regression, because Kit SIGINT bypassed final RGB flush.
-- Interrupted cup has telemetry only and is explicitly unqualified; folder rejected next lift step, phone pivot trial running.
+## 2026-11-15 Phone native pivot and lower guarded approach
+- Phone retained real opposed contact through 45-degree in-hand pivot; placement above-pose missed unchanged 4 mm arrival tolerance.
+- Measured post-pivot CPU planning admits 40 mm extra approach height instead of 60 mm with original source geometry margins.
+- The lower/release target and native containment/contact judge are unchanged; failed 1089-frame episode has both RGB videos.
+- Complete native success and standard QA remain false pending fresh trial.

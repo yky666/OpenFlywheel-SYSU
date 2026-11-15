@@ -315,8 +315,13 @@ class PhoneTask(JointSegments, PropProbe):
         delta = desired_phone * phone_rotation.inv()
         goal_rotation = delta * arm.pose()[1]
         goal = goal_centre + delta.apply(arm.grasp_point() - phone_centre)
-        yield from self.move(arm, goal + [0, 0, 0.06], goal_rotation, self.closed_hand, 150, "transfer_phone_above_box")
-        yield from self.wait_pose(arm, "target", goal + [0, 0, 0.06], goal_rotation)
+        approach_height = float(self.case.get("phone_approach_height_m", 0.06))
+        if not np.isfinite(approach_height) or not 0.02 <= approach_height <= 0.10:
+            raise ValueError("Bounded phone placement approach required")
+        yield from self.move(
+            arm, goal + [0, 0, approach_height], goal_rotation, self.closed_hand, 150, "transfer_phone_above_box"
+        )
+        yield from self.wait_pose(arm, "target", goal + [0, 0, approach_height], goal_rotation)
         yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
         yield from self.wait_pose(arm, "target", goal, goal_rotation)
         self.released = True
