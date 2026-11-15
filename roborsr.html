@@ -14,6 +14,7 @@
 <h1>Wuji Hand2.2，先验证完整任务</h1>
 <p>复用平台登记本体，按 30 Hz 验证抓持、抬升和完整任务。逐组合展示成功与失败回放，原生结果和标准 QA 分开记录。</p>
 <p id="updated" class="muted">正在读取服务器进度</p><p id="error" role="status"></p>
+<section id="aurora" class="panel" aria-label="极光 Lite 专家示教"><h2>极光 Lite · 四路触觉专家示教</h2><p role="status">正在读取适配进度</p></section>
 <div class="stats" id="stats"></div>
 <section id="candidate" class="panel" hidden></section>
 <section id="readiness" class="panel" aria-label="启动检查与实现恢复"></section>
@@ -65,6 +66,41 @@ function renderReadiness(){const panel=el('readiness');panel.replaceChildren(nod
 function render(){if(!progress)return;renderCandidate();renderReadiness();const rows=progress.cases;el('stats').replaceChildren();for(const [label,value]of [['组合',rows.length],['已执行',rows.filter(row=>row.frames>0).length],['历史启动失败',rows.reduce((n,row)=>n+(row.attempt_history||[]).filter(a=>a.outcome==='initialization_failed').length,0)],['录制结构通过',rows.filter(row=>row.recording_integrity_passed===true).length],['任务判定通过',rows.filter(row=>row.native_task_success===true).length],['标准 QA 通过',rows.filter(row=>row.standard_qa_passed===true).length]]){const card=node('div',label);card.className='stat';card.append(node('strong',value));el('stats').append(card);}el('cases').replaceChildren();for(const row of rows){if(el('model').value&&row.embodiment!==el('model').value)continue;if(el('scene').value&&row.scene!==el('scene').value)continue;if(el('task').value&&row.task!==el('task').value)continue;const line=document.createElement('tr');for(const value of [names[row.embodiment]+' / '+row.action_dimension,row.scene_name,names[row.task],statuses[row.status]||row.status,episodeVerdict(row,'native_task_success'),episodeVerdict(row,'native_physics_validated'),episodeVerdict(row,'standard_qa_passed')])line.append(node('td',value));line.children[3].title=row.blocker||row.error||'';if(row.attempt_history?.length)line.children[3].append(node('div','此前初始化失败 '+row.attempt_history.length+' 次，未产生物理回合'));const cell=document.createElement('td');if(row.media?.length){const button=node('button','查看回放');button.onclick=()=>showEpisode(row);cell.append(button);}else cell.textContent=row.frames>0?'正在检查录像':'尚无回合';line.append(cell);el('cases').append(line);}}
 async function refresh(){try{const response=await fetch('/api/roborsr/status',{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'进度读取失败');progress=data;el('error').textContent='';el('updated').textContent='服务器快照 '+new Date(data.updated_at).toLocaleString('zh-CN');await refreshCandidate();populate('model','embodiment',row=>names[row.embodiment]);populate('scene','scene',row=>row.scene_name);populate('task','task',row=>names[row.task]);render();}catch(error){el('error').textContent=error.message;}}
 for(const id of ['model','scene','task'])el(id).onchange=render;
-el('refresh').onclick=refresh;refresh();setInterval(refresh,30000);
+async function refreshAurora() {
+  const panel = el('aurora');
+  try {
+    const response = await fetch('/api/roborsr/aurora', {cache: 'no-store'});
+    if (!response.ok) throw new Error('极光 Lite 进度尚未发布');
+    const data = await response.json();
+    panel.replaceChildren(node('h2', '极光 Lite · 四路触觉专家示教'));
+    panel.append(node('p', '登记本体 g1d_aurora_lite_ws · 五场景 · 全部专家示教 / train'));
+    panel.append(node('p', '触觉来自仿真，按动作前帧号和仿真时间关联四块 G1-WS。实机标定待验证。'));
+    for (const scene of [...new Set(data.cases.map(row => row.scene))]) {
+      const rows = data.cases.filter(row => row.scene === scene);
+      const group = document.createElement('details');
+      group.append(node('summary', rows[0].scene_name));
+      for (const row of rows) {
+        const label = names[row.task] || (row.task === 'g1d_fold_towel_twice' ? '抹布横向、纵向两折' : row.task);
+        const status = row.status === 'adapter_in_progress' ? '专家适配中' : statuses[row.status] || row.status;
+        group.append(node('p', label + ' · ' + status + ' · ' + row.frames + ' 帧 · 任务 ' + episodeVerdict(row, 'native_task_success') + ' · 触觉关联 ' + (row.tactile_validated ? row.tactile_frames + ' 帧通过' : '待验证')));
+        for (const media of row.media || []) {
+          const section = document.createElement('details');
+          section.append(node('summary', media.camera));
+          const video = document.createElement('video');
+          video.controls = true;
+          video.preload = 'none';
+          video.src = '/roborsr/media?attempt=aurora&case=' + encodeURIComponent(row.id) + '&camera=' + encodeURIComponent(media.camera);
+          section.append(video);
+          group.append(section);
+        }
+      }
+      panel.append(group);
+    }
+  } catch (error) {
+    panel.replaceChildren(node('h2', '极光 Lite · 四路触觉专家示教'), node('p', error.message));
+  }
+}
+el('refresh').onclick=()=>{refresh();refreshAurora();};
+refresh();refreshAurora();setInterval(()=>{refresh();refreshAurora();},30000);
 </script>
 </body></html>

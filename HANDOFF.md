@@ -1,3 +1,5 @@
+2026-11-16 Added source-published Aurora Lite five-scene expert progress and four-pad video routes under an isolated output root. Shows actual task and frame-association verdicts. Twelve route tests and inline JavaScript syntax passed. Formal task execution remains in progress.
+
 2026-11-15 RoboRSR opens the newest published native replay by default, sorts history newest first, labels each actual native verdict and distinguishes capacity/result waits. Native and standard QA remain separate recorded fields.
 # School Web handoff
 

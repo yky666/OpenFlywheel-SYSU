@@ -13,6 +13,7 @@ PUBLIC_PATHS = {
     "/api/roborsr/grasp-v3",
     "/api/roborsr/grasp-v4",
     "/api/roborsr/dex1",
+    "/api/roborsr/aurora",
     "/roborsr/dex1",
     "/roborsr/media",
 }
@@ -30,6 +31,7 @@ CANDIDATE_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v2")
 CANDIDATE_V3_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v3")
 CANDIDATE_V4_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v4")
 LEGACY_ROOT = OUTPUT_ROOT.with_name("roborsr_dex1")
+AURORA_ROOT = OUTPUT_ROOT.with_name("roborsr_aurora")
 
 
 def is_public_path(path):
@@ -133,24 +135,31 @@ def route(handler):
         root = CANDIDATE_V3_ROOT
     if url.path == "/api/roborsr/grasp-v4":
         root = CANDIDATE_V4_ROOT
+    if url.path == "/api/roborsr/aurora":
+        root = AURORA_ROOT
     target = LEGACY_ROOT / "data/benchmark.json" if url.path == "/api/roborsr/dex1" else root / "progress.json"
     if url.path == "/roborsr/media":
         query = parse_qs(url.query)
         attempt = query.get("attempt", ["baseline"])[0]
-        if attempt not in {"baseline", "grasp-v2", "grasp-v3", "grasp-v4"}:
+        if attempt not in {"baseline", "grasp-v2", "grasp-v3", "grasp-v4", "aurora"}:
             handler.send_json({"error": "回放版本无效"}, 400)
             return True
-        root = {"baseline": OUTPUT_ROOT, "grasp-v2": CANDIDATE_ROOT, "grasp-v3": CANDIDATE_V3_ROOT, "grasp-v4": CANDIDATE_V4_ROOT}[attempt]
+        root = {"baseline": OUTPUT_ROOT, "grasp-v2": CANDIDATE_ROOT, "grasp-v3": CANDIDATE_V3_ROOT, "grasp-v4": CANDIDATE_V4_ROOT, "aurora": AURORA_ROOT}[attempt]
         case_id = query.get("case", [""])[0]
         camera = query.get("camera", [""])[0]
         parts = case_id.split("__")
+        models = {"g1d_aurora_lite_ws"} if attempt == "aurora" else MODELS
+        tasks = TASKS | {"g1d_fold_towel_twice"} if attempt == "aurora" else TASKS
+        cameras = {"cam_head", "cam_head_right"}
+        if attempt == "aurora":
+            cameras |= {f"tactile_{arm}_{pad}" for arm in ("left", "right") for pad in ("positive", "negative")}
         valid = (
             len(parts) == 3
-            and parts[0] in MODELS
+            and parts[0] in models
             and parts[1] in SCENES
-            and parts[2] in TASKS
+            and parts[2] in tasks
         )
-        if not valid or camera not in {"cam_head", "cam_head_right"}:
+        if not valid or camera not in cameras:
             handler.send_json({"error": "回放参数无效"}, 400)
             return True
         if not re.fullmatch(r"[a-z0-9_]+", case_id):
