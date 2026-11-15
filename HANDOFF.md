@@ -1,4 +1,4 @@
-Wuji2.2 full native/standard QA success remains zero. V62_1 passes actual initial right-forearm quality (4.067 degrees); loaded rotation still loses right contact. Best native thread advance remains 1.916 degrees.
-V64 compares stronger/two-versus-three-finger bottle support. Optional smaller angular lead and higher position gain are prepared to reduce cap contact shear; original rate/acceleration clamps apply to resulting references.
-Contact feedback reuses the frozen native payload after fixing a repeated queue drain. Current data is genuine 54D/30Hz/two head RGB, with private candidate layouts.
-GPUs1–3 continue; GPU0 is for classmates. Run-directory-based publication recovers reused-case-ID videos and syncs actual native/QA outcomes to /roborsr.
+Wuji2.2 V64_0 maintains true bilateral grip and reaches native 57.499 degrees. It was truncated by an extra 270-control stroke budget; strokes now use the original remaining 5400-control task budget. Full native/standard QA success remains zero.
+V64_0 right initial forearm quality passes at 4.65 degrees. Best bottle support is two fingers with 4 N minimum-force feedback and right closure preload 0.04 rad.
+Optional shorter motion timing and source-certified in-place empty-hand regrasp are prepared; pre-motion planning failure falls back to raised clearance. Native thread end routes to bounded physical release pull.
+GPUs1–3 run trials, GPU0 is for classmates. Web posture evidence is deployed at 92b1f26. Current private layouts record actual 54D/30Hz/two head RGB; all finished videos and actual QA flags publish to /roborsr.

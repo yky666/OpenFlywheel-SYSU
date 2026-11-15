@@ -119,6 +119,7 @@ class NativeWujiScrewTests(unittest.TestCase):
         )
         guard = SimpleNamespace(certify_direct=Mock(return_value=True), report={"passed": True})
         expert = SimpleNamespace(
+            env=SimpleNamespace(step_lim=5400, take_action_cnt=[0]),
             telemetry=SimpleNamespace(
                 obj=obj,
                 bodies=lambda: {
@@ -157,6 +158,22 @@ class NativeWujiScrewTests(unittest.TestCase):
                 next(ScrewTask.thread_stroke(expert, arm, np.radians(1), "rejected_twist"))
             self.assertIs(planner.solution_filter, original_filter)
 
+            guard.certify_direct.return_value = True
+            obj.angle = 0
+            expert.env.step_lim = 500
+            controls = 0
+            for _ in ScrewTask.thread_stroke(expert, arm, np.radians(60), "progressing_twist"):
+                obj.angle += np.radians(0.2)
+                expert.env.take_action_cnt[0] += 1
+                controls += 1
+            self.assertGreater(controls, 270)
+            self.assertLess(controls, 500)
+            expert.env.step_lim, expert.env.take_action_cnt[0], obj.angle = 2, 0, 0
+            with self.assertRaisesRegex(GraspFailure, "native_control_budget_exhausted"):
+                list(ScrewTask.thread_stroke(expert, arm, np.radians(60), "global_limit"))
+            expert.env.step_lim, obj.angle = 5400, 4 * np.pi
+            self.assertEqual(list(ScrewTask.thread_stroke(expert, arm, np.radians(60), "at_thread_end")), [])
+
     def test_regrasp_retains_selected_closure_pressure(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -174,6 +191,7 @@ class NativeWujiScrewTests(unittest.TestCase):
             ),
         )
         expert = SimpleNamespace(
+            motion_time_scale=1.0,
             case={"cap_grasp_frames": {"right": {"closure_preload_rad": 0.06, "closure_recovery_step_rad": 0.002}}},
             arm_by_side={"right": arm},
             hand={"right_hand": np.zeros(2)},
@@ -337,6 +355,94 @@ class NativeWujiScrewTests(unittest.TestCase):
             self.assertLessEqual(np.max(np.abs(fast.velocity["right_arm"])), 0.4 + 1e-12)
             self.assertLessEqual(np.max(np.abs(fast.velocity["right_arm"] - before_velocity)) * 30, 0.6 + 1e-12)
             before_velocity = fast.velocity["right_arm"].copy()
+
+    def test_motion_timing_scales_references(self):
+        from unittest.mock import Mock, patch
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        expert = ScrewTask.__new__(ScrewTask)
+        expert.motion_time_scale = 0.5
+        expert.refresh_screw_geometry = Mock()
+        with patch.object(BimanualScrewProbe, "move", return_value=iter([])) as move:
+            list(expert.move(None, None, None, None, 90, "transit"))
+        self.assertEqual(move.call_args.args[4], 45)
+
+    def test_empty_reset_falls_back_only_before_motor_motion(self):
+        from types import SimpleNamespace
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        for mode in ["success", "plan_failure", "partial_failure"]:
+            calls = []
+            env = SimpleNamespace(take_action_cnt=[0])
+            def move(arm, point, rotation, hand, frames, phase):
+                calls.append(phase)
+                if phase == "right_empty_reset_in_place" and mode == "plan_failure":
+                    raise GraspFailure("segment_endpoint_unreachable_reset")
+                env.take_action_cnt[0] += 1
+                yield {}
+                if phase == "right_empty_reset_in_place" and mode == "partial_failure":
+                    raise RuntimeError("No source-mesh-clear arm path")
+            def close(point, rotation):
+                calls.append("close")
+                yield {}
+            arm = SimpleNamespace(grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity()))
+            expert = SimpleNamespace(
+                case={"in_place_reset": True}, env=env, planning_reports={}, move=move,
+                open_by_side={"right": np.zeros(20)}, close_cap=close,
+                wait_pose=lambda *args: iter([]),
+                telemetry=SimpleNamespace(bodies=lambda: {
+                    "cap": (np.zeros(3), Rotation.identity()), "bottle": (np.zeros(3), Rotation.identity()),
+                }),
+            )
+            if mode == "partial_failure":
+                with self.assertRaisesRegex(RuntimeError, "No source-mesh-clear arm path"):
+                    list(ScrewTask.regrasp_cap(expert, arm, Rotation.identity()))
+                self.assertEqual(calls, ["right_empty_reset_in_place"])
+            else:
+                list(ScrewTask.regrasp_cap(expert, arm, Rotation.identity()))
+                self.assertEqual(calls[-1], "close")
+                self.assertEqual(len(calls), 2 if mode == "success" else 5)
+
+    def test_native_turn_end_routes_to_physical_release_pull(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        expert = ScrewTask.__new__(ScrewTask)
+        obj = SimpleNamespace(angle=4 * np.pi - 0.001, release_events=[])
+        right = SimpleNamespace(
+            arm_key="right", pose=lambda: (np.zeros(3), Rotation.identity()), grasp_point=lambda: np.zeros(3)
+        )
+        expert.grasp_hand = {"right": np.zeros(20)}
+        expert.arm_by_side = {"right": right}
+        expert.telemetry = SimpleNamespace(obj=obj, bodies=lambda: {
+            "cap": (np.zeros(3), Rotation.identity()), "bottle": (np.zeros(3), Rotation.identity()),
+        })
+        expert.env = SimpleNamespace(step_lim=2, take_action_cnt=[0])
+        expert.hold_native = lambda *args: iter([])
+        expert.thread_position_gain, expert.thread_lead_rad = 1.5, np.radians(10)
+        expert.planning_reports = {}
+        def stroke(*args):
+            obj.angle = 4 * np.pi
+            yield {}
+        expert.thread_stroke = stroke
+        expert.move = Mock(side_effect=RuntimeError("bounded pull requested"))
+        with patch.object(BimanualScrewProbe, "actions", return_value=iter([])):
+            with self.assertRaisesRegex(RuntimeError, "bounded pull requested"):
+                list(expert.actions())
+        self.assertEqual(expert.move.call_args.args[-1], "finish_native_thread_lift")
 
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace

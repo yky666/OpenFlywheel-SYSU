@@ -178,6 +178,18 @@ class ScrewTask(BimanualScrewProbe):
             or min(self.thread_position_gain, self.thread_lead_rad) <= 0
         ):
             raise ValueError("Positive finite thread position gain and angular lead required")
+        self.motion_time_scale = float(self.case.get("motion_time_scale", 1.0))
+        self.command_velocity_limit = float(self.case.get("initial_arm_velocity_limit", 0.4))
+        self.command_acceleration_limit = float(self.case.get("initial_arm_acceleration_limit", 0.6))
+        if (
+            not np.isfinite(
+                [self.motion_time_scale, self.command_velocity_limit, self.command_acceleration_limit]
+            ).all()
+            or self.motion_time_scale <= 0
+            or not 0 < self.command_velocity_limit <= 1.2
+            or not 0 < self.command_acceleration_limit <= 4
+        ):
+            raise ValueError("Motion timing must fit the original native rate and acceleration limits")
         self.native = env.ensure_measurements()
         self.telemetry.intended_colliders = self.native.intended_colliders
         self.empty_cap_reset = False
@@ -253,9 +265,10 @@ class ScrewTask(BimanualScrewProbe):
             ]
         guard.scene_allowed_pairs = tuple(allowed)
 
-    def move(self, *args, **kwargs):
+    def move(self, arm, point, rotation, hand, frames, phase):
         self.refresh_screw_geometry()
-        yield from super().move(*args, **kwargs)
+        frames = max(1, round(frames * self.motion_time_scale))
+        yield from super().move(arm, point, rotation, hand, frames, phase)
 
     def check_held(self):
         super().check_held()
@@ -393,9 +406,10 @@ class ScrewTask(BimanualScrewProbe):
         self.grasp_hand.pop(arm.arm_key, None)
         self.phase = phase
         start = self.hand[arm.grip_key].copy()
-        for index in range(30):
+        frames = max(1, round(30 * self.motion_time_scale))
+        for index in range(frames):
             self.check_held()
-            blend = (index + 1) / 30
+            blend = (index + 1) / frames
             yield self.command(
                 arm, arm.grasp_point(), arm.pose()[1], start + blend * (self.open_by_side["right"] - start)
             )
@@ -423,10 +437,11 @@ class ScrewTask(BimanualScrewProbe):
             balance_digits=("thumb", "index"),
         )
         self.grasp_closures[arm.arm_key] = closure
-        for index in range(60):
+        frames = max(1, round(60 * self.motion_time_scale))
+        for index in range(frames):
             self.check_held()
             row = self.telemetry.sample()["target"]
-            target = start + (index + 1) / 60 * (self.closed_by_side["right"] - start)
+            target = start + (index + 1) / frames * (self.closed_by_side["right"] - start)
             hand = closure.update(
                 target,
                 self.hand[arm.grip_key],
@@ -453,10 +468,14 @@ class ScrewTask(BimanualScrewProbe):
         rotation_offset = cap_rotation.inv() * arm.pose()[1]
         planner = self.planners[arm.arm_key]
         progress = []
-        budget = max(120, int(np.ceil(angle_rad / 0.15 * 30)) + 60)
+        budget = max(0, int(self.env.step_lim) - int(self.env.take_action_cnt[0]))
         for index in range(budget):
             advanced = float(obj.angle) - before
-            if obj.release_events or advanced >= angle_rad - min(np.radians(0.25), angle_rad / 10):
+            if (
+                obj.release_events
+                or float(obj.angle) + 1e-5 >= 4 * np.pi
+                or advanced >= angle_rad - min(np.radians(0.25), angle_rad / 10)
+            ):
                 return
             self.check_held()
             progress.append(advanced)
@@ -516,7 +535,44 @@ class ScrewTask(BimanualScrewProbe):
             for name in ["hold", "hand", "bias", "velocity"]:
                 setattr(self, name, getattr(trial, name))
             yield action
-        raise GraspFailure("native_thread_stroke_budget_exhausted")
+        raise GraspFailure("native_control_budget_exhausted")
+
+    def regrasp_cap(self, right, reset_rotation):
+        cap = self.telemetry.bodies()["cap"][0]
+        if self.case.get("in_place_reset", False):
+            before = int(self.env.take_action_cnt[0])
+            try:
+                yield from self.move(
+                    right, cap, reset_rotation, self.open_by_side["right"], 60, "right_empty_reset_in_place"
+                )
+            except RuntimeError as error:
+                planning_failure = (
+                    "segment_endpoint_unreachable_" in str(error) or "No source-mesh-clear arm path" in str(error)
+                )
+                if int(self.env.take_action_cnt[0]) != before or not planning_failure:
+                    raise
+                self.planning_reports["empty_reset_strategy"] = dict(
+                    strategy="raised_clearance", rejected_in_place_plan=str(error)
+                )
+            else:
+                self.planning_reports["empty_reset_strategy"] = dict(strategy="in_place")
+                yield from self.wait_pose(right, "target", cap, reset_rotation)
+                yield from self.close_cap(self.telemetry.bodies()["cap"][0], reset_rotation)
+                return
+        axis = self.telemetry.bodies()["bottle"][1].apply([0, 0, 1])
+        yield from self.move(
+            right, right.grasp_point() + axis * 0.04, right.pose()[1], self.open_by_side["right"],
+            30, "right_empty_reset_clearance",
+        )
+        cap = self.telemetry.bodies()["cap"][0]
+        yield from self.move(
+            right, cap + axis * 0.04, reset_rotation, self.open_by_side["right"],
+            60, "right_empty_reset_orientation",
+        )
+        yield from self.wait_pose(right, "target", cap + axis * 0.04, reset_rotation)
+        yield from self.move(right, cap, reset_rotation, self.open_by_side["right"], 30, "right_return_to_cap")
+        yield from self.wait_pose(right, "target", cap, reset_rotation)
+        yield from self.close_cap(self.telemetry.bodies()["cap"][0], reset_rotation)
 
     def actions(self):
         yield from super().actions()
@@ -555,9 +611,6 @@ class ScrewTask(BimanualScrewProbe):
                 if not obj.release_events:
                     raise GraspFailure("native_thread_end_not_released_after_bounded_pull")
                 break
-            bodies = self.telemetry.bodies()
-            axis = bodies["bottle"][1].apply([0, 0, 1])
-            cap = bodies["cap"][0]
             requested = min(60, max(2, 720 - np.degrees(before) + 2))
             before_controls = int(self.env.take_action_cnt[0])
             candidates = sorted({min(requested, stroke) for stroke in [60, 45, 30, 15, 5, 2]}, reverse=True)
@@ -579,31 +632,12 @@ class ScrewTask(BimanualScrewProbe):
             yield from self.hold_native(5, "measure_thread_progress")
             if obj.release_events:
                 break
+            if float(obj.angle) + 1e-5 >= 4 * np.pi:
+                continue
             if obj.angle - before < np.radians(1):
                 raise GraspFailure("native_thread_did_not_advance")
             yield from self.open_cap("right_open_for_regrasp")
-            point = right.grasp_point().copy()
-            yield from self.move(
-                right,
-                point + axis * 0.04,
-                right.pose()[1],
-                self.open_by_side["right"],
-                30,
-                "right_empty_reset_clearance",
-            )
-            cap = self.telemetry.bodies()["cap"][0]
-            yield from self.move(
-                right,
-                cap + axis * 0.04,
-                reset_rotation,
-                self.open_by_side["right"],
-                60,
-                "right_empty_reset_orientation",
-            )
-            yield from self.wait_pose(right, "target", cap + axis * 0.04, reset_rotation)
-            yield from self.move(right, cap, reset_rotation, self.open_by_side["right"], 30, "right_return_to_cap")
-            yield from self.wait_pose(right, "target", cap, reset_rotation)
-            yield from self.close_cap(cap, reset_rotation)
+            yield from self.regrasp_cap(right, reset_rotation)
         if not self.telemetry.obj.release_events:
             raise GraspFailure("native_thread_end_not_reached")
         self.cap_carried = True
