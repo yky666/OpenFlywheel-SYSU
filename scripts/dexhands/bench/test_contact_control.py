@@ -12,6 +12,23 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_first_touch_latch_uses_native_state_instead_of_a_leading_motor_target(self):
+        closure = ContactClosure(
+            ["thumb", "index", "middle", "ring", "pinky"], preload_rad=0.005, confirmation_frames=1
+        )
+        measured = np.ones(5) * 0.20
+        output = closure.update(np.ones(5) * 0.30, np.ones(5) * 0.28, ["little"], measured=measured)
+        self.assertAlmostEqual(output[-1], 0.205)
+        self.assertEqual(output[0], 0.30)
+        later = closure.update(np.ones(5) * 0.50, output, ["little", "thumb"], measured=np.ones(5) * 0.25)
+        self.assertAlmostEqual(later[-1], 0.205)
+        self.assertAlmostEqual(later[0], 0.255)
+        for bad in [[0], np.full(5, np.nan)]:
+            with self.assertRaises(ValueError):
+                closure.update(output, output, [], measured=bad)
+        with self.assertRaises(ValueError):
+            ContactClosure(["thumb"], confirmation_frames=0)
+
     def test_contact_geometry_survives_replay_and_malformed_frames_fail(self):
         from scripts.datagen.original_phone_contacts import replay_events
 

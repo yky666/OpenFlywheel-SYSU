@@ -501,7 +501,12 @@ class BimanualScrewProbe(PropProbe):
             else:
                 point, rotation = yield from self.align_first_contact(arm, label, point, rotation, open_hand)
             self.phase = "close_native_" + label
-            closure = ContactClosure(arm.robot.gripper_joints_name)
+            cylindrical = closure_mode == "cylindrical_contact_latched"
+            closure = ContactClosure(
+                arm.robot.gripper_joints_name,
+                preload_rad=0.005 if cylindrical else 0,
+                confirmation_frames=1 if cylindrical else 2,
+            )
             for index in range(90):
                 if np.linalg.norm(self.telemetry.bodies()["bottle"][0] - body_start) > 0.01:
                     raise GraspFailure("bottle_displaced_during_bimanual_grasp")
@@ -511,7 +516,15 @@ class BimanualScrewProbe(PropProbe):
                 hand = (
                     target
                     if closure_mode == "bounded_power_wrap"
-                    else closure.update(target, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+                    else closure.update(
+                        target,
+                        self.hand[arm.grip_key],
+                        row["fingers"],
+                        row["sensor_error"],
+                        measured=base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
+                        if cylindrical
+                        else None,
+                    )
                 )
                 yield self.command(arm, point, rotation, hand)
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()

@@ -51,22 +51,28 @@ def digit_indices(names):
 
 
 class ContactClosure:
-    def __init__(self, names, preload_rad=0.0):
+    def __init__(self, names, preload_rad=0.0, confirmation_frames=2):
         if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
             raise ValueError("Bounded closure preload required")
+        if type(confirmation_frames) is not int or confirmation_frames < 1:
+            raise ValueError("Positive native contact confirmation count required")
+        self.confirmation_frames = confirmation_frames
         self.preload_rad = float(preload_rad)
         self.indices = digit_indices(names)
         self.counts = {digit: 0 for digit in self.indices}
         self.latched = {}
 
-    def update(self, requested, previous, fingers, sensor_error=None):
+    def update(self, requested, previous, fingers, sensor_error=None, measured=None):
         if sensor_error:
             raise RuntimeError("Native contact sensor unavailable during closure")
         target = np.asarray(requested, float).copy()
+        anchor = np.asarray(previous if measured is None else measured, float)
+        if anchor.shape != target.shape or not np.isfinite(anchor).all():
+            raise ValueError("Complete finite native closure state required")
         for digit, indices in self.indices.items():
             self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
-            if self.counts[digit] >= 2 and digit not in self.latched:
-                self.latched[digit] = np.asarray(previous)[indices].copy()
+            if self.counts[digit] >= self.confirmation_frames and digit not in self.latched:
+                self.latched[digit] = anchor[indices].copy()
             if digit in self.latched:
                 target[indices] = self.latched[digit] + np.clip(
                     target[indices] - self.latched[digit], -self.preload_rad, self.preload_rad

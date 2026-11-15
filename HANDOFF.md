@@ -1,5 +1,5 @@
-## 2026-11-15 Latch each body finger after contact during cylindrical wrap
-- Three native power wraps failed at 467/484/506 frames: little finger pushed the bottle beyond 10 mm before thumb opposition. No right approach occurred; full native task and standard QA remain unpassed.
-- Cylindrical contact-latched mode retains the screened final alignment but freezes each digit on native contact while the others continue closing. Collision, body-speed, displacement and tilt limits remain unchanged.
-- Right outer-palm endpoint checks with all three held-left postures pass CPU geometry only. Next run three native contact-latched wraps on GPUs 1–3, then connect real twist/release/place and independent QA. GPU0 remains released; private bottle x=0.
-- Validation: prior prop regression suite 28/28; new mode recheck pending. Global repo check still lacks qc_lerobot from web export. Videos and exact failed-result status publish through r2s.
+## 2026-11-15 Latch cylindrical contacts at measured native joint positions
+- Three 100 mm low body wraps reached real thumb+middle/ring contact but failed the 10 mm displacement gate before stable acquisition. Higher wraps hit the cap; all nine new failures are retained with actual video and QA status.
+- Native HDF5 proves motor targets lead measured finger state by ~20 mrad at first contact. Cylindrical mode now latches measured state on first touch with only 5 mrad bounded preload; other closure modes retain their prior semantics.
+- Next run three measured-contact wraps on GPUs 1–3. GPU0 remains released; private bottle x=0. Full twist/release/place controller draft exists only in isolated run dir and is not admitted; full native and standard QA still unpassed.
+- Validation pending updated contact and prop regression suite. Missing qc_lerobot in web export still prevents full repository test collection. Public history is synchronized through r2s.
