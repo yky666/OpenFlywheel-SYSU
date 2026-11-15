@@ -47,6 +47,38 @@ class FusionContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     conversion(value)
 
+    def test_collision_triangles_match_analytic_box_and_both_windings(self):
+        vertices = [
+            [-0.005, -0.006, -0.0002],
+            [0.005, -0.006, -0.0002],
+            [0.005, 0.006, -0.0002],
+            [-0.005, 0.006, -0.0002],
+        ]
+        identity = [0, 0, 0, 1, 0, 0, 0]
+        reference = depth_from_scene(
+            np.eye(4),
+            {"p": dict(pose_wxyz=[0, 0, 0.0018, 1, 0, 0, 0])},
+            {"p": dict(kind="box", size_m=[0.010, 0.012, 0.004])},
+            include_clearance=True,
+        )
+        for triangles in [[[0, 1, 2], [0, 2, 3]], [[2, 1, 0], [3, 2, 0]]]:
+            geometry = {"p": dict(kind="triangle_mesh", vertices_local_m=vertices, triangles=triangles)}
+            actual = depth_from_scene(np.eye(4), {"p": dict(pose_wxyz=identity)}, geometry, include_clearance=True)
+            np.testing.assert_allclose(actual, reference, atol=1e-6)
+            pad = np.array([[0, 0, 1, 0.3], [1, 0, 0, 0.4], [0, 1, 0, 0.5], [0, 0, 0, 1.0]])
+            moved = depth_from_scene(
+                pad, {"p": dict(pose_wxyz=[0.3, 0.4, 0.5, 0.5, 0.5, 0.5, 0.5])}, geometry, include_clearance=True
+            )
+            np.testing.assert_allclose(moved, reference, atol=1e-6)
+
+    def test_invalid_collision_triangle_indices_rejected(self):
+        with self.assertRaises(ValueError):
+            depth_from_scene(
+                np.eye(4),
+                {"p": dict(pose_wxyz=[0, 0, 0, 1, 0, 0, 0])},
+                {"p": dict(kind="triangle_mesh", vertices_local_m=[[0, 0, 0]], triangles=[[0, 1, 2]])},
+            )
+
     def test_recorded_particle_surface_matches_sphere(self):
         centre = [0.004, 0, 0.003]
         sphere = depth_from_scene(

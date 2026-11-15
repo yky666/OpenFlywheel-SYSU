@@ -171,8 +171,7 @@ class CameraManager:
                 config.pop("enable_tiled")
             if "colorize_depth" in config:
                 self.colorize_depth = config.pop("colorize_depth")
-            if "default_frequency" in config:
-                default_frequency = config.pop("default_frequency")
+            default_frequency = config.pop("default_frequency", None)
             if "annotator" in config:
                 config.pop("annotator")
             random_config = config.pop("random", {})

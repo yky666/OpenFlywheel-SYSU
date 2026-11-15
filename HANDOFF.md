@@ -1,9 +1,3 @@
-# 2026-11-16 Aurora expert and tactile evidence
-PR7 merged fixed-mount collision filtering and executed-frame validation. PR8 Web 6984b96 is live with native third view and failure reasons;53 Web tests passed.
-Selected attempt evidence now resolves tactile hashes and frame counts inside that exact attempt, with a stale-root regression. Office V7 has559 aligned frames and7 decoded videos, native task/physics/QA failed, formal success0.
-Twenty initial layouts across five genuine scenes and seven frozen task assets are prepared privately. Five tasks plus towel two-fold remain25 expert/train candidates. Current V13 tests bounded original IK and macro retiming,40s control budget; other task adapters remain pending. GPU0 excluded.
-Branch feat/aurora-task-experts-20261116; evidence and operational generators in ~/BanzhiFlywheel-data/runs/aurora_bench_20261116. Primitive154-frame native pick/place passed, vendor FEM calibration remains pending.
-
 # 2026-11-16 Aurora Lite expert collection
 Registered full g1d_aurora_lite_ws verified and installed privately. Native dual-arm dynamic pick/place passed; 154 four-pad vendor FEM frames exported and independently read back. GPU0 excluded.
 Added solver-particle tactile depth support and source-bound 25-case expert/train matrix for the four Bench tasks plus two-fold towel across all five scenes. Formal case adapters/runs remain pending. Merged Web eaa736e preserves concurrent replay fixes; 52 Web tests and public HTTP checks passed.
@@ -88,6 +82,13 @@ Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Ev
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 Aurora 原生倒豆与触觉接入
+- 分支 `feat/aurora-task-experts-20261116`；新增五场景30Hz配置、原生四胶垫接触/碰撞网格记录、三路RGB帧索引及终态证据，现仅倒豆专家可执行，其余三项与毛巾待适配。
+- V17确认10mm空中门限误触发；保留抬升准入、改用真实支撑接触检查落桌。V18实际回落碰桌；增加路径点减速及速度收敛，V19办公室/学校正在验证，正式成功0。GPU0排除，诊断预算80秒，原任务20秒。
+- 33项针对性测试通过；`scripts/check.sh` lint/format通过，测试收集受已锁定Web缺失 `qc_lerobot` 的两处既有导入阻塞。PR7/8/9已合并；当前Web并行更新保持。
+- 证据入口 `~/BanzhiFlywheel-data/runs/aurora_bench_20261116`；名义登记模型安装位姿/TCP和触觉光学标定待补，FEM为仿真单向输出，未连接硬件。
+
 ### 2026-11-15 学校独立远端恢复
 - 新建独立私有仓库 `yky666/BanzhiFlywheel-SYSU`，不依赖原 fork 网络；保留备份中的主仓历史与许可证。
 - 仿真主仓使用 main，学校 Web 源码保存为 school-web 分支，Web 子模块 URL 与提交改为同一独立仓库。

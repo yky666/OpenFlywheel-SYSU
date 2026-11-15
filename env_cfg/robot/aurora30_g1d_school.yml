@@ -1,0 +1,18 @@
+robots:
+- robot_type: arm
+  robot_name: g1d_aurora_lite_ws
+  coupled: true
+  need_planner: false
+  default_root_pos:
+  - 0.0
+  - -0.79
+  - 0.1115
+  default_root_rot:
+  - 0.697
+  - 0
+  - 0
+  - 0.7171
+  init_joint_pos:
+    LZ_mt_Joint: 0.0
+    LZ_it_Joint: 0.0
+    Yaw_Joint: 0.2
