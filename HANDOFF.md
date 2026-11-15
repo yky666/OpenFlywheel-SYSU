@@ -1,5 +1,7 @@
 # School Web handoff
 
+2026-11-15 Show source-published bilateral native candidate runs with observed control steps, phase and verified runner state. Expired reservation files no longer imply an experiment is waiting for GPU release. GPU0 remains for classmates. Route tests pass 11/11 with two subtests.
+
 2026-11-15 Distinguish archived single-right-hand cap probe from current bilateral-grasp debugging. Show hand-specific outer-palm correction and pending full screw trajectory. Update GPU policy text to 512 MiB holders on GPUs1–3, GPU0 released.
 
 
