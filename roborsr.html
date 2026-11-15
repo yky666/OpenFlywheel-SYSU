@@ -59,8 +59,27 @@ function latestReplayEpisode(row, history) {
   }
   return {...row, _attempt: selectedRevision};
 }
+function nativeCapPostureSummary(row) {
+  const quality = row.native_cap_grasp_quality;
+  if (!quality) return '';
+  const measured = quality.measured_deg?.right;
+  const angle = measured && Number.isFinite(measured.min) && Number.isFinite(measured.max)
+    ? measured.min.toFixed(2) + '–' + measured.max.toFixed(2) + '°'
+    : '';
+  const target = Number.isFinite(quality.target_deg) && Number.isFinite(quality.tolerance_deg)
+    ? '目标 ' + quality.target_deg + '±' + quality.tolerance_deg + '°'
+    : '';
+  const controls = quality.required_controls > 0
+    ? (quality.observed_controls || 0) + '/' + quality.required_controls + ' 个静止控制步'
+    : '';
+  return [
+    '右前臂初始抓盖姿态 ' + verdict(quality.passed), angle, target, controls,
+    '完整任务 ' + verdict(row.native_task_success),
+    '标准 QA ' + verdict(row.standard_qa_passed)
+  ].filter(Boolean).join(' · ');
+}
 function episodeDescription(row, scope) {
-  const parts = [scope, (row.frames || 0) + ' 控制步', row.last_phase || row.status];
+  const parts = [scope, (row.frames || 0) + ' 控制步', row.last_phase || row.status, nativeCapPostureSummary(row)];
   if (row.error) {
     if (row.error.includes('native_grasp_not_confirmed_grip_bottle')) parts.push('左手持续承载接触尚未确认，右手保持等待');
     if (row.error.includes('bottle_tipped')) parts.push('瓶身倾角触发原生 15° 限值');
@@ -73,6 +92,14 @@ function episodeDescription(row, scope) {
 function showEpisode(row){el('episode').hidden=false;el('episode-title').textContent=names[row.embodiment]+' · '+row.scene_name+' · '+names[row.task];const scope=row.task==='g1d_bimanual_unscrew'&&(row.last_phase||'').includes('cap_contact_probe_complete')?'旧版右手瓶盖接触探测，左手未稳瓶，掌心方向待修正。':row.validation_scope==='native_bimanual_grasp_probe'?'双手抓持调试，先验证左手稳瓶，再由右手从外侧抓盖，完整拧盖待验证。':'';el('episode-detail').textContent=episodeDescription(row,scope);el('videos').replaceChildren();for(const media of row.media||[]){const section=document.createElement('section');section.append(node('p',media.camera));const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src='/roborsr/media?case='+encodeURIComponent(row.id)+'&camera='+encodeURIComponent(media.camera)+'&attempt='+encodeURIComponent(row._attempt||'baseline')+(row._history?'&history='+encodeURIComponent(row._history):'');section.append(video);el('videos').append(section);}el('episode').scrollIntoView({behavior:'smooth',block:'start'});}
 async function refreshCandidate(){try{const response=await fetch('/api/roborsr/'+selectedRevision,{cache:'no-store'});if(response.ok)candidate=await response.json();}catch(error){candidate=null;}}
 function renderCandidate(){const panel=el('candidate');panel.hidden=false;panel.replaceChildren(node('h2','抓持优化 '+selectedRevision+' · 独立单例验证'));const versions=node('p','回合版本：');for(const version of ['grasp-v4','grasp-v3','grasp-v2']){const link=node('a',version+' ');link.href='?revision='+version;versions.append(link);}panel.append(versions);panel.append(node('p','必须先通过真实拇指与另一指接触、连续稳定保持和实际离桌抬升，再检查双杯保持后倒豆；失握立即停止。旧失败回合保留在下表。'));if(!candidate){panel.append(node('p','新版进度正在同步。'));return;}panel.append(node('p','新版快照 '+new Date(candidate.updated_at).toLocaleString('zh-CN')));if(candidate.active_embodiment==='g1d_wuji_hand2_2')panel.append(node('p','当前只验证 Wuji Hand2.2。Wuji Hand2.1、Sharpa 已暂停；阶段接触和抬升不计为整任务成功，先确认完整任务原生成功及独立 QA。'));if(candidate.task_lanes)panel.append(node('p','任务分道：GPU 1–3 按容量运行倒豆、手机、资料夹及拧盖调试，运行卡号见每轮状态。'));if(candidate.gpu_continuity)panel.append(node('p','GPU 0 留给其他同学。GPU 1–3 按可用显存运行原生复验。'));if(candidate.native_candidate_runs?.length){panel.append(node('h3','拧盖最新复验'));for(const trial of candidate.native_candidate_runs){const status=trial.status==='finished'?(trial.native_task_success?'原生整任务通过':'回合未通过'):trial.status==='waiting_previous_native_result'?'等待上一轮结果':trial.status==='waiting_for_shared_capacity'?'等待可用显存':trial.process_verified?'运行中':'进程状态待核实';panel.append(node('p','GPU '+trial.gpu+' · '+status+' · '+(trial.frames||trial.live_frames||0)+' 控制步 · '+(trial.last_phase||'启动中')));if(trial.error)panel.append(node('p',trial.error));} } if(candidate.scene_recovery)panel.append(node('p','绿幕场景：已从平台新版 GLB 恢复四片折叠屏、管架、窗帘和桌架；桌面 '+candidate.scene_recovery.table_bounds_m[1][2].toFixed(6)+' m。共享库未改，新碰撞体与原生复验待验收。'));for(const row of candidate.cases.filter(row=>row.status!=='not_scheduled_guarded_revision'&&(!candidate.active_embodiment||row.embodiment===candidate.active_embodiment))){panel.append(node('p',names[row.embodiment]+' · '+row.scene_name+' · '+(statuses[row.status]||row.status)+' · '+(row.frames||row.live_frames||0)+' 帧 · '+(row.last_phase||(row.status==='running_job'?'运行中':'准备中'))));if(row.scene==='real_scene4_school')panel.append(node('p',row.scene_version==='platform_preview_mesh_recovered_v1'?'场景版本：平台预览几何恢复 v1 · 新原生复验':'场景版本：旧版 USD · 历史调试，不计新版场景通过'));if(row.validation_scope==='native_bimanual_grasp_probe')panel.append(node('p','拧盖当前验证双手抓持：左手先稳瓶，右手掌心朝向瓶盖、从外侧接近。完整旋拧、脱盖与放盖仍待原生验证。'));if(row.task==='g1d_bimanual_unscrew'&&(row.last_phase||'').includes('cap_contact_probe_complete'))panel.append(node('p','这段旧视频只有右手瓶盖接触探测，左手稳瓶和正确掌心方向正在修复。'));if(row.validation_scope==='native_grasp_lift_probe')panel.append(node('p','阶段验证：真实抓持/抬升探针，整任务动作尚未接齐；不计入整任务成功、标准 QA 或训练数据。'));if(row.error)panel.append(node('p','本轮未通过，停止后续动作：'+row.error));panel.append(node('p','任务判定：'+episodeVerdict(row,'native_task_success')+'；原生审计：'+episodeVerdict(row,'native_physics_validated')+'；标准 QA：'+episodeVerdict(row,'standard_qa_passed')));if(row.qa_stages){const labels={recording:'录制结构',native_complete_task:'完整原生任务',independent_contact_geometry:'独立接触几何审计',native_action_replay:'原生动作重放',standard_dataset_export:'标准数据导出'};panel.append(node('p','QA 分项：'+Object.entries(labels).map(([key,label])=>label+' '+verdict(row.qa_stages[key])).join('；')));}const history = replayHistory(row);
+const postureReplay = history.find(previous => previous.native_cap_grasp_quality?.passed === true);
+if (postureReplay) {
+  panel.append(node('p', nativeCapPostureSummary(postureReplay)));
+  const postureButton = node('button', '查看姿态检查通过回放');
+  postureButton.onclick = () => showEpisode(historyEpisode(row, postureReplay));
+  panel.append(postureButton);
+}
+
 if (history.length || row.media?.length) {
   const button = node('button', '查看最新回放');
   button.onclick = () => showEpisode(latestReplayEpisode(row, history));
