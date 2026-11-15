@@ -28,6 +28,10 @@ class PropScopeTests(unittest.TestCase):
             np.testing.assert_allclose(position + rotation.apply(proposal["pinch_midpoint_hand_frame_m"]), point)
         with self.assertRaises(ValueError):
             outer_palm_target(proposal, point, "unknown")
+        for yaw in [-45, -30, 30, 45]:
+            root, turned = outer_palm_target(proposal, point, "right", 30, yaw)
+            self.assertGreater(root[0], point[0])
+            self.assertAlmostEqual(turned.apply(proposal["pinch_axis_hand_frame"])[2], 0.0)
         with self.assertRaisesRegex(ValueError, "Lateral"):
             outer_palm_target(proposal | dict(pinch_axis_hand_frame=[0, 0, -1]), point, "right")
         with self.assertRaises(ValueError):

@@ -178,7 +178,7 @@ class PropProbe(FeedbackPour):
         raise GraspFailure("grasp_probe_only_full_task_trajectory_pending")
 
 
-def outer_palm_target(proposal, point, side, swivel_deg=0):
+def outer_palm_target(proposal, point, side, swivel_deg=0, yaw_deg=0):
     """Use each registered hand's own palm normal and approach from its outer side."""
     if side not in {"left", "right"}:
         raise ValueError("Registered left or right hand required")
@@ -187,9 +187,12 @@ def outer_palm_target(proposal, point, side, swivel_deg=0):
     local_axis = np.asarray(proposal["pinch_axis_hand_frame"], float)
     if abs(local_axis[2]) > 0.05 * np.linalg.norm(local_axis):
         raise ValueError("Lateral thumb/index preshape required for horizontal screw grasp")
+    if not np.isfinite(yaw_deg) or abs(yaw_deg) > 60:
+        raise ValueError("Finite outer-side yaw within 60 degrees required")
     sign = -1 if side == "left" else 1
-    tangent = base.demo.Rotation.from_rotvec([0, np.radians(swivel_deg), 0]).apply([-sign, 0, 0])
-    position, rotation = wrist_target(proposal, point, [0, -1, 0], tangent, [0, sign, 0])
+    yaw = base.demo.Rotation.from_euler("z", yaw_deg, degrees=True)
+    tangent = yaw.apply(base.demo.Rotation.from_rotvec([0, np.radians(swivel_deg), 0]).apply([-sign, 0, 0]))
+    position, rotation = wrist_target(proposal, point, yaw.apply([0, -1, 0]), tangent, [0, sign, 0])
     if sign * (position[0] - point[0]) <= 0:
         raise ValueError("Pinch proposal places the palm on the inner side")
     return position, rotation
@@ -327,6 +330,11 @@ class BimanualScrewProbe(PropProbe):
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
 
+    def check_held(self):
+        super().check_held()
+        if "bottle" in self.gate.acquired and self.telemetry.sample()["bottle"]["upright_deg"] > 15:
+            raise GraspFailure("bottle_tilt_exceeds_15_degrees")
+
     def object(self, label):
         body = {"bottle": "bottle", "target": "cap"}[label]
         position, rotation = self.telemetry.bodies()[body]
@@ -351,10 +359,13 @@ class BimanualScrewProbe(PropProbe):
             frame = self.case.get("cap_grasp_frames", {}).get(side, {})
             if side == "left":
                 point[2] = self.table + frame.get("height_m", self.case.get("bottle_grasp_height_m", 0.11))
-            _, rotation = outer_palm_target(self.proposals[side]["open"], point, side, frame.get("swivel_deg", 0))
+            _, rotation = outer_palm_target(
+                self.proposals[side]["open"], point, side, frame.get("swivel_deg", 0), frame.get("yaw_deg", 0)
+            )
             self.planners[arm.arm_key].preferred_seeds = [np.asarray(q) for q in frame.get("goals", {}).values()]
             sign = -1 if side == "left" else 1
-            approach = point + [sign * frame.get("approach_m", 0.10), 0, 0]
+            yaw = base.demo.Rotation.from_euler("z", frame.get("yaw_deg", 0), degrees=True)
+            approach = point + yaw.apply([sign * frame.get("approach_m", 0.10), 0, 0])
             self.profile = self.profile._replace(preshape=open_hand, closed=closed_hand)
             for destination, phase in [
                 (approach + [0, 0, frame.get("hover_m", 0.08)], "hover"),
@@ -376,6 +387,13 @@ class BimanualScrewProbe(PropProbe):
                 yield self.command(arm, point, rotation, hand)
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
+            if side == "left" and self.case.get("cap_stop_after_bottle_hold"):
+                self.phase = "verify_left_bottle_hold_before_right_planning"
+                for _ in range(60):
+                    self.check_held()
+                    yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+                self.phase = "left_bottle_hold_verified_right_trajectory_pending"
+                return
         self.phase = "verify_bimanual_body_and_cap_hold"
         for _ in range(60):
             self.check_held()
