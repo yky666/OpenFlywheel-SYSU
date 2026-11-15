@@ -536,6 +536,15 @@ class BimanualScrewProbe(PropProbe):
             self.profile = self.profile._replace(preshape=open_hand, closed=closed_hand)
             self.precontact_side = side
             self.set_contact_scope()
+            if "empty_clearance_offset_m" in frame:
+                offset = np.asarray(frame["empty_clearance_offset_m"], float)
+                if offset.shape != (3,) or not np.isfinite(offset).all() or sign * offset[0] <= 0:
+                    raise ValueError("Finite outward empty-hand clearance required")
+                clearance = arm.grasp_point() + offset
+                empty_rotation = arm.pose()[1]
+                current_hand = self.hand[arm.grip_key].copy()
+                yield from self.move(arm, clearance, empty_rotation, current_hand, 60, "empty_clearance_" + label)
+                yield from self.wait_pose(arm, label, clearance, empty_rotation)
             self.phase = "preshape_before_approach_" + label
             if frame.get("preshape_orders"):
                 yield from self.preshape_hand(arm, open_hand, frame["preshape_orders"], label)
