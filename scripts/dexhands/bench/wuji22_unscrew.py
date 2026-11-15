@@ -260,6 +260,14 @@ class ScrewTask(BimanualScrewProbe):
                 + str(self.native.judge.result().get("failure_reason") or "not_successful")
             )
 
+    def wait_for_grasp(self, arm, label, rotation, point, stage, frames=90):
+        profile = self.profile
+        self.profile = profile._replace(closed=self.grasp_hand.get(arm.arm_key, profile.closed))
+        try:
+            yield from super().wait_for_grasp(arm, label, rotation, point, stage, frames)
+        finally:
+            self.profile = profile
+
     def hold_native(self, frames, phase):
         self.phase = phase
         for _ in range(frames):

@@ -55,6 +55,20 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_full_grasp_gate_rejects_unloaded_contact_events(self):
+        from scripts.dexhands.bench.prop_probe import loaded_screw_contacts
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+
+        contacts = {
+            "empty": dict(impulses=[]),
+            "zero": dict(impulses=[[0, 0, 0]]),
+            "below": dict(impulses=[[0, 0, 0.0000009]]),
+            "loaded": dict(impulses=[[0, 0, 0.000002]]),
+        }
+        self.assertEqual(set(loaded_screw_contacts(contacts)), {"loaded"})
+        with self.assertRaises(GraspFailure):
+            loaded_screw_contacts({"bad": dict(impulses=[[float("nan"), 0, 0]])})
+
     def test_faster_references_fit_original_motion_limits(self):
         import numpy as np
         from scripts.dexhands.bench.joint_segments import segment_references

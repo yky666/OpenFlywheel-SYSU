@@ -219,6 +219,18 @@ def screw_grasp_frame(proposal, point, side, frame):
     return rotation, reference
 
 
+def loaded_screw_contacts(active):
+    """Use the original 1e-6 Ns intended-contact floor for full native gating."""
+    result = {}
+    for key, row in active.items():
+        impulses = np.asarray(row.get("impulses", []), float).reshape(-1, 3)
+        if not np.isfinite(impulses).all():
+            raise GraspFailure("nonfinite_native_screw_contact_impulse")
+        if np.linalg.norm(impulses, axis=1).sum() > 1e-6:
+            result[key] = row
+    return result
+
+
 class BimanualScrewTelemetry:
     """Separate native body/cap contacts and poses for the two assigned hands."""
 
@@ -299,7 +311,10 @@ class BimanualScrewTelemetry:
             arm = self.expert.arm_by_side[side]
             centre, rotation = bodies[body]
             point, hand_rotation = arm.pose()
-            digits = finger_contacts(self.contacts.active, self.paths[label], side, self.robot_root, self.mapping)
+            active = self.contacts.active
+            if self.expert.case.get("expert_variant") == "wuji22_unscrew_full_v1":
+                active = loaded_screw_contacts(active)
+            digits = finger_contacts(active, self.paths[label], side, self.robot_root, self.mapping)
             rows[label] = dict(
                 cup_centre_world=centre.tolist(),
                 object_rotation_xyzw=rotation.as_quat().tolist(),
