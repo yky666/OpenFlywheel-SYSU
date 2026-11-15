@@ -219,5 +219,30 @@ class BenchRoutes(unittest.TestCase):
         self.assertFalse(roborsr.route(handler))
 
 
+class AuroraIsolation(unittest.TestCase):
+    def test_aurora_snapshot_and_four_pad_video_range(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_aurora_lite_ws__g1d_school__g1d_fold_towel_twice"
+            episode = root / "episodes" / case
+            episode.mkdir(parents=True)
+            (root / "progress.json").write_text('{"embodiment":"g1d_aurora_lite_ws"}')
+            (episode / "tactile_left_positive.mp4").write_bytes(b"four-pad-recording")
+            with patch.object(roborsr, "AURORA_ROOT", root):
+                status = Handler("/api/roborsr/aurora")
+                self.assertTrue(roborsr.route(status))
+                self.assertEqual(status.response, (200, {"embodiment": "g1d_aurora_lite_ws"}))
+                path = "/roborsr/media?attempt=aurora&case=" + case + "&camera=tactile_left_positive"
+                media = Handler(path)
+                media.headers["Range"] = "bytes=0-3"
+                roborsr.route(media)
+                self.assertEqual(media.wfile.getvalue(), b"four")
+                self.assertEqual(media.response[0], 206)
+                for bad_path in [path.replace("attempt=aurora", "attempt=baseline"), path + "&history=20261116T000000Z", path.replace("tactile_left_positive", "../../private")]:
+                    bad = Handler(bad_path)
+                    roborsr.route(bad)
+                    self.assertEqual(bad.response[0], 400)
+
+
 if __name__ == "__main__":
     unittest.main()

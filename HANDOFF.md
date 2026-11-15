@@ -1,4 +1,12 @@
+2026-11-16 Added source-published Aurora Lite five-scene expert progress and four-pad video routes under an isolated output root. Shows actual task and frame-association verdicts. Twelve route tests and inline JavaScript syntax passed. Formal task execution remains in progress.
+
+2026-11-15 RoboRSR opens the newest published native replay by default, sorts history newest first, labels each actual native verdict and distinguishes capacity/result waits. Native and standard QA remain separate recorded fields.
 # School Web handoff
+
+2026-11-15 Show source-published bilateral native candidate runs with observed control steps, phase and verified runner state. Expired reservation files no longer imply an experiment is waiting for GPU release. GPU0 remains for classmates. Route tests pass 11/11 with two subtests.
+
+2026-11-15 Distinguish archived single-right-hand cap probe from current bilateral-grasp debugging. Show hand-specific outer-palm correction and pending full screw trajectory. Update GPU policy text to 512 MiB holders on GPUs1–3, GPU0 released.
+
 
 2026-11-15 roborsr/bench: wait for the simulation backend’s explicit asynchronous scan status before showing sync totals; preserve legacy synchronous responses. In-flight/zero-frame Bench cases show pending verdicts rather than archived failure values.
 
