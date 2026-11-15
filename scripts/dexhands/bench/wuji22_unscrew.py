@@ -122,7 +122,7 @@ def create_telemetry(env, world):
                 max_forbidden_impulse=impulse,
                 forbidden_link=pair,
                 contact_sensor_error=payload["sensor_error"],
-                contact_reporting_seen=self.contacts.counter > 0,
+                contact_reporting_seen=len(payload["batches"]) == round(1 / (30 * float(self.env.dt))),
                 native_contact_callbacks=payload,
                 moving_side=self.moving_side,
                 expected_physics_steps=round(1 / (30 * float(self.env.dt))),

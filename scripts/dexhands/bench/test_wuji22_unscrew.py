@@ -87,6 +87,32 @@ class NativeWujiScrewTests(unittest.TestCase):
         original.assert_called_once_with(layout_joints, preserve=True)
         key.write_joint_state_to_sim.assert_called_once_with(positions, velocities)
 
+    def test_judge_uses_the_reporting_coverage_of_its_bound_native_measurement(self):
+        from pathlib import Path
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.g1d.unscrew_runtime.telemetry import RawTelemetry
+
+        with tempfile.TemporaryDirectory() as directory:
+            for bound, legacy in [(True, False), (False, True)]:
+                judge = Mock(success=False, terminal=False)
+                judge.result.return_value = {}
+                expert = SimpleNamespace(
+                    env=SimpleNamespace(take_action_cnt=[1], rsr_contacts=SimpleNamespace(seen=legacy), success=[True]),
+                    last=-1,
+                    judge=judge,
+                    frames=[],
+                    stream=Path(directory) / ("measure_" + str(bound)),
+                    measure=lambda: dict(raw=dict(contact_reporting_seen=bound)),
+                )
+                RawTelemetry.update(expert)
+                if bound:
+                    judge.fail.assert_not_called()
+                else:
+                    judge.fail.assert_called_once_with("contact_sensor_unverified")
+
     def test_only_assigned_opposing_digits_count_and_swapping_hands_fails(self):
         raw, geometry = fixture()
         self.assertEqual(

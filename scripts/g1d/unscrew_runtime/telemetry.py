@@ -21,7 +21,8 @@ class RawTelemetry:
         self.last = step
         frame = self.measure()
         self.judge.update(frame, step)
-        if not self.env.rsr_contacts.seen:
+        reporting_seen = frame.get("raw", {}).get("contact_reporting_seen", self.env.rsr_contacts.seen)
+        if reporting_seen is not True:
             self.judge.fail("contact_sensor_unverified")
         self.frames.append(dict(step=step, metrics=frame, judgement=self.judge.result()))
         with self.stream.open("a") as stream:
