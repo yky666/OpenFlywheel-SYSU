@@ -1,5 +1,5 @@
-## 2026-11-15 Receiver Cartesian alignment
-- Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
-- Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
-- Preserve original cup walls, contact rules, actuator limits, particle success and complete-task/QA gates.
-- Both real cameras for failed 1126-frame attempt are rendered and published; no complete native success yet.
+## 2026-11-15 Conservative folder wrist posture
+- Measured wrist following cleared held-folder/wrist proximity, then wrist roll/yaw mesh guard rejected frame 989.
+- CPU reconstruction finds the same measured grasp pose clear with wrist pitch <=1.30 rad via arm redundancy.
+- Enforce that stricter planner bound from reset; native geometry, actuator model and success thresholds unchanged.
+- Latest failure videos published; complete native and standard QA still unpassed.

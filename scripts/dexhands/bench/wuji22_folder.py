@@ -52,6 +52,10 @@ class FolderTask(PhoneTask):
             if check["metric"] == "folder.lift_m"
         )
         self.gate = GraspGate(min_lift=float(lift), max_upright_deg=None)
+        # Redistribute orientation through shoulder/elbow before wrist meshes
+        # approach each other. This is stricter than the nominal joint range.
+        planner = self.planners[self.active_arm.arm_key]
+        planner.upper[5] = min(planner.upper[5], 1.30)
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
