@@ -13,6 +13,15 @@ from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.wuji22_phone import PhoneTask
 
 
+def following_lift_pose(tcp, rotation, vertical_lead, anchor, desired):
+    """Turn gently about the measured contact while lifting, preserving its material point."""
+    turn = desired * rotation.inv()
+    angle = turn.magnitude()
+    if angle > np.radians(0.5):
+        turn = Rotation.from_rotvec(turn.as_rotvec() * (np.radians(0.5) / angle))
+    return np.asarray(anchor) + turn.apply(np.asarray(tcp) - anchor) + [0, 0, vertical_lead], turn * rotation
+
+
 def placement_transform(points, home, home_rotation, local_rpy_deg):
     """Tilt the held prop while keeping its whole geometry 30 mm above support."""
     angles = np.asarray(local_rpy_deg, dtype=float)
@@ -59,6 +68,7 @@ class FolderTask(PhoneTask):
             self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(proposal, dtype=float)]
         if phase == "lift_verified_folder":
             arm, point, rotation, hand = args[:4]
+            self.folder_lift_reference = (self.object("target")[1], arm.pose()[1])
             yield from self.feedback_lift(
                 arm,
                 point,
@@ -71,6 +81,16 @@ class FolderTask(PhoneTask):
             return
         self.refresh_folder_guard(self.active_arm)
         yield from super().move(*args, **kwargs)
+
+    def lift_pose_target(self, arm, requested, initial_orientation):
+        centre, object_rotation, *_ = self.object("target")
+        reference_object, reference_hand = self.folder_lift_reference
+        turn = object_rotation * reference_object.inv()
+        desired = Rotation.from_rotvec(turn.as_rotvec() * 0.5) * reference_hand
+        row = self.telemetry.sample()["target"]
+        anchor = centre + object_rotation.apply(row["grasp_feature_local_m"])
+        tcp = arm.grasp_point().copy()
+        return following_lift_pose(tcp, arm.pose()[1], requested[2] - tcp[2], anchor, desired)
 
     def refresh_folder_guard(self, arm):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull

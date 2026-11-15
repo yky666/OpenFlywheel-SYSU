@@ -69,6 +69,8 @@ class JointSegments:
                 raise GraspFailure("whole_object_lift_not_reached_" + label)
             refresh(arm)
             requested = lift_reference(current, start[:2], goal[2], (index + 1) / 30)
+            if hasattr(self, "lift_pose_target"):
+                requested, orientation = self.lift_pose_target(arm, requested, orientation)
             measured = arm.q().copy()
             lower, upper = planner.lower.copy(), planner.upper.copy()
             endpoint_filter = planner.solution_filter

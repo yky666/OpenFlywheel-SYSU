@@ -1,5 +1,5 @@
-## 2026-11-15 Phone native pivot and lower guarded approach
-- Phone retained real opposed contact through 45-degree in-hand pivot; placement above-pose missed unchanged 4 mm arrival tolerance.
-- Measured post-pivot CPU planning admits 40 mm extra approach height instead of 60 mm with original source geometry margins.
-- The lower/release target and native containment/contact judge are unchanged; failed 1089-frame episode has both RGB videos.
-- Complete native success and standard QA remain false pending fresh trial.
+## 2026-11-15 Folder measured-contact wrist following
+- Moving the isolated debug folder outward cleared torso proximity; its gravity pivot then reached wrist clearance at frame 977.
+- Follow half the measured folder tilt, bounded to 0.5 degree/reference, turning about the real contact anchor while lifting.
+- Actual rate-limited motor certificate, 10 mm material slip and native contact/whole-shape lift judge remain mandatory.
+- No complete native task or standard QA yet; both cameras from latest failed phone/folder attempts published and HTTP Range verified.

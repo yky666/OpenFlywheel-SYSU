@@ -114,5 +114,20 @@ class PhonePivotTests(unittest.TestCase):
             pivot_pose(np.zeros(3), Rotation.identity(), np.zeros(3), [0, 0, 0], 15)
 
 
+class FolderFollowingTests(unittest.TestCase):
+    def test_wrist_follow_keeps_contact_material_point_and_bounds_turn(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_folder import following_lift_pose
+
+        tcp = np.array([0.22, -0.63, 0.86])
+        anchor = np.array([0.24, -0.62, 0.84])
+        r = Rotation.from_euler("xyz", [10, 20, 30], degrees=True)
+        desired = Rotation.from_euler("x", -20, degrees=True) * r
+        pt, rr = following_lift_pose(tcp, r, 0.004, anchor, desired)
+        np.testing.assert_allclose(rr.inv().apply(anchor + [0, 0, 0.004] - pt), r.inv().apply(anchor - tcp), atol=1e-12)
+        self.assertLessEqual(np.degrees((rr * r.inv()).magnitude()), 0.5 + 1e-10)
+
+
 if __name__ == "__main__":
     unittest.main()
