@@ -78,9 +78,9 @@ class PropTelemetry:
             object_rotation_xyzw=rotation.as_quat().tolist(),
             upright_deg=float(np.degrees(np.arccos(np.clip(rotation.apply([0, 0, 1])[2], -1, 1)))),
         )
-        body_poses = base.demo.as_np(arm.key.data.body_link_pose_w[0, self.finger_body_indices])
-        row["finger_body_poses_world"] = dict(zip(self.finger_body_names, body_poses.tolist()))
-        row["hand_root_pose_world"] = np.r_[point, hand_rotation.as_quat()].tolist()
+        body_poses = base.demo.as_np(arm.key.data.body_link_pose_w[0, self.finger_body_indices]).reshape(-1, 7)
+        row["finger_body_poses_world_wxyz"] = dict(zip(self.finger_body_names, body_poses.tolist()))
+        row["hand_root_pose_world_xyzw"] = np.r_[point, hand_rotation.as_quat()].tolist()
         self.rows, self.step = {"target": row}, step
         self.log.write(json.dumps(dict(step=step, measurements=self.rows, native_callbacks=payload)) + "\n")
         self.log.flush()

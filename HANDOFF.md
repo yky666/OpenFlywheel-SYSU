@@ -1,5 +1,5 @@
-## 2026-11-15 Cup settling after measured height achievement
-- Cup 1971-frame trial retained bilateral contacts and reached 10 cm, then a 24 micrometre height fluctuation falsely retriggered the initial stalled-lift condition. Latch measured height achievement for stall detection.
-- Continue actual motor-certified upright correction with a bounded 3 degree servo reference and 5 mm lift headroom; original contact, native 15 degree and motion limits stay enforced.
-- Phone GPU2 tests a floor-based release after verified lift; folder GPU3 tests a lower edge pinch with measured finger-body poses. GPU0 remains excluded.
-- Full native success and standard QA remain pending. Prior 36 focused tests and inventory passed; repository check is blocked by absent qc_lerobot.
+## 2026-11-15 Folder bilateral contact reached
+- Lowering the edge pinch 6 mm produced thumb/index contact and passed 15-frame grip confirmation, but returning toward full closure pushed the folder about 7 mm and lost the thumb during initial lift.
+- Freeze both contact references after bilateral detection and limit gradual preload to 0.06 rad, retaining full native contact, slip, lift, collision and final placement checks.
+- Fix diagnostic body-pose reshaping and label quaternion orders explicitly; old scalar-only extra body diagnostics are invalid. Original RGB, joint and native contact recordings remain available.
+- GPU1 cup, GPU2 phone and GPU3 folder continue, GPU0 excluded. Full native and standard QA are pending.

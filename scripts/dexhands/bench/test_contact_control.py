@@ -184,6 +184,11 @@ class BalancedClosureTests(unittest.TestCase):
         third = control.update(np.ones(5), second, ["index", "thumb"])
         self.assertAlmostEqual(third[1], 0.02)
         self.assertEqual(third[0], 1)
+        current = third
+        for _ in range(100):
+            current = control.update(np.ones(5), current, ["index", "thumb"])
+        self.assertAlmostEqual(current[1], 0.06)
+        self.assertEqual(current[0], 1)
         with self.assertRaisesRegex(RuntimeError, "sensor"):
             control.update(np.ones(5), third, ["index", "thumb"], "disconnected")
 

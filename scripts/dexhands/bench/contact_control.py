@@ -114,7 +114,10 @@ class BalancedContactClosure:
         target = np.asarray(requested, float).copy()
         observed = {"thumb", "index"}.intersection(fingers)
         self.both_frames = self.both_frames + 1 if len(observed) == 2 else 0
-        self.bilateral |= self.both_frames >= 2
+        if not self.bilateral and self.both_frames >= 2:
+            self.bilateral = True
+            for digit in ["thumb", "index"]:
+                self.latched.setdefault(digit, np.asarray(previous)[self.indices[digit]].copy())
         if not self.bilateral and len(observed) == 1:
             digit = next(iter(observed))
             if digit not in self.latched:
@@ -122,7 +125,10 @@ class BalancedContactClosure:
         for digit, anchor in self.latched.items():
             indices = self.indices[digit]
             if self.bilateral:
-                anchor = anchor + np.clip(target[indices] - anchor, -0.02, 0.02)
-                self.latched[digit] = anchor.copy()
-            target[indices] = anchor
+                preload = anchor + np.clip(target[indices] - anchor, -0.06, 0.06)
+                target[indices] = np.asarray(previous)[indices] + np.clip(
+                    preload - np.asarray(previous)[indices], -0.02, 0.02
+                )
+            else:
+                target[indices] = anchor
         return target
