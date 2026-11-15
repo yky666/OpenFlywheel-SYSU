@@ -221,5 +221,48 @@ class PinchFrameTests(unittest.TestCase):
         np.testing.assert_array_equal(old_tcp, material)
 
 
+class PhoneReleaseFeedbackTests(unittest.TestCase):
+    def test_release_target_uses_real_half_length_and_preserves_rim_clearance(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import upright_release_target
+
+        points = np.array([[x, y, z] for x in [-0.04, 0.04] for y in [-0.08175, 0.08175] for z in [-0.0066, 0.0066]])
+        rotation = Rotation.from_euler("x", -90, degrees=True)
+        box = np.array([0.3, -0.4, 0.7475])
+        point = upright_release_target(box, 0.7775, points, rotation, 0.01, [1, 0, 0])
+        self.assertAlmostEqual(point[0] + 0.08175, 0.303)
+        self.assertAlmostEqual((rotation.apply(points) + point)[:, 2].min(), 0.7875)
+        np.testing.assert_array_equal(box, [0.3, -0.4, 0.7475])
+
+    def test_failed_measured_recentering_never_reports_arrival(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        arm = SimpleNamespace(
+            arm_key="right",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: np.array([0.35, -0.4, 0.9]),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        move = Mock(side_effect=lambda *args: iter(()))
+        expert = SimpleNamespace(
+            check_held=lambda: None,
+            object=lambda label: (np.array([0.35, -0.4, 0.86]),),
+            planners={"right": SimpleNamespace(goal_cache={})},
+            closed_hand=np.zeros(20),
+            move=move,
+            wait_pose=lambda *args, **kw: iter(()),
+        )
+        with self.assertRaisesRegex(GraspFailure, "measured_phone_centroid_not_arrived"):
+            list(PhoneTask.recentre_phone(expert, arm, np.array([0.22, -0.4, 0.86]), "release"))
+        self.assertEqual(move.call_count, 12)
+
+
 if __name__ == "__main__":
     unittest.main()

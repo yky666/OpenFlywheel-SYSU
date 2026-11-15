@@ -29,6 +29,24 @@ def pinch_tcp_target(opened, frame, material_point, closing_axis, tangent):
     return np.asarray(material_point) + rotation.apply(delta), rotation
 
 
+def upright_release_target(box_centre, box_top, points, rotation, clearance, tip_direction=None):
+    centre = np.asarray(box_centre, float).copy()
+    if tip_direction is not None:
+        direction = np.asarray(tip_direction, float)
+        if (
+            direction.shape != (3,)
+            or not np.isfinite(direction).all()
+            or abs(direction[2]) > 1e-8
+            or np.linalg.norm(direction[:2]) < 1e-8
+        ):
+            raise ValueError("Finite horizontal tipping direction required")
+        # Place the lower end near the receiving floor edge so the expected
+        # half-length displacement on tipping finishes near the box centre.
+        centre[:2] -= direction[:2] / np.linalg.norm(direction[:2]) * (float(np.ptp(points[:, 1])) / 2 - 0.003)
+    centre[2] = box_top + clearance - rotation.apply(points)[:, 2].min()
+    return centre
+
+
 class PhoneTask(JointSegments, PropProbe):
     prop_label = "phone"
     expected_task = "g1d_put_phone_into_the_box"
@@ -335,6 +353,23 @@ class PhoneTask(JointSegments, PropProbe):
             last = point, orientation
         return last
 
+    def recentre_phone(self, arm, centre_goal, phase):
+        orientation = arm.pose()[1]
+        for index in range(12):
+            self.check_held()
+            measured = self.object("target")[0]
+            error = np.asarray(centre_goal) - measured
+            if np.linalg.norm(error[:2]) <= 0.003 and abs(error[2]) <= 0.003:
+                return arm.grasp_point().copy(), arm.pose()[1]
+            point = arm.grasp_point() + error * min(1.0, 0.01 / max(np.linalg.norm(error), 1e-12))
+            planner = self.planners[arm.arm_key]
+            planner.preferred_seeds = [arm.q().copy()]
+            planner.previous_goal = arm.q().copy()
+            planner.goal_cache.clear()
+            yield from self.move(arm, point, orientation, self.closed_hand, 8, phase + "_" + str(index))
+            yield from self.wait_pose(arm, "target", point, orientation, frames=90)
+        raise GraspFailure("measured_phone_centroid_not_arrived_" + phase)
+
     def actions(self):
         arm, lift, rotation = yield from self.grip_actions()
         if self.case.get("phone_inhand_pivot_deg"):
@@ -356,7 +391,9 @@ class PhoneTask(JointSegments, PropProbe):
             if not np.isfinite([yaw, clearance]).all() or not 0.005 <= clearance <= 0.02:
                 raise ValueError("Bounded upright phone release proposal required")
             desired_phone = box_rotation * Rotation.from_euler("z", yaw, degrees=True) * phone_rotation
-            goal_centre[2] = box_top + clearance - desired_phone.apply(points)[:, 2].min()
+            goal_centre = upright_release_target(
+                box_centre, box_top, points, desired_phone, clearance, self.case.get("phone_tip_direction_world")
+            )
             self.planning_reports["phone_release_proposal"] = dict(
                 mode="upright_release",
                 bottom_above_rim_m=clearance,
@@ -374,9 +411,15 @@ class PhoneTask(JointSegments, PropProbe):
         if not np.isfinite(approach_height) or not 0.02 <= approach_height <= 0.10:
             raise ValueError("Bounded phone placement approach required")
         above, goal_rotation = yield from self.transfer_phone(arm, goal_centre + [0, 0, approach_height], desired_phone)
+        if self.case.get("phone_place_mode") == "upright_release":
+            above, goal_rotation = yield from self.recentre_phone(
+                arm, goal_centre + [0, 0, approach_height], "recentre_phone_above_box"
+            )
         goal = above - [0, 0, approach_height]
         yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
         yield from self.wait_pose(arm, "target", goal, goal_rotation)
+        if self.case.get("phone_place_mode") == "upright_release":
+            goal, goal_rotation = yield from self.recentre_phone(arm, goal_centre, "recentre_phone_before_release")
         self.released = True
         self.gate.acquired.clear()
         self.gate.lifted.clear()
