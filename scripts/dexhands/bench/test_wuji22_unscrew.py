@@ -55,6 +55,23 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_faster_references_fit_original_motion_limits(self):
+        import numpy as np
+        from scripts.dexhands.bench.joint_segments import segment_references
+
+        start, end = np.zeros(7), np.ones(7)
+        baseline = list(segment_references(start, end, 1))
+        fast = list(segment_references(start, end, 1, 0.8, 1.5))
+        self.assertLess(len(fast), len(baseline))
+        positions = np.vstack([start] + [q for q, _ in fast])
+        velocity = np.diff(positions, axis=0) * 30
+        acceleration = np.diff(np.vstack([np.zeros(7), velocity, np.zeros(7)]), axis=0) * 30
+        self.assertLessEqual(np.max(np.abs(velocity)), 0.8)
+        self.assertLessEqual(np.max(np.abs(acceleration)), 1.5)
+        for speed, accel in [(0, 1), (1.3, 1), (0.8, 4.1)]:
+            with self.assertRaises(ValueError):
+                list(segment_references(start, end, 1, speed, accel))
+
     def test_registered_hands_reuse_original_source_neck_contact_region(self):
         from scripts.g1d.unscrew_runtime.tabletop_screw import allowed_contact_pairs
 

@@ -55,11 +55,13 @@ class CupPour:
         limits = demo.as_np(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2)
         target = np.clip(target, limits[:, 0] + 0.025, limits[:, 1] - 0.025)
         delta = target - self.hold[arm.arm_key]
-        desired = np.clip(1.5 * delta, -0.4, 0.4)
+        speed = getattr(self, "command_velocity_limit", 0.4)
+        acceleration = getattr(self, "command_acceleration_limit", 0.6)
+        desired = np.clip(1.5 * delta, -speed, speed)
         velocity = np.clip(
             desired,
-            self.velocity[arm.arm_key] - 0.6 / 30,
-            self.velocity[arm.arm_key] + 0.6 / 30,
+            self.velocity[arm.arm_key] - acceleration / 30,
+            self.velocity[arm.arm_key] + acceleration / 30,
         )
         self.velocity[arm.arm_key] = velocity
         self.hold[arm.arm_key] = self.hold[arm.arm_key] + velocity / 30

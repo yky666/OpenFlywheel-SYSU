@@ -6,14 +6,20 @@ import math
 import numpy as np
 
 
-def segment_references(start, goal, minimum_frames):
+def segment_references(start, goal, minimum_frames, velocity_limit=0.4, acceleration_limit=0.6):
     start, goal = np.asarray(start, float), np.asarray(goal, float)
     if start.shape != (7,) or goal.shape != (7,) or not np.isfinite([start, goal]).all():
         raise ValueError("Finite seven-joint segment required")
-    # Exact cubic extrema retain the same 0.4 rad/s and 0.6 rad/s² bounds.
+    if (
+        not np.isfinite([velocity_limit, acceleration_limit]).all()
+        or not 0 < velocity_limit <= 1.2
+        or not 0 < acceleration_limit <= 4
+    ):
+        raise ValueError("Reference limits must fit the original native 1.2 rad/s and 4 rad/s² contract")
+    # Exact cubic extrema retain the selected bounded reference profile.
     # A fixed extra 40 frames made every tiny Cartesian lift unnecessarily slow.
     distance = float(np.max(np.abs(goal - start)))
-    seconds = max(1.5 * distance / 0.4, math.sqrt(6 * distance / 0.6))
+    seconds = max(1.5 * distance / velocity_limit, math.sqrt(6 * distance / acceleration_limit))
     frames = max(1, int(minimum_frames), math.ceil(seconds * 30))
     for index in range(1, frames + 1):
         fraction = index / frames
@@ -141,6 +147,12 @@ class JointSegments:
         if guard is not None:
             self.planning_reports[phase + "_mesh_sweep"] = guard.report
         for waypoint in goals:
-            for target, blend in segment_references(arm.q().copy(), waypoint, frames):
+            for target, blend in segment_references(
+                arm.q().copy(),
+                waypoint,
+                frames,
+                velocity_limit=getattr(self, "command_velocity_limit", 0.4),
+                acceleration_limit=getattr(self, "command_acceleration_limit", 0.6),
+            ):
                 self.check_held()
                 yield self.command(arm, point, rotation, hand_start + blend * (hand - hand_start), target)

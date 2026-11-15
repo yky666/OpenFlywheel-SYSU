@@ -311,7 +311,13 @@ class ScrewTask(BimanualScrewProbe):
         reset_rotation = right.pose()[1]
         self.phase = "native_bimanual_hold_before_twist"
         yield from self.hold_native(15, self.phase)
-        for cycle in range(32):
+        self.command_velocity_limit, self.command_acceleration_limit = 0.8, 1.5
+        self.planning_reports["post_bimanual_motion_profile"] = dict(
+            activated_at_control_step=int(self.env.take_action_cnt[0]),
+            velocity_limit_rad_s=0.8,
+            acceleration_limit_rad_s2=1.5,
+        )
+        for cycle in range(self.env.step_lim):
             obj = self.telemetry.obj
             if obj.release_events:
                 break
@@ -336,15 +342,42 @@ class ScrewTask(BimanualScrewProbe):
             bodies = self.telemetry.bodies()
             axis = bodies["bottle"][1].apply([0, 0, 1])
             cap = bodies["cap"][0]
-            degrees = min(45, max(2, 720 - np.degrees(before) + 2))
-            point, rotation = axial_orbit(
-                right.grasp_point(), right.pose()[1], cap, axis, np.radians(degrees), 0.0027 * degrees / 360, 1.0
-            )
-            yield from self.move(
-                right, point, rotation, self.grasp_hand[right.arm_key], 90, "counterclockwise_thread_" + str(cycle)
-            )
-            yield from self.wait_pose(right, "target", point, rotation)
-            yield from self.hold_native(15, "measure_thread_progress")
+            requested = min(60, max(2, 720 - np.degrees(before) + 2))
+            before_controls = int(self.env.take_action_cnt[0])
+            candidates = sorted({min(requested, stroke) for stroke in [60, 45, 30, 15, 5, 2]}, reverse=True)
+            for degrees in candidates:
+                point, rotation = axial_orbit(
+                    right.grasp_point(),
+                    right.pose()[1],
+                    cap,
+                    axis,
+                    np.radians(degrees),
+                    0.0027 * degrees / 360,
+                    1.0,
+                )
+                try:
+                    yield from self.move(
+                        right,
+                        point,
+                        rotation,
+                        self.grasp_hand[right.arm_key],
+                        45,
+                        "counterclockwise_thread_" + str(cycle),
+                    )
+                except RuntimeError as error:
+                    planning_failure = "segment_endpoint_unreachable_" in str(
+                        error
+                    ) or "No source-mesh-clear arm path" in str(error)
+                    if (
+                        not planning_failure
+                        or int(self.env.take_action_cnt[0]) != before_controls
+                        or degrees == candidates[-1]
+                    ):
+                        raise
+                    continue
+                yield from self.wait_pose(right, "target", point, rotation)
+                break
+            yield from self.hold_native(5, "measure_thread_progress")
             if obj.release_events:
                 break
             if obj.angle - before < np.radians(1):
