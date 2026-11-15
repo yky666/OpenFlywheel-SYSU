@@ -55,6 +55,21 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
+        from types import SimpleNamespace
+
+        from scripts.g1d.unscrew_runtime.tabletop_unscrew import ScrewContacts
+
+        for hz, count, wrong_frame in [(300, 10, False), (600, 20, False), (600, 19, False), (600, 20, True)]:
+            ledger = ScrewContacts.__new__(ScrewContacts)
+            ledger.env = SimpleNamespace(take_action_cnt=[1], dt=1 / hz)
+            ledger.pending = [dict(control_step=0) for _ in range(count)]
+            if wrong_frame:
+                ledger.pending[-1]["control_step"] = 1
+            ledger.frozen, ledger.rows, ledger.error = -2, [], None
+            self.assertEqual(len(ledger.freeze()), count)
+            self.assertEqual(ledger.error is None, count == hz // 30 and not wrong_frame)
+
     def test_full_native_uses_original_bottle_motion_rules(self):
         from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
         from scripts.dexhands.bench.wuji22_unscrew import ScrewTask

@@ -1,4 +1,3 @@
-Wuji full native still has no success. V26 fully open approach avoids initial bottle push, but first-finger preload drives the bottle away before opposition; original-open thumb closure also sweeps into the cap.
-Added opt-in balanced raw-contact closure: first touching finger holds measured angle with zero preload/recovery until thumb/index both contact. Real loaded contact floor 1e-6 Ns still gates grasp and original native judge. V27 will use collision-screened closure paths and balanced contacts on GPUs1–3; GPU0 released.
-Balanced closure keeps raw proximity contacts separate from loaded contacts; after bilateral proximity, unloaded digits bridge contact offset in bounded 3 mrad steps until real load is present.
-Published canonical result timestamps now distinguish a new current episode from an older archived replay; UI latest selection will use artifact result time.
+Wuji2.2 native loaded-contact grasp still pending; newest forward-palm full-mesh profiles remove the earlier non-opposed finger geometry. Source checks stay separate from native success.
+Corrected original contact ledger to use actual 30 Hz substep count (300 Hz gives 10, nominal Wuji 600 Hz gives 20), preserving cross-frame/duplicate checks. Bound Wuji telemetry now forwards ledger errors.
+GPUs1–3 continue full-task candidates; GPU0 released. Four tasks have rendered success/failure routes but no Wuji full native or standard-QA pass yet.

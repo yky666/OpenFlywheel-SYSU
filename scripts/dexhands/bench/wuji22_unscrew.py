@@ -136,7 +136,7 @@ def create_telemetry(env, world):
                 gripper_pairs=pairs,
                 max_forbidden_impulse=impulse,
                 forbidden_link=pair,
-                contact_sensor_error=payload["sensor_error"],
+                contact_sensor_error=payload["sensor_error"] or self.ledger.error,
                 contact_reporting_seen=self.contacts.counter > 0
                 and len(raw["substep_contacts"]) == round(1 / (30 * float(self.env.dt))),
                 native_intended_collider_pairs=sorted(self.intended_colliders),

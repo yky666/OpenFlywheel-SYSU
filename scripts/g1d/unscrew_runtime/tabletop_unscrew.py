@@ -57,7 +57,8 @@ class ScrewContacts:
             self.rows = [dict(physics_index=i, **r) for i, r in enumerate(self.pending)]
             self.pending = []
             self.frozen = step
-            if len(self.rows) != 10 or any(r["control_step"] != step for r in self.rows):
+            expected = round(1 / (30 * float(self.env.dt)))
+            if len(self.rows) != expected or any(r["control_step"] != step for r in self.rows):
                 self.error = "Missing, duplicated or cross-frame physical contact samples"
         elif self.pending:
             self.error = "Physical samples arrived after the control frame was frozen"
