@@ -89,5 +89,30 @@ class PropScopeTests(unittest.TestCase):
         self.assertIsInstance(cap_gate.body[-1], ast.Return)
 
 
+class PhonePivotTests(unittest.TestCase):
+    def test_pivot_preserves_measured_contact_in_hand_material_frame(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import pivot_pose
+
+        tcp = np.array([0.15, -0.45, 0.9])
+        anchor = np.array([0.16, -0.44, 0.87])
+        reach = np.array([0.03, 0.06, -0.12])
+        r = Rotation.from_euler("xyz", [20, 30, 40], degrees=True)
+        point, rot = pivot_pose(tcp, r, anchor, r.apply([1, 0, 0]), 45)
+        old = r.inv().apply(anchor - (tcp - r.apply(reach)))
+        new = rot.inv().apply(anchor - (point - rot.apply(reach)))
+        np.testing.assert_allclose(new, old, atol=1e-12)
+        np.testing.assert_allclose(np.linalg.norm(point - anchor), np.linalg.norm(tcp - anchor), atol=1e-12)
+
+    def test_pivot_rejects_unknown_axis(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import pivot_pose
+
+        with self.assertRaises(ValueError):
+            pivot_pose(np.zeros(3), Rotation.identity(), np.zeros(3), [0, 0, 0], 15)
+
+
 if __name__ == "__main__":
     unittest.main()

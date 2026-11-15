@@ -15,6 +15,14 @@ from scripts.dexhands.bench.prop_probe import PropProbe
 from scripts.g1d.dexterous_prop_adapter import wrist_target
 
 
+def pivot_pose(tcp, hand_rotation, anchor, axis, angle_deg):
+    axis = np.asarray(axis, float)
+    if axis.shape != (3,) or not np.isfinite(axis).all() or np.linalg.norm(axis) < 1e-8:
+        raise ValueError("Finite measured pinch axis required")
+    turn = Rotation.from_rotvec(axis / np.linalg.norm(axis) * np.radians(angle_deg))
+    return np.asarray(anchor) + turn.apply(np.asarray(tcp) - anchor), turn * hand_rotation
+
+
 class PhoneTask(JointSegments, PropProbe):
     prop_label = "phone"
     expected_task = "g1d_put_phone_into_the_box"
@@ -66,6 +74,63 @@ class PhoneTask(JointSegments, PropProbe):
         self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
             self.active_arm, q
         )[0]
+
+    def refresh_phone_guard(self, arm):
+        from scripts.dexhands.bench.hand_mesh_screen import object_hull
+
+        guard = self.arm_mesh_guard
+        phone = object_hull(self, "phone")
+        guard.scene_obstacles = (
+            [self.table_hull] + object_hull(self, "box", separate=True) + object_hull(self, "cradle", separate=True)
+        )
+        guard.scene_carried = []
+        held = arm.arm_key in self.grasp_hand
+        if held and not getattr(self, "phone_pivoting", False):
+            position, rotation = arm.pose()
+            guard.scene_carried = [
+                dict(
+                    name="phone",
+                    anchor_link=arm.robot.ee_link_name,
+                    vertices_local=rotation.inv().apply(phone["vertices"] - position),
+                )
+            ]
+        else:
+            guard.scene_obstacles.append(phone)
+        guard.scene_allowed_pairs = [
+            (name, "phone")
+            for name, *_ in guard.geometry.colliders
+            if (held or self.released) and name.startswith(("r_thumb_", "r_index_"))
+        ]
+
+    def move(self, *args, **kwargs):
+        if self.expected_task == "g1d_put_phone_into_the_box" and self.verified_lift:
+            self.refresh_phone_guard(args[0] if args else kwargs["arm"])
+        yield from super().move(*args, **kwargs)
+
+    def pivot_phone(self, arm, angle):
+        if not np.isfinite(angle) or abs(angle) > 60:
+            raise ValueError("Bounded in-hand pivot proposal required")
+        centre, rotation, *_ = self.object("target")
+        row = self.telemetry.sample()["target"]
+        anchor = centre + rotation.apply(row["grasp_feature_local_m"])
+        tcp, hand_rotation = arm.grasp_point().copy(), arm.pose()[1]
+        axis = hand_rotation.apply(self.case["hand_proposal"]["pinch_axis_hand_frame"])
+        self.phone_pivoting = True
+        try:
+            for value in np.linspace(0, angle, max(1, int(np.ceil(abs(angle) / 15))) + 1)[1:]:
+                point, orientation = pivot_pose(tcp, hand_rotation, anchor, axis, value)
+                self.planners[arm.arm_key].preferred_seeds = [arm.q().copy()]
+                yield from self.move(
+                    arm,
+                    point,
+                    orientation,
+                    self.closed_hand,
+                    45,
+                    "pivot_phone_at_measured_contact_" + str(round(value)),
+                )
+                yield from self.wait_pose(arm, "target", point, orientation)
+        finally:
+            self.phone_pivoting = False
 
     def object(self, label):
         return super().object(self.prop_label if label == "target" else label)
@@ -232,6 +297,12 @@ class PhoneTask(JointSegments, PropProbe):
 
     def actions(self):
         arm, lift, rotation = yield from self.grip_actions()
+        if self.case.get("phone_inhand_pivot_deg"):
+            yield from self.pivot_phone(arm, float(self.case["phone_inhand_pivot_deg"]))
+        self.refresh_phone_guard(arm)
+        seeds = self.case.get("phone_placement_seeds", [])
+        if seeds:
+            self.planners[arm.arm_key].preferred_seeds = [np.asarray(q, float) for q in seeds]
         # Compensate the measured object-to-hand transform, not an assumed TCP centre.
         phone_centre, phone_rotation, _, _, _ = self.object("target")
         box_centre, box_rotation, _, _, box_top = self.object("box")

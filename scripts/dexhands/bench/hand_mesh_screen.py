@@ -107,7 +107,7 @@ class HandMeshScreen:
         return True, None
 
 
-def object_hull(expert, label):
+def object_hull(expert, label, separate=False):
     import omni.usd
     from pxr import Gf, Usd, UsdGeom, UsdPhysics
 
@@ -124,7 +124,7 @@ def object_hull(expert, label):
 
     native_p = as_np(native_p).reshape(3)
     native_r = from_wxyz(as_np(native_q).reshape(4))
-    vertices = []
+    vertices, pieces = [], []
     for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
         if (
             not prim.HasAPI(UsdPhysics.CollisionAPI)
@@ -139,15 +139,14 @@ def object_hull(expert, label):
         else:
             continue
         transform = transforms.GetLocalToWorldTransform(prim)
-        vertices.extend(
-            [
-                native_p
-                + native_r.apply(
-                    np.asarray(inverse_root.Transform(transform.Transform(Gf.Vec3d(*point))), float) * scale
-                )
-                for point in points
-            ]
-        )
+        piece = [
+            native_p
+            + native_r.apply(np.asarray(inverse_root.Transform(transform.Transform(Gf.Vec3d(*point))), float) * scale)
+            for point in points
+        ]
+        vertices.extend(piece)
+        if separate:
+            pieces.append(RobotGeometry.hull(label, np.asarray(piece)))
     if not vertices:
         raise ValueError("No original native collider geometry for " + label)
-    return RobotGeometry.hull(label, np.asarray(vertices))
+    return pieces if separate else RobotGeometry.hull(label, np.asarray(vertices))
