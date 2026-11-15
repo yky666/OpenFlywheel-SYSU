@@ -67,6 +67,7 @@ def serial_cup_route(profile):
 class OpposedPinchPour(JointSegments, FeedbackPour):
     def __init__(self, env):
         super().__init__(env)
+        self.table = self.telemetry.table
         if self.model != "g1d_wuji_hand2_2":
             raise ValueError("Only Wuji2.2 is currently admitted")
         case = json.loads(os.environ["ROBORSR_CASE_JSON"])

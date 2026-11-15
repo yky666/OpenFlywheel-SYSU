@@ -6,6 +6,26 @@ from scripts.dexhands.bench.joint_segments import JointSegments, lift_reference,
 
 
 class JointSegmentsTests(unittest.TestCase):
+    def test_cup_constructor_preserves_native_table_height_for_pour_stage(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench import wuji22_pinch_pour as cup
+
+        def initialize(expert, env):
+            expert.model = "g1d_wuji_hand2_2"
+            expert.telemetry = SimpleNamespace(table=0.715)
+            expert.arms = []
+
+        with (
+            patch.object(cup.FeedbackPour, "__init__", initialize),
+            patch.dict(cup.os.environ, {"ROBORSR_CASE_JSON": '{"cup_pinch_proposals": {}}'}),
+            patch.object(cup, "native_table", return_value=(None, [])),
+            patch("scripts.dexhands.bench.arm_mesh_guard.ArmMeshGuard"),
+        ):
+            expert = cup.OpposedPinchPour(SimpleNamespace())
+        self.assertEqual(expert.table, expert.telemetry.table)
+
     def test_reference_arrives_without_exceeding_existing_conservative_rates(self):
         start, goal = np.zeros(7), np.array([1.5, -0.8, 0.2, -2.0, 0.4, -0.4, 0.1])
         samples = np.array([start, *[q for q, _ in segment_references(start, goal, 60)]])
