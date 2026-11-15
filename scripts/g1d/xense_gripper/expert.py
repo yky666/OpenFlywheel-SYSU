@@ -34,6 +34,16 @@ def tcp_offset(urdf, side):
     return value
 
 
+def jaw_gap_step_limit(urdf):
+    joints = [joint for joint in ET.parse(urdf).getroot().findall("joint") if joint.get("name").endswith("_jaw_joint")]
+    if len(joints) != 4:
+        raise ValueError("Aurora adapter requires four registered jaw joints")
+    speeds = [float(joint.find("limit").get("velocity")) for joint in joints]
+    if not all(math.isfinite(speed) and speed > 0 for speed in speeds):
+        raise ValueError("Invalid registered jaw velocity")
+    return 2 * min(speeds) / 30
+
+
 def opening_for_width(width_m):
     width = float(width_m)
     if not math.isfinite(width) or not 0 < width <= MAX_OPENING_M:
@@ -65,11 +75,8 @@ class AuroraArm(demo.Arm):
         self.requested_point, self.requested_rotation = np.asarray(point).copy(), rotation
         self.position_error_m = float(np.linalg.norm(self.grasp_point() - point))
         self.rotation_error_deg = float(np.degrees((self.pose()[1] * rotation.inv()).magnitude()))
-        self.endpoint_reached = bool(
-            self.position_error_m < 0.002
-            and self.rotation_error_deg < 2
-            and np.abs(self.previous_velocity).max() < 0.03
-        )
+        self.pose_reached = self.position_error_m < 0.002 and self.rotation_error_deg < 2
+        self.endpoint_reached = bool(self.pose_reached and np.abs(self.previous_velocity).max() < 0.03)
         return target
 
 
@@ -124,8 +131,8 @@ class SelfCollisionGuard:
         return action
 
 
-def bounded_grippers(env, action):
-    """Close by at most 1 mm from measured gap, including after bilateral contact."""
+def bounded_grippers(env, action, gap_step_m=0.001):
+    """Bound gap target lead from measured jaw positions."""
     result = dict(action)
     manager = env.robot_manager
     for robot in (item for item in manager.robot_list if item.type == "target"):
@@ -135,7 +142,7 @@ def bounded_grippers(env, action):
         if not math.isfinite(actual) or not -0.001 <= actual <= MAX_OPENING_M + 0.001:
             raise ValueError("Measured Aurora jaw positions outside the modeled range")
         goal = float(np.asarray(action[command]).reshape(-1)[0]) * MAX_OPENING_M
-        limited = np.clip(goal, max(0, actual - 0.001), min(MAX_OPENING_M, actual + 0.001))
+        limited = np.clip(goal, max(0, actual - gap_step_m), min(MAX_OPENING_M, actual + gap_step_m))
         result[command] = [normalized_action(limited)]
     return result
 
@@ -143,7 +150,7 @@ def bounded_grippers(env, action):
 def marked_waypoints(point, rotation, keys):
     for phase, key in enumerate(keys):
         for index, target in enumerate(demo.waypoints(point, rotation, [key])):
-            yield (*target, phase > 0 or index == key[-1] - 1)
+            yield (*target, phase > 0 or index == key[-1] - 1, index == key[-1] - 1)
         point, rotation = key[:2]
 
 
@@ -178,12 +185,15 @@ def capture_native_rgb(env, terminal=False):
         env.aurora_last_rgb_time_s = float(env.sim.sim.current_time)
 
 
-def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG):
+def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
     if env.task_name != "g1d_pour_beans_cup_to_cup":
         raise ValueError("Only the adapted cup task is executable in this revision")
     root = next(item for item in env.robot_manager.robot_list if item.type == "target")
     if root.asset_name != "g1d_aurora_lite_ws":
         raise ValueError("Registered Aurora body required")
+    urdf = Path(ROBOTS_PATH) / root.asset_name / (root.asset_name + ".urdf")
+    if not math.isfinite(closure_step_m) or not 0 < closure_step_m <= jaw_gap_step_limit(urdf):
+        raise ValueError("Aurora gap step exceeds registered jaw velocity")
     manager = env.robot_manager
     key = manager.robot_key[manager.robot_list.index(root)]
     defaults = dict(zip(key.joint_names, demo.as_np(key.data.default_joint_pos[0])))
@@ -194,11 +204,13 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG):
     driving_arms = []
     grip_acquired = False
     wait_at_endpoint = False
+    require_stop = False
 
     def phase_hook(source, target):
-        nonlocal wait_at_endpoint
+        nonlocal wait_at_endpoint, require_stop
         wait_at_endpoint = all(len(pose) == 3 or pose[3] for pose in (source, target))
-        env.aurora_expert_phase = "cup_waypoint_endpoint" if wait_at_endpoint else "cup_reference_motion"
+        require_stop = all(len(pose) > 4 and pose[4] for pose in (source, target))
+        env.aurora_expert_phase = "cup_waypoint_endpoint" if require_stop else "cup_reference_motion"
 
     def arm_factory(env, robot):
         arm = AuroraArm(env, robot)
@@ -227,16 +239,16 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG):
         waypoint_factory=marked_waypoints,
         action_hook=phase_hook,
     ):
-        yield bounded_grippers(env, action | body)
+        yield bounded_grippers(env, action | body, closure_step_m)
         if not wait_at_endpoint:
             continue
         for _ in range(120):
-            if all(arm.endpoint_reached for arm in driving_arms):
+            if all(arm.endpoint_reached if require_stop else arm.pose_reached for arm in driving_arms):
                 break
             action = dict(action)
             for arm in driving_arms:
                 action[arm.arm_key] = arm.ik(arm.requested_point, arm.requested_rotation)
-            yield bounded_grippers(env, action | body)
+            yield bounded_grippers(env, action | body, closure_step_m)
         else:
             errors = {
                 arm.arm_key: dict(position_error_m=arm.position_error_m, rotation_error_deg=arm.rotation_error_deg)
@@ -248,7 +260,7 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG):
                 if native_bilateral_grip(env):
                     grip_acquired = True
                     break
-                yield bounded_grippers(env, action | body)
+                yield bounded_grippers(env, action | body, closure_step_m)
             else:
                 raise RuntimeError("Both cups must have bilateral gel contact and measured normal force before lifting")
 
@@ -260,6 +272,7 @@ def eval_one_episode(TASK_ENV, model_client):
     pitch = float(os.environ.get("AURORA_CUP_GRASP_PITCH_DEG", str(CUP_GRASP_PITCH_DEG)))
     if not math.isfinite(pitch) or not 0 <= pitch <= 45:
         raise ValueError("Invalid Aurora cup grasp pitch")
+    closure_step_m = float(os.environ.get("AURORA_CLOSURE_STEP_M", "0.001"))
     original_budget = int(TASK_ENV.step_lim)
     budget = int(os.environ.get("AURORA_CONTROL_BUDGET", str(max(original_budget, 2400))))
     maximum = int(os.environ.get("AURORA_MAX_FRAMES", str(budget)))
@@ -272,12 +285,12 @@ def eval_one_episode(TASK_ENV, model_client):
         ("source_cup", "target_cup"),
         expert_parameters=dict(
             cup_grasp_pitch_deg=pitch,
-            closure_step_m=0.001,
+            closure_step_m=closure_step_m,
             approach_slide_m=0.08,
             motor_velocity_bound_rad_s=0.6,
             motor_acceleration_bound_rad_s2=2.0,
             waypoint_retiming=True,
-            waypoint_retiming_scope="first transit endpoint; each manipulation reference",
+            waypoint_retiming_scope="pose tracking per manipulation reference; full stop at macro endpoints",
             full_opening_during_approach=True,
             native_bilateral_force_required_before_lift=True,
             pour_share_target=0.65,
@@ -295,7 +308,7 @@ def eval_one_episode(TASK_ENV, model_client):
     try:
         capture_native_rgb(TASK_ENV)
         collision_guard = SelfCollisionGuard(TASK_ENV)
-        for action in actions(TASK_ENV, pitch):
+        for action in actions(TASK_ENV, pitch, closure_step_m):
             abort = output / "abort.request.json"
             if abort.exists():
                 raise RuntimeError("Aurora attempt interrupted " + abort.read_text())

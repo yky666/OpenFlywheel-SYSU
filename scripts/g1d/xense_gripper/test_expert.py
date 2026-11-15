@@ -10,6 +10,8 @@ from scripts.g1d import scripted_demo as demo
 from scripts.g1d.cup_hold import finger_hold
 from scripts.g1d.xense_gripper.expert import (
     AuroraArm,
+    bounded_grippers,
+    jaw_gap_step_limit,
     marked_waypoints,
     native_bilateral_grip,
     opening_for_width,
@@ -62,6 +64,7 @@ class AuroraExpertTests(unittest.TestCase):
         original = list(demo.waypoints(np.zeros(3), rotation, keys))
         marked = list(marked_waypoints(np.zeros(3), rotation, keys))
         self.assertEqual([index for index, row in enumerate(marked) if row[3]], [2, 3, 4, 5, 6])
+        self.assertEqual([index for index, row in enumerate(marked) if row[4]], [2, 6])
         for before, after in zip(original, marked):
             np.testing.assert_array_equal(before[0], after[0])
             np.testing.assert_array_equal(before[1].as_quat(), after[1].as_quat())
@@ -112,6 +115,19 @@ class AuroraExpertTests(unittest.TestCase):
         for invalid in [0, -0.01, 0.086, float("nan")]:
             with self.assertRaises(ValueError):
                 opening_for_width(invalid)
+
+    def test_gap_preload_stays_inside_registered_jaw_speed(self):
+        path = ROOT / "real2sim/robot/g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
+        self.assertAlmostEqual(jaw_gap_step_limit(path), 2 * 0.07 / 30)
+        robot = SimpleNamespace(type="target", gripper_joint_indices=[0, 1], gripper_name="left_gripper")
+        manager = SimpleNamespace(
+            robot_list=[robot],
+            robot_key=[SimpleNamespace(data=SimpleNamespace(joint_pos=np.array([[0.04, 0.04]])))],
+            process_name=lambda name: name,
+        )
+        result = bounded_grippers(SimpleNamespace(robot_manager=manager), dict(left_gripper=[0]), 0.003)
+        self.assertAlmostEqual(result["left_gripper"][0] * 0.085, 0.077)
+        self.assertLess(0.003 / 2 * 30, 0.07)
 
     def test_native_hold_requires_both_registered_gels_on_the_same_cup(self):
         prefixes = ("left_aurora_positive_gel_link", "left_aurora_negative_gel_link")
