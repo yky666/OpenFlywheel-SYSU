@@ -86,7 +86,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def lift_ready(self, label, row):
         stable = self.gate.sample(label, int(self.env.take_action_cnt[0]), row, "lift")
-        return stable and row["upright_deg"] <= 11
+        return stable and row["upright_deg"] <= 13
 
     def lift_pose_target(self, arm, requested, initial_orientation):
         label = self.objects[self.arms.index(arm)]
