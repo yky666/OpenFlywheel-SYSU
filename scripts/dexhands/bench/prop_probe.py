@@ -198,6 +198,27 @@ def outer_palm_target(proposal, point, side, swivel_deg=0, yaw_deg=0):
     return position, rotation
 
 
+def screw_grasp_frame(proposal, point, side, frame):
+    """Keep cylindrical control references separate from fingertip query frames."""
+    reference = np.asarray(frame.get("grasp_reference_hand_frame_m", proposal["pinch_midpoint_hand_frame_m"]), float)
+    if reference.shape != (3,) or not np.isfinite(reference).all() or np.linalg.norm(reference) > 0.25:
+        raise ValueError("Finite manufacturer-hand grasp reference within 250 mm required")
+    if "orientation_xyzw" not in frame:
+        _, rotation = outer_palm_target(proposal, point, side, frame.get("swivel_deg", 0), frame.get("yaw_deg", 0))
+        return rotation, reference
+    quaternion = np.asarray(frame["orientation_xyzw"], float)
+    if quaternion.shape != (4,) or not np.isfinite(quaternion).all() or abs(np.linalg.norm(quaternion) - 1) > 1e-5:
+        raise ValueError("Unit finite hand orientation required")
+    if side not in {"left", "right"}:
+        raise ValueError("Registered left or right hand required")
+    rotation = base.demo.Rotation.from_quat(quaternion)
+    sign = -1 if side == "left" else 1
+    offset = -rotation.apply(reference)
+    if sign * offset[0] <= 0 or np.dot(rotation.apply([0, sign, 0]), -offset) <= 0:
+        raise ValueError("Hand palm must face the bottle from its outer side")
+    return rotation, reference
+
+
 class BimanualScrewTelemetry:
     """Separate native body/cap contacts and poses for the two assigned hands."""
 
@@ -387,7 +408,10 @@ class BimanualScrewProbe(PropProbe):
     def check_held(self):
         super().check_held()
         rows = self.telemetry.sample()
-        if "bottle" in self.gate.acquired and rows["bottle"]["upright_deg"] > 15:
+        start = getattr(self, "bottle_start", None)
+        if start is not None and np.linalg.norm(self.telemetry.bodies()["bottle"][0] - start) > 0.01:
+            raise GraspFailure("bottle_displaced_during_bimanual_grasp")
+        if rows["bottle"]["upright_deg"] > 15:
             raise GraspFailure("bottle_tilt_exceeds_15_degrees")
         if self.precontact_side is not None:
             label = "bottle" if self.precontact_side == "left" else "target"
@@ -427,6 +451,7 @@ class BimanualScrewProbe(PropProbe):
         self.phase = "plan_bimanual_outer_palm_grasps"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
         body_start = self.telemetry.bodies()["bottle"][0].copy()
+        self.bottle_start = body_start.copy()
         for side, label in [("left", "bottle"), ("right", "target")]:
             arm = self.arm_by_side[side]
             open_hand, closed_hand = self.open_by_side[side], self.closed_by_side[side]
@@ -435,13 +460,19 @@ class BimanualScrewProbe(PropProbe):
             frame = self.case.get("cap_grasp_frames", {}).get(side, {})
             if side == "left":
                 point[2] = self.table + frame.get("height_m", self.case.get("bottle_grasp_height_m", 0.11))
-            _, rotation = outer_palm_target(
-                self.proposals[side]["open"], point, side, frame.get("swivel_deg", 0), frame.get("yaw_deg", 0)
-            )
+            rotation, arm.REACH = screw_grasp_frame(self.proposals[side]["open"], point, side, frame)
+            closure_mode = frame.get("closure_mode", "contact_latched")
+            if closure_mode not in {"contact_latched", "bounded_power_wrap"}:
+                raise ValueError("Unknown native screw hand closure mode")
             self.planners[arm.arm_key].preferred_seeds = [np.asarray(q) for q in frame.get("goals", {}).values()]
             sign = -1 if side == "left" else 1
             yaw = base.demo.Rotation.from_euler("z", frame.get("yaw_deg", 0), degrees=True)
-            approach = point + yaw.apply([sign * frame.get("approach_m", 0.10), 0, 0])
+            offset = np.asarray(
+                frame.get("approach_offset_m", yaw.apply([sign * frame.get("approach_m", 0.10), 0, 0])), float
+            )
+            if offset.shape != (3,) or not np.isfinite(offset).all():
+                raise ValueError("Finite outer approach offset required")
+            approach = point + offset
             self.profile = self.profile._replace(preshape=open_hand, closed=closed_hand)
             self.precontact_side = side
             self.set_contact_scope()
@@ -461,7 +492,14 @@ class BimanualScrewProbe(PropProbe):
                 yield from self.wait_pose(arm, label, destination, rotation)
             self.precontact_side = None
             self.set_contact_scope(side)
-            point, rotation = yield from self.align_first_contact(arm, label, point, rotation, open_hand)
+            if closure_mode == "bounded_power_wrap":
+                # An enveloping grasp can touch with a middle finger before the
+                # thumb arrives. Preserve the screened cylinder reference while
+                # native displacement and forbidden-contact gates stay active.
+                yield from self.move(arm, point, rotation, open_hand, 90, "align_" + label)
+                yield from self.wait_pose(arm, label, point, rotation)
+            else:
+                point, rotation = yield from self.align_first_contact(arm, label, point, rotation, open_hand)
             self.phase = "close_native_" + label
             closure = ContactClosure(arm.robot.gripper_joints_name)
             for index in range(90):
@@ -470,7 +508,11 @@ class BimanualScrewProbe(PropProbe):
                 self.check_held()
                 row = self.telemetry.sample()[label]
                 target = open_hand + (index + 1) / 90 * (closed_hand - open_hand)
-                hand = closure.update(target, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+                hand = (
+                    target
+                    if closure_mode == "bounded_power_wrap"
+                    else closure.update(target, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+                )
                 yield self.command(arm, point, rotation, hand)
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")

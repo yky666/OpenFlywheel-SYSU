@@ -9,6 +9,26 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_power_wrap_uses_cylinder_reference_and_rejects_inward_palm(self):
+        from scripts.dexhands.bench.prop_probe import screw_grasp_frame
+        from scripts.dexhands.cup_grasp_demo import HANDS, side_grasp
+
+        rotation, reference = side_grasp(HANDS["g1d_wuji_hand2_2"], -1, 0.05235)
+        proposal = dict(pinch_midpoint_hand_frame_m=[0.03, -0.065, -0.12])
+        frame = dict(orientation_xyzw=rotation.as_quat().tolist(), grasp_reference_hand_frame_m=reference.tolist())
+        actual, reach = screw_grasp_frame(proposal, np.array([0, -0.42, 0.845]), "left", frame)
+        np.testing.assert_allclose(actual.as_matrix(), rotation.as_matrix())
+        np.testing.assert_allclose(reach, reference)
+        self.assertGreater(np.linalg.norm(reach - proposal["pinch_midpoint_hand_frame_m"]), 0.02)
+        with self.assertRaisesRegex(ValueError, "outer side"):
+            screw_grasp_frame(proposal, np.zeros(3), "right", frame)
+        with self.assertRaisesRegex(ValueError, "Unit finite"):
+            screw_grasp_frame(proposal, np.zeros(3), "left", frame | dict(orientation_xyzw=[0, 0, 0, 0]))
+        with self.assertRaisesRegex(ValueError, "reference"):
+            screw_grasp_frame(
+                proposal, np.zeros(3), "left", frame | dict(grasp_reference_hand_frame_m=[0, float("nan"), 0])
+            )
+
     def test_cap_palm_stays_outside_and_uses_each_hands_own_normal(self):
         from scripts.dexhands.bench.prop_probe import outer_palm_target
 
