@@ -73,6 +73,7 @@ class GraspTelemetry:
             )
             rows[label] = dict(
                 cup_centre_world=centre.tolist(),
+                object_rotation_xyzw=rotation.as_quat().tolist(),
                 tcp_world=arm.grasp_point().tolist(),
                 fingers=digits,
                 sensor_error=contacts["sensor_error"],

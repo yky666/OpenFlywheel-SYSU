@@ -1,3 +1,8 @@
+## 2026-11-15 Lower receiver grasp native trial
+- Receiver 55 mm body grasp passes CPU preshape, approach, hover and lift endpoint screens; native trial required.
+- Add raw cup quaternion traces to remove upright assumptions from subsequent planning/audit.
+- Native success remains false; lower-lip pour is an independently guarded motion proposal.
+
 ## 2026-11-15 Refine complete vertical folder lift
 - First four vertical segments passed native/mesh checks; folder rear edge still only 2.35 mm above table.
 - Continue with <=10 mm Cartesian increments through full lift; discard old open-hand cached lift branch.
