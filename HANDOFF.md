@@ -1,3 +1,8 @@
+## 2026-11-15 Match thin-prop lift semantics
+- Phone/folder pickup may pivot; the cup-only upright phase restriction no longer blocks their lifts. Actual angles remain recorded.
+- Folder minimum full-shape lift is read from its unchanged original task protocol (30 mm, 15 frames).
+- Phone final tilt/containment/contact rules and all collision thresholds remain unchanged; no full task has passed.
+
 ## 2026-11-15 Support-aware lifts and exact retiming
 - Cup carried-body screen now models the initial tabletop support transition; small vertical lifts retain the same 3 mm mesh margin.
 - Cubic timing now uses exact extrema with unchanged 0.4 rad/s and 0.6 rad/s² caps; tiny segments run about 3x faster.

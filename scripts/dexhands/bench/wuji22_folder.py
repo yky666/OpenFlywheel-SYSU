@@ -42,7 +42,16 @@ class FolderTask(PhoneTask):
         super().__init__(env)
         # The original folder lift requires real holding and full-shape clearance,
         # not the cup-only upright constraint. Final placement uses its native judge.
-        self.gate = GraspGate(max_upright_deg=None)
+        from scripts.g1d.folder_runtime.protocol import load
+
+        original = load(self.expected_task)
+        lift = next(
+            check["value"]
+            for stage in original["stages"]
+            for check in stage["all"]
+            if check["metric"] == "folder.lift_m"
+        )
+        self.gate = GraspGate(min_lift=float(lift), max_upright_deg=None)
 
     def move(self, *args, **kwargs):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull

@@ -9,7 +9,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
-from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.prop_probe import PropProbe
 from scripts.g1d.dexterous_prop_adapter import wrist_target
@@ -21,6 +21,9 @@ class PhoneTask(JointSegments, PropProbe):
 
     def __init__(self, env):
         super().__init__(env)
+        # Phone pickup need not remain upright; the unchanged native judge
+        # requires the final phone to lie correctly inside the box.
+        self.gate = GraspGate(max_upright_deg=None)
         if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False
