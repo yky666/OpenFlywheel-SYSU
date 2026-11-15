@@ -4,7 +4,30 @@ Public opening is the physical inner-pad gap in metres. Existing policy actions
 remain normalized (0 closed, 1 open). No real-device SDK is imported here.
 """
 
+from itertools import combinations
 import math
+import xml.etree.ElementTree as ET
+
+
+def fixed_assembly_pairs(urdf_text):
+    """Collision links joined through fixed joints form one rigid assembly."""
+    root = ET.fromstring(urdf_text)
+    parents = {
+        joint.find("child").get("link"): joint.find("parent").get("link")
+        for joint in root.findall("joint")
+        if joint.get("type") == "fixed"
+    }
+    groups = {}
+    for link in root.findall("link"):
+        if not link.findall("collision"):
+            continue
+        name = link.get("name")
+        representative = name
+        while representative in parents:
+            representative = parents[representative]
+        groups.setdefault(representative, []).append(name)
+    return [list(pair) for group in groups.values() for pair in combinations(sorted(group), 2)]
+
 
 MAX_OPENING_M = 0.085
 CAD_TO_MOUNT_Z_M = 0.07850000009999997

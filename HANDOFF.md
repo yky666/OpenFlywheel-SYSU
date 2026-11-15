@@ -1,3 +1,8 @@
+# 2026-11-16 Aurora fixed-mount contact correction
+Fixed-joint assemblies now receive transitive collision filters, preserving active wrists, opposing jaws and cross-arm collisions. Native office V7 removed the persistent wrist/base contact, with four real gel contact channels. Full cup task still fails from wrist motion/slip.
+Tactile export now validates frame continuity and executed action counts before creating output. Legacy completed receipts remain supported. Targeted tests and native evidence are in runs/aurora_bench_20261116.
+The additional task adapters and five-scene campaign remain in progress on feat/aurora-task-experts-20261116. V8 flat/.5 posture gripped both cups but failed on initial rotation; V9 introduces the existing continuous, rate-bounded IK with the source Aurora TCP. GPU0 excluded.
+
 # 2026-11-16 Aurora Lite expert collection
 Registered full g1d_aurora_lite_ws verified and installed privately. Native dual-arm dynamic pick/place passed; 154 four-pad vendor FEM frames exported and independently read back. GPU0 excluded.
 Added solver-particle tactile depth support and source-bound 25-case expert/train matrix for the four Bench tasks plus two-fold towel across all five scenes. Formal case adapters/runs remain pending. Merged Web eaa736e preserves concurrent replay fixes; 52 Web tests and public HTTP checks passed.
