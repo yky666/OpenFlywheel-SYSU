@@ -50,6 +50,21 @@ def digit_indices(names):
     return result
 
 
+def preshape_waypoints(start, target, names, order):
+    """Move complete digits in an explicit order, preserving the others' targets."""
+    start, target = np.asarray(start, float), np.asarray(target, float)
+    groups = digit_indices(names)
+    if start.shape != target.shape or target.shape != (len(names),) or not np.isfinite([start, target]).all():
+        raise ValueError("Finite complete hand preshape required")
+    if len(order) != len(groups) or set(order) != set(groups):
+        raise ValueError("Preshape order must contain each registered digit exactly once")
+    current, result = start.copy(), []
+    for digit in order:
+        current[groups[digit]] = target[groups[digit]]
+        result.append(current.copy())
+    return result
+
+
 class ContactClosure:
     def __init__(self, names, preload_rad=0.0, confirmation_frames=2):
         if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:

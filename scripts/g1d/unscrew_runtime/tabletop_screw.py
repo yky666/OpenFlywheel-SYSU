@@ -24,7 +24,7 @@ def cloud(points, pose):
     return v @ np.asarray(rotation(p[3:])).T + p[:3]
 
 
-def allowed_contact_pairs(robot_names, world):
+def allowed_contact_pairs(robot_names, world, finger_groups=None):
     """Only fingers may contact task objects; cap fingers may brush its neck.
 
     The source neck lies inside the cap, separated radially by about 1.6 mm.
@@ -43,12 +43,19 @@ def allowed_contact_pairs(robot_names, world):
         v = np.asarray(c["vertices"])
         if np.all(v.max(0) >= lo) and np.all(v.min(0) <= hi):
             neck.add(c["name"])
+
+    def assigned(name, side):
+        if finger_groups is None:
+            return name.startswith(side + "_dex1_finger_link_")
+        digits = {"thumb", "index", "middle", "ring", "little"} if side == "left" else {"thumb", "index"}
+        return finger_groups[side].get(name) in digits
+
     return [
         (name, c["name"])
         for name in robot_names
         for c in world["colliders"]
-        if (name.startswith("left_dex1_finger_link_") and c["label"] == "bottle")
-        or (name.startswith("right_dex1_finger_link_") and (c["label"] == "cap" or c["name"] in neck))
+        if (assigned(name, "left") and c["label"] == "bottle")
+        or (assigned(name, "right") and (c["label"] == "cap" or c["name"] in neck))
     ]
 
 

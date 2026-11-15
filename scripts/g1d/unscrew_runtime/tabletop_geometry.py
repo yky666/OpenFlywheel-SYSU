@@ -39,6 +39,7 @@ class RobotGeometry:
     def __init__(self, urdf, margin=0.003, physics_contract=None, active_prefixes=None, pair_margins=None):
         self.urdf = Path(urdf)
         self.margin = float(margin)
+        self.active_prefixes = dict(active_prefixes or {})
         self.pair_margins = dict(pair_margins or {})
         if any(not np.isfinite(value) or value < 0 for value in self.pair_margins.values()):
             raise ValueError("Finite nonnegative source-pair clearance required")
@@ -278,8 +279,10 @@ class RobotGeometry:
         Objects in `obstacles` must be stationary for this certificate to apply.
         Native measured tracking/collision still has to be checked during execution.
         """
-        names = [n for n in q0 if n.startswith(active_side + "_")]
-        travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
+        prefixes = getattr(self, "active_prefixes", {}).get(active_side, active_side + "_")
+        names = [name for name in q0 if name.startswith(prefixes)]
+        # Registered hand links lie within 0.3 m of their finger axes.
+        travel = sum((1.5 if name.startswith(active_side + "_") else 0.3) * abs(q1[name] - q0[name]) for name in names)
         count = max(1, int(np.ceil(travel / (self.margin / 2))))
         for u in np.linspace(0, 1, count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}

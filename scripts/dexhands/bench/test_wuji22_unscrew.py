@@ -55,6 +55,26 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_registered_hands_reuse_original_source_neck_contact_region(self):
+        from scripts.g1d.unscrew_runtime.tabletop_screw import allowed_contact_pairs
+
+        raw, geometry = fixture()
+        geometry["cap"]["reference_pose"] = [0, 0, 0.22, 1, 0, 0, 0]
+        world = dict(
+            body_geometry=geometry,
+            colliders=[
+                dict(name="neck", label="bottle", vertices=[[-0.01, -0.01, 0.21], [0.01, 0.01, 0.22]]),
+                dict(name="barrel", label="bottle", vertices=[[-0.03, -0.03, 0], [0.03, 0.03, 0.15]]),
+                dict(name="cap", label="cap", vertices=[[-0.01, -0.01, 0.212], [0.01, 0.01, 0.228]]),
+            ],
+        )
+        pairs = set(allowed_contact_pairs(["l_thumb", "r_index", "r_palm"], world, raw["finger_link_mapping"]))
+        self.assertIn(("l_thumb", "barrel"), pairs)
+        self.assertIn(("r_index", "neck"), pairs)
+        self.assertIn(("r_index", "cap"), pairs)
+        self.assertNotIn(("r_index", "barrel"), pairs)
+        self.assertFalse(any(name == "r_palm" for name, _ in pairs))
+
     def test_reset_wrapper_forwards_layout_joint_configuration(self):
         import ast
         from pathlib import Path

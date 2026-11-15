@@ -12,7 +12,7 @@ from scripts.g1d.dexterous_contacts import build_finger_links, finger_contacts
 DIGITS = ["thumb", "index", "middle", "ring", "little"]
 
 
-def cup_forbidden_impulse(batches, robot_paths, baseline, intended_pairs):
+def cup_forbidden_impulse(batches, robot_paths, baseline, intended_pairs, intended_colliders=()):
     """Original native forbidden-contact rule with both assigned finger/cup pairs."""
     from scripts.datagen.original_phone_contacts import forbidden_impulse
 
@@ -20,7 +20,11 @@ def cup_forbidden_impulse(batches, robot_paths, baseline, intended_pairs):
         dict(
             batch,
             contacts=[
-                row for row in batch["contacts"] if tuple(sorted((row["actor0"], row["actor1"]))) not in intended_pairs
+                row
+                for row in batch["contacts"]
+                if tuple(sorted((row["actor0"], row["actor1"]))) not in intended_pairs
+                and (row["actor0"], row["collider1"]) not in intended_colliders
+                and (row["actor1"], row["collider0"]) not in intended_colliders
             ],
         )
         for batch in batches

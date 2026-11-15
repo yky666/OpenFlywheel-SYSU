@@ -284,7 +284,11 @@ class BimanualScrewTelemetry:
         if self.baseline is None:
             self.baseline = copy.deepcopy(self.contacts.active)
         impulse, pair = cup_forbidden_impulse(
-            payload["batches"], self.contacts.robot_paths, self.baseline, self.intended_pairs
+            payload["batches"],
+            self.contacts.robot_paths,
+            self.baseline,
+            self.intended_pairs,
+            intended_colliders=getattr(self, "intended_colliders", ()),
         )
         if impulse > 1e-6:
             raise GraspFailure("forbidden_native_screw_contact: " + str(pair))
@@ -362,6 +366,59 @@ class BimanualScrewProbe(PropProbe):
             for name, digit in self.telemetry.mapping[side].items()
             if digit in SCREW_GRASP_DIGITS[side]
         )
+
+    def preshape_hand(self, arm, target, orders, label):
+        from scripts.dexhands.bench.contact_control import preshape_waypoints
+
+        self.phase = "plan_safe_preshape_" + label
+        guard = self.arm_mesh_guard
+        joints, base_pose = guard.snapshot(arm)
+        names = arm.robot.gripper_joints_name
+        start = np.array([joints[name] for name in names])
+        side = "left" if arm.arm_key.startswith("left") else "right"
+        admitted = None
+        for order in orders:
+            waypoints = preshape_waypoints(start, target, names, order)
+            before, reports = dict(joints), []
+            for waypoint in waypoints:
+                after = before | dict(zip(names, waypoint))
+                coarse = all(
+                    guard.geometry.clear(
+                        {name: before[name] + fraction * (after[name] - before[name]) for name in before},
+                        base_pose,
+                        side,
+                        obstacles=guard.scene_obstacles,
+                        allowed_pairs=guard.scene_allowed_pairs,
+                    )[0]
+                    for fraction in np.linspace(0, 1, 17)
+                )
+                if not coarse:
+                    break
+                okay, report = guard.geometry.certify_segment(
+                    before,
+                    after,
+                    base_pose,
+                    side,
+                    obstacles=guard.scene_obstacles,
+                    allowed_pairs=guard.scene_allowed_pairs,
+                )
+                reports.append(report)
+                if not okay:
+                    break
+                before = after
+            else:
+                admitted = waypoints
+                self.planning_reports[label + "_preshape"] = dict(order=order, segments=reports, native_validated=False)
+                break
+        if admitted is None:
+            raise GraspFailure("no_source_clear_hand_preshape_" + label)
+        for index, waypoint in enumerate(admitted):
+            self.phase = "ordered_preshape_" + label + "_" + str(index)
+            first = self.hand[arm.grip_key].copy()
+            for frame in range(30):
+                self.check_held()
+                self.hand[arm.grip_key] = first + (frame + 1) / 30 * (waypoint - first)
+                yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
 
     def align_first_contact(self, arm, label, point, rotation, hand):
         motions = (
@@ -480,12 +537,15 @@ class BimanualScrewProbe(PropProbe):
             self.precontact_side = side
             self.set_contact_scope()
             self.phase = "preshape_before_approach_" + label
-            start_hand = self.hand[arm.grip_key].copy()
-            for index in range(60):
-                self.check_held()
-                fraction = (index + 1) / 60
-                self.hand[arm.grip_key] = start_hand + fraction * (open_hand - start_hand)
-                yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+            if frame.get("preshape_orders"):
+                yield from self.preshape_hand(arm, open_hand, frame["preshape_orders"], label)
+            else:
+                start_hand = self.hand[arm.grip_key].copy()
+                for index in range(60):
+                    self.check_held()
+                    fraction = (index + 1) / 60
+                    self.hand[arm.grip_key] = start_hand + fraction * (open_hand - start_hand)
+                    yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
             self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
             for destination, phase in [
                 (approach + [0, 0, frame.get("hover_m", 0.08)], "hover"),

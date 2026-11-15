@@ -13,6 +13,15 @@ from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 
 class ArmMeshGuardTest(unittest.TestCase):
+    def test_finger_motion_is_sampled_between_clear_endpoints(self):
+        geometry = RobotGeometry.__new__(RobotGeometry)
+        geometry.margin = 0.003
+        geometry.active_prefixes = {"right": ("right_", "r_")}
+        geometry.clear = lambda state, *args: (not 0.49 < state["r_finger"] < 0.51, dict(kind="finger_crossing"))
+        passed, report = geometry.certify_segment({"r_finger": 0}, {"r_finger": 1}, None, "right")
+        self.assertFalse(passed)
+        self.assertGreater(report["samples"], 100)
+
     def test_registered_hand_prefixes_are_in_self_pairs_as_well_as_scene_indices(self):
         source = """<robot name="fixture"><link name="AGV_link"/>
 <link name="torso_link"><collision><geometry><box size=".1 .1 .1"/></geometry></collision></link>

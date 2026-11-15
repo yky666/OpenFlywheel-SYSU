@@ -74,6 +74,15 @@ def create_telemetry(env, world):
                 for link, digit in self.mapping[side].items()
                 if digit in SCREW_GRASP_DIGITS[side]
             }
+            from scripts.g1d.unscrew_runtime.tabletop_screw import allowed_contact_pairs
+
+            by_name = {collider["name"]: collider for collider in measured_world["colliders"]}
+            pairs = allowed_contact_pairs(list(self.mapping["right"]), measured_world, self.mapping)
+            self.intended_colliders = {
+                (robot_root + "/" + name, by_name[collider]["name"][len("bottle") :])
+                for name, collider in pairs
+                if by_name[collider]["label"] == "bottle"
+            }
             self.baseline = None
             self.right_tip_names = [
                 next(
@@ -92,7 +101,11 @@ def create_telemetry(env, world):
             if self.baseline is None:
                 self.baseline = copy.deepcopy(self.contacts.active)
             impulse, pair = cup_forbidden_impulse(
-                payload["batches"], self.contacts.robot_paths, self.baseline, self.intended
+                payload["batches"],
+                self.contacts.robot_paths,
+                self.baseline,
+                self.intended,
+                intended_colliders=self.intended_colliders,
             )
             pairs = []
             body_paths = {self.obj.usd_prim_path + "/" + body: body for body in ["bottle", "cap"]}
@@ -103,16 +116,18 @@ def create_telemetry(env, world):
                 for link, body in [(row["actor0"], row["actor1"]), (row["actor1"], row["actor0"])]:
                     if link in self.contacts.robot_paths and body in body_paths:
                         pairs.append((link, body_paths[body]))
-            moving = [
+            targets = self.previous_targets | self.robot.hold | raw["requested_action"]
+            moving = {
                 key.split("_")[0]
-                for key, value in self.robot.hold.items()
-                if np.max(np.abs(np.asarray(value) - self.previous_targets[key])) > 1e-7
-            ]
+                for key, value in targets.items()
+                if key in self.previous_targets
+                and np.max(np.abs(np.asarray(value) - self.previous_targets[key])) > 1e-7
+            }
             if len(moving) > 1:
                 raise ValueError("Screw phases must move one arm at a time")
             if moving:
-                self.moving_side = moving[0]
-            self.previous_targets = {key: np.asarray(value).copy() for key, value in self.robot.hold.items()}
+                self.moving_side = next(iter(moving))
+            self.previous_targets = {key: np.asarray(value).copy() for key, value in targets.items()}
             raw.update(
                 hand_model=self.model,
                 finger_link_mapping=self.mapping,
@@ -122,7 +137,10 @@ def create_telemetry(env, world):
                 max_forbidden_impulse=impulse,
                 forbidden_link=pair,
                 contact_sensor_error=payload["sensor_error"],
-                contact_reporting_seen=len(payload["batches"]) == round(1 / (30 * float(self.env.dt))),
+                contact_reporting_seen=self.contacts.counter > 0
+                and len(raw["substep_contacts"]) == round(1 / (30 * float(self.env.dt))),
+                native_intended_collider_pairs=sorted(self.intended_colliders),
+                native_contact_callback_count=len(payload["batches"]),
                 native_contact_callbacks=payload,
                 moving_side=self.moving_side,
                 expected_physics_steps=round(1 / (30 * float(self.env.dt))),
@@ -148,6 +166,7 @@ class ScrewTask(BimanualScrewProbe):
         if self.model != "g1d_wuji_hand2_2" or self.case.get("cap_stop_after_bottle_hold"):
             raise ValueError("Complete Wuji 2.2 bilateral trajectory required")
         self.native = env.ensure_measurements()
+        self.telemetry.intended_colliders = self.native.intended_colliders
         self.empty_cap_reset = False
         self.cap_carried = False
         self.screw_new_side = None
@@ -167,44 +186,58 @@ class ScrewTask(BimanualScrewProbe):
             self.refresh_screw_geometry()
 
     def refresh_screw_geometry(self):
-        guard = self.arm_mesh_guard
+        from scripts.g1d.unscrew_runtime.tabletop_screw import allowed_contact_pairs
+
+        guard, bodies = self.arm_mesh_guard, self.telemetry.bodies()
         geometry = guard.geometry
-        bodies = self.telemetry.bodies()
-        hulls = {}
-        for name in ["bottle", "cap"]:
+        pieces = []
+        for collider in self.env.unscrew_world["colliders"]:
+            name = collider.get("native_body")
+            if name not in {"bottle", "cap"}:
+                continue
             position, rotation = bodies[name]
-            local = self.env.unscrew_world["body_geometry"][name]["points_body_local"]
-            hulls[name] = geometry.hull(name, rotation.apply(local) + position)
-        allowed = [
-            (name, body)
-            for side, label, body in [("left", "bottle", "bottle"), ("right", "target", "cap")]
+            hull = geometry.hull(collider["name"], rotation.apply(collider["vertices_body_local"]) + position)
+            hull["label"] = collider["label"]
+            pieces.append(hull)
+        eligible = [
+            name
+            for side, label in [("left", "bottle"), ("right", "target")]
             if label in self.gate.acquired or (side == self.screw_new_side and not self.empty_cap_reset)
             for name, digit in self.telemetry.mapping[side].items()
             if digit in SCREW_GRASP_DIGITS[side]
         ]
-        guard.scene_allowed_pairs = tuple(allowed)
-        guard.scene_obstacles = tuple(self.screw_static_obstacles + [hulls["bottle"]])
+        allowed = allowed_contact_pairs(eligible, self.env.unscrew_world, self.telemetry.mapping)
+        guard.scene_obstacles = tuple(
+            self.screw_static_obstacles + [hull for hull in pieces if not self.cap_carried or hull["label"] != "cap"]
+        )
         guard.scene_carried = ()
         if self.cap_carried:
             arm = self.arm_by_side["right"]
-            point, rotation = arm.pose()
-            cap = hulls["cap"]
+            point, hand_rotation = arm.pose()
+            position, rotation = bodies["cap"]
+            vertices = rotation.apply(self.env.unscrew_world["body_geometry"]["cap"]["points_body_local"]) + position
+            cap = geometry.hull("cap", vertices)
             carried = dict(
                 name="cap",
                 anchor_link=arm.robot.ee_link_name,
-                vertices_local=rotation.inv().apply(cap["vertices"] - point).tolist(),
+                vertices_local=hand_rotation.inv().apply(cap["vertices"] - point).tolist(),
             )
-            if geometry.overlap(cap, hulls["bottle"], 0.006):
-                carried["support_contacts"] = {
-                    "bottle": dict(
-                        initial_bottom_z=float(cap["lo"][2]),
-                        until_bottom_z=float(hulls["bottle"]["hi"][2] + 2 * geometry.margin + 1e-6),
-                        initial_center_xy=cap["vertices"].mean(0)[:2].tolist(),
-                    )
-                }
+            carried["support_contacts"] = {
+                hull["name"]: dict(
+                    initial_bottom_z=float(cap["lo"][2]),
+                    until_bottom_z=float(hull["hi"][2] + 2 * geometry.margin + 1e-6),
+                    initial_center_xy=cap["vertices"].mean(0)[:2].tolist(),
+                )
+                for hull in pieces
+                if hull["label"] == "bottle" and geometry.overlap(cap, hull, 0.006)
+            }
             guard.scene_carried = (carried,)
-        else:
-            guard.scene_obstacles += (hulls["cap"],)
+            allowed += [
+                (name, "cap")
+                for name, digit in self.telemetry.mapping["right"].items()
+                if digit in SCREW_GRASP_DIGITS["right"]
+            ]
+        guard.scene_allowed_pairs = tuple(allowed)
 
     def move(self, *args, **kwargs):
         self.refresh_screw_geometry()
@@ -222,7 +255,10 @@ class ScrewTask(BimanualScrewProbe):
     def finish_check(self):
         self.native.update()
         if not self.native.judge.success:
-            raise GraspFailure("original_native_screw_judge_not_successful")
+            raise GraspFailure(
+                "original_native_screw_judge_"
+                + str(self.native.judge.result().get("failure_reason") or "not_successful")
+            )
 
     def hold_native(self, frames, phase):
         self.phase = phase

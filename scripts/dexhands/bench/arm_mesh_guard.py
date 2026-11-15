@@ -47,17 +47,17 @@ class ArmMeshGuard:
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / expert.model
         self.urdf = root / "robot.urdf"
         contract = json.loads((root / "model_contract.json").read_text())
-        # Adjacent Wuji MCP housings have a measured 2.5 mm lateral gap.
-        # Check their actual nonintersection without an inflated-hull overlap.
-        # Moving phalanges, other-hand, head and torso pairs use the 3 mm margin.
-        knuckles = ["index_finger_proximal", "middle_finger_proximal", "ring_finger_proximal", "pinky_proximal"]
+        # Same-hand manufactured clearances use exact nonintersection.
+        # The surrounding arm, head, torso and opposite hand use 3 mm clearance.
+        hand_links = [link.get("name") for link in ET.parse(self.urdf).getroot().findall("link")]
         pair_margins = (
             {
-                frozenset((prefix + first + suffix_a, prefix + second + suffix_b)): 0.0
+                frozenset((first, second)): 0.0
                 for prefix in ["l_", "r_"]
-                for first, second in zip(knuckles, knuckles[1:])
-                for suffix_a in ["", "_abd"]
-                for suffix_b in ["", "_abd"]
+                for index, first in enumerate(hand_links)
+                if first.startswith(prefix)
+                for second in hand_links[index + 1 :]
+                if second.startswith(prefix)
             }
             if expert.model == "g1d_wuji_hand2_2"
             else {}

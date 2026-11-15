@@ -12,6 +12,41 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_ordered_preshape_tucks_unused_digits_before_the_pinch(self):
+        from scripts.dexhands.bench.contact_control import preshape_waypoints
+
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        path = preshape_waypoints(np.zeros(5), np.ones(5), names, ["middle", "ring", "little", "thumb", "index"])
+        np.testing.assert_array_equal(path[2], [0, 0, 1, 1, 1])
+        np.testing.assert_array_equal(path[-1], np.ones(5))
+        with self.assertRaises(ValueError):
+            preshape_waypoints(np.zeros(5), np.ones(5), names, ["thumb"] * 5)
+
+    def test_native_neck_exception_is_bound_to_the_registered_finger_and_source_collider(self):
+        from scripts.dexhands.bench.grasp_telemetry import cup_forbidden_impulse
+
+        def row(actor, collider):
+            return dict(
+                event="found",
+                actor0=actor,
+                actor1="/bottle",
+                collider0=actor + "/shape",
+                collider1=collider,
+                impulses=[[0.01, 0, 0]],
+            )
+
+        robots = ["/robot/r_thumb", "/robot/r_wrist"]
+        allowed = {(robots[0], "/bottle/neck")}
+        for actor, collider, expected in [
+            (robots[0], "/bottle/neck", 0),
+            (robots[0], "/bottle/barrel", 0.01),
+            (robots[1], "/bottle/neck", 0.01),
+        ]:
+            impulse, _ = cup_forbidden_impulse(
+                [dict(contacts=[row(actor, collider)])], robots, {}, set(), intended_colliders=allowed
+            )
+            self.assertAlmostEqual(impulse, expected)
+
     def test_first_touch_latch_uses_native_state_instead_of_a_leading_motor_target(self):
         closure = ContactClosure(
             ["thumb", "index", "middle", "ring", "pinky"], preload_rad=0.005, confirmation_frames=1
