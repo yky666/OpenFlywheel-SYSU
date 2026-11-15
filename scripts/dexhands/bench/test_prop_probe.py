@@ -33,7 +33,7 @@ class PropScopeTests(unittest.TestCase):
         exec(compile(ast.Module(body=[function], type_ignores=[]), "folder-lift", "exec"), namespace)
         start, goal = np.array([0.1, -0.6, 0.73]), np.array([0.102, -0.598, 0.83])
         waypoints = namespace["vertical_lift_waypoints"](start, goal)
-        np.testing.assert_allclose(np.array(waypoints[:-1])[:, :2], np.tile(start[:2], (4, 1)))
+        np.testing.assert_allclose(np.array(waypoints[:-1])[:, :2], np.tile(start[:2], (len(waypoints) - 1, 1)))
         np.testing.assert_allclose(waypoints[-1], goal)
         self.assertTrue(np.all(np.diff([start[2], *[p[2] for p in waypoints]]) > 0))
 

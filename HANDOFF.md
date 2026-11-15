@@ -1,3 +1,8 @@
+## 2026-11-15 Refine complete vertical folder lift
+- First four vertical segments passed native/mesh checks; folder rear edge still only 2.35 mm above table.
+- Continue with <=10 mm Cartesian increments through full lift; discard old open-hand cached lift branch.
+- Still no complete Wuji2.2 success. Native criteria and contact thresholds unchanged.
+
 ## 2026-11-15 Compound low-lip pour candidate
 - Optional rigid-grasp rim trajectory uses original hollow collision pieces, explicit receiver pose and axial cup spin.
 - Lower lip height changes the motion proposal only; original CAD margin, physical contacts and native reward stay fixed.

@@ -18,7 +18,8 @@ def vertical_lift_waypoints(start, goal):
     start, goal = np.asarray(start, float), np.asarray(goal, float)
     if start.shape != (3,) or goal.shape != (3,) or not np.isfinite([start, goal]).all():
         raise ValueError("Finite Cartesian lift endpoints required")
-    return [start + [0, 0, dz] for dz in [0.004, 0.008, 0.012, 0.02] if start[2] + dz < goal[2]] + [goal]
+    increments = [0.004, 0.008, 0.012, 0.02, *np.arange(0.03, max(0.03, goal[2] - start[2]), 0.01)]
+    return [start + [0, 0, dz] for dz in increments if start[2] + dz < goal[2] - 1e-8] + [goal]
 
 
 def placement_transform(points, home, home_rotation, local_rpy_deg):
@@ -64,6 +65,7 @@ class FolderTask(PhoneTask):
                 # joint-space chord otherwise drags the held folder sideways.
                 planner.preferred_seeds = [arm.q().copy()]
                 planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
                 yield from self.move(arm, waypoint, rotation, hand, 12, phase + "_vertical_" + str(index))
             return
         guard = self.arm_mesh_guard
