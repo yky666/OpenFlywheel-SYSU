@@ -8,6 +8,9 @@ import sys
 import h5py
 import numpy as np
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 
 def process(directory):
     directory = Path(directory)
@@ -94,11 +97,22 @@ def process(directory):
                 raise RuntimeError("Rendered video length differs from the recorded trajectory")
             temporary.replace(destination)
             media.append({"camera": camera, "file": destination.name, "frames": frames, "fps": 30})
+    from scripts.dexhands.bench.native_trace_audit import audit
+
+    native_audit = audit(directory, result)
     report = {
         "recording_checks": checks,
         "recording_integrity_passed": all(checks.values()),
         "native_task_success": result["native_task_success"],
         "standard_qa_passed": False,
+        "native_contact_geometry_audit": native_audit,
+        "qa_stages": dict(
+            recording=all(checks.values()),
+            native_complete_task=bool(result["native_task_success"]),
+            independent_contact_geometry=bool(native_audit["passed"]),
+            native_action_replay=False,
+            standard_dataset_export=False,
+        ),
         "pending_qa": [
             "object-specific contact and collision audit",
             "native action replay",

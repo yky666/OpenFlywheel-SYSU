@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -16,7 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = Path.home() / "BanzhiFlywheel-data"
-RUN = BASE / "runs/roborsr-dex30-20261113"
+RUN = BASE / "runs/roborsr-grasp-v4-20261114"
 MODELS = ["g1d_wuji_hand2_2", "g1d_sharpa_wave", "g1d_wuji_hand2_1"]
 TASKS = ["g1d_put_phone_into_the_box", "g1d_bimanual_unscrew", "g1d_pour_beans_cup_to_cup", "g1d_folder_return"]
 SCENES = {
@@ -46,6 +47,7 @@ def preflight_case(case):
     action = info[config["config"]["robot"]]
     assert action["arm_dim"] == [7, 7]
     assert sum(action["arm_dim"] + action["ee_dim"]) == case["action_dimension"]
+    assert config["config_name"] == case["env_cfg"], "Layout lookup follows config_name; aliases must match"
     assert config["observation"]["collect_freq"] == 30
     assert config["observation"]["vision"]["cameras"] == ["cam_head", "cam_head_right"]
     layout = json.loads(
@@ -65,7 +67,54 @@ def contract_fingerprints():
     names = {
         "scripts/dexhands/bench/campaign.py",
         "scripts/dexhands/bench/beans_demo.py",
+        "scripts/dexhands/bench/grasp_gate.py",
+        "scripts/dexhands/bench/pose_plan.py",
+        "scripts/dexhands/bench/arm_mesh_guard.py",
+        "scripts/dexhands/bench/hand_mesh_screen.py",
+        "scripts/g1d/unscrew_runtime/tabletop_geometry.py",
+        "scripts/dexhands/bench/beans_thumbfirst.py",
+        "scripts/dexhands/bench/beans_feedback.py",
+        "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/prop_search.py",
+        "scripts/dexhands/bench/prop_signed.py",
+        "scripts/dexhands/bench/wuji22_refine.py",
+        "scripts/dexhands/bench/wuji22_pinch_pour.py",
+        "scripts/dexhands/bench/wuji22_phone.py",
+        "scripts/dexhands/bench/wuji22_folder.py",
+        "scripts/g1d/folder_runtime/contacts.py",
+        "scripts/g1d/folder_runtime/telemetry.py",
+        "scripts/g1d/folder_runtime/shape.py",
+        "env_cfg/sim/roborsr_folder_native30.yml",
+        "task/RoboDojo/tasks/g1d_put_phone_into_the_box.py",
+        "task/RoboDojo/tasks/g1d_folder_return.py",
+        "scripts/g1d/folder_runtime/substeps.py",
+        "scripts/g1d/folder_runtime/task.json",
+        "scripts/g1d/folder_runtime/folder_assets.json",
+        "scripts/g1d/hand_pinch_geometry.py",
+        "scripts/g1d/hand_pad_geometry.py",
+        "scripts/g1d/native_hand.py",
+        "scripts/datagen/original_phone_monitor.py",
+        "scripts/g1d/five_scene_tasks.py",
+        "scripts/dexhands/bench/joint_segments.py",
+        "scripts/dexhands/bench/beans_search.py",
+        "scripts/dexhands/bench/contact_control.py",
+        "scripts/dexhands/bench/test_prop_probe.py",
+        "scripts/dexhands/bench/test_joint_segments.py",
+        "scripts/dexhands/bench/test_motor_certificate.py",
+        "scripts/dexhands/bench/continuous_worker.py",
+        "scripts/dexhands/bench/test_contact_control.py",
+        "scripts/dexhands/bench/grasp_telemetry.py",
+        "scripts/dexhands/bench/test_grasp_gate.py",
+        "scripts/dexhands/bench/test_continuous_worker.py",
+        "scripts/dexhands/bench/test_progress_freshness.py",
+        "scripts/dexhands/bench/test_arm_mesh_guard.py",
+        "scripts/g1d/test_hand_pinch_geometry.py",
+        "scripts/g1d/dexterous_contacts.py",
+        "scripts/g1d/cup_hold.py",
+        "scripts/datagen/original_phone_contacts.py",
+        "env/scene_manager/objects/rigid.py",
         "scripts/dexhands/bench/postprocess.py",
+        "scripts/dexhands/bench/native_trace_audit.py",
         "scripts/dexhands/bench/test_entry_contract.py",
         "scripts/dexhands/cup_grasp_demo.py",
         "scripts/g1d/scripted_demo.py",
@@ -78,10 +127,31 @@ def contract_fingerprints():
     }
     manifest = json.loads((RUN / "manifest.json").read_text())
     for case in manifest["cases"]:
-        if case["task"] != "g1d_pour_beans_cup_to_cup":
+        if not case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup"):
             continue
         names.add("env_cfg/" + case["env_cfg"] + ".yml")
         names.add("env_cfg/robot/" + case["env_cfg"] + ".yml")
+        layout_path = (
+            ROOT / "Assets/Eval_Layout/RoboDojo" / case["env_cfg"] / str(case["seed"]) / (case["task"] + "_0.json")
+        )
+        layout = json.loads(layout_path.read_text())
+        room_root = ROOT / "Assets/Room" / layout["Room"]["default"]
+        names.update(
+            str(p.relative_to(ROOT))
+            for p in room_root.rglob("*")
+            if p.is_file() and p.suffix in {".usd", ".usda", ".usdc"}
+        )
+
+        if case.get("runtime_task"):
+            names.add(
+                "Assets/Eval_Layout/RoboDojo/"
+                + case["env_cfg"]
+                + "/"
+                + str(case["seed"])
+                + "/"
+                + case["runtime_task"]
+                + "_0.json"
+            )
         names.add(
             "Assets/Eval_Layout/RoboDojo/" + case["env_cfg"] + "/" + str(case["seed"]) + "/" + case["task"] + "_0.json"
         )
@@ -96,7 +166,9 @@ def check_contract_receipt():
 
 def contract_preflight():
     manifest = json.loads((RUN / "manifest.json").read_text())
-    cases = [case for case in manifest["cases"] if case["task"] == "g1d_pour_beans_cup_to_cup"]
+    cases = [
+        case for case in manifest["cases"] if case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup")
+    ]
     for case in cases:
         preflight_case(case)
     receipt = RUN / "cpu_contract.json"
@@ -108,11 +180,20 @@ def contract_preflight():
             "unittest",
             "scripts.dexhands.bench.test_entry_contract",
             "scripts.dexhands.bench.test_measured_hands",
+            "scripts.dexhands.bench.test_grasp_gate",
+            "scripts.dexhands.bench.test_contact_control",
+            "scripts.dexhands.bench.test_continuous_worker",
+            "scripts.dexhands.bench.test_progress_freshness",
+            "scripts.dexhands.bench.test_arm_mesh_guard",
+            "scripts.dexhands.bench.test_prop_probe",
+            "scripts.dexhands.bench.test_joint_segments",
+            "scripts.dexhands.bench.test_motor_certificate",
+            "scripts.g1d.test_hand_pinch_geometry",
         ],
         cwd=ROOT,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=300,
     )
     (RUN / "cpu_contract.log").write_text(result.stdout + result.stderr)
     result.check_returncode()
@@ -232,6 +313,52 @@ def prepare():
     expert_files = [
         "env_cfg/robot/_robot_info.json",
         "scripts/dexhands/bench/beans_demo.py",
+        "scripts/dexhands/bench/grasp_gate.py",
+        "scripts/dexhands/bench/pose_plan.py",
+        "scripts/dexhands/bench/arm_mesh_guard.py",
+        "scripts/dexhands/bench/hand_mesh_screen.py",
+        "scripts/g1d/unscrew_runtime/tabletop_geometry.py",
+        "scripts/dexhands/bench/beans_thumbfirst.py",
+        "scripts/dexhands/bench/beans_feedback.py",
+        "scripts/dexhands/bench/prop_probe.py",
+        "scripts/dexhands/bench/prop_search.py",
+        "scripts/dexhands/bench/prop_signed.py",
+        "scripts/dexhands/bench/wuji22_refine.py",
+        "scripts/dexhands/bench/wuji22_pinch_pour.py",
+        "scripts/dexhands/bench/wuji22_phone.py",
+        "scripts/dexhands/bench/wuji22_folder.py",
+        "scripts/g1d/folder_runtime/contacts.py",
+        "scripts/g1d/folder_runtime/telemetry.py",
+        "scripts/g1d/folder_runtime/shape.py",
+        "env_cfg/sim/roborsr_folder_native30.yml",
+        "task/RoboDojo/tasks/g1d_put_phone_into_the_box.py",
+        "task/RoboDojo/tasks/g1d_folder_return.py",
+        "scripts/g1d/folder_runtime/substeps.py",
+        "scripts/g1d/folder_runtime/task.json",
+        "scripts/g1d/folder_runtime/folder_assets.json",
+        "scripts/g1d/hand_pinch_geometry.py",
+        "scripts/g1d/hand_pad_geometry.py",
+        "scripts/g1d/native_hand.py",
+        "scripts/datagen/original_phone_monitor.py",
+        "scripts/g1d/five_scene_tasks.py",
+        "scripts/dexhands/bench/joint_segments.py",
+        "scripts/dexhands/bench/beans_search.py",
+        "scripts/dexhands/bench/contact_control.py",
+        "scripts/dexhands/bench/test_prop_probe.py",
+        "scripts/dexhands/bench/test_joint_segments.py",
+        "scripts/dexhands/bench/test_motor_certificate.py",
+        "scripts/dexhands/bench/continuous_worker.py",
+        "scripts/dexhands/bench/test_contact_control.py",
+        "scripts/dexhands/bench/grasp_telemetry.py",
+        "scripts/dexhands/bench/test_grasp_gate.py",
+        "scripts/dexhands/bench/test_continuous_worker.py",
+        "scripts/dexhands/bench/test_progress_freshness.py",
+        "scripts/dexhands/bench/test_arm_mesh_guard.py",
+        "scripts/g1d/test_hand_pinch_geometry.py",
+        "scripts/g1d/dexterous_contacts.py",
+        "scripts/g1d/cup_hold.py",
+        "scripts/datagen/original_phone_contacts.py",
+        "env/scene_manager/objects/rigid.py",
         "scripts/dexhands/cup_grasp_demo.py",
         "scripts/g1d/scripted_demo.py",
         "task/RoboDojo/tasks/g1d_pour_beans_cup_to_cup.py",
@@ -259,15 +386,63 @@ def refresh():
         scheduler = RUN / "queues" / (case["id"] + ".json")
         if scheduler.exists() and not (directory / "execution.json").exists():
             state = json.loads(scheduler.read_text())
+            if not (directory / "result.json").exists():
+                for key in [
+                    "frames",
+                    "error",
+                    "control_failure",
+                    "last_phase",
+                    "grasp_gate_passed",
+                    "recording_integrity_passed",
+                    "qa_stages",
+                    "native_contact_geometry_audit",
+                    "live_frames",
+                ]:
+                    case.pop(key, None)
+                case.update(native_task_success=False, standard_qa_passed=False, collection_qualified=False, media=[])
             case["status"] = state["status"]
             case["scheduler_checked_at"] = state.get("updated_at")
+            log = scheduler.with_suffix(".job.log")
+            if state["status"] == "running_job" and log.exists():
+                with log.open("rb") as stream:
+                    stream.seek(max(int(state.get("log_start_offset", 0)), log.stat().st_size - 65536))
+                    tail = stream.read()
+                    steps = re.findall(rb"env0 step: \x1b\[[0-9;]*m([0-9]+) /", tail)
+                    phases = re.findall(rb"\[RoboRSR phase\] ([0-9]+) ([^\r\n]+)", tail)
+                    if phases:
+                        case["last_phase"] = phases[-1][1].decode("utf-8", errors="replace")
+                        case["phase_started_at_control_step"] = int(phases[-1][0])
+                if steps:
+                    case["live_frames"] = int(steps[-1])
         qa = directory / "qa.json"
         if qa.exists():
             report = json.loads(qa.read_text())
             case["recording_integrity_passed"] = report["recording_integrity_passed"]
             case["standard_qa_passed"] = report["standard_qa_passed"]
             case["pending_qa"] = report["pending_qa"]
+            case["qa_stages"] = report.get("qa_stages", {})
+            case["native_contact_geometry_audit"] = report.get("native_contact_geometry_audit", {})
             case["media"] = report["media"]
+    for case in manifest["cases"]:
+        if case.get("dispatch_paused"):
+            case["status"] = "paused_until_wuji22_success"
+    continuity = []
+    for gpu in [1, 2, 3]:
+        hold_path = RUN / "card_holds" / ("gpu" + str(gpu) + ".json")
+        worker_path = RUN / "card_holds" / ("worker" + str(gpu) + ".json")
+        if hold_path.exists():
+            hold = json.loads(hold_path.read_text())
+            worker = json.loads(worker_path.read_text()) if worker_path.exists() else {}
+            continuity.append(
+                dict(
+                    gpu=gpu,
+                    phase=hold.get("phase"),
+                    reserved_mib=hold.get("reserved_mib", 0),
+                    worker_status=worker.get("status"),
+                    case=worker.get("case"),
+                )
+            )
+    manifest["gpu_continuity"] = continuity
     manifest["updated_at"] = datetime.now(UTC).isoformat()
     write_json(RUN / "progress.json", manifest)
     return manifest
@@ -296,8 +471,18 @@ def run_one(case_id):
         PYTHONNOUSERSITE="1",
         EVAL_NUM="1",
     )
-    cache = RUN / "cache" / case_id
-    cache.mkdir(parents=True, exist_ok=True)
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", case_id):
+        raise ValueError("Unsafe case cache key")
+    scratch = Path("/tmp") / ("roborsr-" + str(os.getuid()))
+    scratch.mkdir(mode=0o700, exist_ok=True)
+    if scratch.stat().st_uid != os.getuid():
+        raise RuntimeError("Runtime scratch directory has a different owner")
+    scratch.chmod(0o700)
+    cache = scratch / case_id
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # One exclusive episode writer; postprocessing starts only after it closes.
+    # Avoid distributed HDF5 locks on the NFS artifact directory.
+    environment["HDF5_USE_FILE_LOCKING"] = "FALSE"
     for variable, name in [
         ("XDG_CACHE_HOME", "cache"),
         ("XDG_CONFIG_HOME", "config"),
@@ -307,18 +492,42 @@ def run_one(case_id):
         path = cache / name
         path.mkdir(exist_ok=True)
         environment[variable] = str(path)
+    kit_user = cache / "config/kit-user.json"
+    baseline = Path(sys.prefix) / "lib/python3.11/site-packages/isaacsim/kit/data/Kit/Isaac-Sim/5.1/user.config.json"
+    if not kit_user.exists():
+        if baseline.is_file():
+            shutil.copy2(baseline, kit_user)
+        else:
+            kit_user.write_text("{}")
+    environment["ROBORSR_KIT_USER_CONFIG"] = str(kit_user)
     usd_cache = cache / "robot-usd"
     model_cache = usd_cache / case["embodiment"]
     if not model_cache.exists():
         shutil.copytree(ROOT / "Assets/Robots" / case["embodiment"] / "usd", model_cache)
     environment["ROBORSR_USD_CACHE_DIR"] = str(usd_cache)
     gpu = environment.get("ROBODOJO_GPU_INDEX", "0")
+    variant = case.get("expert_variant", "default")
+    entries = {
+        "default": "beans_demo.py",
+        "wuji_thumb_first_v1": "beans_thumbfirst.py",
+        "native_feedback_v1": "beans_feedback.py",
+        "prop_pinch_probe_v1": "prop_probe.py",
+        "prop_frame_search_v1": "prop_search.py",
+        "prop_signed_frame_v1": "prop_signed.py",
+        "wuji22_joint_segments_v1": "wuji22_refine.py",
+        "wuji22_opposed_pinch_pour_v1": "wuji22_pinch_pour.py",
+        "wuji22_phone_full_v1": "wuji22_phone.py",
+        "wuji22_folder_full_v1": "wuji22_folder.py",
+        "expanded_grasp_search_v1": "beans_search.py",
+    }
+    if variant not in entries:
+        raise ValueError("Unknown frozen expert variant")
     command = [
         sys.executable,
         "-u",
-        str(ROOT / "scripts/dexhands/bench/beans_demo.py"),
+        str(ROOT / "scripts/dexhands/bench" / entries[variant]),
         "--task_name",
-        case["task"],
+        case.get("runtime_task", case["task"]),
         "--env_cfg_type",
         case["env_cfg"],
         "--seed",
@@ -347,7 +556,9 @@ def run_one(case_id):
         },
     )
     if (directory / "episode_000000.hdf5").exists():
-        report = subprocess.run([sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)])
+        report = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/dexhands/bench/postprocess.py"), str(directory)], env=environment
+        )
         if report.returncode:
             write_json(directory / "postprocess_error.json", {"returncode": report.returncode})
     refresh()
@@ -408,43 +619,50 @@ def queue():
 
 def watch():
     publisher = BASE / "migration-tools/r2s"
-    published_media = set()
+    published_media = {}
     while not (RUN / "stop-publisher").exists():
         progress = refresh()
+        # Copy a whole update once so the platform rescans once per batch,
+        # rather than once for each camera/result pair while progress goes stale.
+        batch = RUN / "publication_batches" / datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        batch.mkdir(parents=True)
+        write_json(batch / "progress.json", progress)
+        changed = {}
         for case in progress["cases"]:
-            if not case.get("media") or case["id"] in published_media:
+            if not case.get("media"):
                 continue
             source = RUN / "episodes" / case["id"]
-            staging = RUN / "publication" / case["id"]
-            staging.mkdir(parents=True, exist_ok=True)
-            for name in ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]:
-                if (source / name).is_file():
-                    shutil.copy2(source / name, staging / name)
-            published = subprocess.run(
-                [
-                    str(publisher),
-                    "publish",
-                    str(staging),
-                    "output/roborsr_bench/episodes/" + case["id"],
-                ]
-            )
-            if published.returncode == 0:
-                published_media.add(case["id"])
-        published = subprocess.run(
-            [
-                str(publisher),
-                "publish",
-                str(RUN / "progress.json"),
-                "output/roborsr_bench/progress.json",
-            ]
-        )
+            names = ["cam_head.mp4", "cam_head_right.mp4", "result.json", "qa.json"]
+            digest = {
+                name: hashlib.sha256((source / name).read_bytes()).hexdigest()
+                for name in names
+                if (source / name).is_file()
+            }
+            if published_media.get(case["id"]) == digest:
+                continue
+            existing = BASE / "platform/state/output/roborsr_grasp_v4/episodes" / case["id"]
+            if digest and all(
+                (existing / name).is_file() and hashlib.sha256((existing / name).read_bytes()).hexdigest() == value
+                for name, value in digest.items()
+            ):
+                published_media[case["id"]] = digest
+                continue
+            staging = batch / "episodes" / case["id"]
+            staging.mkdir(parents=True)
+            for name in digest:
+                shutil.copy2(source / name, staging / name)
+            changed[case["id"]] = digest
+        published = subprocess.run([str(publisher), "publish", str(batch), "output/roborsr_grasp_v4"])
+        if published.returncode == 0:
+            published_media.update(changed)
         write_json(
             RUN / "publication_status.json",
-            {
-                "returncode": published.returncode,
-                "updated_at": datetime.now(UTC).isoformat(),
-                "retry_pending": published.returncode != 0,
-            },
+            dict(
+                returncode=published.returncode,
+                updated_at=datetime.now(UTC).isoformat(),
+                retry_pending=published.returncode != 0,
+                batched_episodes=len(changed),
+            ),
         )
         active = any(
             case["status"] in ["ready", "waiting_idle_gpu", "waiting_shared_gpu0", "starting_job", "running_job"]

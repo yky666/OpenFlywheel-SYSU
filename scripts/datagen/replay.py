@@ -37,7 +37,7 @@ def replay_episode(env, path, quality):
         states = {k: f[f"state/{k}s"][()] for k in keys}
     env.end_on_success = False
     env.step_lim = max(env.step_lim, n)
-    episode = plugin.Episode(env)
+    episode = getattr(plugin, "ReplayEpisode", plugin.Episode)(env)
     deviation = dict.fromkeys(keys, 0.0)
 
     def compare(obs, t):
@@ -47,8 +47,17 @@ def replay_episode(env, path, quality):
 
     compare(env.get_obs(), 0)
     stable = steps = 0
+    replay_failure = None
     for t in range(n):
-        env.take_action({k: actions[k][t] for k in keys})
+        action = {k: actions[k][t] for k in keys}
+        if hasattr(episode, "before_action"):
+            try:
+                episode.before_action(action)
+            except Exception as exc:
+                replay_failure = repr(exc)
+                env.success[0] = False
+                break
+        env.take_action(action)
         obs = env.get_obs()
         stable, steps = stable + 1 if episode.step() else 0, t + 1
         if t + 1 < n:
@@ -61,6 +70,7 @@ def replay_episode(env, path, quality):
         frames=n,
         replayed_frames=steps,
         recorded_accepted=quality["accepted"],
+        replay_failure=replay_failure,
         accepted=stable >= plugin.HOLD and bool(env.success[0]),
         stable_frames=stable,
         recorded_task_success=quality.get("task_success"),

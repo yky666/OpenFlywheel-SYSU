@@ -1,5 +1,6 @@
 """Bimanual dexterous-hand cup pour through the existing TaskEnv entry point."""
 
+from collections import deque
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,9 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from scripts.datagen.collect import state_keys, write_trajectory
+from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
+from scripts.dexhands.bench.grasp_telemetry import GraspTelemetry
+from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.dexhands.cup_grasp_demo import HANDS, HandArm, side_grasp
 from scripts.g1d import scripted_demo as demo
 
@@ -36,16 +40,22 @@ class CupPour:
         self.hand = {arm.grip_key: self.profile.open.copy() for arm in self.arms}
         self.velocity = {arm.arm_key: np.zeros(7) for arm in self.arms}
         self.phase = "initial"
+        self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
+        self.grip_height = {label: 0.065 for label in self.objects}
+        self.planning_reports = {}
+        self.gate = GraspGate()
+        self.telemetry = GraspTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
+        self.telemetry.sample()  # Native reset baseline before any hand preshape.
 
     def object(self, label):
         return demo.Robot.object(SimpleNamespace(lm=self.layout), label)
 
-    def command(self, arm, point, rotation, hand):
-        target = arm.ik(point, rotation)
+    def command(self, arm, point, rotation, hand, joint_target=None):
+        target = arm.ik(point, rotation) if joint_target is None else np.asarray(joint_target)
         limits = demo.as_np(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2)
         target = np.clip(target, limits[:, 0] + 0.025, limits[:, 1] - 0.025)
         delta = target - self.hold[arm.arm_key]
-        desired = np.sign(delta) * np.minimum(0.4, np.sqrt(2 * 0.6 * np.abs(delta)))
+        desired = np.clip(1.5 * delta, -0.4, 0.4)
         velocity = np.clip(
             desired,
             self.velocity[arm.arm_key] - 0.6 / 30,
@@ -76,6 +86,103 @@ class CupPour:
             yield from self.move(arm, point, rotation, self.profile.closed, 90, "close_" + label)
             yield from self.move(arm, point, rotation, self.profile.closed, 30, "hold_" + label)
             yield from self.move(arm, point + [0, 0, 0.12], rotation, self.profile.closed, 120, "lift_" + label)
+            self.check_held()
+            yield self.command(arm, position, orientation, hand_start + blend * (hand - hand_start))
+
+    @property
+    def grasp_validated(self):
+        return self.gate.lifted == set(self.objects)
+
+    def check_held(self):
+        rows = self.telemetry.sample()
+        for label, row in rows.items():
+            self.gate.require_present(label, row)
+        if not self.gate.acquired:
+            return
+        for label in self.gate.acquired:
+            self.gate.require_held(label, rows[label], airborne=label in self.gate.lifted)
+
+    def wait_for_grasp(self, arm, label, rotation, point, stage, frames=90):
+        self.phase = ("verify_grip_" if stage == "grip" else "verify_lift_") + label
+        for _ in range(frames):
+            rows = self.telemetry.sample()
+            step = int(self.env.take_action_cnt[0])
+            if self.gate.sample(label, step, rows[label], stage):
+                return
+            self.check_held()
+            yield self.command(arm, point, rotation, self.profile.closed)
+        raise GraspFailure("native_grasp_not_confirmed_" + stage + "_" + label)
+
+    def wait_pose(self, arm, label, point, rotation, frames=450):
+        self.phase = "verify_pose_" + label
+        stable = 0
+        progress = deque(maxlen=90)
+        planner = getattr(self, "planners", {}).get(getattr(arm, "arm_key", ""))
+        joint_target = planner.solve(point, rotation) if planner is not None else None
+        if planner is not None:
+            self.planning_reports[label] = planner.last_report
+            if joint_target is None:
+                raise GraspFailure("grasp_pose_unreachable_" + label)
+        position_error = angular_error = float("inf")
+        for _ in range(frames):
+            position_error = float(np.linalg.norm(arm.grasp_point() - point))
+            angular_error = float(np.degrees((rotation * arm.pose()[1].inv()).magnitude()))
+            stable = stable + 1 if position_error <= 0.006 and angular_error <= 6 else 0
+            if stable >= 3:
+                return
+            self.check_held()
+            progress.append(position_error + 0.3 * np.radians(angular_error))
+            if len(progress) == progress.maxlen and min(list(progress)[-30:]) >= progress[0] - 0.0005:
+                raise GraspFailure(f"pose_progress_stalled_{label}: {position_error:.4f}m {angular_error:.1f}deg")
+            yield self.command(arm, point, rotation, self.profile.preshape, joint_target)
+        raise GraspFailure(f"grasp_pose_not_reached_{label}: {position_error:.4f}m {angular_error:.1f}deg")
+
+    def close_live(self, arm, label, rotation, target, frames, phase):
+        self.phase = phase
+        start = self.hand[arm.grip_key].copy()
+        centre, _, _, bottom, _ = self.object(label)
+        anchor = np.r_[centre[:2], bottom + getattr(self, "grip_height", {}).get(label, 0.065)]
+        for index in range(1, frames + 1):
+            centre, _, _, bottom, _ = self.object(label)
+            if np.linalg.norm(centre[:2] - anchor[:2]) > 0.01:
+                raise GraspFailure("cup_displaced_during_close_" + label)
+            fraction = index / frames
+            blend = fraction * fraction * (3 - 2 * fraction)
+            self.check_held()
+            yield self.command(arm, anchor, rotation, start + blend * (target - start))
+
+    def actions(self):
+        for index, (arm, label, rotation) in enumerate(zip(self.arms, self.objects, self.rotations)):
+            self.phase = "plan_grasp_" + label
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+            centre, _, _, bottom, top = self.object(label)
+            planned = self.planners[arm.arm_key].choose_grasp(centre, bottom, top, rotation, -1 if index == 0 else 1)
+            self.planning_reports[label] = self.planners[arm.arm_key].last_report
+            if planned is None:
+                raise GraspFailure("no_reachable_grasp_candidate_" + label)
+            point, rotation, self.grip_height[label] = planned
+            self.rotations[index] = rotation
+            approach = point + [-0.07 if index == 0 else 0.07, 0, 0]
+            yield from self.move(arm, approach + [0, 0, 0.06], rotation, self.profile.preshape, 90, "hover_" + label)
+            yield from self.wait_pose(arm, label, approach + [0, 0, 0.06], rotation)
+            yield from self.move(arm, approach, rotation, self.profile.preshape, 60, "approach_" + label)
+            yield from self.wait_pose(arm, label, approach, rotation)
+            yield from self.move(arm, point, rotation, self.profile.preshape, 90, "slide_" + label)
+            centre, _, _, bottom, _ = self.object(label)
+            point = np.r_[centre[:2], bottom + getattr(self, "grip_height", {}).get(label, 0.065)]
+            yield from self.wait_pose(arm, label, point, rotation)
+            k = self.profile.thumb_first
+            if k:
+                thumb_first = np.r_[self.profile.closed[:k], self.profile.preshape[k:]]
+                yield from self.close_live(arm, label, rotation, thumb_first, 30, "thumb_first_" + label)
+            yield from self.close_live(arm, label, rotation, self.profile.closed, 90, "close_" + label)
+            centre, _, _, bottom, _ = self.object(label)
+            point = np.r_[centre[:2], bottom + getattr(self, "grip_height", {}).get(label, 0.065)]
+            yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
+            lift = point + [0, 0, 0.12]
+            yield from self.move(arm, lift, rotation, self.profile.closed, 120, "lift_" + label)
+            yield from self.wait_for_grasp(arm, label, rotation, lift, "lift")
+        self.gate.require_pour(self.telemetry.sample())
         source, receiver = self.arms
         receiver_point = receiver.grasp_point().copy()
         source_point = receiver_point + [-0.07, 0, 0.08]
@@ -86,6 +193,16 @@ class CupPour:
         yield from self.move(source, source_point, self.rotations[0], self.profile.closed, 150, "return_upright")
         yield from self.move(source, source_point, self.rotations[0], self.profile.closed, 30, "final_hold")
 
+    def finish_check(self):
+        self.gate.require_pour(self.telemetry.sample())
+
+
+def control_step_limit(case):
+    limit = case.get("control_step_limit", 2700)
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 2700 <= limit <= 5400:
+        raise ValueError("Control step limit must be an integer between 2700 and 5400")
+    return limit
+
 
 def eval_one_episode(TASK_ENV, model_client):
     env = TASK_ENV
@@ -94,7 +211,7 @@ def eval_one_episode(TASK_ENV, model_client):
     output = Path(os.environ["ROBORSR_EPISODE_DIR"])
     output.mkdir(parents=True, exist_ok=False)
     env.end_on_success = False
-    env.step_lim = 2700
+    env.step_lim = control_step_limit(json.loads(os.environ["ROBORSR_CASE_JSON"]))
     expert = CupPour(env)
     keys = state_keys(env)
     states = {key: [] for key in keys}
@@ -103,8 +220,14 @@ def eval_one_episode(TASK_ENV, model_client):
     timestamps, phases, cup_poses = [], [], []
     observation = env.get_obs()
     error = None
+    previous_phase = None
     try:
         for action in expert.actions():
+            if (output / "stop-request.json").is_file():
+                raise RuntimeError("operator_stop_requested")
+            if expert.phase != previous_phase:
+                print(f"[RoboRSR phase] {len(timestamps)} {expert.phase}", flush=True)
+                previous_phase = expert.phase
             timestamps.append(float(env.robot_manager.sim.sim.current_time))
             phases.append(expert.phase)
             for key in keys:
@@ -122,7 +245,12 @@ def eval_one_episode(TASK_ENV, model_client):
     except Exception as exception:
         error = repr(exception)
     finally:
-        native_success = bool(env.task_success[0]) and error is None
+        if error is None:
+            try:
+                expert.finish_check()
+            except Exception as exception:
+                error = repr(exception)
+        native_success = bool(env.task_success[0]) and error is None and expert.grasp_validated
         dimension = sum(len(rows[0]) for rows in states.values()) if timestamps else 0
         result = {
             "task": env.task_name,
@@ -135,6 +263,12 @@ def eval_one_episode(TASK_ENV, model_client):
             "collection_qualified": False,
             "error": error,
             "last_phase": expert.phase,
+            "grasp_gate_passed": bool(expert.grasp_validated and error is None),
+            "guarded_expert": "native_grasp_v4_replanned_pose",
+            "source_commit": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("source_commit"),
+            "expert_sha256": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("expert_sha256"),
+            "planning_reports": getattr(expert, "planning_reports", {}),
+            "control_failure": error,
             "cameras": list(images),
             "action_semantics": "absolute joint targets in rad; state and RGB precede the action at time_s",
         }
@@ -167,6 +301,8 @@ def eval_one_episode(TASK_ENV, model_client):
         temporary = output / "result.tmp.json"
         temporary.write_text(json.dumps(result, indent=2))
         temporary.replace(output / "result.json")
+        if getattr(expert, "telemetry", None) is not None:
+            expert.telemetry.close()
         env.success[0], env.end_flag[0] = native_success, True
 
 

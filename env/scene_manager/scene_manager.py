@@ -386,7 +386,12 @@ class SceneManager:
             obj: Object instance to assign
         """
         # Store in hierarchy: environment -> object key -> object
-        if isinstance(obj, RigidObject):
+        # The source-registered screw remains an articulation for reset retention,
+        # even though its detached cap is exposed through a DynamicObject wrapper.
+        native_screw = getattr(obj, "physics_config", {}).get("backend") == "rsr_native_screw"
+        if native_screw and obj.instance_config.get("physics", {}).get("type") == "articulation":
+            self._articulation_objects[env_id][obj_key] = obj
+        elif isinstance(obj, RigidObject):
             self._rigid_and_dynamic_objects[env_id][obj_key] = obj
         elif isinstance(obj, DynamicObject):
             self._rigid_and_dynamic_objects[env_id][obj_key] = obj
@@ -597,7 +602,12 @@ class SceneManager:
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},  # RigidObject does not use inst_config
             )
         elif obj_type == "dynamic":
-            return DynamicObject(
+            dynamic_class = DynamicObject
+            if inst_cfg.get("physics", {}).get("backend") == "rsr_native_screw":
+                from env.scene_manager.objects.screw import ScrewObject
+
+                dynamic_class = ScrewObject
+            return dynamic_class(
                 env_origin=self.sim.scene.env_origins[env_id],
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},
             )
@@ -622,7 +632,12 @@ class SceneManager:
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},
             )
         elif obj_type == "articulation":
-            return ArticulationObject(
+            articulation_class = ArticulationObject
+            if inst_cfg.get("physics", {}).get("backend") == "rsr_native_screw":
+                from env.scene_manager.objects.screw import ScrewObject
+
+                articulation_class = ScrewObject
+            return articulation_class(
                 env_origin=self.sim.scene.env_origins[env_id],
                 **{k: v for k, v in base_args.items() if k != "primitive_type"},
             )

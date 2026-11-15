@@ -1,0 +1,69 @@
+{
+  "selected_existing_asset": "Articulation/plastic_bottle/00000",
+  "source": "/data/robodojo-assets/Assets/Object/Real2Sim/Articulation/plastic_bottle/00000",
+  "sha256": {
+    "metadata.json": "9fa3ddc67a90673f1e522d0c61c5cbacdcfd4e3b5fad271b01413bb5c2df9fcf",
+    "description.json": "fceb36136da6d3bda7ba7c9be2e23c21ff77ef4afc9a1a4a939c0d96b38ae374",
+    "object.usdz": "e2111e1e1f22b9cee75f4b72f8e655826eee0b8b08622a70e1b494786afbd926"
+  },
+  "original_thread": {
+    "turns": 2,
+    "lift_m": 0.0054
+  },
+  "original_registered_requirement": {
+    "lift_m": 0.008
+  },
+  "decision": "user_approved_original_2turn_5p4mm",
+  "shared_asset_modified": false,
+  "instructions_reviewed_by_user": true,
+  "approved_acceptance": {
+    "turns": 2,
+    "lift_m": 0.0054,
+    "cap_separation_m": 0.03,
+    "bottle_max_tilt_deg": 15
+  },
+  "thread_friction_decision": "user_approved_original_benchmark_friction_keep_5p4mm",
+  "thread_friction": {
+    "staticFrictionEffort": 0.0002,
+    "dynamicFrictionEffort": 0.00015,
+    "viscousFrictionCoefficient": 5e-06
+  },
+  "source_drive_verified": {
+    "angular_damping": 0.0003,
+    "angular_stiffness": 0,
+    "armature": 1e-06
+  },
+  "superseded_runs": [
+    "v15: source drive omitted, excluded"
+  ],
+  "target_mat": {
+    "shared_library_installed": true,
+    "platform_spec_present": false,
+    "source": "original benchmark private Geometry asset",
+    "design_size_m": [
+      0.22,
+      0.16,
+      0.002
+    ],
+    "real_measurements": false,
+    "language_names_prepared": true,
+    "shared_install_approved": true,
+    "classification": "virtual static benchmark region; not a measured physical twin",
+    "install_report": {
+      "installed": true,
+      "destination": "/data/robodojo-assets/Assets/Object/Real2Sim/Geometry/rsr_target_mat/00000",
+      "mirror_destination": "/root/RoboDojo_assets/Assets/Object/Real2Sim/Geometry/rsr_target_mat/00000",
+      "backup": "/data/robodojo-assets/backups/backup-shared-target-mat-20261029-214445.tgz",
+      "previous_destination_absent": true,
+      "diff_identical": true,
+      "original_bottle_sha256_unchanged": true,
+      "usd_sha256": "6665d986aa8ff3555d0d29a78969a3e33268d381e2c40053a0340f6d02f89cfb",
+      "real_measurements": false,
+      "language_preview_backup": "/data/robodojo-assets/backups/backup-shared-target-mat-labels-20261029-214550.tgz",
+      "native_task_context_preview": true,
+      "physical_source": false
+    }
+  },
+  "instructions_sha256": "ad5b5eb176af1ffad44c6ef2cb190a3c96a1300792a4fabc4bca0169760cddd3",
+  "instructions_review_date": "2026-10-29"
+}

@@ -43,6 +43,38 @@ class PublisherRecovery(unittest.TestCase):
             self.assertEqual(execution["status"], "initialization_failed")
             self.assertFalse(execution["artifacts_complete"])
 
+    def test_restart_skips_identical_media_but_same_case_revision_is_republished(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            root = base / "run"
+            source = root / "episodes/test"
+            existing = base / "platform/state/output/roborsr_grasp_v4/episodes/test"
+            for directory in [source, existing]:
+                directory.mkdir(parents=True)
+                (directory / "cam_head.mp4").write_bytes(b"old-failure")
+            count = 0
+
+            def refresh():
+                nonlocal count
+                count += 1
+                if count == 2:
+                    (source / "cam_head.mp4").write_bytes(b"new-attempt")
+                return dict(
+                    cases=[dict(id="test", status="waiting_idle_gpu" if count == 1 else "executed", media=["cam_head"])]
+                )
+
+            with patch.object(campaign, "BASE", base), patch.object(campaign, "RUN", root):
+                with patch.object(campaign, "refresh", side_effect=refresh), patch.object(campaign.time, "sleep"):
+                    with patch.object(
+                        campaign.subprocess, "run", return_value=SimpleNamespace(returncode=0)
+                    ) as publish:
+                        campaign.watch()
+            self.assertEqual(publish.call_count, 2)  # each snapshot and all changed media are published together
+            self.assertEqual(
+                (Path(publish.call_args_list[-1].args[0][2]) / "episodes/test/cam_head.mp4").read_bytes(),
+                b"new-attempt",
+            )
+
     def test_publish_failure_is_retried(self):
         snapshots = [
             {"cases": [{"id": "test", "status": "waiting_idle_gpu", "media": []}]},

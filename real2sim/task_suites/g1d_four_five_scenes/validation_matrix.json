@@ -1,0 +1,486 @@
+{
+  "schema": "g1d.four_tasks_five_original_scenes.v1",
+  "bulk_allowed": false,
+  "combinations": [
+    {
+      "task": "g1d_folder_return",
+      "scene": "real_scene1_office",
+      "name": "深圳办公室",
+      "env_cfg": "g1d",
+      "room": "real_scene1",
+      "room_pos": [
+        0.0,
+        -0.29,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.68,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_folder_return",
+      "scene": "real_scene2_counter",
+      "name": "深圳茶水间",
+      "env_cfg": "g1d_counter",
+      "room": "real_scene2",
+      "room_pos": [
+        -0.35,
+        -0.32,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.07
+      ],
+      "table_top_m": 0.833,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_counter.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_folder_return",
+      "scene": "real_scene5_shenzhen_lab",
+      "name": "深圳实验室",
+      "env_cfg": "g1d_shenzhen_lab",
+      "room": "real_scene5",
+      "room_pos": [
+        0.0,
+        -0.3,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.75,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_shenzhen_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_folder_return",
+      "scene": "real_scene3_lab",
+      "name": "上海实验室",
+      "env_cfg": "g1d_lab",
+      "room": "real_scene3",
+      "room_pos": [
+        0.0,
+        -0.257,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.749,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_folder_return",
+      "scene": "real_scene4_school",
+      "name": "绿幕实验室",
+      "env_cfg": "g1d_school",
+      "room": "real_scene4",
+      "room_pos": [
+        0.0828,
+        -0.302,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.06
+      ],
+      "table_top_m": 0.7628,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_school.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "real_scene1_office",
+      "name": "深圳办公室",
+      "env_cfg": "g1d",
+      "room": "real_scene1",
+      "room_pos": [
+        0.0,
+        -0.29,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.68,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "real_scene2_counter",
+      "name": "深圳茶水间",
+      "env_cfg": "g1d_counter",
+      "room": "real_scene2",
+      "room_pos": [
+        -0.35,
+        -0.32,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.07
+      ],
+      "table_top_m": 0.833,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_counter.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "real_scene5_shenzhen_lab",
+      "name": "深圳实验室",
+      "env_cfg": "g1d_shenzhen_lab",
+      "room": "real_scene5",
+      "room_pos": [
+        0.0,
+        -0.3,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.75,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_shenzhen_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "real_scene3_lab",
+      "name": "上海实验室",
+      "env_cfg": "g1d_lab",
+      "room": "real_scene3",
+      "room_pos": [
+        0.0,
+        -0.257,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.749,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "real_scene4_school",
+      "name": "绿幕实验室",
+      "env_cfg": "g1d_school",
+      "room": "real_scene4",
+      "room_pos": [
+        0.0828,
+        -0.302,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.06
+      ],
+      "table_top_m": 0.7628,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_school.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_bimanual_unscrew",
+      "scene": "real_scene1_office",
+      "name": "深圳办公室",
+      "env_cfg": "g1d",
+      "room": "real_scene1",
+      "room_pos": [
+        0.0,
+        -0.29,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.68,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_bimanual_unscrew",
+      "scene": "real_scene2_counter",
+      "name": "深圳茶水间",
+      "env_cfg": "g1d_counter",
+      "room": "real_scene2",
+      "room_pos": [
+        -0.35,
+        -0.32,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.07
+      ],
+      "table_top_m": 0.833,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_counter.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_bimanual_unscrew",
+      "scene": "real_scene5_shenzhen_lab",
+      "name": "深圳实验室",
+      "env_cfg": "g1d_shenzhen_lab",
+      "room": "real_scene5",
+      "room_pos": [
+        0.0,
+        -0.3,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.75,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_shenzhen_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_bimanual_unscrew",
+      "scene": "real_scene3_lab",
+      "name": "上海实验室",
+      "env_cfg": "g1d_lab",
+      "room": "real_scene3",
+      "room_pos": [
+        0.0,
+        -0.257,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.749,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_bimanual_unscrew",
+      "scene": "real_scene4_school",
+      "name": "绿幕实验室",
+      "env_cfg": "g1d_school",
+      "room": "real_scene4",
+      "room_pos": [
+        0.0828,
+        -0.302,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.06
+      ],
+      "table_top_m": 0.7628,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_school.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "real_scene1_office",
+      "name": "深圳办公室",
+      "env_cfg": "g1d",
+      "room": "real_scene1",
+      "room_pos": [
+        0.0,
+        -0.29,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.68,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "real_scene2_counter",
+      "name": "深圳茶水间",
+      "env_cfg": "g1d_counter",
+      "room": "real_scene2",
+      "room_pos": [
+        -0.35,
+        -0.32,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.07
+      ],
+      "table_top_m": 0.833,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_counter.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "real_scene5_shenzhen_lab",
+      "name": "深圳实验室",
+      "env_cfg": "g1d_shenzhen_lab",
+      "room": "real_scene5",
+      "room_pos": [
+        0.0,
+        -0.3,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.75,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_shenzhen_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "real_scene3_lab",
+      "name": "上海实验室",
+      "env_cfg": "g1d_lab",
+      "room": "real_scene3",
+      "room_pos": [
+        0.0,
+        -0.257,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        0.0
+      ],
+      "table_top_m": 0.749,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_lab.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    },
+    {
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "real_scene4_school",
+      "name": "绿幕实验室",
+      "env_cfg": "g1d_school",
+      "room": "real_scene4",
+      "room_pos": [
+        0.0828,
+        -0.302,
+        0.0
+      ],
+      "object_shift": [
+        0.0,
+        -0.06
+      ],
+      "table_top_m": 0.7628,
+      "robot_config": "/root/RoboDojo-four-scenes-20261030/env_cfg/robot/g1d_school.yml",
+      "status": "pending",
+      "native_success": false,
+      "independent_audit": false,
+      "replay_verified": false,
+      "dataset_qualified": false,
+      "model_closed_loop_evaluated": false
+    }
+  ]
+}

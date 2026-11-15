@@ -1,0 +1,101 @@
+"""Source-mesh pad-centre/normal proposals; native grasp validation is mandatory."""
+
+import hashlib
+from pathlib import Path
+import xml.etree.ElementTree as ET
+
+import numpy as np
+from scipy.optimize import least_squares
+import trimesh
+
+from scripts.g1d.hand_pinch_geometry import HandPinchGeometry
+from scripts.g1d.unscrew_runtime.kinematics import Chain
+
+
+class HandPadGeometry(HandPinchGeometry):
+    def __init__(self, urdf, hand):
+        super().__init__(urdf, hand)
+        urdf = Path(urdf)
+        links = {link.get("name"): link for link in ET.parse(urdf).getroot().findall("link")}
+        prefix = "l_" if hand["root"].startswith("l_") else "r_"
+        sign = -1 if prefix == "l_" else 1
+        self.pad_chains = {}
+        self.pad_offsets = []
+        self.pad_normals = []
+        self.pad_mesh_sha256 = {}
+        for digit in ["thumb", "index"]:
+            name = prefix + ("thumb" if digit == "thumb" else "index_finger") + "_tip_sensor_frame"
+            mesh = urdf.parent / links[name].find("collision/geometry/mesh").get("filename")
+            vertices = np.asarray(trimesh.load(mesh, force="mesh").vertices, float)
+            self.pad_offsets.append(
+                [
+                    (vertices[:, 0].min() + vertices[:, 0].max()) / 2,
+                    sign * (sign * vertices[:, 1]).max(),
+                    (vertices[:, 2].min() + vertices[:, 2].max()) / 2,
+                ]
+            )
+            self.pad_normals.append([0, sign, 0])
+            self.pad_mesh_sha256[name] = hashlib.sha256(mesh.read_bytes()).hexdigest()
+            self.tips[digit] = name
+            names = [self.joints[i] for i in self.indices[digit]]
+            self.pad_chains[digit] = Chain(urdf, hand["root"], name, names)
+
+    def pad_geometry(self, positions):
+        q = np.asarray(positions, float)
+        if q.shape != (len(self.joints),) or not np.isfinite(q).all():
+            raise ValueError("Finite measured full-hand vector required")
+        points = []
+        normals = []
+        for i, digit in enumerate(["thumb", "index"]):
+            pose = self.pad_chains[digit].fk(q[self.indices[digit]])
+            points.append(pose[:3, 3] + pose[:3, :3] @ self.pad_offsets[i])
+            normals.append(pose[:3, :3] @ self.pad_normals[i])
+        return np.asarray(points), np.asarray(normals)
+
+    def solve(self, seed, gap, midpoint):
+        seed = np.clip(np.asarray(seed, float), self.lower + 1e-6, self.upper - 1e-6)
+        midpoint = np.asarray(midpoint, float)
+        if midpoint.shape != (3,) or not np.isfinite(midpoint).all() or not 0 < gap < 0.15:
+            raise ValueError("Finite physical pad target required")
+
+        def residual(values):
+            q = seed.copy()
+            q[self.active] = values
+            points, normals = self.pad_geometry(q)
+            distance = np.linalg.norm(points[1] - points[0])
+            axis = (points[1] - points[0]) / max(distance, 1e-9)
+            return np.r_[
+                points.mean(0) - midpoint,
+                distance - gap,
+                0.03 * (normals - np.array([axis, -axis])).ravel(),
+                0.0001 * (values - seed[self.active]),
+            ]
+
+        fit = least_squares(
+            residual,
+            seed[self.active],
+            bounds=(self.lower[self.active] + 1e-6, self.upper[self.active] - 1e-6),
+            max_nfev=500,
+        )
+        q = seed.copy()
+        q[self.active] = fit.x
+        points, normals = self.pad_geometry(q)
+        distance = np.linalg.norm(points[1] - points[0])
+        axis = (points[1] - points[0]) / distance
+        errors = np.degrees(np.arccos(np.clip(np.sum(normals * np.array([axis, -axis]), axis=1), -1, 1)))
+        return dict(
+            joints=self.joints,
+            positions_rad=q.tolist(),
+            query_links=self.tips,
+            pinch_midpoint_hand_frame_m=points.mean(0).tolist(),
+            pinch_axis_hand_frame=axis.tolist(),
+            query_gap_m=float(distance),
+            pad_normal_errors_deg=errors.tolist(),
+            midpoint_error_m=float(np.linalg.norm(points.mean(0) - midpoint)),
+            pad_mesh_sha256=self.pad_mesh_sha256,
+            query_definition="source pad mesh supporting plane and longitudinal bounding-box midpoint",
+            in_manufacturer_joint_limits=bool(((q >= self.lower) & (q <= self.upper)).all()),
+            proposal_only=True,
+            native_grasp_validated=False,
+            collision_validated=False,
+        )

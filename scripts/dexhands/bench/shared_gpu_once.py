@@ -14,6 +14,16 @@ from scripts.dexhands.bench.idle_gpu_runner import acquire_lease, bound_environm
 
 def eligible(card):
     return card.index == 0 and card.total_mib - card.used_mib >= 11000 and card.utilization <= 10
+def actual_free_mib():
+    return int(
+        subprocess.check_output(
+            ["nvidia-smi", "--id=0", "--query-gpu=memory.free", "--format=csv,noheader,nounits"], text=True, timeout=10
+        ).strip()
+    )
+
+
+def eligible(card, free_mib):
+    return card.index == 0 and free_mib >= 11000 and card.utilization <= 10
 
 
 def main():
@@ -48,12 +58,13 @@ def main():
             card = next(c for c in cards if c.index == 0)
             state["resource_sample"] = asdict(card)
             count = count + 1 if eligible(card) else 0
+            count = count + 1 if eligible(card, actual_free_mib()) else 0
             write_status(status, state)
             if count >= 3:
                 lease = acquire_lease(campaign.BASE / "runs/gpu-leases", card)
                 if lease is not None:
                     fresh = next(c for c in snapshot()[0] if c.index == 0)
-                    if eligible(fresh):
+                    if eligible(fresh, actual_free_mib()):
                         break
                     lease.close()
                     lease = None
@@ -75,11 +86,11 @@ def main():
             pass_fds=(lease.fileno(),),
         )
         state.update(status="running_job", child_pid=child.pid, gpu_uuid=card.uuid)
-        minimum = card.total_mib - card.used_mib
+        minimum = actual_free_mib()
         started = time.monotonic()
         while child.poll() is None and not stop:
             fresh = next(c for c in snapshot()[0] if c.index == 0)
-            free = fresh.total_mib - fresh.used_mib
+            free = actual_free_mib()
             minimum = min(minimum, free)
             state.update(
                 resource_sample=asdict(fresh),

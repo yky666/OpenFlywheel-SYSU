@@ -1,0 +1,69 @@
+"""User-selected A4 hard benchmark prop, estimated parameters, NOT a measured twin.
+
+Reuses RoboDojo's USD/material/convex utilities in this private project only.
+Creates covers, spine, visible page edges, rivets, spring clip and a printed label.
+Frame Z up, metres, origin at complete geometry bbox centre. No shared writes.
+"""
+import argparse,hashlib,json,os,sys,tempfile,traceback,uuid
+from pathlib import Path
+import numpy as np
+ROOT=Path(__file__).resolve().parents[1]
+from runtime_bootstrap import configure
+
+def rounded(w,l,r,n=6):
+ pts=[]
+ for cx,cy,start in ((w/2-r,l/2-r,0),(-w/2+r,l/2-r,90),(-w/2+r,-l/2+r,180),(w/2-r,-l/2+r,270)):
+  for theta in np.deg2rad(np.linspace(start,start+90,n,endpoint=False)):pts.append([cx+r*np.cos(theta),cy+r*np.sin(theta)])
+ return np.asarray(pts)
+
+def main():
+ p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--gpu',type=int,default=0);a=p.parse_args();out=a.output.resolve()/'rsr_a4_folder/00000'
+ if out.exists():raise FileExistsError(out)
+ design=json.loads((ROOT/'configs/tabletop/folder_asset_design.json').read_text());configure();os.environ.setdefault('OMNI_KIT_ACCEPT_EULA','YES')
+ from isaacsim import SimulationApp
+ app=SimulationApp(dict(headless=True,fast_shutdown=True,multi_gpu=False,active_gpu=a.gpu))
+ try:
+  from scripts.objects import make_pitcher as mp,make_plastic_cups as pc
+  from pxr import Usd,UsdGeom,UsdPhysics,UsdShade,Sdf,Gf,Vt
+  from scipy.spatial import ConvexHull
+  from PIL import Image,ImageDraw,ImageFont
+  visual=[];hulls=[];w=design['cover_width_m'];l=design['cover_length_m'];h=design['closed_body_thickness_m'];t=design['cover_thickness_m'];radius=design['corner_radius_m']
+  def slab(name,width,length,z0,z1,xy=(0,0),r=.002,material='cover',collision=True):
+   poly=rounded(width,length,min(r,width/4,length/4))+xy;points,faces=mp.prism(poly,z0,z1);assert mp.signed_volume(points,faces)>0;visual.append(dict(name=name,points=points,faces=faces,material=material))
+   if collision:
+    hull=np.array([(x,y,z) for z in (z0,z1) for x,y in poly]);assert len(ConvexHull(hull).vertices)<=64;hulls.append(hull)
+  slab('back_cover',w,l,-h/2,-h/2+t,r=radius)
+  slab('front_cover',w,l,h/2-t,h/2,r=radius)
+  slab('paper_stack',*design['paper_size_m'],-h/2+t,h/2-t,r=.001,material='paper')
+  slab('spine',.012,l,-h/2,h/2,xy=(-w/2+.006,0),material='spine')
+  # Page seams remain visual detail; the paper stack's solid collider is exact.
+  for i,z in enumerate(np.linspace(-h/2+t+.0004,h/2-t-.0004,16)):
+   slab('page_edge_%02d'%i,.2112,.2972,z,z+.00010,r=.001,material='page_edge',collision=False)
+  slab('spring_clip_plate',.070,.025,h/2,h/2+.0025,xy=(0,.127),r=.003,material='metal')
+  for i,x in enumerate((-.027,.027)):
+   slab('clip_rivet_%d'%i,.004,.004,h/2+.0025,h/2+.0030,xy=(x,.127),r=.001,material='metal',collision=False)
+  # A low spring bar with folded ends, modelled as separate closed solids.
+  for i,(width,length,xy) in enumerate(((.052,.0025,(0,.139)),(.0025,.011,(-.025,.135)),(.0025,.011,(.025,.135)))):
+   slab('spring_bar_%d'%i,width,length,h/2+.0025,h/2+.004,xy=xy,r=.0007 if i else .0005,material='metal',collision=i==0)
+  slab('label',.120,.090,h/2+.00002,h/2+.00012,xy=(.010,-.015),r=.001,material='label',collision=False)
+  points=np.concatenate([v['points'] for v in visual]);lo=points.min(0);hi=points.max(0);shift=-(lo+hi)/2
+  for v in visual:v['points']+=shift
+  hulls=[x+shift for x in hulls];points+=shift;lo=points.min(0);hi=points.max(0);out.mkdir(parents=True);tmp=Path(tempfile.mkdtemp());stage=Usd.Stage.CreateNew(str(tmp/'object.usdc'));UsdGeom.SetStageUpAxis(stage,UsdGeom.Tokens.z);UsdGeom.SetStageMetersPerUnit(stage,1.);root=mp.add_xform(stage,'/root');stage.SetDefaultPrim(root.GetPrim());UsdPhysics.RigidBodyAPI.Apply(root.GetPrim());UsdPhysics.MassAPI.Apply(root.GetPrim()).CreateMassAttr(design['mass_kg'])
+  colours={'cover':((.025,.080,.18),.42,0.),'spine':((.015,.027,.052),.55,0.),'paper':((.82,.80,.73),.85,0.),'page_edge':((.53,.52,.48),.9,0.),'metal':((.65,.68,.70),.24,.9),'label':((.94,.93,.87),.7,0.)};mats={}
+  for name,(rgb,rough,metal) in colours.items():mats[name]=mp.add_material(stage,'/root/_materials/'+name,'OmniPBR',dict(diffuse_color_constant=rgb,reflection_roughness_constant=rough,metallic_constant=metal),rgb,1.,rough)
+  image=Image.new('RGB',(1024,768),(242,239,225));draw=ImageDraw.Draw(image);font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',70);small=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',37);draw.text((75,90),'DOCUMENTS',font=font,fill=(18,40,65));draw.text((78,190),'A4 / OFFICE',font=small,fill=(65,75,82));draw.line((80,290,944,290),fill=(100,110,120),width=3)
+  for y in (385,480,575):draw.line((80,y,944,y),fill=(145,150,151),width=2)
+  (tmp/'textures').mkdir();image.save(tmp/'textures/label.png');shader=UsdShade.Shader(stage.GetPrimAtPath('/root/_materials/label/Shader'));shader.CreateInput('diffuse_texture',Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath('textures/label.png'));shader.CreateInput('enable_diffuse_texture',Sdf.ValueTypeNames.Bool).Set(True)
+  mp.add_xform(stage,'/root/visual')
+  for i,v in enumerate(visual):
+   mesh=mp.add_mesh(stage,'/root/visual/'+('model' if i==0 else v['name']),v['points'],v['faces'],mp.vertex_normals(v['points'],v['faces']));UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mats[v['material']])
+   if v['material']=='label':
+    uv=(v['points'][:,:2]-v['points'][:,:2].min(0))/np.ptp(v['points'][:,:2],axis=0);UsdGeom.PrimvarsAPI(mesh).CreatePrimvar('st',Sdf.ValueTypeNames.TexCoord2fArray,UsdGeom.Tokens.vertex).Set(Vt.Vec2fArray.FromNumpy(uv.astype(np.float32)))
+  pc.add_collision(stage,hulls);stage.Save();writer=(getattr(Sdf,'ZipFileWriter',None) or Usd.ZipFileWriter).CreateNew(str(out/'object.usdz'));writer.AddFile(str(tmp/'object.usdc'),'object.usdc');writer.AddFile(str(tmp/'textures/label.png'),'textures/label.png');writer.Save()
+  uid=str(uuid.uuid5(uuid.NAMESPACE_URL,'private-benchmark/rigid/rsr_a4_folder/00000'));corners=[[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])];bbox=dict(vertices=corners,extents=(hi-lo).tolist());meta=dict(uuid=uid,physics=dict(mass=design['mass_kg'],size=(hi-lo).tolist()),geometry=dict(aligned_bbox=bbox,oriented_bbox=bbox,faces=sum(len(v['faces']) for v in visual),vertices=len(points)),active=dict(place=dict(up=dict(orientation=[1,0,0,0],contact_circle=dict(center=[0,0,float(lo[2]),1,0,0,0],radius=.10))),functional=dict(edge_grasp=dict(point=(np.array([0,-.152,0])+shift).tolist(),normal=[0,0,1]))),passive={},design=design,material_calibrated=False,visual_parts=[v['name'] for v in visual],collision_hulls=len(hulls),source='User-selected synthetic A4 hard folder benchmark prop; design estimates only')
+  (out/'metadata.json').write_text(json.dumps(meta,indent=2)+'\n');(out/'description.json').write_text(json.dumps(dict(uuid=uid,caption=dict(name=['A4 hard document folder','closed office folder','rigid document holder'],color=['navy blue cover','cream page edges','silver metal clip'],material=['rigid polypropylene approximation','stacked paper insert','brushed metal fitting'],size=['A4 document size','320 mm cover length','235 mm cover width'],shape=['closed rectangular folder','rounded cover corners','thin flat document holder'],function=['organize office documents','return to a storage position','support an edge pinch']),description=['A closed navy polypropylene folder contains an A4 paper stack.','Rounded covers surround visible layered paper edges.','A spring metal clip and rivets are fitted to the upper cover.','A cream office label sits on the front surface.','This replaceable benchmark prop uses estimated design parameters, not laboratory measurements.']),indent=2)+'\n');(out/'GEOMETRY.json').write_text(json.dumps(dict(points_local=np.unique(np.concatenate([points,*hulls]),axis=0).tolist(),collision_hulls=[x.tolist() for x in hulls],origin_shift=shift.tolist()),indent=2)+'\n')
+  receipt=dict(scope=__doc__,asset=str(out),design=design,generator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),source_helpers_sha256={str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in (Path(mp.__file__),Path(pc.__file__))},output_sha256={f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in out.iterdir() if f.is_file()},native_settle_or_grasp_validated=False)
+  (out/'BUILD_RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(dict(output=str(out),parts=len(visual),collision_hulls=len(hulls),size_m=(hi-lo).tolist(),mass_kg=design['mass_kg'],native_validated=False)),flush=True)
+ except BaseException:traceback.print_exc();sys.stderr.flush()
+ finally:app.close()
+if __name__=='__main__':main()

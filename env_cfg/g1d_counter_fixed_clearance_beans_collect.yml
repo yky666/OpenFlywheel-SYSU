@@ -1,0 +1,21 @@
+# Original station and camera; granular physics 600 Hz, controls 30 Hz.
+config_name: g1d_counter_fixed_clearance
+
+config:
+  sim: g1d_beans_collect_sim
+  scene: default
+  robot: g1d_counter_fixed_clearance
+  camera: g1d_camera
+
+observation:
+  collect_freq: 30
+  robot:
+    joint_states: true
+    world_ee_state: true
+    ee_state: measured  # gripper state from the finger joints, not the last command (scripts/datagen/CONTRACT.md)
+  vision:
+    approximate_depth: false
+    depth: false
+    intrinsic_matrix: false
+    extrinsic_matrix: false
+    shape: true
