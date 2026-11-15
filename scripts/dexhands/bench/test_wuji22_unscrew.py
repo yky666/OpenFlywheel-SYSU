@@ -187,6 +187,73 @@ class NativeWujiScrewTests(unittest.TestCase):
         self.assertEqual(closure.preload_rad, 0.06)
         self.assertEqual(closure.recovery_step_rad, 0.002)
 
+    def test_finger_adjustment_does_not_count_as_idle_arm_motion(self):
+        import numpy as np
+
+        from scripts.dexhands.bench.wuji22_unscrew import moving_arm_sides
+
+        keys = {"left_arm_joint_state", "right_arm_joint_state"}
+        previous = {key: np.zeros(7) for key in keys}
+        previous.update(left_ee_joint_state=np.zeros(20), right_ee_joint_state=np.zeros(20))
+        targets = {key: value.copy() for key, value in previous.items()}
+        targets["left_ee_joint_state"] += 0.001
+        targets["right_ee_joint_state"] += 0.001
+        targets["right_arm_joint_state"] += 0.01
+        self.assertEqual(moving_arm_sides(targets, previous, keys), {"right"})
+        targets["left_arm_joint_state"] += 0.01
+        self.assertEqual(moving_arm_sides(targets, previous, keys), {"left", "right"})
+
+    def test_bottle_force_feedback_uses_native_impulses_once_per_control(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        contacts = [
+            dict(actor0="/robot/l_thumb", actor1="/bottle", impulses=[[0, 0, 0.005]]),
+            dict(actor0="/bottle", actor1="/robot/l_index", impulses=[[0, 0, 0.002]]),
+        ]
+        payload = dict(sensor_error=None, batches=[dict(contacts=contacts) for _ in range(20)])
+        expert = SimpleNamespace(
+            case={"bottle_force_target_n": 2.5},
+            gate=SimpleNamespace(acquired={"bottle"}),
+            env=SimpleNamespace(dt=1 / 600, take_action_cnt=[12]),
+            telemetry=SimpleNamespace(
+                contacts=SimpleNamespace(sample=Mock(return_value=payload)),
+                paths={"bottle": "/bottle"},
+                robot_root="/robot",
+                mapping={"left": {"l_thumb": "thumb", "l_index": "index"}},
+            ),
+            arm_by_side={"left": SimpleNamespace(arm_key="left_arm", grip_key="left_hand")},
+            grasp_closures={"left_arm": SimpleNamespace(indices={"thumb": [0], "index": [1]})},
+            grasp_hand={"left_arm": np.zeros(2)},
+            hand={"left_hand": np.zeros(2)},
+            closed_by_side={"left": np.ones(2)},
+            planning_reports={},
+        )
+        ScrewTask.maintain_bottle_grip(expert)
+        np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.001])
+        measured = expert.planning_reports["bottle_grip_force_feedback"]["measured_force_n"]
+        self.assertAlmostEqual(measured["thumb"], 3)
+        self.assertAlmostEqual(measured["index"], 1.2)
+        ScrewTask.maintain_bottle_grip(expert)
+        np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.001])
+        expert.env.take_action_cnt[0] += 1
+        ScrewTask.maintain_bottle_grip(expert)
+        np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.002])
+        expert.env.take_action_cnt[0] += 1
+        contacts[1]["impulses"] = [[float("nan"), 0, 0]]
+        with self.assertRaisesRegex(GraspFailure, "nonfinite_native_bottle_grip_force"):
+            ScrewTask.maintain_bottle_grip(expert)
+        np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.002])
+        expert.case = {}
+        expert.telemetry.contacts.sample.reset_mock()
+        ScrewTask.maintain_bottle_grip(expert)
+        expert.telemetry.contacts.sample.assert_not_called()
+
     def test_contact_ledger_checks_actual_native_substeps_and_frame_identity(self):
         from types import SimpleNamespace
 

@@ -1,3 +1,4 @@
-Wuji2.2 V43_0 and V44_0/1 keep genuine bimanual contact through the feedback twist, but native thread advance stays below one degree. Full native/standard QA success remains zero.
-V48 tests native-prior side-pad contact geometry; queued V51 compares bounded closure preload after those results. Regrasp now retains the selected pressure/recovery settings instead of resetting to 0.005 rad.
-Private candidate layouts only; GPUs1–3 run native trials and GPU0 stays for classmates. Finished videos and actual QA stages publish to the new /roborsr page.
+Wuji2.2 side-pad V48_0 reaches genuine native thread advance 1.916 degrees, then stalls. Stronger V51 cap grasp reaches about 3 N per finger but can unload the left bottle grip. Full native/standard QA success remains zero.
+Added opt-in bounded left grip-force maintenance using all actual native substep impulses; 1 mrad per control toward the admitted closed pose. Arm activity classification excludes finger commands, matching the original idle-arm rule.
+V54 baseline native runs use side contact and stronger preload. Next trials enable the force controller after baseline results. GPUs1–3 continue, GPU0 is for classmates.
+History publication now distinguishes isolated run directories, recovering six videos skipped by reused case IDs. Private layouts only; current data is 54D/30Hz/two head RGB cameras.

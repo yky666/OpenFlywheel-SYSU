@@ -14,6 +14,14 @@ from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS, BimanualScrewP
 from scripts.g1d.dexterous_contacts import build_finger_links
 
 
+def moving_arm_sides(targets, previous, arm_keys):
+    return {
+        key.split("_")[0]
+        for key in arm_keys
+        if key in targets and key in previous and np.max(np.abs(np.asarray(targets[key]) - previous[key])) > 1e-7
+    }
+
+
 def assigned_contacts(pairs, mapping):
     result = {}
     for side, body in [("left", "bottle"), ("right", "cap")]:
@@ -117,12 +125,7 @@ def create_telemetry(env, world):
                     if link in self.contacts.robot_paths and body in body_paths:
                         pairs.append((link, body_paths[body]))
             targets = self.previous_targets | self.robot.hold | raw["requested_action"]
-            moving = {
-                key.split("_")[0]
-                for key, value in targets.items()
-                if key in self.previous_targets
-                and np.max(np.abs(np.asarray(value) - self.previous_targets[key])) > 1e-7
-            }
+            moving = moving_arm_sides(targets, self.previous_targets, {arm.arm_key for arm in self.robot.arms})
             if len(moving) > 1:
                 raise ValueError("Screw phases must move one arm at a time")
             if moving:
@@ -251,6 +254,51 @@ class ScrewTask(BimanualScrewProbe):
         super().check_held()
         if getattr(self, "empty_cap_reset", False) and self.telemetry.sample()["target"]["fingers"]:
             raise GraspFailure("right_cap_contact_during_empty_reset")
+        self.maintain_bottle_grip()
+
+    def maintain_bottle_grip(self):
+        target_force = float(self.case.get("bottle_force_target_n", 0.0))
+        if not np.isfinite(target_force) or target_force < 0:
+            raise ValueError("Finite nonnegative bottle grip force target required")
+        if target_force == 0 or "bottle" not in self.gate.acquired:
+            return
+        step = int(self.env.take_action_cnt[0])
+        if getattr(self, "bottle_force_feedback_step", -1) == step:
+            return
+        payload = self.telemetry.contacts.sample()
+        expected = round(1 / (30 * float(self.env.dt)))
+        if payload["sensor_error"] or len(payload["batches"]) != expected:
+            raise GraspFailure("bottle_force_feedback_missing_native_samples")
+        arm = self.arm_by_side["left"]
+        indices = self.grasp_closures[arm.arm_key].indices
+        forces = dict.fromkeys(indices, 0.0)
+        for batch in payload["batches"]:
+            for contact in batch["contacts"]:
+                for link, body in [(contact["actor0"], contact["actor1"]), (contact["actor1"], contact["actor0"])]:
+                    if body != self.telemetry.paths["bottle"] or not link.startswith(self.telemetry.robot_root + "/"):
+                        continue
+                    digit = self.telemetry.mapping["left"].get(link.rsplit("/", 1)[-1])
+                    if digit not in forces:
+                        continue
+                    impulses = np.asarray(contact["impulses"], float).reshape(-1, 3)
+                    if not np.isfinite(impulses).all():
+                        raise GraspFailure("nonfinite_native_bottle_grip_force")
+                    forces[digit] += float(np.linalg.norm(impulses, axis=1).sum()) * 30
+        target = self.grasp_hand[arm.arm_key].copy()
+        closed = self.closed_by_side["left"]
+        for digit, columns in indices.items():
+            if forces[digit] < target_force:
+                target[columns] += np.clip(closed[columns] - target[columns], -0.001, 0.001)
+        self.grasp_hand[arm.arm_key] = target.copy()
+        self.hand[arm.grip_key] = target.copy()
+        self.bottle_force_feedback_step = step
+        self.planning_reports["bottle_grip_force_feedback"] = dict(
+            control_step=step,
+            measured_force_n=forces,
+            minimum_force_target_n=target_force,
+            max_joint_increment_rad=0.001,
+            native_substeps=len(payload["batches"]),
+        )
 
     @property
     def grasp_validated(self):
