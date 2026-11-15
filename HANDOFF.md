@@ -1,5 +1,5 @@
-## 2026-11-15 Active cup upright lift
-- Both cups retained opposed native contacts and ~100 mm lift, but receiver stayed at 16.6 degrees and failed the unchanged 15-degree confirmation.
-- After 20 mm whole-cup clearance, compensate measured cup tilt with <=0.5-degree references about its centroid, keeping the rigid grasp material offset.
-- Every actually commanded motor step remains source-mesh-certified and rate-limited; original native contact/slip/particle reward unchanged.
-- Failed 1915-frame attempt has both rendered videos; no complete native/standard QA success yet.
+## 2026-11-15 Closed-pad grasp frame
+- Folder parallel candidate had only index contact; open/closed pad axes differ ~31 degrees and their midpoints differ ~3.3 mm.
+- Optional closed_pad frame now aligns actual closed query axis and material midpoint while retaining the registered open-TCP convention.
+- CPU hand mesh and endpoint checks admit the corrected folder frame; original default phone grasp is unchanged.
+- Native both-digit contact/hold/full lift/final judge remain mandatory, no complete native or standard QA pass yet.

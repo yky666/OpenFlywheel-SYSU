@@ -23,6 +23,12 @@ def pivot_pose(tcp, hand_rotation, anchor, axis, angle_deg):
     return np.asarray(anchor) + turn.apply(np.asarray(tcp) - anchor), turn * hand_rotation
 
 
+def pinch_tcp_target(opened, frame, material_point, closing_axis, tangent):
+    _, rotation = wrist_target(frame, material_point, closing_axis, tangent, [0, 0, -1])
+    delta = np.asarray(opened["pinch_midpoint_hand_frame_m"]) - frame["pinch_midpoint_hand_frame_m"]
+    return np.asarray(material_point) + rotation.apply(delta), rotation
+
+
 class PhoneTask(JointSegments, PropProbe):
     prop_label = "phone"
     expected_task = "g1d_put_phone_into_the_box"
@@ -166,6 +172,11 @@ class PhoneTask(JointSegments, PropProbe):
         point = centre + object_rotation.apply(
             self.pinch_plan.get("object_point_local_m", [extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
         )
+        material_point = point.copy()
+        frame_name = self.pinch_plan.get("frame", "open_pad")
+        if frame_name not in ["open_pad", "closed_pad"]:
+            raise ValueError("Unknown measured pinch frame")
+        frame_proposal = self.case["closed_proposal"] if frame_name == "closed_pad" else self.case["hand_proposal"]
         hover_height = float(self.pinch_plan.get("hover_height_m", 0.07))
         lift_height = float(self.pinch_plan.get("lift_height_m", 0.12))
         self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_hand
@@ -195,7 +206,9 @@ class PhoneTask(JointSegments, PropProbe):
                     if "closing_axis_object" in self.pinch_plan
                     else [0, 0, sign]
                 )
-                _, candidate = wrist_target(self.case["hand_proposal"], point, closing_axis, tangent, [0, 0, -1])
+                point, candidate = pinch_tcp_target(
+                    self.case["hand_proposal"], frame_proposal, material_point, closing_axis, tangent
+                )
                 for offset in (
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):

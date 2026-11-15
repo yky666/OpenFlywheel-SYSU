@@ -191,5 +191,20 @@ class CupUprightPoseTests(unittest.TestCase):
         )
 
 
+class PinchFrameTests(unittest.TestCase):
+    def test_closed_pad_midpoint_lands_on_material_point_despite_open_tcp(self):
+        from scripts.dexhands.bench.wuji22_phone import pinch_tcp_target
+
+        opened = dict(pinch_midpoint_hand_frame_m=[0.03, 0.08, -0.12], pinch_axis_hand_frame=[1, 0, 0])
+        closed = dict(pinch_midpoint_hand_frame_m=[0.033, 0.079, -0.118], pinch_axis_hand_frame=[0.8, 0.6, 0])
+        material = np.array([0.22, -0.637, 0.7255])
+        tcp, rotation = pinch_tcp_target(opened, closed, material, [0, 0, -1], [1, 0, 0])
+        root = tcp - rotation.apply(opened["pinch_midpoint_hand_frame_m"])
+        np.testing.assert_allclose(root + rotation.apply(closed["pinch_midpoint_hand_frame_m"]), material, atol=1e-12)
+        np.testing.assert_allclose(rotation.apply(closed["pinch_axis_hand_frame"]), [0, 0, -1], atol=1e-12)
+        old_tcp, _ = pinch_tcp_target(opened, opened, material, [0, 0, -1], [1, 0, 0])
+        np.testing.assert_array_equal(old_tcp, material)
+
+
 if __name__ == "__main__":
     unittest.main()
