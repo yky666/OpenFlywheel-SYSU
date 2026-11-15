@@ -31,11 +31,29 @@ class Room(SingleGeometryPrim):
                     raise RuntimeError(f"Failed to load USD from {usd_path} to {prim_path}")
 
             collision = instance_config.get("collision", True) if instance_config else True
+            root_collision = True
+            if usd_path is not None:
+                from pxr import Usd, UsdGeom, UsdPhysics
+
+                from env.scene_manager.objects.room_collision_policy import needs_root_collision
+
+                # Authored child shapes already define this non-geometric Room.
+                # Keep all their geometry/materials and avoid adding an extra
+                # root collider through SingleGeometryPrim.
+                root_collision = needs_root_collision(
+                    room_prim.IsA(UsdGeom.Gprim),
+                    (
+                        UsdPhysics.CollisionAPI(child).GetCollisionEnabledAttr().Get()
+                        for child in Usd.PrimRange(room_prim)
+                        if child != room_prim and child.HasAPI(UsdPhysics.CollisionAPI)
+                    ),
+                )
+            self.collision_source = "root_geometry" if root_collision else "authored_descendants"
             SingleGeometryPrim.__init__(
                 self,
                 prim_path=prim_path,
                 name=prim_path.split("/")[-1],
-                collision=collision,
+                collision=collision and root_collision,
             )
 
             if instance_config:

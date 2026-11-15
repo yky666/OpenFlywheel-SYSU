@@ -1,0 +1,133 @@
+"""Probe admission cannot be promoted into a full-task certificate."""
+
+import ast
+from pathlib import Path
+import unittest
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+
+class PropScopeTests(unittest.TestCase):
+    def test_pour_pose_keeps_a_rigid_grasp_and_requested_lip(self):
+        tree = ast.parse(Path(__file__).with_name("wuji22_pinch_pour.py").read_text())
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "compound_pour_pose")
+        namespace = dict(np=np, Rotation=Rotation)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "pour-rigid-grasp", "exec"), namespace)
+        centre = np.array([-0.12, -0.33, 0.87])
+        cup = Rotation.from_euler("xyz", [3, 2, 10], degrees=True)
+        hand = Rotation.from_euler("xyz", [30, -10, 50], degrees=True)
+        tcp = centre + [0.01, 0.02, 0.04]
+        rim, lip = np.array([0.036, 0, 0.0475]), np.array([0, -0.4, 0.93])
+        for angle, spin in [(0, 0), (45, -30), (105, -60)]:
+            p, r, c, cr = namespace["compound_pour_pose"](centre, cup, tcp, hand, rim, lip, angle, spin)
+            np.testing.assert_allclose(r.inv().apply(p - c), hand.inv().apply(tcp - centre), atol=1e-12)
+            self.assertLess(float(((cr.inv() * r) * (cup.inv() * hand).inv()).magnitude()), 1e-12)
+            tilt = Rotation.from_rotvec(cup.apply([0, 1, 0]) * np.radians(angle))
+            np.testing.assert_allclose(c + tilt.apply(cup.apply(rim)), lip, atol=1e-12)
+
+    def test_tilted_folder_keeps_whole_shape_release_clearance(self):
+        tree = ast.parse(Path(__file__).with_name("wuji22_folder.py").read_text())
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "placement_transform")
+        namespace = dict(np=np, Rotation=Rotation)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "folder-placement", "exec"), namespace)
+        points = np.array([[x, y, z] for x in [-0.1175, 0.1175] for y in [-0.16, 0.16] for z in [-0.008, 0.008]])
+        home = np.array([0.3, -0.4, 0.71675])
+        for angles in [[0, 0, 0], [-10, 0, 0], [0, 20, 0]]:
+            centre, rotation = namespace["placement_transform"](points, home, Rotation.identity(), angles)
+            self.assertAlmostEqual(float((rotation.apply(points) + centre)[:, 2].min()), home[2] + 0.00075 + 0.03)
+        with self.assertRaises(ValueError):
+            namespace["placement_transform"](points, home, Rotation.identity(), [40, 0, 0])
+
+    def test_probe_recorder_always_marks_full_task_and_qa_false(self):
+        source = Path(__file__).with_name("prop_probe.py").read_text()
+        tree = ast.parse(source)
+        updates = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "update"
+        ]
+        scope = next(node for node in updates if any(k.arg == "validation_scope" for k in node.keywords))
+        fields = {
+            keyword.arg: ast.literal_eval(keyword.value)
+            for keyword in scope.keywords
+            if keyword.arg in {"native_task_success", "standard_qa_passed", "collection_qualified"}
+        }
+        self.assertEqual(fields, dict(native_task_success=False, standard_qa_passed=False, collection_qualified=False))
+
+    def test_signed_axis_keeps_the_wrist_above_a_flat_prop(self):
+        from scripts.g1d.dexterous_prop_adapter import wrist_target
+
+        proposal = dict(pinch_axis_hand_frame=[0, 0, -1], pinch_midpoint_hand_frame_m=[0.06, 0, -0.12])
+        above, _ = wrist_target(proposal, [0, 0, 0.715], [0, 0, -1], [0, 1, 0], [0, 1, 0])
+        below, _ = wrist_target(proposal, [0, 0, 0.715], [0, 0, 1], [0, 1, 0], [0, 1, 0])
+        self.assertGreater(above[2], 0.715)
+        self.assertLess(below[2], 0.715)
+
+    def test_swivel_search_preserves_the_thickness_axis_and_orthogonality(self):
+        tree = ast.parse(Path(__file__).with_name("prop_search.py").read_text())
+        function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "candidate_tangents")
+        namespace = dict(np=np, Rotation=Rotation)
+        exec(compile(ast.Module(body=[function], type_ignores=[]), "candidate-frame", "exec"), namespace)
+        candidates = namespace["candidate_tangents"]([0, 0, 1], [0, 1, 0])
+        self.assertEqual(len(candidates), 8)
+        for _, tangent in candidates:
+            self.assertAlmostEqual(float(np.linalg.norm(tangent)), 1.0)
+            self.assertAlmostEqual(float(tangent[2]), 0.0)
+
+    def test_cap_probe_returns_before_any_lift_or_twist(self):
+        tree = ast.parse(Path(__file__).with_name("prop_probe.py").read_text())
+        actions = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "actions")
+        cap_gate = next(
+            node
+            for node in actions.body
+            if isinstance(node, ast.If)
+            and isinstance(node.test, ast.Name)
+            and node.test.id == "cap_probe"
+            and any(isinstance(child, ast.Return) for child in node.body)
+        )
+        self.assertIsInstance(cap_gate.body[-1], ast.Return)
+
+
+class PhonePivotTests(unittest.TestCase):
+    def test_pivot_preserves_measured_contact_in_hand_material_frame(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import pivot_pose
+
+        tcp = np.array([0.15, -0.45, 0.9])
+        anchor = np.array([0.16, -0.44, 0.87])
+        reach = np.array([0.03, 0.06, -0.12])
+        r = Rotation.from_euler("xyz", [20, 30, 40], degrees=True)
+        point, rot = pivot_pose(tcp, r, anchor, r.apply([1, 0, 0]), 45)
+        old = r.inv().apply(anchor - (tcp - r.apply(reach)))
+        new = rot.inv().apply(anchor - (point - rot.apply(reach)))
+        np.testing.assert_allclose(new, old, atol=1e-12)
+        np.testing.assert_allclose(np.linalg.norm(point - anchor), np.linalg.norm(tcp - anchor), atol=1e-12)
+
+    def test_pivot_rejects_unknown_axis(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import pivot_pose
+
+        with self.assertRaises(ValueError):
+            pivot_pose(np.zeros(3), Rotation.identity(), np.zeros(3), [0, 0, 0], 15)
+
+
+class FolderFollowingTests(unittest.TestCase):
+    def test_wrist_follow_keeps_contact_material_point_and_bounds_turn(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_folder import following_lift_pose
+
+        tcp = np.array([0.22, -0.63, 0.86])
+        anchor = np.array([0.24, -0.62, 0.84])
+        r = Rotation.from_euler("xyz", [10, 20, 30], degrees=True)
+        desired = Rotation.from_euler("x", -20, degrees=True) * r
+        pt, rr = following_lift_pose(tcp, r, 0.004, anchor, desired)
+        np.testing.assert_allclose(rr.inv().apply(anchor + [0, 0, 0.004] - pt), r.inv().apply(anchor - tcp), atol=1e-12)
+        self.assertLessEqual(np.degrees((rr * r.inv()).magnitude()), 0.5 + 1e-10)
+
+
+if __name__ == "__main__":
+    unittest.main()

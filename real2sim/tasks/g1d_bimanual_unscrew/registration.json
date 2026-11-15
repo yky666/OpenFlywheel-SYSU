@@ -1,0 +1,106 @@
+{
+  "task": "g1d_bimanual_unscrew",
+  "name": "双手拧瓶盖",
+  "name_en": "Bimanual Unscrew and Place Cap",
+  "definition": "左手握住瓶身，右手双指握住瓶盖，保持瓶身稳定，逆时针拧开，分离瓶盖并放到指定区域。瓶盖属于同一螺纹瓶装配，不能重复生成第二个瓶子作为瓶盖。",
+  "instructions": {
+    "count": 5,
+    "languages": [
+      "zh",
+      "en"
+    ]
+  },
+  "success": "沿用原benchmark完整判据：双手分别真实接触瓶身和瓶盖；相对转动至少2圈、沿螺纹上升至少5.4mm；脱扣并分离至少3cm；瓶盖进入目标区松手稳定，瓶身倾斜不超过15°。最新低肘/连续运动质量要求另行原生验证，历史成功不能替代。",
+  "hand": "both",
+  "horizon_s": 90,
+  "owner": {
+    "username": "yangkaiyuan",
+    "name": "杨开元"
+  },
+  "objects": [
+    {
+      "label": "bottle",
+      "candidates": [
+        "Articulation/plastic_bottle/00000"
+      ],
+      "count": 1
+    },
+    {
+      "label": "cap_zone",
+      "candidates": [
+        "Geometry/rsr_target_mat/00000"
+      ],
+      "count": 1
+    }
+  ],
+  "distractors": {
+    "count": [
+      0,
+      0
+    ]
+  },
+  "scenes": {
+    "train": [
+      {
+        "scene": "real_scene1_office",
+        "env_cfg": [
+          "g1d",
+          "g1d_aurora_lite_ws",
+          "g1d_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene2_counter",
+        "env_cfg": [
+          "g1d_counter",
+          "g1d_counter_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene5_shenzhen_lab",
+        "env_cfg": [
+          "g1d_shenzhen_lab"
+        ]
+      },
+      {
+        "scene": "real_scene3_lab",
+        "env_cfg": [
+          "g1d_lab"
+        ]
+      },
+      {
+        "scene": "real_scene4_school",
+        "env_cfg": [
+          "g1d_school"
+        ]
+      }
+    ]
+  },
+  "generalization": {
+    "spatial": {
+      "max": 0
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 0
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "grades": {
+    "G0": 50
+  },
+  "diagnostic": 3,
+  "extra_generalization": "当前两场景L0；用户允许在名义布局附近XY各±1cm、偏航±3°生成50个不同G0候选，每布局重新规划、碰撞检查及独立验收。其余泛化维度不变，未声明L1-L3覆盖。正式每布局3次重复需在开发准入后执行。",
+  "expert": "复用农夫山泉原资产 Articulation/plastic_bottle/00000，保持原尺寸、贴图、质量及两圈/5.4mm螺距。左手稳瓶、右手低肘旋拧；原专家的抓姿、阶段和路径作为先验，按实际位姿重规划。螺纹末端才允许原生释放瓶盖，禁止传送、强制附着或提前释放。",
+  "requirements": "固定底盘；保留G1-D/Dex1名义模型与原任务物理。记录头部、左腕、右腕三路RGB和16维双臂/夹爪状态动作；时间戳及动作语义明确。成功、数据合格和模型闭环效果分别记录；不得放宽接触/碰撞限值或复制轨迹凑数。\n2026-10-30用户最新范围：四任务均适配深圳办公室(real_scene1_office/g1d)、深圳茶水间(real_scene2_counter/g1d_counter)、深圳实验室(real_scene5_shenzhen_lab/g1d_shenzhen_lab)、上海实验室(real_scene3_lab/g1d_lab)、绿幕实验室(real_scene4_school/g1d_school)五个原平台场景。按各场景原模型、桌高、固定底盘站位和当前登记资产重新求解专家轨迹，不用旧Benchmark桌面配置替代。每个任务×场景分别完成原生完整执行、三路RGB、独立几何/接触/运动审计和录制动作回放；未通过的组合不得计为正确轨迹。任务成功、数据合格、模型闭环结果分别记录。此项为开发适配和逐组合验证，批量采集保持关闭。",
+  "notes": "办公室有历史整任务成功，但最新低肘要求尚未通过；吧台整任务尚未成功。标准数采器未接入。不可将CPU路径或端点证书当作物理成功。\n2026-10-29 用户确认沿用原瓶5.4mm并修正验收；允许小范围位置变化生成50个不同布局。旧8mm结果不计此版本通过。\n2026-10-30范围更新：上述旧两场景进度保留为历史；当前须验证五个原场景，历史或替代场景成功不自动准入。",
+  "updated_by": "杨开元（Codex，按用户明确要求统一四任务五场景）",
+  "updated_at": "2026-10-30 01:56:00"
+}

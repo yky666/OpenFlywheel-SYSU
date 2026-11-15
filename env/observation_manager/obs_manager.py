@@ -243,7 +243,9 @@ class ObsManager:
                                 else:
                                     obs[env_idx]["action"][key] = position
                                     if self.robot_cfg["joint_states"]:
-                                        obs[env_idx]["state"][key] = position
+                                        obs[env_idx]["state"][key] = measured.get(end_effector_name, {}).get(
+                                            env_idx, position
+                                        )
 
             except Exception as e:
                 import traceback
@@ -265,9 +267,12 @@ class ObsManager:
         the mimic finger mapped back onto the base one (Dex1 fingers are separate joints and stop on an object apart)."""
         result = {}
         for robot in self.robot_manager.robot_list:
-            if robot.type != "target" or robot.ee_type != "gripper":
+            if robot.type != "target":
                 continue
             joints = self.robot_manager.get_end_effector_real_val(robot=robot, env_idx_list=env_idx_list)
+            if robot.ee_type != "gripper":
+                result[robot.gripper_name] = {i: np.asarray(joints[i]).copy() for i in env_idx_list}
+                continue
             mimic, gain, offset = robot.gripper_move["mimic"]
             result[robot.gripper_name] = {}
             for env_idx in env_idx_list:

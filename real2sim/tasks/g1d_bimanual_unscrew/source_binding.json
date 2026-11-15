@@ -1,0 +1,24 @@
+{
+  "source_sha256": {
+    "runtime/rsr/kinematics.py": "20cbda1636a37854be3758b877bece6918495878217078a0e5060c07a2d53284",
+    "runtime/rsr/tabletop_geometry.py": "8fbb499b0657f1be0448b2b3d840e815ebb18c79686f6e2a9c070345ba9d96da",
+    "runtime/rsr/tabletop_planner.py": "5d43a8f04f06b1b20609a9ded09ce6e5fe9914850974254ae657490b7afdfcbe",
+    "runtime/rsr/tabletop_joint_entry.py": "6d087bee6f84a2a9128c388d160f8e2e94a3a4a42ac08b2cad9998ff1e580bdb",
+    "runtime/rsr/tabletop_room_clearance.py": "c150bee38e18e4eb2046b8a7c0cdf097bf356249f1ec4e934a9f18b07b87ce99",
+    "runtime/rsr/dex_sweep.py": "6a266adb87ced90cc7e9f95b9f8e771bb686a96615e49ebba2345c9fcb1df553",
+    "runtime/rsr/gripper_feedback.py": "7396bd95377c8d0d36586c79d4912ef7f08c8844b9490e76a265180d8b32a92f",
+    "runtime/rsr/tabletop_unscrew.py": "1381a0591a3ef804c5c07431716c8cc537660e8023417dbff9494a03decbb87b",
+    "benchmark/geometry.py": "9a3b14fbfc64e8f0bc652c616809fd3b87d691c109a6e2a3aa9a42385ab76cfc",
+    "benchmark/judge.py": "a345ea0fff8b511e80ff481cea7cefe24a3e54a80436d420b006e5bac1788422",
+    "benchmark/screw_profiles.py": "2cd51b368f10060cdc89d484447f53c96a39626ef5460138d47118d634944f59",
+    "benchmark/unscrew_audit.py": "79f9c51fe3af5818270a78ac38c10007c32cdaef3bdcc4719ac4182cb0e1a5fa",
+    "benchmark/tabletop_screw.py": "7babd4cc97814046c2e49868a11f8bc2c9b47b0ed481bc0d27e7719afe39f5d4",
+    "benchmark/tabletop_motion.py": "4251157bf4ed817c7120653a5c60bc3918afccab44a78826178f57cfc7c0dc87",
+    "runtime/rsr/phone.py": "007ca8a06149ce9f292d8406bd28af539830bbec8f9d008517441ca0c8991d48",
+    "runtime/rsr/grasp.py": "e0dae88ea9e7f65305d7f0decb6b9a5420a99a13d2508446768865bb9e34ac13",
+    "runtime/rsr/unscrew.py": "1f4c8f537c2a034bcfbd3b945eff5ece04579ea0b1b72c544ba39c5a1ed27e38",
+    "runtime/env/scene_manager/objects/screw.py": "baf71fc09a04bd22bba0c702cc593af203df2d067b56992dbe1d44136eb86589"
+  },
+  "status": "integration_in_progress_thread_protocol_pending",
+  "shared_assets_modified": false
+}

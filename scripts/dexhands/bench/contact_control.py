@@ -1,0 +1,99 @@
+"""Bounded tracking-bias estimate and per-digit native-contact closure latch."""
+
+import numpy as np
+
+
+def grasp_feature_relative(centre, object_rotation, local_feature, hand_position, hand_rotation):
+    """Track the registered material grasp point, retaining rotation about it."""
+    feature = np.asarray(local_feature, dtype=float)
+    if feature.shape != (3,) or not np.isfinite(feature).all():
+        raise ValueError("A finite registered object grasp point is required")
+    world = np.asarray(centre, dtype=float) + object_rotation.apply(feature)
+    return hand_rotation.inv().apply(world - np.asarray(hand_position, dtype=float))
+
+
+def contact_patch_anchor(active, target_path, digit_map, centre, object_rotation):
+    """Return the object material point between two measured contact patches."""
+    patches = {"thumb": [], "index": []}
+    for row in active.values():
+        if target_path not in (row["actor0"], row["actor1"]):
+            continue
+        for actor in (row["actor0"], row["actor1"]):
+            digit = digit_map.get(actor.rsplit("/", 1)[-1])
+            if digit not in patches:
+                continue
+            points = np.asarray(row.get("positions_world_m", []), dtype=float).reshape(-1, 3)
+            if not np.isfinite(points).all():
+                raise ValueError("Nonfinite measured contact position")
+            patches[digit].extend(points.tolist())
+    if not all(patches.values()):
+        return None
+    midpoint = np.mean([np.mean(patches[digit], axis=0) for digit in ["thumb", "index"]], axis=0)
+    return object_rotation.inv().apply(midpoint - np.asarray(centre, dtype=float))
+
+
+def tracking_bias(previous, commanded, measured):
+    # Estimate the position-servo load error, never change the actuator itself.
+    residual = np.asarray(commanded) - np.asarray(measured)
+    if not np.isfinite(residual).all():
+        raise ValueError("Nonfinite native joint tracking error")
+    return np.clip(0.8 * np.asarray(previous) + 0.2 * residual, -0.22, 0.22)
+
+
+def digit_indices(names):
+    result = {}
+    for digit in ["thumb", "index", "middle", "ring", "little"]:
+        aliases = [digit] if digit != "little" else ["little", "pinky"]
+        result[digit] = [i for i, name in enumerate(names) if any(alias in name.lower() for alias in aliases)]
+    if set(sum(result.values(), [])) != set(range(len(names))):
+        raise ValueError("Every native hand joint must map to one physical digit")
+    return result
+
+
+class ContactClosure:
+    def __init__(self, names, preload_rad=0.0):
+        if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
+            raise ValueError("Bounded closure preload required")
+        self.preload_rad = float(preload_rad)
+        self.indices = digit_indices(names)
+        self.counts = {digit: 0 for digit in self.indices}
+        self.latched = {}
+
+    def update(self, requested, previous, fingers, sensor_error=None):
+        if sensor_error:
+            raise RuntimeError("Native contact sensor unavailable during closure")
+        target = np.asarray(requested, float).copy()
+        for digit, indices in self.indices.items():
+            self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
+            if self.counts[digit] >= 2 and digit not in self.latched:
+                self.latched[digit] = np.asarray(previous)[indices].copy()
+            if digit in self.latched:
+                target[indices] = self.latched[digit] + np.clip(
+                    target[indices] - self.latched[digit], -self.preload_rad, self.preload_rad
+                )
+        return target
+
+
+class ClosureTrajectory:
+    """Interpolate a prescreened full-hand path inside manufacturer joint limits."""
+
+    def __init__(self, waypoints, contract, opened, closed):
+        from scripts.g1d.dexterous_prop_adapter import validate_hand_target
+
+        values = np.asarray(waypoints, float)
+        if values.ndim != 2 or len(values) < 2 or values.shape[1] != len(contract["joints"]):
+            raise ValueError("Full-hand closure waypoints required")
+        self.values = np.asarray(
+            [validate_hand_target(dict(joints=contract["joints"], positions_rad=row), contract) for row in values]
+        )
+        if not np.allclose(self.values[0], opened, rtol=0, atol=1e-6) or not np.allclose(
+            self.values[-1], closed, rtol=0, atol=1e-6
+        ):
+            raise ValueError("Closure endpoints must match the admitted preshape and closed pose")
+
+    def target(self, fraction):
+        if not np.isfinite(fraction) or not 0 <= fraction <= 1:
+            raise ValueError("Closure fraction must be in [0, 1]")
+        position = float(fraction) * (len(self.values) - 1)
+        index = min(int(position), len(self.values) - 2)
+        return self.values[index] + (position - index) * (self.values[index + 1] - self.values[index])

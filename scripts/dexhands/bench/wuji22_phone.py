@@ -1,0 +1,372 @@
+"""Wuji2.2 phone grasp, lift, place and release under the original native judge."""
+
+import json
+import os
+from pathlib import Path
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from scripts.dexhands.bench import beans_demo as base
+from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
+from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
+from scripts.dexhands.bench.joint_segments import JointSegments
+from scripts.dexhands.bench.prop_probe import PropProbe
+from scripts.g1d.dexterous_prop_adapter import wrist_target
+
+
+def pivot_pose(tcp, hand_rotation, anchor, axis, angle_deg):
+    axis = np.asarray(axis, float)
+    if axis.shape != (3,) or not np.isfinite(axis).all() or np.linalg.norm(axis) < 1e-8:
+        raise ValueError("Finite measured pinch axis required")
+    turn = Rotation.from_rotvec(axis / np.linalg.norm(axis) * np.radians(angle_deg))
+    return np.asarray(anchor) + turn.apply(np.asarray(tcp) - anchor), turn * hand_rotation
+
+
+class PhoneTask(JointSegments, PropProbe):
+    prop_label = "phone"
+    expected_task = "g1d_put_phone_into_the_box"
+
+    def __init__(self, env):
+        super().__init__(env)
+        # Phone pickup need not remain upright; the unchanged native judge
+        # requires the final phone to lie correctly inside the box.
+        self.gate = GraspGate(max_upright_deg=None)
+        if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
+            raise ValueError("Only the original phone task with Wuji2.2 is admitted")
+        self.released = self.verified_lift = False
+        self.pinch_plan = self.case.get("pinch_plan", {})
+        if "goal" in self.pinch_plan:
+            self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(self.pinch_plan["goal"])]
+        for arm in self.arms:
+            self.hand[arm.grip_key] = base.demo.as_np(
+                arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)]
+            ).copy()
+        # Unused digits stay at their measured reset posture. The previous
+        # generic tucked posture produced a native ring/pinky self-collision.
+        if self.case.get("preserve_unused_reset", True):
+            self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+            self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+        self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
+        if self.expected_task == "g1d_put_phone_into_the_box":
+            env.phone_monitor.update()
+        if "shoulder_yaw_upper_rad" in self.pinch_plan:
+            planner = self.planners[self.active_arm.arm_key]
+            planner.upper[2] = min(planner.upper[2], float(self.pinch_plan["shoulder_yaw_upper_rad"]))
+        if "shoulder_roll_upper_rad" in self.pinch_plan:
+            planner = self.planners[self.active_arm.arm_key]
+            planner.upper[1] = min(planner.upper[1], float(self.pinch_plan["shoulder_roll_upper_rad"]))
+        from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
+        from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table
+
+        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+        contract = json.loads((root / "model_contract.json").read_text())
+        self.closure_path = (
+            ClosureTrajectory(
+                self.case["closure_path_rad"], contract["hands"]["right"], self.open_hand, self.closed_hand
+            )
+            if self.case.get("closure_path_rad") is not None
+            else None
+        )
+        self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])
+        self.table_hull, self.table_paths = native_table(self)
+        self.arm_mesh_guard = ArmMeshGuard(self)
+        self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
+            self.active_arm, q
+        )[0]
+
+    def refresh_phone_guard(self, arm):
+        from scripts.dexhands.bench.hand_mesh_screen import object_hull
+
+        guard = self.arm_mesh_guard
+        phone = object_hull(self, "phone")
+        guard.scene_obstacles = (
+            [self.table_hull] + object_hull(self, "box", separate=True) + object_hull(self, "cradle", separate=True)
+        )
+        guard.scene_carried = []
+        held = arm.arm_key in self.grasp_hand
+        if held and not getattr(self, "phone_pivoting", False):
+            position, rotation = arm.pose()
+            guard.scene_carried = [
+                dict(
+                    name="phone",
+                    anchor_link=arm.robot.ee_link_name,
+                    vertices_local=rotation.inv().apply(phone["vertices"] - position),
+                )
+            ]
+        else:
+            guard.scene_obstacles.append(phone)
+        guard.scene_allowed_pairs = [
+            (name, "phone")
+            for name, *_ in guard.geometry.colliders
+            if (held or self.released) and name.startswith(("r_thumb_", "r_index_"))
+        ]
+
+    def move(self, *args, **kwargs):
+        if self.expected_task == "g1d_put_phone_into_the_box" and self.verified_lift:
+            self.refresh_phone_guard(args[0] if args else kwargs["arm"])
+        yield from super().move(*args, **kwargs)
+
+    def pivot_phone(self, arm, angle):
+        if not np.isfinite(angle) or abs(angle) > 60:
+            raise ValueError("Bounded in-hand pivot proposal required")
+        centre, rotation, *_ = self.object("target")
+        row = self.telemetry.sample()["target"]
+        anchor = centre + rotation.apply(row["grasp_feature_local_m"])
+        tcp, hand_rotation = arm.grasp_point().copy(), arm.pose()[1]
+        axis = hand_rotation.apply(self.case["hand_proposal"]["pinch_axis_hand_frame"])
+        self.phone_pivoting = True
+        try:
+            for value in np.linspace(0, angle, max(1, int(np.ceil(abs(angle) / 15))) + 1)[1:]:
+                point, orientation = pivot_pose(tcp, hand_rotation, anchor, axis, value)
+                self.planners[arm.arm_key].preferred_seeds = [arm.q().copy()]
+                yield from self.move(
+                    arm,
+                    point,
+                    orientation,
+                    self.closed_hand,
+                    45,
+                    "pivot_phone_at_measured_contact_" + str(round(value)),
+                )
+                yield from self.wait_pose(arm, "target", point, orientation)
+        finally:
+            self.phone_pivoting = False
+
+    def object(self, label):
+        return super().object(self.prop_label if label == "target" else label)
+
+    @property
+    def grasp_validated(self):
+        return self.verified_lift
+
+    def check_held(self):
+        if self.native_safety():
+            raise GraspFailure("original_task_safety: " + self.native_safety())
+        row = self.telemetry.sample()["target"]
+        if self.gate.acquired and not self.released and not {"thumb", "index"} <= set(row["fingers"]):
+            raise GraspFailure("opposed_phone_contact_lost")
+        if not self.released:
+            super().check_held()
+
+    def finish_check(self):
+        if not self.verified_lift or not self.native_passed() or not bool(self.env.task_success[0]):
+            raise GraspFailure("original_phone_complete_task_not_passed")
+
+    def native_safety(self):
+        return self.env.phone_monitor.safety_violation
+
+    def native_passed(self):
+        return self.env.phone_monitor.update()
+
+    def grip_actions(self):
+        arm = self.active_arm
+        self.phase = "plan_full_" + self.prop_label + "_task"
+        yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+        centre, object_rotation, extent, _, _ = self.object("target")
+        point = centre + object_rotation.apply(
+            self.pinch_plan.get("object_point_local_m", [extent[0] / 2 - 0.012, -extent[1] / 2 + 0.012, 0])
+        )
+        hover_height = float(self.pinch_plan.get("hover_height_m", 0.07))
+        lift_height = float(self.pinch_plan.get("lift_height_m", 0.12))
+        self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_hand
+        rotation = None
+        reports = []
+        from scripts.dexhands.bench.hand_mesh_screen import object_hull
+
+        labels = (
+            [self.prop_label, "box", "cradle"]
+            if self.expected_task.endswith("box")
+            else [self.prop_label, "folder_home"]
+        )
+        obstacles = [self.table_hull] + [object_hull(self, label) for label in labels]
+        for sign in [self.pinch_plan["axis_sign"]] if self.pinch_plan else [-1, 1]:
+            for angle in (
+                [self.pinch_plan["yaw_deg"]]
+                if self.pinch_plan
+                else [0, 45, -45, 90, -90, 135, -135, 180, -15, 15, -30, 30]
+            ):
+                tangent = (
+                    object_rotation.apply(self.pinch_plan["finger_tangent_object"])
+                    if "finger_tangent_object" in self.pinch_plan
+                    else Rotation.from_euler("z", angle, degrees=True).apply([-1, 0, 0])
+                )
+                closing_axis = (
+                    object_rotation.apply(self.pinch_plan["closing_axis_object"])
+                    if "closing_axis_object" in self.pinch_plan
+                    else [0, 0, sign]
+                )
+                _, candidate = wrist_target(self.case["hand_proposal"], point, closing_axis, tangent, [0, 0, -1])
+                for offset in (
+                    [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
+                ):
+                    approach = point + offset
+                    open_clear, why = self.hand_mesh_screen.clear(
+                        point, candidate, self.case["hand_proposal"], obstacles
+                    )
+                    closed_clear, why_closed = self.hand_mesh_screen.clear(
+                        point,
+                        candidate,
+                        self.case["closed_proposal"],
+                        obstacles,
+                        allowed_label=self.prop_label,
+                        reach=self.case["hand_proposal"]["pinch_midpoint_hand_frame_m"],
+                    )
+                    if not open_clear or not closed_clear:
+                        reports.append(
+                            dict(
+                                axis_sign=sign,
+                                yaw_deg=angle,
+                                approach_offset_m=offset,
+                                accepted=False,
+                                mesh_rejection=why or why_closed,
+                                native_validated=False,
+                            )
+                        )
+                        continue
+                    targets = [point, approach, approach + [0, 0, hover_height], point + [0, 0, lift_height]]
+                    accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
+                    reports.append(
+                        dict(
+                            axis_sign=sign,
+                            yaw_deg=angle,
+                            approach_offset_m=offset,
+                            accepted=accepted,
+                            **self.planners[arm.arm_key].last_report,
+                        )
+                    )
+                    if accepted:
+                        rotation = candidate
+                        break
+                if rotation is not None:
+                    break
+            if rotation is not None:
+                break
+        self.planning_reports["lateral_phone_pinch"] = dict(proposals=reports, native_validated=False)
+        if rotation is None:
+            raise GraspFailure("no_reachable_lateral_phone_pinch")
+        self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
+        self.phase = "preshape_" + self.prop_label + "_at_home"
+        hand_start = self.hand[arm.grip_key].copy()
+        home_q = arm.q().copy()
+        for index in range(60):
+            self.check_held()
+            yield self.command(
+                arm,
+                arm.grasp_point(),
+                arm.pose()[1],
+                hand_start + (index + 1) / 60 * (self.open_hand - hand_start),
+                joint_target=home_q,
+            )
+        for goal, phase, frames in [
+            (approach + [0, 0, hover_height], "hover_" + self.prop_label, 120),
+            (approach, "approach_" + self.prop_label + "_edge", 90),
+            (point, "align_" + self.prop_label + "_pinch", 90),
+        ]:
+            yield from self.move(arm, goal, rotation, self.open_hand, frames, phase)
+            yield from self.wait_pose(arm, "target", goal, rotation)
+        self.phase = "close_" + self.prop_label + "_thumb_index"
+        closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
+        anchor = self.object("target")[0].copy()
+        for index in range(90):
+            if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
+                raise GraspFailure("phone_displaced_during_close")
+            self.check_held()
+            row = self.telemetry.sample()["target"]
+            fraction = (index + 1) / 90
+            if row["sensor_error"]:
+                raise GraspFailure("native_contact_sensor_unavailable_" + self.prop_label)
+            if self.closure_path is not None:
+                # Preserve the opposed pad path through contact; latching every
+                # digit joint at first touch prevented the final pad orientation.
+                hand = self.closure_path.target(fraction)
+            else:
+                hand = closure.update(
+                    self.open_hand + fraction * (self.closed_hand - self.open_hand),
+                    self.hand[arm.grip_key],
+                    row["fingers"],
+                    row["sensor_error"],
+                )
+            yield self.command(arm, point, rotation, hand)
+        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
+        lift = point + [0, 0, lift_height]
+        yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_" + self.prop_label)
+        yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
+        self.verified_lift = True
+        return arm, lift, rotation
+
+    def actions(self):
+        arm, lift, rotation = yield from self.grip_actions()
+        if self.case.get("phone_inhand_pivot_deg"):
+            yield from self.pivot_phone(arm, float(self.case["phone_inhand_pivot_deg"]))
+        self.refresh_phone_guard(arm)
+        seeds = self.case.get("phone_placement_seeds", [])
+        if seeds:
+            self.planners[arm.arm_key].preferred_seeds = [np.asarray(q, float) for q in seeds]
+        # Compensate the measured object-to-hand transform, not an assumed TCP centre.
+        phone_centre, phone_rotation, _, _, _ = self.object("target")
+        box_centre, box_rotation, _, _, box_top = self.object("box")
+        goal_centre = np.r_[box_centre[:2], box_top + 0.04]
+        from scripts.datagen.original_phone_geometry import resting_support
+
+        support, support_report = resting_support(np.asarray(self.env.phone_monitor.phone["points_local"]))
+        self.planning_reports["phone_resting_support"] = support_report
+        desired_phone = box_rotation * Rotation.from_euler("z", -90, degrees=True) * support
+        delta = desired_phone * phone_rotation.inv()
+        goal_rotation = delta * arm.pose()[1]
+        goal = goal_centre + delta.apply(arm.grasp_point() - phone_centre)
+        approach_height = float(self.case.get("phone_approach_height_m", 0.06))
+        if not np.isfinite(approach_height) or not 0.02 <= approach_height <= 0.10:
+            raise ValueError("Bounded phone placement approach required")
+        yield from self.move(
+            arm, goal + [0, 0, approach_height], goal_rotation, self.closed_hand, 150, "transfer_phone_above_box"
+        )
+        yield from self.wait_pose(arm, "target", goal + [0, 0, approach_height], goal_rotation)
+        yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
+        yield from self.wait_pose(arm, "target", goal, goal_rotation)
+        self.released = True
+        self.gate.acquired.clear()
+        self.gate.lifted.clear()
+        self.grasp_hand.pop(arm.arm_key, None)
+        start = self.hand[arm.grip_key].copy()
+        self.phase = "release_phone_into_box"
+        for index in range(60):
+            self.check_held()
+            yield self.command(arm, goal, goal_rotation, start + (index + 1) / 60 * (self.open_hand - start))
+        retreat = goal + [0.10, 0, 0.14]
+        yield from self.move(arm, retreat, goal_rotation, self.open_hand, 120, "withdraw_phone_hand")
+        yield from self.wait_pose(arm, "target", retreat, goal_rotation)
+        self.phase = "original_phone_final_stability"
+        for _ in range(120):
+            self.check_held()
+            if self.env.phone_monitor.update():
+                return
+            yield self.command(arm, retreat, goal_rotation, self.open_hand)
+        raise GraspFailure("original_phone_final_stability_not_met")
+
+
+def eval_one_episode(TASK_ENV, model_client):
+    original = base.CupPour
+    try:
+        base.CupPour = PhoneTask
+        return base.eval_one_episode(TASK_ENV, model_client)
+    finally:
+        base.CupPour = original
+        monitor = TASK_ENV.phone_monitor
+        output = Path(os.environ["ROBORSR_EPISODE_DIR"])
+        if monitor is not None and output.exists():
+            (output / "original_phone_summary.json").write_text(json.dumps(monitor.summary(), indent=2))
+            if monitor.frames:
+                np.savez_compressed(output / "original_phone_native.npz", **monitor.privileged())
+
+
+if __name__ == "__main__":
+    gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
+    base.demo.main(
+        extra_kit_args=(
+            "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
+            f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+        ),
+        policy_module="scripts.dexhands.bench.wuji22_phone",
+    )

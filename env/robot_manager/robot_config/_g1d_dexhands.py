@@ -2,6 +2,7 @@
 
 import ast
 import json
+import os
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
@@ -104,7 +105,8 @@ def get_config(model):
     config = base_config()
     config.spawn.func = spawn
     config.spawn.asset_path = str(directory / "robot.urdf")
-    config.spawn.usd_dir = str(directory / "usd")
+    cache = os.environ.get("ROBORSR_USD_CACHE_DIR")
+    config.spawn.usd_dir = str(Path(cache) / model) if cache else str(directory / "usd")
     config.spawn.collider_type = "convex_hull"
     config.spawn.rigid_props.disable_gravity = False
     source = ET.parse(directory / "robot.urdf").getroot()

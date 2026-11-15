@@ -10,7 +10,7 @@ from isaacsim.core.utils.string import find_unique_string_name
 import numpy as np
 from omegaconf import DictConfig
 import omni.usd
-from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade
+from pxr import Gf, PhysxSchema, Sdf, Usd, UsdGeom, UsdShade
 import torch
 
 from env.scene_manager.layout_manager import LayoutManager
@@ -54,6 +54,10 @@ class RigidObject(SingleRigidPrim, SingleGeometryPrim):
         self.instance_config = inst_config
         self.visual_config = self.instance_config.get("visual", {})
         self.physics_config = self.instance_config.get("physics", {})
+        if self.physics_config.get("contact_report", False):
+            # Subscribe before native actor creation. Adding this after reset
+            # yields a valid tensor view with zero contact reports.
+            PhysxSchema.PhysxContactReportAPI.Apply(prim).CreateThresholdAttr(0.0)
 
         self.env_origin = env_origin
         if isinstance(self.env_origin, torch.Tensor):

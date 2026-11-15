@@ -1,0 +1,174 @@
+import unittest
+
+import numpy as np
+
+from scripts.dexhands.bench.contact_control import (
+    ClosureTrajectory,
+    ContactClosure,
+    contact_patch_anchor,
+    grasp_feature_relative,
+    tracking_bias,
+)
+
+
+class ContactControlTests(unittest.TestCase):
+    def test_contact_geometry_survives_replay_and_malformed_frames_fail(self):
+        from scripts.datagen.original_phone_contacts import replay_events
+
+        event = dict(
+            event="found",
+            actor0="/phone",
+            actor1="/robot/r_index",
+            collider0="/phone/shape",
+            collider1="/robot/r_index/shape",
+            impulses=[[0, 0, 0.01]],
+            positions_world_m=[[0, 0, 0.8]],
+            normals_world=[[0, 0, 1]],
+        )
+        active, count = replay_events({}, [dict(callback_id=1, contacts=[event])])
+        self.assertEqual(count, 1)
+        self.assertEqual(next(iter(active.values()))["positions_world_m"], [[0, 0, 0.8]])
+        with self.assertRaises(ValueError):
+            replay_events({}, [dict(callback_id=1, contacts=[event | dict(positions_world_m=[])])])
+        legacy = {k: v for k, v in event.items() if k not in ["positions_world_m", "normals_world"]}
+        self.assertEqual(replay_events({}, [dict(callback_id=1, contacts=[legacy])])[1], 1)
+
+    def test_native_contact_anchor_keeps_the_actual_edge_and_rejects_bad_positions(self):
+        from scipy.spatial.transform import Rotation
+
+        centre = np.array([0.2, -0.4, 0.8])
+        mapping = {"r_thumb": "thumb", "r_index": "index"}
+        active = {
+            "a": dict(
+                actor0="/folder", actor1="/robot/r_thumb", positions_world_m=[(centre + [0, -0.16, -0.008]).tolist()]
+            ),
+            "b": dict(
+                actor0="/robot/r_index", actor1="/folder", positions_world_m=[(centre + [0, -0.16, 0.008]).tolist()]
+            ),
+        }
+        anchor = contact_patch_anchor(active, "/folder", mapping, centre, Rotation.identity())
+        np.testing.assert_allclose(anchor, [0, -0.16, 0], atol=1e-12)
+        pivot = centre + anchor
+        rotated = Rotation.from_euler("x", 90, degrees=True)
+        moved_centre = pivot - rotated.apply(anchor)
+        np.testing.assert_allclose(moved_centre + rotated.apply(anchor), pivot, atol=1e-12)
+        self.assertIsNone(contact_patch_anchor({}, "/folder", mapping, centre, Rotation.identity()))
+        active["a"]["positions_world_m"] = [[float("nan"), 0, 0]]
+        with self.assertRaises(ValueError):
+            contact_patch_anchor(active, "/folder", mapping, centre, Rotation.identity())
+
+    def test_material_grasp_anchor_distinguishes_pivot_from_slip(self):
+        from scipy.spatial.transform import Rotation
+
+        local = np.array([0, -0.04, 0.002])
+        hand = Rotation.from_euler("z", 35, degrees=True)
+        point = np.array([0.1, -0.4, 0.8])
+        initial = Rotation.identity()
+        pivot = np.array([0.13, -0.39, 0.82])
+        centre = pivot - local
+        reference = grasp_feature_relative(centre, initial, local, point, hand)
+        rotated = Rotation.from_euler("x", 25, degrees=True)
+        rotated_centre = pivot - rotated.apply(local)
+        np.testing.assert_allclose(
+            grasp_feature_relative(rotated_centre, rotated, local, point, hand), reference, atol=1e-12
+        )
+        self.assertGreater(np.linalg.norm(rotated_centre - centre), 0.01)
+        slipped = grasp_feature_relative(rotated_centre + [0.012, 0, 0], rotated, local, point, hand)
+        self.assertAlmostEqual(float(np.linalg.norm(slipped - reference)), 0.012)
+
+    def test_closure_trajectory_follows_intermediate_pose_not_endpoint_blend(self):
+        contract = dict(
+            joints=["thumb", "index"], limits={name: dict(lower=-1, upper=1) for name in ["thumb", "index"]}
+        )
+        path = ClosureTrajectory([[0, 0], [0.2, -0.4], [0.6, 0.2]], contract, [0, 0], [0.6, 0.2])
+        np.testing.assert_allclose(path.target(0.5), [0.2, -0.4])
+        np.testing.assert_allclose(path.target(0.75), [0.4, -0.1])
+        np.testing.assert_allclose(path.target(1), [0.6, 0.2])
+        for values in [[[0, 0], [2, 0.2]], [[0, 0], [float("nan"), 0.2]], [[0, 0]]]:
+            with self.assertRaises(ValueError):
+                ClosureTrajectory(values, contract, [0, 0], [0.6, 0.2])
+        with self.assertRaises(ValueError):
+            ClosureTrajectory([[0, 0], [0.6, 0.3]], contract, [0, 0], [0.6, 0.2])
+        with self.assertRaises(ValueError):
+            path.target(1.01)
+
+    def test_load_error_compensation_converges_without_changing_drives(self):
+        goal, load, bias = np.zeros(7), np.array([0, -0.14, 0, 0, 0, 0, 0]), np.zeros(7)
+        commanded = goal.copy()
+        for _ in range(60):
+            measured = commanded - load
+            bias = tracking_bias(bias, commanded, measured)
+            commanded = goal + bias
+        np.testing.assert_allclose(measured, goal, atol=1e-5)
+        np.testing.assert_allclose(bias, load, atol=1e-5)
+
+    def test_tracking_bias_is_bounded_and_rejects_nonfinite(self):
+        np.testing.assert_allclose(tracking_bias(np.zeros(7), np.ones(7) * 20, np.zeros(7)), 0.22)
+        with self.assertRaises(ValueError):
+            tracking_bias(np.zeros(7), np.full(7, np.nan), np.zeros(7))
+
+    def test_contacted_digit_stops_closing_while_thumb_continues(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(names)
+        previous = np.ones(5) * 0.2
+        first = closure.update(np.ones(5) * 0.3, previous, ["little"])
+        second = closure.update(np.ones(5) * 0.4, first, ["little"])
+        self.assertEqual(second[-1], 0.3)
+        self.assertEqual(second[0], 0.4)
+        third = closure.update(np.ones(5) * 0.6, second, [])
+        self.assertEqual(third[-1], 0.3)
+        self.assertEqual(third[0], 0.6)
+        with self.assertRaises(RuntimeError):
+            closure.update(third, third, [], "missing")
+
+    def test_optional_preload_stays_between_contact_latch_and_requested_target(self):
+        closure = ContactClosure(["thumb", "index", "middle", "ring", "pinky"], preload_rad=0.06)
+        first = closure.update(np.ones(5) * 0.3, np.ones(5) * 0.2, ["thumb", "index"])
+        second = closure.update(np.ones(5) * 0.5, first, ["thumb", "index"])
+        np.testing.assert_allclose(second[:2], 0.36)
+        self.assertTrue(np.all(second <= 0.5))
+        third = closure.update(np.ones(5) * 0.32, second, ["thumb", "index"])
+        np.testing.assert_allclose(third[:2], 0.32)
+        with self.assertRaises(ValueError):
+            ContactClosure(["thumb"], preload_rad=0.2)
+
+    def test_unknown_joint_is_rejected(self):
+        with self.assertRaises(ValueError):
+            ContactClosure(["palm_motor"])
+
+
+class CupForbiddenContactTest(unittest.TestCase):
+    def test_only_assigned_native_finger_cup_contacts_are_exempted(self):
+        from scripts.dexhands.bench.grasp_telemetry import cup_forbidden_impulse
+
+        def row(a, b):
+            return dict(
+                actor0=a,
+                actor1=b,
+                collider0=a + "/shape",
+                collider1=b + "/shape",
+                event="found",
+                impulses=[[0.001, 0, 0]],
+            )
+
+        robots = ["/robot/left_thumb", "/robot/right_index", "/robot/r_ring", "/robot/r_pinky"]
+        intended = {tuple(sorted((robots[0], "/cup/source"))), tuple(sorted((robots[1], "/cup/target")))}
+        good = [row(robots[0], "/cup/source"), row(robots[1], "/cup/target")]
+        self.assertEqual(cup_forbidden_impulse([dict(contacts=good)], robots, {}, intended)[0], 0.0)
+        bad = good + [row(robots[0], "/cup/target"), row(robots[2], robots[3])]
+        original = len(bad)
+        self.assertGreater(cup_forbidden_impulse([dict(contacts=bad)], robots, {}, intended)[0], 1e-6)
+        self.assertEqual(len(bad), original)
+
+    def test_debug_horizon_is_finite_and_does_not_change_default(self):
+        from scripts.dexhands.bench.beans_demo import control_step_limit
+
+        self.assertEqual(control_step_limit({}), 2700)
+        self.assertEqual(control_step_limit(dict(control_step_limit=5400)), 5400)
+        for value in [0, 5401, True, 2700.0]:
+            with self.assertRaises(ValueError):
+                control_step_limit(dict(control_step_limit=value))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,16 @@
+{
+  "zh": [
+    "双手分别拿起<source_cup>和<target_cup>并抬离桌面，在空中把<source_cup>中的<beans>倒入<target_cup>，再将<source_cup>恢复直立。",
+    "用两只手各拿一只杯子，抬起<source_cup>和<target_cup>，在空中将<beans>从<source_cup>倒入<target_cup>，然后扶正<source_cup>。",
+    "分别握住<source_cup>与<target_cup>并举离桌面，保持两杯腾空，把<beans>倒进<target_cup>，再把<source_cup>转回直立。",
+    "双手拿起两只杯子，让<source_cup>中的<beans>在空中倒入<target_cup>，倒完后将<source_cup>回正。",
+    "把<source_cup>和<target_cup>分别拿在两只手中并抬起，保持两杯离开桌面，倒豆后让<source_cup>恢复直立。"
+  ],
+  "en": [
+    "Pick up the <source_cup> and the <target_cup>, one in each hand, pour the <beans> into the <target_cup> while holding both cups off the table, then return the <source_cup> upright.",
+    "Lift the <source_cup> and the <target_cup> with one cup in each hand, pour the <beans> from the <source_cup> into the <target_cup> in midair, then straighten the <source_cup>.",
+    "Hold both cups above the table, pour the <beans> from the <source_cup> into the <target_cup>, and bring the <source_cup> back upright.",
+    "Grasp the <source_cup> and the <target_cup> with separate hands, lift both, pour the <beans> between them, and turn the <source_cup> upright again.",
+    "Use both hands to lift the <source_cup> and the <target_cup>, pour the <beans> into the <target_cup> without resting either cup on the table, then straighten the <source_cup>."
+  ]
+}

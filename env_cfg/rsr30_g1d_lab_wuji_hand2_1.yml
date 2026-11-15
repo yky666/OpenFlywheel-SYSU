@@ -1,0 +1,21 @@
+config:
+  camera: g1d_dexhands_camera
+  robot: rsr30_g1d_lab_wuji_hand2_1
+  scene: default
+  sim: roborsr_dex30
+config_name: rsr30_g1d_lab_wuji_hand2_1
+observation:
+  collect_freq: 30
+  robot:
+    ee_state: measured
+    joint_states: true
+    world_ee_state: true
+  vision:
+    approximate_depth: false
+    cameras:
+    - cam_head
+    - cam_head_right
+    depth: false
+    extrinsic_matrix: false
+    intrinsic_matrix: false
+    shape: true

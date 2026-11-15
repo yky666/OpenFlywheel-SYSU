@@ -1,0 +1,239 @@
+{
+  "schema": "roborsr.task.v1",
+  "id": "g1d_bimanual_unscrew",
+  "name_zh": "双手拧瓶盖",
+  "kind": "single",
+  "status": "candidate_native_expert_integration",
+  "control_hz": 30,
+  "physics_hz": 300,
+  "max_steps": 5400,
+  "final_hold_steps": 30,
+  "roles": [
+    "bottle",
+    "cap",
+    "cap_zone"
+  ],
+  "variants": [
+    "nongfu_original_pitch_v1"
+  ],
+  "stages": [
+    {
+      "id": "bimanual_grasp",
+      "description_zh": "两手分别接触并夹持瓶身与瓶盖",
+      "all": [
+        {
+          "metric": "bottle.held",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "cap.held",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "mechanism.different_hands",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "hold_steps": 15,
+      "weight": 0.25
+    },
+    {
+      "id": "unscrew",
+      "description_zh": "瓶身受约束，瓶盖逆时针转动至少两圈并沿螺纹上升",
+      "all": [
+        {
+          "metric": "cap.relative_turns",
+          "op": "ge",
+          "value": 2.0
+        },
+        {
+          "metric": "cap.axial_rise_m",
+          "op": "ge",
+          "value": 0.0054
+        },
+        {
+          "metric": "bottle.stabilized",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "bottle.held",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "cap.held",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "hold_steps": 15,
+      "weight": 0.25
+    },
+    {
+      "id": "separate",
+      "description_zh": "瓶盖脱开螺纹并与瓶身距离≥3cm",
+      "all": [
+        {
+          "metric": "cap.thread_disengaged",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "cap.separation_m",
+          "op": "ge",
+          "value": 0.03
+        }
+      ],
+      "hold_steps": 15,
+      "weight": 0.25
+    },
+    {
+      "id": "place_cap",
+      "description_zh": "瓶盖放入目标区松手，瓶身直立",
+      "all": [
+        {
+          "metric": "cap.in_zone",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "cap.released",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "cap.stable",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "bottle.tilt_deg",
+          "op": "le",
+          "value": 15
+        }
+      ],
+      "hold_steps": 15,
+      "weight": 0.25
+    }
+  ],
+  "final_all": [
+    {
+      "metric": "cap.thread_disengaged",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "cap.in_zone",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "cap.released",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "cap.stable",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "bottle.tilt_deg",
+      "op": "le",
+      "value": 15
+    },
+    {
+      "metric": "bottle.held",
+      "op": "eq",
+      "value": true
+    }
+  ],
+  "failure_rules": [
+    {
+      "metric": "safety.robot_collision",
+      "op": "eq",
+      "value": true,
+      "reason": "robot_collision"
+    },
+    {
+      "metric": "safety.object_dropped",
+      "op": "eq",
+      "value": true,
+      "reason": "object_dropped"
+    },
+    {
+      "metric": "safety.solver_invalid",
+      "op": "eq",
+      "value": true,
+      "reason": "solver_invalid"
+    },
+    {
+      "metric": "safety.base_moved",
+      "op": "eq",
+      "value": true,
+      "reason": "base_moved"
+    },
+    {
+      "metric": "safety.idle_arm_moved",
+      "op": "eq",
+      "value": true,
+      "reason": "phase_inactive_arm_drift"
+    },
+    {
+      "metric": "safety.motion_limit_violation",
+      "op": "eq",
+      "value": true,
+      "reason": "motion_limit_violation"
+    },
+    {
+      "metric": "safety.bottle_tipped",
+      "op": "eq",
+      "value": true,
+      "reason": "bottle_tipped"
+    }
+  ],
+  "required_metrics": [
+    "bottle.held",
+    "bottle.stabilized",
+    "bottle.tilt_deg",
+    "cap.axial_rise_m",
+    "cap.held",
+    "cap.in_zone",
+    "cap.relative_turns",
+    "cap.released",
+    "cap.separation_m",
+    "cap.stable",
+    "cap.thread_disengaged",
+    "mechanism.different_hands",
+    "safety.object_dropped",
+    "safety.robot_collision",
+    "safety.solver_invalid",
+    "safety.base_moved",
+    "safety.idle_arm_moved",
+    "safety.motion_limit_violation",
+    "safety.bottle_tipped"
+  ],
+  "threshold_source": "User confirmed original Nongfu asset: 2 turns / 5.4 mm on 2026-10-29",
+  "scope": "four_fixed_base_tabletop_suite",
+  "geometry": "complete_source_visual_and_collision_points_per_native_body",
+  "grasp_contract": "left hand bilateral bottle contact and right hand bilateral cap contact; retained at thread completion",
+  "release_contract": "no_robot_contact_with_cap_and_right_hand_both_fingers_open",
+  "intentional_contact_contract": {
+    "bottle_hand": "left fingers on the bottle",
+    "cap_hand": "right fingers on the cap and its source neck hulls within the initial cap bounds expanded by 6 mm",
+    "excluded": "wrist, palm, barrel contact by cap hand, other robot parts and environment",
+    "physical_success_unchanged": "actual bilateral contact, distinct hands, 2 relative turns / 5.4 mm thread rise, separation, release and stability"
+  },
+  "data_quality": {
+    "cap_grasp_forearm_target_deg": 5.0,
+    "cap_grasp_forearm_tolerance_deg": 1.0,
+    "initial_stationary_grasp_controls": 20,
+    "stationary_joint_velocity_rad_s": 0.05,
+    "forearm_definition": "right_elbow_link to right_wrist_roll_link relative to horizontal",
+    "scope": "first stationary bimanual cap grasp before unscrewing; both arms reported separately"
+  }
+}

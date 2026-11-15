@@ -1,3 +1,8 @@
+## 2026-11-15 Receiver Cartesian alignment
+- Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
+- Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
+- Preserve original cup walls, contact rules, actuator limits, particle success and complete-task/QA gates.
+- Both real cameras for failed 1126-frame attempt are rendered and published; no complete native success yet.
 # Project Handoff
 
 更新时间：2026-11-12
@@ -73,8 +78,11 @@
 
 ## 最近任务
 
-- 2026-11-15 `roborsr/platform-startup-20261115`：NFS inventory scan blocked HTTP listening and Web deploy health for >10 min. Bind HTTP before one serialized background scan; coalesce rescan requests with explicit 202/status, retain cached registrations and authentication. Stdlib concurrency/error/retry tests and syntax/lint pass; broader repo tests retain qc_lerobot collection failure.
-
+### 2026-11-15 学校独立远端恢复
+- 新建独立私有仓库 `yky666/BanzhiFlywheel-SYSU`，不依赖原 fork 网络；保留备份中的主仓历史与许可证。
+- 仿真主仓使用 main，学校 Web 源码保存为 school-web 分支，Web 子模块 URL 与提交改为同一独立仓库。
+- 服务器运行服务与业务状态不随远端恢复更新；迁移环境和成员隔离说明见 docs/migration-21197-20261112.md。
+- 恢复验证、LFS 可用范围和缺口记录于运维恢复报告，历史内容未宣称超出本地备份范围。
 
 - **2026-11-11/12 按名字拿任意物体 `g1d_pick_anything_5056` 发布**（`chongzheng/datagen-pick-anything`，[PR #241](https://github.com/Zheng-Chong/BanzhiFlywheel/pull/241)）：任务、物体池（共享库有三级名字的可抓物体 551 件、44 大类，`scripts/objects/pick_anything_pool.json`）、布局（目标 + 3–5 件干扰物，约一半含同大类；布局 i 的目标是固定洗牌的第 i mod 551 件）、专家 v2（`pick_anything_actions`：顶部抓到物体顶下 1.2 cm、慢下降，目标离开中线）、验收 `pick_anything_v1`（最后 30 帧目标抬高 ≥8 cm，干扰物水平 <3 cm、竖直 <2 cm）。16 个候选 folder（720–735，各 551 布局、target 313）在 Slurm 11 路 + `5090-2` 5 路采集，6074 次尝试 5063 合格；导出 5056 条 / 1165481 帧、3642 种指令，464 件物体当过目标（44 大类全覆盖），87 件抓不起来（宽 / 高的积木和瓶子）。
   发布：ModelScope 私有 `ChongZheng/g1d_pick_anything_5056` revision `56d5c0a6…`（253 文件逐个核对，匿名 404），OBS `datasets/g1d_pick_anything_5056/` 和 `_qc_eval_result/`（15168 个 mp4 已 `r2s publish`，round `g1d_pick_anything-r1`）；registry 条目 `released`。新增 `export.py --shards/--workers`（分片并行转换后 `aggregate_datasets` 合并；转换器编码队列不设上限，内存随分片长度涨：48 片 × 105 条在 384 GB OOM，160 片 × 32 条、40 并发峰值约 360 GB，79 min）。
