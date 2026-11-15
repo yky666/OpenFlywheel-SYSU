@@ -1,5 +1,8 @@
 # School Web handoff
 
+2026-11-15 Distinguish archived single-right-hand cap probe from current bilateral-grasp debugging. Show hand-specific outer-palm correction and pending full screw trajectory. Update GPU policy text to 512 MiB holders on GPUs1–3, GPU0 released.
+
+
 2026-11-15 roborsr/bench: wait for the simulation backend’s explicit asynchronous scan status before showing sync totals; preserve legacy synchronous responses. In-flight/zero-frame Bench cases show pending verdicts rather than archived failure values.
 
 2026-11-15 roborsr/bench: focus the live page on Wuji2.2; expose the five independent QA stages and omit video buttons for zero-frame initialization failures. Historical physical failures remain playable. Native and standard-QA success still require separate evidence. Validation: JS syntax and RoboRSR/account route tests pass; broader suites hit existing low-disk upload rejections and member-sim 30 s timeout.
