@@ -15,19 +15,23 @@ class PropScopeTests(unittest.TestCase):
         point = np.array([0.15, -0.42, 0.935])
         for side, sign in [("left", -1), ("right", 1)]:
             proposal = dict(
-                pinch_midpoint_hand_frame_m=[0.066, sign * 0.084, -0.117],
-                pinch_axis_hand_frame=[-0.202, -sign * 0.234, -0.951],
+                pinch_midpoint_hand_frame_m=[0.03, sign * 0.065, -0.12],
+                pinch_axis_hand_frame=[-1, 0, 0],
             )
             position, rotation = outer_palm_target(proposal, point, side)
-            self.assertGreater(sign * (position[0] - point[0]), 0.08)
-            self.assertGreater(np.dot(rotation.apply([0, sign, 0]), [-sign, 0, 0]), 0.9)
-            for swivel in [-180, -90, -30, 30, 90, 180]:
+            self.assertGreater(sign * (position[0] - point[0]), 0.06)
+            self.assertGreater(np.dot(rotation.apply([0, sign, 0]), [-sign, 0, 0]), 0.8)
+            for swivel in [0, -15, -30] if side == "left" else [0, 15, 30]:
                 root, turned = outer_palm_target(proposal, point, side, swivel)
-                self.assertGreater(sign * (root[0] - point[0]), 0.08)
-                self.assertGreater(np.dot(turned.apply([0, sign, 0]), [-sign, 0, 0]), 0.9)
+                self.assertGreater(sign * (root[0] - point[0]), 0.06)
+                self.assertGreater(np.dot(turned.apply([0, sign, 0]), [-sign, 0, 0]), 0.8)
             np.testing.assert_allclose(position + rotation.apply(proposal["pinch_midpoint_hand_frame_m"]), point)
         with self.assertRaises(ValueError):
             outer_palm_target(proposal, point, "unknown")
+        with self.assertRaisesRegex(ValueError, "Lateral"):
+            outer_palm_target(proposal | dict(pinch_axis_hand_frame=[0, 0, -1]), point, "right")
+        with self.assertRaises(ValueError):
+            outer_palm_target(proposal, point, "right", 75)
 
     def test_screw_body_wrap_and_two_digit_cap_keep_distinct_contact_scopes(self):
         from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS
@@ -67,9 +71,7 @@ class PropScopeTests(unittest.TestCase):
         names = ["l_thumb_cmc_flex", "l_index_finger_mcp_flex"]
         left = SimpleNamespace(arm_key="left", grip_key="left_hand", robot=SimpleNamespace(gripper_joints_name=names))
         right = SimpleNamespace(arm_key="right", grip_key="right_hand")
-        proposal = dict(
-            pinch_midpoint_hand_frame_m=[0.066, -0.084, -0.117], pinch_axis_hand_frame=[-0.202, 0.234, -0.951]
-        )
+        proposal = dict(pinch_midpoint_hand_frame_m=[0.03, -0.065, -0.12], pinch_axis_hand_frame=[-1, 0, 0])
         telemetry = SimpleNamespace(
             bodies=lambda: {"bottle": (np.array([0.15, -0.42, 0.825]), Rotation.identity())},
             sample=lambda: {"bottle": dict(fingers=["thumb", "index"], sensor_error=None)},

@@ -182,11 +182,14 @@ def outer_palm_target(proposal, point, side, swivel_deg=0):
     """Use each registered hand's own palm normal and approach from its outer side."""
     if side not in {"left", "right"}:
         raise ValueError("Registered left or right hand required")
-    if not np.isfinite(swivel_deg) or abs(swivel_deg) > 180:
-        raise ValueError("Finite bounded outer-palm swivel required")
+    if not np.isfinite(swivel_deg) or abs(swivel_deg) > 60:
+        raise ValueError("Finite outer-palm swivel within 60 degrees required")
+    local_axis = np.asarray(proposal["pinch_axis_hand_frame"], float)
+    if abs(local_axis[2]) > 0.05 * np.linalg.norm(local_axis):
+        raise ValueError("Lateral thumb/index preshape required for horizontal screw grasp")
     sign = -1 if side == "left" else 1
-    axis = base.demo.Rotation.from_rotvec([np.radians(swivel_deg), 0, 0]).apply([0, -1, 0])
-    position, rotation = wrist_target(proposal, point, axis, [-sign, 0, 0], [0, sign, 0])
+    tangent = base.demo.Rotation.from_rotvec([0, np.radians(swivel_deg), 0]).apply([-sign, 0, 0])
+    position, rotation = wrist_target(proposal, point, [0, -1, 0], tangent, [0, sign, 0])
     if sign * (position[0] - point[0]) <= 0:
         raise ValueError("Pinch proposal places the palm on the inner side")
     return position, rotation

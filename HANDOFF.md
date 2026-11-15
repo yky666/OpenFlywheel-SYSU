@@ -1,5 +1,5 @@
-## 2026-11-15 Bilateral outer-palm screw grasp debugging
-- The archived 473-frame clip only probes right-cap contact and uses the left palm normal for the mirrored right hand. Web labels now explain this scope.
-- Bind the new bilateral candidate to prop_pinch_probe_v1. Resolve bottle/cap from one native articulation, require left-body stability before right approach, and retain native contact/geometry limits. Replan reachable outer-palm swivel and hover from measured native frames. Private cap probe shifts bottle x from 0.15 m to 0 for bilateral reach; source assembly and physical parameters are preserved. Left-body grasp uses assigned finger contacts; the right cap keeps thumb/index contact scope.
-- Cup and phone native trials continue on GPUs1–3; GPU0 remains released. Folder still loses opposed contact at lift. Serial cup trial failed at transfer endpoint; its two videos are archived on the page.
-- Full screw trajectory, original screw judge integration and standard QA remain pending. Focused CPU contracts pass; repository-wide collection lacks qc_lerobot in the web export.
+## 2026-11-15 Left-body hold before right-cap unscrewing
+- Archived 473-frame clip only probes right-cap contact and used the mirrored hand's wrong palm normal. Page labels and bilateral policy entry are corrected.
+- New 368-frame native trial moves the left hand first and keeps the right waiting. Left index pushed the bottle during approach, so it stopped before right approach. Rebuild lateral thumb/index preshapes to pinch horizontally, preserving outer palms and native clearances; CPU branch search is active.
+- Bottle/cap are read from one articulation. Private debug bottle x=0 instead of 0.15 m. Left assigned fingers may wrap body; right thumb/index are assigned only to cap.
+- Cup native retry continues; phone and folder still fail hold/placement. Full screw trajectory and standard QA remain pending. Focused CPU contracts pass; full repository checks fail collection on missing qc_lerobot in web export.
