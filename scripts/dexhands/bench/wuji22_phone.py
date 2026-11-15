@@ -336,9 +336,24 @@ class PhoneTask(JointSegments, PropProbe):
         goal_centre = np.r_[box_centre[:2], box_top + 0.04]
         from scripts.datagen.original_phone_geometry import resting_support
 
-        support, support_report = resting_support(np.asarray(self.env.phone_monitor.phone["points_local"]))
-        self.planning_reports["phone_resting_support"] = support_report
-        desired_phone = box_rotation * Rotation.from_euler("z", -90, degrees=True) * support
+        points = np.asarray(self.env.phone_monitor.phone["points_local"])
+        if self.case.get("phone_place_mode", "flat") == "upright_release":
+            yaw = float(self.case.get("phone_upright_yaw_deg", -90))
+            clearance = float(self.case.get("phone_release_bottom_above_rim_m", 0.01))
+            if not np.isfinite([yaw, clearance]).all() or not 0.005 <= clearance <= 0.02:
+                raise ValueError("Bounded upright phone release proposal required")
+            desired_phone = box_rotation * Rotation.from_euler("z", yaw, degrees=True) * phone_rotation
+            goal_centre[2] = box_top + clearance - desired_phone.apply(points)[:, 2].min()
+            self.planning_reports["phone_release_proposal"] = dict(
+                mode="upright_release",
+                bottom_above_rim_m=clearance,
+                native_validated=False,
+                scope="physical release only; original final flat/containment/stability judge unchanged",
+            )
+        else:
+            support, support_report = resting_support(points)
+            self.planning_reports["phone_resting_support"] = support_report
+            desired_phone = box_rotation * Rotation.from_euler("z", -90, degrees=True) * support
         delta = desired_phone * phone_rotation.inv()
         goal_rotation = delta * arm.pose()[1]
         goal = goal_centre + delta.apply(arm.grasp_point() - phone_centre)
