@@ -25,6 +25,26 @@ class PropScopeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             outer_palm_target(proposal, point, "unknown")
 
+    def test_bimanual_recorder_reads_bodies_from_one_registered_assembly(self):
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+        corners = np.array([[x, y, z] for x in [-0.016, 0.016] for y in [-0.016, 0.016] for z in [-0.009, 0.009]])
+        cap = np.array([0.15, -0.42, 0.936])
+        expert = SimpleNamespace(
+            telemetry=SimpleNamespace(
+                bodies=lambda: {"bottle": (cap - [0, 0, 0.1], Rotation.identity()), "cap": (cap, Rotation.identity())},
+                body_corners={"target": corners, "bottle": corners * 2},
+            )
+        )
+        target = BimanualScrewProbe.object(expert, "target")
+        bottle = BimanualScrewProbe.object(expert, "bottle")
+        np.testing.assert_allclose(target[0], cap)
+        np.testing.assert_allclose(bottle[0], cap - [0, 0, 0.1])
+        self.assertAlmostEqual(target[3], 0.927)
+        self.assertAlmostEqual(target[4], 0.945)
+
     def test_unconfirmed_left_body_grasp_prevents_right_cap_approach(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

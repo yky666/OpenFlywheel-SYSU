@@ -211,6 +211,20 @@ class BimanualScrewTelemetry:
             for link, digit in self.mapping[side].items()
             if digit in {"thumb", "index"}
         }
+        import omni.usd
+        from pxr import Usd, UsdGeom
+
+        stage = omni.usd.get_context().get_stage()
+        bounds = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_, UsdGeom.Tokens.render])
+        self.body_corners = {}
+        for label, path in self.paths.items():
+            box = bounds.ComputeUntransformedBound(stage.GetPrimAtPath(path)).ComputeAlignedBox()
+            low, high = np.asarray(box.GetMin()), np.asarray(box.GetMax())
+            if not np.isfinite([low, high]).all() or np.any(high <= low):
+                raise ValueError("Missing native screw-body bounds: " + path)
+            self.body_corners[label] = np.array(
+                [[x, y, z] for x in [low[0], high[0]] for y in [low[1], high[1]] for z in [low[2], high[2]]]
+            )
         self.baseline = None
         self.step, self.rows = None, None
         self.log = gzip.open(output / "native_grasp_measurements.jsonl.gz", "wt", compresslevel=1)
@@ -303,6 +317,13 @@ class BimanualScrewProbe(PropProbe):
         )
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
+
+    def object(self, label):
+        body = {"bottle": "bottle", "target": "cap"}[label]
+        position, rotation = self.telemetry.bodies()[body]
+        local = self.telemetry.body_corners[label]
+        world = rotation.apply(local) + position
+        return world.mean(0), rotation, np.ptp(local, axis=0), float(world[:, 2].min()), float(world[:, 2].max())
 
     def move(self, *args, **kwargs):
         from scripts.dexhands.bench.joint_segments import JointSegments
