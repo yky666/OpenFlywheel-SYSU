@@ -1,0 +1,16 @@
+{
+  "zh": [
+    "抓住<folder>并抬起，再把它搬回<folder_home>放稳，松手后撤离。",
+    "用双指夹住<folder>，抬离支撑面后搬回<folder_home>，放稳并松手撤离。",
+    "拿起<folder>并搬回<folder_home>，放下、松开夹爪，再把手撤开。",
+    "将<folder>夹起并抬离桌面，搬回<folder_home>放好后松手撤离。",
+    "抓稳并抬起<folder>，把它送回<folder_home>，放稳后松开并撤手。"
+  ],
+  "en": [
+    "Grip the <folder> with two fingers, lift it, carry it back to the <folder_home>, then set it down, release it, and withdraw your hand.",
+    "Pick up the <folder>, carry it back to the <folder_home>, and set it down before letting go and moving your hand away.",
+    "Pinch and lift the <folder>, return it to the <folder_home>, then release it and withdraw your hand.",
+    "Lift the <folder> off its support and carry it to the <folder_home>, then put it down, let go, and move your hand away.",
+    "Grasp the <folder>, lift and carry it back to the <folder_home>, and withdraw your hand after setting it down and releasing it."
+  ]
+}

@@ -1,0 +1,18 @@
+config_name: g1d_unscrew_counter
+config:
+  sim: g1d_unscrew_cpu
+  scene: default
+  robot: g1d_unscrew_counter
+  camera: g1d_camera
+observation:
+  collect_freq: 30
+  robot:
+    joint_states: true
+    world_ee_state: true
+    ee_state: measured
+  vision:
+    approximate_depth: false
+    depth: false
+    intrinsic_matrix: false
+    extrinsic_matrix: false
+    shape: true

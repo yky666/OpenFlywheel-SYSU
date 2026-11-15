@@ -1,0 +1,176 @@
+{
+  "schema": "roborsr.task.v1",
+  "kind": "single",
+  "status": "candidate_requires_physics_validation",
+  "control_hz": 30,
+  "physics_hz": 300,
+  "max_steps": 2700,
+  "final_hold_steps": 30,
+  "variants": [
+    "nominal"
+  ],
+  "threshold_source": "G1-D tabletop candidate protocol, not official RoboDojo numeric thresholds",
+  "failure_rules": [
+    {
+      "metric": "safety.robot_collision",
+      "op": "eq",
+      "value": true,
+      "reason": "robot_collision"
+    },
+    {
+      "metric": "safety.object_dropped",
+      "op": "eq",
+      "value": true,
+      "reason": "object_dropped"
+    },
+    {
+      "metric": "safety.solver_invalid",
+      "op": "eq",
+      "value": true,
+      "reason": "solver_invalid"
+    },
+    {
+      "metric": "safety.base_moved",
+      "op": "eq",
+      "value": true,
+      "reason": "base_moved"
+    },
+    {
+      "metric": "safety.idle_arm_moved",
+      "op": "eq",
+      "value": true,
+      "reason": "idle_arm_moved"
+    },
+    {
+      "metric": "safety.motion_limit_violation",
+      "op": "eq",
+      "value": true,
+      "reason": "motion_limit_violation"
+    }
+  ],
+  "id": "g1d_folder_return",
+  "name_zh": "资料夹放回资料架／原位",
+  "roles": [
+    "folder",
+    "folder_home"
+  ],
+  "target_modes": [
+    "rack",
+    "original_pose"
+  ],
+  "stages": [
+    {
+      "id": "grasp",
+      "description_zh": "真实双指抓持并抬离支撑面至少3cm",
+      "all": [
+        {
+          "metric": "folder.held",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "folder.lift_m",
+          "op": "ge",
+          "value": 0.03
+        }
+      ],
+      "hold_steps": 15,
+      "weight": 0.33
+    },
+    {
+      "id": "place",
+      "description_zh": "完整资料夹进入目标槽或原位容差区，得到支撑",
+      "all": [
+        {
+          "metric": "folder.inside_target",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "folder.supported",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "hold_steps": 15,
+      "weight": 0.33
+    },
+    {
+      "id": "release",
+      "description_zh": "松手退出，资料夹在目标处稳定且完整",
+      "all": [
+        {
+          "metric": "folder.inside_target",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "folder.released",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "folder.stable",
+          "op": "eq",
+          "value": true
+        },
+        {
+          "metric": "folder.intact",
+          "op": "eq",
+          "value": true
+        }
+      ],
+      "hold_steps": 30,
+      "weight": 0.34
+    }
+  ],
+  "final_all": [
+    {
+      "metric": "folder.inside_target",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "folder.released",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "folder.stable",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "folder.intact",
+      "op": "eq",
+      "value": true
+    },
+    {
+      "metric": "folder.supported",
+      "op": "eq",
+      "value": true
+    }
+  ],
+  "geometry_protocol": {
+    "test_whole_collider": true,
+    "position_tolerance_m": 0.02,
+    "yaw_tolerance_deg": 5,
+    "linear_velocity_max_m_s": 0.02,
+    "angular_velocity_max_rad_s": 0.15
+  },
+  "required_metrics": [
+    "folder.held",
+    "folder.inside_target",
+    "folder.intact",
+    "folder.lift_m",
+    "folder.released",
+    "folder.stable",
+    "folder.supported",
+    "safety.base_moved",
+    "safety.idle_arm_moved",
+    "safety.motion_limit_violation",
+    "safety.object_dropped",
+    "safety.robot_collision",
+    "safety.solver_invalid"
+  ]
+}

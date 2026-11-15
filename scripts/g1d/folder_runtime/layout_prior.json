@@ -1,0 +1,40 @@
+{
+  "source": "/root/robodojo-pro_benchmark/runtime/Assets/Eval_Layout/RoboDojo/g1d_tabletop_counter/4340/g1d_folder_return_0.json",
+  "source_sha256": "18105a6afd86b791b59182186f7c9e42a448e4fe94839545993e9e727a07c243",
+  "physics": {
+    "rsr_a4_folder": {
+      "type": "rigid",
+      "collision": true,
+      "mass": 0.18,
+      "size": [
+        0.235,
+        0.32,
+        0.016
+      ],
+      "static_friction": 0.6,
+      "dynamic_friction": 0.5,
+      "contact_report": true
+    },
+    "rsr_folder_home": {
+      "type": "geometry",
+      "collision": true,
+      "mass": 0.1,
+      "size": [
+        0.255,
+        0.34,
+        0.0015
+      ],
+      "static_friction": 0.6,
+      "dynamic_friction": 0.5
+    }
+  },
+  "folder_xy": [
+    0.15,
+    -0.48
+  ],
+  "home_xy": [
+    0.15,
+    -0.36
+  ],
+  "scope": "source role parameters and nominal task positions only; room and robot come from each original platform scene"
+}

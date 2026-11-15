@@ -1,0 +1,57 @@
+"""Install the approved synthetic A4 prop and two frozen development layouts.
+
+All dimensions and mass are design estimates. No shared RoboDojo asset changes.
+The marked original position is one of the two allowed folder target modes.
+"""
+import argparse,copy,hashlib,json,shutil,uuid
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def main():
+ from start_capsule_probe import native_processes
+ if native_processes(ROOT):raise RuntimeError('Keep active native source immutable')
+ p=argparse.ArgumentParser();p.add_argument('--asset',type=Path,required=True);a=p.parse_args();assets=ROOT/'runtime/Assets';target=assets/'Object/RoboDojo/Rigid/rsr_a4_folder/00000'
+ if target.exists():raise FileExistsError(target)
+ shutil.copytree(a.asset,target)
+ mat=assets/'Object/RoboDojo/Geometry/rsr_folder_home/00000';mat.mkdir(parents=True,exist_ok=False)
+ # A thin rectangular desk mat marks the goal; its complete solid is a collider.
+ (mat/'object.usd').write_text('''#usda 1.0
+(
+ defaultPrim = "root"
+ metersPerUnit = 1
+ upAxis = "Z"
+)
+def Xform "root" {
+ def Cube "mat" (
+  prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+ ) {
+  double size = 1
+  double3 xformOp:scale = (0.255, 0.34, 0.0015)
+  uniform token[] xformOpOrder = ["xformOp:scale"]
+  color3f[] primvars:displayColor = [(0.18, 0.27, 0.23)]
+  rel material:binding = </root/material>
+ }
+ def Material "material" {
+  token outputs:surface.connect = </root/material/shader.outputs:surface>
+  def Shader "shader" {
+   uniform token info:id = "UsdPreviewSurface"
+   color3f inputs:diffuseColor = (0.18, 0.27, 0.23)
+   float inputs:roughness = 0.8
+   token outputs:surface
+  }
+ }
+}
+''')
+ size=[.255,.34,.0015];bbox=dict(vertices=[[x,y,z] for x in (-size[0]/2,size[0]/2) for y in (-size[1]/2,size[1]/2) for z in (-size[2]/2,size[2]/2)],extents=size);uid=str(uuid.uuid5(uuid.NAMESPACE_URL,'benchmark/folder-home/v1'))
+ meta=dict(uuid=uid,physics=dict(mass=.1,size=size),geometry=dict(aligned_bbox=bbox,oriented_bbox=bbox),active={},passive={})
+ (mat/'metadata.json').write_text(json.dumps(meta,indent=2)+'\n');(mat/'description.json').write_text(json.dumps(dict(uuid=uid,caption=dict(name=['folder original-position mat'],color=['dark green'],material=['desk mat'],size=['255 by 340 mm'],shape=['thin rectangle'],function=['mark original folder position']),description=['Synthetic task goal marker, design dimensions.']),indent=2)+'\n')
+ cfg=json.loads((ROOT/'configs/tabletop/scenes.json').read_text());rows=[]
+ for scene,seed,x in [('office',4310,.30),('counter',4320,.15)]:
+  c=cfg['scenes'][scene];base=json.loads((assets/f'Eval_Layout/RoboDojo/g1d_tabletop_{scene}/{4110 if scene=="office" else 4220}/g1d_phone_box_0.json').read_text())
+  def obj(category,label,pos,kind,size,mass):return dict(category=category,category_idx=0,label=label,default_pos=pos,default_ori=[1,0,0,0],scale=[1,1,1],relative_plane='Table',need_check_stable=False,physics=dict(type=kind,collision=True,mass=mass,size=size,static_friction=.6,dynamic_friction=.5,contact_report=kind=='rigid'),visual={})
+  z=c['table_top_m'];folder=obj('rsr_a4_folder','folder',[x,-.480,z+.0085],'rigid',[.235,.32,.016],.18);home=obj('rsr_folder_home','folder_home',[x,-.36,z+.00075],'geometry',size,.1)
+  layout=dict(Room=copy.deepcopy(base['Room']),Rigid={'rsr_a4_folder':[folder]},Geometry={'rsr_folder_home':[home]})
+  dest=assets/f'Eval_Layout/RoboDojo/g1d_tabletop_{scene}/{seed}';dest.mkdir(exist_ok=False);f=dest/'g1d_folder_return_0.json';f.write_text(json.dumps(layout,indent=2)+'\n');record=dict(split='development',task='g1d_folder_return',scene=scene,seed=seed,target_mode='original_pose',estimated_parameters=True,native_success=False,layouts=[dict(id=0,file=f.name,sha256=sha(f))]);(dest/'split.json').write_text(json.dumps(record,indent=2)+'\n');rows.append(record)
+ profile=dict(id='synthetic_a4_hard_v2',object_file=str((target/'object.usdz').relative_to(assets)),object_sha256=sha(target/'object.usdz'),geometry_file=str((target/'GEOMETRY.json').relative_to(assets)),geometry_sha256=sha(target/'GEOMETRY.json'),size_m=[.235,.32,.016],mass_kg=.18,parameter_source='user-selected synthetic prop; design estimates, not measured twin',target_mode='original_pose')
+ (ROOT/'configs/tabletop/folder_assets.json').write_text(json.dumps(dict(schema='g1d.tabletop.folder_assets.v1',profiles={profile['id']:profile}),indent=2)+'\n');(ROOT/'evidence/tabletop_folder_layouts_v1.json').write_text(json.dumps(rows,indent=2)+'\n');print(json.dumps(dict(profile=profile,layouts=rows),indent=2))
+if __name__=='__main__':main()

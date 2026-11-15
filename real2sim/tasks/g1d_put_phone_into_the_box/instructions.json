@@ -1,0 +1,16 @@
+{
+  "en": [
+    "Use your right hand to place the <phone> fully inside the open <box>, then release it.",
+    "Pick up the <phone> and put it in the <box> with your right hand.",
+    "Move the <phone> into the open <box> and let go.",
+    "Grasp the <phone> with your right hand, place it in the <box>, and release your grip.",
+    "Transfer the <phone> into the <box> using your right hand, then withdraw your hand."
+  ],
+  "zh": [
+    "用右手把<phone>完整放进打开的<box>，再松手。",
+    "用右手拿起<phone>，放入<box>中。",
+    "把<phone>移入打开的<box>，然后松开。",
+    "右手抓住<phone>，将它放进<box>并松开夹爪。",
+    "用右手把<phone>移到<box>里，放好后撤手。"
+  ]
+}

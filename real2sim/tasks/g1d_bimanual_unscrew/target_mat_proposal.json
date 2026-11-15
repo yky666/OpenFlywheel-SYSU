@@ -1,0 +1,39 @@
+{
+  "asset_id": "Geometry/rsr_target_mat/00000",
+  "classification": "virtual static benchmark region, not a real-object twin",
+  "generator": "scripts/objects/make_rsr_target_mat.py",
+  "size_m": [
+    0.22,
+    0.16,
+    0.002
+  ],
+  "friction": {
+    "static": 0.6,
+    "dynamic": 0.5
+  },
+  "dimensions_source": "original benchmark design, NOT measured",
+  "platform_spec_present": false,
+  "original_usd_sha256": "6665d986aa8ff3555d0d29a78969a3e33268d381e2c40053a0340f6d02f89cfb",
+  "shared_install_destination": "/data/robodojo-assets/Assets/Object/Real2Sim/Geometry/rsr_target_mat/00000",
+  "shared_install_approved": true,
+  "validation": {
+    "native_office_v19_cap_released_stable_in_region": true,
+    "independent_native_audit": true,
+    "separate_free_fall": "not applicable to static Geometry"
+  },
+  "installed": true,
+  "install_report": {
+    "installed": true,
+    "destination": "/data/robodojo-assets/Assets/Object/Real2Sim/Geometry/rsr_target_mat/00000",
+    "mirror_destination": "/root/RoboDojo_assets/Assets/Object/Real2Sim/Geometry/rsr_target_mat/00000",
+    "backup": "/data/robodojo-assets/backups/backup-shared-target-mat-20261029-214445.tgz",
+    "previous_destination_absent": true,
+    "diff_identical": true,
+    "original_bottle_sha256_unchanged": true,
+    "usd_sha256": "6665d986aa8ff3555d0d29a78969a3e33268d381e2c40053a0340f6d02f89cfb",
+    "real_measurements": false,
+    "language_preview_backup": "/data/robodojo-assets/backups/backup-shared-target-mat-labels-20261029-214550.tgz",
+    "native_task_context_preview": true,
+    "physical_source": false
+  }
+}

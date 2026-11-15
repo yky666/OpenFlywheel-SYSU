@@ -1,0 +1,14 @@
+{
+  "g1d": {
+    "asset": "Room/real_scene1/real_scene1.usd",
+    "sha256": "288dba7ee57f0dd8d0d1814f3f0bd334e32f77ebeac885f434c8e33f3df3d85e",
+    "table_top_m": 0.715,
+    "collider_suffix": "/Table/Colliders/top",
+    "captured_collider_z_bounds_m": [
+      0.6899999976158142,
+      0.7149999737739563
+    ],
+    "source_metadata_top_m": 0.68,
+    "evidence": "Native stage collision vertices captured in the original Room; configuration evidence only, not physical task success."
+  }
+}

@@ -1,0 +1,41 @@
+# Exact registered asset roles; actual original-room poses come from the private saved layout.
+Rigid:
+  - common:
+      xlim: [0.12, 0.20]
+      ylim: [-0.42, -0.34]
+      rotate_rand: false
+      relative_plane: Table
+    category:
+      - name: iphone_17_pro_max
+        index: [0]
+    select_mode:
+      nums: 1
+      mode: unique
+      label: [phone]
+  - common:
+      xlim: [0.28, 0.36]
+      ylim: [-0.42, -0.34]
+      rotate_rand: false
+      relative_plane: Table
+    category:
+      - name: plastic_box
+        index: [3]
+    select_mode:
+      nums: 1
+      mode: unique
+      label: [box]
+Geometry:
+  - common:
+      xlim: [0.12, 0.20]
+      ylim: [-0.42, -0.34]
+      rotate_rand: false
+      relative_plane: Table
+      physics:
+        collision: true
+    category:
+      - name: rsr_phone_cradle
+        index: [0]
+    select_mode:
+      nums: 1
+      mode: unique
+      label: [cradle]

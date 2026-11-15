@@ -1,0 +1,480 @@
+"""Wuji2.2 full cup-pour candidate using an opposed thumb/index pinch.
+
+Only motor targets are sent. Native contact, hold, lift and original particle
+reward remain mandatory; no object attachment or state write is performed.
+"""
+
+import json
+import os
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from scripts.dexhands.bench import beans_demo as base
+from scripts.dexhands.bench.beans_feedback import FeedbackPour
+from scripts.dexhands.bench.contact_control import ClosureTrajectory
+from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
+from scripts.dexhands.bench.joint_segments import JointSegments
+from scripts.dexhands.bench.pose_plan import PosePlanner
+from scripts.g1d.dexterous_prop_adapter import wrist_target
+
+
+def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, angle_deg, spin_deg):
+    """Move the real rigid grasp around the rim; axial spin leaves a round rim invariant."""
+    axis = cup_rotation.apply(np.cross([0, 0, 1], np.asarray(rim) * [1, 1, 0]))
+    axis /= np.linalg.norm(axis)
+    tilt = Rotation.from_rotvec(axis * np.radians(angle_deg))
+    spin = Rotation.from_rotvec(cup_rotation.apply([0, 0, 1]) * np.radians(spin_deg))
+    turn = tilt * spin
+    desired_centre = np.asarray(goal_lip) - tilt.apply(cup_rotation.apply(rim))
+    return (
+        desired_centre + turn.apply(np.asarray(tcp) - centre),
+        turn * hand_rotation,
+        desired_centre,
+        turn * cup_rotation,
+    )
+
+
+class OpposedPinchPour(JointSegments, FeedbackPour):
+    def __init__(self, env):
+        super().__init__(env)
+        if self.model != "g1d_wuji_hand2_2":
+            raise ValueError("Only Wuji2.2 is currently admitted")
+        case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+        self.proposals = case["cup_pinch_proposals"]
+        self.pour_alignment = case.get("pour_alignment", {})
+        self.case_frames = case.get("cup_pinch_frames", {})
+        self.open_by_arm, self.closed_by_arm = {}, {}
+        self.collision_local = {}
+        self.hand_screens = {}
+        self.closure_paths = {}
+        self.table_hull, self.table_paths = native_table(self)
+        for arm, side in zip(self.arms, ["left", "right"]):
+            proposal = self.proposals[side]
+            arm.REACH = np.asarray(proposal["open"]["pinch_midpoint_hand_frame_m"])
+            self.open_by_arm[arm.arm_key] = np.asarray(proposal["open"]["positions_rad"])
+            self.closed_by_arm[arm.arm_key] = np.asarray(proposal["closed"]["positions_rad"])
+            from pathlib import Path
+
+            root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+            contract = json.loads((root / "model_contract.json").read_text())
+            self.hand_screens[arm.arm_key] = HandMeshScreen(root / "robot.urdf", contract["hands"][side])
+            if proposal.get("closure_path_rad") is not None:
+                self.closure_paths[arm.arm_key] = ClosureTrajectory(
+                    proposal["closure_path_rad"],
+                    contract["hands"][side],
+                    self.open_by_arm[arm.arm_key],
+                    self.closed_by_arm[arm.arm_key],
+                )
+        self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
+        from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
+
+        self.arm_mesh_guard = ArmMeshGuard(self)
+        for arm in self.arms:
+            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
+
+    def collision_hulls(self, label):
+        """Keep each original convex collision piece; do not fill cup cavities."""
+        from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+        if label not in self.collision_local:
+            import omni.usd
+            from pxr import Gf, Usd, UsdGeom, UsdPhysics
+
+            lm = self.layout
+            obj = lm.get_scene_object(0, lm.get_instance_name(0, label))
+            stage = omni.usd.get_context().get_stage()
+            root = stage.GetPrimAtPath(obj.usd_prim_path)
+            transforms = UsdGeom.XformCache()
+            root_world = transforms.GetLocalToWorldTransform(root)
+            inverse = root_world.GetInverse()
+            scale = np.asarray(Gf.Transform(root_world).GetScale(), float)
+            pieces = []
+            for prim in Usd.PrimRange(root, Usd.TraverseInstanceProxies()):
+                if not prim.HasAPI(UsdPhysics.CollisionAPI):
+                    continue
+                if not UsdPhysics.CollisionAPI(prim).GetCollisionEnabledAttr().Get():
+                    continue
+                if not prim.IsA(UsdGeom.Mesh):
+                    raise GraspFailure("unsupported_original_cup_collider_" + str(prim.GetPath()))
+                transform = transforms.GetLocalToWorldTransform(prim)
+                points = [
+                    np.asarray(inverse.Transform(transform.Transform(Gf.Vec3d(*point))), float) * scale
+                    for point in UsdGeom.Mesh(prim).GetPointsAttr().Get()
+                ]
+                pieces.append(np.asarray(points))
+            if not pieces:
+                raise GraspFailure("missing_original_cup_collision_pieces_" + label)
+            self.collision_local[label] = pieces
+        native_p, native_q = self.layout.get_instance_pose(0, label=label)
+        position = base.demo.as_np(native_p).reshape(3)
+        rotation = base.demo.from_wxyz(base.demo.as_np(native_q).reshape(4))
+        return [RobotGeometry.hull(label, rotation.apply(points) + position) for points in self.collision_local[label]]
+
+    def refresh_scene_guard(self, active_arm):
+        guard = self.arm_mesh_guard
+        hulls = {label: self.collision_hulls(label) for label in self.objects}
+        guard.scene_carried = []
+        if active_arm.arm_key in self.grasp_hand:
+            label = self.objects[self.arms.index(active_arm)]
+            position, rotation = active_arm.pose()
+            held_vertices = np.concatenate([piece["vertices"] for piece in hulls.pop(label)])
+            local_hull = guard.geometry.hull(label, rotation.inv().apply(held_vertices - position))
+            measured_vertices = rotation.apply(local_hull["vertices"]) + position
+            # A conservative outer bound is enough for the moving cup. Preserve
+            # the stationary cup's separate walls so its empty opening stays free.
+            guard.scene_carried = [
+                dict(
+                    name=label,
+                    anchor_link=active_arm.robot.ee_link_name,
+                    vertices_local=local_hull["vertices"],
+                    _local_hull=local_hull,
+                    support_contacts={
+                        self.table_hull["name"]: dict(
+                            initial_bottom_z=float(measured_vertices[:, 2].min()),
+                            until_bottom_z=float(self.table_hull["hi"][2] + 2 * guard.geometry.margin),
+                            initial_center_xy=measured_vertices.mean(0)[:2].tolist(),
+                        )
+                    },
+                )
+            ]
+        guard.scene_obstacles = [self.table_hull] + [piece for pieces in hulls.values() for piece in pieces]
+        allowed = []
+        for arm, label, prefix in zip(self.arms, self.objects, ["l_", "r_"]):
+            if arm.arm_key not in self.grasp_hand:
+                continue
+            for name, *_ in guard.geometry.colliders:
+                if name.startswith((prefix + "thumb_", prefix + "index_")):
+                    allowed.append((name, label))
+        guard.scene_allowed_pairs = allowed
+
+    def move(self, *args, **kwargs):
+        phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase == "align_target_cup":
+            arm, goal, rotation, hand = args[:4]
+            start = arm.grasp_point().copy()
+            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.01)))
+            for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
+                planner = self.planners[arm.arm_key]
+                planner.preferred_seeds = [arm.q().copy()]
+                planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
+                self.refresh_scene_guard(arm)
+                yield from super().move(arm, point, rotation, hand, 6, phase + "_cartesian_" + str(index))
+                yield from self.wait_pose(arm, "target_cup", point, rotation, frames=120)
+            return
+        if phase in ["lift_source_cup", "lift_target_cup"]:
+            arm, goal, rotation, hand = args[:4]
+            yield from self.feedback_lift(
+                arm,
+                goal,
+                hand,
+                phase,
+                phase[len("lift_") :],
+                self.refresh_scene_guard,
+                0.10,
+            )
+            return
+        self.refresh_scene_guard(args[0] if args else kwargs["arm"])
+        yield from super().move(*args, **kwargs)
+
+    def wait_pose(self, arm, label, point, rotation, frames=450):
+        profile = self.profile
+        self.profile = profile._replace(preshape=self.open_by_arm[arm.arm_key])
+        try:
+            yield from super().wait_pose(arm, label, point, rotation, frames)
+        finally:
+            self.profile = profile
+
+    def plan(self, index, arm, label):
+        self.refresh_scene_guard(arm)
+        self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_by_arm[arm.arm_key]
+        centre, _, _, bottom, _ = self.object(label)
+        side = -1 if index == 0 else 1
+        proposals = self.proposals["left" if index == 0 else "right"]
+        reports = []
+        obstacles = [self.table_hull] + [object_hull(self, item) for item in self.objects]
+        preferred = self.case_frames.get(label) if hasattr(self, "case_frames") else None
+        heights = [preferred["height_m"]] if preferred else [0.085, 0.065, 0.075, 0.055]
+        for height in heights:
+            point = np.r_[centre[:2], bottom + height]
+            for sign in [preferred["axis_sign"]] if preferred else [1, -1]:
+                for yaw in [preferred["yaw_deg"]] if preferred else [0, -30, 30, -60, 60, 90]:
+                    axis = Rotation.from_euler("z", yaw, degrees=True).apply([side * sign, 0, 0])
+                    for swivel in [preferred["swivel_deg"]] if preferred else [0, -30, 30, -60, 60, -90, 90, 180]:
+                        tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
+                        _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
+                        approach = point + (
+                            preferred.get("approach_offset_m", [side * 0.07, 0, 0])
+                            if preferred
+                            else [side * 0.07, 0, 0]
+                        )
+                        screen = self.hand_screens[arm.arm_key]
+                        open_clear, why = screen.clear(point, rotation, proposals["open"], obstacles)
+                        closed_clear, why_closed = screen.clear(
+                            point,
+                            rotation,
+                            proposals["closed"],
+                            obstacles,
+                            allowed_label=label,
+                            reach=proposals["open"]["pinch_midpoint_hand_frame_m"],
+                        )
+                        if not open_clear or not closed_clear:
+                            reports.append(
+                                dict(
+                                    height_m=height,
+                                    axis_sign=sign,
+                                    yaw_deg=yaw,
+                                    swivel_deg=swivel,
+                                    accepted=False,
+                                    mesh_rejection=why or why_closed,
+                                    native_validated=False,
+                                )
+                            )
+                            self.planning_reports[label + "_pinch_frame"] = dict(
+                                proposals=reports, native_validated=False
+                            )
+                            continue
+                        path_clear = all(
+                            screen.clear(a + u * (b - a), rotation, proposals["open"], obstacles)[0]
+                            for a, b in [(approach + [0, 0, 0.07], approach), (approach, point)]
+                            for u in np.linspace(0, 1, 21)
+                        )
+                        accepted = path_clear and all(
+                            self.planners[arm.arm_key].solve(p, rotation) is not None
+                            for p in [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+                        )
+                        reports.append(
+                            dict(
+                                height_m=height,
+                                axis_sign=sign,
+                                yaw_deg=yaw,
+                                swivel_deg=swivel,
+                                accepted=accepted,
+                                **self.planners[arm.arm_key].last_report,
+                            )
+                        )
+                        self.planning_reports[label + "_pinch_frame"] = dict(proposals=reports, native_validated=False)
+                        if accepted:
+                            self.grip_height[label] = height
+                            self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
+                            return point, rotation, approach
+        raise GraspFailure("no_reachable_opposed_cup_pinch_" + label)
+
+    def close_pinch(self, arm, label, point, rotation):
+        self.phase = "close_opposed_pinch_" + label
+        start = self.hand[arm.grip_key].copy()
+        target = self.closed_by_arm[arm.arm_key]
+        anchor = self.object(label)[0].copy()
+        for index in range(90):
+            if np.linalg.norm(self.object(label)[0][:2] - anchor[:2]) > 0.01:
+                raise GraspFailure("cup_displaced_during_opposed_pinch_" + label)
+            rows = self.telemetry.sample()
+            self.check_held()
+            fraction = (index + 1) / 90
+            blend = fraction * fraction * (3 - 2 * fraction)
+            if rows[label]["sensor_error"]:
+                raise GraspFailure("native_contact_sensor_unavailable_" + label)
+            # Keep approaching the bounded opposed target after initial touch.
+            # The original vendor drives cap the physical effort; freezing at
+            # first contact left the thumb without load during the lift.
+            path = self.closure_paths.get(arm.arm_key)
+            hand = path.target(blend) if path is not None else start + blend * (target - start)
+            yield self.command(arm, point, rotation, hand)
+        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+
+    def low_lip_pour(self):
+        source, receiver = self.arms
+        profile = self.pour_alignment
+        receiver_centre = self.object("target_cup")[0]
+        destination = np.asarray(profile["receiver_centre_world_m"], float)
+        yaw = float(profile["receiver_yaw_deg"])
+        if destination.shape != (3,) or not np.isfinite(destination).all() or not np.isfinite(yaw):
+            raise GraspFailure("invalid_compound_receiver_pose")
+        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < self.table + 0.06:
+            raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
+        turn = Rotation.from_euler("z", yaw, degrees=True)
+        goal = destination + turn.apply(receiver.grasp_point() - receiver_centre)
+        rotation = turn * receiver.pose()[1]
+        if "receiver_goal" in profile:
+            self.planners[receiver.arm_key].preferred_seeds = [np.asarray(profile["receiver_goal"], float)]
+        yield from self.move(
+            receiver, goal, rotation, self.grasp_hand[receiver.arm_key], 100, "align_receiver_for_pour"
+        )
+        yield from self.wait_pose(receiver, "target_cup", goal, rotation)
+        centre, cup_rotation, extent, _, _ = self.object("source_cup")
+        target, _, _, _, top = self.object("target_cup")
+        tcp, hand_rotation = source.grasp_point().copy(), source.pose()[1]
+        angles = np.asarray(profile.get("angles_deg", [0, 15, 30, 45, 60, 75, 90, 105]), float)
+        spins = np.asarray(profile["source_spins_deg"], float)
+        clearance = float(profile["lip_clearance_m"])
+        clearances = np.asarray(profile.get("lip_clearances_m", [clearance] * len(angles)), float)
+        outside_start = float(profile["lip_outside_start_m"])
+        outside_end = float(profile["lip_outside_end_m"])
+        azimuth = float(profile["azimuth_deg"])
+        if (
+            angles.shape != (8,)
+            or spins.shape != angles.shape
+            or clearances.shape != angles.shape
+            or not np.isfinite(np.r_[angles, spins, clearances, outside_start, outside_end, azimuth]).all()
+            or not np.all(np.diff(angles) > 0)
+            or angles[0] != 0
+            or not 60 <= angles[-1] <= 110
+            or not np.all((0.006 <= clearances) & (clearances <= 0.15))
+            or not 0 <= outside_end <= outside_start <= 0.08
+        ):
+            raise GraspFailure("invalid_compound_lip_profile")
+        direction = Rotation.from_euler("z", azimuth, degrees=True)
+        rim = direction.apply([extent[0] / 2, 0, extent[2] / 2])
+        outward = cup_rotation.apply(direction.apply([1, 0, 0]))
+        self.planning_reports["pour_alignment"] = dict(profile, native_validated=False)
+
+        def pose(index):
+            outside = max(outside_end, outside_start - (outside_start - outside_end) * angles[index] / 45)
+            lip = np.r_[target[:2] - outward[:2] * outside, top + clearances[index]]
+            return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])[
+                :2
+            ]
+
+        for index in range(len(angles)):
+            point, rotation = pose(index)
+            if "source_goals" in profile:
+                self.planners[source.arm_key].preferred_seeds = [np.asarray(profile["source_goals"][index], float)]
+            yield from self.move(
+                source, point, rotation, self.grasp_hand[source.arm_key], 30, "lip_pour_" + str(angles[index])
+            )
+            yield from self.wait_pose(source, "source_cup", point, rotation)
+        self.phase = "pour_hold"
+        for _ in range(90):
+            self.gate.require_pour(self.telemetry.sample())
+            yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
+        for index in reversed(range(len(angles) - 1)):
+            point, rotation = pose(index)
+            yield from self.move(
+                source, point, rotation, self.grasp_hand[source.arm_key], 30, "return_upright_" + str(angles[index])
+            )
+            yield from self.wait_pose(source, "source_cup", point, rotation)
+        self.phase = "final_hold"
+        for _ in range(30):
+            self.gate.require_pour(self.telemetry.sample())
+            yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
+
+    def actions(self):
+        for index, (arm, label) in enumerate(zip(self.arms, self.objects)):
+            self.phase = "plan_opposed_pinch_" + label
+            yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
+            point, rotation, approach = self.plan(index, arm, label)
+            self.rotations[index] = rotation
+            hand = self.open_by_arm[arm.arm_key]
+            self.phase = "preshape_opposed_pinch_" + label
+            hand_start = self.hand[arm.grip_key].copy()
+            home_q = arm.q().copy()
+            for step in range(60):
+                self.check_held()
+                yield self.command(
+                    arm,
+                    arm.grasp_point(),
+                    arm.pose()[1],
+                    hand_start + (step + 1) / 60 * (hand - hand_start),
+                    joint_target=home_q,
+                )
+            for goal, phase, frames in [
+                (approach + [0, 0, 0.07], "hover_", 120),
+                (approach, "approach_", 90),
+                (point, "align_", 90),
+            ]:
+                yield from self.move(arm, goal, rotation, hand, frames, phase + label)
+                yield from self.wait_pose(arm, label, goal, rotation)
+            current = self.object(label)[0]
+            correction = current[:2] - point[:2]
+            if np.linalg.norm(correction) > 0.02:
+                raise GraspFailure("cup_displaced_before_close_" + label)
+            if np.linalg.norm(correction) > 0.003:
+                point = np.r_[current[:2], point[2]]
+                yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
+                yield from self.wait_pose(arm, label, point, rotation)
+            yield from self.close_pinch(arm, label, point, rotation)
+            yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
+            lift = point + [0, 0, 0.12]
+            yield from self.move(arm, lift, rotation, hand, 120, "lift_" + label)
+            yield from self.wait_for_grasp(arm, label, rotation, lift, "lift")
+        self.gate.require_pour(self.telemetry.sample())
+        if self.pour_alignment.get("profile") == "compound_low_lip_v1":
+            yield from self.low_lip_pour()
+            return
+        source, receiver = self.arms
+        offset = np.asarray(self.pour_alignment.get("receiver_offset_m", [0, 0, 0]), float)
+        if offset.shape != (3,) or not np.isfinite(offset).all():
+            raise GraspFailure("invalid_receiver_alignment")
+        if np.linalg.norm(offset) > 1e-6:
+            if self.object("target_cup")[3] + offset[2] < self.table + 0.06:
+                raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
+            receiver_goal = receiver.grasp_point() + offset
+            receiver_rotation = receiver.pose()[1]
+            yield from self.move(
+                receiver,
+                receiver_goal,
+                receiver_rotation,
+                self.grasp_hand[receiver.arm_key],
+                100,
+                "align_receiver_for_pour",
+            )
+            yield from self.wait_pose(receiver, "target_cup", receiver_goal, receiver_rotation)
+        source_centre, source_rotation, extent, _, _ = self.object("source_cup")
+        target_centre, _, _, _, target_top = self.object("target_cup")
+        azimuth = float(self.pour_alignment.get("azimuth_deg", 0))
+        hand_yaw = float(self.pour_alignment.get("hand_yaw_deg", 0))
+        clearance = float(self.pour_alignment.get("lip_clearance_m", 0.12))
+        if not np.isfinite([azimuth, hand_yaw, clearance]).all() or clearance < extent[2] + 0.003:
+            raise GraspFailure("invalid_pour_alignment_clearance")
+        rim_direction = Rotation.from_euler("z", azimuth, degrees=True)
+        upright_turn = Rotation.from_euler("z", hand_yaw, degrees=True)
+        lip_vector = rim_direction.apply([extent[0] / 2, 0, extent[2] / 2])
+        lip = source_centre + source_rotation.apply(lip_vector)
+        lip_offset = upright_turn.apply(lip - source.grasp_point())
+        hand_rotation = upright_turn * source.pose()[1]
+        pour_axis = upright_turn.apply(source_rotation.apply(rim_direction.apply([0, 1, 0])))
+        goal_lip = np.r_[target_centre[:2], target_top + clearance]
+        self.planning_reports["pour_alignment"] = dict(self.pour_alignment, native_validated=False)
+        for angle in [0, 15, 30, 45, 60, 75, 90, 105]:
+            tilt = Rotation.from_rotvec(pour_axis * np.radians(angle))
+            point, rotation = goal_lip - tilt.apply(lip_offset), tilt * hand_rotation
+            yield from self.move(source, point, rotation, self.grasp_hand[source.arm_key], 30, "lip_pour_" + str(angle))
+            yield from self.wait_pose(source, "source_cup", point, rotation)
+        self.phase = "pour_hold"
+        for _ in range(90):
+            self.gate.require_pour(self.telemetry.sample())
+            yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
+        for angle in [90, 60, 30, 0]:
+            tilt = Rotation.from_rotvec(pour_axis * np.radians(angle))
+            point, rotation = goal_lip - tilt.apply(lip_offset), tilt * hand_rotation
+            yield from self.move(
+                source, point, rotation, self.grasp_hand[source.arm_key], 30, "return_upright_" + str(angle)
+            )
+            yield from self.wait_pose(source, "source_cup", point, rotation)
+        self.phase = "final_hold"
+        for _ in range(30):
+            self.gate.require_pour(self.telemetry.sample())
+            yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
+
+
+def eval_one_episode(TASK_ENV, model_client):
+    original = base.CupPour
+    try:
+        base.CupPour = OpposedPinchPour
+        return base.eval_one_episode(TASK_ENV, model_client)
+    finally:
+        base.CupPour = original
+
+
+if __name__ == "__main__":
+    gpu = os.environ.get("ROBODOJO_GPU_INDEX", "0")
+    base.demo.main(
+        extra_kit_args=(
+            "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
+            f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+        ),
+        policy_module="scripts.dexhands.bench.wuji22_pinch_pour",
+    )

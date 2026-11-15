@@ -1,0 +1,65 @@
+{
+  "scope": "Reuse native Office parallel edge grasp and IK seed; independently solve and certify every scene/reset; no full-task or historical trajectory credit",
+  "source_run": "office_parallel_native_v41",
+  "tcp_local": [
+    8.395465032627627e-05,
+    -0.14500219073858617,
+    0.005
+  ],
+  "hand_relative_wxyz": [
+    0.4999140896535344,
+    -0.499886871280688,
+    -0.5000786265419506,
+    0.5001203716736594
+  ],
+  "endpoint_seed": [
+    0.24564367111163632,
+    -0.15000032991899856,
+    0.5693620867103588,
+    1.0233700918161794,
+    1.899742065234705,
+    -0.11985996043557678,
+    1.5156455153464035
+  ],
+  "motion_profile": {
+    "schema": "g1d.tabletop.folder_motion.v1",
+    "transport_raise_m": 0.02,
+    "release_height_m": 0.065,
+    "release_retreat_m": [
+      0.0,
+      -0.08,
+      0.0
+    ],
+    "retreat_steps": 80
+  },
+  "preload_m": 0.002,
+  "legacy_endpoint_seed": [
+    0.7485185861007643,
+    -0.1500001,
+    0.2559386037942833,
+    -0.1710093743943533,
+    -1.506582051533915,
+    0.07829591893654023,
+    -0.5775780650315109
+  ],
+  "native_prior_reference": {
+    "source_revision": "1bae6a3ea517369ad17cb26df4921b3bf70f01da",
+    "source_scene": "real_scene1_office",
+    "source_env_cfg": "g1d",
+    "full_task_passed": false,
+    "pregrasp_parallel_max_deg": 0.07829858940646713,
+    "stable_real_pinch_controls": 30,
+    "preferred_proposal": {
+      "grasp_edge": "front",
+      "jaw_roll_flip_deg": 180,
+      "pitch_deg": 0,
+      "in_plane_yaw_deg": 10,
+      "edge_inset_m": -0.01,
+      "lateral_edge_offset_m": -0.025,
+      "height_m": 0.0
+    },
+    "source_proposal_sha256": "8cdb9ec5da6cfdebcca478e366ac39b7968c0d62d02092c36c87c88439ac8462",
+    "source_pinch_sha256": "1990d578afb98d3783fd40fabf1831d1f41805a072ca3ebd8ac9345843e51d62",
+    "reuse_scope": "object-relative grasp proposals and IK initial guess only; regenerate all motor trajectories and native measurements"
+  }
+}
