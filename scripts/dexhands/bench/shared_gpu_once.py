@@ -12,6 +12,8 @@ from scripts.dexhands.bench import campaign
 from scripts.dexhands.bench.idle_gpu_runner import acquire_lease, bound_environment, snapshot, write_status
 
 
+def eligible(card):
+    return card.index == 0 and card.total_mib - card.used_mib >= 11000 and card.utilization <= 10
 def actual_free_mib():
     return int(
         subprocess.check_output(
@@ -55,6 +57,7 @@ def main():
             cards, occupied = snapshot()
             card = next(c for c in cards if c.index == 0)
             state["resource_sample"] = asdict(card)
+            count = count + 1 if eligible(card) else 0
             count = count + 1 if eligible(card, actual_free_mib()) else 0
             write_status(status, state)
             if count >= 3:

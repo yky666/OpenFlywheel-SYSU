@@ -39,10 +39,10 @@ class CupPour:
         self.hold = {arm.arm_key: arm.q().copy() for arm in self.arms}
         self.hand = {arm.grip_key: self.profile.open.copy() for arm in self.arms}
         self.velocity = {arm.arm_key: np.zeros(7) for arm in self.arms}
+        self.phase = "initial"
         self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
         self.grip_height = {label: 0.065 for label in self.objects}
         self.planning_reports = {}
-        self.phase = "initial"
         self.gate = GraspGate()
         self.telemetry = GraspTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
         self.telemetry.sample()  # Native reset baseline before any hand preshape.
@@ -73,6 +73,19 @@ class CupPour:
         for index, (position, orientation, _) in enumerate(waypoints, 1):
             fraction = index / frames
             blend = fraction * fraction * (3 - 2 * fraction)
+            yield self.command(arm, position, orientation, hand_start + blend * (hand - hand_start))
+
+    def actions(self):
+        for index, (arm, label, rotation) in enumerate(zip(self.arms, self.objects, self.rotations)):
+            centre, _, _, bottom, _ = self.object(label)
+            point = np.r_[centre[:2], bottom + 0.065]
+            approach = point + [-0.07 if index == 0 else 0.07, 0, 0]
+            yield from self.move(arm, approach + [0, 0, 0.06], rotation, self.profile.preshape, 90, "hover_" + label)
+            yield from self.move(arm, approach, rotation, self.profile.preshape, 60, "approach_" + label)
+            yield from self.move(arm, point, rotation, self.profile.preshape, 90, "slide_" + label)
+            yield from self.move(arm, point, rotation, self.profile.closed, 90, "close_" + label)
+            yield from self.move(arm, point, rotation, self.profile.closed, 30, "hold_" + label)
+            yield from self.move(arm, point + [0, 0, 0.12], rotation, self.profile.closed, 120, "lift_" + label)
             self.check_held()
             yield self.command(arm, position, orientation, hand_start + blend * (hand - hand_start))
 
