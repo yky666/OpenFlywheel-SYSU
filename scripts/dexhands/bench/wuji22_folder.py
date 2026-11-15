@@ -70,6 +70,19 @@ class FolderTask(PhoneTask):
         proposal = self.case.get("folder_arm_goals", {}).get(alias)
         if proposal is not None:
             self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(proposal, dtype=float)]
+        if phase in ["approach_folder_edge", "align_folder_pinch"]:
+            arm, goal, rotation, hand = args[:4]
+            start = arm.grasp_point().copy()
+            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.015)))
+            for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
+                planner = self.planners[arm.arm_key]
+                planner.preferred_seeds = [arm.q().copy()]
+                planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
+                self.refresh_folder_guard(arm)
+                yield from super().move(arm, point, rotation, hand, 8, phase + "_cartesian_" + str(index))
+                yield from self.wait_pose(arm, "target", point, rotation, frames=120)
+            return
         if phase == "lift_verified_folder":
             arm, point, rotation, hand = args[:4]
             self.folder_lift_reference = (self.object("target")[1], arm.pose()[1])
