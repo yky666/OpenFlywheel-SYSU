@@ -42,6 +42,8 @@ def room_category(scene_id):
 
 
 def preflight_case(case):
+    if case.get("cap_bimanual_probe"):
+        assert case.get("expert_variant") == "prop_pinch_probe_v1", "Bimanual cap probe requires its bilateral entry"
     config = yaml.safe_load((ROOT / "env_cfg" / (case["env_cfg"] + ".yml")).read_text())
     info = json.loads((ROOT / "env_cfg/robot/_robot_info.json").read_text())
     action = info[config["config"]["robot"]]

@@ -13,6 +13,10 @@ from scripts.dexhands.bench import campaign
 
 
 class PublisherRecovery(unittest.TestCase):
+    def test_bimanual_cap_cannot_dispatch_old_single_hand_search(self):
+        with self.assertRaisesRegex(AssertionError, "bilateral entry"):
+            campaign.preflight_case(dict(cap_bimanual_probe=True, expert_variant="prop_signed_frame_v1"))
+
     def test_user_release_excludes_gpu0_and_blocks_legacy_shared_launcher(self):
         from scripts.dexhands.bench import shared_gpu_once
 
