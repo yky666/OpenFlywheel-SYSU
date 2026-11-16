@@ -83,6 +83,13 @@ Latest focused CPU validation 66 passed. Exact stereo camera publication binding
 
 ## 最近任务
 
+### 2026-11-16 V7 repository and shared platform publication
+- V7 full URDF, camera/adapter visual and collision meshes, model contract and source audits added to real2sim/robot; platform embodiment registration and native full-body preview updated.
+- Asset submission 20261116-140855-7d3811 approved as library release 2; official shared mirror sync in progress, receipt runs/aurora_bench_20261116/v7_asset_sync.log.
+- Bench has all five V7 cup-scene videos plus office phone failure, all four-channel tactile. Current repository model version and per-episode frozen URDF hashes agree.
+- Phone approach 7.45 mm error traced to 0.05 rad dispatcher margin clipping a 0.025 rad planner endpoint; align planner with dispatch bounds. New office/school/counter native phone trials on GPU3/1/2; remaining three task adapters pending. Focused tests 66 passed.
+
+
 ### 2026-11-16 Aurora V7 phone adapter
 - Branch feat/aurora-task-experts-20261116, PR10 draft. Added Aurora TCP/jaw/contact adaptation to the original phone expert and exact Cube tactile geometry.
 - Preserved fixed-base 16-motor dispatch, auxiliary targets recorded only when commanded. Focused CPU gate 66 passed; full gate has two existing missing qc_lerobot collection errors.

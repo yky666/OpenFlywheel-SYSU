@@ -1,0 +1,33 @@
+{
+  "model_version": "20261116.v7-camera-up",
+  "changed_original_joints": [
+    "left_aurora_wrist_mount_joint",
+    "right_aurora_wrist_mount_joint",
+    "left_aurora_cad_mount_joint",
+    "right_aurora_cad_mount_joint"
+  ],
+  "additional_links": 10,
+  "additional_joints": 10,
+  "bracket_clearance_probes": 45,
+  "blocked_clearance_probes": [],
+  "parts": {
+    "integrated_flange_camera_body": {
+      "collision_vertex_samples": 5687,
+      "max_absolute_surface_distance_m": 0.0037781857546274763,
+      "visual_watertight": true
+    },
+    "camera_housing_cover": {
+      "collision_vertex_samples": 4596,
+      "max_absolute_surface_distance_m": 0.0012579329446574354,
+      "visual_watertight": true
+    },
+    "inspire_wrist_adapter": {
+      "collision_vertex_samples": 7782,
+      "max_absolute_surface_distance_m": 0.002429518879598004,
+      "visual_watertight": true
+    }
+  },
+  "urdf_sha256": "7c3c5673d09d3d5748939e7ee61629ea185d2604975381061b2ec5a781d32196",
+  "native_validated": false,
+  "tool_clocking_roll_deg": 180
+}

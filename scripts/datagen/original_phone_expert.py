@@ -144,6 +144,11 @@ class Expert:
             acceleration=2.0,
             native_limits=dict(zip(key.joint_names, as_np(key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())),
         )
+        # Plans must fit the same bounds applied by the final motor dispatcher.
+        # Otherwise Limiter clips a certified endpoint after inverse kinematics.
+        dispatch_bounds = self.limit.lim[self.arm.arm_key]
+        planner.limits[:, 0] = np.maximum(planner.limits[:, 0], dispatch_bounds[:, 0] + 1e-6)
+        planner.limits[:, 1] = np.minimum(planner.limits[:, 1], dispatch_bounds[:, 1] - 1e-6)
         planner.prev_velocity = self.safety.guard.prev_velocity[self.arm.arm_key].copy()
         if phase == "approach":
             from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry

@@ -1,0 +1,17 @@
+{
+  "integrated_flange_camera_body": {
+    "collision_vertex_samples": 5824,
+    "sampled_max_outward_error_m": 0.00010616824458952153,
+    "sampled_max_interior_distance_m": 0.0037781857546274763
+  },
+  "camera_housing_cover": {
+    "collision_vertex_samples": 4596,
+    "sampled_max_outward_error_m": 0.00014950462326053545,
+    "sampled_max_interior_distance_m": 0.0012579329446574354
+  },
+  "inspire_wrist_adapter": {
+    "collision_vertex_samples": 9532,
+    "sampled_max_outward_error_m": 0.00048275453536572875,
+    "sampled_max_interior_distance_m": 0.002429518879598004
+  }
+}

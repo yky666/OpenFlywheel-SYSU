@@ -97,6 +97,7 @@ def progress(run):
         schema="roborsr_aurora_experts.v1",
         updated_at=datetime.now(UTC).isoformat(),
         embodiment=MODEL,
+        model_version=json.loads((asset / "model_contract.json").read_text()).get("model_version"),
         urdf_sha256=hashlib.sha256((asset / (MODEL + ".urdf")).read_bytes()).hexdigest(),
         physics_contract_sha256=hashlib.sha256((asset / "physics_contract.json").read_bytes()).hexdigest(),
         split="train",
