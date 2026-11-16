@@ -83,6 +83,12 @@ Latest focused CPU validation 118 passed. Exact stereo camera publication bindin
 
 ## 最近任务
 
+### 2026-11-16 Aurora source prior native validation
+- Folder candidate startup uses root Y -1.03m and waist 0.4rad relative to office, translated with each scene; near-endpoint IK refits retain original bounds and 2mm/2deg checks. Offline endpoint cleared, complete native entry remains unresolved.
+- Office phone v11 uses 27mm grasp height and 2mm planner padding; school/counter v12 launched on GPUs1/2. Office screw v4 and folder posture v3 are live. GPU0 excluded. Formal accepted count remains zero.
+- Focused checks80 passed plus379 subtests after materializing75 exact-hash LFS meshes. Registration test now binds actual URDF path and SHA. Full scripts/check.sh lint/format passed, collection still blocked by two existing missing qc_lerobot imports.
+- Runner now snapshots folder grasp_prior.json; v3 effective prior separately preserved. Continue native grasp verification, other-scene rigid adapters and Aurora towel/soft-surface tactile port.
+
 ### 2026-11-16 reuse Dex1 task experts for Aurora V7
 - Reused original folder and screw controllers, priors, stage criteria and replay auditors; source geometry, TCP, jaw axis, physical opening and assigned gel contacts bind to the actual registered body. Added shared native source-task executor and independent bottle/cap tactile poses.
 - Folder/screw retain source 300Hz physics and 30Hz control. Folder native trial initialized but no certified IK entry was found; screw native reached pre-grasp commands. Five-scene object layouts restored with source hashes, preserving updated rooms. Aurora towel remains a separate runtime port.

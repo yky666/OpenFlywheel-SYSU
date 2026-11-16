@@ -15,6 +15,15 @@ class G1dFolderReturnCommon:
         if str(config.eval_cfg.get("config_name", "")).startswith("aurora30_"):
             config.sim.dt = 1 / 300
             config.sim.render_interval = 10
+            prior = json.loads(
+                (Path(__file__).resolve().parents[3] / "scripts/g1d/folder_runtime/grasp_prior.json").read_text()
+            )["embodiment_startup"]["g1d_aurora_lite_ws"]
+            reference = scene_spec(prior["reference_scene"])
+            robot = config.robot.robots[0]
+            robot.default_root_pos[1] = (
+                prior["root_y_m"] + self.folder_scene["object_shift"][1] - reference["object_shift"][1]
+            )
+            robot.init_joint_pos["Yaw_Joint"] = prior["waist_pitch_rad"]
         if int(config.sim.scene.num_envs) != 1:
             raise ValueError("Native folder contact audit requires one environment")
         self.rsr_telemetry = None

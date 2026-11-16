@@ -98,6 +98,16 @@ def prepare(env, out):
                             pad=float(arm.REACH[0]),
                             restarts=True,
                         )
+                        if arm.robot.asset_name == "g1d_aurora_lite_ws" and 0.002 < error < 0.004:
+                            goal, error = planner.chain.solve(
+                                goal,
+                                planner.br.inv().apply(approach - planner.bp),
+                                planner.br.inv() * hand,
+                                planner.limits[:, 0],
+                                planner.limits[:, 1],
+                                pad=float(arm.REACH[0]),
+                                restarts=False,
+                            )
                         pp, rr = planner.tcp(goal)
                         row = dict(
                             grasp_edge=edge_name,
