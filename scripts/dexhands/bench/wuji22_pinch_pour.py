@@ -326,7 +326,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         yaw = float(profile["receiver_yaw_deg"])
         if destination.shape != (3,) or not np.isfinite(destination).all() or not np.isfinite(yaw):
             raise GraspFailure("invalid_compound_receiver_pose")
-        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < self.table + 0.06:
+        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < float(self.table_hull["hi"][2]) + 0.06:
             raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
         turn = Rotation.from_euler("z", yaw, degrees=True)
         goal = destination + turn.apply(receiver.grasp_point() - receiver_centre)
@@ -442,7 +442,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         if offset.shape != (3,) or not np.isfinite(offset).all():
             raise GraspFailure("invalid_receiver_alignment")
         if np.linalg.norm(offset) > 1e-6:
-            if self.object("target_cup")[3] + offset[2] < self.table + 0.06:
+            if self.object("target_cup")[3] + offset[2] < float(self.table_hull["hi"][2]) + 0.06:
                 raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
             receiver_goal = receiver.grasp_point() + offset
             receiver_rotation = receiver.pose()[1]
