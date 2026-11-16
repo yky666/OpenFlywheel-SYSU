@@ -1,3 +1,5 @@
+2026-11-16 Mobile Aurora task selection scrolls horizontally and tactile cells retain viewport width.
+
 # 2026-11-16 five-task Aurora video gallery
 The main Bench page now opens the Aurora V7 gallery with five task buttons and five scene buttons, direct RGB playback, head stereo/third-person views and synchronized optional four-pad tactile playback. Dex1 and Wuji views stay available in body tabs. Debug process records are hidden from the replay page.
 Validation completed21 Web tests plus9 subtests, JavaScript helper checks and real headless Chrome playback. All25 task/scene selections resolve correctly, the video advances and four tactile videos decode. Desktop/mobile screenshots inspected. GPU0 is now included in the native job queue by user instruction.
