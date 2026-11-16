@@ -485,6 +485,30 @@ class PhonePivotTests(unittest.TestCase):
             self.assertTrue(expert.inserting_phone)
         self.assertEqual(expert.refresh_phone_guard.call_count, 2)
 
+    def test_phone_pickup_uses_certified_cartesian_lift_feedback(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        expert = PhoneTask.__new__(PhoneTask)
+        expert.expected_task = "g1d_put_phone_into_the_box"
+        expert.pinch_plan = {}
+        expert.gate = SimpleNamespace(min_lift=0.05)
+        expert.refresh_phone_guard = Mock()
+        expert.feedback_lift = Mock(return_value=iter(()))
+        arm = object()
+        point = np.array([0.15, -0.42, 0.80])
+        hand = np.zeros(20)
+        list(expert.move(arm, point, Rotation.identity(), hand, 120, "lift_verified_phone"))
+        expert.refresh_phone_guard.assert_called_once_with(arm)
+        args = expert.feedback_lift.call_args.args
+        self.assertIs(args[0], arm)
+        np.testing.assert_array_equal(args[1], point)
+        self.assertIs(args[2], hand)
+        self.assertEqual(args[3:5], ("lift_verified_phone", "target"))
+        self.assertAlmostEqual(args[6], 0.06)
+
     def test_phone_initial_lift_retains_only_its_cradle_support(self):
         from types import SimpleNamespace
         from unittest.mock import patch

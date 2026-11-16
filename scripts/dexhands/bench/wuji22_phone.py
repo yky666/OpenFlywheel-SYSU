@@ -180,7 +180,15 @@ class PhoneTask(JointSegments, PropProbe):
             phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
             if phase == "align_phone_pinch" and self.pinch_plan.get("precurled_index"):
                 self.inserting_phone = True
-            self.refresh_phone_guard(args[0] if args else kwargs["arm"])
+            arm = args[0] if args else kwargs["arm"]
+            self.refresh_phone_guard(arm)
+            if phase == "lift_verified_phone":
+                point = args[1] if len(args) > 1 else kwargs["point"]
+                hand = args[3] if len(args) > 3 else kwargs["hand"]
+                yield from self.feedback_lift(
+                    arm, point, hand, phase, "target", self.refresh_phone_guard, self.gate.min_lift + 0.01
+                )
+                return
         yield from super().move(*args, **kwargs)
 
     def pivot_phone(self, arm, angle):
