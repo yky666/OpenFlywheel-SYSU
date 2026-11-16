@@ -60,6 +60,14 @@ def motion_profile():
             raise ValueError("Entry column height exceeds the native total range")
         if not profile.get("lift_assist_m", 0):
             raise ValueError("Entry staging requires the native column-assisted expert")
+    entry_guides = np.asarray(profile.get("entry_joint_waypoints", []), float)
+    if entry_guides.size and (
+        entry_guides.ndim != 2 or entry_guides.shape[1] != 7 or not np.isfinite(entry_guides).all()
+    ):
+        raise ValueError("Entry guides must be finite seven-joint waypoints")
+    entry_seed = np.asarray(profile.get("grasp_endpoint_seed", [0.0] * 7), float)
+    if entry_seed.shape != (7,) or not np.isfinite(entry_seed).all():
+        raise ValueError("Invalid rack grasp endpoint seed")
     if profile.get("transport_strategy") == "joint":
         seed = np.asarray(profile.get("place_endpoint_seed", []), float)
         retreat = np.asarray(profile.get("withdraw_offset_m", [0, -0.09, 0.10]), float)

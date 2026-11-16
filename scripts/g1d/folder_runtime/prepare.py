@@ -8,7 +8,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.robot import finger_prefixes, source_geometry
-from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
+from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_planner import TabletopPlanner
 
 from .alignment import joint_closing_axis, parallel_hand
@@ -47,6 +47,23 @@ def alternate_entry_endpoint(planner, point, hand, joints, base, obstacles, tcp,
         if clear:
             return goal
     return None
+
+
+def plan_open_entry(planner, goal, profile):
+    """Revalidate a shared joint guide against this reset before searching anew."""
+    guides = profile.get("entry_joint_waypoints", []) if profile else []
+    rejection = None
+    if guides:
+        try:
+            plan = certify_joint_path(planner, [*guides, goal])
+            plan["source_guide_revalidated"] = True
+            return plan
+        except JointEntryFailure as error:
+            rejection = str(error)
+    plan = plan_joint_entry(planner, goal, allow_rrt=True)
+    if rejection is not None:
+        plan["source_guide_rejection"] = rejection
+    return plan
 
 
 def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
@@ -142,7 +159,11 @@ def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
                             velocity=0.45 if top_edge_grasp else 0.6,
                             acceleration=1.5 if top_edge_grasp else 2.0,
                         )
-                        seed = np.asarray(prior["endpoint_seed"])
+                        seed = np.asarray(
+                            rack_motion.get("grasp_endpoint_seed", prior["endpoint_seed"])
+                            if rack_motion
+                            else prior["endpoint_seed"]
+                        )
                         goal, error = planner.chain.solve(
                             seed,
                             planner.br.inv().apply(approach - planner.bp),
@@ -218,7 +239,7 @@ def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
                                 descent = descent_planner.plan(
                                     [(grip - hand.apply([0.065 + depth, 0, 0]), hand, 100), (grip, hand, 70)]
                                 )
-                            prefix = plan_joint_entry(planner, goal, allow_rrt=True)
+                            prefix = plan_open_entry(planner, goal, rack_motion)
                             row["admitted"] = True
                             selected = row
                         except Exception as exc:

@@ -503,3 +503,26 @@ def test_joint_carry_can_cross_a_singular_pose_with_all_motor_and_mesh_checks():
     assert result["geometry_certified"] and checks
     assert result["min_jacobian_sigma"] == 1e-6 and not result["nonsingular_path_required"]
     assert result["max_velocity_rad_s"] <= 0.45 and result["max_acceleration_rad_s2"] <= 1.5
+
+
+def test_shared_rack_entry_guide_is_fully_revalidated_before_reuse():
+    from scripts.g1d.folder_runtime import prepare
+    from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure
+
+    planner, goal = object(), [0.4] * 7
+    guides = [[0.1] * 7, [0.2] * 7]
+    with (
+        patch.object(prepare, "certify_joint_path", return_value={"motor": [goal]}) as certify,
+        patch.object(prepare, "plan_joint_entry") as search,
+    ):
+        plan = prepare.plan_open_entry(planner, goal, {"entry_joint_waypoints": guides})
+    certify.assert_called_once_with(planner, [*guides, goal])
+    search.assert_not_called()
+    assert plan["source_guide_revalidated"]
+    with (
+        patch.object(prepare, "certify_joint_path", side_effect=JointEntryFailure("new table collision")),
+        patch.object(prepare, "plan_joint_entry", return_value={"motor": [goal]}) as search,
+    ):
+        plan = prepare.plan_open_entry(planner, goal, {"entry_joint_waypoints": guides})
+    search.assert_called_once_with(planner, goal, allow_rrt=True)
+    assert plan["source_guide_rejection"] == "new table collision"
