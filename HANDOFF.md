@@ -1,3 +1,6 @@
+## 2026-11-17 native cap release timing
+Office reached 2 native turns, then opened while linear travel was 6 micrometres short; release occurred during regrasp and the cap fell 22 cm. Enter the existing physical finishing strokes within 2 degrees of the stop and keep jaws closed between twist and finish. Native 2-turn/5.4 mm release and placement predicates remain required; new full-task validation pending.
+
 ## 2026-11-17 contact-reachable second corner
 Four Dex1 cloth rooms now use a 35-degree, 150-degree-yaw right tool candidate with a 5 mm outward corner shift. Offline full-command CAD proof passed all 45 descent frames at >=0.500 mm table clearance; native bilateral capture and final shape remain unverified. Full 3D sweeps replace the redundant Y-projection rejection for diagonal tools.
 Counter screw fallback now approaches the body through a recertified joint path, avoiding its failed straight Cartesian singular branch. Native retries pending.

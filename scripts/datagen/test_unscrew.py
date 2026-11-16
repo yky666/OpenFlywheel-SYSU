@@ -608,3 +608,13 @@ def test_recovered_body_entry_uses_a_joint_certificate():
     ]
     assert len(calls) == 2 and all(call.func.attr == "free_approach" for call in calls)
     assert ast.literal_eval(calls[-1].args[3]) == "left_grasp_entry"
+
+
+def test_near_thread_end_selects_finishing_motion_without_relaxing_native_success():
+    from scripts.g1d.unscrew_runtime.tabletop_unscrew import near_thread_end
+
+    assert not near_thread_end(1.98)
+    assert near_thread_end(1.996284) and near_thread_end(2.0)
+    frame = nominal()
+    frame["cap"]["relative_turns"] = 1.996284
+    assert not evaluate(frame).success

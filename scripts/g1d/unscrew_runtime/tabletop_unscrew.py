@@ -29,6 +29,11 @@ from scripts.g1d.unscrew_runtime.tabletop_screw import ROOT as BENCH_ROOT, allow
 from scripts.g1d.unscrew_runtime.telemetry import ScrewTelemetry
 
 
+def near_thread_end(turns):
+    """Enter the physical finishing stroke within two degrees of the hard stop."""
+    return turns >= 2.0 - 2.0 / 360.0
+
+
 class Finished(Exception):
     pass
 
@@ -809,7 +814,7 @@ class DesktopScrew:
             if self.t.obj.release_events:
                 break
             current = self.t.frames[-1]["metrics"]["cap"]["relative_turns"]
-            if current >= 2.0:
+            if near_thread_end(current):
                 # At the angular hard stop, finish the native linear travel by a
                 # measured axial pull. Never write joint state or force release.
                 # A loaded grasp can absorb the first millimetre in pad/body
@@ -916,6 +921,11 @@ class DesktopScrew:
             if self.t.obj.release_events:
                 break
             achieved_turns = self.t.frames[-1]["metrics"]["cap"]["relative_turns"]
+            # Unloading the jaws near the end can release the native thread
+            # during opening and drop the cap. Finish while bilateral contact
+            # still holds, then wait for the native release event.
+            if near_thread_end(achieved_turns):
+                continue
             self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 10, "cap_open_regrasp")
             self.hold("right", 2, "cap_open_dwell")
             if any(target == "cap" for _, target in self.t.frames[-1]["metrics"]["raw"]["gripper_pairs"]):
