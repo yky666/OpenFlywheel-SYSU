@@ -274,7 +274,13 @@ class PhoneTask(JointSegments, PropProbe):
 
                     candidate = Rotation.from_quat(fixed_frame["orientation_xyzw"])
                     arm.REACH = np.asarray(fixed_frame["grasp_reference_hand_frame_m"], float)
-                    validate_forehand_frame(candidate, arm.REACH, "right")
+                    validate_forehand_frame(
+                        candidate,
+                        arm.REACH,
+                        "right",
+                        fixed_frame.get("outward_axis_world"),
+                        fixed_frame.get("finger_direction_world", [0, 1, 0]),
+                    )
                     point = material_point.copy()
                 else:
                     point, candidate = pinch_tcp_target(

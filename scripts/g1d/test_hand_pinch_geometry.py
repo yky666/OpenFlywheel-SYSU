@@ -122,6 +122,21 @@ class PadOppositionTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_forehand_frame(reversed_rotation, reference, side)
 
+    def test_forehand_rejects_underhand_palm_and_supports_a_front_diagonal(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.cup_grasp_demo import side_grasp
+        from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
+
+        natural, reference = side_grasp(HANDS["g1d_wuji_hand2_2"], 1, 0.03)
+        with self.assertRaises(ValueError):
+            validate_forehand_frame(Rotation.from_euler("y", 30, degrees=True) * natural, reference, "right")
+        yaw = Rotation.from_euler("z", -45, degrees=True)
+        forehand = yaw * Rotation.from_euler("y", -30, degrees=True) * natural
+        result = validate_forehand_frame(forehand, reference, "right", yaw.apply([1, 0, 0]), yaw.apply([0, 1, 0]))
+        self.assertLess(result["palm_up_component"], 0)
+        self.assertGreater(result["fingers_forward_cosine"], 0.99)
+
     def test_group_solver_retains_all_hand_joints_and_three_surface_witnesses(self):
         from scripts.g1d.hand_pad_geometry import HandPadGeometry
 

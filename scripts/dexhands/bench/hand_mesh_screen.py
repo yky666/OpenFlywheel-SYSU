@@ -59,6 +59,8 @@ class HandMeshScreen:
             digit = next(
                 (d for d in ["thumb", "index", "middle", "ring", "pinky"] if name.startswith(prefix + d + "_")), None
             )
+            if digit == "pinky":
+                digit = "little"
             node = name
             names = []
             while node != hand["root"]:

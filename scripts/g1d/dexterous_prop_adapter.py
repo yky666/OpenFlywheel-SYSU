@@ -68,21 +68,33 @@ def released(active, target_actor, robot_root):
     return True
 
 
-def validate_forehand_frame(rotation, reference, side):
-    """Require an outside palm and forward fingers in the fixed-base scene frame."""
+def validate_forehand_frame(rotation, reference, side, outward_axis=None, forward_axis=(0, 1, 0)):
+    """Require inward/downward palm and forward fingers for the chosen approach."""
     if side not in {"left", "right"}:
         raise ValueError("Registered hand side required")
     reference = np.asarray(reference, float)
-    if reference.shape != (3,) or not np.isfinite(reference).all():
-        raise ValueError("Finite hand reference required")
     sign = -1 if side == "left" else 1
+    outward = np.asarray([sign, 0, 0] if outward_axis is None else outward_axis, float)
+    forward = np.asarray(forward_axis, float)
+    if (
+        any(value.shape != (3,) for value in [reference, outward, forward])
+        or not np.isfinite(np.r_[reference, outward, forward]).all()
+    ):
+        raise ValueError("Finite hand reference and approach axes required")
+    if min(np.linalg.norm(outward), np.linalg.norm(forward)) < 1e-8 or abs(outward[2]) + abs(forward[2]) > 1e-8:
+        raise ValueError("Nonzero horizontal approach axes required")
+    outward, forward = outward / np.linalg.norm(outward), forward / np.linalg.norm(forward)
     palm = rotation.apply([0, sign, 0])
     fingers = rotation.apply([0, 0, -1])
     root_offset = -rotation.apply(reference)
-    if -sign * palm[0] < 0.5 or fingers[1] < 0.5 or sign * root_offset[0] <= 0:
-        raise ValueError("Forehand requires the outer palm facing inward and fingers pointing forward")
+    inward = float(np.dot(palm, -outward))
+    pointing = float(np.dot(fingers, forward))
+    outside = float(np.dot(root_offset, outward))
+    if inward < 0.5 or pointing < 0.5 or outside <= 0 or palm[2] > 0.2:
+        raise ValueError("Forehand requires an outside inward/downward palm and forward fingers")
     return dict(
-        palm_inward_cosine=float(-sign * palm[0]),
-        fingers_forward_cosine=float(fingers[1]),
-        wrist_outside_m=float(sign * root_offset[0]),
+        palm_inward_cosine=inward,
+        fingers_forward_cosine=pointing,
+        wrist_outside_m=outside,
+        palm_up_component=float(palm[2]),
     )
