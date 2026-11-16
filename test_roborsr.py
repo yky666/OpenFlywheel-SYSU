@@ -78,12 +78,17 @@ class LegacyArchive(unittest.TestCase):
             (root / "media").mkdir()
             (root / "index.html").write_bytes(b"<h1>Dex1 archive</h1>")
             (root / "data/qa-results.json").write_text('{"cases": []}')
+            (root / "data/towel.json").write_text('{"cases": [1,2,3,4,5]}')
             (root / "media/folder.mp4").write_bytes(b"frozen-dex1-video")
             with patch.object(roborsr, "LEGACY_ROOT", root):
                 page = Handler("/roborsr/dex1/?scene=office")
                 self.assertTrue(roborsr.route(page))
                 self.assertEqual(page.response[0], 200)
                 self.assertIn(b"Dex1 archive", page.wfile.getvalue())
+                towel = Handler("/roborsr/dex1/data/towel.json")
+                self.assertTrue(roborsr.route(towel))
+                self.assertEqual(towel.response[0], 200)
+                self.assertEqual(json.loads(towel.wfile.getvalue())["cases"], [1,2,3,4,5])
                 media = Handler("/roborsr/dex1/media/folder.mp4")
                 media.headers["Range"] = "bytes=0-5"
                 roborsr.route(media)
