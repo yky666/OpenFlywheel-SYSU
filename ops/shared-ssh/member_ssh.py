@@ -280,7 +280,7 @@ def serve(member):
                 valid = allowed(config, member) and (not gpu or config['members'][member].get('gpu_access', True))
             except (OSError, sqlite3.Error, ValueError):
                 valid = False
-            if interrupted or not valid or shutil.disk_usage(WORKSPACE).free < 20 * 1024**3:
+            if interrupted or not valid or shutil.disk_usage(WORKSPACE).free < 5 * 1024**3:
                 stop(unit)
             time.sleep(0.5)
         return process.returncode
