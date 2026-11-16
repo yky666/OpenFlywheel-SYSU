@@ -51,3 +51,7 @@ assert.equal(selectionContext.selectedWujiCase().native_task_success, false);
 selectionContext.focusedScene = ['school','g1d_school','绿幕实验室'];
 assert.equal(selectionContext.selectedWujiCase(), undefined);
 console.log('RoboRSR original replay landing and current-evidence selection checks passed');
+
+const unprovenHistory = context.historyEpisode({native_cap_grasp_quality:quality, qa_stages:{recording:true}}, {frames:1,published_path:'output/history/20261116T000000Z'});
+assert.equal(unprovenHistory.native_cap_grasp_quality, undefined);
+assert.equal(unprovenHistory.qa_stages, null);

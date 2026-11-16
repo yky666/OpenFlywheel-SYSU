@@ -32,6 +32,9 @@ function episodeVerdict(row,key){return row.frames>0?verdict(row[key]):'待验�
 function historyEpisode(row, previous) {
   return {
     ...row, ...previous,
+    qa_stages: previous.qa_stages || null,
+    recording_integrity_passed: previous.recording_integrity_passed,
+    native_cap_grasp_quality: previous.native_cap_grasp_quality,
     last_phase: previous.last_phase || '历史回合',
     validation_scope: previous.validation_scope || row.validation_scope,
     media: [{camera: 'cam_head'}, {camera: 'cam_head_right'}],
@@ -283,6 +286,17 @@ function playFocusedReplay() {
   document.querySelectorAll('#videos video').forEach(video=>video.pause());
   loadedReplayKey=key;
   showEpisode(replay);
+  el('focused-verdict').textContent = replay.native_task_success === true ? '原生整任务通过' : '整任务尚未通过';
+  el('focused-verdict').className = replay.native_task_success === true ? 'outcome passed' : 'outcome';
+  const values = [replay.native_task_success, replay.qa_stages?.recording ?? replay.recording_integrity_passed,
+    replay.qa_stages?.independent_contact_geometry, replay.qa_stages?.native_action_replay, replay.standard_qa_passed];
+  el('focused-qa').querySelectorAll('strong').forEach((item,index)=>{
+    const value=values[index]; item.textContent=verdict(value);
+    item.className=value===true?'passed':value===false?'failed':'pending';
+  });
+  el('focused-explanation').textContent = replay.native_task_success === true
+    ? '所选回合已通过完整原生任务判定，标准 QA 结果见上方。'
+    : '所选回合尚未通过完整任务，保留完整物理过程供抓持、操控与放置调试。';
   document.querySelectorAll('#videos video').forEach(video=>{
     video.playsInline=true;
     video.playbackRate=Number(el('focused-speed').value);

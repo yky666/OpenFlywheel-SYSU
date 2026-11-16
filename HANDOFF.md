@@ -1,3 +1,4 @@
+2026-11-16 Selected replay verdicts now follow that exact historical episode; absent per-episode QA/posture fields stay unverified. UI regression checks and syntax pass.
 2026-11-16 RoboRSR replay landing refresh
 Default landing embeds the migrated original Dex1 replay/QA application and selects an existing verified clip; historical 20/20 stays bound to its frozen evidence.
 Wuji2.2 has a task sidebar, five-scene selector, latest/history video selection, two head RGB players and five QA states. Technical logs are collapsed; Aurora and existing account APIs remain available.
