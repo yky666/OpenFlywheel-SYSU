@@ -84,7 +84,7 @@ Latest focused CPU validation 121 passed plus 379 subtests. Folder and screw fai
 ## 最近任务
 
 - **2026-11-16 Aurora complete-task repair** (`feat/aurora-task-experts-20261116`): short clips are native early failures, not completed demonstrations. Counter screw failed at a fixed 100 mm pregrasp before its certified cap search; posture-constrained entry now uses that full search directly. Counter folder had 0.74-degree pregrasp tilt and unilateral contact; Aurora entry proposals now require 0.3 mm / 0.15-degree IK accuracy, with sensor collision rejection retained.
-  Adaptive sweep sampling proves distant assigned sensors stay separated before using the source margin; near contacts retain 0.1 mm sampling and carried pairs use twice the displacement bound. Recorded phone segment passed both old/new full checks, 1264 versus 65 samples, 61.97 versus 3.21 seconds. Full CPU gate passed 628 tests, 14 skipped and 420 subtests plus Web UI checks. Native counter repairs and full task completions remain pending; original productive runs retained.
+  Adaptive sweep sampling proves distant assigned sensors stay separated before using the source margin; near contacts retain 0.1 mm sampling and carried pairs use twice the displacement bound. Recorded phone segment passed both old/new full checks, 1264 versus 65 samples, 61.97 versus 3.21 seconds. Full CPU gate passed 629 tests, 14 skipped and 420 subtests plus Web UI checks. Exact-pose transform caching avoids rebuilding stationary convex bodies, with identical verdicts on 30 recorded moving states. Native counter repairs and full task completions remain pending; original productive runs retained.
 
 
 ### 2026-11-16 direct video gallery and four-GPU execution

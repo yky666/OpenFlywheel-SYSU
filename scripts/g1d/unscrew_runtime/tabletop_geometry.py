@@ -6,6 +6,7 @@ checked with expanded convex halfspaces, not only bounding boxes. This is a
 planning gate; native contact telemetry remains the final safety authority.
 """
 
+from itertools import groupby
 import json
 from pathlib import Path
 import warnings
@@ -201,15 +202,27 @@ class RobotGeometry:
     def world(self, joints, base_pose):
         poses = self.poses(joints, base_pose)
         result = []
-        for name, index, v, eq in self.colliders:
+        cache = getattr(self, "_world_cache", {})
+        for name, colliders in groupby(self.colliders, key=lambda collider: collider[0]):
             t = poses[name]
+            previous = cache.get(name)
+            if previous is not None and np.array_equal(previous[0], t):
+                result.extend(previous[1])
+                continue
             r = t[:3, :3]
             p = t[:3, 3]
-            w = v @ r.T + p
-            n = eq[:, :3] @ r.T
-            result.append(
-                dict(name=name, index=index, vertices=w, lo=w.min(0), hi=w.max(0), eq=np.c_[n, eq[:, 3] - n @ p])
-            )
+            transformed = []
+            for _, index, v, eq in colliders:
+                w = v @ r.T + p
+                n = eq[:, :3] @ r.T
+                transformed.append(
+                    dict(name=name, index=index, vertices=w, lo=w.min(0), hi=w.max(0), eq=np.c_[n, eq[:, 3] - n @ p])
+                )
+            # Exact transform equality only. Keep one pose per link so moving
+            # trajectories cannot grow the cache with every sampled state.
+            cache[name] = (t.copy(), transformed)
+            result.extend(transformed)
+        self._world_cache = cache
         return result, poses
 
     def scene_pair_margin(self, robot_name, object_name, allowed):

@@ -285,3 +285,34 @@ def test_distant_grasp_target_keeps_coarse_sweep_only_with_full_displacement_sep
     assert geometry.sweep_margin({}, [], [target], allowed, [], 1.0) == 0.0001
     carried = [dict(name="phone", anchor_link="hand", vertices_local=(vertices + [1, 0, 0]).tolist())]
     assert geometry.sweep_margin({}, [], [], allowed, carried, 0.6) == 0.0001
+
+
+def test_world_geometry_cache_tracks_each_exact_link_transform():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    vertices = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+    equations = np.array([[1.0, 0.0, 0.0, -1.0], [0.0, 1.0, 0.0, -1.0]])
+    geometry.colliders = [(name, 0, vertices, equations) for name in ("fixed", "moving")]
+
+    def poses(joints, base):
+        fixed = np.eye(4)
+        fixed[0, 3] = base[0]
+        moving = fixed.copy()
+        moving[1, 3] = joints["jaw"]
+        return {"fixed": fixed, "moving": moving}
+
+    geometry.poses = poses
+    first, _ = geometry.world({"jaw": 0.0}, [0.0])
+    second, _ = geometry.world({"jaw": 0.1}, [0.0])
+    assert first[0] is second[0]
+    assert first[1] is not second[1]
+    shifted, _ = geometry.world({"jaw": 0.1}, [0.2])
+    assert second[0] is not shifted[0]
+    assert second[1] is not shifted[1]
+    del geometry._world_cache
+    fresh, _ = geometry.world({"jaw": 0.1}, [0.2])
+    for cached, uncached in zip(shifted, fresh):
+        for key in ("vertices", "lo", "hi", "eq"):
+            np.testing.assert_array_equal(cached[key], uncached[key])
+    assert len(geometry._world_cache) == 2
