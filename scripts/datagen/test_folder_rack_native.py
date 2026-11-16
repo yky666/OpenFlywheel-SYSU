@@ -234,7 +234,7 @@ def test_carried_rrt_rejects_edges_that_only_pass_coarse_samples():
         sigma_min=lambda q: 0.1,
         geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, {}), certify_segment=segment),
     )
-    with pytest.raises(JointEntryFailure, match="RRT candidate edge failed full carried sweep"):
+    with pytest.raises(JointEntryFailure, match="RRT candidate edge failed full collision sweep"):
         plan_joint_entry(planner, [0.2], allow_rrt=True, max_iterations=3)
     assert len(sweeps) > 1
 
@@ -283,3 +283,71 @@ def test_rack_joint_guides_require_finite_full_arm_targets(tmp_path, monkeypatch
     profile["transport_joint_waypoints"] = [[0.0] * 7]
     path.write_text(json.dumps(profile))
     assert motion_profile()["transport_joint_waypoints"] == [[0.0] * 7]
+
+
+def test_native_task_dispatch_allows_only_declared_column_extension():
+    import ast
+    from pathlib import Path
+
+    import pytest
+
+    source = Path(__file__).resolve().parents[2] / "task/RoboDojo/tasks/g1d_folder_return.py"
+    tree = ast.parse(source.read_text())
+    definition = next(
+        node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "G1dFolderReturnCommon"
+    )
+
+    class Parent:
+        def _post_setup_scene(self, sim):
+            self.take_action_batch = lambda actions, env_idx_list=None: actions
+
+    definition.bases = [ast.Name(id="Parent", ctx=ast.Load())]
+    namespace = {"Parent": Parent, "__name__": __name__}
+    exec(
+        compile(ast.fix_missing_locations(ast.Module(body=[definition], type_ignores=[])), str(source), "exec"),
+        namespace,
+    )
+    common = namespace["G1dFolderReturnCommon"]
+    legacy = common.__new__(common)
+    legacy.reward_manager = SimpleNamespace(initialize=lambda env: None, func_parser=SimpleNamespace())
+    legacy._post_setup_scene(None)
+    with pytest.raises(ValueError, match="sixteen"):
+        legacy.take_action_batch([{"lift_joint_state": [0.1]}])
+    rack_type = type("Rack", (common,), {"auxiliary_action_keys": ("lift_joint_state",)})
+    rack = rack_type.__new__(rack_type)
+    rack.reward_manager = legacy.reward_manager
+    rack._post_setup_scene(None)
+    assert rack.take_action_batch([{"lift_joint_state": [0.1]}])[0]["lift_joint_state"].dtype == np.float32
+    for key in ("base_velocity", "waist_joint_state"):
+        with pytest.raises(ValueError, match="sixteen"):
+            rack.take_action_batch([{key: [0.1]}])
+
+
+def test_free_hand_rrt_shortcuts_preserve_full_finger_sweeps():
+    import pytest
+
+    from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, plan_joint_entry
+
+    sweeps = []
+
+    def segment(before, after, *args, **kwargs):
+        sweeps.append((before, after))
+        return False, {"kind": "robot_self_clearance", "samples": 3}
+
+    planner = SimpleNamespace(
+        q={"joint": 0.0},
+        names=["joint"],
+        limits=np.array([[-1.0, 1.0]]),
+        hz=30,
+        velocity=0.45,
+        acceleration=1.5,
+        base=[0, 0, 0, 1, 0, 0, 0],
+        side="right",
+        obstacles=[],
+        carried=[],
+        sigma_min=lambda q: 0.1,
+        geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, {}), certify_segment=segment),
+    )
+    with pytest.raises(JointEntryFailure, match="RRT candidate edge failed full collision sweep"):
+        plan_joint_entry(planner, [0.2], allow_rrt=True, max_iterations=3)
+    assert len(sweeps) > 1

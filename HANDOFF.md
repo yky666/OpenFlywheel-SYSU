@@ -85,9 +85,9 @@ Latest full CPU gate passed 635 tests, 14 skipped and 420 subtests on 2026-11-17
 
 ### 2026-11-17 Dex1 five-task retiming and upright rack insertion
 - Owned branch feat/aurora-task-experts-20261116 adds physical 2x candidates for 25 task/scene pairs, official nominal G1-D effort limits, native 30 Hz recordings and upright middle-slot rack geometry.
-- Repaired camera clock, folder symlink binding, premature screw contact failure and Dex1 startup torso sweep. Office abduction detour passes dense offline CAD checks. Cloth smoke records exactly 21 frames for 20 controls.
-- Full CPU gate passed 661 tests, 14 skipped and 420 subtests after startup regression. Current native candidates remain unaccepted, cup episodes running, others queued under runs/dex1_bench_speed_20261117/queue.json.
-- Counter rigid candidates use existing explicit 8 cm clearance station variant. Acceleration is a planner setting; Dex1 force estimate and cloth contact-qualified no-slip attachment model remain uncalibrated.
+- Repaired camera clock, folder symlink binding, premature screw contact failure, rack column command dispatch and Dex1 startup torso sweep. Office abduction and school phone -5 cm long-edge offset pass dense offline CAD checks. Cloth smoke records exactly 21 frames for 20 controls.
+- Full CPU gate passed 663 tests, 14 skipped and 420 subtests after RRT/phone repairs. Current native candidates remain unaccepted, cup episodes running, others queued under runs/dex1_bench_speed_20261117/queue.json.
+- Counter rigid candidates use existing explicit 8 cm clearance station variant. Rack fast candidates explicitly allow 4 mm dynamic TCP lag (legacy default 2 mm); final insertion gate unchanged. Acceleration is a planner setting; Dex1 force estimate and cloth contact-qualified no-slip attachment model remain uncalibrated.
 
 
 - **2026-11-17 Dex1 five-task retiming** (`feat/aurora-task-experts-20261116`): user requests physical >=2x across all five scenes and complete sideways middle-slot rack insertion. Current request remains unfinished. Source joints match registered g1d URDF527bc264; official G1-D limits blob2634b5c1 supplies per-joint arm/waist/lift effort limits. Dex1 gripper force remains its existing estimate.

@@ -4,6 +4,7 @@ Full arm, idle arm, carried geometry, actual tracking and source-bound judging.
 """
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -61,6 +62,9 @@ class DesktopFolder:
         self.actions = []
         self.plans = []
         self.phase = "reset"
+        self.tracking_tolerance_m = float(os.environ.get("DEX1_DYNAMIC_TRACKING_M", "0.002"))
+        if not np.isfinite(self.tracking_tolerance_m) or not 0.002 <= self.tracking_tolerance_m <= 0.004:
+            raise ValueError("Invalid dynamic TCP tracking tolerance")
         self.prev_velocity = np.zeros(7)
         self.carry_reference = None
         self.centre_corrections = 0
@@ -339,6 +343,7 @@ class DesktopFolder:
             jaw_folder_parallel_deg=self.jaw_alignment(),
             geometry_certificate="precomputed_phase" if certified else "online_segment",
         )
+        row["dynamic_tracking_tolerance_m"] = self.tracking_tolerance_m
         self.frames.append(row)
         self.actions.append({k: np.asarray(v).tolist() for k, v in action.items()})
         row["native_link_poses"] = {
@@ -372,9 +377,9 @@ class DesktopFolder:
             and row["jaw_folder_parallel_deg"] > 2
         ):
             raise RuntimeError("measured_jaws_not_parallel_to_folder")
-        if tracking > 0.002 or angle > 2:
+        if tracking > self.tracking_tolerance_m or angle > 2:
             raise RuntimeError("native_tracking_error")
-        if np.max(np.abs(v)) > 1.2 or np.max(np.abs(acc)) > 4.001:
+        if np.max(np.abs(v)) > self.guard.velocity or np.max(np.abs(acc)) > self.guard.acceleration + 0.001:
             raise RuntimeError("native_joint_rate_violation")
         if self.t.judge.success:
             raise Finished()

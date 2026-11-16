@@ -10,6 +10,9 @@ from scripts.g1d.five_scene_tasks import scene_spec
 
 
 class G1dFolderReturnCommon:
+    folder_task = "g1d_folder_return"
+    auxiliary_action_keys = ()
+
     def __init__(self, config, app, **kwargs):
         self.folder_scene = scene_spec(str(config.eval_cfg.get("config_name", "")))
         if str(config.eval_cfg.get("config_name", "")).startswith("aurora30_"):
@@ -52,7 +55,10 @@ class G1dFolderReturnCommon:
             import numpy as np
 
             for action in actions:
-                if any(k in action for k in ("base_velocity", "waist_joint_state", "lift_joint_state")):
+                if any(
+                    k in action and k not in self.auxiliary_action_keys
+                    for k in ("base_velocity", "waist_joint_state", "lift_joint_state")
+                ):
                     raise ValueError("Fixed-base folder task allows only sixteen arm/gripper commands")
             return original(
                 [{k: np.asarray(v, dtype=np.float32).copy() for k, v in action.items()} for action in actions],
@@ -85,7 +91,7 @@ class G1dFolderReturnCommon:
         self.reward_manager.check([("native_folder_success", {})])
 
     def gen_instruction(self, env_idx):
-        path = Path(__file__).resolve().parents[3] / "real2sim/tasks/g1d_folder_return/instructions.json"
+        path = Path(__file__).resolve().parents[3] / "real2sim/tasks" / self.folder_task / "instructions.json"
         data = json.loads(path.read_text())
         return data["zh"] + data["en"]
 

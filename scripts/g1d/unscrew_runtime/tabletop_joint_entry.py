@@ -125,7 +125,7 @@ def plan_joint_entry(
         count = max(2, int(np.ceil(np.abs(b - a).max() / spacing)) + 1)
         if not all(clear(a + u * (b - a)) for u in np.linspace(0, 1, count)):
             return False
-        if planner.carried and full:
+        if full:
             before, after = dict(planner.q), dict(planner.q)
             before.update(zip(planner.names, map(float, a)))
             after.update(zip(planner.names, map(float, b)))
@@ -205,8 +205,8 @@ def plan_joint_entry(
         last = len(path) - 1
         while last > index + 1 and not coarse(path[index], path[last], full=True):
             last -= 1
-        if planner.carried and not coarse(path[index], path[last], full=True):
-            raise JointEntryFailure("RRT candidate edge failed full carried sweep")
+        if not coarse(path[index], path[last], full=True):
+            raise JointEntryFailure("RRT candidate edge failed full collision sweep")
         shortened.append(path[last])
         index = last
     plan = certify_joint_path(planner, shortened[1:], previous_velocity, allowed_pairs)

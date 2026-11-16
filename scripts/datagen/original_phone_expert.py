@@ -313,6 +313,16 @@ class Expert:
         hand = rotation(phone[3:]) * TOP_ROT
         self.report(phone_bottom_m=bottom, phone_top_m=top, pinch_height_above_bottom_m=pinch_height)
         yield from self.clearance_move(grasp, hand, 180, "approach", (0.12, 0.10, 0.08, 0.06, 0.04), grip=1.0)
+        offset = float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0"))
+        local_points = np.asarray(self.monitor.phone["points_local"])
+        if not np.isfinite(offset) or abs(offset) > min(0.05, np.ptp(local_points[:, 1]) / 2 - 0.02):
+            raise ValueError("Phone pinch offset lies outside the measured long edge")
+        if offset:
+            shift = rotation(phone[3:]).apply([0, offset, 0])
+            hover = self.arm.grasp_point() + shift
+            yield from self.move(hover, hand, 80, "pinch_hover_shift", grip=1.0)
+            grasp += shift
+            self.report(pinch_long_edge_offset_m=offset)
         pinch_proposals = []
         for height in sorted({pinch_height, 0.023, 0.027, 0.031}):
             if height < pinch_height:
