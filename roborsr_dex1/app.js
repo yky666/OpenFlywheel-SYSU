@@ -226,6 +226,10 @@ async function initialize() {
   validate(data); state.data = data;
   document.querySelectorAll('[data-total]').forEach(node => { node.textContent = '/ ' + data.cases.length; });
   $('#task-total').textContent = String(data.tasks.length).padStart(2, '0');
+  const acceleratedCount = data.cases.filter((item) =>
+    acceleratedReplay(state.media.filter((clip) => clip.task === item.task && clip.scene === item.scene))
+  ).length;
+  $('#accelerated-progress').textContent = `≥2× 完整专家 ${acceleratedCount} / ${data.cases.length}。验收统计涵盖已有冻结回合。`;
   $('#native-count').textContent = data.summary.native; $('#data-count').textContent = data.summary.data; $('#native-meter').style.width = `${data.summary.native / data.cases.length * 100}%`; $('#data-meter').style.width = `${data.summary.data / data.cases.length * 100}%`;
   $('#protocol-native').textContent = `${data.summary.native} / ${data.cases.length} 已有原生验收回合`; $('#protocol-data').textContent = `${data.summary.data} / ${data.cases.length} 标准 QA 通过`;
   const date = new Date(data.updatedAt); $('#snapshot-time').textContent = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(date) + ' CST'; $('#snapshot-time').dateTime = data.updatedAt;
