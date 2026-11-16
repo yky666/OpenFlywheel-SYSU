@@ -589,6 +589,16 @@ class BimanualScrewProbe(PropProbe):
             if side == "left":
                 point[2] = self.table + frame.get("height_m", self.case.get("bottle_grasp_height_m", 0.11))
             rotation, arm.REACH = screw_grasp_frame(self.proposals[side]["open"], point, side, frame)
+            reference_body_rotation = self.telemetry.bodies()["bottle" if side == "left" else "cap"][1]
+            reference_point, reference_rotation = point.copy(), rotation
+
+            def target_pose(offset):
+                if side == "right" and frame.get("follow_cap_pose", False):
+                    cap_point, cap_rotation = self.telemetry.bodies()["cap"]
+                    change = cap_rotation * reference_body_rotation.inv()
+                    return cap_point + change.apply(offset), change * reference_rotation
+                return reference_point + offset, reference_rotation
+
             closure_mode = frame.get("closure_mode", "contact_latched")
             if closure_mode not in {"contact_latched", "bounded_power_wrap", "cylindrical_contact_latched"}:
                 raise ValueError("Unknown native screw hand closure mode")
@@ -626,12 +636,14 @@ class BimanualScrewProbe(PropProbe):
             self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
             if frame.get("allow_intended_precontact", False):
                 self.set_contact_scope(side)
-            for destination, phase in [
-                (approach + [0, 0, frame.get("hover_m", 0.08)], "hover"),
-                (approach, "approach"),
+            for offset, phase in [
+                (approach - point + [0, 0, frame.get("hover_m", 0.08)], "hover"),
+                (approach - point, "approach"),
             ]:
-                yield from self.move(arm, destination, rotation, open_hand, 90, phase + "_" + label)
-                yield from self.wait_pose(arm, label, destination, rotation)
+                destination, target_rotation = target_pose(offset)
+                yield from self.move(arm, destination, target_rotation, open_hand, 90, phase + "_" + label)
+                yield from self.wait_pose(arm, label, destination, target_rotation)
+            point, rotation = target_pose(np.zeros(3))
             self.precontact_side = None
             self.set_contact_scope(side)
             if closure_mode in {"bounded_power_wrap", "cylindrical_contact_latched"}:
