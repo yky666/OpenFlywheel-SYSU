@@ -53,15 +53,17 @@ function renderInstructions() {
 
 function renderCase() {
   const current = task(); const record = cell();
+  const rackUpdate = current.id === 'folder' && current.assetUpdate;
   $('#task-name').textContent = current.name; $('#task-en').textContent = current.en; $('#task-index').textContent = `TASK ${String(state.data.tasks.indexOf(current) + 1).padStart(2, '0')} / ${scene().name}`;
   $('#task-definition').textContent = current.definition;
   const criteria = $('#task-criteria'); criteria.replaceChildren(); current.criteria.forEach((text) => criteria.append(el('li', '', text)));
   const badges = $('#case-badges'); badges.replaceChildren();
-  badges.append(badge(record.data ? '标准数据 / 回放通过' : record.native ? '原生整任务通过' : '整任务尚未通过', record.data ? 'full' : record.native ? 'native' : 'pending'));
+  badges.append(badge(record.data ? (rackUpdate ? '历史原位 / 标准QA通过' : '标准数据 / 回放通过') : record.native ? '原生整任务通过' : '整任务尚未通过', record.data ? 'full' : record.native ? 'native' : 'pending'));
+  if (rackUpdate) badges.append(badge('蓝色三槽资料架 / 中槽专家调试中', 'pending'));
   if (record.motionPending) badges.append(badge('最新双手低肘待验', 'pending'));
   if (record.stationProposal) badges.append(badge('工位适配提案', 'pending'));
   const facts = $('#case-facts'); facts.replaceChildren();
-  const values = [['原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? '标准 QA 通过' : record.qaStatus === 'running' ? '标准 QA 验证中' : '待完整验收'], ['当前复验', latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
+  const values = [[rackUpdate ? '历史原位控制步' : '原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? (rackUpdate ? '历史原位 QA 通过' : '标准 QA 通过') : record.qaStatus === 'running' ? '标准 QA 验证中' : '待完整验收'], ['当前复验', rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
   for (const [name, value] of values) { const fact = el('div', 'case-fact', name); fact.append(el('strong', name === '证据版本' || name === '原生控制步' ? 'number' : '', value)); facts.append(fact); }
   $('#expert-update').hidden = !record.debugUpdate;
   $('#expert-update-text').textContent = record.debugUpdate || '';
@@ -70,7 +72,7 @@ function renderCase() {
   qaBox.replaceChildren();
   const qa = record.qaSummary;
   if (qa) {
-    const heading = el('summary', '', '标准 QA 证据 · 五阶段全部通过'); qaBox.append(heading);
+    const heading = el('summary', '', rackUpdate ? '历史原位版本 QA · 五阶段全部通过' : '标准 QA 证据 · 五阶段全部通过'); qaBox.append(heading);
     const body = el('div', 'instructions-body');
     body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各16维 · 30 Hz'));
     const phases = { collect: '标准采集', loader_audit: '官方加载与原生审计', replay: '记录动作重放', export: '官方 LeRobot 导出', dataset_audit: '独立数据审计' };
@@ -95,16 +97,18 @@ function renderVideo() {
 
   video.pause();
   const entries = state.media.filter((x) => x.task === state.task && x.scene === state.scene);
-  const entry = entries.find((x) => x.video === state.selectedVideo) || (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0];
+  const entry = entries.find((x) => x.video === state.selectedVideo) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
   const currentEntries = entries.filter((x) => !x.historicalReplay);
   if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? '本回合使用已记录的 real_scene4_preview_recovered 场景。横向、纵向两折均执行至松手，最终四层形状判据未通过。' : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
-  const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed');
+  const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed' && (state.task !== 'folder' || x.assetVersion === 'blue_rack_252x257x275'));
   const verified = currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
   for (const [id, target] of [['#latest-debug', latestDebug], ['#verified-replay', verified]]) {
     const button = $(id); button.hidden = !target; button.disabled = target === entry;
     button.onclick = () => { state.selectedVideo = target.video; renderVideo(); };
   }
   const variants = $('#replay-variant'); variants.replaceChildren();
+  $('#verified-replay').textContent = state.task === 'folder' && task().assetUpdate ? '历史原位通过回合' : '已通过回合';
+  if (!entry) { const option = el('option', '', '当前蓝色三槽入架版本 · 录像待完成'); option.value = ''; option.selected = true; variants.append(option); }
   entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
   variants.disabled = entries.length < 2;
   state.activeMedia = entry || null;
@@ -129,6 +133,13 @@ function renderVideo() {
     video.removeAttribute('src'); video.removeAttribute('poster'); video.load(); $('#video-label').textContent = '原生三路回放';
     note.textContent = cell().native ? '该场景已有通过的原生回合，网页回放素材尚未同步。' : '尚未通过整任务验收。中间步骤成功不会计为完整任务成功。';
   }
+  $('#video-empty strong').textContent = state.task === 'folder' && task().assetUpdate ? '蓝色三槽资料架 · 中间槽位' : '该组合还没有通过验收的回放';
+  $('#video-empty p').textContent = state.task === 'folder' && task().assetUpdate ? '当前入架版本录像待完成，历史原位回放可从版本列表选择。' : '调试结果会保留，整任务通过后再计入成功。';
+  if (state.task === 'folder' && task().assetUpdate) {
+    if (!ready) note.textContent = '蓝色三槽资料架中槽入架版本，本场景完整录像待完成。原位版本录像可在回放版本中查看。';
+    else if (entry.assetVersion !== 'blue_rack_252x257x275') note.textContent = '历史原位归还版本回放。当前任务目标已更新为蓝色三槽资料架中槽入架。' + note.textContent;
+    else note.textContent = '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
+  }
   if (entry?.historicalReplay) note.textContent = '历史回合：不代表当前版本状态。' + note.textContent;
   const third = $('#third-person-link');
   third.hidden = !entry?.third_person_video;
@@ -145,7 +156,7 @@ function renderMatrix() {
   const head = $('#acceptance-table thead'); const body = $('#acceptance-table tbody'); head.replaceChildren(); body.replaceChildren();
   const heading = el('tr'); heading.append(el('th', '', '任务 / 场景')); for (const item of state.data.scenes) heading.append(el('th', '', item.name)); head.append(heading);
   for (const item of state.data.tasks) {
-    const row = el('tr'); const name = el('th', '', item.name); name.scope = 'row'; name.append(el('small', '', item.en)); row.append(name);
+    const row = el('tr'); const name = el('th', '', item.name); name.scope = 'row'; name.append(el('small', '', item.id === 'folder' && item.assetUpdate ? '历史原位验收 5/5 · 新资料架版调试中' : item.en)); row.append(name);
     for (const place of state.data.scenes) {
       const record = cell(item.id, place.id); const td = el('td'); const style = record.data ? 'full' : record.native ? 'native' : '';
       const button = el('button', `matrix-cell ${style}${state.task === item.id && state.scene === place.id ? ' selected' : ''}`);
@@ -168,7 +179,7 @@ function validate(data) {
 }
 
 async function initialize() {
-  const [dataResponse, mediaResponse] = await Promise.all([fetch('data/benchmark.json?v=14', { cache: 'no-store' }), fetch('data/media.json?v=14', { cache: 'no-store' }).catch(() => null)]);
+  const [dataResponse, mediaResponse] = await Promise.all([fetch('data/benchmark.json?v=15', { cache: 'no-store' }), fetch('data/media.json?v=15', { cache: 'no-store' }).catch(() => null)]);
   if (!dataResponse.ok) throw new Error('Snapshot unavailable'); const data = await dataResponse.json(); validate(data);
   if (mediaResponse?.ok) state.media = normalizeMedia(await mediaResponse.json());
   const towelResponse = await fetch('data/towel.json', { cache: 'no-store' });

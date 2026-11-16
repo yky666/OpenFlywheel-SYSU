@@ -1,3 +1,5 @@
+2026-11-17 Fixed Dex1 towel disappearing after a later folder publisher overwrote app.js with a four-task build. HTML/JS now come from the immutable Web release, while episode data/media keep their published routes. Merged the latest blue-rack behavior into the versioned five-task UI. Added a regression proving repeated published-script overwrites cannot replace the selected release. Route/account tests 22 passed and JS checks passed.
+
 2026-11-17 Dex1_1 towel twofold joins the five-scene Bench gallery. Five complete native RGB episodes (95.6–100.4 s at 30 fps) and third-person clips are published through an isolated towel.json overlay. All five final material P95 errors exceed the existing 30 mm criterion, so native/QA success remains false. Historical four-task evidence remains 20/20; combined coverage is 25 cases. Route/account tests 21 passed, JS checks passed, real Chrome verified all five videos including their tails and mobile layout.
 
 2026-11-16 Mobile Aurora task selection scrolls horizontally and tactile cells retain viewport width.
