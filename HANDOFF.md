@@ -1,3 +1,9 @@
+2026-11-16 RoboRSR replay landing refresh
+Default landing embeds the migrated original Dex1 replay/QA application and selects an existing verified clip; historical 20/20 stays bound to its frozen evidence.
+Wuji2.2 has a task sidebar, five-scene selector, latest/history video selection, two head RGB players and five QA states. Technical logs are collapsed; Aurora and existing account APIs remain available.
+User reauthorized GPU0; private native runs now use the explicit allowed-GPU policy.
+Validation: 21 route/account tests, posture/default landing/current-evidence JS tests and JS syntax pass. Browser visual QA unavailable because local browser control is disabled.
+
 # 2026-11-16 Aurora native review
 Aurora media now supports the recorded native third-person camera. Task failure reasons are shown alongside the native verdict and four tactile channels. Existing hand-task camera contracts remain covered by regression.
 Validation completed 53 Web tests and JavaScript syntax checking. Native office cup experts remain under repair, with failed evidence retained.

@@ -34,3 +34,20 @@ assert.ok(incomplete.includes('完整任务 待验证'));
 assert.ok(!incomplete.includes('NaN'));
 assert.ok(html.includes('查看姿态检查通过回放'));
 console.log('RoboRSR posture UI checks passed');
+
+// Default landing retains the migrated original replay application and its QA evidence.
+assert.ok(html.includes('id="legacy-frame"'));
+assert.ok(html.includes('/roborsr/dex1/?scene=office#task-phone'));
+assert.ok(html.includes("let focusedMode = initialQuery.get('model') === 'wuji' ? 'wuji' : 'dex1'"));
+assert.ok(html.includes("doc.getElementById('verified-replay')"));
+const selection = html.slice(html.indexOf('function selectedWujiCase()'), html.indexOf('function renderFocused()'));
+const selectionContext = {
+  focusedTask: {key: 'g1d_folder_return'}, focusedScene: ['office','g1d','深圳办公室'],
+  candidate: {cases:[{id:'g1d_wuji_hand2_2__g1d__g1d_folder_return', native_task_success:false}]},
+  progress: {cases:[{id:'g1d_wuji_hand2_2__g1d__g1d_folder_return', native_task_success:true}]}
+};
+vm.runInNewContext(selection, selectionContext);
+assert.equal(selectionContext.selectedWujiCase().native_task_success, false);
+selectionContext.focusedScene = ['school','g1d_school','绿幕实验室'];
+assert.equal(selectionContext.selectedWujiCase(), undefined);
+console.log('RoboRSR original replay landing and current-evidence selection checks passed');
