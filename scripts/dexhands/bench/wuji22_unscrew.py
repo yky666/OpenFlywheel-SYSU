@@ -179,17 +179,27 @@ class ScrewTask(BimanualScrewProbe):
         ):
             raise ValueError("Positive finite thread position gain and angular lead required")
         self.motion_time_scale = float(self.case.get("motion_time_scale", 1.0))
+        self.thread_velocity_limit = float(self.case.get("thread_arm_velocity_limit", 0.8))
+        self.thread_acceleration_limit = float(self.case.get("thread_arm_acceleration_limit", 1.5))
         self.command_velocity_limit = float(self.case.get("initial_arm_velocity_limit", 0.4))
         self.command_acceleration_limit = float(self.case.get("initial_arm_acceleration_limit", 0.6))
         if (
             not np.isfinite(
-                [self.motion_time_scale, self.command_velocity_limit, self.command_acceleration_limit]
+                [
+                    self.motion_time_scale,
+                    self.command_velocity_limit,
+                    self.command_acceleration_limit,
+                    self.thread_velocity_limit,
+                    self.thread_acceleration_limit,
+                ]
             ).all()
             or self.motion_time_scale <= 0
             or not 0 < self.command_velocity_limit <= 1.2
             or not 0 < self.command_acceleration_limit <= 4
+            or not 0 < self.thread_velocity_limit <= 1.2
+            or not 0 < self.thread_acceleration_limit <= 4
         ):
-            raise ValueError("Motion timing must fit the original native rate and acceleration limits")
+            raise ValueError("Reference timing must fit the frozen native motion QA bounds")
         self.native = env.ensure_measurements()
         if self.case.get("control_step_limit") == "unlimited":
             frozen_limit = self.native.judge.spec["max_steps"]
@@ -469,6 +479,34 @@ class ScrewTask(BimanualScrewProbe):
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
 
+    def brake_thread_arm(self, arm, phase):
+        from scripts.dexhands.bench.contact_control import tracking_bias
+        from scripts.dexhands.bench.joint_segments import preview_motor_command
+
+        self.phase = phase
+        while np.max(np.abs(self.velocity[arm.arm_key])) > 1e-8:
+            self.check_held()
+            measured = arm.q().copy()
+            next_bias = tracking_bias(self.bias[arm.arm_key], self.hold[arm.arm_key], measured)
+            # FeedbackPour adds the updated bias. Cancel it here to request
+            # zero reference velocity while retaining its acceleration ramp.
+            target = self.hold[arm.arm_key] - next_bias
+            action, trial = preview_motor_command(
+                self, arm, arm.grasp_point(), arm.pose()[1], self.grasp_hand[arm.arm_key], target
+            )
+            self.refresh_screw_geometry()
+            clear = self.arm_mesh_guard.certify_direct(arm, measured, action[arm.arm_key])
+            self.planning_reports[phase] = dict(
+                command_velocity_rad_s=trial.velocity[arm.arm_key].tolist(),
+                acceleration_limit_rad_s2=self.command_acceleration_limit,
+                source_motor_sweep=self.arm_mesh_guard.report,
+            )
+            if not clear:
+                raise GraspFailure("no_source_clear_thread_braking_step")
+            for name in ["hold", "hand", "bias", "velocity"]:
+                setattr(self, name, getattr(trial, name))
+            yield action
+
     def thread_stroke(self, arm, angle_rad, phase):
         """Lead the measured cap along its screw axis without joint-space chords."""
         from scripts.dexhands.bench.joint_segments import preview_motor_command
@@ -604,12 +642,13 @@ class ScrewTask(BimanualScrewProbe):
         reset_rotation = right.pose()[1]
         self.phase = "native_bimanual_hold_before_twist"
         yield from self.hold_native(15, self.phase)
-        self.command_velocity_limit, self.command_acceleration_limit = 0.8, 1.5
+        self.command_velocity_limit = self.thread_velocity_limit
+        self.command_acceleration_limit = self.thread_acceleration_limit
         self.command_position_gain = self.thread_position_gain
         self.planning_reports["post_bimanual_motion_profile"] = dict(
             activated_at_control_step=int(self.env.take_action_cnt[0]),
-            velocity_limit_rad_s=0.8,
-            acceleration_limit_rad_s2=1.5,
+            velocity_limit_rad_s=self.command_velocity_limit,
+            acceleration_limit_rad_s2=self.command_acceleration_limit,
             position_gain=self.command_position_gain,
             angular_lead_deg=float(np.degrees(self.thread_lead_rad)),
         )
@@ -653,6 +692,7 @@ class ScrewTask(BimanualScrewProbe):
                         raise
                     continue
                 break
+            yield from self.brake_thread_arm(right, "brake_thread_motion_" + str(cycle))
             yield from self.hold_native(5, "measure_thread_progress")
             if obj.release_events:
                 break

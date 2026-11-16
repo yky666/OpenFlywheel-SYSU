@@ -437,9 +437,10 @@ class BimanualScrewProbe(PropProbe):
         for index, waypoint in enumerate(admitted):
             self.phase = "ordered_preshape_" + label + "_" + str(index)
             first = self.hand[arm.grip_key].copy()
-            for frame in range(30):
+            frames = max(1, round(30 * getattr(self, "motion_time_scale", 1.0)))
+            for frame in range(frames):
                 self.check_held()
-                self.hand[arm.grip_key] = first + (frame + 1) / 30 * (waypoint - first)
+                self.hand[arm.grip_key] = first + (frame + 1) / frames * (waypoint - first)
                 yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
 
     def align_first_contact(self, arm, label, point, rotation, hand):
@@ -610,13 +611,14 @@ class BimanualScrewProbe(PropProbe):
                 balance_digits=("thumb", "index") if frame.get("balanced_closure") else (),
             )
             self.grasp_closures[arm.arm_key] = closure
-            for index in range(90):
+            frames = max(1, round(90 * getattr(self, "motion_time_scale", 1.0)))
+            for index in range(frames):
                 limit = getattr(self, "bottle_displacement_limit_m", 0.01)
                 if limit is not None and np.linalg.norm(self.telemetry.bodies()["bottle"][0] - body_start) > limit:
                     raise GraspFailure("bottle_displaced_during_bimanual_grasp")
                 self.check_held()
                 row = self.telemetry.sample()[label]
-                target = open_hand + (index + 1) / 90 * (closed_hand - open_hand)
+                target = open_hand + (index + 1) / frames * (closed_hand - open_hand)
                 hand = (
                     target
                     if closure_mode == "bounded_power_wrap"

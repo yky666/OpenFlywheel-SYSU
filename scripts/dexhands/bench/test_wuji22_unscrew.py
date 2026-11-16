@@ -306,6 +306,86 @@ class NativeWujiScrewTests(unittest.TestCase):
         ScrewTask.maintain_grip_force(expert)
         expert.telemetry.sample.assert_not_called()
 
+    def test_scaled_preshape_retains_mesh_certificates_and_reaches_full_target(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+        names = ["r_" + digit + "_joint" for digit in ["thumb", "index", "middle", "ring", "pinky"]]
+        geometry = SimpleNamespace(
+            clear=Mock(return_value=(True, None)), certify_segment=Mock(return_value=(True, {"passed": True}))
+        )
+        guard = SimpleNamespace(
+            snapshot=lambda arm: (dict.fromkeys(names, 0), [0, 0, 0, 1, 0, 0, 0]),
+            geometry=geometry,
+            scene_obstacles=(),
+            scene_allowed_pairs=(),
+        )
+        arm = SimpleNamespace(arm_key="right", grip_key="hand", robot=SimpleNamespace(gripper_joints_name=names))
+        expert = SimpleNamespace(
+            arm_mesh_guard=guard,
+            planning_reports={},
+            hand={"hand": np.zeros(5)},
+            hold={"right": np.zeros(7)},
+            check_held=Mock(),
+            motion_time_scale=1 / 3,
+        )
+        order = ["middle", "ring", "little", "thumb", "index"]
+        actions = list(BimanualScrewProbe.preshape_hand(expert, arm, np.ones(5), [order], "target"))
+        self.assertEqual(len(actions), 50)
+        self.assertEqual(geometry.certify_segment.call_count, 5)
+        np.testing.assert_array_equal(actions[-1]["hand"], np.ones(5))
+
+    def test_thread_braking_preserves_reference_acceleration_and_source_clearance(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        expert = ScrewTask.__new__(ScrewTask)
+        arm = SimpleNamespace(
+            arm_key="right",
+            grip_key="hand",
+            cols=list(range(7)),
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: np.zeros(3),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+            key=SimpleNamespace(
+                data=SimpleNamespace(joint_pos=np.zeros((1, 7)), soft_joint_pos_limits=np.array([[[-3, 3]] * 7]))
+            ),
+        )
+        expert.hold, expert.hand, expert.bias = {"right": np.zeros(7)}, {"hand": np.zeros(20)}, {"right": np.zeros(7)}
+        expert.velocity = {"right": np.array([0.4, -0.2, 0, 0, 0, 0, 0])}
+        expert.grasp_hand = {"right": np.zeros(20)}
+        expert.command_velocity_limit, expert.command_acceleration_limit = 0.8, 1.5
+        expert.check_held, expert.refresh_screw_geometry = Mock(), Mock()
+        expert.arm_mesh_guard = SimpleNamespace(certify_direct=Mock(return_value=True), report={"passed": True})
+        expert.planning_reports = {}
+        previous_position = np.zeros(7)
+        previous_velocity = expert.velocity["right"].copy()
+        actions = []
+        for action in expert.brake_thread_arm(arm, "brake"):
+            velocity = (action["right"] - previous_position) * 30
+            self.assertLessEqual(np.max(np.abs(velocity - previous_velocity)), 1.5 / 30 + 1e-10)
+            self.assertLessEqual(np.max(np.abs(velocity)), np.max(np.abs(previous_velocity)) + 1e-10)
+            previous_position, previous_velocity = action["right"].copy(), velocity
+            actions.append(action)
+        self.assertEqual(len(actions), 8)
+        np.testing.assert_allclose(expert.velocity["right"], 0, atol=1e-8)
+        expert.velocity["right"][0] = 0.3
+        before = expert.hold["right"].copy()
+        expert.arm_mesh_guard.certify_direct.return_value = False
+        with self.assertRaisesRegex(GraspFailure, "no_source_clear_thread_braking_step"):
+            next(expert.brake_thread_arm(arm, "rejected_brake"))
+        np.testing.assert_array_equal(expert.hold["right"], before)
+
     def test_unlimited_debug_horizon_copies_only_instance_deadline(self):
         import sys
         from types import SimpleNamespace
@@ -552,6 +632,7 @@ class NativeWujiScrewTests(unittest.TestCase):
         expert.env = SimpleNamespace(step_lim=2, take_action_cnt=[0])
         expert.hold_native = lambda *args: iter([])
         expert.thread_position_gain, expert.thread_lead_rad = 1.5, np.radians(10)
+        expert.thread_velocity_limit, expert.thread_acceleration_limit = 0.8, 1.5
         expert.planning_reports = {}
 
         def stroke(*args):
@@ -559,6 +640,7 @@ class NativeWujiScrewTests(unittest.TestCase):
             yield {}
 
         expert.thread_stroke = stroke
+        expert.brake_thread_arm = lambda *args: iter([])
         expert.move = Mock(side_effect=RuntimeError("bounded pull requested"))
         with patch.object(BimanualScrewProbe, "actions", return_value=iter([])):
             with self.assertRaisesRegex(RuntimeError, "bounded pull requested"):
