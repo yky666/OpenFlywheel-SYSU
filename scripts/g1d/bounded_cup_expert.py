@@ -106,6 +106,9 @@ class Safety:
             for arm in self.robot.arms:
                 arm.REACH = registered_tcp_offset(urdf, arm.arm_key.split("_")[0])
         self.geometry = RobotGeometry(urdf, margin=margin, physics_contract=contract)
+        self.tracking_tolerance_m = float(os.environ.get("DEX1_DYNAMIC_TRACKING_M", "0.002"))
+        if not np.isfinite(self.tracking_tolerance_m) or not 0 < self.tracking_tolerance_m <= 0.004:
+            raise ValueError("Invalid dynamic TCP tracking tolerance")
         spec = scene_spec(str(env.eval_cfg.get("config_name", "")))
         self.world, self.reference = capture(env, labels, scene=spec)
         cache = Path.cwd() / ".cache"
@@ -353,10 +356,20 @@ class Safety:
             expected = command_poses[arm.robot.ee_link_name]
             goal = expected[:3, 3] + expected[:3, :3] @ arm.REACH
             hp, hr = arm.pose()
-            if np.linalg.norm(goal - arm.grasp_point()) > 0.002 or (
-                Rotation.from_matrix(expected[:3, :3]) * hr.inv()
-            ).magnitude() > np.deg2rad(2):
-                raise RuntimeError("Native cup TCP tracking rejected")
+            position_error = float(np.linalg.norm(goal - arm.grasp_point()))
+            angle_error = float((Rotation.from_matrix(expected[:3, :3]) * hr.inv()).magnitude())
+            if position_error > self.tracking_tolerance_m or angle_error > np.deg2rad(2):
+                raise RuntimeError(
+                    "Native cup TCP tracking rejected: "
+                    + str(
+                        dict(
+                            arm=arm.arm_key,
+                            position_error_m=position_error,
+                            angle_error_rad=angle_error,
+                            position_limit_m=self.tracking_tolerance_m,
+                        )
+                    )
+                )
         airborne = all(
             min(c["lo"][2] for c in obstacles if c["label"] == label) > self.world["table_top_m"] + 0.01
             for label in self.assignment
@@ -397,6 +410,8 @@ class Safety:
             frames=self.history,
             robot_urdf_sha256=hashlib.sha256(self.geometry.urdf.read_bytes()).hexdigest(),
             planning_wrist_clearance_m=self.geometry.wrist_margin,
+            requested_physical_speed_scale=self.guard.speed_scale,
+            dynamic_tracking_tolerance_m=self.tracking_tolerance_m,
         )
         return dict(native_motion_trace_json=np.frombuffer(json.dumps(payload).encode(), dtype=np.uint8))
 

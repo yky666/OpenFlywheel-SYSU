@@ -15,6 +15,38 @@ from .alignment import joint_closing_axis, parallel_hand
 from .world import capture
 
 
+def alternate_entry_endpoint(planner, point, hand, joints, base, obstacles, tcp):
+    """Search IK redundancy after the nominal endpoint fails full geometry."""
+    measured = np.array([joints[name] for name in planner.names])
+    neutral = measured.copy()
+    neutral[4:] = 0.0
+    rng = np.random.default_rng(20261117)
+    seeds = [measured, neutral, *[measured + rng.normal(0, 0.8, len(measured)) for _ in range(12)]]
+    for seed in seeds:
+        goal, error = planner.chain.solve(
+            seed,
+            planner.br.inv().apply(point - planner.bp),
+            planner.br.inv() * hand,
+            planner.limits[:, 0],
+            planner.limits[:, 1],
+            pad=tcp,
+            restarts=False,
+        )
+        position, rotation = planner.tcp(goal)
+        if (
+            error > 0.002
+            or np.linalg.norm(position - point) > 0.002
+            or (rotation * hand.inv()).magnitude() > np.deg2rad(2)
+        ):
+            continue
+        candidate = dict(joints)
+        candidate.update(zip(planner.names, goal))
+        clear, _ = planner.geometry.clear(candidate, base, "right", obstacles)
+        if clear:
+            return goal
+    return None
+
+
 def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
     out = Path(out)
     world, reference = capture(env, labels=("folder", goal_label))
@@ -148,7 +180,19 @@ def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
                             descended.update(zip(planner.names, goal))
                             clear, why = geometry.clear(descended, base, "right", obstacles)
                             if not clear:
-                                raise RuntimeError("parallel_open_entry_endpoint_rejected: " + str(why))
+                                alternate = alternate_entry_endpoint(
+                                    planner, approach, hand, joints, base, obstacles, float(arm.REACH[0])
+                                )
+                                if alternate is None:
+                                    raise RuntimeError("parallel_open_entry_endpoint_rejected: " + str(why))
+                                goal = alternate
+                                descended.update(zip(planner.names, goal))
+                                pp, rr = planner.tcp(goal)
+                                row.update(
+                                    endpoint_strategy="collision-checked IK redundancy search",
+                                    position_error_m=float(np.linalg.norm(pp - approach)),
+                                    orientation_error_deg=float(np.degrees((rr * hand.inv()).magnitude())),
+                                )
                             descent_planner = TabletopPlanner(
                                 geometry,
                                 descended,

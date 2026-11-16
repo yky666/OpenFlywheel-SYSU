@@ -141,3 +141,13 @@ def test_cartesian_plan_certifies_deceleration_into_stationary_hold():
     velocity = np.diff(np.vstack([[0.0], motor, motor[-1]]), axis=0) * 30
     assert np.max(np.abs(np.diff(np.vstack([[0.0], velocity]), axis=0) * 30)) <= 4.0
     assert np.array_equal(planner.prev_velocity, np.zeros(1))
+
+
+def test_native_audit_uses_recorded_scale_and_legacy_default():
+    from scripts.datagen.native_motion_audit import recorded_motion_limits
+
+    assert recorded_motion_limits({}) == (1.2, 4.0)
+    assert recorded_motion_limits({"requested_physical_speed_scale": 2.5}) == (3.0, 25.0)
+    for value in [0, 2.6, float("nan"), float("inf")]:
+        with pytest.raises(AssertionError):
+            recorded_motion_limits({"requested_physical_speed_scale": value})

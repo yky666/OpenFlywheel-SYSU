@@ -374,7 +374,13 @@ class Expert:
             # grasp branch. The measured held-lift gate below requires 5 cm.
             lift_origin = self.arm.grasp_point().copy()
             yield from self.move(lift_origin + [0, 0, 0.018], hand, 60, "lift_clear_cradle")
-            yield from self.move(lift_origin + [0, 0, 0.06], hand, 120, "lift")
+            if canonical == "g1d_school":
+                # A slight upward pitch relieves the saturated flat-wrist IK
+                # branch and keeps the off-centre phone above the held-lift gate.
+                lift_hand = Rotation.from_euler("x", 10, degrees=True) * hand
+                yield from self.move(lift_origin + [0, 0, 0.07], lift_hand, 60, "lift")
+            else:
+                yield from self.move(lift_origin + [0, 0, 0.06], hand, 120, "lift")
         else:
             yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
         yield from self.hold(15, "lift_dwell")

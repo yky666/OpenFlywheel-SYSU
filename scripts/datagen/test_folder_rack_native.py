@@ -397,3 +397,34 @@ def test_smaller_wrist_margin_increases_full_sweep_sampling():
     )
     assert clear and certificate["full_geometry_samples"] >= 7
     assert certificate["displacement_bound_m"] <= 0.001
+
+
+def test_folder_alternate_endpoint_keeps_only_geometry_clear_ik_branches():
+    from types import SimpleNamespace
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.g1d.folder_runtime.prepare import alternate_entry_endpoint
+
+    calls = []
+
+    def solve(seed, *args, **kwargs):
+        calls.append(np.array(seed))
+        return np.array(seed), 0.0
+
+    planner = SimpleNamespace(
+        names=["joint" + str(i) for i in range(7)],
+        br=Rotation.identity(),
+        bp=np.zeros(3),
+        limits=np.array([[-2.0, 2.0]] * 7),
+        chain=SimpleNamespace(solve=solve),
+        tcp=lambda q: (np.zeros(3), Rotation.identity()),
+        geometry=SimpleNamespace(clear=lambda candidate, *args: (candidate["joint4"] == 0.0, None)),
+    )
+    joints = dict(zip(planner.names, np.ones(7)))
+    result = alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12)
+    assert len(calls) == 2 and np.array_equal(result[4:], np.zeros(3))
+    assert all(joints[name] == 1.0 for name in planner.names)
+    planner.geometry.clear = lambda *args: (False, {"kind": "robot_self_clearance"})
+    assert alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12) is None

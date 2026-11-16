@@ -116,3 +116,33 @@ def test_second_hover_tries_left_first_when_right_first_crosses_fingers(monkeypa
     assert np.array_equal(stages[0]["left"], goals["left"])
     assert np.array_equal(stages[0]["right"], initial["right"])
     assert len(checks) == 3
+
+
+def test_second_hover_waypoint_rechecks_all_actual_command_samples(monkeypatch):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime import second_corner_hover_route as route
+
+    def names(side):
+        return [side + str(i) for i in range(7)]
+
+    values = {name: 0.0 for side in ("left", "right") for name in names(side)}
+    kin = SimpleNamespace(arm_names=names, joints={name: {"limit": [-2, 2]} for name in values})
+    checked = []
+
+    def validate(commands, **kwargs):
+        checked.append((commands, kwargs))
+        return {"passed": len(checked) > 1}
+
+    guard = SimpleNamespace(validate=validate, check=lambda *args, **kwargs: {"passed": True})
+    monkeypatch.setattr(
+        route, "joint_frames", lambda kin, current, target, count: [dict(current), dict(current, **target)]
+    )
+    stages, reports = route.detour(kin, guard, values, {side: np.ones(7) for side in ("left", "right")})
+    assert len(stages) == 3 and reports[-1]["passed"]
+    assert all(options["pair_buffer"] == 0.005 for _, options in checked)
+    assert len(checked[-1][0]) == 6
+    assert reports[0]["seed"] == 20261117
+    assert all(value == 0 for value in values.values())
