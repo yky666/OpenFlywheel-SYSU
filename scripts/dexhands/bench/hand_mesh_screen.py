@@ -106,8 +106,9 @@ class HandMeshScreen:
             for obstacle in obstacles:
                 if obstacle["name"] == allowed_label and digit in allowed_digits:
                     continue
-                if RobotGeometry.overlap(body, obstacle, 0.003):
-                    return False, dict(hand_link=name, obstacle=obstacle["name"], margin_m=0.003)
+                margin = getattr(self, "pair_margins", {}).get(frozenset((name, obstacle["name"])), 0.003)
+                if RobotGeometry.overlap(body, obstacle, margin):
+                    return False, dict(hand_link=name, obstacle=obstacle["name"], margin_m=margin)
         return True, None
 
 

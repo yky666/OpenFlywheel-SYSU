@@ -13,6 +13,25 @@ from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 
 class ArmMeshGuardTest(unittest.TestCase):
+    def test_scene_pair_margin_keeps_exact_neighbour_check_and_other_padding(self):
+        geometry = RobotGeometry.__new__(RobotGeometry)
+        geometry.margin = 0.003
+        geometry.self_pairs = {"right": np.empty((0, 2), dtype=int)}
+        geometry.active_indices = {"right": np.array([0])}
+        vertices = np.array([[x, y, z] for x in [0, 0.01] for y in [0, 0.01] for z in [0, 0.01]])
+        finger = geometry.hull("r_thumb_tip", vertices)
+        bottle = geometry.hull("bottle_neck", vertices + [0.012, 0, 0])
+        geometry.world = lambda *args: ([finger], {})
+        self.assertFalse(geometry.clear({}, None, "right", obstacles=[bottle])[0])
+        geometry.pair_margins = {frozenset(("r_thumb_tip", "bottle_neck")): 0.0}
+        self.assertTrue(geometry.clear({}, None, "right", obstacles=[bottle])[0])
+        penetrating = geometry.hull("bottle_neck", vertices + [0.009, 0, 0])
+        passed, reason = geometry.clear({}, None, "right", obstacles=[penetrating])
+        self.assertFalse(passed)
+        self.assertEqual(reason["margin_m"], 0.0)
+        finger["name"] = "r_wrist"
+        self.assertFalse(geometry.clear({}, None, "right", obstacles=[bottle])[0])
+
     def test_finger_motion_is_sampled_between_clear_endpoints(self):
         geometry = RobotGeometry.__new__(RobotGeometry)
         geometry.margin = 0.003

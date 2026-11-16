@@ -232,8 +232,9 @@ class RobotGeometry:
                 a, b = world[oi[ai]], obstacles[bi]
                 if frozenset((a["name"], b["name"])) in allowed:
                     continue
-                if self.overlap(a, b, self.margin):
-                    return False, dict(kind="scene_clearance", a=a["name"], b=b["name"], margin_m=self.margin)
+                margin = getattr(self, "pair_margins", {}).get(frozenset((a["name"], b["name"])), self.margin)
+                if self.overlap(a, b, margin):
+                    return False, dict(kind="scene_clearance", a=a["name"], b=b["name"], margin_m=margin)
         for body in carried:
             anchor = poses[body["anchor_link"]]
             local = body.get("_local_hull")

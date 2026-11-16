@@ -246,6 +246,21 @@ class ScrewTask(BimanualScrewProbe):
             hull = geometry.hull(collider["name"], rotation.apply(collider["vertices_body_local"]) + position)
             hull["label"] = collider["label"]
             pieces.append(hull)
+        # The cap wall sits only about 1.6 mm outside its mating bottle neck.
+        # Check these assigned digits against the actual neighbouring bottle
+        # hulls. Native bottle contacts remain forbidden by the original judge.
+        geometry.pair_margins = getattr(geometry, "pair_margins", {}) | {
+            frozenset((name, hull["name"])): 0.0
+            for name, digit in self.telemetry.mapping["right"].items()
+            if digit in self.grasp_groups["right"]
+            for hull in pieces
+            if hull["label"] == "bottle"
+        }
+        self.planning_reports["thread_assembly_clearance"] = dict(
+            scope="planning_only_exact_nonpenetration",
+            pairs="assigned_right_cap_digits_vs_original_bottle_hulls",
+            native_forbidden_contacts_required=True,
+        )
         eligible = [
             name
             for side, label in [("left", "bottle"), ("right", "target")]
