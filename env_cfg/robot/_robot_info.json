@@ -428,5 +428,45 @@
       20,
       20
     ]
+  },
+  "rsr30_g1d_counter_wuji_hand2_2_folder_native": {
+    "arm_dim": [
+      7,
+      7
+    ],
+    "ee_dim": [
+      20,
+      20
+    ]
+  },
+  "rsr30_g1d_shenzhen_lab_wuji_hand2_2_folder_native": {
+    "arm_dim": [
+      7,
+      7
+    ],
+    "ee_dim": [
+      20,
+      20
+    ]
+  },
+  "rsr30_g1d_lab_wuji_hand2_2_folder_native": {
+    "arm_dim": [
+      7,
+      7
+    ],
+    "ee_dim": [
+      20,
+      20
+    ]
+  },
+  "rsr30_g1d_school_wuji_hand2_2_folder_native": {
+    "arm_dim": [
+      7,
+      7
+    ],
+    "ee_dim": [
+      20,
+      20
+    ]
   }
 }

@@ -69,7 +69,7 @@ def scene_spec(env_cfg, root=ROOT, *, assets=None):
     from scripts.g1d.build_asset import SCENES as sources
 
     hand_stations = {"rsr30_" + scene + "_wuji_hand2_2": scene for scene in SCENES}
-    hand_stations["rsr30_g1d_wuji_hand2_2_folder_native"] = "g1d"
+    hand_stations.update({name + "_folder_native": scene for name, scene in list(hand_stations.items())})
     canonical = hand_stations.get(env_cfg, STATION_VARIANTS.get(env_cfg, env_cfg))
     if canonical not in SCENES:
         raise ValueError(f"Original fixed-base Dex1 environment required: {env_cfg}")

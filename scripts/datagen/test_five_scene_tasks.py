@@ -24,6 +24,17 @@ class FiveSceneTests(unittest.TestCase):
                 self.assertAlmostEqual(spec["table_top_m"], height)
                 self.assertTrue(spec["robot_config"].endswith("/" + env_cfg + ".yml"))
 
+    def test_wuji_folder_native_aliases_retain_each_registered_scene(self):
+        for station in SCENES:
+            with self.subTest(station=station):
+                original = scene_spec(station)
+                alias = "rsr30_" + station + "_wuji_hand2_2_folder_native"
+                actual = scene_spec(alias)
+                self.assertEqual(actual["canonical_env_cfg"], station)
+                for key in ["scene", "room", "room_pos", "object_shift", "table_top_m"]:
+                    self.assertEqual(actual[key], original[key])
+                self.assertFalse(actual["station_native_admitted"])
+
     def test_substitute_and_non_dex1_environments_rejected(self):
         for name in ("g1d_unscrew_office", "g1d_tabletop_office", "g1d_mobile", "g1d_aurora_lite_ws"):
             with self.subTest(env_cfg=name):

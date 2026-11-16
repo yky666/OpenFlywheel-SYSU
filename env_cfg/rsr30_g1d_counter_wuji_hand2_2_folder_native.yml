@@ -1,0 +1,21 @@
+config:
+  camera: g1d_dexhands_camera
+  robot: rsr30_g1d_counter_wuji_hand2_2_folder_native
+  scene: default
+  sim: roborsr_folder_native30
+config_name: rsr30_g1d_counter_wuji_hand2_2_folder_native
+observation:
+  collect_freq: 30
+  robot:
+    ee_state: measured
+    joint_states: true
+    world_ee_state: true
+  vision:
+    approximate_depth: false
+    cameras:
+    - cam_head
+    - cam_head_right
+    depth: false
+    extrinsic_matrix: false
+    intrinsic_matrix: false
+    shape: true
