@@ -274,46 +274,48 @@ class ScrewTask(BimanualScrewProbe):
         super().check_held()
         if getattr(self, "empty_cap_reset", False) and self.telemetry.sample()["target"]["fingers"]:
             raise GraspFailure("right_cap_contact_during_empty_reset")
-        self.maintain_bottle_grip()
+        self.maintain_grip_force()
+        self.maintain_grip_force("right", "target", "cap_force_target_n")
 
-    def maintain_bottle_grip(self):
-        target_force = float(self.case.get("bottle_force_target_n", 0.0))
+    def maintain_grip_force(self, side="left", label="bottle", force_key="bottle_force_target_n"):
+        body_name = "bottle" if side == "left" else "cap"
+        target_force = float(self.case.get(force_key, 0.0))
         if not np.isfinite(target_force) or target_force < 0:
-            raise ValueError("Finite nonnegative bottle grip force target required")
-        if target_force == 0 or "bottle" not in self.gate.acquired:
+            raise ValueError("Finite nonnegative grip force target required")
+        if target_force == 0 or label not in self.gate.acquired:
             return
         step = int(self.env.take_action_cnt[0])
-        if getattr(self, "bottle_force_feedback_step", -1) == step:
+        if getattr(self, side + "_grip_force_feedback_step", -1) == step:
             return
         self.telemetry.sample()
         payload = self.telemetry.native_payload
         expected = round(1 / (30 * float(self.env.dt)))
         if payload["sensor_error"] or len(payload["batches"]) != expected:
-            raise GraspFailure("bottle_force_feedback_missing_native_samples")
-        arm = self.arm_by_side["left"]
+            raise GraspFailure(body_name + "_force_feedback_missing_native_samples")
+        arm = self.arm_by_side[side]
         indices = self.grasp_closures[arm.arm_key].indices
         forces = dict.fromkeys(indices, 0.0)
         for batch in payload["batches"]:
             for contact in batch["contacts"]:
                 for link, body in [(contact["actor0"], contact["actor1"]), (contact["actor1"], contact["actor0"])]:
-                    if body != self.telemetry.paths["bottle"] or not link.startswith(self.telemetry.robot_root + "/"):
+                    if body != self.telemetry.paths[label] or not link.startswith(self.telemetry.robot_root + "/"):
                         continue
-                    digit = self.telemetry.mapping["left"].get(link.rsplit("/", 1)[-1])
+                    digit = self.telemetry.mapping[side].get(link.rsplit("/", 1)[-1])
                     if digit not in forces:
                         continue
                     impulses = np.asarray(contact["impulses"], float).reshape(-1, 3)
                     if not np.isfinite(impulses).all():
-                        raise GraspFailure("nonfinite_native_bottle_grip_force")
+                        raise GraspFailure("nonfinite_native_" + body_name + "_grip_force")
                     forces[digit] += float(np.linalg.norm(impulses, axis=1).sum()) * 30
         target = self.grasp_hand[arm.arm_key].copy()
-        closed = self.closed_by_side["left"]
+        closed = self.closed_by_side[side]
         for digit, columns in indices.items():
             if forces[digit] < target_force:
                 target[columns] += np.clip(closed[columns] - target[columns], -0.001, 0.001)
         self.grasp_hand[arm.arm_key] = target.copy()
         self.hand[arm.grip_key] = target.copy()
-        self.bottle_force_feedback_step = step
-        self.planning_reports["bottle_grip_force_feedback"] = dict(
+        setattr(self, side + "_grip_force_feedback_step", step)
+        self.planning_reports[body_name + "_grip_force_feedback"] = dict(
             control_step=step,
             measured_force_n=forces,
             minimum_force_target_n=target_force,
@@ -403,6 +405,11 @@ class ScrewTask(BimanualScrewProbe):
         self.cap_grasp_servo = None
         arm = self.arm_by_side["right"]
         self.gate.acquired.discard("target")
+        self.gate.lifted.discard("target")
+        self.gate.reference.pop("target", None)
+        for stage in ["grip", "lift"]:
+            self.gate.history.pop(("target", stage), None)
+            self.gate.last_step.pop(("target", stage), None)
         self.grasp_hand.pop(arm.arm_key, None)
         self.phase = phase
         start = self.hand[arm.grip_key].copy()

@@ -491,8 +491,11 @@ class PhoneTask(JointSegments, PropProbe):
         # descend into the box while maintaining contact and material-point stability.
         self.placement_descent = self.case.get("phone_release_bottom_above_floor_m") is not None
         goal = above - [0, 0, approach_height]
-        yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
-        yield from self.wait_pose(arm, "target", goal, goal_rotation)
+        if self.case.get("phone_cartesian_descent"):
+            goal, goal_rotation = yield from self.recentre_phone(arm, goal_centre, "lower_phone_clear_of_box_rim")
+        else:
+            yield from self.move(arm, goal, goal_rotation, self.closed_hand, 90, "lower_phone_clear_of_box_rim")
+            yield from self.wait_pose(arm, "target", goal, goal_rotation)
         if self.case.get("phone_place_mode") == "upright_release":
             goal, goal_rotation = yield from self.recentre_phone(arm, goal_centre, "recentre_phone_before_release")
         self.released = True

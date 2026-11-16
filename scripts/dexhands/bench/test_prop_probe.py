@@ -604,6 +604,46 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
             list(PhoneTask.recentre_phone(expert, arm, np.array([0.22, -0.4, 0.86]), "release"))
         self.assertEqual(move.call_count, 12)
 
+    def test_phone_descent_routes_to_measured_centroid_correction(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        expert = PhoneTask.__new__(PhoneTask)
+        arm = SimpleNamespace(
+            arm_key="right", grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity())
+        )
+
+        def grip():
+            yield from []
+            return arm, np.zeros(3), Rotation.identity()
+
+        def transfer(*args):
+            yield from []
+            return np.array([0, 0, 1]), Rotation.identity()
+
+        expert.grip_actions = grip
+        expert.transfer_phone = transfer
+        expert.case = {"phone_cartesian_descent": True}
+        expert.planning_reports = {}
+        expert.refresh_phone_guard = Mock()
+        expert.object = lambda label: (np.zeros(3), Rotation.identity(), np.ones(3), 0, 0.8)
+        expert.env = SimpleNamespace(phone_monitor=SimpleNamespace(phone={"points_local": [[0, 0, 0]]}))
+        expert.recentre_phone = Mock(side_effect=RuntimeError("measured descent"))
+        with patch("scripts.datagen.original_phone_geometry.resting_support", return_value=(Rotation.identity(), {})):
+            with self.assertRaisesRegex(RuntimeError, "measured descent"):
+                list(expert.actions())
+            np.testing.assert_allclose(expert.recentre_phone.call_args.args[1], [0, 0, 0.84])
+            self.assertEqual(expert.recentre_phone.call_args.args[2], "lower_phone_clear_of_box_rim")
+            expert.case = {}
+            expert.closed_hand = np.zeros(20)
+            expert.move = Mock(side_effect=RuntimeError("original descent"))
+            with self.assertRaisesRegex(RuntimeError, "original descent"):
+                list(expert.actions())
+
 
 if __name__ == "__main__":
     unittest.main()

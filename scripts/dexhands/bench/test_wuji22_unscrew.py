@@ -266,25 +266,84 @@ class NativeWujiScrewTests(unittest.TestCase):
             closed_by_side={"left": np.ones(2)},
             planning_reports={},
         )
-        ScrewTask.maintain_bottle_grip(expert)
+        ScrewTask.maintain_grip_force(expert)
         np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.001])
         measured = expert.planning_reports["bottle_grip_force_feedback"]["measured_force_n"]
         self.assertAlmostEqual(measured["thumb"], 3)
         self.assertAlmostEqual(measured["index"], 1.2)
-        ScrewTask.maintain_bottle_grip(expert)
+        ScrewTask.maintain_grip_force(expert)
         np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.001])
+        expert.gate.acquired.add("target")
+        expert.case["cap_force_target_n"] = 2.0
+        expert.arm_by_side["right"] = SimpleNamespace(arm_key="right_arm", grip_key="right_hand")
+        expert.grasp_closures["right_arm"] = SimpleNamespace(indices={"thumb": [0], "index": [1]})
+        expert.grasp_hand["right_arm"] = np.zeros(2)
+        expert.hand["right_hand"] = np.zeros(2)
+        expert.closed_by_side["right"] = np.ones(2)
+        expert.telemetry.paths["target"] = "/cap"
+        expert.telemetry.mapping["right"] = {"r_thumb": "thumb", "r_index": "index"}
+        contacts.extend(
+            [
+                dict(actor0="/robot/r_thumb", actor1="/cap", impulses=[[0, 0, 0.005]]),
+                dict(actor0="/robot/r_index", actor1="/cap", impulses=[[0, 0, 0.001]]),
+            ]
+        )
+        ScrewTask.maintain_grip_force(expert, "right", "target", "cap_force_target_n")
+        np.testing.assert_array_equal(expert.hand["right_hand"], [0, 0.001])
+        ScrewTask.maintain_grip_force(expert, "right", "target", "cap_force_target_n")
+        np.testing.assert_array_equal(expert.hand["right_hand"], [0, 0.001])
         expert.env.take_action_cnt[0] += 1
-        ScrewTask.maintain_bottle_grip(expert)
+        ScrewTask.maintain_grip_force(expert)
         np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.002])
         expert.env.take_action_cnt[0] += 1
         contacts[1]["impulses"] = [[float("nan"), 0, 0]]
         with self.assertRaisesRegex(GraspFailure, "nonfinite_native_bottle_grip_force"):
-            ScrewTask.maintain_bottle_grip(expert)
+            ScrewTask.maintain_grip_force(expert)
         np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.002])
         expert.case = {}
         expert.telemetry.sample.reset_mock()
-        ScrewTask.maintain_bottle_grip(expert)
+        ScrewTask.maintain_grip_force(expert)
         expert.telemetry.sample.assert_not_called()
+
+    def test_open_cap_requires_fresh_grip_evidence_and_preserves_bottle_hold(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspGate
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        gate = GraspGate(hold_frames=3)
+        row = dict(fingers=["thumb", "index"], upright_deg=0, relative=[0, 0, 0])
+        for label in ["bottle", "target"]:
+            for step in range(3):
+                gate.sample(label, step, row, "grip")
+        arm = SimpleNamespace(
+            arm_key="right",
+            grip_key="hand",
+            grasp_point=lambda: np.zeros(3),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        expert = SimpleNamespace(
+            gate=gate,
+            arm_by_side={"right": arm},
+            grasp_hand={"right": np.zeros(20)},
+            hand={"hand": np.zeros(20)},
+            open_by_side={"right": np.zeros(20)},
+            motion_time_scale=1.0,
+            check_held=Mock(),
+            command=Mock(return_value={}),
+        )
+        next(ScrewTask.open_cap(expert, "open_for_test"))
+        self.assertEqual(gate.acquired, {"bottle"})
+        self.assertIn(("bottle", "grip"), gate.history)
+        self.assertNotIn(("target", "grip"), gate.history)
+        self.assertNotIn("target", gate.reference)
+        self.assertFalse(gate.sample("target", 100, row, "grip"))
+        self.assertFalse(gate.sample("target", 101, row, "grip"))
+        self.assertTrue(gate.sample("target", 102, row, "grip"))
 
     def test_bimanual_telemetry_reuses_frozen_native_contact_payload(self):
         from io import StringIO
