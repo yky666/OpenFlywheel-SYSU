@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -28,23 +27,30 @@ def profile_matches(recorded, expected):
 
 
 def audit(privileged, quality):
-    from env.global_configs import ASSETS_PATH
+    from types import SimpleNamespace
+
     from scripts.g1d.unscrew_runtime.kinematics import Chain
-    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+    from scripts.g1d.unscrew_runtime.robot import finger_prefixes, source_geometry
     from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
 
     trace = json.loads(np.asarray(privileged["native_trace_json"], dtype=np.uint8).tobytes())
-    expected_profile = load_profile()
+    expected_profile = load_profile(trace["profile"]["id"])
     if not profile_matches(trace["profile"], expected_profile):
         raise AssertionError("Folder geometry profile binding changed")
     trace["profile"] = expected_profile
     frames = trace["frames"]
     if not frames or len(frames) != quality["frames"]:
         raise AssertionError("Missing native folder controls")
-    urdf = Path(ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf"
+    asset_name = trace.get("robot_asset_name", "g1d")
+    geometry = source_geometry(SimpleNamespace(asset_name=asset_name))
+    urdf = geometry.urdf
     if hashlib.sha256(urdf.read_bytes()).hexdigest() != trace["robot_urdf_sha256"]:
         raise AssertionError("Robot geometry source changed")
-    geometry = RobotGeometry(urdf)
+    reach = np.array([0.12, 0, 0])
+    if asset_name == "g1d_aurora_lite_ws":
+        from env.robot_manager.aurora_contract import registered_tcp_offset
+
+        reach = registered_tcp_offset(urdf, "right")
     room = RoomClearance(geometry, trace["world"]["colliders"])
     judge = Judge(load(TASK))
     reference = dict(zip(trace["reset"]["joint_names"], trace["reset"]["measured"]))
@@ -70,6 +76,11 @@ def audit(privileged, quality):
         if frame["step"] != index:
             raise AssertionError("Noncontiguous folder controls")
         raw = frame["metrics"]["raw"]
+        if asset_name == "g1d_aurora_lite_ws":
+            if tuple(raw.get("parallel_finger_prefixes", ())) != finger_prefixes(asset_name, "right"):
+                raise AssertionError("Recorded gripper contact identity changed")
+            if not np.allclose(raw["measured_gripper_openings"], np.asarray(raw["finger_positions"]) / 0.0425):
+                raise AssertionError("Recorded gripper opening differs from native joints")
         rows = raw["substep_contacts"]
         if len(rows) != 10 or any(r["control_step"] != index or r["contact_sensor_error"] for r in rows):
             raise AssertionError("Native 300Hz contact samples missing or crossed control frames")
@@ -102,11 +113,12 @@ def audit(privileged, quality):
             if not np.isfinite(target).all() or abs(velocity).max() > 1.20001 or abs(acceleration).max() > 4.0001:
                 raise AssertionError("Recorded motor command motion limit exceeded")
             previous[side], velocities[side] = target, velocity
-            fk = Chain(urdf, "torso_link", side + "_dex1_base_link", names).fk(target)
-            expected = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0])
-            native = np.asarray(frame["native_link_poses"][side + "_dex1_base_link"])
+            tool = side + ("_aurora_mount_link" if asset_name == "g1d_aurora_lite_ws" else "_dex1_base_link")
+            fk = Chain(urdf, "torso_link", tool, names).fk(target)
+            expected = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ reach)
+            native = np.asarray(frame["native_link_poses"][tool])
             rotation = Rotation.from_quat(native[[4, 5, 6, 3]])
-            actual = native[:3] + rotation.apply([0.12, 0, 0])
+            actual = native[:3] + rotation.apply(reach)
             if np.linalg.norm(expected - actual) > 0.002 or (
                 br * Rotation.from_matrix(fk[:3, :3]) * rotation.inv()
             ).magnitude() > np.deg2rad(2):

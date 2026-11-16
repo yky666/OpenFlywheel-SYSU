@@ -49,7 +49,11 @@ class Expert:
         self.arm = arm_type(env, original_arm.robot)
         self.robot.arms = [self.arm if arm.arm_key == original_arm.arm_key else arm for arm in self.robot.arms]
         self.safety = Safety(
-            env, self.monitor.contacts, labels=("phone", "box", "cradle"), assignment={"phone": "right"}
+            env,
+            self.monitor.contacts,
+            labels=("phone", "box", "cradle"),
+            assignment={"phone": "right"},
+            margin=0.002 if original_arm.robot.asset_name == "g1d_aurora_lite_ws" else 0.003,
         )
         env.original_phone_safety = self.safety
         for arm in self.robot.arms:
@@ -170,7 +174,28 @@ class Expert:
                 or (rotation_goal * hand.inv()).magnitude() > np.deg2rad(2)
             ):
                 raise RuntimeError("Phone approach endpoint unreachable")
-            plan = plan_joint_entry(planner, target, previous_velocity=planner.prev_velocity, allow_rrt=True)
+            prior_path = os.environ.get("ORIGINAL_PHONE_ENTRY_PRIOR")
+            plan = None
+            if prior_path:
+                import hashlib
+
+                from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path
+
+                prior = json.loads(Path(prior_path).read_text())
+                if (
+                    prior["scene"] != self.env.phone_scene["canonical_env_cfg"]
+                    or prior["joint_names"] != planner.names
+                    or prior["urdf_sha256"] != hashlib.sha256(planner.geometry.urdf.read_bytes()).hexdigest()
+                ):
+                    raise ValueError("Phone entry prior belongs to another scene or robot")
+                waypoints = [np.clip(q, planner.limits[:, 0], planner.limits[:, 1]) for q in prior["waypoints"]]
+                try:
+                    plan = certify_joint_path(planner, [*waypoints, target], planner.prev_velocity)
+                    plan["source_prior"] = prior["source_attempt"]
+                except JointEntryFailure as error:
+                    self.report(entry_prior_rejection=str(error))
+            if plan is None:
+                plan = plan_joint_entry(planner, target, previous_velocity=planner.prev_velocity, allow_rrt=True)
         else:
             plan = planner.plan([(np.asarray(point), hand, steps)], allowed_pairs=self.safety.allowed)
         if release_opening is not None:
@@ -275,6 +300,8 @@ class Expert:
         # lower release without finger/rim interference and persistent rocking.
         canonical = self.env.phone_scene["canonical_env_cfg"]
         pinch_height = 0.023 if canonical in ("g1d_counter", "g1d_school") else 0.018
+        if self.arm.robot.asset_name == "g1d_aurora_lite_ws":
+            pinch_height = 0.027
         grasp = np.array([phone[0], phone[1], bottom + pinch_height])
         hand = rotation(phone[3:]) * TOP_ROT
         self.report(phone_bottom_m=bottom, phone_top_m=top, pinch_height_above_bottom_m=pinch_height)

@@ -73,6 +73,20 @@ class A4FolderCriteria(unittest.TestCase):
         r["active_gripper_contacts"][1][0] = "/robot/right_dex1_finger_link_2_tip"
         self.assertTrue(reconstruct(r, self.shape)["folder"]["held"])
 
+    def test_aurora_requires_two_assigned_gels_and_measured_open_release(self):
+        r = self.raw()
+        r["parallel_finger_prefixes"] = ("right_aurora_positive_gel_link", "right_aurora_negative_gel_link")
+        r["finger_positions"] = [0.02, 0.02]
+        r["measured_gripper_openings"] = [0.02 / 0.0425] * 2
+        r["active_gripper_contacts"] = [["/robot/" + name, "folder"] for name in r["parallel_finger_prefixes"]]
+        self.assertTrue(reconstruct(r, self.shape)["folder"]["held"])
+        r["active_gripper_contacts"][1][0] = "/robot/left_aurora_negative_gel_link"
+        self.assertFalse(reconstruct(r, self.shape)["folder"]["held"])
+        r["active_gripper_contacts"] = []
+        self.assertFalse(reconstruct(r, self.shape)["folder"]["released"])
+        r["measured_gripper_openings"] = [1, 1]
+        self.assertTrue(reconstruct(r, self.shape)["folder"]["released"])
+
     def test_hand_force_does_not_count_as_table_support(self):
         r = self.raw()
         r["robot_target_impulse"] = [0, 0, -0.006]

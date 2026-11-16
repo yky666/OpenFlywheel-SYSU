@@ -98,8 +98,14 @@ def reconstruct(raw, profile=None):
         and np.all(np.abs(local[:, :2]) <= [0.1275, 0.17])
     )
     links = [pair[0].split("/")[-1] for pair in raw["active_gripper_contacts"]]
-    held = all(any(n.startswith("right_dex1_finger_link_" + str(i)) for n in links) for i in (1, 2))
+    prefixes = raw.get("parallel_finger_prefixes", ("right_dex1_finger_link_1", "right_dex1_finger_link_2"))
+    held = all(any(name.startswith(prefix) for name in links) for prefix in prefixes)
     released_hand = all(x < -0.009 for x in raw["finger_positions"]) if "dexterous_finger_groups" not in raw else False
+    if "measured_gripper_openings" in raw:
+        openings = np.asarray(raw["measured_gripper_openings"], float)
+        if openings.shape != (2,) or not np.isfinite(openings).all():
+            raise ValueError("Missing measured parallel-gripper release state")
+        released_hand = bool(np.all(openings >= 0.9))
     if "dexterous_finger_groups" in raw:
         digits = {raw["dexterous_finger_groups"].get(pair[0]) for pair in raw["active_gripper_contacts"]}
         held = {"thumb", "index"} <= digits

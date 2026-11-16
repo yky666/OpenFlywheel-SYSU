@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
-from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+from scripts.g1d.unscrew_runtime.robot import finger_prefixes, source_geometry
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_planner import TabletopPlanner
 
@@ -24,7 +24,7 @@ def prepare(env, out):
     base = demo.as_np(key.data.body_link_pose_w[0, key.body_names.index("AGV_link")])
     joints = dict(zip(key.joint_names, demo.as_np(key.data.joint_pos[0])))
     limits = dict(zip(key.joint_names, demo.as_np(key.data.soft_joint_pos_limits[0]).reshape(-1, 2)))
-    geometry = RobotGeometry(Path(__file__).resolve().parents[3] / "Assets/Robots/g1d/g1d_dex1.urdf")
+    geometry = source_geometry(arm.robot)
     obstacles = [geometry.hull(c["name"], c["vertices"]) for c in world["colliders"]]
     prior = json.loads(Path(__file__).with_name("grasp_prior.json").read_text())
     pose = np.asarray(reference["objects"]["folder"])
@@ -81,6 +81,8 @@ def prepare(env, out):
                             base,
                             "right",
                             obstacles,
+                            tool_link=arm.robot.ee_link_name,
+                            tcp_reach=float(arm.REACH[0]),
                             wrist_caps=None,
                             native_limits=limits,
                             velocity=0.6,
@@ -93,6 +95,7 @@ def prepare(env, out):
                             planner.br.inv() * hand,
                             planner.limits[:, 0],
                             planner.limits[:, 1],
+                            pad=float(arm.REACH[0]),
                             restarts=True,
                         )
                         pp, rr = planner.tcp(goal)
@@ -122,6 +125,8 @@ def prepare(env, out):
                                 base,
                                 "right",
                                 obstacles,
+                                tool_link=arm.robot.ee_link_name,
+                                tcp_reach=float(arm.REACH[0]),
                                 wrist_caps=None,
                                 native_limits=limits,
                                 velocity=0.6,
@@ -162,7 +167,7 @@ def prepare(env, out):
             (name, c["name"])
             for name, _, _, _ in geometry.colliders
             for c in world["colliders"]
-            if name.startswith("right_dex1_finger_link_") and c["label"] == "folder"
+            if name.startswith(finger_prefixes(arm.robot.asset_name, "right")) and c["label"] == "folder"
         ],
         no_contact_during_motion=True,
     )
@@ -187,7 +192,7 @@ def prepare_observer(env, out):
     robot = demo.Robot(env)
     arm = next(a for a in robot.arms if a.arm_key.startswith("right"))
     key = arm.key
-    geometry = RobotGeometry(Path(__file__).resolve().parents[3] / "Assets/Robots/g1d/g1d_dex1.urdf")
+    geometry = source_geometry(arm.robot)
     prior = json.loads(Path(__file__).with_name("grasp_prior.json").read_text())
     # The constructor validates this observed initial pose, never dispatches it.
     # Every replayed motor target is taken exclusively from the saved HDF action.
@@ -199,7 +204,7 @@ def prepare_observer(env, out):
             (name, c["name"])
             for name, _, _, _ in geometry.colliders
             for c in world["colliders"]
-            if name.startswith("right_dex1_finger_link_") and c["label"] == "folder"
+            if name.startswith(finger_prefixes(arm.robot.asset_name, "right")) and c["label"] == "folder"
         ],
         no_contact_during_motion=True,
     )

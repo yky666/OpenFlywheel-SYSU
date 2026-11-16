@@ -4,6 +4,7 @@ import numpy as np
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.judge import Judge
+from scripts.g1d.unscrew_runtime.robot import finger_prefixes
 
 from .pose import Telemetry
 from .protocol import load
@@ -26,7 +27,18 @@ class FolderTelemetry(Telemetry):
                 NativeHand(env, next(r for r in robots if r.arm_name.startswith(side)), side)
                 for side in ["left", "right"]
             ]
-        self.profile = load_profile("synthetic_a4_hard_source_recovered_v1") if self.native_hands else load_profile()
+        profile_id = "synthetic_a4_hard_source_recovered_v1" if self.native_hands else "synthetic_a4_hard_v2"
+        if robots[0].asset_name == "g1d_aurora_lite_ws":
+            from pathlib import Path
+
+            from env.global_configs import object_dir
+
+            from .shape import ROOT, sha
+
+            folder = Path(object_dir("Rigid/rsr_a4_folder/00000", ROOT / "Assets"))
+            if sha(folder / "object.usdz") == "244560c9c409266e0eb9a6b18c3f2cfaba7d5d4cef3fe7f5960cb393f646ec40":
+                profile_id = "synthetic_a4_hard_source_recovered_v1"
+        self.profile = load_profile(profile_id)
         self.contact = FolderSubstepContacts(env)
         self.contact.configure(env, "folder")
         self.judge = Judge(load("g1d_folder_return"))
@@ -93,6 +105,9 @@ class FolderTelemetry(Telemetry):
             active_joint_velocity=velocity.tolist(),
             active_joint_acceleration=getattr(self, "last_acceleration", np.zeros(7)).tolist(),
         )
+        if arm.robot.asset_name == "g1d_aurora_lite_ws":
+            raw["parallel_finger_prefixes"] = finger_prefixes(arm.robot.asset_name, "right")
+            raw["measured_gripper_openings"] = [float(value / 0.0425) for value in fingers]
         if self.native_hands:
             raw["dexterous_finger_groups"] = dict(contact.hand_groups)
             raw["finger_positions"] = [hand.positions().tolist() for hand in self.native_hands]

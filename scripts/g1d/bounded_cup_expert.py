@@ -77,7 +77,7 @@ class ContinuousArm(demo.Arm):
 
 
 class Safety:
-    def __init__(self, env, contacts, labels=("source_cup", "target_cup"), assignment=None):
+    def __init__(self, env, contacts, labels=("source_cup", "target_cup"), assignment=None, margin=0.003):
         self.env = env
         self.contacts = contacts
         self.robot = demo.Robot(env)
@@ -99,7 +99,7 @@ class Safety:
             }
             for arm in self.robot.arms:
                 arm.REACH = registered_tcp_offset(urdf, arm.arm_key.split("_")[0])
-        self.geometry = RobotGeometry(urdf, physics_contract=contract)
+        self.geometry = RobotGeometry(urdf, margin=margin, physics_contract=contract)
         spec = scene_spec(str(env.eval_cfg.get("config_name", "")))
         self.world, self.reference = capture(env, labels, scene=spec)
         cache = Path.cwd() / ".cache"

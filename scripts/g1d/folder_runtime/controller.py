@@ -11,7 +11,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
-from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+from scripts.g1d.unscrew_runtime.robot import source_geometry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner
 from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
@@ -40,7 +40,7 @@ class DesktopFolder:
         self.key = self.arm.key
         self.root = self.key.body_names.index("AGV_link")
         self.torso = self.key.body_names.index("torso_link")
-        self.g = RobotGeometry(ROOT / "Assets/Robots/g1d/g1d_dex1.urdf")
+        self.g = source_geometry(self.arm.robot)
         self.jaw_parent, self.jaw_axis_parent = joint_closing_axis(self.g.urdf)
         parent_pose = demo.as_np(self.key.data.body_link_pose_w[0, self.key.body_names.index(self.jaw_parent)])
         self.jaw_axis_hand = self.arm.pose()[1].inv().apply(demo.from_wxyz(parent_pose[3:]).apply(self.jaw_axis_parent))
@@ -155,7 +155,7 @@ class DesktopFolder:
         return result
 
     def carried(self, support=False):
-        anchor = self.g.poses(self.joints(), self.base())["right_dex1_base_link"]
+        anchor = self.g.poses(self.joints(), self.base())[self.arm.robot.ee_link_name]
         hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
         items = self.obstacles()
         result = []
@@ -164,7 +164,7 @@ class DesktopFolder:
                 continue
             body = dict(
                 name=item["name"],
-                anchor_link="right_dex1_base_link",
+                anchor_link=self.arm.robot.ee_link_name,
                 vertices_local=hr.inv().apply(item["vertices"] - hp).tolist(),
             )
             if support:
@@ -278,7 +278,7 @@ class DesktopFolder:
         br = demo.from_wxyz(body[3:])
         chain = self.planner_chain()
         fk = chain.fk(target)
-        tcp = body[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0])
+        tcp = body[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ self.arm.REACH)
         rr = br * Rotation.from_matrix(fk[:3, :3])
         tracking = float(np.linalg.norm(self.arm.grasp_point() - tcp))
         angle = float((self.arm.pose()[1] * rr.inv()).magnitude() * 180 / np.pi)
@@ -366,7 +366,7 @@ class DesktopFolder:
         if not hasattr(self, "chain"):
             from scripts.g1d.unscrew_runtime.kinematics import Chain
 
-            self.chain = Chain(self.g.urdf, "torso_link", "right_dex1_base_link", self.names)
+            self.chain = Chain(self.g.urdf, "torso_link", self.arm.robot.ee_link_name, self.names)
         return self.chain
 
     def hold(self, count, phase, carry=False):
@@ -387,6 +387,8 @@ class DesktopFolder:
             "right",
             self.obstacles(exclude=("folder",) if carry else ()),
             carried=self.carried(support) if carry else (),
+            tool_link=self.arm.robot.ee_link_name,
+            tcp_reach=float(self.arm.REACH[0]),
             wrist_caps=None,
             velocity=0.6,
             acceleration=2.0,
@@ -427,6 +429,7 @@ class DesktopFolder:
             rotation.inv() * self.arm.pose()[1],
             bounds[:, 0],
             bounds[:, 1],
+            pad=float(self.arm.REACH[0]),
             restarts=False,
         )
         target = old + np.clip(candidate - old, -0.001, 0.001)

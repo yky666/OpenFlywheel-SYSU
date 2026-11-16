@@ -19,7 +19,10 @@ def test_support_world_hull_does_not_shift_to_native_hand_frame(yaw):
     folder = dict(name="folder/hull", label="folder", vertices=vertices, lo=vertices.min(0), hi=vertices.max(0))
     support = dict(name="room/table", label="room", hi=np.array([1, 1, 0.68]))
     controller = DesktopFolder.__new__(DesktopFolder)
-    controller.arm = SimpleNamespace(pose=lambda: (np.array([0.112, -0.6, 0.7]), rotation))
+    controller.arm = SimpleNamespace(
+        robot=SimpleNamespace(ee_link_name="right_dex1_base_link"),
+        pose=lambda: (np.array([0.112, -0.6, 0.7]), rotation),
+    )
     controller.g = SimpleNamespace(
         poses=lambda *_: {"right_dex1_base_link": anchor}, overlap=lambda *_: True, margin=0.003
     )

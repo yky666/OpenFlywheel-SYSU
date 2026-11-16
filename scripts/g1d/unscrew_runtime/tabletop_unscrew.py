@@ -12,7 +12,7 @@ from scipy.spatial.transform import Rotation
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
-from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+from scripts.g1d.unscrew_runtime.robot import opening_for_gap, source_geometry
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner, axial_orbit
@@ -115,6 +115,11 @@ class DesktopScrewTelemetry(ScrewTelemetry):
             physics_dt=float(self.env.dt),
             expected_physics_steps=10,
         )
+        raw["robot_asset_name"] = arms["right"].robot.asset_name
+        if raw["robot_asset_name"] == "g1d_aurora_lite_ws":
+            raw["measured_gripper_openings"] = {
+                side: float(np.mean(values) / 0.0425) for side, values in raw["finger_joint_positions"].items()
+            }
         if self.ledger.error:
             raw["contact_sensor_error"] = self.ledger.error
         return dict(**reconstruct(raw, self.world["body_geometry"]), raw=raw)
@@ -129,9 +134,7 @@ class DesktopScrew:
         self.robot = self.t.robot
         self.key = self.t.key
         self.arms = {a.arm_key.split("_")[0]: a for a in self.robot.arms}
-        self.g = RobotGeometry(
-            Path(__import__("env.global_configs", fromlist=["ASSETS_PATH"]).ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf"
-        )
+        self.g = source_geometry(self.arms["right"].robot)
         self.actions = []
         self.frames = []
         self.plans = []
@@ -199,7 +202,9 @@ class DesktopScrew:
         return q
 
     def allowed(self):
-        return allowed_contact_pairs([link[0] for link in self.g.colliders], self.world)
+        return allowed_contact_pairs(
+            [link[0] for link in self.g.colliders], self.world, self.arms["right"].robot.asset_name
+        )
 
     def obstacles(self, exclude=()):
         bodies = self.t.bodies()
@@ -226,7 +231,7 @@ class DesktopScrew:
                 continue
             body = dict(
                 name=c["name"],
-                anchor_link="right_dex1_base_link",
+                anchor_link=self.arms["right"].robot.ee_link_name,
                 vertices_local=hr.inv().apply(c["vertices"] - hp).tolist(),
             )
             if support:
@@ -287,9 +292,9 @@ class DesktopScrew:
         br = demo.from_wxyz(torso[3:])
         for s, arm in self.arms.items():
             names = [self.key.joint_names[i] for i in arm.cols]
-            chain = Chain(self.g.urdf, "torso_link", s + "_dex1_base_link", names)
+            chain = Chain(self.g.urdf, "torso_link", arm.robot.ee_link_name, names)
             fk = chain.fk(self.robot.hold[arm.arm_key])
-            point = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0])
+            point = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ arm.REACH)
             rr = br * Rotation.from_matrix(fk[:3, :3])
             tracking[s] = dict(
                 position_error_m=float(np.linalg.norm(arm.grasp_point() - point)),
@@ -392,6 +397,8 @@ class DesktopScrew:
             side,
             self.obstacles(exclude=("cap",) if carry else ()),
             carried=carried,
+            tool_link=self.arms[side].robot.ee_link_name,
+            tcp_reach=float(self.arms[side].REACH[0]),
             wrist_caps=None,
             native_limits=self.native_limits,
         )
@@ -425,6 +432,8 @@ class DesktopScrew:
             side,
             self.obstacles(),
             velocity=entry_velocity,
+            tool_link=self.arms[side].robot.ee_link_name,
+            tcp_reach=float(self.arms[side].REACH[0]),
             wrist_caps=None,
             native_limits=self.native_limits,
         )
@@ -449,6 +458,7 @@ class DesktopScrew:
                 planner.br.inv() * rot,
                 planner.limits[:, 0],
                 planner.limits[:, 1],
+                pad=planner.tcp_reach,
                 restarts=True,
             )
         _, rr = planner.tcp(target)
@@ -493,6 +503,8 @@ class DesktopScrew:
             self.base(),
             "right",
             self.obstacles(),
+            tool_link=self.arms["right"].robot.ee_link_name,
+            tcp_reach=float(self.arms["right"].REACH[0]),
             wrist_caps=None,
             native_limits=self.native_limits,
             velocity=profile.get("entry_velocity", 0.7),
@@ -604,7 +616,7 @@ class DesktopScrew:
         if profile.get("paired_entry"):
             hand = swing * Rotation.from_quat(profile["left_hand_quaternion_xyzw"])
             point = bottle + axis * profile["left_body_offset_m"] - hand.apply([0.015, 0, 0])
-            self.grip("left", float((0.085 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 20, "left_open")
+            self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 20, "left_open")
             self.free_approach(
                 "left",
                 point,
@@ -623,7 +635,7 @@ class DesktopScrew:
             self.free_approach(
                 "left", point - hand.apply([0.10, 0, 0]) + [0, 0, 0.10], hand, "left_approach_high", allow_rrt=True
             )
-            self.grip("left", float((0.085 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 20, "left_open")
+            self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 20, "left_open")
             bottle = np.asarray(self.t.bodies()["bottle"]["pose"][:3])
             point = bottle + axis * (-0.005) - hand.apply([0.015, 0, 0])
             self.move("left", point, hand, 120, "left_grasp_entry")
@@ -640,7 +652,7 @@ class DesktopScrew:
         point = cap + axis * 0.006 - hand.apply([0.015, 0, 0])
         if not profile.get("paired_entry"):
             self.move("right", right.grasp_point() + [0, 0, 0.14], right.pose()[1], 70, "right_clearance")
-        self.grip("right", float((0.065 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 20, "right_open")
+        self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 20, "right_open")
         if self.world["scene"] == "counter":
             self.free_approach(
                 "right",
@@ -784,7 +796,7 @@ class DesktopScrew:
             if self.t.obj.release_events:
                 break
             achieved_turns = self.t.frames[-1]["metrics"]["cap"]["relative_turns"]
-            self.grip("right", float((0.065 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 10, "cap_open_regrasp")
+            self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 10, "cap_open_regrasp")
             self.hold("right", 2, "cap_open_dwell")
             if any(target == "cap" for _, target in self.t.frames[-1]["metrics"]["raw"]["gripper_pairs"]):
                 raise RuntimeError("cap_contact_during_open_reset")
@@ -912,7 +924,7 @@ class DesktopScrew:
         point = bottle + [0, 0, 0.015] - hand.apply([0.015, 0, 0])
         self.move("left", left.grasp_point() + [0, 0, 0.14], left.pose()[1], 70, "left_clearance")
         self.free_approach("left", point - hand.apply([0.10, 0, 0]) + [0, 0, 0.10], hand, "left_approach_high")
-        self.grip("left", float((0.085 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 40, "left_open")
+        self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 40, "left_open")
         hand = Rotation.from_euler("y", 30, degrees=True)
         bottle = np.asarray(self.t.bodies()["bottle"]["pose"][:3])
         point = bottle + [0, 0, 0.035] - hand.apply([0.015, 0, 0])
@@ -922,7 +934,7 @@ class DesktopScrew:
         cap = np.asarray(self.t.bodies()["cap"]["pose"][:3])
         point = cap + [0, 0, 0.006] - hand.apply([0.015, 0, 0])
         self.move("right", right.grasp_point() + [0, 0, 0.14], right.pose()[1], 70, "right_clearance")
-        self.grip("right", float((0.065 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 40, "right_open")
+        self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 40, "right_open")
         self.free_approach("right", point + [0, 0, 0.12], hand, "right_approach_high")
         self.move("right", point, hand, 100, "right_grasp_entry")
         self.close("right", "cap")
@@ -944,7 +956,7 @@ class DesktopScrew:
             self.hold("right", 15, "twist_dwell")
             if self.t.obj.release_events:
                 break
-            self.grip("right", float((0.046 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 15, "cap_open_regrasp")
+            self.grip("right", opening_for_gap(self.arms["right"].robot, 0.046), 15, "cap_open_regrasp")
             point = right.grasp_point().copy()
             self.move("right", point + [0, 0, 0.065], right.pose()[1], 35, "cap_reset_clearance")
             self.move("right", point + [0, 0, 0.065], hand, 60, "cap_reset_orientation")

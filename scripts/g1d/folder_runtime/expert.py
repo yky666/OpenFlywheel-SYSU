@@ -96,6 +96,7 @@ class Episode:
             world=self.controller.world,
             profile=self.env.rsr_telemetry.profile,
             reset=self.controller.reset,
+            robot_asset_name=self.controller.arm.robot.asset_name,
             robot_urdf_sha256=hashlib.sha256(self.controller.g.urdf.read_bytes()).hexdigest(),
         )
         return dict(
@@ -107,6 +108,8 @@ class Episode:
     def summary(self):
         return dict(
             task="g1d_folder_return",
+            robot_asset_name=self.controller.arm.robot.asset_name,
+            geometry_profile_id=self.env.rsr_telemetry.profile["id"],
             platform_scene=self.env.folder_scene["scene"],
             env_cfg=self.env.folder_scene["env_cfg"],
             executed_steps=len(self.controller.frames),

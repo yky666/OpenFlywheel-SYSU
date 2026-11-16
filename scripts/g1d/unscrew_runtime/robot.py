@@ -8,6 +8,42 @@ from env.global_configs import ASSETS_PATH
 from scripts.g1d import scripted_demo as demo
 
 
+def registered_urdf(robot):
+    name = robot.asset_name
+    filename = "g1d_dex1.urdf" if name == "g1d" else name + ".urdf"
+    return Path(ASSETS_PATH) / "Robots" / name / filename
+
+
+def source_geometry(robot, margin=0.003):
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    path = registered_urdf(robot)
+    contract = None
+    if robot.asset_name == "g1d_aurora_lite_ws":
+        from env.robot_manager.aurora_contract import planning_collision_contract
+
+        contract = planning_collision_contract(path)
+    return RobotGeometry(path, margin=margin, physics_contract=contract)
+
+
+def finger_prefixes(asset_name, side):
+    if asset_name == "g1d_aurora_lite_ws":
+        return tuple(f"{side}_aurora_{pad}_gel_link" for pad in ("positive", "negative"))
+    return tuple(f"{side}_dex1_finger_link_{index}" for index in (1, 2))
+
+
+def opening_for_gap(robot, width_m):
+    if robot.asset_name == "g1d_aurora_lite_ws":
+        from env.robot_manager.aurora_contract import MAX_OPENING_M
+
+        opening = float(width_m) / MAX_OPENING_M
+    else:
+        opening = (float(width_m) - demo.PAD_CLOSED) / demo.PAD_TRAVEL
+    if not np.isfinite(opening):
+        raise ValueError("Invalid requested gripper gap")
+    return float(np.clip(opening, 0, 1))
+
+
 class SafeArm(demo.Arm):
     """Task expert IK with shoulder abduction constrained away from the torso."""
 
@@ -21,9 +57,7 @@ class SafeArm(demo.Arm):
         q = self.q()
         if not hasattr(self, "chain"):
             names = [self.key.joint_names[i] for i in self.cols]
-            self.chain = Chain(
-                Path(ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf", "torso_link", self.robot.ee_link_name, names
-            )
+            self.chain = Chain(registered_urdf(self.robot), "torso_link", self.robot.ee_link_name, names)
             fk = self.chain.fk(q)
             native_position, native_rotation = self.pose()
             error = np.linalg.norm(base_position + base_rotation.apply(fk[:3, 3]) - native_position)
@@ -43,6 +77,7 @@ class SafeArm(demo.Arm):
             base_rotation.inv() * rot_t,
             limits[:, 0],
             limits[:, 1],
+            pad=float(self.REACH[0]),
             restarts=getattr(self, "allow_restarts", True),
         )
         delta = getattr(self, "max_joint_step", 0.05)

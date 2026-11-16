@@ -19,9 +19,12 @@ def rotation_wxyz(value):
 
 
 def joint_closing_axis(urdf):
-    joint = ET.parse(urdf).getroot().find("joint[@name='right_dex1_finger_joint_1']")
+    root = ET.parse(urdf).getroot()
+    joint = root.find("joint[@name='right_dex1_finger_joint_1']")
+    if joint is None:
+        joint = root.find("joint[@name='right_aurora_positive_jaw_joint']")
     if joint is None or joint.get("type") != "prismatic":
-        raise ValueError("Nominal Dex1 prismatic closing joint required")
+        raise ValueError("Registered parallel-jaw prismatic closing joint required")
     origin = joint.find("origin")
     rpy = np.fromstring(origin.get("rpy", "0 0 0") if origin is not None else "0 0 0", sep=" ")
     axis = unit(np.fromstring(joint.find("axis").get("xyz"), sep=" "))

@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from .geometry import rotation
+from .robot import finger_prefixes
 from .unscrew_audit import reconstruct as mechanism_metrics
 
 ROOT = Path(__file__).resolve().parent
@@ -24,7 +25,7 @@ def cloud(points, pose):
     return v @ np.asarray(rotation(p[3:])).T + p[:3]
 
 
-def allowed_contact_pairs(robot_names, world):
+def allowed_contact_pairs(robot_names, world, asset_name="g1d"):
     """Only fingers may contact task objects; cap fingers may brush its neck.
 
     The source neck lies inside the cap, separated radially by about 1.6 mm.
@@ -47,20 +48,17 @@ def allowed_contact_pairs(robot_names, world):
         (name, c["name"])
         for name in robot_names
         for c in world["colliders"]
-        if (name.startswith("left_dex1_finger_link_") and c["label"] == "bottle")
-        or (name.startswith("right_dex1_finger_link_") and (c["label"] == "cap" or c["name"] in neck))
+        if (name.startswith(finger_prefixes(asset_name, "left")) and c["label"] == "bottle")
+        or (name.startswith(finger_prefixes(asset_name, "right")) and (c["label"] == "cap" or c["name"] in neck))
     ]
 
 
-def role_holds(pairs):
+def role_holds(pairs, asset_name="g1d"):
     """Both distinct fingers of the task's assigned hand must contact its body."""
     return {
         body: all(
-            any(
-                target == body and link.split("/")[-1].startswith(side + "_dex1_finger_link_" + str(i))
-                for link, target in pairs
-            )
-            for i in (1, 2)
+            any(target == body and link.split("/")[-1].startswith(prefix) for link, target in pairs)
+            for prefix in finger_prefixes(asset_name, side)
         )
         for body, side in (("bottle", "left"), ("cap", "right"))
     }
@@ -69,7 +67,7 @@ def role_holds(pairs):
 def reconstruct(raw, geometry):
     result = mechanism_metrics(raw)
     pairs = raw["gripper_pairs"]
-    held = role_holds(pairs)
+    held = role_holds(pairs, raw.get("robot_asset_name", "g1d"))
     for body in ("bottle", "cap"):
         result[body]["held"] = held[body]
     result["mechanism"]["different_hands"] = held["bottle"] and held["cap"]
@@ -85,6 +83,12 @@ def reconstruct(raw, geometry):
     result["cap"]["released"] = bool(
         not any(target == "cap" for _, target in pairs) and all(x < -0.009 for x in fingers["right"])
     )
+    if raw.get("robot_asset_name") == "g1d_aurora_lite_ws":
+        measured = np.asarray(fingers["right"], float)
+        opening = float(np.mean(measured) / 0.0425)
+        if not np.isclose(opening, raw["measured_gripper_openings"]["right"]):
+            raise ValueError("Aurora release opening differs from its measured joints")
+        result["cap"]["released"] = bool(not any(target == "cap" for _, target in pairs) and opening >= 0.9)
     base = np.asarray(raw["base_pose"])
     initial = np.asarray(raw["initial_base_pose"])
     norm = np.linalg.norm(base[3:]) * np.linalg.norm(initial[3:])

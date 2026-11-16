@@ -255,6 +255,11 @@ class Arm:
         self.cols = list(robot.arm_joint_indices)
         self.origin = as_np(env.scene_manager.env_origins[0])
         self.arm_key, self.grip_key = rm.process_name(robot.arm_name), rm.process_name(robot.gripper_name)
+        if getattr(robot, "asset_name", "g1d") == "g1d_aurora_lite_ws":
+            from env.robot_manager.aurora_contract import registered_tcp_offset
+            from scripts.g1d.unscrew_runtime.robot import registered_urdf
+
+            self.REACH = registered_tcp_offset(registered_urdf(robot), self.arm_key.split("_")[0])
 
     def q(self):
         return as_np(self.key.data.joint_pos[0, self.cols])

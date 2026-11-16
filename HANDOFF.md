@@ -1,8 +1,8 @@
 # 2026-11-16 Aurora Lite expert collection
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
-Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Other task experts and new-mount reruns remain pending.
+Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Phone, folder and unscrew source expert adapters now run with the registered V7 tool; their complete native successes and the Aurora towel runtime remain pending.
 Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
-Latest focused CPU validation 69 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
+Latest focused CPU validation 118 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -82,6 +82,13 @@ Latest focused CPU validation 69 passed. Exact stereo camera publication binding
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 reuse Dex1 task experts for Aurora V7
+- Reused original folder and screw controllers, priors, stage criteria and replay auditors; source geometry, TCP, jaw axis, physical opening and assigned gel contacts bind to the actual registered body. Added shared native source-task executor and independent bottle/cap tactile poses.
+- Folder/screw retain source 300Hz physics and 30Hz control. Folder native trial initialized but no certified IK entry was found; screw native reached pre-grasp commands. Five-scene object layouts restored with source hashes, preserving updated rooms. Aurora towel remains a separate runtime port.
+- Native phone scans reject 3mm expanded sensor clearance, admit 2mm; exact cradle scans require a 27mm TCP height above phone bottom. Original 18/23mm settings fail. Three executed approach priors recovered; each reuse recertifies model/scene identity and full motor path.
+- Focused CPU gate118 passed. Active source runs and raw outcomes under runs/aurora_bench_20261116/cases; full gate still expected to encounter existing missing qc_lerobot imports. GPU0 excluded; no complete native task success added yet.
+
 
 ### 2026-11-16 recovered-school floor support and five-scene phone validation
 - Reconstructed the first-step school rejection: only the two wheel support margins failed; actual solid overlap was false. Recognize the updated registered room real_scene4_preview_recovered floor under the existing school identity.

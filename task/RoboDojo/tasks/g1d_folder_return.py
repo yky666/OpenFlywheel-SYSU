@@ -12,6 +12,9 @@ from scripts.g1d.five_scene_tasks import scene_spec
 class G1dFolderReturnCommon:
     def __init__(self, config, app, **kwargs):
         self.folder_scene = scene_spec(str(config.eval_cfg.get("config_name", "")))
+        if str(config.eval_cfg.get("config_name", "")).startswith("aurora30_"):
+            config.sim.dt = 1 / 300
+            config.sim.render_interval = 10
         if int(config.sim.scene.num_envs) != 1:
             raise ValueError("Native folder contact audit requires one environment")
         self.rsr_telemetry = None

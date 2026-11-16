@@ -156,6 +156,7 @@ class NativeTactileRecorder:
         monitor=None,
         terminal_details=None,
         instruction=None,
+        object_sources=None,
     ):
         from isaacsim.core.utils.stage import get_current_stage
         import omni.physics.tensors as tensors
@@ -163,6 +164,9 @@ class NativeTactileRecorder:
         self.env, self.out, self.labels, self.count = env, Path(destination), tuple(labels), 0
         self.monitor = env.cup_hold if monitor is None else monitor
         self.terminal_details = terminal_details
+        self.object_sources = object_sources
+        if object_sources is not None and set(object_sources) != set(self.labels):
+            raise ValueError("Native object-source labels differ from the recording labels")
         if env.num_envs != 1:
             raise ValueError("Native tactile recording requires one environment")
         self.out.mkdir(parents=True, exist_ok=False)
@@ -187,8 +191,11 @@ class NativeTactileRecorder:
         self.lm = env.scene_manager.layout_manager
         actors, geometry = {}, {}
         for label in labels:
-            obj = self.lm.get_scene_object(0, self.lm.get_instance_name(0, label))
-            actors[label] = obj.usd_prim_path
+            if object_sources is None:
+                obj = self.lm.get_scene_object(0, self.lm.get_instance_name(0, label))
+                actors[label] = obj.usd_prim_path
+            else:
+                actors[label] = object_sources[label]["actor_path"]
             geometry[label] = cooked_geometry(stage, stage.GetPrimAtPath(actors[label]))
         self.task_actors = set(actors.values())
         self.robot_link_names = set(self.key.body_names)
@@ -236,6 +243,16 @@ class NativeTactileRecorder:
         self.contact_stream = gzip.open(self.out / "native_contacts.jsonl.gz", "wt", compresslevel=3)
         self.contact_count = 0
 
+    def object_pose(self, label):
+        if self.object_sources is None:
+            pos, quat = self.lm.get_instance_pose(0, label=label, relative=False)
+            pose = np.r_[array(pos).reshape(-1), array(quat).reshape(-1)]
+        else:
+            pose = np.asarray(self.object_sources[label]["world_pose"](), dtype=float)
+        if pose.shape != (7,) or not np.isfinite(pose).all() or np.linalg.norm(pose[3:]) < 1e-9:
+            raise ValueError("Invalid native object-body pose for " + label)
+        return pose
+
     def sample(self, action, phase):
         manager = self.env.robot_manager
         positions = array(self.key.data.joint_pos[0]).copy()
@@ -270,8 +287,7 @@ class NativeTactileRecorder:
             normal[channel], friction[channel] = force.tolist(), shear.tolist()
         objects = {}
         for label in self.labels:
-            pos, quat = self.lm.get_instance_pose(0, label=label, relative=False)
-            objects[label] = dict(pose_wxyz=np.r_[array(pos).reshape(-1), array(quat).reshape(-1)].tolist())
+            objects[label] = dict(pose_wxyz=self.object_pose(label).tolist())
         timestamp = float(self.env.sim.sim.current_time)
         rgb_indices = native_rgb_reference(self.env, timestamp)
         contacts = self.monitor.last_payload
@@ -320,8 +336,7 @@ class NativeTactileRecorder:
         monitor = self.monitor
         poses = {}
         for label in self.labels:
-            pos, quat = self.lm.get_instance_pose(0, label=label, relative=False)
-            poses[label] = np.r_[array(pos).reshape(-1), array(quat).reshape(-1)].tolist()
+            poses[label] = self.object_pose(label).tolist()
         timestamp = float(self.env.sim.sim.current_time)
         try:
             rgb_indices = native_rgb_reference(self.env, timestamp)
