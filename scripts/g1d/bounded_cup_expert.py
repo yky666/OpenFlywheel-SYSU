@@ -450,6 +450,18 @@ def unheld_waypoint_plan(arm, safety):
         velocity=0.6,
         acceleration=2.0,
     )
+    if hasattr(safety, "snapshot"):
+        (safety.snapshot / "unheld_waypoint.json").write_text(
+            json.dumps(
+                dict(
+                    arm=arm.arm_key,
+                    target_m=arm.requested_point.tolist(),
+                    target_rotation_xyzw=arm.requested_rotation.as_quat().tolist(),
+                    wrist_caps=arm.wrist_caps,
+                ),
+                indent=2,
+            )
+        )
     seed = np.array([planner.q[name] for name in planner.names])
     target, error = planner.chain.solve(
         seed,
@@ -545,7 +557,8 @@ def actions(env):
                 super().__init__(*args, **kwargs)
                 self.rate_intermediate = True
                 self.neutral_wrist = True
-                self.wrist_caps = (1.2, 1.1)
+                hardware = self.robot.asset_name == "g1d" and os.environ.get("DEX1_HARDWARE_LIMITS") == "1"
+                self.wrist_caps = None if hardware else (1.2, 1.1)
                 driving_arms.append(self)
 
         namespace = dict(demo.cup_to_cup_actions.__globals__)
@@ -622,7 +635,7 @@ def actions(env):
         failure = repr(exc)
         env.success[0] = False
         env.end_flag[0] = True
-        raise
+        return
     finally:
         if "safety" in locals() and locals().get("pending", False) and int(env.take_action_cnt[0]) > before:
             try:

@@ -150,3 +150,78 @@ def test_native_cup_expert_keeps_the_registered_roll_range():
         eval(compile(expression, "native_cup_roll_range", "eval"), {"demo": SimpleNamespace(C2C_TILT=sentinel)})
         is sentinel
     )
+
+
+def test_hardware_cup_constructor_uses_registered_wrist_bounds(monkeypatch):
+    import ast
+    import os
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "g1d/bounded_cup_expert.py"
+    tree = ast.parse(source.read_text())
+    node = next(node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "DrivingArm")
+
+    class Base:
+        def __init__(self, asset):
+            self.robot = SimpleNamespace(asset_name=asset)
+
+    scope = dict(ContinuousArm=Base, os=os, driving_arms=[])
+    exec(compile(ast.Module(body=[node], type_ignores=[]), str(source), "exec"), scope)
+    monkeypatch.setenv("DEX1_HARDWARE_LIMITS", "1")
+    assert scope["DrivingArm"]("g1d").wrist_caps is None
+    assert scope["DrivingArm"]("g1d_aurora_lite_ws").wrist_caps == (1.2, 1.1)
+    monkeypatch.delenv("DEX1_HARDWARE_LIMITS")
+    assert scope["DrivingArm"]("g1d").wrist_caps == (1.2, 1.1)
+
+
+def test_cup_failure_finishes_iterator_with_explicit_failed_prefix(tmp_path, monkeypatch):
+    import json
+    import sys
+    from unittest.mock import Mock
+
+    import pytest
+
+    from scripts.g1d import bounded_cup_expert as native
+
+    monkeypatch.setitem(
+        sys.modules,
+        "carb",
+        SimpleNamespace(settings=SimpleNamespace(get_settings=lambda: SimpleNamespace(set_bool=lambda *args: None))),
+    )
+    layout = SimpleNamespace(
+        get_instance_name=lambda index, label: label,
+        get_scene_object=lambda index, label: SimpleNamespace(usd_prim_path="/" + label),
+    )
+    env = SimpleNamespace(
+        scene_manager=SimpleNamespace(layout_manager=layout),
+        cup_contacts=object(),
+        take_action_cnt=[0],
+        success=[True],
+        end_flag=[False],
+        step_lim=100,
+    )
+    safety = SimpleNamespace(
+        robot=SimpleNamespace(arms=[SimpleNamespace(robot=SimpleNamespace(asset_name="g1d"))]),
+        world={"platform_scene": "real_scene1_office"},
+        base=[0, -0.73, 0],
+        check=lambda action: action,
+        observe=Mock(),
+    )
+    action = {"arm": [0.0] * 7}
+
+    def expert(*args, **kwargs):
+        yield action
+        raise RuntimeError("native planning failure")
+
+    monkeypatch.setattr(native, "Safety", lambda *args: safety)
+    monkeypatch.setattr(native, "retimed_expert", lambda namespace: expert)
+    monkeypatch.setattr(native.tempfile, "mkdtemp", lambda **kwargs: str(tmp_path))
+    iterator = native.actions(env)
+    assert next(iterator) == action
+    env.take_action_cnt[0] += 1
+    with pytest.raises(StopIteration):
+        next(iterator)
+    assert env.success == [False] and env.end_flag == [True]
+    assert "native planning failure" in env.cup_expert_failure
+    report = json.loads((tmp_path / "expert_report.json").read_text())
+    assert report["executed_controls"] == 1 and report["expert_failure"] == env.cup_expert_failure

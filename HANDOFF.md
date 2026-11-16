@@ -1,3 +1,6 @@
+## 2026-11-17 Dex1 wrist bounds and failure recording
+Counter global cup IK still failed under extra 1.2/1.1 rad wrist caps. Hardware-mode cups now use native/registered URDF position bounds with full mesh sweeps. A failed cup iterator preserves explicit failure flags and allows the standard recorder to save the executed prefix. Native validation remains pending.
+
 ## 2026-11-17 pure-joint cap entry
 Pure joint free-entry certificates now allow singular configurations while retaining joint position/rate, complete CAD sweeps and native tracking. Counter stopped before grasp on a Cartesian Jacobian threshold despite executing joint commands. Lab lost the left bottle grasp at 1.92 native turns; shared Dex1-only bottle motor preload increases from 0.6 to 1.5 mm with force/velocity limits and full geometry unchanged. Native retries remain pending; no additional full-task success claimed.
 
