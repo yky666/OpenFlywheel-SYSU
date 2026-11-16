@@ -383,6 +383,7 @@ class Safety:
             joint_names=list(self.key.joint_names),
             frames=self.history,
             robot_urdf_sha256=hashlib.sha256(self.geometry.urdf.read_bytes()).hexdigest(),
+            planning_wrist_clearance_m=self.geometry.wrist_margin,
         )
         return dict(native_motion_trace_json=np.frombuffer(json.dumps(payload).encode(), dtype=np.uint8))
 

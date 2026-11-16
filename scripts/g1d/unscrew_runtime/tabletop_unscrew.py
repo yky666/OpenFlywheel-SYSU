@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import traceback
 
@@ -148,6 +149,9 @@ class DesktopScrew:
         self.frames = []
         self.plans = []
         self.phase = "reset"
+        self.tracking_tolerance_m = float(os.environ.get("DEX1_DYNAMIC_TRACKING_M", "0.002"))
+        if not np.isfinite(self.tracking_tolerance_m) or not 0.002 <= self.tracking_tolerance_m <= 0.004:
+            raise ValueError("Invalid dynamic TCP tracking tolerance")
         self.cap_reference = None
         self.cap_support = {}
         home = {a.arm_key: a.q().copy() for a in self.robot.arms}
@@ -338,6 +342,7 @@ class DesktopScrew:
             joint_positions=demo.as_np(self.key.data.joint_pos[0]).tolist(),
             tracking=tracking,
         )
+        row["dynamic_tracking_tolerance_m"] = self.tracking_tolerance_m
         self.frames.append(row)
         self.actions.append({k: np.asarray(v).tolist() for k, v in action.items()})
         row["native_link_poses"] = {
@@ -359,7 +364,10 @@ class DesktopScrew:
                 self.t.judge.result(),
                 flush=True,
             )
-        if any(t["position_error_m"] > 0.002 or t["orientation_error_deg"] > 2 for t in tracking.values()):
+        if any(
+            t["position_error_m"] > self.tracking_tolerance_m or t["orientation_error_deg"] > 2
+            for t in tracking.values()
+        ):
             raise RuntimeError("native_tcp_tracking")
         if any(m["safety"].values()):
             raise RuntimeError("native_safety:" + str(m["safety"]))

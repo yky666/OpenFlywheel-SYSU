@@ -102,11 +102,16 @@ def hardware_actuators(groups):
             result[name] = group
             continue
         for joint in matches:
+            velocity = min(group.velocity_limit_sim, limits[joint]["velocity"])
+            if name == "lift":
+                # PhysX's implicit-drive speed clamp has small numerical overshoot.
+                # Keep the simulated limit below the published column ceiling.
+                velocity *= 0.99
             result[name + "_" + joint] = replace(
                 group,
                 joint_names_expr=[re.escape(joint)],
                 effort_limit_sim=limits[joint]["effort"],
-                velocity_limit_sim=min(group.velocity_limit_sim, limits[joint]["velocity"]),
+                velocity_limit_sim=velocity,
             )
     return result
 

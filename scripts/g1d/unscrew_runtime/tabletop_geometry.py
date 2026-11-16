@@ -8,6 +8,7 @@ planning gate; native contact telemetry remains the final safety authority.
 
 from itertools import groupby
 import json
+import os
 from pathlib import Path
 import warnings
 import xml.etree.ElementTree as ET
@@ -40,6 +41,15 @@ class RobotGeometry:
     def __init__(self, urdf, margin=0.003, physics_contract=None):
         self.urdf = Path(urdf)
         self.margin = float(margin)
+        self.wrist_margin = self.margin
+        if self.urdf.stem == "g1d_dex1":
+            requested = float(os.environ.get("DEX1_WRIST_CLEARANCE_M", str(self.margin)))
+            if not np.isfinite(requested) or requested <= 0:
+                raise GeometryViolation("Invalid registered wrist clearance")
+            self.wrist_margin = min(self.margin, requested)
+        self.wrist_pairs = {
+            frozenset((side + "_wrist_roll_link", side + "_wrist_yaw_link")) for side in ("left", "right")
+        }
         self.root = ET.parse(urdf).getroot()
         self.parents = {j.find("child").get("link"): j for j in self.root.findall("joint")}
         contract = (
@@ -246,8 +256,9 @@ class RobotGeometry:
         )
         for i, j in pairs[possible]:
             a, b = world[i], world[j]
-            if self.overlap(a, b, self.margin):
-                return False, dict(kind="robot_self_clearance", a=a["name"], b=b["name"], margin_m=self.margin)
+            margin = self.wrist_margin if frozenset((a["name"], b["name"])) in self.wrist_pairs else self.margin
+            if self.overlap(a, b, margin):
+                return False, dict(kind="robot_self_clearance", a=a["name"], b=b["name"], margin_m=margin)
         if len(obstacles):
             oi = self.active_indices[active_side]
             elo = np.asarray([c["lo"] for c in obstacles])
@@ -372,15 +383,16 @@ class RobotGeometry:
             elif name in {"Yaw_Joint", "torso_Joint"}:
                 travel += 1.5 * change
         allowed = {frozenset(pair) for pair in allowed_pairs}
-        margin = self.sweep_margin(q0, base_pose, obstacles, allowed, carried, travel)
-        coarse_count = max(1, int(np.ceil(travel / (self.margin / 2))))
+        coarse_margin = min(self.margin, getattr(self, "wrist_margin", self.margin))
+        margin = min(coarse_margin, self.sweep_margin(q0, base_pose, obstacles, allowed, carried, travel))
+        coarse_count = max(1, int(np.ceil(travel / (coarse_margin / 2))))
         fine_count = max(1, int(np.ceil(travel / (margin / 2))))
         for u in np.linspace(0, 1, coarse_count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
             ok, why = self.clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
             if not ok:
                 return False, dict(u=float(u), samples=coarse_count + 1, **why)
-        if margin < self.margin:
+        if margin < coarse_margin:
             for u in np.linspace(0, 1, fine_count + 1):
                 q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
                 ok, why = self.grasp_sensor_clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
@@ -389,7 +401,7 @@ class RobotGeometry:
         return True, dict(
             samples=fine_count + 1,
             full_geometry_samples=coarse_count + 1,
-            grasp_sensor_samples=fine_count + 1 if margin < self.margin else 0,
+            grasp_sensor_samples=fine_count + 1 if margin < coarse_margin else 0,
             displacement_bound_m=travel / fine_count,
             sampling_margin_m=margin,
         )

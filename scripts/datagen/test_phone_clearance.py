@@ -52,3 +52,69 @@ def test_clearance_never_retries_after_a_dispatched_native_action():
     with pytest.raises(ValueError, match="measured endpoint"):
         next(actions)
     assert calls == [0.12]
+
+
+def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.datagen.original_phone_expert import Expert
+    from scripts.g1d.unscrew_runtime import tabletop_joint_entry, tabletop_planner
+
+    monkeypatch.setenv("ORIGINAL_PHONE_PINCH_OFFSET_M", "-0.05")
+    names = ["right_joint_" + str(i) for i in range(7)]
+    bounds = np.array([[-2.0, 2.0]] * 7)
+    key = SimpleNamespace(joint_names=names, data=SimpleNamespace(soft_joint_pos_limits=bounds[None]))
+    arm = SimpleNamespace(
+        key=key,
+        robot=SimpleNamespace(ee_link_name="right_hand"),
+        REACH=[0.12, 0, 0],
+        arm_key="right",
+        grip_key="grip",
+        grasp_point=lambda: np.zeros(3),
+        pose=lambda: (np.zeros(3), Rotation.identity()),
+    )
+    carried = [{"name": "phone", "vertices_local": [[0, 0, 0]]}]
+    allowed = [("right_finger", "phone")]
+    expert = Expert.__new__(Expert)
+    expert.arm, expert.grip = arm, 0.5
+    expert.limit = SimpleNamespace(lim={"right": bounds})
+    expert.safety = SimpleNamespace(
+        geometry=None,
+        previous=dict(zip(names, [0.0] * 7)),
+        allowed=allowed,
+        root_pose=lambda: [0, 0, 0, 1, 0, 0, 0],
+        planning_geometry=lambda: ([], carried),
+        guard=SimpleNamespace(prev_velocity={"right": np.zeros(7)}),
+    )
+    expert.robot = SimpleNamespace(hold={"right": np.zeros(7)}, grip={"grip": [0.5]})
+    expert.report = lambda **kwargs: None
+
+    def emit(action):
+        yield action
+
+    expert.emit = emit
+    planner = SimpleNamespace(
+        limits=bounds.copy(),
+        names=names,
+        q=expert.safety.previous,
+        br=Rotation.identity(),
+        bp=np.zeros(3),
+        tcp_reach=0.12,
+        chain=SimpleNamespace(solve=lambda *args, **kwargs: (np.zeros(7), 0.0)),
+        tcp=lambda target: (np.zeros(3), Rotation.identity()),
+    )
+    with (
+        patch.object(tabletop_planner, "TabletopPlanner", return_value=planner) as constructor,
+        patch.object(
+            tabletop_joint_entry, "plan_joint_entry", return_value={"motor": [[0.0] * 7], "geometry_certified": True}
+        ) as certify,
+    ):
+        actions = list(expert.move(np.zeros(3), Rotation.identity(), 150, "transfer"))
+    assert len(actions) == 1
+    assert constructor.call_args.kwargs["carried"] is carried
+    assert certify.call_args.kwargs["allowed_pairs"] is allowed
+    assert certify.call_args.kwargs["allow_rrt"]

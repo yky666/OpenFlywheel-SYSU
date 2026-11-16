@@ -531,6 +531,8 @@ class DesktopFolder:
             raise RuntimeError("native_pinch_not_stable_before_lift")
 
     def run(self):
+        from scripts.g1d.xense_gripper.timing import controls
+
         for target in self.prefix["motor"]:
             self.emit(target, self.opening, "approach", certified=True)
         self.hold(25, "hover_settle")
@@ -552,7 +554,7 @@ class DesktopFolder:
         closing = preload_opening(
             fingers, start, r.gripper_scale, r.gripper_move["sign"], r.gripper_move["mimic"], preload=self.preload
         )
-        for u in np.linspace(0, 1, self.pressure_steps):
+        for u in np.linspace(0, 1, controls(self.pressure_steps, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(
                 self.robot.hold[self.arm.arm_key],

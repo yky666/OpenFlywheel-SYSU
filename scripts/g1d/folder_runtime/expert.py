@@ -107,6 +107,7 @@ class Episode:
             reset=self.controller.reset,
             robot_asset_name=self.controller.arm.robot.asset_name,
             robot_urdf_sha256=hashlib.sha256(self.controller.g.urdf.read_bytes()).hexdigest(),
+            planning_wrist_clearance_m=getattr(self.controller.g, "wrist_margin", 0.003),
         )
         return dict(
             native_trace_json=np.frombuffer(json.dumps(payload, default=native_json).encode(), dtype=np.uint8),

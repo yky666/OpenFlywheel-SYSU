@@ -351,3 +351,49 @@ def test_free_hand_rrt_shortcuts_preserve_full_finger_sweeps():
     with pytest.raises(JointEntryFailure, match="RRT candidate edge failed full collision sweep"):
         plan_joint_entry(planner, [0.2], allow_rrt=True, max_iterations=3)
     assert len(sweeps) > 1
+
+
+def test_explicit_wrist_clearance_preserves_fine_cloth_checks(tmp_path, monkeypatch):
+    import json
+
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    path = tmp_path / "g1d_dex1.urdf"
+    path.write_text("""<robot name="test"><link name="AGV_link"/>
+    <link name="right_wrist_roll_link"><collision><geometry><box size=".01 .01 .01"/></geometry></collision></link>
+    <link name="right_wrist_yaw_link"><collision><geometry><box size=".01 .01 .01"/></geometry></collision></link>
+    <joint name="roll" type="fixed"><parent link="AGV_link"/><child link="right_wrist_roll_link"/></joint>
+    <joint name="yaw" type="fixed"><parent link="AGV_link"/><child link="right_wrist_yaw_link"/>
+    <origin xyz=".0145 0 0"/></joint>
+    </robot>""")
+    (tmp_path / "physics_contract.json").write_text(json.dumps({"filtered_pairs": {}}))
+    monkeypatch.delenv("DEX1_WRIST_CLEARANCE_M", raising=False)
+    default = RobotGeometry(path)
+    default.self_pairs["right"] = np.array([[0, 1]])
+    assert not default.clear({}, [0, 0, 0, 1, 0, 0, 0], "right")[0]
+    monkeypatch.setenv("DEX1_WRIST_CLEARANCE_M", "0.002")
+    candidate = RobotGeometry(path)
+    candidate.self_pairs["right"] = np.array([[0, 1]])
+    assert candidate.clear({}, [0, 0, 0, 1, 0, 0, 0], "right")[0]
+    fine = RobotGeometry(path, margin=0.0001)
+    assert fine.wrist_margin == 0.0001
+
+
+def test_smaller_wrist_margin_increases_full_sweep_sampling():
+    import xml.etree.ElementTree as ET
+
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = SimpleNamespace(
+        active_prefixes={},
+        margin=0.003,
+        wrist_margin=0.002,
+        sweep_margin=lambda *args: 0.003,
+        root=ET.fromstring('<robot><joint name="LZ_mt_Joint" type="prismatic" /></robot>'),
+        clear=lambda *args: (True, {}),
+    )
+    clear, certificate = RobotGeometry.certify_segment(
+        geometry, {"LZ_mt_Joint": 0.0}, {"LZ_mt_Joint": 0.006}, [0, 0, 0, 1, 0, 0, 0], "right"
+    )
+    assert clear and certificate["full_geometry_samples"] >= 7
+    assert certificate["displacement_bound_m"] <= 0.001

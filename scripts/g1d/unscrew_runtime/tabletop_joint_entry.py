@@ -106,19 +106,24 @@ def plan_joint_entry(
     ):
         raise JointEntryFailure("RRT goal outside measured joint bounds")
     queries = 0
+    last_rejected_geometry = None
 
     def clear(q):
-        nonlocal queries
+        nonlocal queries, last_rejected_geometry
         queries += 1
         if search_singularity and planner.sigma_min(q) < 0.0015:
             return False
         full = dict(planner.q)
         full.update(zip(planner.names, map(float, q)))
-        return planner.geometry.clear(
+        ok, why = planner.geometry.clear(
             full, planner.base, planner.side, planner.obstacles, allowed_pairs=allowed_pairs, carried=planner.carried
-        )[0]
+        )
+        if not ok:
+            last_rejected_geometry = why
+        return ok
 
     def coarse(a, b, full=False):
+        nonlocal last_rejected_geometry
         # This is only a search heuristic. Every output is subsequently checked
         # at the source geometry's full displacement-bound sweep resolution.
         spacing = 0.005 if planner.carried else 0.025
@@ -129,7 +134,7 @@ def plan_joint_entry(
             before, after = dict(planner.q), dict(planner.q)
             before.update(zip(planner.names, map(float, a)))
             after.update(zip(planner.names, map(float, b)))
-            return planner.geometry.certify_segment(
+            ok, why = planner.geometry.certify_segment(
                 before,
                 after,
                 planner.base,
@@ -137,11 +142,14 @@ def plan_joint_entry(
                 planner.obstacles,
                 allowed_pairs=allowed_pairs,
                 carried=planner.carried,
-            )[0]
+            )
+            if not ok:
+                last_rejected_geometry = why
+            return ok
         return True
 
     if not clear(start) or not clear(target):
-        raise JointEntryFailure("RRT start or endpoint has forbidden contact")
+        raise JointEntryFailure("RRT start or endpoint has forbidden contact: " + str(last_rejected_geometry))
     trees = [[[start, -1]], [[target, -1]]]
     rng = np.random.default_rng(seed)
     began, path = time.monotonic(), None
@@ -206,7 +214,7 @@ def plan_joint_entry(
         while last > index + 1 and not coarse(path[index], path[last], full=True):
             last -= 1
         if not coarse(path[index], path[last], full=True):
-            raise JointEntryFailure("RRT candidate edge failed full collision sweep")
+            raise JointEntryFailure("RRT candidate edge failed full collision sweep: " + str(last_rejected_geometry))
         shortened.append(path[last])
         index = last
     plan = certify_joint_path(planner, shortened[1:], previous_velocity, allowed_pairs)

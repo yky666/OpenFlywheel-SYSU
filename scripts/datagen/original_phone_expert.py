@@ -36,6 +36,9 @@ class Expert:
             from scripts.g1d.xense_gripper.timing import speed_scale
 
             self.limit.dq_max *= speed_scale(self.arm.robot.asset_name)
+            if os.environ.get("DEX1_HARDWARE_LIMITS") == "1":
+                bounds = as_np(self.arm.key.data.soft_joint_pos_limits[0, self.arm.cols]).reshape(-1, 2)
+                self.limit.lim[self.arm.arm_key] = bounds + [0.025, -0.025]
         self.count = 0
         self.phase = "initializing"
         self.grip = 1.0
@@ -161,7 +164,8 @@ class Expert:
         planner.limits[:, 0] = np.maximum(planner.limits[:, 0], dispatch_bounds[:, 0] + 1e-6)
         planner.limits[:, 1] = np.minimum(planner.limits[:, 1], dispatch_bounds[:, 1] - 1e-6)
         planner.prev_velocity = self.safety.guard.prev_velocity[self.arm.arm_key].copy()
-        if phase == "approach":
+        joint_transfer = phase == "transfer" and float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0")) != 0
+        if phase == "approach" or joint_transfer:
             from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
 
             seed = np.array([planner.q[name] for name in planner.names])
@@ -180,8 +184,8 @@ class Expert:
                 or np.linalg.norm(endpoint - point) > 0.002
                 or (rotation_goal * hand.inv()).magnitude() > np.deg2rad(2)
             ):
-                raise RuntimeError("Phone approach endpoint unreachable")
-            prior_path = os.environ.get("ORIGINAL_PHONE_ENTRY_PRIOR")
+                raise RuntimeError(f"Phone {phase} endpoint unreachable")
+            prior_path = os.environ.get("ORIGINAL_PHONE_ENTRY_PRIOR") if phase == "approach" else None
             plan = None
             if prior_path:
                 import hashlib
@@ -202,7 +206,13 @@ class Expert:
                 except JointEntryFailure as error:
                     self.report(entry_prior_rejection=str(error))
             if plan is None:
-                plan = plan_joint_entry(planner, target, previous_velocity=planner.prev_velocity, allow_rrt=True)
+                plan = plan_joint_entry(
+                    planner,
+                    target,
+                    previous_velocity=planner.prev_velocity,
+                    allow_rrt=True,
+                    allowed_pairs=self.safety.allowed if joint_transfer else (),
+                )
         else:
             plan = planner.plan([(np.asarray(point), hand, steps)], allowed_pairs=self.safety.allowed)
         if release_opening is not None:
@@ -359,7 +369,14 @@ class Expert:
         if not self.state()["held"]:
             raise RuntimeError("No native bilateral phone contact; stop before lifting")
         initial = np.asarray(self.state()["phone_pose"]).copy()
-        yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
+        if offset:
+            # First clear the cradle vertically, then remain on the reachable
+            # grasp branch. The measured held-lift gate below requires 5 cm.
+            lift_origin = self.arm.grasp_point().copy()
+            yield from self.move(lift_origin + [0, 0, 0.018], hand, 60, "lift_clear_cradle")
+            yield from self.move(lift_origin + [0, 0, 0.06], hand, 120, "lift")
+        else:
+            yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
         yield from self.hold(15, "lift_dwell")
         state = self.state()
         if not state["held"] or np.asarray(state["phone_pose"])[2] < initial[2] + 0.05:

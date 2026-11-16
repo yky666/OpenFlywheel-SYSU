@@ -55,3 +55,30 @@ def test_dex1_startup_certifies_abduction_detour_after_direct_chords_fail(monkey
     assert all(call[2] == 120 for call in calls)
     assert all(np.array_equal(stages[-1][side], goals[side]) for side in goals)
     assert reports[-1]["passed"]
+
+
+def test_second_hover_route_loads_with_package_local_dependencies(monkeypatch, tmp_path):
+    import importlib
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+    monkeypatch.setenv("AURORA_CLOTH_PLAN_DIR", str(tmp_path))
+    route = importlib.import_module("scripts.g1d.xense_gripper.cloth_runtime.second_corner_hover_route")
+    module = importlib.import_module("scripts.g1d.xense_gripper.cloth_runtime.second_fold_corners")
+    assert module.actions
+    monkeypatch.setattr(route, "solve", lambda kin, side, point, rotation, seed: seed)
+    monkeypatch.setattr(route, "joint_frames", lambda kin, current, desired, steps: [dict(current, **desired)])
+    monkeypatch.setattr(route, "cartesian_frames", lambda kin, current, targets, rotations, steps: [current])
+    guard = SimpleNamespace(validate=lambda *args, **kwargs: {"passed": True})
+    monkeypatch.setattr(route, "RobotCollisionGuard", lambda *args: guard)
+    kin = SimpleNamespace(
+        arm_names=lambda side: [side + str(i) for i in range(7)],
+        fk=lambda values: {model.mount(side): np.eye(4) for side in ("left", "right")},
+    )
+    joints = {side: np.zeros(7) for side in ("left", "right")}
+    stages, steps, reports = route.plan(kin, tmp_path, {}, joints, joints, 0.7)
+    assert len(stages) == 2 and steps == 180
+    assert reports[-1]["passed"]
+    assert reports[-1]["descent_targets"]["left"] == [0.12, 0.0, 0.0]

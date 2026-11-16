@@ -228,7 +228,9 @@ def actions(env, demo):
         save()
         previous = {a: a.q() for a in arms}
         for k in range(count):
-            substeps = max(3, int(np.ceil(max(np.max(abs(plans[a][k] - previous[a])) for a in arms) * 30 / 0.7)))
+            substeps = max(
+                3, int(np.ceil(max(np.max(abs(plans[a][k] - previous[a])) for a in arms) * 30 / (0.7 * speed_scale())))
+            )
             for u in np.linspace(0, 1, substeps + 1)[1:]:
                 yield (
                     {a.arm_key: previous[a] + u * (plans[a][k] - previous[a]) for a in arms}
@@ -284,7 +286,7 @@ def actions(env, demo):
             raise RuntimeError(f"No table-to-hover IK branch for {side}")
         seed = trials[0]
         hover[a] = solve(a, hover_points[a], seed)
-    from second_corner_hover_route import plan as plan_hover_transition
+    from .second_corner_hover_route import plan as plan_hover_transition
 
     def side_of(arm):
         return "left" if arm is left else "right"
@@ -324,13 +326,13 @@ def actions(env, demo):
     env.contact_grasp.allow_capture = True
     env.fold_phase = "second_close"
     seed = {a: a.q() for a in arms}
-    for i in range(60):
-        grip = {a: max(closed, pre_pinch[a] * (1 - min((i + 1) / 45, 1.0))) for a in arms}
+    closing_steps = controls(60)
+    for i in range(closing_steps):
+        grip = {a: max(closed, pre_pinch[a] * (1 - min((i + 1) / (0.75 * closing_steps), 1.0))) for a in arms}
         goals = {}
         for h, a in enumerate(arms):
             finger = env.grasp.hands[h]
-            measured = demo.as_np(finger["key"].data.joint_pos[0, finger["fingers"]])
-            actual_open = float(np.clip(np.max((0.0245 - measured) / 0.0445), 0.0, 1.0))
+            actual_open = float(np.clip(float(env.grasp._openness(finger)[0]), 0.0, 1.0))
             effective = max(grip[a], actual_open, env.contact_grasp.cap_open[h] or 0.0)
             point = pickup[a].copy()
             point[2] = max(point[2], envelopes[a].floor(effective))
