@@ -15,6 +15,18 @@ def as_np(value):
     return np.asarray(value.detach().cpu() if hasattr(value, "detach") else value, dtype=float)
 
 
+def hand_open_fraction(gap, calibration):
+    """Normalize measured query separation using the actual closed/release poses."""
+    closed, released = np.asarray(calibration, dtype=float)
+    if (
+        not np.isfinite([gap, closed, released]).all()
+        or not 0 < min(closed, released) <= max(closed, released) < 0.15
+        or abs(released - closed) < 1e-5
+    ):
+        raise ValueError("Invalid measured-gap calibration")
+    return float(np.clip((gap - closed) / (released - closed), 0, 1))
+
+
 def accepted_frame(raw, active, identity, phone, box, initial):
     metrics = shape.geometry_metrics(raw["phone_pose"], raw["box_pose"], phone, box)
     contacts = contact_metrics(active, **identity)
@@ -93,8 +105,7 @@ class Monitor:
             case = json.loads(os.environ["ROBORSR_CASE_JSON"])
             low = float(case.get("hand_closed_gap_m", 0.0112))
             high = float(case.get("hand_release_gap_m", 0.0332))
-            if not np.isfinite([low, high]).all() or not 0 < low < high < 0.15:
-                raise ValueError("Invalid measured-gap calibration")
+            hand_open_fraction(low, [low, high])
             self.hand_open_calibration_m = [low, high]
         self.initial = self.last = None
         self.last_step = -1
@@ -122,7 +133,7 @@ class Monitor:
         if self.native_hand is not None:
             # Measured thumb/index query separation, not the commanded posture.
             low, high = self.hand_open_calibration_m
-            opening = float(np.clip((self.native_hand.gap() - low) / (high - low), 0, 1))
+            opening = hand_open_fraction(self.native_hand.gap(), [low, high])
             grasp_point = self.native_hand.midpoint()
         velocities = []
         for label in ("phone", "box"):

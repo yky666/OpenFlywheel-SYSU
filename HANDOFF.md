@@ -1,5 +1,5 @@
-2026-11-16 Wuji2.2 full native and standard QA remain pending; results and both RGB streams auto-publish from runs/roborsr-grasp-v4-20261114.
-Folder180 reached final alignment with exact IK, then the old hardcoded thumb/index allowance incorrectly rejected its configured middle finger. Guard now uses the configured registered digit mapping; no force, collision padding or reward threshold changed.
-36 prop regressions pass; full scripts/check.sh reaches platform collection but fails on existing missing qc_lerobot. Folder185 repeats the admitted forehand pose after this repair.
-Cap183 tests actual 33mm cap geometry, gentler closing and left bottle force feedback after174 tipped at15 degrees. Beans179 tests per-arm preshape-preserving waits and remains live.
-Phone186 reuses the admitted folder hand shape while aligning its span to the phone long axis; source-only admission and full native success remain unverified.
+2026-11-16 Wuji2.2 native/standard QA remain pending; RGB histories and QA auto-publish from runs/roborsr-grasp-v4-20261114.
+Folder guard now honors selected digits. Folder185 reached closure but only thumb contacted; source USD front cover is12mm asymmetric, while16mm envelope includes rear clip. Source196 refits actual front planes.
+Phone194 is source-admitted. Its folded empty-tip query separation decreases on opening; normalization now uses signed measured closed/release calibration with finite/distinct positive endpoints. Original contact, release and success conditions remain.
+Seven phone audit tests and36 prop regressions pass. Full check lint/format pass, platform collection blocked by existing missing qc_lerobot. Phone195 dispatch assertion corrected to match calibrated direction before retry.
+Cap189 retains stable old left controller with actual33mm right cap and gentle closure after183 force8N failed settling. Beans193 lowers side-wall grip to65mm after179 lacked middle contact.

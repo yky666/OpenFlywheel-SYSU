@@ -166,3 +166,18 @@ class OriginalPhoneAuditTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_measured_hand_opening_supports_folded_query_frames():
+    import pytest
+
+    from scripts.datagen.original_phone_monitor import hand_open_fraction
+
+    for closed, released in [(0.0112, 0.0332), (0.1460975717, 0.1452599304)]:
+        assert hand_open_fraction(closed, [closed, released]) == 0
+        assert hand_open_fraction(released, [closed, released]) == 1
+        assert hand_open_fraction((closed + released) / 2, [closed, released]) == pytest.approx(0.5)
+        assert hand_open_fraction(released + (released - closed), [closed, released]) == 1
+    for calibration in [(0, 0.02), (0.02, 0.02), (0.02, float("nan")), (0.02, 0.2)]:
+        with pytest.raises(ValueError):
+            hand_open_fraction(0.02, calibration)
