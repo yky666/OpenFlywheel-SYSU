@@ -624,6 +624,8 @@ class BimanualScrewProbe(PropProbe):
                     self.hand[arm.grip_key] = start_hand + fraction * (open_hand - start_hand)
                     yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
             self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
+            if frame.get("allow_intended_precontact", False):
+                self.set_contact_scope(side)
             for destination, phase in [
                 (approach + [0, 0, frame.get("hover_m", 0.08)], "hover"),
                 (approach, "approach"),

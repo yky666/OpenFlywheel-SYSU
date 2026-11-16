@@ -137,9 +137,9 @@ class PropScopeTests(unittest.TestCase):
             grasp_closures={},
             telemetry=telemetry,
             table=0.715,
-            case={},
+            case={"cap_grasp_frames": {"left": {"allow_intended_precontact": True}}},
             arm_by_side=dict(left=left, right=right),
-            set_contact_scope=lambda *args: None,
+            set_contact_scope=Mock(),
             refresh_screw_scene_geometry=Mock(),
             align_first_contact=align,
             proposals={"left": {"open": proposal}},
@@ -158,6 +158,10 @@ class PropScopeTests(unittest.TestCase):
             list(BimanualScrewProbe.actions(expert))
         self.assertEqual(move.call_count, 3)
         self.assertTrue(all(call.args[0] is left for call in move.call_args_list))
+
+        self.assertEqual(expert.set_contact_scope.call_count, 3)
+        self.assertEqual(expert.set_contact_scope.call_args_list[0].args, ())
+        self.assertTrue(all(call.args == ("left",) for call in expert.set_contact_scope.call_args_list[1:]))
 
     def test_first_native_contact_stops_alignment_before_another_forward_command(self):
         from types import SimpleNamespace
