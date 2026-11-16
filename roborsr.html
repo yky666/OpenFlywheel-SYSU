@@ -1,28 +1,34 @@
 <!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RoboRSR Bench · 灵巧手适配</title>
-<style>
-:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#183238;background:#f4f7f4}*{box-sizing:border-box}body{margin:0}header,main{max-width:1440px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d9e2dc}a{color:#286655}h1{font-size:38px;margin:30px 0 12px}.muted{color:#617772}.stats{display:flex;gap:16px;flex-wrap:wrap;margin:28px 0}.stat,.panel{background:white;border:1px solid #d9e2dc;border-radius:12px;padding:20px}.stat{min-width:170px}.stat strong{display:block;font-size:30px;margin-top:8px}.filters{display:flex;gap:16px;flex-wrap:wrap;margin:24px 0}select,button{font:inherit;padding:10px;border:1px solid #bed0c5;border-radius:7px;background:white;color:inherit}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:14px 10px;border-bottom:1px solid #e1e8e3}th{color:#617772}.table-wrap{overflow:auto}.pending{color:#926b29}.passed{color:#187044}.failed{color:#b64232}video{width:100%;max-width:760px;background:#102a30;border-radius:8px}.videos{display:flex;gap:12px;flex-wrap:wrap}.videos section{flex:1;min-width:260px}.panel{margin:20px 0}#error{color:#a43d30}small{line-height:1.7}button{cursor:pointer}
-</style>
-</head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17393c"><title>RoboRSR Bench · 专家回放与评测</title><style>
+:root{font-family:Inter,"Microsoft YaHei",sans-serif;color:#163036;background:#f5f7f3;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,select{font:inherit}button,a,select{touch-action:manipulation}a{color:inherit}button,select{border:1px solid #cedbd3;border-radius:8px;padding:10px 14px;color:inherit;background:white}button{cursor:pointer}button:hover,a:hover{color:#26745e}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #6cac94;outline-offset:3px}[hidden]{display:none!important}.topbar{height:80px;background:#fff;border-bottom:1px solid #dce5de;display:flex;align-items:center;justify-content:space-between;padding:0 4vw;gap:20px}.brand{display:flex;align-items:center;gap:14px;text-decoration:none;font-size:27px;font-weight:750;letter-spacing:-1px}.brand small{font-size:12px;letter-spacing:3px;font-weight:500;color:#6d8588;margin-left:10px}.mark{display:grid;grid-template-columns:17px 17px;gap:4px;transform:rotate(-7deg)}.mark i{width:17px;height:17px;background:#17373b;border-radius:2px}.mark i:last-child{background:#6aa68f}.topbar nav{display:flex;gap:24px;font-size:14px}.topbar nav a{text-decoration:none}.modebar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 4vw;background:#fff;border-bottom:1px solid #dce5de;flex-wrap:wrap}.tabs{display:flex;gap:7px;flex-wrap:wrap}.tabs button{border-color:transparent;background:transparent;color:#627b7d}.tabs button[aria-selected=true]{background:#17393c;color:white}.mode-description{font-size:13px;color:#597574}.mode-description strong{color:#246f53}#archive{background:#fff}#legacy-frame{display:block;border:0;width:100%;height:calc(100vh - 157px);min-height:850px}.workspace{display:grid;grid-template-columns:240px minmax(0,1fr);max-width:1540px;margin:30px auto 40px;border:1px solid #d9e3dc;border-radius:12px;overflow:hidden;background:white}.tasknav{background:#f9fbf7;border-right:1px solid #d9e3dc;padding:24px 16px}.tasknav h2{font-size:12px;font-weight:500;letter-spacing:2px;color:#748a86;margin:4px 14px 22px}.tasknav button{width:100%;display:flex;align-items:center;gap:14px;padding:19px 14px;border-color:transparent;background:transparent;text-align:left;margin-bottom:8px;font-weight:600}.tasknav button[aria-selected=true]{border-color:#c9dccc;background:#e8f0e6}.task-symbol{width:36px;height:36px;display:grid;place-items:center;border:1px solid #d5e3d6;border-radius:8px;font-size:24px;color:#668b73}.tasknav button[aria-selected=true] .task-symbol{background:#17393c;color:#d7ebdf}.content{padding:28px 32px;min-width:0}.scene-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}.scene-row button{font-size:13px;background:#f7faf6}.scene-row button[aria-selected=true]{border-color:#6f9b81;background:#e7f0e5}.case-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}.case-heading h1{font-size:32px;letter-spacing:-1px;margin:0 0 8px}.muted{color:#6a8382}.case-heading p{margin:0;font-size:14px}.outcome{border:1px solid #dbc9a8;background:#fff8ed;color:#88632e;padding:8px 12px;border-radius:6px;font-size:13px;white-space:nowrap}.outcome.passed{background:#edf7ee;border-color:#bbd7c2;color:#20653d}.replay-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:25px 0 14px;font-size:13px}.replay-tools select{max-width:100%}.replay-label{display:flex;align-items:center;gap:12px;min-width:0}.case-tools{display:flex;align-items:center;gap:8px}.case-tools select{padding:8px}#episode{border:0;padding:0;margin:0;overflow:hidden}#episode h2{display:none}.video-shell{background:#112c32;border-radius:8px;overflow:hidden}.video-shell>p{padding:12px 18px;margin:0;color:#b4d0c8;font-size:13px}.videos{display:flex;gap:2px;flex-wrap:wrap}.videos section{flex:1;min-width:250px;position:relative}.videos section p{position:absolute;top:0;left:12px;padding:5px 8px;border-radius:4px;background:#123036bf;color:#d1e3dd;font-size:11px;z-index:1}.videos video{display:block;width:100%;aspect-ratio:4/3;background:#112c32}#empty{padding:70px 25px;text-align:center;background:#f4f7f2;border:1px dashed #c8d7cc;border-radius:8px;color:#688277}.qa-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:22px 0;border:1px solid #dce5de;border-radius:8px;overflow:hidden}.qa-grid div{padding:15px 12px;border-right:1px solid #e0e7df;font-size:12px}.qa-grid div:last-child{border:0}.qa-grid strong{display:block;margin-top:7px;font-size:13px;font-weight:550;color:#8b6d3b}.qa-grid .passed{color:#26724d}.qa-grid .failed{color:#ad4e3e}.explanation{font-size:14px;line-height:1.8;color:#5f7775}.technical{font-size:13px;line-height:1.7;margin-top:18px;color:#667d79}.technical summary{cursor:pointer}.technical p{overflow-wrap:anywhere}.live{margin:18px 0 0;color:#587873;font-size:13px;line-height:1.8}.secondary{max-width:1440px;margin:24px auto;padding:0 24px}.secondary>summary{cursor:pointer;color:#5f7875;font-size:14px;padding:16px 0;border-top:1px solid #dce5de}.panel,.stat{background:white;border:1px solid #d9e3dc;padding:20px;border-radius:9px;margin:16px 0}.stats{display:flex;gap:12px;flex-wrap:wrap}.stat strong{display:block;font-size:25px}.filters{display:flex;gap:12px;flex-wrap:wrap}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:12px;border-bottom:1px solid #e2e9e2}.table-wrap{overflow:auto}.secondary button{margin:3px}.secondary h2{font-size:19px}.failed{color:#a54b3b}.passed{color:#26724d}.pending{color:#8c6a39}footer{padding:24px 4vw;border-top:1px solid #dce5de;color:#718783;font-size:12px;display:flex;justify-content:space-between;gap:15px}#error{color:#a54b3b}.footnote{font-size:12px;color:#6d8580;line-height:1.8}.refresh-button{font-size:12px}#aurora-touch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}#aurora-empty{padding:90px 20px;text-align:center;background:#f2f6f0;color:#617b72;border:1px dashed #c9d8ca;border-radius:8px}
+@media(max-width:800px){.topbar{padding:0 18px;height:68px}.brand{font-size:23px}.brand small{display:none}.topbar nav{gap:12px;font-size:12px}.modebar{padding:13px 18px}.workspace{grid-template-columns:1fr;margin:16px 10px}.tasknav{border-right:0;border-bottom:1px solid #dce5de;display:flex;padding:10px;gap:5px;overflow:auto}.tasknav h2{display:none}.tasknav #task-navigation{display:flex;gap:5px}.tasknav button{width:auto;min-width:120px;margin:0;padding:10px;gap:8px;white-space:nowrap;font-size:13px}.task-symbol{width:25px;height:25px;font-size:18px}.content{padding:20px 15px}.case-heading h1{font-size:25px}.qa-grid{grid-template-columns:repeat(3,1fr)}.qa-grid div{border-bottom:1px solid #dce5de}.videos section{min-width:220px}.mode-description{font-size:12px}#legacy-frame{height:calc(100vh - 160px)}footer{flex-direction:column}}
+</style></head>
 <body>
-<header><strong>RoboRSR BENCH</strong><a href="/">返回 BanzhiFlywheel 总平台</a></header>
-<main><nav class="panel" aria-label="Bench 版本"><a href="/roborsr/dex1/?scene=office#task-folder">G1-D / Dex1 · 原版四任务五场景回放与 QA →</a><p>当前集中验证 Wuji Hand2.2；Sharpa Wave、Wuji Hand2.1 暂停。历史 Dex1 验收单独保留。</p></nav>
-<p class="muted">G1-D / DEXTEROUS HANDS / 30 Hz</p>
-<h1>Wuji Hand2.2，先验证完整任务</h1>
-<p>复用平台登记本体，按 30 Hz 验证抓持、抬升和完整任务。逐组合展示成功与失败回放，原生结果和标准 QA 分开记录。</p>
-<p id="updated" class="muted">正在读取服务器进度</p><p id="error" role="status"></p>
-<section id="aurora" class="panel" aria-label="极光 Lite 专家示教"><h2>极光 Lite · 四路触觉专家示教</h2><p role="status">正在读取适配进度</p></section>
+<header class="topbar"><a class="brand" href="/roborsr"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>RoboRSR <small>BENCH</small></a><nav aria-label="主要导航"><a href="/roborsr">专家回放</a><a href="/">数据采集与模型评测</a></nav></header>
+<div class="modebar"><div class="tabs" role="tablist" aria-label="选择本体"><button id="dex1-tab" role="tab" aria-controls="archive" aria-selected="true">G1-D / Dex1</button><button id="aurora-tab" role="tab" aria-controls="aurora-workspace" aria-selected="false">千觉极光 Lite · V7</button><button id="wuji-tab" role="tab" aria-controls="wuji-workspace" aria-selected="false">Wuji Hand2.2</button></div><div class="mode-description" id="mode-description">历史冻结验收 · 正在读取 QA 快照</div></div>
+<section id="archive" role="tabpanel" aria-labelledby="dex1-tab"><iframe id="legacy-frame" title="Dex1 四任务五场景专家回放与验收矩阵" src="/roborsr/dex1/?scene=office#task-phone"></iframe></section>
+<section id="wuji-workspace" class="workspace" role="tabpanel" aria-labelledby="wuji-tab" hidden><aside class="tasknav"><h2>任务 / TASKS</h2><div id="task-navigation"></div></aside><div class="content"><div id="scene-navigation" class="scene-row" role="group" aria-label="选择场景"></div><div class="case-heading"><div><h1 id="focused-title">手机入盒</h1><p class="muted" id="focused-en">Put Phone into the Box</p></div><span id="focused-verdict" class="outcome">待验证</span></div><div class="replay-tools"><label class="replay-label">回放版本 <select id="focused-replay" aria-label="选择回放版本"></select></label><div class="case-tools"><label>回放速度 <select id="focused-speed" aria-label="回放速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="3">3×</option></select></label><button id="focused-motion" class="refresh-button" hidden>最近运动回放</button><button id="focused-refresh" class="refresh-button">刷新</button></div></div><div id="empty" hidden>该组合尚未发布物理回合视频。</div><section id="episode" class="panel" hidden><h2 id="episode-title"></h2><p id="episode-detail"></p><div id="videos" class="videos"></div></section><div id="focused-qa" class="qa-grid"></div><p id="focused-explanation" class="explanation"></p><div id="focused-live" class="live"></div><p class="footnote">Wuji2.2 · 54 维状态与动作 · 30 Hz · 双头部 RGB。页面播放速度独立于仿真控制速率。</p></div></section>
+<section id="aurora-workspace" class="workspace" role="tabpanel" aria-labelledby="aurora-tab" hidden>
+<aside class="tasknav"><h2>任务</h2><div id="aurora-tasks"></div></aside>
+<div class="content"><div id="aurora-scenes" class="scene-row" role="group" aria-label="千觉示教场景"></div>
+<div class="case-heading"><div><h1 id="aurora-title">手机入盒</h1><p class="muted" id="aurora-subtitle">G1-D · 极光 Lite · V7 一体法兰</p></div><span id="aurora-verdict" class="outcome">视频加载中</span></div>
+<div class="replay-tools"><div id="aurora-cameras" class="scene-row" role="group" aria-label="千觉回放视角" style="margin:0"></div><button id="aurora-touch-toggle" aria-expanded="false" hidden>查看触觉</button></div>
+<div class="video-shell"><p id="aurora-view-label">原生仿真回放</p><video id="aurora-video" controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;aspect-ratio:4/3;background:#112c32" aria-label="千觉专家示教视频"></video></div>
+<div id="aurora-empty" hidden>该组合的视频尚未生成。</div>
+<p id="aurora-caption" class="footnote"></p>
+<div id="aurora-touch" class="videos" hidden></div>
+</div></section>
+<details class="secondary" id="diagnostics" hidden><summary>运行详情、历史版本与实现恢复记录</summary><p id="updated" class="muted">正在读取服务器进度</p><p id="error" role="status"></p>
+
 <div class="stats" id="stats"></div>
 <section id="candidate" class="panel" hidden></section>
 <section id="readiness" class="panel" aria-label="启动检查与实现恢复"></section>
 <div class="filters"><label>本体 <select id="model"><option value="">全部三款</option></select></label><label>场景 <select id="scene"><option value="">全部场景</option></select></label><label>任务 <select id="task"><option value="">全部任务</option></select></label><button id="refresh">刷新进度</button></div>
 <div class="panel table-wrap"><table><thead><tr><th>本体 / 维数</th><th>场景</th><th>任务</th><th>执行</th><th>任务判定</th><th>原生接触/碰撞审计</th><th>标准 QA</th><th>录像</th></tr></thead><tbody id="cases"></tbody></table></div>
-<section id="episode" class="panel" hidden><h2 id="episode-title"></h2><p id="episode-detail"></p><div id="videos" class="videos"></div></section>
+
 <p class="muted"><small>每款本体分别验证 20 个组合。任务判定读取当前回合的 TaskEnv 结果。标准 QA 还要求接触与碰撞审计、录制动作重放、官方数据导出和独立数据审计。等待 GPU 和缺少依赖的组合各自显示原因。成功与失败回合都保留录像。</small></p>
-</main>
+</details>
+<footer><span>RoboRSR Bench · 五任务 × 五场景</span><span>专家成功、数据合格与模型闭环效果分别记录</span></footer>
 <script>
 const names={g1d_wuji_hand2_2:'Wuji Hand2.2',g1d_sharpa_wave:'Sharpa Wave',g1d_wuji_hand2_1:'Wuji Hand2.1',g1d_put_phone_into_the_box:'手机装盒',g1d_bimanual_unscrew:'双手拧瓶盖',g1d_pour_beans_cup_to_cup:'双杯倒豆',g1d_folder_return:'资料夹归位'};
 const statuses={ready:'待排队',waiting_idle_gpu:'等待空闲 GPU',paused_expert_upgrade:'暂停旧专家，等待抓持升级',waiting_shared_gpu0:'等待 GPU0 单路共用',starting_job:'正在启动',running_job:'运行中',executed:'已执行',execution_failed:'执行失败',initialization_failed:'环境初始化失败（无物理回合）',blocked_dependencies:'等待依赖恢复',command_failed:'启动失败',scheduler_error:'调度错误',command_succeeded:'执行已结束'};
@@ -35,12 +41,25 @@ function episodeVerdict(row,key){return row.frames>0?verdict(row[key]):'待验�
 function historyEpisode(row, previous) {
   return {
     ...row, ...previous,
+    qa_stages: previous.qa_stages || null,
+    recording_integrity_passed: previous.recording_integrity_passed,
+    native_cap_grasp_quality: previous.native_cap_grasp_quality,
     last_phase: previous.last_phase || '历史回合',
     validation_scope: previous.validation_scope || row.validation_scope,
     media: [{camera: 'cam_head'}, {camera: 'cam_head_right'}],
     _attempt: selectedRevision,
     _history: previous.published_path.split('/').pop()
   };
+}
+function movementReplay(replays) {
+  return replays.find(replay => replay.frames >= 30);
+}
+function replayStageSummary(row) {
+  if (row.frames <= 1) return '规划检查阶段停止，录像仅有初始画面，尚未执行抓取。';
+  const error = row.error || '';
+  if (error.includes('segment_endpoint_unreachable_hover_target')) return '右手抓盖上方的悬停目标未通过可达性检查，尚未进入旋拧。';
+  if (error.includes('no_source_clear_hand_preshape_target')) return '右手预形路径未通过网格间隙检查，尚未接近瓶盖。';
+  return row.native_task_success === true ? '所选回合已通过完整原生任务判定。' : '所选回合尚未通过完整任务，保留实际执行过程供调试。';
 }
 function episodeTime(row) {
   const recorded = Date.parse(row.result_updated_at || '');
@@ -59,8 +78,27 @@ function latestReplayEpisode(row, history) {
   }
   return {...row, _attempt: selectedRevision};
 }
+function nativeCapPostureSummary(row) {
+  const quality = row.native_cap_grasp_quality;
+  if (!quality) return '';
+  const measured = quality.measured_deg?.right;
+  const angle = measured && Number.isFinite(measured.min) && Number.isFinite(measured.max)
+    ? measured.min.toFixed(2) + '–' + measured.max.toFixed(2) + '°'
+    : '';
+  const target = Number.isFinite(quality.target_deg) && Number.isFinite(quality.tolerance_deg)
+    ? '目标 ' + quality.target_deg + '±' + quality.tolerance_deg + '°'
+    : '';
+  const controls = quality.required_controls > 0
+    ? (quality.observed_controls || 0) + '/' + quality.required_controls + ' 个静止控制步'
+    : '';
+  return [
+    '右前臂初始抓盖姿态 ' + verdict(quality.passed), angle, target, controls,
+    '完整任务 ' + verdict(row.native_task_success),
+    '标准 QA ' + verdict(row.standard_qa_passed)
+  ].filter(Boolean).join(' · ');
+}
 function episodeDescription(row, scope) {
-  const parts = [scope, (row.frames || 0) + ' 控制步', row.last_phase || row.status];
+  const parts = [scope, (row.frames || 0) + ' 控制步', row.last_phase || row.status, nativeCapPostureSummary(row)];
   if (row.error) {
     if (row.error.includes('native_grasp_not_confirmed_grip_bottle')) parts.push('左手持续承载接触尚未确认，右手保持等待');
     if (row.error.includes('bottle_tipped')) parts.push('瓶身倾角触发原生 15° 限值');
@@ -70,9 +108,17 @@ function episodeDescription(row, scope) {
   if (!row.error && !row.debug_notes) parts.push(row.blocker || '回放保持原始 30 Hz 时间顺序');
   return parts.filter(Boolean).join(' · ');
 }
-function showEpisode(row){el('episode').hidden=false;el('episode-title').textContent=names[row.embodiment]+' · '+row.scene_name+' · '+names[row.task];const scope=row.task==='g1d_bimanual_unscrew'&&(row.last_phase||'').includes('cap_contact_probe_complete')?'旧版右手瓶盖接触探测，左手未稳瓶，掌心方向待修正。':row.validation_scope==='native_bimanual_grasp_probe'?'双手抓持调试，先验证左手稳瓶，再由右手从外侧抓盖，完整拧盖待验证。':'';el('episode-detail').textContent=episodeDescription(row,scope);el('videos').replaceChildren();for(const media of row.media||[]){const section=document.createElement('section');section.append(node('p',media.camera));const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src='/roborsr/media?case='+encodeURIComponent(row.id)+'&camera='+encodeURIComponent(media.camera)+'&attempt='+encodeURIComponent(row._attempt||'baseline')+(row._history?'&history='+encodeURIComponent(row._history):'');section.append(video);el('videos').append(section);}el('episode').scrollIntoView({behavior:'smooth',block:'start'});}
+function showEpisode(row){el('episode').hidden=false;el('episode-title').textContent=names[row.embodiment]+' · '+row.scene_name+' · '+names[row.task];const scope=row.task==='g1d_bimanual_unscrew'&&(row.last_phase||'').includes('cap_contact_probe_complete')?'旧版右手瓶盖接触探测，左手未稳瓶，掌心方向待修正。':row.validation_scope==='native_bimanual_grasp_probe'?'双手抓持调试，先验证左手稳瓶，再由右手从外侧抓盖，完整拧盖待验证。':'';el('episode-detail').textContent=episodeDescription(row,scope);el('videos').replaceChildren();for(const media of row.media||[]){const section=document.createElement('section');section.append(node('p',media.camera==='cam_head'?'头部左 RGB':media.camera==='cam_head_right'?'头部右 RGB':media.camera));const video=document.createElement('video');video.controls=true;video.preload='metadata';video.src='/roborsr/media?case='+encodeURIComponent(row.id)+'&camera='+encodeURIComponent(media.camera)+'&attempt='+encodeURIComponent(row._attempt||'baseline')+(row._history?'&history='+encodeURIComponent(row._history):'');section.append(video);el('videos').append(section);}}
 async function refreshCandidate(){try{const response=await fetch('/api/roborsr/'+selectedRevision,{cache:'no-store'});if(response.ok)candidate=await response.json();}catch(error){candidate=null;}}
-function renderCandidate(){const panel=el('candidate');panel.hidden=false;panel.replaceChildren(node('h2','抓持优化 '+selectedRevision+' · 独立单例验证'));const versions=node('p','回合版本：');for(const version of ['grasp-v4','grasp-v3','grasp-v2']){const link=node('a',version+' ');link.href='?revision='+version;versions.append(link);}panel.append(versions);panel.append(node('p','必须先通过真实拇指与另一指接触、连续稳定保持和实际离桌抬升，再检查双杯保持后倒豆；失握立即停止。旧失败回合保留在下表。'));if(!candidate){panel.append(node('p','新版进度正在同步。'));return;}panel.append(node('p','新版快照 '+new Date(candidate.updated_at).toLocaleString('zh-CN')));if(candidate.active_embodiment==='g1d_wuji_hand2_2')panel.append(node('p','当前只验证 Wuji Hand2.2。Wuji Hand2.1、Sharpa 已暂停；阶段接触和抬升不计为整任务成功，先确认完整任务原生成功及独立 QA。'));if(candidate.task_lanes)panel.append(node('p','任务分道：GPU 1–3 按容量运行倒豆、手机、资料夹及拧盖调试，运行卡号见每轮状态。'));if(candidate.gpu_continuity)panel.append(node('p','GPU 0 留给其他同学。GPU 1–3 按可用显存运行原生复验。'));if(candidate.native_candidate_runs?.length){panel.append(node('h3','拧盖最新复验'));for(const trial of candidate.native_candidate_runs){const status=trial.status==='finished'?(trial.native_task_success?'原生整任务通过':'回合未通过'):trial.status==='waiting_previous_native_result'?'等待上一轮结果':trial.status==='waiting_for_shared_capacity'?'等待可用显存':trial.process_verified?'运行中':'进程状态待核实';panel.append(node('p','GPU '+trial.gpu+' · '+status+' · '+(trial.frames||trial.live_frames||0)+' 控制步 · '+(trial.last_phase||'启动中')));if(trial.error)panel.append(node('p',trial.error));} } if(candidate.scene_recovery)panel.append(node('p','绿幕场景：已从平台新版 GLB 恢复四片折叠屏、管架、窗帘和桌架；桌面 '+candidate.scene_recovery.table_bounds_m[1][2].toFixed(6)+' m。共享库未改，新碰撞体与原生复验待验收。'));for(const row of candidate.cases.filter(row=>row.status!=='not_scheduled_guarded_revision'&&(!candidate.active_embodiment||row.embodiment===candidate.active_embodiment))){panel.append(node('p',names[row.embodiment]+' · '+row.scene_name+' · '+(statuses[row.status]||row.status)+' · '+(row.frames||row.live_frames||0)+' 帧 · '+(row.last_phase||(row.status==='running_job'?'运行中':'准备中'))));if(row.scene==='real_scene4_school')panel.append(node('p',row.scene_version==='platform_preview_mesh_recovered_v1'?'场景版本：平台预览几何恢复 v1 · 新原生复验':'场景版本：旧版 USD · 历史调试，不计新版场景通过'));if(row.validation_scope==='native_bimanual_grasp_probe')panel.append(node('p','拧盖当前验证双手抓持：左手先稳瓶，右手掌心朝向瓶盖、从外侧接近。完整旋拧、脱盖与放盖仍待原生验证。'));if(row.task==='g1d_bimanual_unscrew'&&(row.last_phase||'').includes('cap_contact_probe_complete'))panel.append(node('p','这段旧视频只有右手瓶盖接触探测，左手稳瓶和正确掌心方向正在修复。'));if(row.validation_scope==='native_grasp_lift_probe')panel.append(node('p','阶段验证：真实抓持/抬升探针，整任务动作尚未接齐；不计入整任务成功、标准 QA 或训练数据。'));if(row.error)panel.append(node('p','本轮未通过，停止后续动作：'+row.error));panel.append(node('p','任务判定：'+episodeVerdict(row,'native_task_success')+'；原生审计：'+episodeVerdict(row,'native_physics_validated')+'；标准 QA：'+episodeVerdict(row,'standard_qa_passed')));if(row.qa_stages){const labels={recording:'录制结构',native_complete_task:'完整原生任务',independent_contact_geometry:'独立接触几何审计',native_action_replay:'原生动作重放',standard_dataset_export:'标准数据导出'};panel.append(node('p','QA 分项：'+Object.entries(labels).map(([key,label])=>label+' '+verdict(row.qa_stages[key])).join('；')));}const history = replayHistory(row);
+function renderCandidate(){const panel=el('candidate');panel.hidden=false;panel.replaceChildren(node('h2','抓持优化 '+selectedRevision+' · 独立单例验证'));const versions=node('p','回合版本：');for(const version of ['grasp-v4','grasp-v3','grasp-v2']){const link=node('a',version+' ');link.href='?revision='+version;versions.append(link);}panel.append(versions);panel.append(node('p','必须先通过真实拇指与另一指接触、连续稳定保持和实际离桌抬升，再检查双杯保持后倒豆；失握立即停止。旧失败回合保留在下表。'));if(!candidate){panel.append(node('p','新版进度正在同步。'));return;}panel.append(node('p','新版快照 '+new Date(candidate.updated_at).toLocaleString('zh-CN')));if(candidate.active_embodiment==='g1d_wuji_hand2_2')panel.append(node('p','当前只验证 Wuji Hand2.2。Wuji Hand2.1、Sharpa 已暂停；阶段接触和抬升不计为整任务成功，先确认完整任务原生成功及独立 QA。'));if(candidate.task_lanes)panel.append(node('p','任务分道：GPU 1–3 按容量运行倒豆、手机、资料夹及拧盖调试，运行卡号见每轮状态。'));if(candidate.gpu_continuity)panel.append(node('p','GPU 0–3 按当前授权与可用显存运行原生复验。'));if(candidate.native_candidate_runs?.length){panel.append(node('h3','四任务最新复验'));for(const trial of candidate.native_candidate_runs){const status=trial.status==='finished'?(trial.native_task_success?'原生整任务通过':'回合未通过'):trial.status==='waiting_previous_native_result'?'等待上一轮结果':trial.status==='waiting_for_shared_capacity'?'等待可用显存':trial.process_verified?'运行中':'进程状态待核实';panel.append(node('p','GPU '+trial.gpu+' · '+status+' · '+(trial.frames||trial.live_frames||0)+' 控制步 · '+(trial.last_phase||'启动中')));if(trial.error)panel.append(node('p',trial.error));} } if(candidate.scene_recovery)panel.append(node('p','绿幕场景：已从平台新版 GLB 恢复四片折叠屏、管架、窗帘和桌架；桌面 '+candidate.scene_recovery.table_bounds_m[1][2].toFixed(6)+' m。共享库未改，新碰撞体与原生复验待验收。'));for(const row of candidate.cases.filter(row=>row.status!=='not_scheduled_guarded_revision'&&(!candidate.active_embodiment||row.embodiment===candidate.active_embodiment))){panel.append(node('p',names[row.embodiment]+' · '+row.scene_name+' · '+(statuses[row.status]||row.status)+' · '+(row.frames||row.live_frames||0)+' 帧 · '+(row.last_phase||(row.status==='running_job'?'运行中':'准备中'))));if(row.scene==='real_scene4_school')panel.append(node('p',row.scene_version==='platform_preview_mesh_recovered_v1'?'场景版本：平台预览几何恢复 v1 · 新原生复验':'场景版本：旧版 USD · 历史调试，不计新版场景通过'));if(row.validation_scope==='native_bimanual_grasp_probe')panel.append(node('p','拧盖当前验证双手抓持：左手先稳瓶，右手掌心朝向瓶盖、从外侧接近。完整旋拧、脱盖与放盖仍待原生验证。'));if(row.task==='g1d_bimanual_unscrew'&&(row.last_phase||'').includes('cap_contact_probe_complete'))panel.append(node('p','这段旧视频只有右手瓶盖接触探测，左手稳瓶和正确掌心方向正在修复。'));if(row.validation_scope==='native_grasp_lift_probe')panel.append(node('p','阶段验证：真实抓持/抬升探针，整任务动作尚未接齐；不计入整任务成功、标准 QA 或训练数据。'));if(row.error)panel.append(node('p','本轮未通过，停止后续动作：'+row.error));panel.append(node('p','任务判定：'+episodeVerdict(row,'native_task_success')+'；原生审计：'+episodeVerdict(row,'native_physics_validated')+'；标准 QA：'+episodeVerdict(row,'standard_qa_passed')));if(row.qa_stages){const labels={recording:'录制结构',native_complete_task:'完整原生任务',independent_contact_geometry:'独立接触几何审计',native_action_replay:'原生动作重放',standard_dataset_export:'标准数据导出'};panel.append(node('p','QA 分项：'+Object.entries(labels).map(([key,label])=>label+' '+verdict(row.qa_stages[key])).join('；')));}const history = replayHistory(row);
+const postureReplay = history.find(previous => previous.native_cap_grasp_quality?.passed === true);
+if (postureReplay) {
+  panel.append(node('p', nativeCapPostureSummary(postureReplay)));
+  const postureButton = node('button', '查看姿态检查通过回放');
+  postureButton.onclick = () => showEpisode(historyEpisode(row, postureReplay));
+  panel.append(postureButton);
+}
+
 if (history.length || row.media?.length) {
   const button = node('button', '查看最新回放');
   button.onclick = () => showEpisode(latestReplayEpisode(row, history));
@@ -92,44 +138,320 @@ if (history.length) {
 }}
 function renderReadiness(){const panel=el('readiness');panel.replaceChildren(node('h2','启动检查与实现恢复'));const cpu=candidate?.cpu_preflight||progress.cpu_preflight;if(cpu)panel.append(node('p','CPU 启动检查：'+(cpu.passed?'通过':'未通过')+' · '+cpu.cases_checked+' 个倒豆组合 · 入口、动作维数、30 Hz 录制和成功/失败视频样例。源码、配置或布局改变后必须重新检查。'));const recovery=candidate?.recovery_audit||progress.recovery_audit;if(recovery){panel.append(node('p','历史实现：'+recovery.legacy_complete_files+' 个完整文件已恢复；框架接回 '+(recovery.framework_files_integrated||0)+' 处，恢复测试通过 '+(recovery.recovered_cpu_tests_passed||0)+' 项。'));if(recovery.bottle_adapter_usd_checked)panel.append(node('p','拧盖装配：私有 USD 结构检查通过，两圈 / 5.4 mm、总质量保持；尚待原生物理验证。'));panel.append(node('p',recovery.folder_home_original_usd_byte_verified?'原位标记：USD 与旧哈希逐字节一致。A4 资料夹：原代码重建、完整几何哈希一致，但新 USDZ 封包需重新物理验证。原手机托架已私有恢复。':recovery.phone_cradle_recovered?'待恢复：A4 资料夹与归位标记。原手机托架已私有恢复。':'待找回原资产：资料夹、归位标记、手机托架。'));if(recovery.dexterous_contact_map_ready)panel.append(node('p','三款手的原生接触 actor 已映射到真实五指碰撞 link；抓持规划、稳定接触与标准 QA 仍待验证。'));if(recovery.three_task_preshape_candidates)panel.append(node('p','手机、资料夹、瓶盖：已生成 '+recovery.three_task_preshape_candidates+' 组手型预形候选，均在厂商关节限位内；尚未通过真实抓持与碰撞验证。'));if(recovery.prop_frame_adapter_ready)panel.append(node('p','三任务手坐标适配：'+recovery.prop_frame_plans+' 组厂商 hand-root 抓取帧已生成；完整 20/22 维手指指令、真实捏持接触与整手释放的 '+recovery.prop_adapter_tests_passed+' 项 CPU 检查通过。完整原生专家和标准 QA 尚待验证。'));}panel.append(node('p','CPU 样例和 USD 结构检查不计入原生成功、标准 QA 或采集合格。'));}
 function render(){if(!progress)return;renderCandidate();renderReadiness();const rows=progress.cases;el('stats').replaceChildren();for(const [label,value]of [['组合',rows.length],['已执行',rows.filter(row=>row.frames>0).length],['历史启动失败',rows.reduce((n,row)=>n+(row.attempt_history||[]).filter(a=>a.outcome==='initialization_failed').length,0)],['录制结构通过',rows.filter(row=>row.recording_integrity_passed===true).length],['任务判定通过',rows.filter(row=>row.native_task_success===true).length],['标准 QA 通过',rows.filter(row=>row.standard_qa_passed===true).length]]){const card=node('div',label);card.className='stat';card.append(node('strong',value));el('stats').append(card);}el('cases').replaceChildren();for(const row of rows){if(el('model').value&&row.embodiment!==el('model').value)continue;if(el('scene').value&&row.scene!==el('scene').value)continue;if(el('task').value&&row.task!==el('task').value)continue;const line=document.createElement('tr');for(const value of [names[row.embodiment]+' / '+row.action_dimension,row.scene_name,names[row.task],statuses[row.status]||row.status,episodeVerdict(row,'native_task_success'),episodeVerdict(row,'native_physics_validated'),episodeVerdict(row,'standard_qa_passed')])line.append(node('td',value));line.children[3].title=row.blocker||row.error||'';if(row.attempt_history?.length)line.children[3].append(node('div','此前初始化失败 '+row.attempt_history.length+' 次，未产生物理回合'));const cell=document.createElement('td');if(row.media?.length){const button=node('button','查看回放');button.onclick=()=>showEpisode(row);cell.append(button);}else cell.textContent=row.frames>0?'正在检查录像':'尚无回合';line.append(cell);el('cases').append(line);}}
-async function refresh(){try{const response=await fetch('/api/roborsr/status',{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'进度读取失败');progress=data;el('error').textContent='';el('updated').textContent='服务器快照 '+new Date(data.updated_at).toLocaleString('zh-CN');await refreshCandidate();populate('model','embodiment',row=>names[row.embodiment]);populate('scene','scene',row=>row.scene_name);populate('task','task',row=>names[row.task]);render();}catch(error){el('error').textContent=error.message;}}
+async function refresh(){try{const response=await fetch('/api/roborsr/status',{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'进度读取失败');progress=data;el('error').textContent='';el('updated').textContent='服务器快照 '+new Date(data.updated_at).toLocaleString('zh-CN');await refreshCandidate();populate('model','embodiment',row=>names[row.embodiment]);populate('scene','scene',row=>row.scene_name);populate('task','task',row=>names[row.task]);render();renderFocused();}catch(error){el('error').textContent=error.message;}}
 for(const id of ['model','scene','task'])el(id).onchange=render;
-async function refreshAurora() {
-  const panel = el('aurora');
-  try {
-    const response = await fetch('/api/roborsr/aurora', {cache: 'no-store'});
-    if (!response.ok) throw new Error('极光 Lite 进度尚未发布');
-    const data = await response.json();
-    panel.replaceChildren(node('h2', '极光 Lite · 四路触觉专家示教'));
-    panel.append(node('p', '登记本体 g1d_aurora_lite_ws · 五场景 · 全部专家示教 / train'));
-    panel.append(node('p', '触觉来自仿真，按动作前帧号和仿真时间关联四块 G1-WS。实机标定待验证。'));
-    for (const scene of [...new Set(data.cases.map(row => row.scene))]) {
-      const rows = data.cases.filter(row => row.scene === scene);
-      const group = document.createElement('details');
-      group.append(node('summary', rows[0].scene_name));
-      for (const row of rows) {
-        const label = names[row.task] || (row.task === 'g1d_fold_towel_twice' ? '抹布横向、纵向两折' : row.task);
-        const status = row.status === 'adapter_in_progress' ? '专家适配中' : statuses[row.status] || row.status;
-        group.append(node('p', label + ' · ' + status + ' · ' + row.frames + ' 帧 · 任务 ' + episodeVerdict(row, 'native_task_success') + ' · 触觉关联 ' + (row.tactile_validated ? row.tactile_frames + ' 帧通过' : '待验证')));
-        if (row.error) group.append(node('p', row.error));
-        for (const media of row.media || []) {
-          const section = document.createElement('details');
-          section.append(node('summary', media.camera === 'cam_third' ? '第三视角（仿真观察）' : media.camera));
-          const video = document.createElement('video');
-          video.controls = true;
-          video.preload = 'none';
-          video.src = '/roborsr/media?attempt=aurora&case=' + encodeURIComponent(row.id) + '&camera=' + encodeURIComponent(media.camera);
-          section.append(video);
-          group.append(section);
-        }
-      }
-      panel.append(group);
-    }
-  } catch (error) {
-    panel.replaceChildren(node('h2', '极光 Lite · 四路触觉专家示教'), node('p', error.message));
+let auroraData = null;
+let auroraTask = 'g1d_put_phone_into_the_box';
+let auroraScene = 'g1d';
+let auroraCamera = 'cam_third';
+let auroraLoaded = '';
+const auroraTaskCards = [
+  ['g1d_put_phone_into_the_box', '手机入盒'],
+  ['g1d_bimanual_unscrew', '双手拧瓶盖'],
+  ['g1d_pour_beans_cup_to_cup', '双杯倒豆'],
+  ['g1d_folder_return', '资料夹归位'],
+  ['g1d_fold_towel_twice', '抹布两折']
+];
+const cameraNames = {cam_third:'第三视角',cam_head:'头部左目',cam_head_right:'头部右目',
+  tactile_left_positive:'左爪 · 正侧触觉',tactile_left_negative:'左爪 · 负侧触觉',
+  tactile_right_positive:'右爪 · 正侧触觉',tactile_right_negative:'右爪 · 负侧触觉'};
+function auroraCase() {
+  return auroraData?.cases.find(row => row.task === auroraTask && row.env_cfg === auroraScene);
+}
+function auroraRgb(row) {
+  const available = new Set((row?.media || []).map(media => media.camera));
+  return ['cam_third','cam_head','cam_head_right'].filter(camera => available.has(camera));
+}
+function auroraMediaUrl(row, camera) {
+  return '/roborsr/media?attempt=aurora&case='+encodeURIComponent(row.id)+'&camera='+encodeURIComponent(camera)+'&v='+encodeURIComponent(row.attempt || 'current');
+}
+function selectAuroraCase(task, scene) {
+  auroraTask=task; auroraScene=scene; auroraLoaded='';
+  el('aurora-touch').hidden=true;
+  el('aurora-touch-toggle').setAttribute('aria-expanded','false');
+  el('aurora-touch-toggle').textContent='查看触觉';
+  renderAurora();
+  const url=new URL(location.href); url.searchParams.set('model','aurora'); url.searchParams.set('scene',scene);
+  url.searchParams.set('task',task); history.replaceState(null,'',url);
+}
+function renderAurora() {
+  el('aurora-tasks').replaceChildren();
+  for (const [key,label] of auroraTaskCards) {
+    const button=node('button',label); button.setAttribute('aria-selected',String(key===auroraTask));
+    button.onclick=()=>selectAuroraCase(key,auroraScene); el('aurora-tasks').append(button);
   }
+  el('aurora-scenes').replaceChildren();
+  for (const scene of sceneCards) {
+    const button=node('button',scene[2]); button.setAttribute('aria-selected',String(scene[1]===auroraScene));
+    button.onclick=()=>selectAuroraCase(auroraTask,scene[1]); el('aurora-scenes').append(button);
+  }
+  const row=auroraCase();
+  el('aurora-title').textContent=auroraTaskCards.find(task=>task[0]===auroraTask)[1];
+  el('aurora-subtitle').textContent='G1-D · 极光 Lite · V7 一体法兰 · '+(row?.scene_name || '');
+  const cameras=auroraRgb(row);
+  if (!cameras.includes(auroraCamera)) auroraCamera=cameras[0] || 'cam_third';
+  el('aurora-cameras').replaceChildren();
+  for (const camera of cameras) {
+    const button=node('button',cameraNames[camera]); button.setAttribute('aria-selected',String(camera===auroraCamera));
+    button.onclick=()=>{auroraCamera=camera;renderAurora();}; el('aurora-cameras').append(button);
+  }
+  const video=el('aurora-video'); const ready=cameras.length>0;
+  video.parentElement.hidden=!ready; el('aurora-empty').hidden=ready;
+  el('aurora-verdict').textContent=!ready?'待生成':row.native_task_success===true?'任务完成':'当前回合未完成';
+  el('aurora-verdict').className=row?.native_task_success===true?'outcome passed':'outcome';
+  el('aurora-caption').textContent=ready?(row.frames/30).toFixed(1)+' 秒 · 30 Hz · '+(auroraTask==='g1d_fold_towel_twice'?'横向对折，再纵向对折，叠成四层。':'完整录制回放') : '';
+  el('aurora-view-label').textContent=cameraNames[auroraCamera] || '原生仿真回放';
+  const key=ready?row.id+'|'+row.attempt+'|'+auroraCamera:'';
+  if (!ready || key!==auroraLoaded) {
+    video.pause();
+    if (ready) video.src=auroraMediaUrl(row,auroraCamera); else video.removeAttribute('src');
+    video.load(); auroraLoaded=key;
+    const touch=el('aurora-touch'); touch.replaceChildren();
+    for (const media of row?.media || []) {
+      if (!media.camera.startsWith('tactile_')) continue;
+      const section=document.createElement('section'); section.append(node('p',cameraNames[media.camera]));
+      const tactile=document.createElement('video'); tactile.controls=true; tactile.muted=true; tactile.playsInline=true;
+      tactile.preload='none'; tactile.src=auroraMediaUrl(row,media.camera); section.append(tactile); touch.append(section);
+    }
+  }
+  el('aurora-touch-toggle').hidden=!(row?.media || []).some(media=>media.camera.startsWith('tactile_'));
+}
+async function refreshAurora() {
+  try {
+    const response=await fetch('/api/roborsr/aurora',{cache:'no-store'});
+    if (!response.ok) throw new Error('视频列表暂时不可用');
+    auroraData=await response.json(); renderAurora();
+  } catch (error) {el('aurora-caption').textContent=error.message;}
 }
 el('refresh').onclick=()=>{refresh();refreshAurora();};
 refresh();refreshAurora();setInterval(()=>{refresh();refreshAurora();},30000);
-</script>
-</body></html>
+
+const taskCards = [
+  {key:'g1d_put_phone_into_the_box', short:'phone', name:'手机入盒', en:'Put Phone into the Box', icon:'▯'},
+  {key:'g1d_bimanual_unscrew', short:'cap', name:'双手拧瓶盖', en:'Bimanual Unscrew and Place Cap', icon:'♜'},
+  {key:'g1d_pour_beans_cup_to_cup', short:'beans', name:'双杯倒豆', en:'Pour Beans from Cup to Cup', icon:'♧'},
+  {key:'g1d_folder_return', short:'folder', name:'资料夹归位', en:'Return Folder to Its Place', icon:'▱'}
+];
+const sceneCards = [
+  ['office','g1d','深圳办公室'], ['counter','g1d_counter','深圳茶水间'],
+  ['shenzhen-lab','g1d_shenzhen_lab','深圳实验室'], ['shanghai-lab','g1d_lab','上海实验室'],
+  ['school','g1d_school','绿幕实验室']
+];
+const initialQuery = new URLSearchParams(location.search);
+let focusedTask = taskCards.find(task => '#task-'+task.short === location.hash) || taskCards[0];
+let focusedScene = sceneCards.find(scene => scene[0] === initialQuery.get('scene')) || sceneCards[0];
+let focusedMode = ['dex1','wuji','aurora'].includes(initialQuery.get('model')) ? initialQuery.get('model') : 'aurora';
+auroraTask=auroraTaskCards.some(task=>task[0]===initialQuery.get('task'))?initialQuery.get('task'):auroraTask;
+auroraScene=sceneCards.find(scene=>scene[0]===initialQuery.get('scene') || scene[1]===initialQuery.get('scene'))?.[1] || auroraScene;
+let focusedReplays = [];
+let loadedReplayKey = '';
+let archiveSummary = null;
+
+function selectMode(mode) {
+  focusedMode = mode;
+  el('archive').hidden = mode !== 'dex1';
+  el('wuji-workspace').hidden = mode !== 'wuji';
+  el('aurora-workspace').hidden = mode !== 'aurora';
+  el('aurora-tab').setAttribute('aria-selected', String(mode === 'aurora'));
+  el('aurora-video').pause();
+  document.querySelectorAll('#aurora-touch video').forEach(video=>video.pause());
+  el('dex1-tab').setAttribute('aria-selected', String(mode === 'dex1'));
+  el('wuji-tab').setAttribute('aria-selected', String(mode === 'wuji'));
+  const url = new URL(location.href);
+  url.searchParams.set('model', mode);
+  history.replaceState(null, '', url);
+  if (mode === 'dex1') {
+    el('mode-description').replaceChildren(node('span', '历史冻结验收 · '));
+    if (archiveSummary) {
+      el('mode-description').append(node('strong', '原生 '+archiveSummary.native+'/'+archiveSummary.total+' · 标准 QA '+archiveSummary.data+'/'+archiveSummary.total));
+    } else el('mode-description').append(node('span', '正在读取 QA 快照'));
+    document.querySelectorAll('#videos video').forEach(video => video.pause());
+  } else if (mode === 'aurora') {
+    el('mode-description').textContent='五任务 · 五场景 · 专家示教';
+    document.querySelectorAll('#videos video').forEach(video=>video.pause());
+    el('legacy-frame').contentDocument?.querySelectorAll('video').forEach(video=>video.pause());
+    renderAurora();
+  } else {
+    el('mode-description').textContent = '当前灵巧手适配 · 完整原生任务与标准 QA 独立验证';
+    const frameVideos = el('legacy-frame').contentDocument?.querySelectorAll('video');
+    frameVideos?.forEach(video => video.pause());
+    renderFocused();
+  }
+}
+
+function selectedWujiCase() {
+  const id = 'g1d_wuji_hand2_2__'+focusedScene[1]+'__'+focusedTask.key;
+  return candidate?.cases?.find(row => row.id === id) || progress?.cases?.find(row => row.id === id);
+}
+
+function renderFocused() {
+  el('task-navigation').replaceChildren();
+  for (const task of taskCards) {
+    const button = node('button', '');
+    button.setAttribute('aria-selected', String(task.key === focusedTask.key));
+    const symbol = node('span', task.icon); symbol.className = 'task-symbol'; symbol.setAttribute('aria-hidden','true');
+    button.append(symbol, node('span', task.name));
+    button.onclick = () => {focusedTask=task; loadedReplayKey=''; renderFocused();};
+    el('task-navigation').append(button);
+  }
+  el('scene-navigation').replaceChildren();
+  for (const scene of sceneCards) {
+    const button = node('button', scene[2]);
+    button.setAttribute('aria-selected', String(scene[0] === focusedScene[0]));
+    button.onclick = () => {focusedScene=scene; loadedReplayKey=''; renderFocused();};
+    el('scene-navigation').append(button);
+  }
+  el('focused-title').textContent = focusedTask.name;
+  el('focused-en').textContent = focusedTask.en+' · '+focusedScene[2];
+  const row = selectedWujiCase();
+  el('focused-qa').replaceChildren();
+  for (const [label, value] of [
+    ['完整原生任务', row?.frames > 0 ? row.native_task_success : null],
+    ['录制结构', row?.qa_stages?.recording ?? row?.recording_integrity_passed],
+    ['接触几何审计', row?.qa_stages?.independent_contact_geometry],
+    ['原生动作回放', row?.qa_stages?.native_action_replay],
+    ['标准 QA', row?.frames > 0 ? row.standard_qa_passed : null]
+  ]) {
+    const item = node('div', label); const valueNode=node('strong',verdict(value));
+    valueNode.className=value===true?'passed':value===false?'failed':'pending';
+    item.append(valueNode); el('focused-qa').append(item);
+  }
+  const outcome = el('focused-verdict');
+  outcome.textContent = row?.frames > 0 ? (row.native_task_success ? '原生整任务通过' : '整任务尚未通过') : '整任务待验证';
+  outcome.className = row?.native_task_success === true ? 'outcome passed' : 'outcome';
+  el('focused-explanation').textContent = row?.native_task_success === true
+    ? '已记录完整原生成功回合，标准 QA 进度见上方。'
+    : '当前为专家适配中的物理回合。选择回放查看实际抓持、操控和放置过程，原生成功后继续完成标准 QA。';
+  el('focused-live').replaceChildren();
+  const trials=(candidate?.native_candidate_runs || []).filter(trial => (trial.case || trial.case_id || '').includes(focusedTask.key));
+  for (const trial of trials.filter(trial => trial.process_verified).slice(0,4)) {
+    el('focused-live').append(node('div','GPU '+trial.gpu+' · 正在复验 · '+(trial.live_frames||trial.frames||0)+' 控制步 · '+(trial.last_phase||'初始化')));
+  }
+  if (!trials.some(trial => trial.process_verified) && row?.status === 'running_job') {
+    el('focused-live').append(node('div','正在运行 · '+(row.live_frames||0)+' 控制步 · '+(row.last_phase||'初始化')));
+  }
+  const previousValue = el('focused-replay').value;
+  const archived = row ? replayHistory(row) : [];
+  focusedReplays = archived.map(previous => historyEpisode(row, previous));
+  if (row?.media?.length && row.frames > 0) focusedReplays.push({...row, _attempt:selectedRevision});
+  focusedReplays.sort((a,b) => episodeTime(b)-episodeTime(a));
+  el('focused-replay').replaceChildren();
+  for (let i=0; i<focusedReplays.length; i++) {
+    const replay=focusedReplays[i];
+    const option=node('option',(replay.native_task_success?'原生成功':replay.frames<=1?'规划停止':'失败调试')+' · '+replay.frames+' 控制步 · '+(replay._history||'当前回合'));
+    option.value=replay._history||'current'; el('focused-replay').append(option);
+  }
+  el('focused-motion').hidden = !movementReplay(focusedReplays);
+  const hasReplay = focusedReplays.length > 0;
+  el('empty').hidden = hasReplay;
+  el('episode').hidden = !hasReplay;
+  el('focused-replay').disabled = !hasReplay;
+  if (hasReplay) {
+    const keys=focusedReplays.map(replay=>replay._history||'current');
+    if (keys.includes(previousValue) && loadedReplayKey) el('focused-replay').value=previousValue;
+    playFocusedReplay();
+  }
+  if (focusedMode==='wuji') {
+    const url=new URL(location.href); url.searchParams.set('scene',focusedScene[0]); url.hash='task-'+focusedTask.short;
+    history.replaceState(null,'',url);
+  }
+}
+
+function playFocusedReplay() {
+  const replay=focusedReplays.find(row=>(row._history||'current')===el('focused-replay').value);
+  if (!replay) return;
+  const key=replay.id+'|'+(replay._history||replay.result_updated_at||'current');
+  el('focused-verdict').textContent = replay.native_task_success === true ? '原生整任务通过' : '整任务尚未通过';
+  el('focused-verdict').className = replay.native_task_success === true ? 'outcome passed' : 'outcome';
+  const values = [replay.native_task_success, replay.qa_stages?.recording ?? replay.recording_integrity_passed,
+    replay.qa_stages?.independent_contact_geometry, replay.qa_stages?.native_action_replay, replay.standard_qa_passed];
+  el('focused-qa').querySelectorAll('strong').forEach((item,index)=>{
+    const value=values[index]; item.textContent=verdict(value);
+    item.className=value===true?'passed':value===false?'failed':'pending';
+  });
+  el('focused-explanation').textContent = replayStageSummary(replay);
+  if (replay !== focusedReplays[0]) el('focused-explanation').append(node('span',' 当前选择历史回合，手部姿态及 QA 对应该版本。'));
+  if (replay.validation_scope === 'original_native_physics_unlimited_horizon_debug') {
+    el('focused-explanation').append(node('span',' 本回合采用不限时调试，正式时限验收另行验证。'));
+  }
+  if (loadedReplayKey===key) return;
+  document.querySelectorAll('#videos video').forEach(video=>video.pause());
+  loadedReplayKey=key;
+  showEpisode(replay);
+  document.querySelectorAll('#videos video').forEach(video=>{
+    video.playsInline=true;
+    video.playbackRate=Number(el('focused-speed').value);
+  });
+}
+el('focused-motion').onclick=()=>{
+  const replay=movementReplay(focusedReplays);
+  if (!replay) return;
+  el('focused-replay').value=replay._history||'current';
+  playFocusedReplay();
+};
+el('focused-replay').onchange=playFocusedReplay;
+el('focused-speed').onchange=()=>document.querySelectorAll('#videos video').forEach(video=>{video.playbackRate=Number(el('focused-speed').value);});
+el('focused-refresh').onclick=refresh;
+el('dex1-tab').onclick=()=>selectMode('dex1');
+el('wuji-tab').onclick=()=>selectMode('wuji');
+el('aurora-tab').onclick=()=>selectMode('aurora');
+el('aurora-touch-toggle').onclick=()=>{
+  const panel=el('aurora-touch'); panel.hidden=!panel.hidden;
+  el('aurora-touch-toggle').setAttribute('aria-expanded',String(!panel.hidden));
+  el('aurora-touch-toggle').textContent=panel.hidden?'查看触觉':'收起触觉';
+  panel.querySelectorAll('video').forEach(video=>{
+    if(panel.hidden){video.pause();return;}
+    const align=()=>{video.currentTime=el('aurora-video').currentTime;if(!el('aurora-video').paused)video.play().catch(()=>{});};
+    if(video.readyState>=2)align();
+    else{video.addEventListener('loadeddata',align,{once:true});video.preload='auto';video.load();}
+  });
+};
+for(const event of ['play','pause','seeked','ratechange']) el('aurora-video').addEventListener(event,()=>{
+  if(el('aurora-touch').hidden)return;
+  const source=el('aurora-video');
+  el('aurora-touch').querySelectorAll('video').forEach(video=>{
+    if(event==='seeked')video.currentTime=source.currentTime;
+    video.playbackRate=source.playbackRate;
+    if(event==='play')video.play().catch(()=>{});
+    if(event==='pause')video.pause();
+  });
+});
+
+// Retain the original replay application, including its scene/QA/source bindings.
+el('legacy-frame').src='/roborsr/dex1/?scene='+encodeURIComponent(focusedScene[0])+'#task-'+focusedTask.short;
+el('legacy-frame').onload=()=>{
+  const doc=el('legacy-frame').contentDocument;
+  if (!doc) return;
+  const style=doc.createElement('style');
+  style.textContent='.topbar,body>aside[aria-label="历史版本说明"]{display:none!important}.intro{padding-top:24px}';
+  doc.head.append(style);
+  doc.querySelectorAll('a[href="/"]').forEach(link=>{link.target='_top';});
+  const selectSuccess=()=>{
+    const button=doc.getElementById('verified-replay');
+    if (!button || button.hidden) return false;
+    if (!button.disabled) button.click();
+    return true;
+  };
+  if (!selectSuccess()) {
+    const observer=new MutationObserver(()=>{if(selectSuccess()) observer.disconnect();});
+    observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    el('legacy-frame').addEventListener('load',()=>observer.disconnect(),{once:true});
+  }
+};
+fetch('/roborsr/dex1/data/qa-results.json',{cache:'no-store'}).then(response=>{
+  if(!response.ok) throw new Error('QA snapshot unavailable'); return response.json();
+}).then(data=>{archiveSummary=data.summary; if(focusedMode==='dex1')selectMode('dex1');}).catch(()=>{
+  if(focusedMode==='dex1')el('mode-description').textContent='历史冻结验收 · QA 快照暂时不可用';
+});
+// Keep technical fields available without putting raw errors above the video.
+const detail=el('episode-detail');
+const technical=document.createElement('details');technical.className='technical';
+technical.append(node('summary','回合详情与终止原因'));
+detail.before(technical);technical.append(detail);
+const shell=document.createElement('div');shell.className='video-shell';
+shell.append(node('p','原生物理回放 · 头部双目 RGB'));
+el('videos').before(shell);shell.append(el('videos'));
+el('episode').append(technical);
+selectMode(focusedMode);
+
+</script></body></html>
