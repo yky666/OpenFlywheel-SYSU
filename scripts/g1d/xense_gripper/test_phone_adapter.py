@@ -206,9 +206,13 @@ def test_grasp_sweep_uses_the_smallest_active_clearance():
     geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
     geometry.grasp_sensor_gels = {"right_aurora_positive_sensor_link": "right_aurora_positive_gel_link"}
     geometry.clear = lambda *args: (True, None)
+    vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
+    sensor = geometry.hull("right_aurora_positive_sensor_link", vertices)
+    geometry.world = lambda *args: ([sensor], {})
+    target = geometry.hull("phone", vertices + [0.021, 0, 0])
     q0, q1 = {"right_jaw": 0.0}, {"right_jaw": 0.001}
     _, proof = geometry.certify_segment(
-        q0, q1, [], "right", allowed_pairs=[("right_aurora_positive_gel_link", "phone")]
+        q0, q1, [], "right", obstacles=[target], allowed_pairs=[("right_aurora_positive_gel_link", "phone")]
     )
     assert proof["displacement_bound_m"] <= 0.00005 + 1e-12
 
@@ -264,3 +268,20 @@ def test_phone_guard_initialization_failure_finalizes_zero_frame_receipt(tmp_pat
     outcome = json.loads((tmp_path / "native_outcome.json").read_text())
     assert outcome["frames"] == 0 and not outcome["native_task_success"]
     assert "guard initialization failed" in outcome["controller_error"]
+
+
+def test_distant_grasp_target_keeps_coarse_sweep_only_with_full_displacement_separation():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
+    geometry.grasp_sensor_gels = {"right_aurora_positive_sensor_link": "right_aurora_positive_gel_link"}
+    vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
+    sensor = geometry.hull("right_aurora_positive_sensor_link", vertices)
+    target = geometry.hull("phone", vertices + [1, 0, 0])
+    geometry.world = lambda *args: ([sensor], {"hand": np.eye(4)})
+    allowed = {frozenset(("right_aurora_positive_gel_link", "phone"))}
+    assert geometry.sweep_margin({}, [], [target], allowed, [], 0.01) == 0.003
+    assert geometry.sweep_margin({}, [], [target], allowed, [], 1.0) == 0.0001
+    carried = [dict(name="phone", anchor_link="hand", vertices_local=(vertices + [1, 0, 0]).tolist())]
+    assert geometry.sweep_margin({}, [], [], allowed, carried, 0.6) == 0.0001

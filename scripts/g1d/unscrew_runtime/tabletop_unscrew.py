@@ -661,7 +661,10 @@ class DesktopScrew:
         if not profile.get("paired_entry"):
             self.move("right", right.grasp_point() + [0, 0, 0.14], right.pose()[1], 70, "right_clearance")
         self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 20, "right_open")
-        if self.world["scene"] == "counter":
+        if self.world["scene"] == "counter" and profile.get("right_grasp_forearm_target_deg") is None:
+            # Posture-constrained cap selection certifies the complete entry
+            # from the current pose. Its search can avoid an unreachable
+            # fixed 100 mm hover while retaining every swept collision check.
             self.free_approach(
                 "right",
                 point + axis * 0.10,

@@ -283,6 +283,31 @@ class RobotGeometry:
                     )
         return True, None
 
+    def sweep_margin(self, joints, base_pose, obstacles, allowed, carried, travel):
+        sensors = getattr(self, "grasp_sensor_gels", {})
+        fine_margin = getattr(self, "grasp_sensor_margin", self.margin)
+        if not allowed or not sensors or fine_margin >= self.margin:
+            return self.margin
+        world, poses = self.world(joints, base_pose)
+        targets = [(item, travel) for item in obstacles]
+        for body in carried:
+            anchor = poses[body["anchor_link"]]
+            vertices = np.asarray(body["vertices_local"]) @ anchor[:3, :3].T + anchor[:3, 3]
+            targets.append((dict(name=body["name"], lo=vertices.min(0), hi=vertices.max(0)), 2 * travel))
+        for robot in world:
+            gel = sensors.get(robot["name"])
+            if gel is None:
+                continue
+            for target, displacement in targets:
+                if frozenset((gel, target["name"])) not in allowed:
+                    continue
+                # A separated initial AABB, enlarged by the complete relative
+                # displacement bound, proves this pair stays clear for the leg.
+                padding = 2 * self.margin + displacement
+                if np.all(robot["hi"] + padding >= target["lo"]) and np.all(target["hi"] + padding >= robot["lo"]):
+                    return fine_margin
+        return self.margin
+
     def certify_segment(self, q0, q1, base_pose, active_side, obstacles=(), allowed_pairs=(), carried=()):
         """Linear motor segment; sample spacing uses the smallest active pair margin.
 
@@ -294,12 +319,11 @@ class RobotGeometry:
         names = [n for n in q0 if n.startswith(active_side + "_")]
         travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
         allowed = {frozenset(pair) for pair in allowed_pairs}
-        grasp_gels = set(getattr(self, "grasp_sensor_gels", {}).values())
-        margin = self.grasp_sensor_margin if any(pair & grasp_gels for pair in allowed) else self.margin
+        margin = self.sweep_margin(q0, base_pose, obstacles, allowed, carried, travel)
         count = max(1, int(np.ceil(travel / (margin / 2))))
         for u in np.linspace(0, 1, count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
             ok, why = self.clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
             if not ok:
                 return False, dict(u=float(u), samples=count + 1, **why)
-        return True, dict(samples=count + 1, displacement_bound_m=travel / count)
+        return True, dict(samples=count + 1, displacement_bound_m=travel / count, sampling_margin_m=margin)
