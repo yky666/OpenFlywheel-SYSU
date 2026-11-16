@@ -537,3 +537,53 @@ def test_cap_neck_support_tracks_the_held_bottle_without_expanding_its_bounds():
         assert not support_contact_allowed(invalid, support, pose)
     assert support_contact_allowed(dict(vertices=vertices), support)
     assert not support_contact_allowed(dict(vertices=vertices), None)
+
+
+def test_pure_joint_free_entry_preserves_motor_and_geometry_certification():
+    import ast
+
+    source = Path(__file__).resolve().parents[1] / "g1d/unscrew_runtime/tabletop_unscrew.py"
+    tree = ast.parse(source.read_text())
+    entry = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "free_approach")
+    planners = [
+        node
+        for node in ast.walk(entry)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in {"plan_joint_entry", "certify_joint_path"}
+    ]
+    assert len(planners) == 3
+    for call in planners:
+        options = {item.arg: item.value for item in call.keywords}
+        assert ast.literal_eval(options["require_nonsingular"]) is False
+        assert "previous_velocity" in options
+    assert any(isinstance(node, ast.Attribute) and node.attr == "emit" for node in ast.walk(entry))
+
+
+@pytest.mark.parametrize("asset,expected", [("g1d", 0.0015), ("g1d_aurora_lite_ws", 0.0006)])
+def test_dex1_bottle_pressure_preserves_other_registered_bodies(asset, expected):
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+
+    import numpy as np
+
+    from scripts.g1d.unscrew_runtime import tabletop_unscrew as native
+
+    expert = native.DesktopScrew.__new__(native.DesktopScrew)
+    robot = SimpleNamespace(
+        asset_name=asset,
+        gripper_joint_indices=[0, 1],
+        gripper_scale=[0, 1],
+        gripper_move={"sign": 1, "mimic": [None, 1, 0]},
+    )
+    expert.arms = {"left": SimpleNamespace(robot=robot, arm_key="arm", grip_key="grip")}
+    expert.robot = SimpleNamespace(grip={"grip": [0.1]}, hold={"arm": np.zeros(7)})
+    expert.key = SimpleNamespace(data=SimpleNamespace(joint_pos=np.zeros((1, 2))))
+    expert.t = SimpleNamespace(frames=[{"metrics": {"bottle": {"held": True}}}])
+    expert.motion_profile = {"bottle_preload_m": 0.0006, "dex1_bottle_preload_m": 0.0015}
+    expert.emit = Mock()
+    expert.grip = Mock(side_effect=RuntimeError("test before pressure dispatch"))
+    with patch.object(native, "preload_opening", return_value=0.09) as preload:
+        with pytest.raises(RuntimeError, match="test before pressure dispatch"):
+            expert.close("left", "bottle", fast=True)
+    assert preload.call_args.kwargs["preload"] == expected

@@ -1,3 +1,6 @@
+## 2026-11-17 pure-joint cap entry
+Pure joint free-entry certificates now allow singular configurations while retaining joint position/rate, complete CAD sweeps and native tracking. Counter stopped before grasp on a Cartesian Jacobian threshold despite executing joint commands. Lab lost the left bottle grasp at 1.92 native turns; shared Dex1-only bottle motor preload increases from 0.6 to 1.5 mm with force/velocity limits and full geometry unchanged. Native retries remain pending; no additional full-task success claimed.
+
 ## 2026-11-17 Dex1 physical-speed repair
 Office/Shenzhen cups passed native completion and frozen-source independent audit at 14.1/20.77 s, 2.92x/2.12x historical qualified videos; both are public Bench preferred native replays. Recorded-action replay QA remains pending.
 Preserve certified phone insertion pose through release; recover either cup arm through bounded alternative IK seeds; clear the second folded cloth stack vertically at its achieved waist pose. School trace proved the reversed low arc unfolded a completed four-layer shape. Other scene/task native validations remain pending.

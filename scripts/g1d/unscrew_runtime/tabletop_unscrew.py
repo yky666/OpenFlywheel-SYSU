@@ -502,7 +502,11 @@ class DesktopScrew:
             plan = prepared_plan
         elif entry_waypoints is None:
             plan = plan_joint_entry(
-                planner, target, previous_velocity=self.guard.prev_velocity[a.arm_key], allow_rrt=allow_rrt
+                planner,
+                target,
+                previous_velocity=self.guard.prev_velocity[a.arm_key],
+                allow_rrt=allow_rrt,
+                require_nonsingular=False,
             )
         else:
             # Search is offline; recertify every segment against the current measured scene.
@@ -511,14 +515,21 @@ class DesktopScrew:
                 raise ValueError("Missing certified entry waypoints")
             try:
                 plan = certify_joint_path(
-                    planner, [*entry_waypoints[1:-1], target], previous_velocity=self.guard.prev_velocity[a.arm_key]
+                    planner,
+                    [*entry_waypoints[1:-1], target],
+                    previous_velocity=self.guard.prev_velocity[a.arm_key],
+                    require_nonsingular=False,
                 )
                 plan["search"] = {"method": "offline_waypoints_refit_and_full_native_scene_sweeps"}
             except JointEntryFailure as exc:
                 if not allow_rrt:
                     raise
                 plan = plan_joint_entry(
-                    planner, target, previous_velocity=self.guard.prev_velocity[a.arm_key], allow_rrt=True
+                    planner,
+                    target,
+                    previous_velocity=self.guard.prev_velocity[a.arm_key],
+                    allow_rrt=True,
+                    require_nonsingular=False,
                 )
                 plan["search"]["rejected_prior_waypoints"] = str(exc)
         plan["phase"] = phase
@@ -636,13 +647,17 @@ class DesktopScrew:
             raise RuntimeError("no_bilateral_" + body + "_grasp")
         fingers = demo.as_np(self.key.data.joint_pos[0, list(a.robot.gripper_joint_indices)])
         r = a.robot
+        profile = getattr(self, "motion_profile", {})
+        bottle_preload = profile.get("bottle_preload_m", 0.0006)
+        if r.asset_name == "g1d":
+            bottle_preload = profile.get("dex1_bottle_preload_m", bottle_preload)
         opening = preload_opening(
             fingers,
             self.robot.grip[a.grip_key][0],
             r.gripper_scale,
             r.gripper_move["sign"],
             r.gripper_move["mimic"],
-            preload=0.0015 if body == "cap" else getattr(self, "motion_profile", {}).get("bottle_preload_m", 0.0006),
+            preload=0.0015 if body == "cap" else bottle_preload,
             keep_target=True,
         )
         self.grip(side, opening, 6 if regrasp else 10 if fast else 30, "preload_" + body)

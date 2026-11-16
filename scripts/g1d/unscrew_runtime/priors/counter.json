@@ -101,5 +101,6 @@
     -0.1461249191772518
   ],
   "right_grasp_forearm_target_deg": 5,
-  "right_grasp_native_quality_validated": false
+  "right_grasp_native_quality_validated": false,
+  "dex1_bottle_preload_m": 0.0015
 }
