@@ -1,3 +1,8 @@
+## 2026-11-17 contact-reachable second corner
+Four Dex1 cloth rooms now use a 35-degree, 150-degree-yaw right tool candidate with a 5 mm outward corner shift. Offline full-command CAD proof passed all 45 descent frames at >=0.500 mm table clearance; native bilateral capture and final shape remain unverified. Full 3D sweeps replace the redundant Y-projection rejection for diagonal tools.
+Counter screw fallback now approaches the body through a recertified joint path, avoiding its failed straight Cartesian singular branch. Native retries pending.
+Phone release compensation corrected from the mistaken -2 mm Office offset to +4 mm in box X after three measured -6 mm drifts; the 2 mm containment gate is preserved. Native validation pending.
+
 ## 2026-11-17 Dex1 wrist bounds and failure recording
 Counter global cup IK still failed under extra 1.2/1.1 rad wrist caps. Hardware-mode cups now use native/registered URDF position bounds with full mesh sweeps. A failed cup iterator preserves explicit failure flags and allows the standard recorder to save the executed prefix. Native validation remains pending.
 

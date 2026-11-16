@@ -587,3 +587,24 @@ def test_dex1_bottle_pressure_preserves_other_registered_bodies(asset, expected)
         with pytest.raises(RuntimeError, match="test before pressure dispatch"):
             expert.close("left", "bottle", fast=True)
     assert preload.call_args.kwargs["preload"] == expected
+
+
+def test_recovered_body_entry_uses_a_joint_certificate():
+    import ast
+
+    source = Path(__file__).resolve().parents[1] / "g1d/unscrew_runtime/tabletop_unscrew.py"
+    tree = ast.parse(source.read_text())
+    handler = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ExceptHandler) and "left_entry_recovery.json" in ast.unparse(node)
+    )
+    calls = [
+        node
+        for node in ast.walk(handler)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"move", "free_approach"}
+    ]
+    assert len(calls) == 2 and all(call.func.attr == "free_approach" for call in calls)
+    assert ast.literal_eval(calls[-1].args[3]) == "left_grasp_entry"

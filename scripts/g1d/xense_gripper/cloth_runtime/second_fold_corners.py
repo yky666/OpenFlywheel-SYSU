@@ -75,7 +75,8 @@ def actions(env, demo):
     rotations = {
         left: Rotation.from_euler("y", float(config.get("left_tool_pitch_deg", tool_pitch)), degrees=True)
         * Rotation.from_euler("x", 90, degrees=True),
-        right: Rotation.from_euler("z", 180, degrees=True) * Rotation.from_euler("y", tool_pitch, degrees=True),
+        right: Rotation.from_euler("z", float(config.get("right_tool_yaw_deg", 180)), degrees=True)
+        * Rotation.from_euler("y", tool_pitch, degrees=True),
     }
     fk = kin.fk()
     calibration = {}
@@ -100,7 +101,12 @@ def actions(env, demo):
 
     envelopes = {
         a: GripperEnvelope(
-            kin, "left" if a is left else "right", rotations[a], ROOT, table, clearance=0.0005 if a is left else 0.001
+            kin,
+            "left" if a is left else "right",
+            rotations[a],
+            ROOT,
+            table,
+            clearance=0.0005 if a is left else float(config.get("right_table_clearance_m", 0.001)),
         )
         for a in arms
     }
@@ -108,6 +114,9 @@ def actions(env, demo):
     required_span = (
         0.0035 - offsets[left][1] + offsets[right][1] - min(envelopes[right].y_min) + max(envelopes[left].y_max)
     )
+    required_span = float(config.get("minimum_patch_span_m", required_span))
+    if not np.isfinite(required_span) or required_span <= 0:
+        raise ValueError("Corner patch separation must be finite and positive")
     left_point, right_point, left_report, right_report, patch_attempts = select_pair(
         rest, now, faces, near, far, required_span, corner_x, far_corner_x
     )
@@ -130,8 +139,8 @@ def actions(env, demo):
             )
         pickup[a] = nominal
     guaranteed_gap = pickup[right][1] + min(envelopes[right].y_min) - pickup[left][1] - max(envelopes[left].y_max)
-    if guaranteed_gap < 0.003:
-        raise RuntimeError(f"Insufficient full-stroke gripper clearance: {guaranteed_gap}m")
+    # The Y projection can overlap for diagonal tools. Every delivered opening
+    # and arm command still requires the complete three-dimensional CAD sweep.
     plan = dict(
         required_patch_span_m=float(required_span),
         patch_search_attempts=patch_attempts,

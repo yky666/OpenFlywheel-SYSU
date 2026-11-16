@@ -249,3 +249,24 @@ def test_release_keeps_the_certified_insertion_pose():
     insertion = next(i for i, text in enumerate(statements) if "insertion_dwell" in text)
     release = next(i for i, text in enumerate(statements) if "self.phase = 'release'" in text)
     assert not any("self.move(" in text for text in statements[insertion + 1 : release])
+
+
+def test_release_compensation_follows_the_box_frame_and_keeps_containment_gate():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("original_phone_expert.py").read_text()
+    tree = ast.parse(source)
+    correction = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name) and node.target.id == "desired_centre"
+    )
+    value = ast.Expression(body=correction.value)
+    root = np.sqrt(0.5)
+    delta = eval(
+        compile(value, "<release_compensation>", "eval"),
+        {"rotation": shape.rotation, "box": np.array([0, 0, 0, root, 0, 0, root])},
+    )
+    np.testing.assert_allclose(delta, [0, 0.004, 0], atol=1e-12)
+    assert shape.profiles()[1]["xy_margin_m"] == 0.002

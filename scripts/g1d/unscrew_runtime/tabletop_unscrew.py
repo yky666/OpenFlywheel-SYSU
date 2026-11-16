@@ -735,7 +735,15 @@ class DesktopScrew:
                     allow_rrt=True,
                     entry_velocity=profile.get("entry_velocity", 0.7),
                 )
-                self.move("left", point, hand, 80, "left_grasp_entry")
+                self.free_approach(
+                    "left",
+                    point,
+                    hand,
+                    "left_grasp_entry",
+                    endpoint_seed=profile["left_endpoint_seed"],
+                    allow_rrt=True,
+                    entry_velocity=profile.get("entry_velocity", 0.7),
+                )
             self.close("left", "bottle", fast=True)
         else:
             hand = swing * Rotation.from_euler("y", 15, degrees=True)

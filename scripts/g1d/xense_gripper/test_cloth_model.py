@@ -201,3 +201,37 @@ def test_second_fold_ik_uses_the_same_commanded_body_as_cad_validation():
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
     namespace["solve"](left, np.zeros(3), np.zeros(7))
     assert kin.DEFAULT == planned
+
+
+def test_dex1_scene_contact_override_preserves_other_body_priors(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    import xml.etree.ElementTree as ET
+
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime import prepare
+
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d_aurora_lite_ws")
+    urdf = tmp_path / "robot.urdf"
+    urdf.write_text("<robot/>")
+
+    def geometry(robot):
+        dex = robot.asset_name == "g1d"
+        mounts = {side + ("_dex1_base_link" if dex else "_aurora_mount_link"): np.eye(4) for side in ["left", "right"]}
+        colliders = []
+        for side in ["left", "right"]:
+            body = side + ("_dex1_finger_link_1_tip" if dex else "_aurora_positive_gel_link")
+            mounts[body] = np.eye(4)
+            colliders.append((body, 0, np.array([[0.14, -0.01, -0.01], [0.15, 0.01, 0.01]]), np.zeros((1, 4))))
+        return SimpleNamespace(root=ET.Element("robot"), urdf=urdf, colliders=colliders, poses=lambda *args: mounts)
+
+    monkeypatch.setattr(prepare, "source_geometry", geometry)
+    prepare.prepare("g1d", tmp_path / "dex", "g1d")
+    prepare.prepare("g1d", tmp_path / "aurora", "g1d_aurora_lite_ws")
+    dex = json.loads((tmp_path / "dex/scene_profile.json").read_text())["second_corner"]
+    aurora = json.loads((tmp_path / "aurora/scene_profile.json").read_text())["second_corner"]
+    assert dex["tool_pitch_deg"] == 35 and dex["right_tool_yaw_deg"] == 150
+    assert dex["minimum_patch_span_m"] == 0.003 and dex["right_table_clearance_m"] == 0.0005
+    assert dex["ik_seeds"]["left"] == aurora["ik_seeds"]["left"]
+    assert aurora["tool_pitch_deg"] == 70 and "right_tool_yaw_deg" not in aurora

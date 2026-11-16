@@ -21,6 +21,12 @@ def prepare(scene, output, robot_asset="g1d_aurora_lite_ws"):
     output.mkdir(parents=True, exist_ok=False)
     directory = Path(__file__).parent
     profile = json.loads((directory / "scene_priors.json").read_text())[scene]
+    dex1 = profile.pop("dex1_second_corner", {})
+    if robot_asset == "g1d" and dex1:
+        second = profile["second_corner"]
+        seeds = {**second["ik_seeds"], **dex1.get("ik_seeds", {})}
+        second.update(dex1)
+        second["ik_seeds"] = seeds
     geometry = source_geometry(SimpleNamespace(asset_name=robot_asset))
     positions = {joint.get("name"): 0.0 for joint in geometry.root.findall("joint") if joint.get("type") != "fixed"}
     poses = geometry.poses(positions, [0, 0, 0, 1, 0, 0, 0])
