@@ -305,6 +305,41 @@ class NativeWujiScrewTests(unittest.TestCase):
         ScrewTask.maintain_grip_force(expert)
         expert.telemetry.sample.assert_not_called()
 
+    def test_unlimited_debug_horizon_copies_only_instance_deadline(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        for unlimited in [False, True]:
+            original_spec = {"max_steps": 5400, "stages": [{"contact": "required"}]}
+            native = SimpleNamespace(judge=SimpleNamespace(spec=original_spec), intended_colliders=set())
+            env = SimpleNamespace(
+                task_name="g1d_bimanual_unscrew",
+                ensure_measurements=lambda: native,
+                step_lim=sys.maxsize if unlimited else 5400,
+                unscrew_world={"colliders": []},
+            )
+
+            def initialize(expert, env):
+                expert.model = "g1d_wuji_hand2_2"
+                expert.case = {"control_step_limit": "unlimited"} if unlimited else {}
+                expert.planning_reports = {}
+                expert.telemetry = SimpleNamespace()
+                expert.arm_mesh_guard = SimpleNamespace(geometry=None, scene_obstacles=[{}])
+
+            with (
+                patch.object(BimanualScrewProbe, "__init__", initialize),
+                patch.object(ScrewTask, "refresh_screw_geometry", Mock()),
+            ):
+                expert = ScrewTask(env)
+            self.assertEqual(original_spec["max_steps"], 5400)
+            self.assertEqual(native.judge.spec["stages"], original_spec["stages"])
+            self.assertEqual(native.judge.spec["max_steps"], sys.maxsize if unlimited else 5400)
+            self.assertEqual("native_horizon" in expert.planning_reports, unlimited)
+
     def test_open_cap_requires_fresh_grip_evidence_and_preserves_bottle_hold(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

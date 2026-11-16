@@ -191,6 +191,14 @@ class ScrewTask(BimanualScrewProbe):
         ):
             raise ValueError("Motion timing must fit the original native rate and acceleration limits")
         self.native = env.ensure_measurements()
+        if self.case.get("control_step_limit") == "unlimited":
+            frozen_limit = self.native.judge.spec["max_steps"]
+            self.native.judge.spec = dict(self.native.judge.spec, max_steps=int(env.step_lim))
+            self.planning_reports["native_horizon"] = dict(
+                mode="unlimited_debug",
+                frozen_protocol_max_steps=frozen_limit,
+                configured_max_steps=int(env.step_lim),
+            )
         self.telemetry.intended_colliders = self.native.intended_colliders
         self.empty_cap_reset = False
         self.cap_carried = False
