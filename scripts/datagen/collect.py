@@ -124,6 +124,7 @@ def write_trajectory(path, instruction, info, states, actions, images, privilege
 
 def record_episode(env, plugin, output, cfg):
     import cv2
+
     from XPolicyLab.utils.process_data import encode_image_bit
 
     # Collectors share the host; avoid starting one encoder thread per CPU core.
