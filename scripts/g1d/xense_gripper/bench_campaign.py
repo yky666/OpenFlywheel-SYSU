@@ -66,6 +66,15 @@ def progress(run):
                 ):
                     if key in evidence:
                         row[key] = evidence[key]
+                schema_path = recording_directory / "recording/scene_schema.json"
+                if schema_path.exists():
+                    schema = json.loads(schema_path.read_text())
+                    row["model_version"] = schema.get("model_version")
+                    row["urdf_sha256"] = schema.get("urdf_sha256")
+                    snapshot = recording_directory / "source_asset" / (MODEL + ".urdf")
+                    row["model_source_verified"] = snapshot.exists()
+                    if snapshot.exists() and hashlib.sha256(snapshot.read_bytes()).hexdigest() != row["urdf_sha256"]:
+                        raise ValueError("Executed model differs from its frozen URDF snapshot")
                 tactile = recording_directory / "tactile/report.json"
                 frames = recording_directory / "recording/frames.jsonl"
                 if tactile.exists() and frames.exists():

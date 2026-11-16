@@ -19,12 +19,43 @@ def array(value):
     return np.asarray(value.detach().cpu() if hasattr(value, "detach") else value)
 
 
+def unintended_room_contacts(payload, body_names):
+    """Positive native robot-room impulses, allowing the base's ground supports."""
+    supports = {"AGV_link", "Left_Wheel_Link", "RIght_Wheel_Link"}
+    violations = []
+    for batch in (payload or {}).get("batches", []):
+        for contact in batch["contacts"]:
+            actors = (contact["actor0"], contact["actor1"])
+            for index in (0, 1):
+                name = actors[index].split("/")[-1]
+                if name in body_names and name not in supports and "/Rooms/" in actors[1 - index]:
+                    impulse = sum(float(np.linalg.norm(value)) for value in contact["impulses"])
+                    if impulse > 0:
+                        violations.append(dict(robot_link=name, room_actor=actors[1 - index], impulse_ns=impulse))
+    return violations
+
+
+NATIVE_RGB_CAMERAS = ("cam_head", "cam_head_right", "cam_third")
+
+
+def native_rgb_files(directory, success):
+    """Resolve exact episode filenames so left head never aliases right head."""
+    if not isinstance(success, bool):
+        raise ValueError("A completed native verdict is required")
+    suffix = "success" if success else "fail"
+    files = {camera: Path(directory) / f"episode_0000000_{camera}_{suffix}.mp4" for camera in NATIVE_RGB_CAMERAS}
+    for path in files.values():
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    return files
+
+
 def native_rgb_reference(env, physics_time):
     captured_time = getattr(env, "aurora_last_rgb_time_s", None)
     if captured_time is None or not np.isfinite(captured_time) or abs(captured_time - physics_time) > 1e-7:
         raise ValueError("RGB capture and tactile observation have different physics times")
     writers = getattr(env, "video_writers", {}).get(0, {})
-    cameras = ("cam_head", "cam_head_right", "cam_third")
+    cameras = NATIVE_RGB_CAMERAS
     if any(camera not in writers for camera in cameras):
         raise ValueError("Missing native RGB camera stream")
     counts = [int(writers[camera].n_frames) for camera in cameras]
@@ -149,6 +180,8 @@ class NativeTactileRecorder:
             instruction="Lift both cups, pour the beans into the receiving cup, and restore the source upright.",
             native_force="last physics-step world normal/friction force, N; filtered to registered task actors",
             urdf_sha256=hashlib.sha256(urdf_path.read_bytes()).hexdigest(),
+            asset_directory=str(urdf_path.parent.resolve()),
+            model_version=json.loads((urdf_path.parent / "model_contract.json").read_text()).get("model_version"),
             fixed_assembly_collision_filters=fixed_assembly_pairs(urdf_path.read_text()),
             hardware_connected=False,
             body_names=list(self.key.body_names),

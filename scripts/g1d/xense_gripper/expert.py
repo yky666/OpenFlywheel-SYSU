@@ -10,7 +10,12 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.aurora_contract import MAX_OPENING_M, normalized_action, registered_tcp_offset as tcp_offset
+from env.robot_manager.aurora_contract import (
+    MAX_OPENING_M,
+    fixed_assembly_pairs,
+    normalized_action,
+    registered_tcp_offset as tcp_offset,
+)
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.bounded_cup_expert import retimed_expert
 from scripts.g1d.cup_hold import finger_hold
@@ -72,6 +77,7 @@ class AuroraArm(demo.Arm):
 def planning_contract(path):
     contract = json.loads(path.with_name("physics_contract.json").read_text())
     pairs = list(contract["additional_internal_slider_carrier_pairs"])
+    pairs.extend(fixed_assembly_pairs(path.read_text()))
     # URDF import already excludes directly joint-connected actor pairs.
     pairs.extend(
         (joint.find("parent").get("link"), joint.find("child").get("link"))
@@ -219,6 +225,8 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
 
     def phase_hook(source, target):
         nonlocal wait_at_endpoint, require_stop
+        for arm in driving_arms:
+            arm.position_tolerance_m = demo.C2C_SETTLE_ERR if grip_acquired and len(source) > 3 else 0.002
         wait_at_endpoint = all(len(pose) == 3 or pose[3] for pose in (source, target))
         require_stop = all(len(pose) > 4 and pose[4] for pose in (source, target))
         env.aurora_expert_reference = {
@@ -287,7 +295,7 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
 
 
 def eval_one_episode(TASK_ENV, model_client):
-    from scripts.g1d.xense_gripper.native_recording import NativeTactileRecorder
+    from scripts.g1d.xense_gripper.native_recording import NativeTactileRecorder, unintended_room_contacts
 
     output = Path(os.environ["AURORA_EPISODE_DIR"])
     pitch = float(os.environ.get("AURORA_CUP_GRASP_PITCH_DEG", str(CUP_GRASP_PITCH_DEG)))
@@ -316,6 +324,7 @@ def eval_one_episode(TASK_ENV, model_client):
             native_bilateral_force_required_before_lift=True,
             pre_grasp_position_tolerance_m=0.002,
             post_grasp_position_tolerance_m=demo.C2C_SETTLE_ERR,
+            pour_position_tolerance_m=0.002,
             pour_share_target=0.65,
             dry_tilt_deg_per_reference=1.0,
             pour_tilt_deg_per_reference=0.5,
@@ -340,6 +349,9 @@ def eval_one_episode(TASK_ENV, model_client):
             TASK_ENV.take_action(action)
             count += 1
             capture_native_rgb(TASK_ENV)
+            room_contacts = unintended_room_contacts(TASK_ENV.cup_hold.last_payload, recorder.robot_link_names)
+            if room_contacts:
+                raise RuntimeError("Native robot-room contact rejected " + json.dumps(room_contacts[:4]))
             if TASK_ENV.is_episode_end() or count >= maximum:
                 break
         if not TASK_ENV.end_flag[0]:

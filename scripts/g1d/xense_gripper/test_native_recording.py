@@ -1,3 +1,5 @@
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
 
@@ -5,7 +7,7 @@ from omegaconf import OmegaConf
 
 from env.camera_manager.camera_pose import pop_capture_frequency, split_camera_config
 from scripts.g1d.xense_gripper.expert import capture_native_rgb
-from scripts.g1d.xense_gripper.native_recording import native_rgb_reference
+from scripts.g1d.xense_gripper.native_recording import native_rgb_files, native_rgb_reference
 
 
 class NativeRgbAssociationTests(unittest.TestCase):
@@ -54,6 +56,21 @@ class NativeRgbAssociationTests(unittest.TestCase):
                 )
                 self.assertEqual(list(cameras), ["cam_head"])
 
+    def test_native_rgb_filenames_keep_both_head_streams_distinct(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for suffix in ("success", "fail"):
+                for camera in ("cam_head", "cam_head_right", "cam_third"):
+                    (directory / f"episode_0000000_{camera}_{suffix}.mp4").touch()
+                files = native_rgb_files(directory, suffix == "success")
+                self.assertEqual(files["cam_head"].name, f"episode_0000000_cam_head_{suffix}.mp4")
+                self.assertNotEqual(files["cam_head"], files["cam_head_right"])
+            (directory / "episode_0000000_cam_head_success.mp4").unlink()
+            with self.assertRaises(FileNotFoundError):
+                native_rgb_files(directory, True)
+            with self.assertRaises(ValueError):
+                native_rgb_files(directory, None)
+
     def fixture(self):
         return SimpleNamespace(
             aurora_last_rgb_time_s=2.0,
@@ -83,3 +100,22 @@ class NativeRgbAssociationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_native_room_contact_gate_includes_camera_brackets_and_preserves_ground_supports():
+    from scripts.g1d.xense_gripper.native_recording import unintended_room_contacts
+
+    names = {"left_aurora_v7_camera_housing_cover_link", "Left_Wheel_Link"}
+    camera = dict(
+        actor0="/World/robot/left_aurora_v7_camera_housing_cover_link",
+        actor1="/World/Rooms/office/Table/top",
+        impulses=[[0, 0, 0.01]],
+    )
+    wheel = dict(actor0="/World/robot/Left_Wheel_Link", actor1="/World/Rooms/office/floor", impulses=[[0, 0, 1]])
+    payload = dict(batches=[dict(contacts=[camera, wheel])])
+    rows = unintended_room_contacts(payload, names)
+    assert len(rows) == 1
+    assert rows[0]["robot_link"] == "left_aurora_v7_camera_housing_cover_link"
+    assert abs(rows[0]["impulse_ns"] - 0.01) < 1e-12
+    camera["impulses"] = [[0, 0, 0]]
+    assert unintended_room_contacts(payload, names) == []

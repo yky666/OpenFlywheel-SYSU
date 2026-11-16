@@ -1,8 +1,8 @@
 # 2026-11-16 Aurora Lite expert collection
-Registered full g1d_aurora_lite_ws verified and installed privately. Native dual-arm dynamic pick/place passed; 154 four-pad vendor FEM frames exported and independently read back. GPU0 excluded.
-Added solver-particle tactile depth support and source-bound 25-case expert/train matrix for the four Bench tasks plus two-fold towel across all five scenes. Native cup trials are implemented; formal acceptance and the remaining task adapters are pending. Merged Web eaa736e preserves concurrent replay fixes; 52 Web tests and public HTTP checks passed.
-Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Evidence and private runtime live in ~/BanzhiFlywheel-data/runs/aurora_bench_20261116 and private-vendor/xense. Entry point scripts/g1d/xense_gripper/bench_campaign.py.
-
+Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
+Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Other task experts and new-mount reruns remain pending.
+Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Current native candidate is office aurora_office_v7_camera_up_cup_v3.
+Latest focused CPU validation 57 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -82,6 +82,12 @@ Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Ev
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 Aurora V7 flange/camera reconstruction
+- User confirmed V7; 152 recovered source files verified. Generated CAD-seated full body, 75 mm mount, 180-degree camera-up indexing and four simulated tactile channels.
+- Camera-down office trial stopped at 408 controls with bracket/table contact at 0.715 m; prior servo-bias interpretation was corrected and feedback change removed. Native FK agrees within 0.2 micrometres.
+- CPU tests 57 passed, 20 camera-up startup checks passed. Full check lint/format passed; collection remains blocked by two pre-existing missing qc_lerobot imports. Office camera-up V3 is running; five-task/five-scene formal accepted count remains zero.
+- Entry point scripts/g1d/xense_gripper/build_v7_mount.py; assets and logs in local-cache/aurora_bench_20261116. Optical/dynamics calibration and remaining experts pending.
 
 ### 2026-11-16 Aurora 原生任务与触觉接入
 - 分支 `feat/aurora-task-experts-20261116` / 草稿PR10。办公室1590帧、上海1558帧、深圳1578帧通过原生倒豆判据；诊断预算80秒、原任务20秒，正式验收0。办公室成功触发时杯倾27.8deg（原判据30deg）。
