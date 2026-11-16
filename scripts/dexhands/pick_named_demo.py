@@ -135,6 +135,8 @@ class NamedRobot(bp.PinchRobot):
             limits = arm.robot.hand_limits()
             closed, opened = bp.pinch_joints(arm.robot, arm.pinch)
             rest = np.clip(0.0, limits[:, 0], limits[:, 1])
+            if arm.robot.asset_name == "g1d_sharpa_wave":
+                rest[9:] = opened[9:]  # Keep the non-pinching fingers retracted during pre-opening.
             g = float(np.clip(out[arm.grip_key][0], 0.0, 2.0))
             q = closed + g * (opened - closed) if g <= 1.0 else opened + (g - 1.0) * (rest - opened)
             out[arm.grip_key] = list(np.clip(q, limits[:, 0], limits[:, 1]))
@@ -158,6 +160,10 @@ class NamedRobot(bp.PinchRobot):
         return float(np.interp(width, *self.aperture_curve))
 
     def opening(self, width):
+        if self.arms[0].robot.asset_name == "g1d_sharpa_wave":
+            # Real unloaded pads settled at 27 mm for the fitted 37 mm command.
+            # A legal 30% relaxation of thumb/index opens their FK span to 50 mm.
+            return 1.3
         return self.aperture_command(width + 0.012)
 
     def closing(self, width):
@@ -177,7 +183,7 @@ class NamedRobot(bp.PinchRobot):
                 q = sd.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
                 points = arm.hand_points(q)
                 gap = abs((points[1] - points[0]) @ arm.geo.frame.as_matrix()[:, 1])
-                print(f"[named_pad] actual_gap_m={gap:.5f}", flush=True)
+                print(f"[named_pad] actual_gap_m={gap:.5f} q9={np.round(q[:9], 3).tolist()}", flush=True)
             print(
                 f"[named_control] target={np.round(point, 3)} "
                 f"actual={np.round(arm.grasp_point(), 3)} angle={angle:.1f} grip={grip:.3f} "
