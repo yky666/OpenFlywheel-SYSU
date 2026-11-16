@@ -12,7 +12,7 @@ from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
-from scripts.dexhands.bench.joint_segments import JointSegments
+from scripts.dexhands.bench.joint_segments import JointSegments, preview_motor_command
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.dexhands.cup_grasp_demo import HANDS, HandArm
 from scripts.g1d.dexterous_prop_adapter import wrist_target
@@ -32,6 +32,21 @@ def screw_orbit(point, orientation, centre, axis, degrees, pitch_m):
     axis = axis / np.linalg.norm(axis)
     turn = Rotation.from_rotvec(axis * np.radians(degrees))
     return np.asarray(centre) + turn.apply(point - centre) + axis * pitch_m * degrees / 360, turn * orientation
+
+
+def screw_feedback_reference(start, orientation, centre, axis, measured_rotation, elapsed_s):
+    """Original screw orbit with a bounded lead from the measured wrist angle."""
+    axis = np.asarray(axis, float)
+    if axis.shape != (3,) or not np.isfinite(axis).all() or np.linalg.norm(axis) < 1e-9:
+        raise ValueError("Finite nonzero screw axis required")
+    if not np.isfinite(elapsed_s) or elapsed_s < 0:
+        raise ValueError("Finite nonnegative elapsed time required")
+    axis = axis / np.linalg.norm(axis)
+    measured = float(np.degrees(np.dot((measured_rotation * orientation.inv()).as_rotvec(), axis)))
+    lead = 6 * min(1.0, elapsed_s)
+    degrees = min(90.0, max(0.0, measured) + lead)
+    point, rotation = screw_orbit(start, orientation, centre, axis, degrees, 0.0027)
+    return point, rotation, measured
 
 
 class ScrewGraspTelemetry:
@@ -302,6 +317,67 @@ class WujiScrew(JointSegments, FeedbackPour):
         self.gate.last_step.pop((label, "grip"), None)
         yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
 
+    def feedback_screw_turn(self, arm, centre, axis, hand, cycle):
+        """Follow the original orbit while certifying each bounded motor command."""
+        self.phase = "native_screw_feedback_turn_" + str(cycle)
+        start, orientation = arm.grasp_point().copy(), arm.pose()[1]
+        planner, guard = self.planners[arm.arm_key], self.arm_mesh_guard
+        progress = []
+        for index in range(600):
+            self.check_held()
+            if self.native.obj.release_events:
+                return
+            requested, rotation, degrees = screw_feedback_reference(
+                start, orientation, centre, axis, arm.pose()[1], (index + 1) / 30
+            )
+            progress.append(degrees)
+            if degrees >= 89.0:
+                return
+            if len(progress) > 120 and progress[-1] - progress[-120] < 0.2:
+                raise GraspFailure("native_screw_feedback_stalled")
+            self.refresh_guard(arm)
+            measured = arm.q().copy()
+            lower, upper, endpoint_filter = planner.lower.copy(), planner.upper.copy(), planner.solution_filter
+            planner.lower, planner.upper = np.maximum(lower, measured - 0.08), np.minimum(upper, measured + 0.08)
+            planner.solution_filter = None
+            admitted = None
+            try:
+                current, current_rotation = arm.grasp_point().copy(), arm.pose()[1]
+                for scale in [1, 0.5, 0.25, 0.125]:
+                    point = current + scale * (requested - current)
+                    turn = (
+                        Rotation.from_rotvec(scale * (rotation * current_rotation.inv()).as_rotvec()) * current_rotation
+                    )
+                    planner.preferred_seeds, planner.previous_goal = [measured.copy()], measured.copy()
+                    planner.goal_cache.clear()
+                    target = planner.solve(point, turn)
+                    if target is None:
+                        continue
+                    action, trial = preview_motor_command(self, arm, point, turn, hand, target)
+                    # The lookahead is not an executed pose. Check the actual
+                    # rate-limited command with the original source mesh sweep.
+                    if guard.certify_direct(arm, measured, action[arm.arm_key]):
+                        admitted = action, trial
+                        break
+            finally:
+                planner.lower, planner.upper, planner.solution_filter = lower, upper, endpoint_filter
+            self.planning_reports[self.phase] = dict(
+                frame=index,
+                measured_wrist_turn_deg=degrees,
+                pose=planner.last_report,
+                mesh=guard.report,
+                native_thread_turn_rad=float(self.native.obj.unwrapped_angle)
+                if hasattr(self.native.obj, "unwrapped_angle")
+                else None,
+            )
+            if admitted is None:
+                raise GraspFailure("no_certified_screw_feedback_step")
+            action, trial = admitted
+            for name in ["hold", "hand", "bias", "velocity"]:
+                setattr(self, name, getattr(trial, name))
+            yield action
+        raise GraspFailure("native_screw_feedback_budget_exhausted")
+
     def actions(self):
         self.phase = "plan_original_bimanual_screw"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
@@ -312,7 +388,7 @@ class WujiScrew(JointSegments, FeedbackPour):
         proposal = self.proposals["right"]
         opened, closed = np.asarray(proposal["open"]["positions_rad"]), np.asarray(proposal["closed"]["positions_rad"])
         transport = self.case.get("screw_turn_transport", "cartesian")
-        if transport not in {"cartesian", "certified_joint_segments"}:
+        if transport not in {"cartesian", "certified_joint_segments", "feedback_orbit"}:
             raise GraspFailure("unsupported_screw_turn_transport")
         angles = [30, 60, 90] if transport == "certified_joint_segments" else [15, 30, 45, 60, 75, 90]
         self.planning_reports["screw_turn_transport"] = dict(mode=transport, native_validated=False)
@@ -322,7 +398,10 @@ class WujiScrew(JointSegments, FeedbackPour):
             centre, _, _, _, _ = self.object("target_cup")
             axis = self.object("source_cup")[1].apply([0, 0, 1])
             start, start_rotation = arm.grasp_point().copy(), arm.pose()[1]
-            for degrees in angles:
+            if transport == "feedback_orbit":
+                yield from self.feedback_screw_turn(arm, centre, axis, closed, cycle)
+                goal, rotation = arm.grasp_point().copy(), arm.pose()[1]
+            for degrees in [] if transport == "feedback_orbit" else angles:
                 goal, rotation = screw_orbit(start, start_rotation, centre, axis, degrees, 0.0027)
                 if transport == "certified_joint_segments":
                     # A local twist may use the complete swept joint-curve

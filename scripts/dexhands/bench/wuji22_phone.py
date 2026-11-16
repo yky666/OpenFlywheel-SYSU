@@ -36,6 +36,10 @@ class PhoneTask(JointSegments, PropProbe):
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False
         self.pinch_plan = self.case.get("pinch_plan", {})
+        orientation_reference = self.pinch_plan.get("orientation_reference", "open")
+        if orientation_reference not in {"open", "closed"}:
+            raise ValueError("Pinch orientation reference must be open or closed")
+        self.pinch_orientation_reference = orientation_reference
         if "goal" in self.pinch_plan:
             self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(self.pinch_plan["goal"])]
         for arm in self.arms:
@@ -240,7 +244,12 @@ class PhoneTask(JointSegments, PropProbe):
                     if "closing_axis_object" in self.pinch_plan
                     else [0, 0, sign]
                 )
-                _, candidate = wrist_target(self.case["hand_proposal"], point, closing_axis, tangent, [0, 0, -1])
+                orientation_proposal = (
+                    self.case["closed_proposal"]
+                    if self.pinch_orientation_reference == "closed"
+                    else self.case["hand_proposal"]
+                )
+                _, candidate = wrist_target(orientation_proposal, point, closing_axis, tangent, [0, 0, -1])
                 for offset in (
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):

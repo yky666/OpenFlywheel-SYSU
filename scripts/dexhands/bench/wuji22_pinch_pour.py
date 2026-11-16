@@ -36,6 +36,19 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
     )
 
 
+def upright_cup_pose(centre, cup_rotation, tcp, hand_rotation):
+    """Keep the measured rigid grasp while turning the cup axis toward world up."""
+    centre, tcp = np.asarray(centre, float), np.asarray(tcp, float)
+    if centre.shape != (3,) or tcp.shape != (3,) or not np.isfinite([centre, tcp]).all():
+        raise ValueError("Finite measured cup and grasp points required")
+    axis = cup_rotation.apply([0, 0, 1])
+    tilt = float(np.degrees(np.arccos(np.clip(axis[2], -1, 1))))
+    if tilt > 25:
+        raise GraspFailure("cup_tilt_outside_bounded_uprighting_route")
+    turn, _ = Rotation.align_vectors([[0, 0, 1]], [axis])
+    return centre + turn.apply(tcp - centre), turn * hand_rotation, tilt
+
+
 class OpposedPinchPour(JointSegments, FeedbackPour):
     def __init__(self, env):
         super().__init__(env)
@@ -45,6 +58,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.proposals = case["cup_pinch_proposals"]
         self.pour_alignment = case.get("pour_alignment", {})
         self.case_frames = case.get("cup_pinch_frames", {})
+        self.upright_receiver_after_lift = bool(case.get("upright_receiver_after_lift", False))
         self.open_by_arm, self.closed_by_arm = {}, {}
         self.collision_local = {}
         self.hand_screens = {}
@@ -178,6 +192,23 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 # turn; retain 15 mm above the unchanged native grasp gate.
                 self.gate.min_lift + 0.015 if phase == "lift_target_cup" else 0.10,
             )
+            if phase == "lift_target_cup" and self.upright_receiver_after_lift:
+                centre, cup_rotation, *_ = self.object("target_cup")
+                goal, orientation, tilt = upright_cup_pose(centre, cup_rotation, arm.grasp_point(), arm.pose()[1])
+                self.planning_reports["receiver_upright_route"] = dict(initial_tilt_deg=tilt, native_validated=False)
+                if tilt > 3:
+                    yield from self.move_cartesian(
+                        arm,
+                        goal,
+                        orientation,
+                        self.grasp_hand[arm.arm_key],
+                        90,
+                        "upright_receiver_after_lift",
+                        "target_cup",
+                        self.refresh_scene_guard,
+                    )
+                    yield from self.wait_pose(arm, "target_cup", goal, orientation)
+                self.lift_hold_poses["target_cup"] = (arm.grasp_point().copy(), arm.pose()[1])
             return
         self.refresh_scene_guard(args[0] if args else kwargs["arm"])
         yield from super().move(*args, **kwargs)
