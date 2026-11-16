@@ -254,9 +254,12 @@ class CupForbiddenContactTest(unittest.TestCase):
         self.assertGreater(cup_forbidden_impulse([dict(contacts=bad)], robots, {}, intended)[0], 1e-6)
         self.assertEqual(len(bad), original)
 
-    def test_debug_horizon_is_finite_and_does_not_change_default(self):
+    def test_debug_horizon_supports_explicit_unlimited_and_preserves_default(self):
+        import sys
+
         from scripts.dexhands.bench.beans_demo import control_step_limit
 
+        self.assertEqual(control_step_limit(dict(control_step_limit="unlimited")), sys.maxsize)
         self.assertEqual(control_step_limit({}), 2700)
         self.assertEqual(control_step_limit(dict(control_step_limit=5400)), 5400)
         for value in [0, 5401, True, 2700.0]:

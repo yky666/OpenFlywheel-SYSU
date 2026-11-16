@@ -188,6 +188,10 @@ class CupPour:
 
 def control_step_limit(case):
     limit = case.get("control_step_limit", 2700)
+    if limit == "unlimited":
+        import sys
+
+        return sys.maxsize
     if isinstance(limit, bool) or not isinstance(limit, int) or not 2700 <= limit <= 5400:
         raise ValueError("Control step limit must be an integer between 2700 and 5400")
     return limit

@@ -1,4 +1,4 @@
-Wuji2.2 V64_0 maintains true bilateral grip and reaches native 57.499 degrees. It was truncated by an extra 270-control stroke budget; strokes now use the original remaining 5400-control task budget. Full native/standard QA success remains zero.
-V64_0 right initial forearm quality passes at 4.65 degrees. Best bottle support is two fingers with 4 N minimum-force feedback and right closure preload 0.04 rad.
-Optional shorter motion timing and source-certified in-place empty-hand regrasp are prepared; pre-motion planning failure falls back to raised clearance. Native thread end routes to bounded physical release pull.
-GPUs1–3 run trials, GPU0 is for classmates. Web posture evidence is deployed at 92b1f26. Current private layouts record actual 54D/30Hz/two head RGB; all finished videos and actual QA flags publish to /roborsr.
+Wuji2.2 V70 reaches native 58.31 degrees but stalls near each 60-degree stroke endpoint. Keep a bounded 3-degree motor lead through the endpoint; actual native rotation still controls completion. Full native/standard QA success remains zero.
+Explicit control_step_limit="unlimited" removes the diagnostic horizon using sys.maxsize; normal 2700/5400 configurations and physical/contact judges are retained. No budget limits for the requested cap debug runs.
+Best support remains left two-finger 4N feedback, right outside side-pad grip with actual initial forearm quality passed. GPUs1–2 are now occupied by cross-user reservation holds; sudo requires password. GPU0 remains for classmates.
+Use available GPU3 capacity for cap plus other-task native lanes. All actual 54D/30Hz/two-head RGB results and failures publish through the existing /roborsr supervisor.

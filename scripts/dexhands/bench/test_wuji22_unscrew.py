@@ -168,6 +168,16 @@ class NativeWujiScrewTests(unittest.TestCase):
                 controls += 1
             self.assertGreater(controls, 270)
             self.assertLess(controls, 500)
+            obj.angle = 0
+            expert.env.take_action_cnt[0] = 0
+            motion = ScrewTask.thread_stroke(expert, arm, np.radians(60), "loaded_endpoint")
+            for _ in range(20):
+                next(motion)
+                obj.angle += np.radians(2.875)
+            next(motion)
+            endpoint_lead = expert.planning_reports["loaded_endpoint_feedback"]["desired_lead_rad"]
+            self.assertGreater(endpoint_lead, np.radians(60) - obj.angle)
+            self.assertLessEqual(endpoint_lead, np.radians(10))
             expert.env.step_lim, expert.env.take_action_cnt[0], obj.angle = 2, 0, 0
             with self.assertRaisesRegex(GraspFailure, "native_control_budget_exhausted"):
                 list(ScrewTask.thread_stroke(expert, arm, np.radians(60), "global_limit"))
@@ -381,6 +391,7 @@ class NativeWujiScrewTests(unittest.TestCase):
         for mode in ["success", "plan_failure", "partial_failure"]:
             calls = []
             env = SimpleNamespace(take_action_cnt=[0])
+
             def move(arm, point, rotation, hand, frames, phase):
                 calls.append(phase)
                 if phase == "right_empty_reset_in_place" and mode == "plan_failure":
@@ -389,17 +400,26 @@ class NativeWujiScrewTests(unittest.TestCase):
                 yield {}
                 if phase == "right_empty_reset_in_place" and mode == "partial_failure":
                     raise RuntimeError("No source-mesh-clear arm path")
+
             def close(point, rotation):
                 calls.append("close")
                 yield {}
+
             arm = SimpleNamespace(grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity()))
             expert = SimpleNamespace(
-                case={"in_place_reset": True}, env=env, planning_reports={}, move=move,
-                open_by_side={"right": np.zeros(20)}, close_cap=close,
+                case={"in_place_reset": True},
+                env=env,
+                planning_reports={},
+                move=move,
+                open_by_side={"right": np.zeros(20)},
+                close_cap=close,
                 wait_pose=lambda *args: iter([]),
-                telemetry=SimpleNamespace(bodies=lambda: {
-                    "cap": (np.zeros(3), Rotation.identity()), "bottle": (np.zeros(3), Rotation.identity()),
-                }),
+                telemetry=SimpleNamespace(
+                    bodies=lambda: {
+                        "cap": (np.zeros(3), Rotation.identity()),
+                        "bottle": (np.zeros(3), Rotation.identity()),
+                    }
+                ),
             )
             if mode == "partial_failure":
                 with self.assertRaisesRegex(RuntimeError, "No source-mesh-clear arm path"):
@@ -427,16 +447,22 @@ class NativeWujiScrewTests(unittest.TestCase):
         )
         expert.grasp_hand = {"right": np.zeros(20)}
         expert.arm_by_side = {"right": right}
-        expert.telemetry = SimpleNamespace(obj=obj, bodies=lambda: {
-            "cap": (np.zeros(3), Rotation.identity()), "bottle": (np.zeros(3), Rotation.identity()),
-        })
+        expert.telemetry = SimpleNamespace(
+            obj=obj,
+            bodies=lambda: {
+                "cap": (np.zeros(3), Rotation.identity()),
+                "bottle": (np.zeros(3), Rotation.identity()),
+            },
+        )
         expert.env = SimpleNamespace(step_lim=2, take_action_cnt=[0])
         expert.hold_native = lambda *args: iter([])
         expert.thread_position_gain, expert.thread_lead_rad = 1.5, np.radians(10)
         expert.planning_reports = {}
+
         def stroke(*args):
             obj.angle = 4 * np.pi
             yield {}
+
         expert.thread_stroke = stroke
         expert.move = Mock(side_effect=RuntimeError("bounded pull requested"))
         with patch.object(BimanualScrewProbe, "actions", return_value=iter([])):

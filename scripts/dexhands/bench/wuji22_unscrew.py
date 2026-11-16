@@ -484,8 +484,12 @@ class ScrewTask(BimanualScrewProbe):
             bodies = self.telemetry.bodies()
             cap_point, cap_rotation = bodies["cap"]
             axis = bodies["bottle"][1].apply([0, 0, 1])
+            maximum_lead = getattr(self, "thread_lead_rad", np.radians(10))
+            # Keep a bounded drive lead at the stroke endpoint so load-induced
+            # tracking error cannot leave the real cap short of the target.
             lead = min(
-                angle_rad - advanced, getattr(self, "thread_lead_rad", np.radians(10)) * min(1, (index + 1) / 20)
+                angle_rad - advanced + min(np.radians(3), maximum_lead),
+                maximum_lead * min(1, (index + 1) / 20),
             )
             self.refresh_screw_geometry()
             measured = arm.q().copy()
@@ -546,9 +550,9 @@ class ScrewTask(BimanualScrewProbe):
                     right, cap, reset_rotation, self.open_by_side["right"], 60, "right_empty_reset_in_place"
                 )
             except RuntimeError as error:
-                planning_failure = (
-                    "segment_endpoint_unreachable_" in str(error) or "No source-mesh-clear arm path" in str(error)
-                )
+                planning_failure = "segment_endpoint_unreachable_" in str(
+                    error
+                ) or "No source-mesh-clear arm path" in str(error)
                 if int(self.env.take_action_cnt[0]) != before or not planning_failure:
                     raise
                 self.planning_reports["empty_reset_strategy"] = dict(
@@ -561,13 +565,21 @@ class ScrewTask(BimanualScrewProbe):
                 return
         axis = self.telemetry.bodies()["bottle"][1].apply([0, 0, 1])
         yield from self.move(
-            right, right.grasp_point() + axis * 0.04, right.pose()[1], self.open_by_side["right"],
-            30, "right_empty_reset_clearance",
+            right,
+            right.grasp_point() + axis * 0.04,
+            right.pose()[1],
+            self.open_by_side["right"],
+            30,
+            "right_empty_reset_clearance",
         )
         cap = self.telemetry.bodies()["cap"][0]
         yield from self.move(
-            right, cap + axis * 0.04, reset_rotation, self.open_by_side["right"],
-            60, "right_empty_reset_orientation",
+            right,
+            cap + axis * 0.04,
+            reset_rotation,
+            self.open_by_side["right"],
+            60,
+            "right_empty_reset_orientation",
         )
         yield from self.wait_pose(right, "target", cap + axis * 0.04, reset_rotation)
         yield from self.move(right, cap, reset_rotation, self.open_by_side["right"], 30, "right_return_to_cap")
