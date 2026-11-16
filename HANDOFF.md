@@ -1,3 +1,9 @@
+# 2026-11-16 Dexterous four-task expert repair
+Branch liuxiaofan/four-task-experts-20261116: subdivide held-cup receiver alignment and phone placement into <=10 mm / <=3 degree pose proposals with measured execution waits.
+Native contact, slip, mesh collision, motor and original task gates remain unchanged. No complete-task success claimed.
+Validation: 36 focused CPU tests passed; broader suite had 76 passes and 10 failures from missing runtime dependencies/assets or unavailable encoding. Ruff passed.
+Native reruns pending: SSH session capacity is exhausted; member workspace lacks XPolicyLab and robot USD caches. Folder grasp stability and bimanual unscrew remain unresolved.
+
 # 2026-11-16 Aurora expert and tactile evidence
 PR7 merged fixed-mount collision filtering and executed-frame validation. PR8 Web 6984b96 is live with native third view and failure reasons;53 Web tests passed.
 Selected attempt evidence now resolves tactile hashes and frame counts inside that exact attempt, with a stale-root regression. Office V7 has559 aligned frames and7 decoded videos, native task/physics/QA failed, formal success0.

@@ -6,13 +6,13 @@ from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
-
-from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
-from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.prop_probe import PropProbe
 from scripts.g1d.dexterous_prop_adapter import wrist_target
+
+from scripts.dexhands.bench import beans_demo as base
+from scripts.dexhands.bench.joint_segments import JointSegments
 
 
 def pivot_pose(tcp, hand_rotation, anchor, axis, angle_deg):
@@ -103,6 +103,20 @@ class PhoneTask(JointSegments, PropProbe):
         ]
 
     def move(self, *args, **kwargs):
+        phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase in ["transfer_phone_above_box", "lower_phone_clear_of_box_rim"]:
+            arm, goal, rotation, hand = args[:4]
+            yield from self.move_cartesian(
+                arm,
+                goal,
+                rotation,
+                hand,
+                args[4] if len(args) > 4 else 90,
+                phase,
+                "target",
+                self.refresh_phone_guard,
+            )
+            return
         if self.expected_task == "g1d_put_phone_into_the_box" and self.verified_lift:
             self.refresh_phone_guard(args[0] if args else kwargs["arm"])
         yield from super().move(*args, **kwargs)

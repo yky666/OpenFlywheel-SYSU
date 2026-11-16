@@ -9,15 +9,15 @@ import os
 
 import numpy as np
 from scipy.spatial.transform import Rotation
-
-from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
 from scripts.dexhands.bench.contact_control import ClosureTrajectory
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
-from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.g1d.dexterous_prop_adapter import wrist_target
+
+from scripts.dexhands.bench import beans_demo as base
+from scripts.dexhands.bench.joint_segments import JointSegments
 
 
 def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, angle_deg, spin_deg):
@@ -151,18 +151,18 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
-        if phase == "align_target_cup":
+        if phase in ["align_target_cup", "align_receiver_for_pour"]:
             arm, goal, rotation, hand = args[:4]
-            start = arm.grasp_point().copy()
-            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.01)))
-            for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
-                planner = self.planners[arm.arm_key]
-                planner.preferred_seeds = [arm.q().copy()]
-                planner.previous_goal = arm.q().copy()
-                planner.goal_cache.clear()
-                self.refresh_scene_guard(arm)
-                yield from super().move(arm, point, rotation, hand, 6, phase + "_cartesian_" + str(index))
-                yield from self.wait_pose(arm, "target_cup", point, rotation, frames=120)
+            yield from self.move_cartesian(
+                arm,
+                goal,
+                rotation,
+                hand,
+                args[4] if len(args) > 4 else 100,
+                phase,
+                "target_cup",
+                self.refresh_scene_guard,
+            )
             return
         if phase in ["lift_source_cup", "lift_target_cup"]:
             arm, goal, rotation, hand = args[:4]
