@@ -1,5 +1,5 @@
-2026-11-16 Forehand grouped-digit Wuji2.2 adaptation remains in native debug, full-task success pending.
-Phone source geometry axes verified at 78.88 x 163.45 x 13.2 mm; whole-hand/table clearance still rejects current candidates.
-Fixed inherited pose wait applying a future hand preshape prematurely, causing cap index/middle collisions before certified closure.
-Cups allow explicitly selected finger-to-assigned-cup precontact only, with three-digit loaded hold/lift gates retained.
-54 focused tests pass and lint/format pass; full check blocked by existing missing qc_lerobot. Public native/QA success remains 0.
+2026-11-16 Wuji2.2 four-task full native/standard QA remain pending; continue from runs/roborsr-grasp-v4-20261114.
+Removed the extra horizontal-finger assumption. Per-task 3D finger axes now propagate through cap/cup frames, while outside inward/downward palms and physical gates stay active.
+Using recovered Dex1 controllers for low approach, stable contact before lift, and measured placement sequencing. New source candidates check Wuji joint bounds, full hand meshes and arm IK.
+52 focused tests and lint/format pass; full check blocked by existing missing qc_lerobot.
+Native replay publishing remains active, including per-episode QA and both RGB streams. GPU0/1 available at inspection, 2/3 lack single-sim memory.

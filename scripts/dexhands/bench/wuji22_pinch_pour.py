@@ -269,7 +269,13 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                             from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
 
                             rotation = Rotation.from_quat(preferred["orientation_xyzw"])
-                            validate_forehand_frame(rotation, arm.REACH, "left" if index == 0 else "right")
+                            validate_forehand_frame(
+                                rotation,
+                                arm.REACH,
+                                "left" if index == 0 else "right",
+                                preferred.get("outward_axis_world"),
+                                preferred.get("finger_direction_world", [0, 1, 0]),
+                            )
                         else:
                             _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
                         approach = point + (

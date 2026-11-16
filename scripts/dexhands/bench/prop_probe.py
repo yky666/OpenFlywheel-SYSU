@@ -235,7 +235,9 @@ def screw_grasp_frame(proposal, point, side, frame):
     if frame.get("forehand_required"):
         from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
 
-        validate_forehand_frame(rotation, reference, side)
+        validate_forehand_frame(
+            rotation, reference, side, frame.get("outward_axis_world"), frame.get("finger_direction_world", [0, 1, 0])
+        )
     sign = -1 if side == "left" else 1
     offset = -rotation.apply(reference)
     if sign * offset[0] <= 0 or np.dot(rotation.apply([0, sign, 0]), -offset) <= 0:

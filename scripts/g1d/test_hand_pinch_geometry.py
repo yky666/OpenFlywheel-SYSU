@@ -137,6 +137,21 @@ class PadOppositionTest(unittest.TestCase):
         self.assertLess(result["palm_up_component"], 0)
         self.assertGreater(result["fingers_forward_cosine"], 0.99)
 
+    def test_forehand_supports_task_defined_downward_fingers(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.cup_grasp_demo import side_grasp
+        from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
+
+        for side, sign in [("left", -1), ("right", 1)]:
+            natural, reference = side_grasp(HANDS["g1d_wuji_hand2_2"], sign, 0.03)
+            downward = Rotation.from_euler("x", -90, degrees=True) * natural
+            result = validate_forehand_frame(downward, reference, side, forward_axis=[0, 0, -1])
+            self.assertGreater(result["fingers_forward_cosine"], 0.99)
+            self.assertGreater(result["palm_inward_cosine"], 0.99)
+            with self.assertRaises(ValueError):
+                validate_forehand_frame(downward, reference, side)
+
     def test_group_solver_retains_all_hand_joints_and_three_surface_witnesses(self):
         from scripts.g1d.hand_pad_geometry import HandPadGeometry
 

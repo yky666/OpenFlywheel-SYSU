@@ -69,7 +69,7 @@ def released(active, target_actor, robot_root):
 
 
 def validate_forehand_frame(rotation, reference, side, outward_axis=None, forward_axis=(0, 1, 0)):
-    """Require inward/downward palm and forward fingers for the chosen approach."""
+    """Require an outside inward/downward palm and task-aligned fingers."""
     if side not in {"left", "right"}:
         raise ValueError("Registered hand side required")
     reference = np.asarray(reference, float)
@@ -81,8 +81,8 @@ def validate_forehand_frame(rotation, reference, side, outward_axis=None, forwar
         or not np.isfinite(np.r_[reference, outward, forward]).all()
     ):
         raise ValueError("Finite hand reference and approach axes required")
-    if min(np.linalg.norm(outward), np.linalg.norm(forward)) < 1e-8 or abs(outward[2]) + abs(forward[2]) > 1e-8:
-        raise ValueError("Nonzero horizontal approach axes required")
+    if min(np.linalg.norm(outward), np.linalg.norm(forward)) < 1e-8 or abs(outward[2]) > 1e-8:
+        raise ValueError("Nonzero task finger direction and horizontal outward axis required")
     outward, forward = outward / np.linalg.norm(outward), forward / np.linalg.norm(forward)
     palm = rotation.apply([0, sign, 0])
     fingers = rotation.apply([0, 0, -1])
