@@ -282,5 +282,19 @@ class AuroraIsolation(unittest.TestCase):
                     self.assertEqual(bad.response[0], 400)
 
 
+class AcceleratedReplayRoute(unittest.TestCase):
+    def test_native_updates_have_an_independent_read_only_overlay(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "data").mkdir()
+            content = {"media": [], "cases": []}
+            (root / "data/accelerated.json").write_text(json.dumps(content))
+            with patch.object(roborsr, "LEGACY_ROOT", root):
+                handler = Handler("/roborsr/dex1/data/accelerated.json")
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response[0], 200)
+                self.assertEqual(json.loads(handler.wfile.getvalue()), content)
+
+
 if __name__ == "__main__":
     unittest.main()

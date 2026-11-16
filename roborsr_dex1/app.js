@@ -206,6 +206,23 @@ async function initialize() {
     state.media.push(...normalizeMedia(towel.media));
     data.updatedAt = towel.updatedAt;
   } else if (towelResponse.status !== 404) throw new Error('Towel snapshot unavailable');
+  const acceleratedResponse = await fetch('data/accelerated.json', { cache: 'no-store' }).catch(() => null);
+  if (acceleratedResponse?.ok) {
+    const extra = await acceleratedResponse.json();
+    if (!Array.isArray(extra.media) || !Array.isArray(extra.cases)) throw new Error('Invalid accelerated replay overlay');
+    const clips = normalizeMedia(extra.media);
+    for (const update of extra.cases) {
+      const target = data.cases.find((item) => item.task === update.task && item.scene === update.scene);
+      const evidence = clips.find((item) => item.task === update.task && item.scene === update.scene && item.native_full_task_success && item.independent_audit_passed && item.complete_episode_preserved);
+      if (!target || !evidence) throw new Error('Native update lacks complete audited evidence');
+      Object.assign(target, update);
+    }
+    const videos = new Set(clips.map((item) => item.video));
+    state.media = [...clips, ...state.media.filter((item) => !videos.has(item.video))];
+    data.summary.native = data.cases.filter((item) => item.native).length;
+    data.summary.data = data.cases.filter((item) => item.data).length;
+    data.updatedAt = extra.updatedAt;
+  }
   validate(data); state.data = data;
   document.querySelectorAll('[data-total]').forEach(node => { node.textContent = '/ ' + data.cases.length; });
   $('#task-total').textContent = String(data.tasks.length).padStart(2, '0');

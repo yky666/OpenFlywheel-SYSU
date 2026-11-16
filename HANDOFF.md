@@ -1,3 +1,5 @@
+2026-11-17 Accelerated native episodes use an independent accelerated.json overlay, preserving videos across concurrent folder/campaign media.json publishers. Each case override requires a complete independently audited native clip; QA counts are recomputed from current-case evidence. Missing overlays retain the existing gallery. Canonical task/scene query IDs now resolve to the correct outer-frame replay. Validation passed 55 Python tests, 17 subtests, all five JavaScript suites and real Chrome playback/tail decoding, concurrent legacy-registry replacement, missing-overlay fallback and parent-frame selection.
+
 2026-11-17 Dex1 measured-speed expert replay selection
 Completed native episodes with independent motion audit, complete video coverage and measured speedup >=2x take replay priority. The parent Bench verified-replay button resolves to the same episode.
 The video note reports measured duration/speedup and pending recorded-action replay qualification. Registered upright-rack task IDs map to the existing folder tab.

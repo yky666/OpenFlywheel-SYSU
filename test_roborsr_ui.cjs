@@ -103,3 +103,24 @@ vm.runInNewContext(mediaAliases + mediaNormalizer, normalizeContext);
 const rackMedia = normalizeContext.normalizeMedia([{task:'g1d_folder_return_to_rack',canonical_env_cfg:'g1d_school',video:'media/rack.mp4'}])[0];
 assert.equal(rackMedia.task, 'folder');
 assert.equal(rackMedia.scene, 'school');
+
+assert.ok(dex1App.includes("fetch('data/accelerated.json'"));
+assert.ok(dex1App.includes("state.media = [...clips, ...state.media.filter"));
+
+const initialSelection = html.slice(html.indexOf('const initialQuery ='), html.indexOf('let focusedReplays ='));
+for (const [requested, scene, hash, expected] of [
+  ['g1d_pour_beans_cup_to_cup','g1d_shenzhen_lab','', 'g1d_pour_beans_cup_to_cup'],
+  ['beans','shenzhen-lab','', 'g1d_pour_beans_cup_to_cup'],
+  ['g1d_folder_return_to_rack','g1d_school','', 'g1d_folder_return'],
+  ['g1d_pour_beans_cup_to_cup','g1d_school','#task-cap', 'g1d_bimanual_unscrew']
+]) {
+  const selected = vm.runInNewContext(initialSelection + '\n({task:focusedTask.key,scene:focusedScene[1]})', {
+    URLSearchParams, location:{search:'?model=dex1&task='+requested+'&scene='+scene,hash},
+    taskCards:[{key:'g1d_bimanual_unscrew',short:'cap'},{key:'g1d_pour_beans_cup_to_cup',short:'beans'},{key:'g1d_folder_return',short:'folder'}],
+    sceneCards:[['school','g1d_school'],['shenzhen-lab','g1d_shenzhen_lab']],
+    auroraTaskCards:[],auroraTask:'g1d_bimanual_unscrew',auroraScene:'g1d_school'
+  });
+  assert.equal(selected.task, expected);
+  assert.equal(selected.scene, scene.includes('school') ? 'g1d_school' : 'g1d_shenzhen_lab');
+}
+console.log('Canonical Bench task and scene entry checks passed');
