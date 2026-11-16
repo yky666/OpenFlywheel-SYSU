@@ -81,3 +81,25 @@ assert.ok(html.includes('id="aurora-workspace"'));
 assert.ok(html.includes("['g1d_fold_towel_twice', '抹布两折']"));
 assert.ok(!html.includes('<summary>极光 Lite · 四路触觉专家示教</summary>'));
 console.log('Aurora five-task gallery and exact scene media selection checks passed');
+
+const dex1App = fs.readFileSync(path.join(__dirname, 'roborsr_dex1/app.js'), 'utf8');
+const acceleratedHelper = dex1App.slice(dex1App.indexOf('function acceleratedReplay('), dex1App.indexOf('function renderVideo('));
+const acceleratedContext = {};
+vm.runInNewContext(acceleratedHelper, acceleratedContext);
+const accelerated = {preferredReplay:true,native_full_task_success:true,independent_audit_passed:true,complete_episode_preserved:true,physical_speedup:2.03};
+assert.equal(acceleratedContext.acceleratedReplay([accelerated]), accelerated);
+for (const missing of ['preferredReplay','native_full_task_success','independent_audit_passed','complete_episode_preserved']) {
+  assert.equal(acceleratedContext.acceleratedReplay([{...accelerated,[missing]:false}]), undefined);
+}
+assert.equal(acceleratedContext.acceleratedReplay([{...accelerated,physical_speedup:1.99}]), undefined);
+assert.ok(dex1App.includes('const verified = acceleratedReplay(currentEntries)'));
+assert.ok(dex1App.includes('相机按 30 fps 原速记录'));
+console.log('Dex1 complete accelerated replay selection checks passed');
+
+const normalizeContext = {};
+const mediaAliases = dex1App.slice(dex1App.indexOf('const envScenes ='), dex1App.indexOf('const failureNames ='));
+const mediaNormalizer = dex1App.slice(dex1App.indexOf('function normalizeMedia('), dex1App.indexOf('function acceleratedReplay('));
+vm.runInNewContext(mediaAliases + mediaNormalizer, normalizeContext);
+const rackMedia = normalizeContext.normalizeMedia([{task:'g1d_folder_return_to_rack',canonical_env_cfg:'g1d_school',video:'media/rack.mp4'}])[0];
+assert.equal(rackMedia.task, 'folder');
+assert.equal(rackMedia.scene, 'school');
