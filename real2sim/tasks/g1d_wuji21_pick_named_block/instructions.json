@@ -1,0 +1,16 @@
+{
+  "zh": [
+    "拿起<target_block>并保持抬起。",
+    "把<target_block>从桌面拿起来并保持。",
+    "抓住<target_block>，将它抬离桌面。",
+    "请拿起<target_block>，保持其他物块不动。",
+    "将<target_block>举起并保持住。"
+  ],
+  "en": [
+    "Pick up the <target_block> and hold it up.",
+    "Lift the <target_block> off the table and hold it.",
+    "Grasp the <target_block> and keep it raised.",
+    "Pick up the <target_block>, leaving the other blocks in place.",
+    "Raise the <target_block> and keep holding it."
+  ]
+}

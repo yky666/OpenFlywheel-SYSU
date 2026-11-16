@@ -148,6 +148,8 @@ def _physx_monitor_needed(task_name) -> bool:
     lightweight yaml load before AppLauncher; any failure falls back to
     enabled (fail-safe).
     """
+    if os.environ.get("ROBODOJO_FORCE_PHYSX_MONITOR") == "1":
+        return True
     cfg_path = task_registry.task_config_path(os.path.join(ROOT_DIR, "task", BENCHMARK, "config"), task_name)
     try:
         import yaml

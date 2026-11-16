@@ -88,6 +88,13 @@ Validation ran 10 focused CPU tests, Ruff and the native/tactile integration. Ev
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 灵巧手按名抓取专家候选（验证中）
+- 分支 `liuxiaofan/dexhand-experts-20261116`：补三套独立任务、真实全手关节控制与 head/head_right/third 相机采集，保留上游 before_action 支持。
+- Wuji 2.1 标准方块和原始左右手两布局、Wuji 2.2 标准方块已通过独立 6 cm / 1 s / 干扰物 <2 cm 判定，录像核对通过；Sharpa 尚未通过，calibration06 正在运行。
+- 68 项相关 CPU 测试、Ruff 与 shell 语法通过；全仓检查缺 Web qc_lerobot。增加可复现 20.1 g 方块入口与 PhysX 刚体监控开关，calibration05 的内核错误运行作废。
+- 标准 HDF5 native pilot、Sharpa 修复和发布仍待完成；平台定义未锁定，无正式数据发布。远端隔离开发目录 `_dexhand_experts_20261116/repo` 留存原始轨迹。
+
 ### 2026-11-15 学校独立远端恢复
 - 新建独立私有仓库 `yky666/BanzhiFlywheel-SYSU`，不依赖原 fork 网络；保留备份中的主仓历史与许可证。
 - 仿真主仓使用 main，学校 Web 源码保存为 school-web 分支，Web 子模块 URL 与提交改为同一独立仓库。
