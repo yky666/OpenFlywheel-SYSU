@@ -2,7 +2,7 @@
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Phone, folder and unscrew source expert adapters now run with the registered V7 tool; their complete native successes and the Aurora towel runtime remain pending.
 Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
-Latest focused CPU validation 121 passed plus 379 subtests. Folder and screw failed-attempt videos and tactile exports are now published. GPU0 excluded. Prior reservations expired; current foreign jobs occupy about20.9GiB per card. Fifteen rigid-task scene candidates wait in runs/aurora_bench_20261116/grasp_fix_queue.json for GPUs1–3. Native grasp repair validation and the Aurora towel runtime remain pending.
+Latest focused CPU validation 121 passed plus 379 subtests. Folder and screw failed-attempt videos and tactile exports are now published. GPUs0–3 now authorized by user. Fifteen rigid-task scene candidates run or wait in runs/aurora_bench_20261116/grasp_fix_queue.json across all four cards. Native grasp repair validation and the Aurora towel runtime remain pending.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -82,6 +82,11 @@ Latest focused CPU validation 121 passed plus 379 subtests. Folder and screw fai
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 direct video gallery and four-GPU execution
+- User now authorizes GPUs0–3. Native queue/launcher and all five collection registrations updated; four cards have active native jobs. Aurora gallery deployed via merged school-web PR11/12, Web3eba524, direct player with25 task/scene choices and optional synchronized tactile views.
+- qc_lerobot collection failure came from upstream Web tests being selected for the school-web submodule. check.sh now runs the configured school branch's own full test suite; upstream split/asset tests remain selected for other branches. Optional QC import moved into its own test usage. Restored three missing robot asset dependencies in the private validation overlay.
+- Corrected legacy geometry-fixture fallback after full-suite coverage. Full gate627 passed,14 skipped,420 subtests passed plus JS UI checks. Chrome test selected25 combinations, played native video and decoded four tactile streams; production gateway verification pending final receipt.
 
 ### 2026-11-16 native startup compatibility repair
 - v13 rejected the native self-collision guard's valid zero-margin geometry. Permit exact zero margin and add a constructor regression. Preserve all v13 attempts, retry fifteen scene candidates with v14 IDs.

@@ -213,7 +213,7 @@ class RobotGeometry:
         return result, poses
 
     def scene_pair_margin(self, robot_name, object_name, allowed):
-        gel = self.grasp_sensor_gels.get(robot_name)
+        gel = getattr(self, "grasp_sensor_gels", {}).get(robot_name)
         if gel is not None and frozenset((gel, object_name)) in allowed:
             return self.grasp_sensor_margin
         return self.margin
@@ -294,7 +294,7 @@ class RobotGeometry:
         names = [n for n in q0 if n.startswith(active_side + "_")]
         travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
         allowed = {frozenset(pair) for pair in allowed_pairs}
-        grasp_gels = set(self.grasp_sensor_gels.values())
+        grasp_gels = set(getattr(self, "grasp_sensor_gels", {}).values())
         margin = self.grasp_sensor_margin if any(pair & grasp_gels for pair in allowed) else self.margin
         count = max(1, int(np.ceil(travel / (margin / 2))))
         for u in np.linspace(0, 1, count + 1):

@@ -16,7 +16,6 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import core
 import data_service
 import gateway
-import qc_lerobot
 import server
 
 
@@ -314,6 +313,8 @@ def test_gateway_in_front_of_both_backends(tmp_path):
         )
         db.commit()
         db.close()
+        import qc_lerobot
+
         Data.dqc = qc_lerobot.DatasetQC(cleaned)
         assert [s["id"] for s in ann("GET", "/api/qc/datasets")[1]["items"]] == ["beta"]
         assert ann("GET", "/api/qc/datasets/beta")[1]["summary"]["codes"] == {"10010": 1}
