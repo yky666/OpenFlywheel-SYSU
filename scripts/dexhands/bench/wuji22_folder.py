@@ -40,6 +40,8 @@ class FolderTask(PhoneTask):
     def __init__(self, env):
         env.ensure_folder_measurements()
         super().__init__(env)
+        self.pose_position_tolerance_m = 0.001
+        self.pose_angle_tolerance_deg = 1.0
         # The original folder lift requires real holding and full-shape clearance,
         # not the cup-only upright constraint. Final placement uses its native judge.
         from scripts.g1d.folder_runtime.protocol import load
@@ -56,6 +58,15 @@ class FolderTask(PhoneTask):
         # approach each other. This is stricter than the nominal joint range.
         planner = self.planners[self.active_arm.arm_key]
         planner.upper[5] = min(planner.upper[5], 1.30)
+
+    def wait_pose(self, arm, label, point, rotation, frames=450):
+        # A cached solution may be 4 mm / 4 degrees away, larger than the
+        # admissible alignment error for inserting a pad under the cover.
+        planner = self.planners[arm.arm_key]
+        planner.preferred_seeds = []
+        planner.previous_goal = arm.q().copy()
+        planner.goal_cache.clear()
+        yield from super().wait_pose(arm, label, point, rotation, frames)
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")

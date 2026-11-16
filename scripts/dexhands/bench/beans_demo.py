@@ -113,10 +113,12 @@ class CupPour:
             if joint_target is None:
                 raise GraspFailure("grasp_pose_unreachable_" + label)
         position_error = angular_error = float("inf")
+        position_tolerance = getattr(self, "pose_position_tolerance_m", 0.006)
+        angle_tolerance = getattr(self, "pose_angle_tolerance_deg", 6)
         for _ in range(frames):
             position_error = float(np.linalg.norm(arm.grasp_point() - point))
             angular_error = float(np.degrees((rotation * arm.pose()[1].inv()).magnitude()))
-            stable = stable + 1 if position_error <= 0.006 and angular_error <= 6 else 0
+            stable = stable + 1 if position_error <= position_tolerance and angular_error <= angle_tolerance else 0
             if stable >= 3:
                 return
             self.check_held()

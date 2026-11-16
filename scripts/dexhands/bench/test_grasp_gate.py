@@ -112,6 +112,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(expert.phase, "verify_pose_source_cup")
         actions = list(CupPour.wait_pose(expert, arm, "source_cup", np.zeros(3), Rotation.identity(), frames=3))
         self.assertEqual(len(actions), 2)
+        arm.grasp_point = lambda: np.array([0.003, 0, 0])
+        arm.pose = lambda: (np.zeros(3), Rotation.from_euler("z", 2, degrees=True))
+        self.assertEqual(len(list(CupPour.wait_pose(expert, arm, "folder", np.zeros(3), Rotation.identity(), 3))), 2)
+        expert.pose_position_tolerance_m = 0.001
+        expert.pose_angle_tolerance_deg = 1.0
+        with self.assertRaisesRegex(GraspFailure, "grasp_pose_not_reached"):
+            list(CupPour.wait_pose(expert, arm, "folder", np.zeros(3), Rotation.identity(), 3))
 
     def test_airborne_cup_without_contact_is_not_a_grasp(self):
         gate = GraspGate()
