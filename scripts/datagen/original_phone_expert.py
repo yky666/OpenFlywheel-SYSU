@@ -16,6 +16,16 @@ from scripts.datagen.original_phone_monitor import read_state
 from scripts.g1d.scripted_demo import TOP_ROT, Limiter, Robot, as_np
 
 
+def preloaded_opening(finger_positions, robot, advance_m=0.0015):
+    low, high = robot.gripper_scale
+    sign = robot.gripper_move["sign"]
+    pressed = float(np.asarray(finger_positions).mean()) - sign * advance_m
+    opening = (pressed - low) / (high - low)
+    if sign < 0:
+        opening = 1 - opening
+    return float(np.clip(opening, 0, 1))
+
+
 class Expert:
     def __init__(self, env):
         self.env = env
@@ -31,7 +41,12 @@ class Expert:
         from scripts.g1d.bounded_cup_expert import ContinuousArm, Safety
 
         original_arm = self.arm
-        self.arm = ContinuousArm(env, original_arm.robot)
+        arm_type = ContinuousArm
+        if original_arm.robot.asset_name == "g1d_aurora_lite_ws":
+            from scripts.g1d.xense_gripper.expert import AuroraArm
+
+            arm_type = AuroraArm
+        self.arm = arm_type(env, original_arm.robot)
         self.robot.arms = [self.arm if arm.arm_key == original_arm.arm_key else arm for arm in self.robot.arms]
         self.safety = Safety(
             env, self.monitor.contacts, labels=("phone", "box", "cradle"), assignment={"phone": "right"}
@@ -123,6 +138,8 @@ class Expert:
             obstacles,
             carried=carried,
             wrist_caps=None,
+            tool_link=self.arm.robot.ee_link_name,
+            tcp_reach=float(self.arm.REACH[0]),
             velocity=0.6,
             acceleration=2.0,
             native_limits=dict(zip(key.joint_names, as_np(key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())),
@@ -138,6 +155,7 @@ class Expert:
                 planner.br.inv() * hand,
                 planner.limits[:, 0],
                 planner.limits[:, 1],
+                pad=planner.tcp_reach,
                 restarts=True,
             )
             endpoint, rotation_goal = planner.tcp(target)
@@ -267,9 +285,7 @@ class Expert:
                 break
         # Small real motor-pressure advance, bounded by the measured jaw width.
         fingers = as_np(self.arm.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)])
-        lo, hi = self.arm.robot.gripper_scale
-        pressed = float(fingers.mean() + 0.0015)
-        close = float(np.clip((hi - pressed) / (hi - lo), 0, 1))
+        close = preloaded_opening(fingers, self.arm.robot)
         yield from self.hold(15, "pinch_settle", grip=close)
         if not self.state()["held"]:
             raise RuntimeError("No native bilateral phone contact; stop before lifting")

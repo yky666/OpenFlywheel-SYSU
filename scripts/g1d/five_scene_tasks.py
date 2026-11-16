@@ -70,9 +70,10 @@ def scene_spec(env_cfg, root=ROOT, *, assets=None):
 
     hand_stations = {"rsr30_" + scene + "_wuji_hand2_2": scene for scene in SCENES}
     hand_stations["rsr30_g1d_wuji_hand2_2_folder_native"] = "g1d"
+    hand_stations.update({"aurora30_" + scene: scene for scene in SCENES})
     canonical = hand_stations.get(env_cfg, STATION_VARIANTS.get(env_cfg, env_cfg))
     if canonical not in SCENES:
-        raise ValueError(f"Original fixed-base Dex1 environment required: {env_cfg}")
+        raise ValueError(f"Registered original scene required: {env_cfg}")
     root = Path(root)
     scene_id, name = SCENES[canonical]
     source_scene, room, room_pos, object_shift = sources[canonical]

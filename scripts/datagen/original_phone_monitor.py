@@ -109,6 +109,7 @@ class Monitor:
             self.hand_open_calibration_m = [low, high]
         self.initial = self.last = None
         self.last_step = -1
+        self.last_payload = None
         self.stable_frames = 0
         self.frames, self.events = [], []
         self.initial_events = None
@@ -168,6 +169,7 @@ class Monitor:
         if step == self.last_step:
             return self.stable_frames >= HOLD
         payload = self.contacts.sample()
+        self.last_payload = payload
         raw = self.measurement()
         raw["control_step"] = step
         if self.initial is None:

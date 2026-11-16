@@ -5,6 +5,7 @@ remain normalized (0 closed, 1 open). No real-device SDK is imported here.
 """
 
 from itertools import combinations
+import json
 import math
 import xml.etree.ElementTree as ET
 
@@ -81,3 +82,17 @@ def measured_opening(first_jaw_m, second_jaw_m, *, convention="urdf"):
 
 def normalized_action(opening_m):
     return checked_opening(opening_m) / MAX_OPENING_M
+
+
+def planning_collision_contract(path):
+    """Mirror native fixed-assembly, adjacent-link and internal rack filtering."""
+    contract = json.loads(path.with_name("physics_contract.json").read_text())
+    pairs = list(contract["additional_internal_slider_carrier_pairs"])
+    pairs.extend(fixed_assembly_pairs(path.read_text()))
+    pairs.extend(
+        (joint.find("parent").get("link"), joint.find("child").get("link"))
+        for joint in ET.parse(path).getroot().findall("joint")
+    )
+    for first, second in pairs:
+        contract["filtered_pairs"].setdefault(first, []).append(second)
+    return contract

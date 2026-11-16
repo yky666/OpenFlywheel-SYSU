@@ -1,8 +1,8 @@
 # 2026-11-16 Aurora Lite expert collection
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Other task experts and new-mount reruns remain pending.
-Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Current native candidate is office aurora_office_v7_camera_up_cup_v3.
-Latest focused CPU validation 57 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
+Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
+Latest focused CPU validation 66 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -82,6 +82,13 @@ Latest focused CPU validation 57 passed. Exact stereo camera publication binding
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 Aurora V7 phone adapter
+- Branch feat/aurora-task-experts-20261116, PR10 draft. Added Aurora TCP/jaw/contact adaptation to the original phone expert and exact Cube tactile geometry.
+- Preserved fixed-base 16-motor dispatch, auxiliary targets recorded only when commanded. Focused CPU gate 66 passed; full gate has two existing missing qc_lerobot collection errors.
+- V7 office cup native success 1263 controls, packaged; school slipped at 2240, counter left trajectory failed at 797. School/counter failure rendering underway.
+- Active native runs aurora_office_v7_phone_v6 (GPU3), aurora_g1d_lab_v7_camera_up_cup_v4 (GPU1), aurora_g1d_shenzhen_lab_v7_camera_up_cup_v4 (GPU2). GPU0 excluded; unscrew/folder/Aurora towel executors pending.
+
 
 ### 2026-11-16 Aurora V7 flange/camera reconstruction
 - User confirmed V7; 152 recovered source files verified. Generated CAD-seated full body, 75 mm mount, 180-degree camera-up indexing and four simulated tactile channels.

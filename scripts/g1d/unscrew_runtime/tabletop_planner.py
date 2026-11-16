@@ -66,6 +66,8 @@ class TabletopPlanner:
         carried=(),
         wrist_caps=(1.2, 1.1),
         native_limits=None,
+        tool_link=None,
+        tcp_reach=0.12,
     ):
         self.carried = list(carried)
         self.geometry = geometry
@@ -88,7 +90,10 @@ class TabletopPlanner:
                 "wrist_yaw",
             )
         ]
-        self.chain = Chain(geometry.urdf, "torso_link", side + "_dex1_base_link", self.names)
+        self.tcp_reach = float(tcp_reach)
+        if not np.isfinite(self.tcp_reach) or self.tcp_reach <= 0:
+            raise ValueError("Invalid tool TCP reach")
+        self.chain = Chain(geometry.urdf, "torso_link", tool_link or side + "_dex1_base_link", self.names)
         root = ET.parse(geometry.urdf).getroot()
         defs = {j.get("name"): j for j in root.findall("joint")}
         self.limits = joint_bounds(
@@ -113,7 +118,7 @@ class TabletopPlanner:
 
     def tcp(self, q):
         fk = self.chain.fk(q)
-        return self.bp + self.br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0]), self.br * Rotation.from_matrix(
+        return self.bp + self.br.apply(fk[:3, 3] + fk[:3, :3] @ [self.tcp_reach, 0, 0]), self.br * Rotation.from_matrix(
             fk[:3, :3]
         )
 
@@ -175,7 +180,13 @@ class TabletopPlanner:
                         unreached = dict(kind="empty_dynamic_joint_bounds", leg=leg, tick=tick)
                         break
                     target, error = self.chain.solve(
-                        seed, self.br.inv().apply(p - self.bp), self.br.inv() * r, lower, upper, restarts=False
+                        seed,
+                        self.br.inv().apply(p - self.bp),
+                        self.br.inv() * r,
+                        lower,
+                        upper,
+                        pad=self.tcp_reach,
+                        restarts=False,
                     )
 
                     actual, actual_r = self.tcp(target)

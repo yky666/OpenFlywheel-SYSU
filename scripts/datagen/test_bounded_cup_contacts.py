@@ -9,6 +9,9 @@ class CupRoleContactTests(unittest.TestCase):
         observer = Safety.__new__(Safety)
         observer.assignment = {"source_cup": "left", "target_cup": "right"}
         observer.contact_paths = {"source_cup": "/source", "target_cup": "/target"}
+        observer.finger_prefixes = {
+            side: tuple(f"{side}_dex1_finger_link_{index}" for index in (1, 2)) for side in ("left", "right")
+        }
         observer.contacts = SimpleNamespace(
             phone_path="/source",
             box_path="/target",

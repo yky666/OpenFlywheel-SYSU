@@ -64,6 +64,15 @@ def native_rgb_reference(env, physics_time):
     return dict(zip(cameras, (count - 1 for count in counts)))
 
 
+def cube_collision_triangles(size):
+    from trimesh.creation import box
+
+    if not np.isfinite(size) or size <= 0:
+        raise ValueError("Native Cube size must be finite and positive")
+    mesh = box(extents=[size, size, size])
+    return np.asarray(mesh.vertices), np.asarray(mesh.faces)
+
+
 def cooked_geometry(stage, actor):
     from omni.physx import get_physx_cooking_interface
     from omni.physx.bindings._physx import PhysxCollisionRepresentationResult
@@ -77,55 +86,83 @@ def cooked_geometry(stage, actor):
         stage_id = UsdUtils.StageCache.Get().Insert(stage).ToLongInt()
     vertices, triangles, sources = [], [], []
     for prim in Usd.PrimRange(actor, Usd.TraverseInstanceProxies()):
+        if prim.IsA(UsdGeom.Xform):
+            continue
         if not prim.HasAPI(UsdPhysics.CollisionAPI):
             continue
         if UsdPhysics.CollisionAPI(prim).GetCollisionEnabledAttr().Get() is False:
             continue
-        if not prim.IsA(UsdGeom.Mesh):
-            raise ValueError("Native tactile mesh producer requires an actual mesh collider: " + str(prim.GetPath()))
-        result = []
+        representation = "physx_cooked_convex"
+        if prim.IsA(UsdGeom.Cube):
+            result = [cube_collision_triangles(float(UsdGeom.Cube(prim).GetSizeAttr().Get()))]
+            representation = "exact_usd_cube"
+        elif prim.IsA(UsdGeom.Mesh):
+            result = []
 
-        def receive(status, convexes):
-            if status != PhysxCollisionRepresentationResult.RESULT_VALID:
-                raise ValueError("Native cooked collision geometry unavailable: " + str(status))
-            for convex in convexes:
-                points = np.asarray([list(point) for point in convex.vertices], dtype=float)
-                faces = []
-                for polygon in convex.polygons:
-                    ids = list(convex.indices)[polygon.index_base : polygon.index_base + polygon.num_vertices]
-                    faces.extend([[ids[0], ids[index], ids[index + 1]] for index in range(1, len(ids) - 1)])
-                result.append((points, faces))
+            def receive(status, convexes):
+                if status != PhysxCollisionRepresentationResult.RESULT_VALID:
+                    raise ValueError("Native cooked collision geometry unavailable: " + str(status))
+                for convex in convexes:
+                    points = np.asarray([list(point) for point in convex.vertices], dtype=float)
+                    faces = []
+                    for polygon in convex.polygons:
+                        ids = list(convex.indices)[polygon.index_base : polygon.index_base + polygon.num_vertices]
+                        faces.extend([[ids[0], ids[index], ids[index + 1]] for index in range(1, len(ids) - 1)])
+                    result.append((points, faces))
 
-        get_physx_cooking_interface().request_convex_collision_representation(
-            stage_id,
-            PhysicsSchemaTools.sdfPathToInt(prim.GetPath()),
-            False,
-            receive,
-        )
+            get_physx_cooking_interface().request_convex_collision_representation(
+                stage_id,
+                PhysicsSchemaTools.sdfPathToInt(prim.GetPath()),
+                False,
+                receive,
+            )
+        else:
+            raise ValueError("Unsupported native tactile collider: " + str(prim.GetPath()))
         if not result:
-            raise ValueError("No cooked collision pieces returned for " + str(prim.GetPath()))
+            raise ValueError("No collision pieces returned for " + str(prim.GetPath()))
         relative = np.asarray(cache.ComputeRelativeTransform(prim, actor)[0]).T
         for points, faces in result:
             local = (points @ relative[:3, :3].T + relative[:3, 3]) * actor_scale
             offset = len(vertices)
             vertices.extend(local.tolist())
             triangles.extend((np.asarray(faces, dtype=int) + offset).tolist())
-        sources.append(dict(path=str(prim.GetPath()), convex_pieces=len(result), mesh_to_actor=relative.tolist()))
+        sources.append(
+            dict(
+                path=str(prim.GetPath()),
+                convex_pieces=len(result),
+                mesh_to_actor=relative.tolist(),
+                representation=representation,
+            )
+        )
     if not triangles:
         raise ValueError("No native collision triangles for " + str(actor.GetPath()))
     geometry = dict(kind="triangle_mesh", vertices_local_m=vertices, triangles=triangles)
     geometry["provenance"] = dict(
-        source="PhysX request_convex_collision_representation", actor_scale=actor_scale.tolist(), colliders=sources
+        source="PhysX cooked convex meshes and exact USD primitive colliders",
+        actor_scale=actor_scale.tolist(),
+        colliders=sources,
     )
     return geometry
 
 
 class NativeTactileRecorder:
-    def __init__(self, env, destination, labels, fps=30, expert_parameters=None):
+    def __init__(
+        self,
+        env,
+        destination,
+        labels,
+        fps=30,
+        expert_parameters=None,
+        monitor=None,
+        terminal_details=None,
+        instruction=None,
+    ):
         from isaacsim.core.utils.stage import get_current_stage
         import omni.physics.tensors as tensors
 
         self.env, self.out, self.labels, self.count = env, Path(destination), tuple(labels), 0
+        self.monitor = env.cup_hold if monitor is None else monitor
+        self.terminal_details = terminal_details
         if env.num_envs != 1:
             raise ValueError("Native tactile recording requires one environment")
         self.out.mkdir(parents=True, exist_ok=False)
@@ -155,7 +192,7 @@ class NativeTactileRecorder:
             geometry[label] = cooked_geometry(stage, stage.GetPrimAtPath(actors[label]))
         self.task_actors = set(actors.values())
         self.robot_link_names = set(self.key.body_names)
-        robot_paths = env.cup_hold.contacts.robot_paths
+        robot_paths = self.monitor.contacts.robot_paths
         self.physics = tensors.create_simulation_view("torch")
         self.physics.set_subspace_roots("/")
         self.views = {}
@@ -177,7 +214,8 @@ class NativeTactileRecorder:
             source_frames="pre-action native body and collision observations",
             native_rgb_association="same physics time; per-frame native VideoStreamWriter indices",
             task=env.task_name,
-            instruction="Lift both cups, pour the beans into the receiving cup, and restore the source upright.",
+            instruction=instruction
+            or "Lift both cups, pour the beans into the receiving cup, and restore the source upright.",
             native_force="last physics-step world normal/friction force, N; filtered to registered task actors",
             urdf_sha256=hashlib.sha256(urdf_path.read_bytes()).hexdigest(),
             asset_directory=str(urdf_path.parent.resolve()),
@@ -208,10 +246,12 @@ class NativeTactileRecorder:
             targets[list(robot.arm_joint_indices)] = np.asarray(action[arm], dtype=float)
             targets[list(robot.gripper_joint_indices)] = float(np.asarray(action[grip]).reshape(-1)[0]) * 0.0425
         names = list(self.key.joint_names)
-        targets[[names.index(name) for name in ("torso_Joint", "Yaw_Joint")]] = action["waist_joint_state"]
-        targets[[names.index(name) for name in ("LZ_mt_Joint", "LZ_it_Joint")]] = (
-            float(action["lift_joint_state"][0]) / 2
-        )
+        if "waist_joint_state" in action:
+            targets[[names.index(name) for name in ("torso_Joint", "Yaw_Joint")]] = action["waist_joint_state"]
+        if "lift_joint_state" in action:
+            targets[[names.index(name) for name in ("LZ_mt_Joint", "LZ_it_Joint")]] = (
+                float(action["lift_joint_state"][0]) / 2
+            )
         pads, normal, friction = {}, {}, {}
         body_poses = array(self.key.data.body_link_pose_w[0])
         for channel in CHANNELS:
@@ -234,7 +274,7 @@ class NativeTactileRecorder:
             objects[label] = dict(pose_wxyz=np.r_[array(pos).reshape(-1), array(quat).reshape(-1)].tolist())
         timestamp = float(self.env.sim.sim.current_time)
         rgb_indices = native_rgb_reference(self.env, timestamp)
-        contacts = self.env.cup_hold.last_payload
+        contacts = self.monitor.last_payload
         self_impulse, unintended_impulse = 0.0, 0.0
         for batch in (contacts or {}).get("batches", []):
             for row in batch["contacts"]:
@@ -267,7 +307,9 @@ class NativeTactileRecorder:
             native_contact_report_frame_id=self.count,
             robot_self_contact_impulse_ns=self_impulse,
             unintended_robot_object_impulse_ns=unintended_impulse,
-            aux_action={name: list(action[name]) for name in ("waist_joint_state", "lift_joint_state")},
+            aux_action={
+                name: list(action[name]) for name in ("waist_joint_state", "lift_joint_state") if name in action
+            },
         )
         with (self.out / "frames.jsonl").open("a") as stream:
             stream.write(json.dumps(frame, allow_nan=False) + "\n")
@@ -275,7 +317,7 @@ class NativeTactileRecorder:
 
     def close(self, executed_frames):
         self.contact_stream.close()
-        monitor = self.env.cup_hold
+        monitor = self.monitor
         poses = {}
         for label in self.labels:
             pos, quat = self.lm.get_instance_pose(0, label=label, relative=False)
@@ -286,6 +328,33 @@ class NativeTactileRecorder:
             rgb_error = None
         except ValueError as error:
             rgb_indices, rgb_error = None, str(error)
+        if self.terminal_details is None:
+            task_state = dict(
+                cup_hold=dict(
+                    failed=monitor.failed,
+                    seen_airborne=monitor.seen_airborne,
+                    last_valid=monitor.last_valid,
+                    failure_reason=getattr(monitor, "failure_reason", None),
+                    table_top_m=monitor.table,
+                    bottom_by_label_m={
+                        label: world_bottom(pose, monitor.bboxes[label]) for label, pose in poses.items()
+                    },
+                    held_by_label={
+                        label: finger_hold(
+                            monitor.contacts.active,
+                            actor,
+                            monitor.assignment[label],
+                            monitor.contacts.robot_paths,
+                            monitor.finger_prefixes[monitor.assignment[label]],
+                        )
+                        if monitor.assignment is not None
+                        else None
+                        for label, actor in monitor.paths.items()
+                    },
+                ),
+            )
+        else:
+            task_state = dict(task_state=self.terminal_details())
         terminal = dict(
             simulation_time_s=timestamp,
             executed_frames=executed_frames,
@@ -299,26 +368,7 @@ class NativeTactileRecorder:
                 channel: array(view.get_contact_force_matrix(dt=self.dt)).reshape(-1, 3).tolist()
                 for channel, view in self.views.items()
             },
-            cup_hold=dict(
-                failed=monitor.failed,
-                seen_airborne=monitor.seen_airborne,
-                last_valid=monitor.last_valid,
-                failure_reason=getattr(monitor, "failure_reason", None),
-                table_top_m=monitor.table,
-                bottom_by_label_m={label: world_bottom(pose, monitor.bboxes[label]) for label, pose in poses.items()},
-                held_by_label={
-                    label: finger_hold(
-                        monitor.contacts.active,
-                        actor,
-                        monitor.assignment[label],
-                        monitor.contacts.robot_paths,
-                        monitor.finger_prefixes[monitor.assignment[label]],
-                    )
-                    if monitor.assignment is not None
-                    else None
-                    for label, actor in monitor.paths.items()
-                },
-            ),
+            **task_state,
             native_contact_report=monitor.last_payload,
             active_native_contacts=list(monitor.contacts.active.values()),
         )

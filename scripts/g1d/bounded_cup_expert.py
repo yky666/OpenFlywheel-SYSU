@@ -82,7 +82,24 @@ class Safety:
         self.contacts = contacts
         self.robot = demo.Robot(env)
         self.key = self.robot.arms[0].key
-        self.geometry = RobotGeometry(Path(__file__).resolve().parents[2] / "Assets/Robots/g1d/g1d_dex1.urdf")
+        self.tool_links = {arm.arm_key.split("_")[0]: arm.robot.ee_link_name for arm in self.robot.arms}
+        self.finger_prefixes = {
+            side: tuple(f"{side}_dex1_finger_link_{index}" for index in (1, 2)) for side in ("left", "right")
+        }
+        urdf = Path(__file__).resolve().parents[2] / "Assets/Robots/g1d/g1d_dex1.urdf"
+        contract = None
+        if self.robot.arms[0].robot.asset_name == "g1d_aurora_lite_ws":
+            from env.robot_manager.aurora_contract import planning_collision_contract, registered_tcp_offset
+
+            urdf = urdf.parents[1] / "g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
+            contract = planning_collision_contract(urdf)
+            self.finger_prefixes = {
+                side: tuple(f"{side}_aurora_{pad}_gel_link" for pad in ("positive", "negative"))
+                for side in ("left", "right")
+            }
+            for arm in self.robot.arms:
+                arm.REACH = registered_tcp_offset(urdf, arm.arm_key.split("_")[0])
+        self.geometry = RobotGeometry(urdf, physics_contract=contract)
         spec = scene_spec(str(env.eval_cfg.get("config_name", "")))
         self.world, self.reference = capture(env, labels, scene=spec)
         cache = Path.cwd() / ".cache"
@@ -132,7 +149,8 @@ class Safety:
             (name, c["name"])
             for name, _, _, _ in self.geometry.colliders
             for c in self.world["colliders"]
-            if c["label"] in self.assignment and name.startswith(self.assignment[c["label"]] + "_dex1_finger_link_")
+            if c["label"] in self.assignment
+            and any(name.startswith(prefix) for prefix in self.finger_prefixes[self.assignment[c["label"]]])
         ]
 
     def root_pose(self):
@@ -149,7 +167,7 @@ class Safety:
         for row in self.contacts.active.values():
             if path in (row["actor0"], row["actor1"]):
                 links.update(x.split("/")[-1] for x in (row["actor0"], row["actor1"]))
-        return all(any(n.startswith(side + "_dex1_finger_link_" + str(i)) for n in links) for i in (1, 2))
+        return all(any(name.startswith(prefix) for name in links) for prefix in self.finger_prefixes[side])
 
     def obstacles(self):
         result = []
@@ -172,7 +190,7 @@ class Safety:
             if body["label"] not in held:
                 continue
             side = self.assignment[body["label"]]
-            anchor = self.geometry.poses(self.previous, self.root_pose())[side + "_dex1_base_link"]
+            anchor = self.geometry.poses(self.previous, self.root_pose())[self.tool_links[side]]
             hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
             support = {}
             for c in obstacles:
@@ -187,7 +205,7 @@ class Safety:
             carried.append(
                 dict(
                     name=body["name"],
-                    anchor_link=side + "_dex1_base_link",
+                    anchor_link=self.tool_links[side],
                     vertices_local=hr.inv().apply(body["vertices"] - hp).tolist(),
                     support_contacts=support,
                 )
@@ -304,7 +322,7 @@ class Safety:
             if abs(velocity).max() > 1.2 or abs(acceleration).max() > 4.001:
                 raise RuntimeError("Native cup joint motion limit violation")
             expected = command_poses[arm.robot.ee_link_name]
-            goal = expected[:3, 3] + expected[:3, :3] @ [0.12, 0, 0]
+            goal = expected[:3, 3] + expected[:3, :3] @ arm.REACH
             hp, hr = arm.pose()
             if np.linalg.norm(goal - arm.grasp_point()) > 0.002 or (
                 Rotation.from_matrix(expected[:3, :3]) * hr.inv()

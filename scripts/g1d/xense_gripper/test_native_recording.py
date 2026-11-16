@@ -119,3 +119,51 @@ def test_native_room_contact_gate_includes_camera_brackets_and_preserves_ground_
     assert abs(rows[0]["impulse_ns"] - 0.01) < 1e-12
     camera["impulses"] = [[0, 0, 0]]
     assert unintended_room_contacts(payload, names) == []
+
+
+def test_native_cube_collision_triangles_preserve_exact_extent_and_winding():
+    import numpy as np
+    import trimesh
+
+    from scripts.g1d.xense_gripper.native_recording import cube_collision_triangles
+
+    points, faces = cube_collision_triangles(1.0)
+    mesh = trimesh.Trimesh(vertices=points, faces=faces, process=False)
+    assert mesh.is_watertight and mesh.is_winding_consistent
+    np.testing.assert_allclose(mesh.bounds, [[-0.5] * 3, [0.5] * 3])
+    assert abs(mesh.volume - 1.0) < 1e-12
+
+
+def test_fixed_base_recording_preserves_auxiliary_targets_without_body_commands(tmp_path, monkeypatch):
+    import io
+    import json
+
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.native_recording import NativeTactileRecorder
+
+    monkeypatch.setattr("scripts.g1d.xense_gripper.native_recording.CHANNELS", ())
+    recorder = NativeTactileRecorder.__new__(NativeTactileRecorder)
+    recorder.key = SimpleNamespace(
+        joint_names=["torso_Joint", "Yaw_Joint", "LZ_mt_Joint", "LZ_it_Joint"],
+        data=SimpleNamespace(
+            joint_pos=np.array([[0, 0.2, 0.0175, 0.0175]]),
+            joint_pos_target=np.array([[0, 0.2, 0.0175, 0.0175]]),
+            body_link_pose_w=np.empty((1, 0, 7)),
+        ),
+    )
+    recorder.env = NativeRgbAssociationTests().fixture()
+    recorder.env.robot_manager = SimpleNamespace()
+    recorder.env.sim = SimpleNamespace(sim=SimpleNamespace(current_time=2.0))
+    recorder.robots, recorder.views, recorder.labels = [], {}, []
+    recorder.monitor = SimpleNamespace(last_payload=None)
+    recorder.contact_stream = io.StringIO()
+    recorder.count = recorder.contact_count = 0
+    recorder.out = tmp_path
+    recorder.sample({}, "fixed_base")
+    frame = json.loads((tmp_path / "frames.jsonl").read_text())
+    assert frame["aux_action"] == {}
+    np.testing.assert_allclose(frame["target_m_or_rad"], [0, 0.2, 0.0175, 0.0175])
+    recorder.sample({"waist_joint_state": [0.1, 0.3], "lift_joint_state": [0.08]}, "body_command")
+    frame = json.loads((tmp_path / "frames.jsonl").read_text().splitlines()[-1])
+    np.testing.assert_allclose(frame["target_m_or_rad"], [0.1, 0.3, 0.04, 0.04])

@@ -12,8 +12,8 @@ import numpy as np
 from env.global_configs import ROBOTS_PATH
 from env.robot_manager.aurora_contract import (
     MAX_OPENING_M,
-    fixed_assembly_pairs,
     normalized_action,
+    planning_collision_contract as planning_contract,
     registered_tcp_offset as tcp_offset,
 )
 from scripts.g1d import scripted_demo as demo
@@ -72,20 +72,6 @@ class AuroraArm(demo.Arm):
         )
         self.endpoint_reached = bool(self.pose_reached and np.abs(self.previous_velocity).max() < 0.03)
         return target
-
-
-def planning_contract(path):
-    contract = json.loads(path.with_name("physics_contract.json").read_text())
-    pairs = list(contract["additional_internal_slider_carrier_pairs"])
-    pairs.extend(fixed_assembly_pairs(path.read_text()))
-    # URDF import already excludes directly joint-connected actor pairs.
-    pairs.extend(
-        (joint.find("parent").get("link"), joint.find("child").get("link"))
-        for joint in ET.parse(path).getroot().findall("joint")
-    )
-    for first, second in pairs:
-        contract["filtered_pairs"].setdefault(first, []).append(second)
-    return contract
 
 
 class SelfCollisionGuard:
