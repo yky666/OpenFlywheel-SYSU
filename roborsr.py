@@ -31,6 +31,7 @@ CANDIDATE_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v2")
 CANDIDATE_V3_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v3")
 CANDIDATE_V4_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v4")
 LEGACY_ROOT = OUTPUT_ROOT.with_name("roborsr_dex1")
+LEGACY_UI_ROOT = Path(__file__).resolve().parent / "roborsr_dex1"
 AURORA_ROOT = OUTPUT_ROOT.with_name("roborsr_aurora")
 
 
@@ -54,8 +55,11 @@ def legacy_route(handler, url):
     )
     if url.path == "/api/roborsr/grasp-v4":
         root = CANDIDATE_V4_ROOT
-    target = LEGACY_ROOT / relative
-    if not allowed or not target.resolve().is_relative_to(LEGACY_ROOT.resolve()):
+    root = LEGACY_ROOT
+    if relative in {"index.html", "app.js"} and (LEGACY_UI_ROOT / relative).is_file():
+        root = LEGACY_UI_ROOT
+    target = root / relative
+    if not allowed or not target.resolve().is_relative_to(root.resolve()):
         handler.send_json({"error": "历史回放文件路径无效"}, 400)
         return
     if not target.is_file():

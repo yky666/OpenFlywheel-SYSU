@@ -71,6 +71,28 @@ class RevisionHistory(unittest.TestCase):
 
 
 class LegacyArchive(unittest.TestCase):
+    def test_versioned_ui_survives_published_legacy_script_overwrite(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            published, versioned = root / "published", root / "versioned"
+            published.mkdir()
+            versioned.mkdir()
+            (published / "app.js").write_bytes(b"old-four-task-script")
+            (versioned / "app.js").write_bytes(b"versioned-five-task-script")
+            (versioned / "index.html").write_bytes(b"versioned-five-task-page")
+            (published / "data").mkdir()
+            (published / "data/towel.json").write_bytes(b"published-scene-videos")
+            with patch.object(roborsr, "LEGACY_ROOT", published), patch.object(roborsr, "LEGACY_UI_ROOT", versioned):
+                for filename, expected in [("app.js", b"versioned-five-task-script"), ("index.html", b"versioned-five-task-page"), ("data/towel.json", b"published-scene-videos")]:
+                    response = Handler("/roborsr/dex1/" + filename)
+                    self.assertTrue(roborsr.route(response))
+                    self.assertEqual(response.response[0], 200)
+                    self.assertEqual(response.wfile.getvalue(), expected)
+                (published / "app.js").write_bytes(b"another-older-publisher")
+                response = Handler("/roborsr/dex1/app.js")
+                roborsr.route(response)
+                self.assertEqual(response.wfile.getvalue(), b"versioned-five-task-script")
+
     def test_archived_page_data_video_and_traversal(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -80,7 +102,7 @@ class LegacyArchive(unittest.TestCase):
             (root / "data/qa-results.json").write_text('{"cases": []}')
             (root / "data/towel.json").write_text('{"cases": [1,2,3,4,5]}')
             (root / "media/folder.mp4").write_bytes(b"frozen-dex1-video")
-            with patch.object(roborsr, "LEGACY_ROOT", root):
+            with patch.object(roborsr, "LEGACY_ROOT", root), patch.object(roborsr, "LEGACY_UI_ROOT", root / "versioned-ui"):
                 page = Handler("/roborsr/dex1/?scene=office")
                 self.assertTrue(roborsr.route(page))
                 self.assertEqual(page.response[0], 200)
