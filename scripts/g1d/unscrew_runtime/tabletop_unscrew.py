@@ -20,6 +20,7 @@ from scripts.g1d.unscrew_runtime.robot import (
     planned_finger_positions,
     source_geometry,
 )
+from scripts.g1d.unscrew_runtime.tabletop_geometry import support_contact_allowed
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner, axial_orbit
@@ -257,6 +258,7 @@ class DesktopScrew:
                         initial_bottom_z=float(c["lo"][2]),
                         until_bottom_z=float(b["hi"][2] + 2 * self.g.margin + 1e-6),
                         initial_center_xy=c["vertices"].mean(0)[:2].tolist(),
+                        reference_pose_wxyz=self.t.bodies()["bottle"]["pose"],
                     )
                     for b in items
                     if b["label"] == "bottle" and self.g.overlap(c, b, 0.006)
@@ -394,11 +396,8 @@ class DesktopScrew:
                         raise RuntimeError("actual_cap_robot_clearance:" + link["name"])
                 for obstacle in (b for b in items if b["label"] != "cap"):
                     support = self.cap_support.get(body["name"], {}).get(obstacle["name"])
-                    if (
-                        support
-                        and support["initial_bottom_z"] - 0.0005 <= body["lo"][2] <= support["until_bottom_z"]
-                        and np.linalg.norm(body["vertices"].mean(0)[:2] - support["initial_center_xy"]) <= 0.002
-                    ):
+                    support_pose = m["raw"]["bodies"]["bottle"]["pose"] if obstacle["label"] == "bottle" else None
+                    if support_contact_allowed(body, support, support_pose):
                         continue
                     if self.g.overlap(body, obstacle, self.g.margin):
                         raise RuntimeError("actual_cap_scene_clearance:" + obstacle["name"])
@@ -966,13 +965,17 @@ class DesktopScrew:
         if not self.t.frames[-1]["metrics"]["cap"]["held"]:
             raise RuntimeError("cap_contact_lost_at_thread_end")
         lift_heights = (0.04, 0.06, 0.08, 0.10) if os.environ.get("DEX1_HARDWARE_LIMITS") == "1" else (0.10,)
+        separation_axis = np.array([0.0, 0.0, 1.0])
+        if os.environ.get("DEX1_HARDWARE_LIMITS") == "1":
+            bottle_pose = np.asarray(self.t.bodies()["bottle"]["pose"])
+            separation_axis = demo.from_wxyz(bottle_pose[3:]).apply(separation_axis)
         separation_proposals = []
         for height in lift_heights:
             before = len(self.frames)
             try:
                 self.move(
                     "right",
-                    right.grasp_point() + [0, 0, height],
+                    right.grasp_point() + separation_axis * height,
                     right.pose()[1],
                     70,
                     "separate_cap",

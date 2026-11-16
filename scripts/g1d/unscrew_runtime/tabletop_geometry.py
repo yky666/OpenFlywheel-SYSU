@@ -37,6 +37,23 @@ def face_planes(equations):
     return eq[np.sort(indices)]
 
 
+def support_contact_allowed(body, support, current_pose=None):
+    """Evaluate the original support bounds in its moving body's reference frame."""
+    if not support:
+        return False
+    vertices = body["vertices"]
+    if current_pose is not None and "reference_pose_wxyz" in support:
+        reference = np.asarray(support["reference_pose_wxyz"], float)
+        current = np.asarray(current_pose, float)
+        initial_rotation = Rotation.from_quat(np.r_[reference[4:], reference[3]])
+        current_rotation = Rotation.from_quat(np.r_[current[4:], current[3]])
+        vertices = initial_rotation.apply(current_rotation.inv().apply(vertices - current[:3])) + reference[:3]
+    return bool(
+        support["initial_bottom_z"] - 0.0005 <= vertices[:, 2].min() <= support["until_bottom_z"]
+        and np.linalg.norm(vertices.mean(0)[:2] - support["initial_center_xy"]) <= 0.002
+    )
+
+
 class RobotGeometry:
     def __init__(self, urdf, margin=0.003, physics_contract=None):
         self.urdf = Path(urdf)
@@ -297,11 +314,7 @@ class RobotGeometry:
                 support = body.get("support_contacts", {}).get(
                     obstacle["name"], body.get("support_contacts", {}).get(label)
                 )
-                if (
-                    support is not None
-                    and support["initial_bottom_z"] - 0.0005 <= item["lo"][2] <= support["until_bottom_z"]
-                    and np.linalg.norm(v.mean(0)[:2] - np.asarray(support["initial_center_xy"])) <= 0.002
-                ):
+                if support_contact_allowed(item, support):
                     continue
                 if self.overlap(item, obstacle, self.margin):
                     return False, dict(

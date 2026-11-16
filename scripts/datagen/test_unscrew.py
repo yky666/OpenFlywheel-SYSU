@@ -512,3 +512,28 @@ def test_cap_posture_searches_both_signs_of_the_same_forearm_angle():
     q, error = solve_grasp_posture(planner, seed, point, Rotation.identity(), 5)
     assert q[2] < 0 and error < 1e-6
     assert abs(np.rad2deg(np.arctan2(abs(q[2]), 0.3)) - 5) < 0.25
+
+
+def test_cap_neck_support_tracks_the_held_bottle_without_expanding_its_bounds():
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import support_contact_allowed
+
+    vertices = np.array([[-0.01, -0.01, 0.010], [0.01, 0.01, 0.011]])
+    support = dict(
+        initial_bottom_z=0.010,
+        until_bottom_z=0.011,
+        initial_center_xy=[0.0, 0.0],
+        reference_pose_wxyz=[0, 0, 0, 1, 0, 0, 0],
+    )
+    rotation = Rotation.from_euler("y", 0.01)
+    pose = np.r_[[0.001, 0.0, 0.0013], rotation.as_quat()[[3, 0, 1, 2]]]
+    moved = dict(vertices=rotation.apply(vertices) + pose[:3])
+    assert not support_contact_allowed(moved, support)
+    assert support_contact_allowed(moved, support, pose)
+    for offset in ([0.003, 0, 0], [0, 0, -0.001], [0, 0, 0.002]):
+        invalid = dict(vertices=rotation.apply(vertices + offset) + pose[:3])
+        assert not support_contact_allowed(invalid, support, pose)
+    assert support_contact_allowed(dict(vertices=vertices), support)
+    assert not support_contact_allowed(dict(vertices=vertices), None)

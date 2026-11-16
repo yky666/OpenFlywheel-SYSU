@@ -526,3 +526,45 @@ def test_shared_rack_entry_guide_is_fully_revalidated_before_reuse():
         plan = prepare.plan_open_entry(planner, goal, {"entry_joint_waypoints": guides})
     search.assert_called_once_with(planner, goal, allow_rrt=True)
     assert plan["source_guide_rejection"] == "new table collision"
+
+
+def test_transport_pressure_is_ramped_before_joint_carry():
+    from scripts.g1d.rack_native import motion_profile
+
+    profile = motion_profile()
+    profile.update(
+        transport_strategy="joint",
+        lift_assist_m=0,
+        place_endpoint_seed=[0.0] * 7,
+        transport_preload_m=0.002,
+        transport_pressure_steps=3,
+    )
+    with patch("scripts.g1d.rack_native.motion_profile", return_value=profile):
+        module = controller_module()
+    controller = module.DesktopFolder.__new__(module.DesktopFolder)
+    controller.arm = SimpleNamespace(
+        arm_key="arm",
+        grip_key="grip",
+        robot=SimpleNamespace(
+            gripper_joint_indices=[0, 1], gripper_scale=[0, 1], gripper_move={"sign": 1, "mimic": [None, 1, 0]}
+        ),
+    )
+    controller.key = SimpleNamespace(data=SimpleNamespace(joint_pos=np.array([[0.1, 0.1]])))
+    controller.robot = SimpleNamespace(grip={"grip": [0.8]}, hold={"arm": np.zeros(7)})
+    controller.allowed = []
+    requests = []
+
+    def emit(target, grip, phase, **kwargs):
+        requests.append((grip, phase, kwargs))
+        yield {"phase": phase}
+
+    controller.emit = emit
+    controller.hold = lambda count, phase, **kwargs: iter([{"phase": phase}])
+    controller.joint_transfer_to_slot = lambda: iter([{"phase": "transport"}])
+    controller.release_from_slot = lambda: iter([{"phase": "release"}])
+    with patch("scripts.g1d.rack_native.preload_opening", return_value=0.7):
+        actions = list(controller.transfer_to_goal())
+    np.testing.assert_allclose([r[0] for r in requests], [0.8, 0.75, 0.7])
+    assert all(r[2]["carry"] for r in requests)
+    assert [a["phase"] for a in actions][-3:] == ["rack_transport_pressure_settle", "transport", "release"]
+    assert controller.preload == 0.002

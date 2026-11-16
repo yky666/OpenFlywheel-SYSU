@@ -219,7 +219,11 @@ class DesktopFolder:
         if len(self.frames) >= 2700:
             raise RuntimeError("controller_step_budget")
         prior_grip = grip
-        if carry and self.adaptive_carry_pressure and phase not in ("lower_to_home", "low_release_dwell"):
+        if (
+            carry
+            and self.adaptive_carry_pressure
+            and phase not in ("lower_to_home", "low_release_dwell", "rack_transport_pressure")
+        ):
             # Propose the source preload as the folder settles. Aurora's
             # registered sensor clearance bounds the delivered jaw lead below.
             r = self.arm.robot

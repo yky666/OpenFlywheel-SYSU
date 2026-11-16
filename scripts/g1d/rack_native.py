@@ -15,6 +15,7 @@ from scripts.g1d.folder_runtime.expert import Episode as FolderEpisode, ReplayEp
 from scripts.g1d.folder_runtime.protocol import load
 from scripts.g1d.folder_runtime.shape import reconstruct as original_reconstruct
 from scripts.g1d.folder_runtime.telemetry import FolderTelemetry
+from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
 from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 from scripts.objects.file_rack_geometry import FLOOR, FRONT_HEIGHT, HEIGHT, placement_metrics, slot_bounds
@@ -68,6 +69,13 @@ def motion_profile():
     entry_seed = np.asarray(profile.get("grasp_endpoint_seed", [0.0] * 7), float)
     if entry_seed.shape != (7,) or not np.isfinite(entry_seed).all():
         raise ValueError("Invalid rack grasp endpoint seed")
+    transport_preload = profile.get("transport_preload_m")
+    if transport_preload is not None:
+        if not np.isfinite(transport_preload) or not 0 <= transport_preload <= 0.012:
+            raise ValueError("Transport preload exceeds the native grasp preload range")
+        steps = profile.get("transport_pressure_steps", 120)
+        if type(steps) is not int or steps <= 0:
+            raise ValueError("Transport pressure ramp requires a positive control count")
     if profile.get("transport_strategy") == "joint":
         seed = np.asarray(profile.get("place_endpoint_seed", []), float)
         retreat = np.asarray(profile.get("withdraw_offset_m", [0, -0.09, 0.10]), float)
@@ -415,6 +423,30 @@ def controller_module():
                         "rack_column_raise",
                         carry=True,
                     )
+                transport_preload = parameters.get("transport_preload_m")
+                if transport_preload is not None:
+                    start = self.robot.grip[self.arm.grip_key][0]
+                    robot = self.arm.robot
+                    fingers = demo.as_np(self.key.data.joint_pos[0, list(robot.gripper_joint_indices)])
+                    closing = preload_opening(
+                        fingers,
+                        start,
+                        robot.gripper_scale,
+                        robot.gripper_move["sign"],
+                        robot.gripper_move["mimic"],
+                        preload=transport_preload,
+                    )
+                    self.preload = float(transport_preload)
+                    for u in np.linspace(0, 1, parameters.get("transport_pressure_steps", 120)):
+                        smooth = u**3 * (10 + u * (-15 + 6 * u))
+                        yield from self.emit(
+                            self.robot.hold[self.arm.arm_key],
+                            float(start + (closing - start) * smooth),
+                            "rack_transport_pressure",
+                            allowed=self.allowed,
+                            carry=True,
+                        )
+                    yield from self.hold(30, "rack_transport_pressure_settle", carry=True)
                 yield from self.joint_transfer_to_slot()
                 if assist:
                     yield from self.lift_to(
