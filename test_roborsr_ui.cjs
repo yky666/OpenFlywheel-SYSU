@@ -58,3 +58,11 @@ assert.equal(unprovenHistory.qa_stages, null);
 
 const replayUpdater = html.slice(html.indexOf('function playFocusedReplay()'), html.indexOf("el('focused-replay').onchange"));
 assert.ok(replayUpdater.indexOf("el('focused-verdict').textContent") < replayUpdater.indexOf('if (loadedReplayKey===key) return;'));
+
+assert.equal(context.movementReplay([{frames:1}, {frames:933,id:'cap'}]).id, 'cap');
+assert.equal(context.movementReplay([{frames:1}]), undefined);
+assert.ok(context.replayStageSummary({frames:1,native_task_success:false}).includes('尚未执行抓取'));
+assert.ok(context.replayStageSummary({frames:933,error:"GraspFailure('segment_endpoint_unreachable_hover_target')"}).includes('尚未进入旋拧'));
+assert.ok(html.includes('id="focused-motion"'));
+assert.ok(html.includes('当前选择历史回合，手部姿态及 QA 对应该版本。'));
+console.log('RoboRSR planning-stop and movement replay checks passed');

@@ -1,3 +1,4 @@
+2026-11-16 Latest four-task native results and both RGB renders are published. Replay labels identify planning stops with only initial frames. Added recent movement replay selection, with historical episode posture/QA binding retained. 21 route/account tests and JS UI regressions pass.
 2026-11-16 Refresh preserves the selected replay verdict and position; unlimited-horizon debug episodes explicitly retain pending formal-time acceptance. UI tests pass.
 2026-11-16 Selected replay verdicts now follow that exact historical episode; absent per-episode QA/posture fields stay unverified. UI regression checks and syntax pass.
 2026-11-16 RoboRSR replay landing refresh
