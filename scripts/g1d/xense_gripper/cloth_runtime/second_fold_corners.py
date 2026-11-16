@@ -99,7 +99,9 @@ def actions(env, demo):
     from .second_corner_patch_plan import select_pair
 
     envelopes = {
-        a: GripperEnvelope(kin, "left" if a is left else "right", rotations[a], ROOT, table, clearance=0.001)
+        a: GripperEnvelope(
+            kin, "left" if a is left else "right", rotations[a], ROOT, table, clearance=0.0005 if a is left else 0.001
+        )
         for a in arms
     }
     offsets = {a: rotations[a].apply([demo.FINGER_TIPS, 0, 0]) for a in arms}
