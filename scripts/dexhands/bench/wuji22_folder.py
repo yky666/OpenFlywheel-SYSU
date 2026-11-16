@@ -156,7 +156,7 @@ class FolderTask(PhoneTask):
         guard.scene_allowed_pairs = [
             (name, "folder")
             for name, *_ in guard.geometry.colliders
-            if allow_target_contact and name.startswith(("r_thumb_", "r_index_"))
+            if allow_target_contact and self.telemetry.mapping["right"].get(name) in self.grasp_digits
         ]
 
     def finish_check(self):

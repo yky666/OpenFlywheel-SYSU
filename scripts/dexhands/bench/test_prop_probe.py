@@ -517,6 +517,60 @@ class PhonePivotTests(unittest.TestCase):
 
 
 class FolderFollowingTests(unittest.TestCase):
+    def test_folder_guard_uses_the_configured_opposing_fingers(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench.wuji22_folder import FolderTask
+
+        folder = dict(name="folder", vertices=np.zeros((8, 3)))
+        guard = SimpleNamespace(
+            geometry=SimpleNamespace(
+                colliders=[
+                    ("r_thumb_distal",),
+                    ("r_index_finger_middle",),
+                    ("r_middle_finger_middle",),
+                    ("r_ring_finger_middle",),
+                    ("r_palm",),
+                ]
+            )
+        )
+        arm = SimpleNamespace(arm_key="right")
+        expert = FolderTask.__new__(FolderTask)
+        expert.arm_mesh_guard = guard
+        expert.active_arm = arm
+        expert.grasp_hand = {}
+        expert.table_hull = dict(name="table")
+        expert.released = False
+        expert.inserting_index = True
+        expert.grasp_digits = ("thumb", "index", "middle")
+        expert.telemetry = SimpleNamespace(
+            mapping={
+                "right": {
+                    "r_thumb_distal": "thumb",
+                    "r_index_finger_middle": "index",
+                    "r_middle_finger_middle": "middle",
+                    "r_ring_finger_middle": "ring",
+                }
+            }
+        )
+        with patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", return_value=folder):
+            expert.refresh_folder_guard(arm)
+            self.assertEqual(
+                set(guard.scene_allowed_pairs),
+                {
+                    ("r_thumb_distal", "folder"),
+                    ("r_index_finger_middle", "folder"),
+                    ("r_middle_finger_middle", "folder"),
+                },
+            )
+            expert.grasp_digits = ("thumb", "index")
+            expert.refresh_folder_guard(arm)
+            self.assertNotIn(("r_middle_finger_middle", "folder"), guard.scene_allowed_pairs)
+            expert.inserting_index = False
+            expert.refresh_folder_guard(arm)
+            self.assertEqual(guard.scene_allowed_pairs, [])
+
     def test_wrist_follow_keeps_contact_material_point_and_bounds_turn(self):
         from scipy.spatial.transform import Rotation
 

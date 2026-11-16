@@ -1,5 +1,5 @@
-2026-11-16 Wuji2.2 full native/standard QA still pending; RGB/history/QA publisher active in runs/roborsr-grasp-v4-20261114.
-Cup 175 passed native entry and reached side-wall alignment; ended with a requested stop after identifying wait_pose resetting the configured hand to the global default. Base wait now preserves the current command.
-Forehand checks face the actual target vector from an outside wrist, supporting pitched overhand grasps; recovered Dex1-style edge sequencing remains in use. Folder source candidate coupled_flat_v178_folder.json passes contact, self/scene mesh and four IK goals.
-140 campaign preflight tests and 94 focused tests pass, lint/format pass. Full check blocked by existing missing qc_lerobot. Phone edge source search continues; source profiles carry no physical success credit.
-Cup/folder preflight fixture now supplies commanded hand state; retry 179/180 after the successful 140-test preflight. Cap174 reached actual cap contacts but tipped bottle at 15 degrees, with only two loaded right digits.
+2026-11-16 Wuji2.2 full native and standard QA remain pending; results and both RGB streams auto-publish from runs/roborsr-grasp-v4-20261114.
+Folder180 reached final alignment with exact IK, then the old hardcoded thumb/index allowance incorrectly rejected its configured middle finger. Guard now uses the configured registered digit mapping; no force, collision padding or reward threshold changed.
+36 prop regressions pass; full scripts/check.sh reaches platform collection but fails on existing missing qc_lerobot. Folder185 repeats the admitted forehand pose after this repair.
+Cap183 tests actual 33mm cap geometry, gentler closing and left bottle force feedback after174 tipped at15 degrees. Beans179 tests per-arm preshape-preserving waits and remains live.
+Phone186 reuses the admitted folder hand shape while aligning its span to the phone long axis; source-only admission and full native success remain unverified.
