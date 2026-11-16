@@ -18,6 +18,10 @@ class NativeHand:
         if robot.asset_name != "g1d_wuji_hand2_2":
             raise ValueError("Native full-task hand adapter is admitted only for Wuji2.2")
         self.robot, self.side = robot, side
+        import os
+
+        case = json.loads(os.environ.get("ROBORSR_CASE_JSON", "{}"))
+        self.contact_digits = set(case.get("grasp_contact_groups", {}).get("target", ["thumb", "index"]))
         self.key = env.robot_manager.robot_key[env.robot_manager.robot_list.index(robot)]
         self.origin = array(env.scene_manager.env_origins[0])
         root = Path(__file__).resolve().parents[2] / "Assets/Robots" / robot.asset_name
@@ -45,5 +49,5 @@ class NativeHand:
         return {
             path: self.links[path.rsplit("/", 1)[-1]]
             for path in paths
-            if self.links.get(path.rsplit("/", 1)[-1]) in {"thumb", "index"}
+            if self.links.get(path.rsplit("/", 1)[-1]) in self.contact_digits
         }

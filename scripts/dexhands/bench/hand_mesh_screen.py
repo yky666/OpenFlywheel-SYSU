@@ -83,7 +83,9 @@ class HandMeshScreen:
                     ) + np.fromstring(origin.get("xyz", "0 0 0"), sep=" ")
                 self.bodies.append((name, digit, chain, indices, RobotGeometry.hull(name, points)))
 
-    def clear(self, point, rotation, proposal, obstacles, allowed_label=None, reach=None):
+    def clear(
+        self, point, rotation, proposal, obstacles, allowed_label=None, reach=None, allowed_digits=("thumb", "index")
+    ):
         q = np.asarray(proposal["positions_rad"])
         root = np.asarray(point) - rotation.apply(proposal["pinch_midpoint_hand_frame_m"] if reach is None else reach)
         for name, digit, chain, indices, local in self.bodies:
@@ -100,7 +102,7 @@ class HandMeshScreen:
                 eq=np.c_[normal, local["eq"][:, 3] - normal @ p],
             )
             for obstacle in obstacles:
-                if obstacle["name"] == allowed_label and digit in ["thumb", "index"]:
+                if obstacle["name"] == allowed_label and digit in allowed_digits:
                     continue
                 if RobotGeometry.overlap(body, obstacle, 0.003):
                     return False, dict(hand_link=name, obstacle=obstacle["name"], margin_m=0.003)

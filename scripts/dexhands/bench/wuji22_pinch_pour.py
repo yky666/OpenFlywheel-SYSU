@@ -13,7 +13,7 @@ from scipy.spatial.transform import Rotation
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
 from scripts.dexhands.bench.contact_control import ClosureTrajectory
-from scripts.dexhands.bench.grasp_gate import GraspFailure
+from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.pose_plan import PosePlanner
@@ -71,7 +71,16 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         if self.model != "g1d_wuji_hand2_2":
             raise ValueError("Only Wuji2.2 is currently admitted")
         case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+        self.case = case
+        self.gate = GraspGate(required_digits=case.get("grasp_contact_groups"))
         self.proposals = case["cup_pinch_proposals"]
+        if case.get("grasp_contact_groups"):
+            self.telemetry.intended_pairs = {
+                tuple(sorted((self.telemetry.robot_root + "/" + name, self.telemetry.paths[label])))
+                for side, label in [("left", "source_cup"), ("right", "target_cup")]
+                for name, digit in self.telemetry.mapping[side].items()
+                if digit in set(case.get("grasp_contact_groups", {}).get(label, ["thumb", "index"]))
+            }
         self.pour_alignment = case.get("pour_alignment", {})
         self.case_frames = case.get("cup_pinch_frames", {})
         self.open_by_arm, self.closed_by_arm = {}, {}
@@ -81,7 +90,11 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.table_hull, self.table_paths = native_table(self)
         for arm, side in zip(self.arms, ["left", "right"]):
             proposal = self.proposals[side]
-            arm.REACH = np.asarray(proposal["open"]["pinch_midpoint_hand_frame_m"])
+            arm.REACH = np.asarray(
+                self.case_frames.get("source_cup" if side == "left" else "target_cup", {}).get(
+                    "grasp_reference_hand_frame_m", proposal["open"]["pinch_midpoint_hand_frame_m"]
+                )
+            )
             self.open_by_arm[arm.arm_key] = np.asarray(proposal["open"]["positions_rad"])
             self.closed_by_arm[arm.arm_key] = np.asarray(proposal["closed"]["positions_rad"])
             from pathlib import Path
@@ -187,7 +200,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             if arm.arm_key not in self.grasp_hand:
                 continue
             for name, *_ in guard.geometry.colliders:
-                if name.startswith((prefix + "thumb_", prefix + "index_")):
+                side = "left" if prefix == "l_" else "right"
+                if self.telemetry.mapping[side].get(name) in set(
+                    self.case.get("grasp_contact_groups", {}).get(label, ["thumb", "index"])
+                ):
                     allowed.append((name, label))
         guard.scene_allowed_pairs = allowed
 
@@ -246,21 +262,31 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     axis = Rotation.from_euler("z", yaw, degrees=True).apply([side * sign, 0, 0])
                     for swivel in [preferred["swivel_deg"]] if preferred else [0, -30, 30, -60, 60, -90, 90, 180]:
                         tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
-                        _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
+                        if preferred and "orientation_xyzw" in preferred:
+                            from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
+
+                            rotation = Rotation.from_quat(preferred["orientation_xyzw"])
+                            validate_forehand_frame(rotation, arm.REACH, "left" if index == 0 else "right")
+                        else:
+                            _, rotation = wrist_target(proposals["open"], point, axis, tangent, [0, 0, -1])
                         approach = point + (
                             preferred.get("approach_offset_m", [side * 0.07, 0, 0])
                             if preferred
                             else [side * 0.07, 0, 0]
                         )
+                        digits = tuple(self.case.get("grasp_contact_groups", {}).get(label, ["thumb", "index"]))
                         screen = self.hand_screens[arm.arm_key]
-                        open_clear, why = screen.clear(point, rotation, proposals["open"], obstacles)
+                        open_clear, why = screen.clear(
+                            point, rotation, proposals["open"], obstacles, reach=arm.REACH, allowed_digits=digits
+                        )
                         closed_clear, why_closed = screen.clear(
                             point,
                             rotation,
                             proposals["closed"],
                             obstacles,
                             allowed_label=label,
-                            reach=proposals["open"]["pinch_midpoint_hand_frame_m"],
+                            reach=arm.REACH,
+                            allowed_digits=digits,
                         )
                         if not open_clear or not closed_clear:
                             reports.append(
@@ -279,7 +305,14 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                             )
                             continue
                         path_clear = all(
-                            screen.clear(a + u * (b - a), rotation, proposals["open"], obstacles)[0]
+                            screen.clear(
+                                a + u * (b - a),
+                                rotation,
+                                proposals["open"],
+                                obstacles,
+                                reach=arm.REACH,
+                                allowed_digits=digits,
+                            )[0]
                             for a, b in [(approach + [0, 0, 0.07], approach), (approach, point)]
                             for u in np.linspace(0, 1, 21)
                         )

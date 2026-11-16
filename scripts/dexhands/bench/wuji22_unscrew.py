@@ -10,7 +10,7 @@ import numpy as np
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.grasp_gate import GraspFailure
-from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS, BimanualScrewProbe
+from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS, BimanualScrewProbe, screw_contact_groups
 from scripts.g1d.dexterous_contacts import build_finger_links
 
 
@@ -22,13 +22,13 @@ def moving_arm_sides(targets, previous, arm_keys):
     }
 
 
-def assigned_contacts(pairs, mapping):
+def assigned_contacts(pairs, mapping, required_groups=None):
     result = {}
     for side, body in [("left", "bottle"), ("right", "cap")]:
-        digits = {
-            mapping[side].get(link.split("/")[-1]) for link, target in pairs if target == body
-        } & SCREW_GRASP_DIGITS[side]
-        result[body] = "thumb" in digits and len(digits) >= 2
+        digits = {mapping[side].get(link.split("/")[-1]) for link, target in pairs if target == body}
+        required = (required_groups or {}).get("bottle" if body == "bottle" else "target")
+        digits &= set(required or SCREW_GRASP_DIGITS[side])
+        result[body] = set(required) <= digits if required else "thumb" in digits and len(digits) >= 2
     return result
 
 
@@ -38,7 +38,7 @@ def registered_metrics(raw, geometry):
     if raw["hand_model"] != "g1d_wuji_hand2_2":
         raise ValueError("Wuji 2.2 measured binding required")
     result = reconstruct(raw, geometry)
-    held = assigned_contacts(raw["gripper_pairs"], raw["finger_link_mapping"])
+    held = assigned_contacts(raw["gripper_pairs"], raw["finger_link_mapping"], raw.get("grasp_contact_groups"))
     for body in ["bottle", "cap"]:
         result[body]["held"] = held[body]
     result["mechanism"]["different_hands"] = held["bottle"] and held["cap"]
@@ -67,6 +67,8 @@ def create_telemetry(env, world):
             self.contacts = NativeContacts(
                 environment, self.obj.usd_prim_path + "/bottle", self.obj.usd_prim_path + "/cap", "/no_cradle"
             )
+            self.case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+            self.grasp_groups = screw_contact_groups(self.case)
             self.model = next(r.asset_name for r in environment.robot_manager.robot_list if r.type == "target")
             if self.model != "g1d_wuji_hand2_2":
                 raise ValueError("Wuji 2.2 native task binding required")
@@ -80,7 +82,7 @@ def create_telemetry(env, world):
                 tuple(sorted((robot_root + "/" + link, self.obj.usd_prim_path + "/" + body)))
                 for side, body in [("left", "bottle"), ("right", "cap")]
                 for link, digit in self.mapping[side].items()
-                if digit in SCREW_GRASP_DIGITS[side]
+                if digit in self.grasp_groups[side]
             }
             from scripts.g1d.unscrew_runtime.tabletop_screw import allowed_contact_pairs
 
@@ -105,6 +107,7 @@ def create_telemetry(env, world):
         def measure(self):
             frame = super().measure()
             raw = frame["raw"]
+            raw["grasp_contact_groups"] = self.case.get("grasp_contact_groups", {})
             payload = self.contacts.sample()
             if self.baseline is None:
                 self.baseline = copy.deepcopy(self.contacts.active)
@@ -248,7 +251,7 @@ class ScrewTask(BimanualScrewProbe):
             for side, label in [("left", "bottle"), ("right", "target")]
             if label in self.gate.acquired or (side == self.screw_new_side and not self.empty_cap_reset)
             for name, digit in self.telemetry.mapping[side].items()
-            if digit in SCREW_GRASP_DIGITS[side]
+            if digit in self.grasp_groups[side]
         ]
         allowed = allowed_contact_pairs(eligible, self.env.unscrew_world, self.telemetry.mapping)
         guard.scene_obstacles = tuple(
@@ -279,7 +282,7 @@ class ScrewTask(BimanualScrewProbe):
             allowed += [
                 (name, "cap")
                 for name, digit in self.telemetry.mapping["right"].items()
-                if digit in SCREW_GRASP_DIGITS["right"]
+                if digit in self.grasp_groups["right"]
             ]
         guard.scene_allowed_pairs = tuple(allowed)
 

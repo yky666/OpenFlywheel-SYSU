@@ -10,9 +10,13 @@ class GraspFailure(RuntimeError):
 
 
 class GraspGate:
-    def __init__(self, hold_frames=15, min_lift=0.05, max_slip=0.01, max_upright_deg=15):
+    def __init__(self, hold_frames=15, min_lift=0.05, max_slip=0.01, max_upright_deg=15, required_digits=None):
         self.hold_frames, self.min_lift, self.max_slip = hold_frames, min_lift, max_slip
         self.max_upright_deg = max_upright_deg
+        self.required_digits = {label: set(digits) for label, digits in (required_digits or {}).items()}
+        for digits in self.required_digits.values():
+            if "thumb" not in digits or len(digits) < 2 or not digits <= {"thumb", "index", "middle", "ring", "little"}:
+                raise ValueError("A thumb and registered opposing fingers are required")
         self.history = {}
         self.reference = {}
         self.acquired = set()
@@ -28,7 +32,11 @@ class GraspGate:
         if self.last_step.get(key) == step:
             return len(self.history.get(key, [])) >= self.hold_frames
         self.last_step[key] = step
-        valid = self.contact_ok(row) and (self.max_upright_deg is None or row["upright_deg"] <= self.max_upright_deg)
+        valid = (
+            self.contact_ok(row)
+            and self.required_digits.get(label, set()) <= set(row["fingers"])
+            and (self.max_upright_deg is None or row["upright_deg"] <= self.max_upright_deg)
+        )
         if stage == "lift":
             valid &= label in self.acquired and row["height"] >= self.min_lift
         history = self.history.setdefault(key, deque(maxlen=self.hold_frames))
@@ -55,7 +63,7 @@ class GraspGate:
             raise GraspFailure("unheld_cup_tipped_" + label)
 
     def require_held(self, label, row, airborne=False):
-        if not self.contact_ok(row):
+        if not self.contact_ok(row) or not self.required_digits.get(label, set()) <= set(row["fingers"]):
             raise GraspFailure("native_finger_contact_lost_" + label)
         if np.linalg.norm(np.asarray(row["relative"]) - self.reference[label]) > self.max_slip:
             raise GraspFailure("measured_cup_slip_" + label)

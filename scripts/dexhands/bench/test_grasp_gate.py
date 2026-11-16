@@ -21,6 +21,16 @@ def row(height=0.0, fingers=None, relative=None):
 
 
 class GateTests(unittest.TestCase):
+    def test_selected_three_finger_group_requires_every_loaded_digit(self):
+        gate = GraspGate(hold_frames=1, required_digits={"target": ["thumb", "index", "middle"]})
+        row = dict(fingers=["thumb", "index"], sensor_error=None, upright_deg=0, height=0.1, relative=[0, 0, 0])
+        self.assertFalse(gate.sample("target", 1, row, "grip"))
+        row["fingers"].append("middle")
+        self.assertTrue(gate.sample("target", 2, row, "grip"))
+        row["fingers"].remove("middle")
+        with self.assertRaises(GraspFailure):
+            gate.require_held("target", row)
+
     def test_folder_can_hang_during_lift_but_contacts_and_clearance_still_required(self):
         folder = GraspGate(hold_frames=3, max_upright_deg=None)
         cup = GraspGate(hold_frames=3)

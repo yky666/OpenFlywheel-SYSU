@@ -76,7 +76,8 @@ class PhoneTask(JointSegments, PropProbe):
         super().__init__(env)
         # Phone pickup need not remain upright; the unchanged native judge
         # requires the final phone to lie correctly inside the box.
-        self.gate = GraspGate(max_upright_deg=None)
+        self.grasp_digits = tuple(self.case.get("grasp_contact_groups", {}).get("target", ["thumb", "index"]))
+        self.gate = GraspGate(max_upright_deg=None, required_digits=self.case.get("grasp_contact_groups"))
         if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False
@@ -90,8 +91,16 @@ class PhoneTask(JointSegments, PropProbe):
         # Unused digits stay at their measured reset posture. The previous
         # generic tucked posture produced a native ring/pinky self-collision.
         if self.case.get("preserve_unused_reset", True):
-            self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
-            self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
+            from scripts.dexhands.bench.contact_control import digit_indices
+
+            unused = [
+                index
+                for digit, indices in digit_indices(self.active_arm.robot.gripper_joints_name).items()
+                if digit not in self.grasp_digits
+                for index in indices
+            ]
+            self.open_hand[unused] = self.hand[self.active_arm.grip_key][unused]
+            self.closed_hand[unused] = self.hand[self.active_arm.grip_key][unused]
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
         if self.expected_task == "g1d_put_phone_into_the_box":
             env.phone_monitor.update()
@@ -110,7 +119,7 @@ class PhoneTask(JointSegments, PropProbe):
         if waypoints is not None:
             waypoints = np.asarray(waypoints, float).copy()
             if self.case.get("preserve_unused_reset", True):
-                waypoints[:, 8:] = self.open_hand[8:]
+                waypoints[:, unused] = self.open_hand[unused]
         self.closure_path = (
             ClosureTrajectory(waypoints, contract["hands"]["right"], self.open_hand, self.closed_hand)
             if waypoints is not None
@@ -147,7 +156,7 @@ class PhoneTask(JointSegments, PropProbe):
         guard.scene_allowed_pairs = [
             (name, "phone")
             for name, *_ in guard.geometry.colliders
-            if (held or self.released) and name.startswith(("r_thumb_", "r_index_"))
+            if (held or self.released) and self.telemetry.mapping["right"].get(name) in self.grasp_digits
         ]
         if (
             held
@@ -198,7 +207,7 @@ class PhoneTask(JointSegments, PropProbe):
         if self.native_safety():
             raise GraspFailure("original_task_safety: " + self.native_safety())
         row = self.telemetry.sample()["target"]
-        if self.gate.acquired and not self.released and not {"thumb", "index"} <= set(row["fingers"]):
+        if self.gate.acquired and not self.released and not set(self.grasp_digits) <= set(row["fingers"]):
             raise GraspFailure("opposed_phone_contact_lost")
         if not self.released:
             if self.verified_lift and getattr(self, "placement_descent", False):
@@ -259,9 +268,18 @@ class PhoneTask(JointSegments, PropProbe):
                     if "closing_axis_object" in self.pinch_plan
                     else [0, 0, sign]
                 )
-                point, candidate = pinch_tcp_target(
-                    self.case["hand_proposal"], frame_proposal, material_point, closing_axis, tangent
-                )
+                fixed_frame = self.case.get("forehand_grasp_frame")
+                if fixed_frame:
+                    from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
+
+                    candidate = Rotation.from_quat(fixed_frame["orientation_xyzw"])
+                    arm.REACH = np.asarray(fixed_frame["grasp_reference_hand_frame_m"], float)
+                    validate_forehand_frame(candidate, arm.REACH, "right")
+                    point = material_point.copy()
+                else:
+                    point, candidate = pinch_tcp_target(
+                        self.case["hand_proposal"], frame_proposal, material_point, closing_axis, tangent
+                    )
                 for offset in (
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):
@@ -272,6 +290,8 @@ class PhoneTask(JointSegments, PropProbe):
                         self.case["hand_proposal"],
                         obstacles,
                         allowed_label=self.prop_label if self.pinch_plan.get("precurled_index") else None,
+                        reach=arm.REACH,
+                        allowed_digits=self.grasp_digits,
                     )
                     closed_clear, why_closed = self.hand_mesh_screen.clear(
                         point,
@@ -279,7 +299,8 @@ class PhoneTask(JointSegments, PropProbe):
                         self.case["closed_proposal"],
                         obstacles,
                         allowed_label=self.prop_label,
-                        reach=self.case["hand_proposal"]["pinch_midpoint_hand_frame_m"],
+                        reach=arm.REACH,
+                        allowed_digits=self.grasp_digits,
                     )
                     if not open_clear or not closed_clear:
                         reports.append(

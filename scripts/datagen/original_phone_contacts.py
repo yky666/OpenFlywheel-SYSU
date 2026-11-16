@@ -27,7 +27,7 @@ def forbidden_impulse(batches, identity, baseline_active):
             for robot, other in ((a, b), (b, a)):
                 finger = robot.split("/")[-1].startswith(("right_dex1_finger_link_1", "right_dex1_finger_link_2"))
                 if "finger_groups" in identity:
-                    finger = identity["finger_groups"].get(robot) in {"thumb", "index"}
+                    finger = identity["finger_groups"].get(robot) in {"thumb", "index", "middle", "ring", "little"}
                 intended |= robot in robots and finger and other == identity["phone_path"]
             if intended:
                 continue

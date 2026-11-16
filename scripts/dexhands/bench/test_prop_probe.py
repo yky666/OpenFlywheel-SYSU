@@ -208,6 +208,7 @@ class PropScopeTests(unittest.TestCase):
                 mapping={"left": {"l_thumb": "thumb"}, "right": {"r_index": "index", "r_wrist": "wrist"}}
             ),
         )
+        expert.grasp_groups = {"left": {"thumb", "index"}, "right": {"thumb", "index"}}
         BimanualScrewProbe.set_contact_scope(expert)
         self.assertEqual(expert.arm_mesh_guard.scene_allowed_pairs, ())
         BimanualScrewProbe.set_contact_scope(expert, "left")
@@ -389,6 +390,7 @@ class PhonePivotTests(unittest.TestCase):
             verified_lift=True,
             placement_descent=True,
         )
+        expert.grasp_digits = ("thumb", "index")
         PhoneTask.check_held(expert)
         gate.require_held.assert_called_once_with("target", row, airborne=False)
         gate.require_held.side_effect = GraspFailure("measured slip")
@@ -460,13 +462,19 @@ class PhonePivotTests(unittest.TestCase):
             return [value] if separate else value
 
         with patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", side_effect=hull):
+            expert.telemetry = SimpleNamespace(mapping={"right": {"r_thumb_tip": "thumb"}})
+            expert.grasp_digits = ("thumb", "index")
             PhoneTask.refresh_phone_guard(expert, arm)
             self.assertNotIn(("phone", "box"), guard.scene_allowed_pairs)
             expert.placement_descent = True
+            expert.telemetry = SimpleNamespace(mapping={"right": {"r_thumb_tip": "thumb"}})
+            expert.grasp_digits = ("thumb", "index")
             PhoneTask.refresh_phone_guard(expert, arm)
             self.assertIn(("phone", "box"), guard.scene_allowed_pairs)
             self.assertNotIn(("r_wrist", "box"), guard.scene_allowed_pairs)
             expert.verified_lift = False
+            expert.telemetry = SimpleNamespace(mapping={"right": {"r_thumb_tip": "thumb"}})
+            expert.grasp_digits = ("thumb", "index")
             PhoneTask.refresh_phone_guard(expert, arm)
             self.assertNotIn(("phone", "box"), guard.scene_allowed_pairs)
 
@@ -660,7 +668,13 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
         ):
             exec(
                 inspect.cleandoc(block),
-                {"self": expert, "np": np, "contract": contract, "ClosureTrajectory": ClosureTrajectory},
+                {
+                    "self": expert,
+                    "np": np,
+                    "contract": contract,
+                    "ClosureTrajectory": ClosureTrajectory,
+                    "unused": list(range(8, 20)),
+                },
             )
         np.testing.assert_array_equal(expert.closure_path.values[:, 8:], 0)
         np.testing.assert_array_equal(old_path[:, 8:], 0.3)

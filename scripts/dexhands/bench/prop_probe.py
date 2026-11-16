@@ -19,6 +19,14 @@ from scripts.g1d.dexterous_prop_adapter import validate_hand_target, wrist_targe
 SCREW_GRASP_DIGITS = {"left": {"thumb", "index", "middle", "ring", "little"}, "right": {"thumb", "index"}}
 
 
+def screw_contact_groups(case):
+    groups = case.get("grasp_contact_groups", {})
+    return {
+        side: set(groups.get(label, SCREW_GRASP_DIGITS[side]))
+        for side, label in [("left", "bottle"), ("right", "target")]
+    }
+
+
 class PropTelemetry:
     def __init__(self, expert, output):
         from scripts.datagen.original_phone_contacts import NativeContacts
@@ -39,7 +47,10 @@ class PropTelemetry:
         self.robot_root = str(Path(self.contacts.robot_paths[0]).parent)
         key = expert.active_arm.key
         self.finger_body_names = [
-            name for name in key.body_names if self.mapping["right"].get(name) in {"thumb", "index"}
+            name
+            for name in key.body_names
+            if self.mapping["right"].get(name)
+            in set(expert.case.get("grasp_contact_groups", {}).get("target", ["thumb", "index"]))
         ]
         self.finger_body_indices = [key.body_names.index(name) for name in self.finger_body_names]
         self.step, self.rows = None, None
@@ -118,7 +129,7 @@ class PropProbe(FeedbackPour):
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand, thumb_first=0)
         self.planners = {a.arm_key: PosePlanner(a, self.model) for a in self.arms}
         self.grip_height, self.planning_reports = {}, {}
-        self.phase, self.gate = "initial", GraspGate()
+        self.phase, self.gate = "initial", GraspGate(required_digits=self.case.get("grasp_contact_groups"))
         self.telemetry = PropTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
 
     def actions(self):
@@ -212,6 +223,10 @@ def screw_grasp_frame(proposal, point, side, frame):
     if side not in {"left", "right"}:
         raise ValueError("Registered left or right hand required")
     rotation = base.demo.Rotation.from_quat(quaternion)
+    if frame.get("forehand_required"):
+        from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
+
+        validate_forehand_frame(rotation, reference, side)
     sign = -1 if side == "left" else 1
     offset = -rotation.apply(reference)
     if sign * offset[0] <= 0 or np.dot(rotation.apply([0, sign, 0]), -offset) <= 0:
@@ -238,6 +253,7 @@ class BimanualScrewTelemetry:
         from scripts.datagen.original_phone_contacts import NativeContacts
 
         self.expert = expert
+        self.grasp_groups = screw_contact_groups(expert.case)
         asset_label = expert.case.get("screw_asset_label", "target")
         self.obj = expert.layout.get_scene_object(0, expert.layout.get_instance_name(0, asset_label))
         self.paths = {
@@ -254,7 +270,7 @@ class BimanualScrewTelemetry:
             tuple(sorted((self.robot_root + "/" + link, self.paths[label])))
             for side, label in [("left", "bottle"), ("right", "target")]
             for link, digit in self.mapping[side].items()
-            if digit in SCREW_GRASP_DIGITS[side]
+            if digit in self.grasp_groups[side]
         }
         import omni.usd
         from pxr import Usd, UsdGeom
@@ -350,6 +366,7 @@ class BimanualScrewProbe(PropProbe):
         super().__init__(env)
         self.telemetry.close()
         self.objects = ["bottle", "target"]
+        self.grasp_groups = screw_contact_groups(self.case)
         self.arm_by_side = {
             side: next(a for a in self.arms if a.arm_key.startswith(side)) for side in ["left", "right"]
         }
@@ -386,7 +403,7 @@ class BimanualScrewProbe(PropProbe):
             for side, label in [("left", "bottle"), ("right", "target")]
             if label in self.gate.acquired or side == new_side
             for name, digit in self.telemetry.mapping[side].items()
-            if digit in SCREW_GRASP_DIGITS[side]
+            if digit in self.grasp_groups[side]
         )
 
     def preshape_hand(self, arm, target, orders, label):

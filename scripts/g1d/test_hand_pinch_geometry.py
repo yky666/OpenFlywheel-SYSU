@@ -108,6 +108,35 @@ class FolderNativeHandTest(unittest.TestCase):
 
 
 class PadOppositionTest(unittest.TestCase):
+    def test_forehand_rejects_reverse_fingers_with_same_inward_palm(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.cup_grasp_demo import side_grasp
+        from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
+
+        for side, sign in [("left", -1), ("right", 1)]:
+            rotation, reference = side_grasp(HANDS["g1d_wuji_hand2_2"], sign, 0.03)
+            check = validate_forehand_frame(rotation, reference, side)
+            self.assertGreater(check["fingers_forward_cosine"], 0.99)
+            reversed_rotation = Rotation.from_rotvec(rotation.apply([0, sign, 0]) * np.pi) * rotation
+            with self.assertRaises(ValueError):
+                validate_forehand_frame(reversed_rotation, reference, side)
+
+    def test_group_solver_retains_all_hand_joints_and_three_surface_witnesses(self):
+        from scripts.g1d.hand_pad_geometry import HandPadGeometry
+
+        root = Path(__file__).resolve().parents[2] / "Assets/Robots/g1d_wuji_hand2_2"
+        contract = json.loads((root / "model_contract.json").read_text())
+        geometry = HandPadGeometry(root / "robot.urdf", contract["hands"]["right"], ("index", "middle"))
+        seed = np.array(HANDS["g1d_wuji_hand2_2"].closed)
+        points, normals = geometry.pad_geometry(seed)
+        result = geometry.solve_targets(seed, points, normals)
+        self.assertEqual(result["contact_digits"], ["thumb", "index", "middle"])
+        self.assertEqual(len(result["positions_rad"]), 20)
+        self.assertLess(max(result["endpoint_errors_m"]), 1e-5)
+        np.testing.assert_array_equal(result["positions_rad"][12:], seed[12:])
+        self.assertFalse(result["native_grasp_validated"])
+
     def test_source_pad_normals_oppose_on_both_registered_hands(self):
         import xml.etree.ElementTree as ET
 

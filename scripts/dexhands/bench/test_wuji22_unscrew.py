@@ -55,6 +55,14 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_registered_three_finger_cap_requires_middle_contact(self):
+        raw, geometry = fixture()
+        raw["grasp_contact_groups"] = {"target": ["thumb", "index", "middle"]}
+        raw["finger_link_mapping"]["right"]["r_middle"] = "middle"
+        self.assertFalse(registered_metrics(raw, geometry)["cap"]["held"])
+        raw["gripper_pairs"].append(("/robot/r_middle", "cap"))
+        self.assertTrue(registered_metrics(raw, geometry)["cap"]["held"])
+
     def test_configured_short_stroke_reaches_the_native_twist_entry(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch

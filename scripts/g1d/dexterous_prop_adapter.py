@@ -66,3 +66,23 @@ def released(active, target_actor, robot_root):
             if other.startswith(prefix):
                 return False
     return True
+
+
+def validate_forehand_frame(rotation, reference, side):
+    """Require an outside palm and forward fingers in the fixed-base scene frame."""
+    if side not in {"left", "right"}:
+        raise ValueError("Registered hand side required")
+    reference = np.asarray(reference, float)
+    if reference.shape != (3,) or not np.isfinite(reference).all():
+        raise ValueError("Finite hand reference required")
+    sign = -1 if side == "left" else 1
+    palm = rotation.apply([0, sign, 0])
+    fingers = rotation.apply([0, 0, -1])
+    root_offset = -rotation.apply(reference)
+    if -sign * palm[0] < 0.5 or fingers[1] < 0.5 or sign * root_offset[0] <= 0:
+        raise ValueError("Forehand requires the outer palm facing inward and fingers pointing forward")
+    return dict(
+        palm_inward_cosine=float(-sign * palm[0]),
+        fingers_forward_cosine=float(fingers[1]),
+        wrist_outside_m=float(sign * root_offset[0]),
+    )

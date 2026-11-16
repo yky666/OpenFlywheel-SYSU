@@ -57,7 +57,7 @@ class GraspTelemetry:
             tuple(sorted((self.robot_root + "/" + link, self.paths[label])))
             for side, label in zip(["left", "right"], expert.objects)
             for link, digit in self.mapping[side].items()
-            if digit in {"thumb", "index"}
+            if digit in set(getattr(expert, "case", {}).get("grasp_contact_groups", {}).get(label, ["thumb", "index"]))
         }
         self.max_forbidden_impulse = 0.0
         self.last_step, self.rows = None, None
