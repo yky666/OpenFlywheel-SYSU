@@ -6,6 +6,40 @@ from scripts.dexhands.bench.joint_segments import JointSegments, lift_reference,
 
 
 class JointSegmentsTests(unittest.TestCase):
+    def test_precontact_scope_only_allows_selected_digits_on_the_assigned_cup(self):
+        import inspect
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+        source = inspect.getsource(OpposedPinchPour.refresh_scene_guard)
+        source = source[source.index("        allowed = []") :]
+        guard = SimpleNamespace(
+            geometry=SimpleNamespace(
+                colliders=[(name,) for name in ["l_thumb_tip", "l_middle_tip", "l_wrist", "r_index_tip", "r_wrist"]]
+            )
+        )
+        expert = SimpleNamespace(
+            arms=[SimpleNamespace(arm_key="left"), SimpleNamespace(arm_key="right")],
+            objects=["source_cup", "target_cup"],
+            grasp_hand={},
+            precontact_label="source_cup",
+            case={
+                "precontact_group_contacts": True,
+                "grasp_contact_groups": {"source_cup": ["thumb", "index", "middle"]},
+            },
+            telemetry=SimpleNamespace(
+                mapping={"left": {"l_thumb_tip": "thumb", "l_middle_tip": "middle"}, "right": {"r_index_tip": "index"}}
+            ),
+        )
+        exec(inspect.cleandoc(source), {"self": expert, "guard": guard})
+        self.assertEqual(
+            set(guard.scene_allowed_pairs), {("l_thumb_tip", "source_cup"), ("l_middle_tip", "source_cup")}
+        )
+        expert.case["precontact_group_contacts"] = False
+        exec(inspect.cleandoc(source), {"self": expert, "guard": guard})
+        self.assertEqual(guard.scene_allowed_pairs, [])
+
     def test_cup_constructor_preserves_native_table_height_for_pour_stage(self):
         from types import SimpleNamespace
         from unittest.mock import patch

@@ -197,7 +197,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         guard.scene_obstacles = [self.table_hull] + [piece for pieces in hulls.values() for piece in pieces]
         allowed = []
         for arm, label, prefix in zip(self.arms, self.objects, ["l_", "r_"]):
-            if arm.arm_key not in self.grasp_hand:
+            precontact = self.case.get("precontact_group_contacts") and label == getattr(self, "precontact_label", None)
+            if arm.arm_key not in self.grasp_hand and not precontact:
                 continue
             for name, *_ in guard.geometry.colliders:
                 side = "left" if prefix == "l_" else "right"
@@ -246,6 +247,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.profile = profile
 
     def plan(self, index, arm, label):
+        if self.case.get("precontact_group_contacts"):
+            self.precontact_label = label
         self.refresh_scene_guard(arm)
         self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_by_arm[arm.arm_key]
         centre, _, _, bottom, _ = self.object(label)
@@ -277,7 +280,13 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                         digits = tuple(self.case.get("grasp_contact_groups", {}).get(label, ["thumb", "index"]))
                         screen = self.hand_screens[arm.arm_key]
                         open_clear, why = screen.clear(
-                            point, rotation, proposals["open"], obstacles, reach=arm.REACH, allowed_digits=digits
+                            point,
+                            rotation,
+                            proposals["open"],
+                            obstacles,
+                            allowed_label=label if self.case.get("precontact_group_contacts") else None,
+                            reach=arm.REACH,
+                            allowed_digits=digits,
                         )
                         closed_clear, why_closed = screen.clear(
                             point,
@@ -310,6 +319,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                                 rotation,
                                 proposals["open"],
                                 obstacles,
+                                allowed_label=label if self.case.get("precontact_group_contacts") else None,
                                 reach=arm.REACH,
                                 allowed_digits=digits,
                             )[0]

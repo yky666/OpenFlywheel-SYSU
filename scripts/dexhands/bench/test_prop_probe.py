@@ -9,6 +9,30 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_pose_wait_keeps_the_current_hand_until_certified_preshape(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench.beans_feedback import FeedbackPour
+        from scripts.dexhands.bench.prop_probe import PropProbe
+        from scripts.dexhands.cup_grasp_demo import HANDS
+
+        expert = PropProbe.__new__(PropProbe)
+        expert.profile = HANDS["g1d_wuji_hand2_2"]
+        original = expert.profile
+        expert.hand = {"right_hand": np.zeros(20)}
+        arm = SimpleNamespace(grip_key="right_hand")
+        observed = []
+
+        def pose_wait(self, *args):
+            observed.append(self.profile.preshape.copy())
+            yield {}
+
+        with patch.object(FeedbackPour, "wait_pose", pose_wait):
+            list(expert.wait_pose(arm, "target", np.zeros(3), Rotation.identity()))
+        np.testing.assert_array_equal(observed[0], np.zeros(20))
+        self.assertIs(expert.profile, original)
+
     def test_power_wrap_uses_cylinder_reference_and_rejects_inward_palm(self):
         from scripts.dexhands.bench.prop_probe import screw_grasp_frame
         from scripts.dexhands.cup_grasp_demo import HANDS, side_grasp

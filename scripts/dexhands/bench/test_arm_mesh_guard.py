@@ -95,6 +95,7 @@ class ArmMeshGuardTest(unittest.TestCase):
         expert.arms, expert.objects, expert.grasp_hand = [arm], ["source_cup"], {"left": np.zeros(20)}
         expert.arm_mesh_guard = SimpleNamespace(geometry=geometry)
         expert.table_hull = table
+        expert.case = {}
         expert.collision_hulls = lambda label: [cup]
         expert.refresh_scene_guard(arm)
         carried = expert.arm_mesh_guard.scene_carried

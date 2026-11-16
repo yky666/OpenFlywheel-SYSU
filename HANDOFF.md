@@ -1,5 +1,5 @@
-2026-11-16 User requires forehand, grouped-digit opposition for all four Wuji2.2 tasks; former two-pad orientation trials are superseded.
-Added inward/downward-palm and approach-relative forward-finger frames, explicit thumb+index+middle surface targets, configured native contact scopes and three-digit loaded-contact gates. Left bottle grasp stays at its existing measured frame.
-Source candidates in forehand_group_candidates_v115.json and v116.json; geometry fits do not count as native success. New private native cases use these candidates.
-Validation: 149 tests and 8 subtests pass; lint/format pass. Full check still fails collection on existing missing qc_lerobot.
-Full-task/native QA success remains pending; retain failure videos, GPU0 is authorized, publish through the existing r2s pipeline.
+2026-11-16 Forehand grouped-digit Wuji2.2 adaptation remains in native debug, full-task success pending.
+Phone source geometry axes verified at 78.88 x 163.45 x 13.2 mm; whole-hand/table clearance still rejects current candidates.
+Fixed inherited pose wait applying a future hand preshape prematurely, causing cap index/middle collisions before certified closure.
+Cups allow explicitly selected finger-to-assigned-cup precontact only, with three-digit loaded hold/lift gates retained.
+54 focused tests pass and lint/format pass; full check blocked by existing missing qc_lerobot. Public native/QA success remains 0.

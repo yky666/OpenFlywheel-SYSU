@@ -132,6 +132,15 @@ class PropProbe(FeedbackPour):
         self.phase, self.gate = "initial", GraspGate(required_digits=self.case.get("grasp_contact_groups"))
         self.telemetry = PropTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
 
+    def wait_pose(self, arm, label, point, rotation, frames=450):
+        # Keep the current hand target until an explicitly certified preshape.
+        profile = self.profile
+        self.profile = profile._replace(preshape=self.hand[arm.grip_key].copy())
+        try:
+            yield from super().wait_pose(arm, label, point, rotation, frames)
+        finally:
+            self.profile = profile
+
     def actions(self):
         arm = self.active_arm
         self.phase = "plan_task_specific_pinch"
