@@ -109,12 +109,22 @@ class FolderNativeHandTest(unittest.TestCase):
 
 class PadOppositionTest(unittest.TestCase):
     def test_source_pad_normals_oppose_on_both_registered_hands(self):
+        import xml.etree.ElementTree as ET
+
+        import trimesh
+
         from scripts.g1d.hand_pad_geometry import HandPadGeometry
 
         root = Path(__file__).resolve().parents[2] / "Assets/Robots/g1d_wuji_hand2_2"
         contract = json.loads((root / "model_contract.json").read_text())
         for side, y in [("left", -0.06), ("right", 0.06)]:
             geometry = HandPadGeometry(root / "robot.urdf", contract["hands"][side])
+            links = {link.get("name"): link for link in ET.parse(root / "robot.urdf").getroot().findall("link")}
+            for digit, offset in zip(["thumb", "index"], geometry.pad_offsets):
+                mesh_path = root / links[geometry.tips[digit]].find("collision/geometry/mesh").get("filename")
+                mesh = trimesh.load(mesh_path, force="mesh").convex_hull
+                _, distance, _ = trimesh.proximity.closest_point_naive(mesh, np.asarray(offset).reshape(1, 3))
+                self.assertLess(float(distance[0]), 1e-8)
             for gap in [0.085, 0.06]:
                 result = geometry.solve(HANDS["g1d_wuji_hand2_2"].closed, gap, [0.02, y, -0.10])
                 self.assertLess(max(result["pad_normal_errors_deg"]), 15)
