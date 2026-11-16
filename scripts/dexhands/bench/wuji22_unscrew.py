@@ -637,6 +637,9 @@ class ScrewTask(BimanualScrewProbe):
         yield from self.close_cap(self.telemetry.bodies()["cap"][0], reset_rotation)
 
     def actions(self):
+        maximum_stroke = float(self.case.get("thread_stroke_deg", 60))
+        if not np.isfinite(maximum_stroke) or not 2 <= maximum_stroke <= 60:
+            raise ValueError("Thread stroke must be finite and within 2 to 60 degrees")
         yield from super().actions()
         right = self.arm_by_side["right"]
         reset_rotation = right.pose()[1]
@@ -674,7 +677,7 @@ class ScrewTask(BimanualScrewProbe):
                 if not obj.release_events:
                     raise GraspFailure("native_thread_end_not_released_after_bounded_pull")
                 break
-            requested = min(60, max(2, 720 - np.degrees(before) + 2))
+            requested = min(maximum_stroke, max(2, 720 - np.degrees(before) + 2))
             before_controls = int(self.env.take_action_cnt[0])
             candidates = sorted({min(requested, stroke) for stroke in [60, 45, 30, 15, 5, 2]}, reverse=True)
             for degrees in candidates:

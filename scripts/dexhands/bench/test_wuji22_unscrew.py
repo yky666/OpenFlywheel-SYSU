@@ -55,6 +55,34 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_configured_short_stroke_reaches_the_native_twist_entry(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        expert = ScrewTask.__new__(ScrewTask)
+        expert.case = {"thread_stroke_deg": 15}
+        expert.arm_by_side = {"right": SimpleNamespace(pose=lambda: (np.zeros(3), Rotation.identity()))}
+        expert.hold_native = lambda *args: iter(())
+        expert.thread_velocity_limit, expert.thread_acceleration_limit = 0.8, 1.5
+        expert.thread_position_gain, expert.thread_lead_rad = 3, np.radians(10)
+        expert.planning_reports = {}
+        expert.env = SimpleNamespace(take_action_cnt=[0], step_lim=1)
+        expert.telemetry = SimpleNamespace(obj=SimpleNamespace(angle=0, release_events=[]))
+        expert.thread_stroke = Mock(side_effect=RuntimeError("captured native stroke"))
+        with patch.object(BimanualScrewProbe, "actions", return_value=iter(())):
+            with self.assertRaisesRegex(RuntimeError, "captured native stroke"):
+                list(expert.actions())
+        self.assertAlmostEqual(expert.thread_stroke.call_args.args[1], np.radians(15))
+        expert.case["thread_stroke_deg"] = float("nan")
+        with self.assertRaises(ValueError):
+            next(expert.actions())
+
     def test_cap_grasp_servo_slews_measured_pose_and_requires_motor_clearance(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
@@ -616,6 +644,7 @@ class NativeWujiScrewTests(unittest.TestCase):
         from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
 
         expert = ScrewTask.__new__(ScrewTask)
+        expert.case = {}
         obj = SimpleNamespace(angle=4 * np.pi - 0.001, release_events=[])
         right = SimpleNamespace(
             arm_key="right", pose=lambda: (np.zeros(3), Rotation.identity()), grasp_point=lambda: np.zeros(3)

@@ -51,6 +51,23 @@ def upright_release_target(box_centre, box_top, points, rotation, clearance, tip
     return centre
 
 
+def release_lean_rotation(rotation, direction, degrees):
+    """Lean a held upright phone toward the intended gravity-assisted landing."""
+    angle = float(degrees)
+    if not np.isfinite(angle) or not 0 <= angle <= 30:
+        raise ValueError("Phone release lean must be finite and within 30 degrees")
+    if angle == 0:
+        return rotation
+    direction = np.asarray(direction, float)
+    if direction.shape != (3,) or not np.isfinite(direction).all() or abs(direction[2]) > 1e-8:
+        raise ValueError("Horizontal finite phone tipping direction required")
+    length = np.linalg.norm(direction)
+    if length < 1e-8:
+        raise ValueError("Nonzero phone tipping direction required")
+    axis = np.cross([0, 0, 1], direction / length)
+    return Rotation.from_rotvec(axis * np.radians(angle)) * rotation
+
+
 class PhoneTask(JointSegments, PropProbe):
     prop_label = "phone"
     expected_task = "g1d_put_phone_into_the_box"
@@ -298,6 +315,16 @@ class PhoneTask(JointSegments, PropProbe):
         if rotation is None:
             raise GraspFailure("no_reachable_lateral_phone_pinch")
         self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
+        empty_offset = self.case.get("empty_hand_clearance_offset_m")
+        if empty_offset is not None:
+            empty_offset = np.asarray(empty_offset, float)
+            if empty_offset.shape != (3,) or not np.isfinite(empty_offset).all():
+                raise ValueError("Finite empty-hand clearance offset required")
+            clearance = arm.grasp_point() + empty_offset
+            empty_rotation = arm.pose()[1]
+            empty_hand = self.hand[arm.grip_key].copy()
+            yield from self.move(arm, clearance, empty_rotation, empty_hand, 60, "empty_clearance_" + self.prop_label)
+            yield from self.wait_pose(arm, "target", clearance, empty_rotation)
         self.phase = "preshape_" + self.prop_label + "_at_home"
         hand_start = self.hand[arm.grip_key].copy()
         home_q = arm.q().copy()
@@ -456,6 +483,8 @@ class PhoneTask(JointSegments, PropProbe):
             if not np.isfinite([yaw, clearance]).all() or not 0.005 <= clearance <= 0.02:
                 raise ValueError("Bounded upright phone release proposal required")
             desired_phone = box_rotation * Rotation.from_euler("z", yaw, degrees=True) * phone_rotation
+            lean = float(self.case.get("phone_release_lean_deg", 0))
+            desired_phone = release_lean_rotation(desired_phone, self.case.get("phone_tip_direction_world"), lean)
             goal_centre = upright_release_target(
                 box_centre,
                 box_top,
@@ -476,6 +505,7 @@ class PhoneTask(JointSegments, PropProbe):
                 goal_centre[2] = floor[2] + floor_clearance - desired_phone.apply(points)[:, 2].min()
             self.planning_reports["phone_release_proposal"] = dict(
                 mode="upright_release",
+                release_lean_deg=lean,
                 bottom_above_rim_m=clearance if floor_clearance is None else None,
                 bottom_above_floor_m=floor_clearance,
                 native_validated=False,

@@ -666,6 +666,20 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
         np.testing.assert_array_equal(old_path[:, 8:], 0.3)
         np.testing.assert_array_equal(expert.closure_path.target(1), closed)
 
+    def test_phone_release_lean_follows_the_intended_landing_direction(self):
+        from scripts.dexhands.bench.wuji22_phone import release_lean_rotation
+
+        for direction in [[-1, 0, 0], [0, 1, 0]]:
+            tilted = release_lean_rotation(Rotation.identity(), direction, 15)
+            vertical = tilted.apply([0, 0, 1])
+            self.assertGreater(np.dot(vertical, direction), 0)
+            self.assertAlmostEqual(np.degrees(tilted.magnitude()), 15)
+        original = Rotation.from_euler("z", 0.2)
+        self.assertIs(release_lean_rotation(original, None, 0), original)
+        for direction, angle in [([0, 0, 0], 15), ([0, 0, 1], 15), ([-1, 0, 0], 31)]:
+            with self.assertRaises(ValueError):
+                release_lean_rotation(original, direction, angle)
+
     def test_phone_withdrawal_reuses_verified_above_pose(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
