@@ -378,7 +378,7 @@ def actions(env, demo):
         return "left" if a is left else "right"
 
     values = {n: float(data.joint_pos[0, j]) for j, n in enumerate(left.key.joint_names)}
-    frames, checkpoints = corner_arc_frames(
+    frames, _ = corner_arc_frames(
         kin,
         values,
         {side_of(a): corners[a] for a in arms},
@@ -406,14 +406,6 @@ def actions(env, demo):
             commands.append(command)
         return commands
 
-    def checkpoint_frame(number):
-        target = checkpoints[number]
-        names = ["torso_Joint"] + kin.arm_names("left") + kin.arm_names("right")
-        for index, state in enumerate(frames):
-            if all(abs(state[name] - target[name]) < 1e-10 for name in names):
-                return index
-        raise RuntimeError("Attained arc checkpoint missing")
-
     env.fold_phase = "second_corner_arc"
     yield from validate_commands(commands_for(frames, closed), "second_corner_arc")
     body["waist_joint_state"] = [frames[-1]["torso_Joint"], frames[-1]["Yaw_Joint"]]
@@ -426,9 +418,10 @@ def actions(env, demo):
     yield from hold(30, 1.0, "second_release")
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Full opening did not detach both corner grasps")
-    peak_index = checkpoint_frame(60)
-    retreat = list(reversed(frames[peak_index:]))
-    env.fold_phase = "second_retreat"
-    yield from validate_commands(commands_for(retreat, 1.0), "second_retreat")
-    body["waist_joint_state"] = [retreat[-1]["torso_Joint"], retreat[-1]["Yaw_Joint"]]
+    # Retain the achieved waist pose and clear the stack vertically. Reversing
+    # the low arc with open fingers swept through and unfolded the placed cloth.
+    planned_body.update(torso_Joint=frames[-1]["torso_Joint"], Yaw_Joint=frames[-1]["Yaw_Joint"])
+    retreat = {a: a.grasp_point() + [0, 0, 0.08] for a in arms}
+    yield from path(retreat, 120, 1.0, "second_retreat")
+    check_pose(retreat, "retreat")
     yield from hold(90, 1.0, "released")

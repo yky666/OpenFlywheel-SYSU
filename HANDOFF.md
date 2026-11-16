@@ -1,3 +1,7 @@
+## 2026-11-17 Dex1 physical-speed repair
+Office/Shenzhen cups passed native completion and frozen-source independent audit at 14.1/20.77 s, 2.92x/2.12x historical qualified videos; both are public Bench preferred native replays. Recorded-action replay QA remains pending.
+Preserve certified phone insertion pose through release; recover either cup arm through bounded alternative IK seeds; clear the second folded cloth stack vertically at its achieved waist pose. School trace proved the reversed low arc unfolded a completed four-layer shape. Other scene/task native validations remain pending.
+
 # 2026-11-16 Aurora Lite expert collection
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Phone, folder and unscrew source expert adapters now run with the registered V7 tool; their complete native successes remain pending. Aurora towel modules and five scene configurations are implemented, with native validation pending.

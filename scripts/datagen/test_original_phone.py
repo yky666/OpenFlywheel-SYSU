@@ -236,3 +236,16 @@ class AuroraPhoneContactTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_release_keeps_the_certified_insertion_pose():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("original_phone_expert.py").read_text()
+    tree = ast.parse(source)
+    run = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "run")
+    statements = [ast.unparse(node) for node in run.body]
+    insertion = next(i for i, text in enumerate(statements) if "insertion_dwell" in text)
+    release = next(i for i, text in enumerate(statements) if "self.phase = 'release'" in text)
+    assert not any("self.move(" in text for text in statements[insertion + 1 : release])

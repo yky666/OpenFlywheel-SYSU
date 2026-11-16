@@ -465,7 +465,21 @@ def unheld_waypoint_plan(arm, safety):
         or np.linalg.norm(position - arm.requested_point) > 0.002
         or (rotation * arm.requested_rotation.inv()).magnitude() > np.deg2rad(2)
     ):
-        raise RuntimeError("Global cup waypoint endpoint is unreachable")
+        from scripts.g1d.folder_runtime.prepare import alternate_entry_endpoint
+
+        target = alternate_entry_endpoint(
+            planner,
+            arm.requested_point,
+            arm.requested_rotation,
+            safety.previous,
+            safety.root_pose(),
+            safety.obstacles(),
+            planner.tcp_reach,
+            safety.allowed,
+            active_side=arm.arm_key.split("_")[0],
+        )
+        if target is None:
+            raise RuntimeError("Global cup waypoint endpoint is unreachable")
     return plan_joint_entry(
         planner,
         target,

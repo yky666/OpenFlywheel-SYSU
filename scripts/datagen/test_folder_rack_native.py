@@ -429,6 +429,13 @@ def test_folder_alternate_endpoint_keeps_only_geometry_clear_ik_branches():
     result = alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12)
     assert len(calls) == 2 and np.array_equal(result[4:], np.zeros(3))
     assert all(joints[name] == 1.0 for name in planner.names)
+    sides = []
+    planner.geometry.clear = lambda candidate, base, side, *args, **kwargs: (sides.append(side) or True, None)
+    assert (
+        alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12, active_side="left")
+        is not None
+    )
+    assert sides == ["left"]
     planner.geometry.clear = lambda *args, **kwargs: (False, {"kind": "robot_self_clearance"})
     assert alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12) is None
 
@@ -568,3 +575,39 @@ def test_transport_pressure_is_ramped_before_joint_carry():
     assert all(r[2]["carry"] for r in requests)
     assert [a["phase"] for a in actions][-3:] == ["rack_transport_pressure_settle", "transport", "release"]
     assert controller.preload == 0.002
+
+
+def test_transport_pressure_collision_retains_last_certified_opening(tmp_path):
+    from unittest.mock import Mock
+
+    import pytest
+
+    from scripts.g1d.folder_runtime import controller as native
+
+    expert = native.DesktopFolder.__new__(native.DesktopFolder)
+    expert.arm = SimpleNamespace(
+        arm_key="right",
+        grip_key="grip",
+        q=lambda: np.zeros(7),
+        robot=SimpleNamespace(gripper_joint_indices=[0, 1]),
+    )
+    expert.robot = SimpleNamespace(grip={"grip": [0.06]}, hold={"right": np.zeros(7)}, arms=[expert.arm])
+    expert.key = SimpleNamespace(data=SimpleNamespace(joint_pos=np.zeros((1, 2))))
+    expert.frames, expert.pressure_proposals = [], []
+    expert.adaptive_carry_pressure = False
+    expert.allowed, expert.out = [], tmp_path
+    expert.joints = lambda: {}
+    expert.command_joints = lambda target, opening: {"opening": opening}
+    expert.base = lambda: []
+    expert.obstacles = lambda **kwargs: []
+    expert.carried = lambda **kwargs: []
+    expert.g = SimpleNamespace(
+        certify_segment=Mock(side_effect=[(False, {"kind": "robot_self_clearance"}), (True, {})])
+    )
+    expert.guard = SimpleNamespace(check=Mock(side_effect=RuntimeError("test before native dispatch")))
+    with patch.object(native, "force_grasp_opening", side_effect=lambda robot, fingers, opening: opening):
+        with pytest.raises(RuntimeError, match="test before native dispatch"):
+            expert.emit(np.zeros(7), 0.05, "rack_transport_pressure", carry=True)
+    assert expert.robot.grip["grip"] == [0.06]
+    assert expert.pressure_proposals[0]["retained"] == 0.06
+    assert expert.g.certify_segment.call_args.args[1] == {"opening": 0.06}

@@ -218,7 +218,9 @@ class DesktopFolder:
         self.phase = phase
         if len(self.frames) >= 2700:
             raise RuntimeError("controller_step_budget")
-        prior_grip = grip
+        # A ramp proposal can exceed the available finger-to-finger clearance.
+        # Its fallback must retain the last delivered target.
+        prior_grip = self.robot.grip[self.arm.grip_key][0] if phase == "rack_transport_pressure" else grip
         if (
             carry
             and self.adaptive_carry_pressure

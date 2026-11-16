@@ -472,13 +472,7 @@ class Expert:
         else:
             raise RuntimeError("No bounded insertion and release sweep clears the original box")
         yield from self.hold(12, "insertion_dwell")
-        for _ in range(3):
-            actual_phone = rotation(np.asarray(self.state()["phone_pose"])[3:])
-            correction = desired_phone * actual_phone.inv()
-            if correction.magnitude() <= np.deg2rad(0.1):
-                break
-            target_hand = correction * self.arm.pose()[1]
-            yield from self.move(self.arm.grasp_point(), target_hand, 35, "align_support_plane", tolerance=0.001)
+        # Preserve the insertion pose whose complete opening sweep was certified.
         # Final acceptance measures native floor contact, cavity margins and
         # released stability. A geometric pre-release support proposal alone
         # cannot decide whether the phone will settle onto its physical face.
