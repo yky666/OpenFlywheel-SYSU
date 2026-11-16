@@ -45,6 +45,7 @@ class ScrewContacts:
                     max_forbidden_impulse=c.max_forbidden_impulse,
                     target_max_impulse=c.target_max_impulse,
                     sensor_error=c.error,
+                    native_callbacks=copy.deepcopy(getattr(c, "native_callbacks", None)),
                 )
             )
             return result

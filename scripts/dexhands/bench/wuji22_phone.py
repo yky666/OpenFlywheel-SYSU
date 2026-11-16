@@ -36,6 +36,10 @@ class PhoneTask(JointSegments, PropProbe):
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False
         self.pinch_plan = self.case.get("pinch_plan", {})
+        orientation_reference = self.pinch_plan.get("orientation_reference", "open")
+        if orientation_reference not in {"open", "closed"}:
+            raise ValueError("Pinch orientation reference must be open or closed")
+        self.pinch_orientation_reference = orientation_reference
         if "goal" in self.pinch_plan:
             self.planners[self.active_arm.arm_key].preferred_seeds = [np.asarray(self.pinch_plan["goal"])]
         for arm in self.arms:
@@ -48,6 +52,14 @@ class PhoneTask(JointSegments, PropProbe):
             self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
             self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
+        # Screen the hand posture that will actually be commanded, including
+        # the measured reset posture retained for unused digits.
+        self.case["hand_proposal"] = dict(self.case["hand_proposal"], positions_rad=self.open_hand.tolist())
+        self.case["closed_proposal"] = dict(self.case["closed_proposal"], positions_rad=self.closed_hand.tolist())
+        if "posture_reference_rad" in self.pinch_plan:
+            self.planners[self.active_arm.arm_key].posture_reference = np.asarray(
+                self.pinch_plan["posture_reference_rad"], float
+            )
         if self.expected_task == "g1d_put_phone_into_the_box":
             env.phone_monitor.update()
         if "shoulder_yaw_upper_rad" in self.pinch_plan:
@@ -71,9 +83,15 @@ class PhoneTask(JointSegments, PropProbe):
         self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])
         self.table_hull, self.table_paths = native_table(self)
         self.arm_mesh_guard = ArmMeshGuard(self)
-        self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
-            self.active_arm, q
-        )[0]
+        self.planners[self.active_arm.arm_key].solution_filter = self.mesh_clear
+
+    def mesh_clear(self, q):
+        okay, why = self.arm_mesh_guard.clear(self.active_arm, q)
+        if not okay:
+            rejected = self.planning_reports.setdefault("arm_mesh_rejections", [])
+            if len(rejected) < 64:
+                rejected.append(why)
+        return okay
 
     def refresh_phone_guard(self, arm):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
@@ -92,6 +110,15 @@ class PhoneTask(JointSegments, PropProbe):
                     name="phone",
                     anchor_link=arm.robot.ee_link_name,
                     vertices_local=rotation.inv().apply(phone["vertices"] - position),
+                    support_contacts={
+                        body["name"]: dict(
+                            initial_bottom_z=float(phone["lo"][2]),
+                            until_bottom_z=float(body["hi"][2] + 2 * guard.geometry.margin),
+                            initial_center_xy=phone["vertices"].mean(0)[:2].tolist(),
+                        )
+                        for body in guard.scene_obstacles
+                        if getattr(self, "phone_lift_feedback", False) and body["name"] in {"native_table", "cradle"}
+                    },
                 )
             ]
         else:
@@ -103,6 +130,30 @@ class PhoneTask(JointSegments, PropProbe):
         ]
 
     def move(self, *args, **kwargs):
+        phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase == "lift_verified_phone" and self.case.get("phone_lift_transport") == "feedback":
+            arm, goal, rotation, hand = args[:4]
+            self.phone_lift_feedback = True
+            try:
+                yield from self.feedback_lift(arm, goal, hand, phase, "target", self.refresh_phone_guard, 0.10)
+            finally:
+                self.phone_lift_feedback = False
+            return
+        if phase in ["transfer_phone_above_box", "lower_phone_clear_of_box_rim"] or (
+            phase == "align_phone_pinch" and self.case.get("phone_pinch_approach_transport") == "cartesian"
+        ):
+            arm, goal, rotation, hand = args[:4]
+            yield from self.move_cartesian(
+                arm,
+                goal,
+                rotation,
+                hand,
+                args[4] if len(args) > 4 else 90,
+                phase,
+                "target",
+                self.refresh_phone_guard,
+            )
+            return
         if self.expected_task == "g1d_put_phone_into_the_box" and self.verified_lift:
             self.refresh_phone_guard(args[0] if args else kwargs["arm"])
         yield from super().move(*args, **kwargs)
@@ -195,7 +246,12 @@ class PhoneTask(JointSegments, PropProbe):
                     if "closing_axis_object" in self.pinch_plan
                     else [0, 0, sign]
                 )
-                _, candidate = wrist_target(self.case["hand_proposal"], point, closing_axis, tangent, [0, 0, -1])
+                orientation_proposal = (
+                    self.case["closed_proposal"]
+                    if self.pinch_orientation_reference == "closed"
+                    else self.case["hand_proposal"]
+                )
+                _, candidate = wrist_target(orientation_proposal, point, closing_axis, tangent, [0, 0, -1])
                 for offset in (
                     [self.pinch_plan["approach_offset_m"]] if self.pinch_plan else [[0, -0.07, 0], [0.07, 0, 0]]
                 ):
@@ -366,7 +422,9 @@ if __name__ == "__main__":
         extra_kit_args=(
             "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
             f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
-            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu} "
+            "--/plugins/carb.tasking.plugin/threadCount=8 "
+            "--/plugins/omni.tbb.globalcontrol/maxThreadCount=8"
         ),
         policy_module="scripts.dexhands.bench.wuji22_phone",
     )

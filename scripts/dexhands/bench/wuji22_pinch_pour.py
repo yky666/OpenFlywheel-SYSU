@@ -36,6 +36,19 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
     )
 
 
+def upright_cup_pose(centre, cup_rotation, tcp, hand_rotation):
+    """Keep the measured rigid grasp while turning the cup axis toward world up."""
+    centre, tcp = np.asarray(centre, float), np.asarray(tcp, float)
+    if centre.shape != (3,) or tcp.shape != (3,) or not np.isfinite([centre, tcp]).all():
+        raise ValueError("Finite measured cup and grasp points required")
+    axis = cup_rotation.apply([0, 0, 1])
+    tilt = float(np.degrees(np.arccos(np.clip(axis[2], -1, 1))))
+    if tilt > 25:
+        raise GraspFailure("cup_tilt_outside_bounded_uprighting_route")
+    turn, _ = Rotation.align_vectors([[0, 0, 1]], [axis])
+    return centre + turn.apply(tcp - centre), turn * hand_rotation, tilt
+
+
 class OpposedPinchPour(JointSegments, FeedbackPour):
     def __init__(self, env):
         super().__init__(env)
@@ -45,6 +58,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.proposals = case["cup_pinch_proposals"]
         self.pour_alignment = case.get("pour_alignment", {})
         self.case_frames = case.get("cup_pinch_frames", {})
+        self.upright_receiver_after_lift = bool(case.get("upright_receiver_after_lift", False))
         self.open_by_arm, self.closed_by_arm = {}, {}
         self.collision_local = {}
         self.hand_screens = {}
@@ -151,18 +165,18 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
-        if phase == "align_target_cup":
+        if phase in ["align_target_cup", "align_receiver_for_pour"]:
             arm, goal, rotation, hand = args[:4]
-            start = arm.grasp_point().copy()
-            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.01)))
-            for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
-                planner = self.planners[arm.arm_key]
-                planner.preferred_seeds = [arm.q().copy()]
-                planner.previous_goal = arm.q().copy()
-                planner.goal_cache.clear()
-                self.refresh_scene_guard(arm)
-                yield from super().move(arm, point, rotation, hand, 6, phase + "_cartesian_" + str(index))
-                yield from self.wait_pose(arm, "target_cup", point, rotation, frames=120)
+            yield from self.move_cartesian(
+                arm,
+                goal,
+                rotation,
+                hand,
+                args[4] if len(args) > 4 else 100,
+                phase,
+                "target_cup",
+                self.refresh_scene_guard,
+            )
             return
         if phase in ["lift_source_cup", "lift_target_cup"]:
             arm, goal, rotation, hand = args[:4]
@@ -173,8 +187,28 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 phase,
                 phase[len("lift_") :],
                 self.refresh_scene_guard,
-                0.10,
+                # The receiver turns during alignment after stable lift. A
+                # straight 10 cm lift reaches a wrist singularity before that
+                # turn; retain 15 mm above the unchanged native grasp gate.
+                self.gate.min_lift + 0.015 if phase == "lift_target_cup" else 0.10,
             )
+            if phase == "lift_target_cup" and self.upright_receiver_after_lift:
+                centre, cup_rotation, *_ = self.object("target_cup")
+                goal, orientation, tilt = upright_cup_pose(centre, cup_rotation, arm.grasp_point(), arm.pose()[1])
+                self.planning_reports["receiver_upright_route"] = dict(initial_tilt_deg=tilt, native_validated=False)
+                if tilt > 3:
+                    yield from self.move_cartesian(
+                        arm,
+                        goal,
+                        orientation,
+                        self.grasp_hand[arm.arm_key],
+                        90,
+                        "upright_receiver_after_lift",
+                        "target_cup",
+                        self.refresh_scene_guard,
+                    )
+                    yield from self.wait_pose(arm, "target_cup", goal, orientation)
+                self.lift_hold_poses["target_cup"] = (arm.grasp_point().copy(), arm.pose()[1])
             return
         self.refresh_scene_guard(args[0] if args else kwargs["arm"])
         yield from super().move(*args, **kwargs)
@@ -292,7 +326,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         yaw = float(profile["receiver_yaw_deg"])
         if destination.shape != (3,) or not np.isfinite(destination).all() or not np.isfinite(yaw):
             raise GraspFailure("invalid_compound_receiver_pose")
-        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < self.table + 0.06:
+        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < float(self.table_hull["hi"][2]) + 0.06:
             raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
         turn = Rotation.from_euler("z", yaw, degrees=True)
         goal = destination + turn.apply(receiver.grasp_point() - receiver_centre)
@@ -408,7 +442,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         if offset.shape != (3,) or not np.isfinite(offset).all():
             raise GraspFailure("invalid_receiver_alignment")
         if np.linalg.norm(offset) > 1e-6:
-            if self.object("target_cup")[3] + offset[2] < self.table + 0.06:
+            if self.object("target_cup")[3] + offset[2] < float(self.table_hull["hi"][2]) + 0.06:
                 raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
             receiver_goal = receiver.grasp_point() + offset
             receiver_rotation = receiver.pose()[1]
@@ -474,7 +508,9 @@ if __name__ == "__main__":
         extra_kit_args=(
             "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
             f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
-            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu} "
+            "--/plugins/carb.tasking.plugin/threadCount=8 "
+            "--/plugins/omni.tbb.globalcontrol/maxThreadCount=8"
         ),
         policy_module="scripts.dexhands.bench.wuji22_pinch_pour",
     )

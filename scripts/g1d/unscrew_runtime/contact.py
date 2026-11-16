@@ -5,6 +5,38 @@ import numpy as np
 from scripts.g1d import scripted_demo as demo
 
 
+def callback_measurements(batches, active, robot_paths, target_paths, finger_links):
+    """Reduce actual CPU PhysX callbacks with the original impulse thresholds."""
+    robots, targets = set(robot_paths), set(target_paths)
+    pairs, seen, forbidden, culprit, target_max = {}, False, 0.0, None, 0.0
+    for batch in batches:
+        for row in batch["contacts"]:
+            if row["event"] == "lost":
+                continue
+            values = np.asarray(row["impulses"], float).reshape(-1, 3)
+            if not np.isfinite(values).all():
+                raise ValueError("Nonfinite native screw contact impulse")
+            impulse = float(np.linalg.norm(values, axis=1).sum())
+            actors = [row["actor0"], row["actor1"]]
+            if targets.intersection(actors):
+                seen |= impulse > 1e-7
+                target_max = max(target_max, impulse)
+            for robot, other in [actors, actors[::-1]]:
+                intended = robot.rsplit("/", 1)[-1] in finger_links and other in targets
+                if robot in robots and "Wheel" not in robot and not intended and impulse > forbidden:
+                    forbidden, culprit = impulse, robot
+    for row in active.values():
+        values = np.asarray(row["impulses"], float).reshape(-1, 3)
+        if not np.isfinite(values).all():
+            raise ValueError("Nonfinite active screw contact impulse")
+        impulse = float(np.linalg.norm(values, axis=1).sum())
+        actors = [row["actor0"], row["actor1"]]
+        for robot, other in [actors, actors[::-1]]:
+            if robot in robots and other in targets and robot.rsplit("/", 1)[-1] in finger_links and impulse > 1e-6:
+                pairs[(robot, other)] = pairs.get((robot, other), 0.0) + impulse
+    return pairs, seen, forbidden, culprit, target_max
+
+
 class ContactReports:
     def __init__(self, stage):
         from pxr import PhysxSchema, UsdPhysics
@@ -102,10 +134,25 @@ class ContactReports:
 
 
 class KeyContacts(ContactReports):
+    def enable_native(self, env):
+        from scripts.datagen.original_phone_contacts import NativeContacts
+
+        previous = getattr(self, "native_contacts", None)
+        if previous is not None:
+            previous.close()
+        self.native_contacts = NativeContacts(env, *self.target_paths, "/no_cradle")
+        self.native_callbacks = None
+
+    def close_native(self):
+        previous = getattr(self, "native_contacts", None)
+        if previous is not None:
+            previous.close()
+            self.native_contacts = None
+
     def configure(self, env, obj):
         self.configure_paths([obj.usd_prim_path + "/" + name for name in obj._articulation_view.body_names])
 
-    def configure_paths(self, paths):
+    def configure_paths(self, paths, *, finger_links=None):
         import omni.physics.tensors as tensors
 
         self.pairs = {}
@@ -114,6 +161,7 @@ class KeyContacts(ContactReports):
         self.max_forbidden_impulse = 0.0
         self.target_max_impulse = 0.0
         self.forbidden_link = None
+        self.intentional_finger_links = None if finger_links is None else set(finger_links)
         self.target_paths = list(paths)
         self.sim_view = tensors.create_simulation_view("torch")
         self.sim_view.set_subspace_roots("/")
@@ -140,7 +188,11 @@ class KeyContacts(ContactReports):
                 raise ValueError("Nonfinite contact tensor")
             self.pairs = {}
             for i, path in enumerate(self.view.sensor_paths):
-                intended = "dex1" in path or "finger" in path
+                intended = (
+                    path.rsplit("/", 1)[-1] in self.intentional_finger_links
+                    if self.intentional_finger_links is not None
+                    else "dex1" in path or "finger" in path
+                )
                 if intended:
                     for j, target_path in enumerate(self.target_view.sensor_paths):
                         impulse = float(np.linalg.norm(pair[i, j]))
@@ -152,5 +204,23 @@ class KeyContacts(ContactReports):
                         self.max_forbidden_impulse = impulse
                         self.forbidden_link = path
             self.target_max_impulse = max(self.target_max_impulse, float(np.linalg.norm(target, axis=1).max()))
+            native = getattr(self, "native_contacts", None)
+            if native is not None:
+                self.native_callbacks = native.sample()
+                if self.native_callbacks["sensor_error"]:
+                    raise RuntimeError(self.native_callbacks["sensor_error"])
+                pairs, seen, forbidden, culprit, target_max = callback_measurements(
+                    self.native_callbacks["batches"],
+                    native.active,
+                    self.robot_paths,
+                    self.target_paths,
+                    self.intentional_finger_links,
+                )
+                for pair, impulse in pairs.items():
+                    self.pairs[pair] = max(self.pairs.get(pair, 0.0), impulse)
+                self.seen |= seen
+                if forbidden > self.max_forbidden_impulse:
+                    self.max_forbidden_impulse, self.forbidden_link = forbidden, culprit
+                self.target_max_impulse = max(self.target_max_impulse, target_max)
         except Exception as exc:
             self.error = repr(exc)

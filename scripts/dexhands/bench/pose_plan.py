@@ -35,6 +35,7 @@ class PosePlanner:
         self.preferred_seeds = []
         self.solution_filter = None
         self.goal_cache = {}
+        self.posture_reference = None
 
     def solve(self, point, rotation):
         q = self.arm.q().copy()
@@ -43,21 +44,33 @@ class PosePlanner:
         measured[:3, :3], measured[:3, 3] = measured_rotation.as_matrix(), position
         frame = measured @ np.linalg.inv(self.chain.fk(q))
         seed = np.clip(q, self.lower + 1e-7, self.upper - 1e-7)
+        posture = seed
+        reference = getattr(self, "posture_reference", None)
+        if reference is not None:
+            reference = np.asarray(reference, float)
+            if reference.shape != (7,) or not np.isfinite(reference).all():
+                raise ValueError("Finite seven-joint posture reference required")
+            posture = np.clip(reference, self.lower + 1e-7, self.upper - 1e-7)
 
         def residual(candidate):
             pose = frame @ self.chain.fk(candidate)
             r = Rotation.from_matrix(pose[:3, :3])
             error = np.r_[pose[:3, 3] + r.apply(self.arm.REACH) - point, 0.3 * (rotation * r.inv()).as_rotvec()]
-            return np.r_[error, 0.0001 * (candidate - seed)]
+            posture_weight = 0.0001 if reference is None else 0.001
+            return np.r_[error, posture_weight * (candidate - posture)]
 
         best = None
         starts = [seed, np.clip(seed + np.array([0, 0, 0.3, -0.3, 0, 0, 0]), self.lower, self.upper)]
         if self.previous_goal is not None:
             starts.insert(0, self.previous_goal)
         starts = list(self.preferred_seeds) + starts
+        if reference is not None:
+            starts.insert(0, posture)
         # A previously admitted pose can have a different safe IK branch from
         # the current arm posture. Re-solve it and apply the live filter again.
         cache_key = tuple(np.round(np.r_[point, rotation.as_quat(), self.arm.REACH], 6))
+        if reference is not None:
+            cache_key += ("posture", *np.round(posture, 6))
         cache = getattr(self, "goal_cache", {})
         if cache_key in cache:
             starts.insert(0, cache[cache_key])
@@ -95,6 +108,7 @@ class PosePlanner:
             calibrated_chain_frame=frame.tolist(),
             measured_seed_rad=q.tolist(),
             reused_cached_goal=reused_cached_goal,
+            posture_reference_rad=None if reference is None else posture.tolist(),
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
         if valid and self.solution_filter is not None:

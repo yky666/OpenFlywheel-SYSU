@@ -75,20 +75,6 @@ class CupPour:
             blend = fraction * fraction * (3 - 2 * fraction)
             yield self.command(arm, position, orientation, hand_start + blend * (hand - hand_start))
 
-    def actions(self):
-        for index, (arm, label, rotation) in enumerate(zip(self.arms, self.objects, self.rotations)):
-            centre, _, _, bottom, _ = self.object(label)
-            point = np.r_[centre[:2], bottom + 0.065]
-            approach = point + [-0.07 if index == 0 else 0.07, 0, 0]
-            yield from self.move(arm, approach + [0, 0, 0.06], rotation, self.profile.preshape, 90, "hover_" + label)
-            yield from self.move(arm, approach, rotation, self.profile.preshape, 60, "approach_" + label)
-            yield from self.move(arm, point, rotation, self.profile.preshape, 90, "slide_" + label)
-            yield from self.move(arm, point, rotation, self.profile.closed, 90, "close_" + label)
-            yield from self.move(arm, point, rotation, self.profile.closed, 30, "hold_" + label)
-            yield from self.move(arm, point + [0, 0, 0.12], rotation, self.profile.closed, 120, "lift_" + label)
-            self.check_held()
-            yield self.command(arm, position, orientation, hand_start + blend * (hand - hand_start))
-
     @property
     def grasp_validated(self):
         return self.gate.lifted == set(self.objects)
@@ -205,6 +191,9 @@ def control_step_limit(case):
 
 
 def eval_one_episode(TASK_ENV, model_client):
+    import cv2
+
+    cv2.setNumThreads(1)
     env = TASK_ENV
     from XPolicyLab.utils.process_data import encode_image_bit
 

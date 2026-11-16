@@ -4,6 +4,7 @@ import copy
 import math
 
 import numpy as np
+from scipy.spatial.transform import Rotation, Slerp
 
 
 def segment_references(start, goal, minimum_frames):
@@ -35,6 +36,22 @@ def lift_reference(current, origin_xy, ceiling_z, elapsed_s):
     return np.r_[origin_xy, min(float(ceiling_z), current[2] + speed / 1.5)]
 
 
+def cartesian_references(start, start_rotation, goal, goal_rotation, max_translation=0.01, max_angle_deg=3.0):
+    """Bound translation and rotation between measured-pose waypoint proposals."""
+    start, goal = np.asarray(start, float), np.asarray(goal, float)
+    if start.shape != (3,) or goal.shape != (3,) or not np.isfinite([start, goal]).all():
+        raise ValueError("Finite three-dimensional Cartesian endpoints required")
+    if not 0 < max_translation <= 0.01 or not 0 < max_angle_deg <= 3.0:
+        raise ValueError("Conservative Cartesian subdivision bounds required")
+    angle = (goal_rotation * start_rotation.inv()).magnitude()
+    count = max(
+        1, math.ceil(np.linalg.norm(goal - start) / max_translation), math.ceil(angle / np.radians(max_angle_deg))
+    )
+    rotations = Slerp([0, 1], Rotation.from_quat([start_rotation.as_quat(), goal_rotation.as_quat()]))
+    for fraction in np.linspace(0, 1, count + 1)[1:]:
+        yield start + fraction * (goal - start), rotations(fraction)
+
+
 def preview_motor_command(expert, arm, point, rotation, hand, target):
     trial = copy.copy(expert)
     for name in ["hold", "hand", "bias", "velocity"]:
@@ -44,6 +61,20 @@ def preview_motor_command(expert, arm, point, rotation, hand, target):
 
 
 class JointSegments:
+    def move_cartesian(self, arm, point, rotation, hand, frames, phase, label, refresh):
+        """Certify short pose segments and wait for their measured execution."""
+        references = list(cartesian_references(arm.grasp_point(), arm.pose()[1], point, rotation))
+        minimum_frames = max(6, math.ceil(frames / len(references)))
+        for index, (waypoint, orientation) in enumerate(references):
+            self.check_held()
+            planner = self.planners[arm.arm_key]
+            planner.preferred_seeds = [arm.q().copy()]
+            planner.previous_goal = arm.q().copy()
+            planner.goal_cache.clear()
+            refresh(arm)
+            yield from self.move(arm, waypoint, orientation, hand, minimum_frames, phase + "_cartesian_" + str(index))
+            yield from self.wait_pose(arm, label, waypoint, orientation, frames=120)
+
     def feedback_lift(self, arm, goal, hand, phase, label, refresh, minimum_height):
         """Follow short certified Cartesian steps without stopping at every waypoint."""
         from scripts.dexhands.bench.grasp_gate import GraspFailure
@@ -94,6 +125,22 @@ class JointSegments:
                     if guard.certify_direct(arm, measured, action[arm.arm_key]):
                         admitted = action, trial
                         break
+
+                    # One pose has multiple IK solutions. If the nearest one
+                    # steers a wrist link into itself, search the existing
+                    # bounded seeds using the actual motor command as filter.
+                    def motor_clear(candidate):
+                        proposed, _ = preview_motor_command(self, arm, point, orientation, hand, candidate)
+                        return guard.certify_direct(arm, measured, proposed[arm.arm_key])
+
+                    planner.solution_filter = motor_clear
+                    target = planner.solve(point, orientation)
+                    planner.solution_filter = None
+                    if target is not None:
+                        action, trial = preview_motor_command(self, arm, point, orientation, hand, target)
+                        if guard.certify_direct(arm, measured, action[arm.arm_key]):
+                            admitted = action, trial
+                            break
             finally:
                 planner.lower, planner.upper = lower, upper
                 planner.solution_filter = endpoint_filter

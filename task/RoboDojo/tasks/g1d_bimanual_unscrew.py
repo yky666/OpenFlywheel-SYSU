@@ -16,9 +16,7 @@ INSTRUCTIONS = json.loads((ROOT / "real2sim/tasks/g1d_bimanual_unscrew/instructi
 class G1dBimanualUnscrewCommon:
     def __init__(self, config, app, **kwargs):
         if int(config.sim.scene.num_envs) != 1:
-            raise ValueError(
-                "Native screw task currently supports one environment; use a single original fixed-base Dex1 environment"
-            )
+            raise ValueError("Native screw task currently supports one fixed-base environment")
         self.step_lim = 5400  # 90 s estimate plus 90 s margin for repeated low-angle regrasping
         self.rsr_telemetry = None
         self.unscrew_world = None
@@ -60,8 +58,8 @@ class G1dBimanualUnscrewCommon:
         )
         original_reset = self.robot_manager.set_robot_init_pose
 
-        def restore_reset_pose():
-            original_reset()
+        def restore_reset_pose(init_joints=None):
+            original_reset(init_joints)
             # Reset-only state initialization avoids sweeping the arms through
             # the counter while they drive from the USD's imported zero pose.
             # The ordinary motor targets and all native dynamics remain intact.
@@ -70,7 +68,11 @@ class G1dBimanualUnscrewCommon:
                 if id(key) in seen:
                     continue
                 seen.add(id(key))
-                key.write_joint_state_to_sim(key.data.default_joint_pos.clone(), key.data.default_joint_vel.clone())
+                key.write_joint_state_to_sim(key.data.joint_pos_target.clone(), key.data.default_joint_vel.clone())
+            if getattr(self, "unscrew_reset_contact_sampling", False):
+                from scripts.g1d.unscrew_runtime.telemetry import configure_screw_contacts
+
+                configure_screw_contacts(self, reset=True)
 
         self.robot_manager.set_robot_init_pose = restore_reset_pose
         original = self.take_action_batch
@@ -101,7 +103,33 @@ class G1dBimanualUnscrewCommon:
 
     def reset(self, seed=None, options=None):
         self._clear_measurements()
-        super().reset(seed=seed, options=options)
+        if hasattr(self, "rsr_contacts"):
+            self.rsr_contacts.view = None
+        self.unscrew_reset_contact_sampling = True
+        reset_samples = 0
+        original_step = self.sim_step
+
+        def sample_reset(*args, **kwargs):
+            nonlocal reset_samples
+            result = original_step(*args, **kwargs)
+            contacts = getattr(self, "rsr_contacts", None)
+            if contacts is not None:
+                contacts.sample()
+                reset_samples += int(contacts.view is not None)
+            return result
+
+        self.sim_step = sample_reset
+        try:
+            super().reset(seed=seed, options=options)
+        finally:
+            self.sim_step = original_step
+            self.unscrew_reset_contact_sampling = False
+        self.unscrew_contact_calibration = dict(
+            physics_samples=reset_samples,
+            reporting_seen=self.rsr_contacts.seen,
+            sensor_error=self.rsr_contacts.error,
+            max_target_impulse=self.rsr_contacts.target_max_impulse,
+        )
         self.reward_manager.reset()
 
     def soft_reset(self, *args, **kwargs):
@@ -154,6 +182,8 @@ class G1dBimanualUnscrewCommon:
 
     def close(self):
         self._clear_measurements()
+        if hasattr(self, "rsr_contacts"):
+            self.rsr_contacts.close_native()
         super().close()
 
 
