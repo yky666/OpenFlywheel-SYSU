@@ -55,6 +55,52 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_cap_planning_scope_includes_configured_middle_without_expanding_neck_scope(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        expert = ScrewTask.__new__(ScrewTask)
+        geometry = SimpleNamespace(hull=lambda name, vertices: {"name": name, "vertices": vertices})
+        expert.arm_mesh_guard = SimpleNamespace(geometry=geometry)
+        expert.telemetry = SimpleNamespace(
+            bodies=lambda: {"cap": (np.zeros(3), Rotation.identity())},
+            mapping={
+                "left": {},
+                "right": {"r_thumb": "thumb", "r_index": "index", "r_middle": "middle", "r_ring": "ring"},
+            },
+        )
+        expert.env = SimpleNamespace(
+            unscrew_world={
+                "colliders": [
+                    {"name": "cap_hull", "native_body": "cap", "label": "cap", "vertices_body_local": [[0, 0, 0]]}
+                ]
+            }
+        )
+        expert.grasp_groups = {"left": {"thumb", "index"}, "right": {"thumb", "index", "middle"}}
+        expert.gate = SimpleNamespace(acquired=set())
+        expert.screw_new_side = "right"
+        expert.empty_cap_reset = expert.cap_carried = False
+        expert.screw_static_obstacles = []
+        expert.planning_reports = {}
+        with patch(
+            "scripts.g1d.unscrew_runtime.tabletop_screw.allowed_contact_pairs",
+            side_effect=lambda *args: [("r_index", "neck")],
+        ):
+            expert.refresh_screw_geometry()
+            allowed = set(expert.arm_mesh_guard.scene_allowed_pairs)
+            self.assertIn(("r_middle", "cap_hull"), allowed)
+            self.assertIn(("r_index", "neck"), allowed)
+            self.assertNotIn(("r_middle", "neck"), allowed)
+            self.assertNotIn(("r_ring", "cap_hull"), allowed)
+            expert.screw_new_side = None
+            expert.refresh_screw_geometry()
+            self.assertNotIn(("r_middle", "cap_hull"), expert.arm_mesh_guard.scene_allowed_pairs)
+
     def test_registered_three_finger_cap_requires_middle_contact(self):
         raw, geometry = fixture()
         raw["grasp_contact_groups"] = {"target": ["thumb", "index", "middle"]}

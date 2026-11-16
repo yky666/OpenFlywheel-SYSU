@@ -269,6 +269,15 @@ class ScrewTask(BimanualScrewProbe):
             if digit in self.grasp_groups[side]
         ]
         allowed = allowed_contact_pairs(eligible, self.env.unscrew_world, self.telemetry.mapping)
+        # The native cap-contact scope follows the configured grasp digits.
+        # Keep the original neck-contact rules from allowed_contact_pairs.
+        allowed += [
+            (name, hull["name"])
+            for name in eligible
+            if self.telemetry.mapping["right"].get(name) in self.grasp_groups["right"]
+            for hull in pieces
+            if hull["label"] == "cap"
+        ]
         guard.scene_obstacles = tuple(
             self.screw_static_obstacles + [hull for hull in pieces if not self.cap_carried or hull["label"] != "cap"]
         )
