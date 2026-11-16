@@ -467,6 +467,24 @@ class PhonePivotTests(unittest.TestCase):
             list(PhoneTask.release_phone(expert, arm, np.zeros(3), Rotation.identity()))
         self.assertEqual(expert.hand["hand"][1], 1)
 
+    def test_phone_pregrasp_motion_refreshes_scene_sweep(self):
+        from unittest.mock import Mock, patch
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        expert = PhoneTask.__new__(PhoneTask)
+        expert.expected_task = "g1d_put_phone_into_the_box"
+        expert.verified_lift = False
+        expert.pinch_plan = dict(precurled_index=True)
+        expert.refresh_phone_guard = Mock()
+        arm = object()
+        with patch("scripts.dexhands.bench.joint_segments.JointSegments.move", return_value=iter(())):
+            list(expert.move(arm, None, None, None, 90, "approach_phone_edge"))
+            self.assertFalse(getattr(expert, "inserting_phone", False))
+            list(expert.move(arm, None, None, None, 90, "align_phone_pinch"))
+            self.assertTrue(expert.inserting_phone)
+        self.assertEqual(expert.refresh_phone_guard.call_count, 2)
+
     def test_phone_box_contact_is_planned_only_for_verified_placement_descent(self):
         from types import SimpleNamespace
         from unittest.mock import patch

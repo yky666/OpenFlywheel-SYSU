@@ -1,5 +1,5 @@
-2026-11-16 Wuji2.2 native/standard QA remain pending; RGB histories and QA auto-publish from runs/roborsr-grasp-v4-20261114.
-Folder guard now honors selected digits. Folder185 reached closure but only thumb contacted; source USD front cover is12mm asymmetric, while16mm envelope includes rear clip. Source196 refits actual front planes.
-Phone194 is source-admitted. Its folded empty-tip query separation decreases on opening; normalization now uses signed measured closed/release calibration with finite/distinct positive endpoints. Original contact, release and success conditions remain.
-Seven phone audit tests and36 prop regressions pass. Full check lint/format pass, platform collection blocked by existing missing qc_lerobot. Phone195 dispatch assertion corrected to match calibrated direction before retry.
-Cap189 retains stable old left controller with actual33mm right cap and gentle closure after183 force8N failed settling. Beans193 lowers side-wall grip to65mm after179 lacked middle contact.
+2026-11-16 Wuji2.2 native/standard QA remain pending; all completed RGB histories and per-episode QA auto-publish from runs/roborsr-grasp-v4-20261114.
+Folder197/204 now acquire all3 digits using true12mm front-cover planes, then lose contact during loaded lift. Depth/preload prototype203 used204. Cap198 loses left bottle contact during right alignment; independent third-finger body fitting209 has no admitted profile.
+Phone201 passed full-arm endpoint admission and began entry, but ring hit box during approach. Phone guard previously refreshed scene only after lift; every motion now refreshes scene sweep, with configured target contact enabled only at intended alignment.
+37 prop regressions and7 phone audit tests pass; full check lint/format pass, platform collection blocked by existing missing qc_lerobot. Phone210 retries source200 with full approach scene certification.
+Cup193 wrist-to-cup clearance failed after precontact displaced/tilted cup. Source205-207 reject self-crossing/outside-wrist proposals before GPU dispatch; constrained natural-cohort source211 continues.

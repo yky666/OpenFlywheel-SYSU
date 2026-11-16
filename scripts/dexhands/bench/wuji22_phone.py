@@ -158,7 +158,8 @@ class PhoneTask(JointSegments, PropProbe):
         guard.scene_allowed_pairs = [
             (name, "phone")
             for name, *_ in guard.geometry.colliders
-            if (held or self.released) and self.telemetry.mapping["right"].get(name) in self.grasp_digits
+            if (held or self.released or getattr(self, "inserting_phone", False))
+            and self.telemetry.mapping["right"].get(name) in self.grasp_digits
         ]
         if (
             held
@@ -169,7 +170,10 @@ class PhoneTask(JointSegments, PropProbe):
             guard.scene_allowed_pairs.append(("phone", "box"))
 
     def move(self, *args, **kwargs):
-        if self.expected_task == "g1d_put_phone_into_the_box" and self.verified_lift:
+        if self.expected_task == "g1d_put_phone_into_the_box":
+            phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+            if phase == "align_phone_pinch" and self.pinch_plan.get("precurled_index"):
+                self.inserting_phone = True
             self.refresh_phone_guard(args[0] if args else kwargs["arm"])
         yield from super().move(*args, **kwargs)
 
