@@ -124,3 +124,20 @@ for (const [requested, scene, hash, expected] of [
   assert.equal(selected.scene, scene.includes('school') ? 'g1d_school' : 'g1d_shenzhen_lab');
 }
 console.log('Canonical Bench task and scene entry checks passed');
+
+const acceleratedProgress = dex1App.slice(dex1App.indexOf('  const acceleratedCount ='), dex1App.indexOf("  $('#native-count').textContent"));
+const progressNode = {};
+const progressContext = {
+  data:{cases:[{task:'beans',scene:'office'},{task:'beans',scene:'school'},{task:'cap',scene:'office'}]},
+  state:{media:[{...accelerated,task:'beans',scene:'office'},{...accelerated,task:'beans',scene:'office'},
+    {...accelerated,task:'cap',scene:'office',native_full_task_success:false}]},
+  acceleratedReplay:acceleratedContext.acceleratedReplay,
+  $:()=>progressNode
+};
+vm.runInNewContext(acceleratedProgress, progressContext);
+assert.ok(progressNode.textContent.includes('1 / 3'));
+progressContext.state.media=[];
+vm.runInNewContext('{'+acceleratedProgress+'}', progressContext);
+assert.ok(progressNode.textContent.includes('0 / 3'));
+assert.ok(fs.readFileSync(path.join(__dirname,'roborsr_dex1/index.html'),'utf8').includes('id="accelerated-progress"'));
+console.log('Dex1 accelerated progress counts unique complete audited scene/task pairs');

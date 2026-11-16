@@ -1,3 +1,6 @@
+## 2026-11-17 Dex1 accelerated expert progress
+Bench now counts unique complete native, independently audited >=2x scene/task pairs alongside its frozen acceptance statistics. The current overlay contains Office/Shenzhen bean-pouring clips at 14.1/20.77 s and 2.92x/2.12x physical speedup.
+
 2026-11-17 Accelerated native episodes use an independent accelerated.json overlay, preserving videos across concurrent folder/campaign media.json publishers. Each case override requires a complete independently audited native clip; QA counts are recomputed from current-case evidence. Missing overlays retain the existing gallery. Canonical task/scene query IDs now resolve to the correct outer-frame replay. Validation passed 55 Python tests, 17 subtests, all five JavaScript suites and real Chrome playback/tail decoding, concurrent legacy-registry replacement, missing-overlay fallback and parent-frame selection.
 
 2026-11-17 Dex1 measured-speed expert replay selection
