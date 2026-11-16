@@ -1,5 +1,5 @@
-2026-11-16 Wuji2.2 four-task full native/standard QA remain pending; continue from runs/roborsr-grasp-v4-20261114.
-Removed the extra horizontal-finger assumption. Per-task 3D finger axes now propagate through cap/cup frames, while outside inward/downward palms and physical gates stay active.
-Using recovered Dex1 controllers for low approach, stable contact before lift, and measured placement sequencing. New source candidates check Wuji joint bounds, full hand meshes and arm IK.
-52 focused tests and lint/format pass; full check blocked by existing missing qc_lerobot.
-Native replay publishing remains active, including per-episode QA and both RGB streams. GPU0/1 available at inspection, 2/3 lack single-sim memory.
+2026-11-16 Wuji2.2 four-task native/standard QA still pending. Active private trials and automatic RGB/QA publishing in runs/roborsr-grasp-v4-20261114.
+Corrected cap entry: 4cm outward plus 2cm hover is IK-reachable, while the old 10cm outward/9cm rise endpoint is beyond limits.
+Planner records kinematic versus geometry rejection; cap guard preserves separate original collision pieces and refreshes them after left-hand bottle stabilization.
+Phone source IK succeeds but its previous free-finger profile self-intersects. Coupled-finger source searches retain actual joint, self/scene collision and loaded-contact gates.
+56 focused tests and lint/format pass. Full check remains blocked by missing qc_lerobot. Next run uses separate bottle/cap collision pieces; native success remains unverified.

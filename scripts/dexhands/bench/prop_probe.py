@@ -396,17 +396,25 @@ class BimanualScrewProbe(PropProbe):
             arm.REACH = np.asarray(poses["open"]["pinch_midpoint_hand_frame_m"])
         self.telemetry = BimanualScrewTelemetry(self, Path(os.environ["ROBORSR_EPISODE_DIR"]))
         from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
-        from scripts.dexhands.bench.hand_mesh_screen import native_table, object_hull
 
         self.arm_mesh_guard = ArmMeshGuard(self)
-        table, _ = native_table(self)
-        assembly = object_hull(self, self.case.get("screw_asset_label", "target"))
-        assembly["name"] = "target"
-        self.arm_mesh_guard.scene_obstacles = (table, assembly)
+        self.refresh_screw_scene_geometry()
         self.precontact_side = None
         self.set_contact_scope()
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.clear_planned_arm(a, q)
+
+    def refresh_screw_scene_geometry(self):
+        from scripts.dexhands.bench.hand_mesh_screen import native_table, object_hull
+
+        table, _ = native_table(self)
+        pieces = object_hull(self, self.case.get("screw_asset_label", "target"), separate=True)
+        for piece in pieces:
+            piece["name"] = "target"
+        self.arm_mesh_guard.scene_obstacles = (table, *pieces)
+        self.planning_reports["screw_scene_geometry"] = dict(
+            collision_pieces=len(pieces), source="original_native_collision_pieces", native_validated=False
+        )
 
     def set_contact_scope(self, new_side=None):
         self.arm_mesh_guard.scene_allowed_pairs = tuple(
@@ -512,8 +520,11 @@ class BimanualScrewProbe(PropProbe):
                 queries=[],
             )
         queries = self.planning_reports[key]["queries"]
+        query = dict(goal_rad=np.asarray(target).tolist(), passed=okay, rejection=rejection)
         if len(queries) < 12:
-            queries.append(dict(goal_rad=np.asarray(target).tolist(), passed=okay, rejection=rejection))
+            queries.append(query)
+        else:
+            queries[-1] = query
         return okay
 
     def check_held(self):
@@ -569,6 +580,7 @@ class BimanualScrewProbe(PropProbe):
         body_start = self.telemetry.bodies()["bottle"][0].copy()
         self.bottle_start = body_start.copy()
         for side, label in [("left", "bottle"), ("right", "target")]:
+            self.refresh_screw_scene_geometry()
             arm = self.arm_by_side[side]
             open_hand, closed_hand = self.open_by_side[side], self.closed_by_side[side]
             centre = self.telemetry.bodies()["bottle" if side == "left" else "cap"][0]

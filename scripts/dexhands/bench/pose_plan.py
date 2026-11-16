@@ -50,6 +50,20 @@ class PosePlanner:
             error = np.r_[pose[:3, 3] + r.apply(self.arm.REACH) - point, 0.3 * (rotation * r.inv()).as_rotvec()]
             return np.r_[error, 0.0001 * (candidate - seed)]
 
+        geometry_rejection = None
+
+        def admissible(candidate):
+            nonlocal geometry_rejection
+            if self.solution_filter is None:
+                return True
+            result = self.solution_filter(candidate)
+            if isinstance(result, tuple):
+                passed, reason = result
+                if not passed:
+                    geometry_rejection = reason
+                return passed
+            return result
+
         best = None
         starts = [seed, np.clip(seed + np.array([0, 0, 0.3, -0.3, 0, 0, 0]), self.lower, self.upper)]
         if self.previous_goal is not None:
@@ -78,7 +92,7 @@ class PosePlanner:
             if (
                 np.linalg.norm(candidate_error[:3]) <= 0.004
                 and np.linalg.norm(candidate_error[3:6]) <= 0.3 * np.radians(4)
-                and (self.solution_filter is None or self.solution_filter(candidate))
+                and admissible(candidate)
             ):
                 # Revalidate the measured frame and live geometry before reuse.
                 # Optimizing an already valid solution can drift in null space.
@@ -94,7 +108,7 @@ class PosePlanner:
             valid_candidate = np.linalg.norm(result.fun[:3]) <= 0.004 and np.linalg.norm(
                 result.fun[3:6]
             ) <= 0.3 * np.radians(4)
-            if valid_candidate and (self.solution_filter is None or self.solution_filter(result.x)):
+            if valid_candidate and admissible(result.x):
                 best = result
                 break
         error = residual(best.x)
@@ -109,8 +123,11 @@ class PosePlanner:
             reused_preferred_goal=reused_preferred_goal,
         )
         valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
-        if valid and self.solution_filter is not None:
-            valid = bool(self.solution_filter(best.x))
+        pose_valid = valid
+        if valid:
+            valid = bool(admissible(best.x))
+        self.last_report["failure_stage"] = None if valid else "geometry" if pose_valid else "kinematics"
+        self.last_report["geometry_rejection"] = geometry_rejection if pose_valid and not valid else None
         if valid:
             self.previous_goal = best.x.copy()
             cache[cache_key] = best.x.copy()

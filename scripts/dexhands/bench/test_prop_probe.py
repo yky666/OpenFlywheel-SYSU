@@ -140,6 +140,7 @@ class PropScopeTests(unittest.TestCase):
             case={},
             arm_by_side=dict(left=left, right=right),
             set_contact_scope=lambda *args: None,
+            refresh_screw_scene_geometry=Mock(),
             align_first_contact=align,
             proposals={"left": {"open": proposal}},
             open_by_side={"left": np.zeros(2)},
@@ -798,3 +799,27 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_screw_scene_preserves_original_collision_pieces():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+    expert = BimanualScrewProbe.__new__(BimanualScrewProbe)
+    expert.case = {"screw_asset_label": "bottle"}
+    expert.arm_mesh_guard = SimpleNamespace()
+    expert.planning_reports = {}
+    table = {"name": "native_table"}
+    bottle = {"name": "bottle", "vertices": [[0, 0, 0]]}
+    cap = {"name": "bottle", "vertices": [[0, 0, 1]]}
+    with (
+        patch("scripts.dexhands.bench.hand_mesh_screen.native_table", return_value=(table, [])),
+        patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", return_value=[bottle, cap]) as source,
+    ):
+        expert.refresh_screw_scene_geometry()
+    source.assert_called_once_with(expert, "bottle", separate=True)
+    assert expert.arm_mesh_guard.scene_obstacles == (table, bottle, cap)
+    assert bottle["name"] == cap["name"] == "target"
+    assert expert.planning_reports["screw_scene_geometry"]["collision_pieces"] == 2

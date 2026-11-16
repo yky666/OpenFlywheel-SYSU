@@ -265,6 +265,32 @@ class ArmMeshGuardTest(unittest.TestCase):
             self.assertIsNone(planner.solve(target, Rotation.identity()))
             self.assertGreater(optimizer.call_count, 0)
 
+    def test_pose_planner_preserves_geometry_rejection_details(self):
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.pose_plan import PosePlanner
+
+        planner = PosePlanner.__new__(PosePlanner)
+        planner.arm = SimpleNamespace(
+            q=lambda: np.zeros(7), pose=lambda: (np.zeros(3), Rotation.identity()), REACH=np.zeros(3)
+        )
+        planner.chain = SimpleNamespace(fk=lambda values: np.eye(4))
+        planner.lower, planner.upper = np.full(7, -3.0), np.full(7, 3.0)
+        planner.previous_goal, planner.goal_cache, planner.preferred_seeds = None, {}, []
+        reason = dict(kind="scene_clearance", first="r_wrist", second="phone")
+        planner.solution_filter = lambda values: (False, reason)
+        with patch(
+            "scripts.dexhands.bench.pose_plan.least_squares",
+            side_effect=lambda fun, start, **kwargs: SimpleNamespace(x=start, fun=fun(start)),
+        ):
+            self.assertIsNone(planner.solve(np.zeros(3), Rotation.identity()))
+        self.assertEqual(planner.last_report["failure_stage"], "geometry")
+        self.assertEqual(planner.last_report["geometry_rejection"], reason)
+        planner.solution_filter = lambda values: (True, None)
+        self.assertIsNotNone(planner.solve(np.zeros(3), Rotation.identity()))
+        self.assertIsNone(planner.last_report["failure_stage"])
+        self.assertIsNone(planner.last_report["geometry_rejection"])
+
     def test_prior_pose_branch_is_reused_but_live_geometry_is_rechecked(self):
         from scipy.spatial.transform import Rotation
 

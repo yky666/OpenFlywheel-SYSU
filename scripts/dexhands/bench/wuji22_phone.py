@@ -128,9 +128,7 @@ class PhoneTask(JointSegments, PropProbe):
         self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])
         self.table_hull, self.table_paths = native_table(self)
         self.arm_mesh_guard = ArmMeshGuard(self)
-        self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
-            self.active_arm, q
-        )[0]
+        self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(self.active_arm, q)
 
     def refresh_phone_guard(self, arm):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull

@@ -114,7 +114,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
         self.arm_mesh_guard = ArmMeshGuard(self)
         for arm in self.arms:
-            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)[0]
+            self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.arm_mesh_guard.clear(a, q)
 
     def lift_ready(self, label, row):
         stable = self.gate.sample(label, int(self.env.take_action_cnt[0]), row, "lift")
