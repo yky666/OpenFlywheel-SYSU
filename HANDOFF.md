@@ -1,20 +1,8 @@
-## 2026-11-17 native cap release timing
-Office reached 2 native turns, then opened while linear travel was 6 micrometres short; release occurred during regrasp and the cap fell 22 cm. Enter the existing physical finishing strokes within 2 degrees of the stop and keep jaws closed between twist and finish. Native 2-turn/5.4 mm release and placement predicates remain required; new full-task validation pending.
-
-## 2026-11-17 contact-reachable second corner
-Four Dex1 cloth rooms now use a 35-degree, 150-degree-yaw right tool candidate with a 5 mm outward corner shift. Offline full-command CAD proof passed all 45 descent frames at >=0.500 mm table clearance; native bilateral capture and final shape remain unverified. Full 3D sweeps replace the redundant Y-projection rejection for diagonal tools.
-Counter screw fallback now approaches the body through a recertified joint path, avoiding its failed straight Cartesian singular branch. Native retries pending.
-Phone release compensation corrected from the mistaken -2 mm Office offset to +4 mm in box X after three measured -6 mm drifts; the 2 mm containment gate is preserved. Native validation pending.
-
-## 2026-11-17 Dex1 wrist bounds and failure recording
-Counter global cup IK still failed under extra 1.2/1.1 rad wrist caps. Hardware-mode cups now use native/registered URDF position bounds with full mesh sweeps. A failed cup iterator preserves explicit failure flags and allows the standard recorder to save the executed prefix. Native validation remains pending.
-
-## 2026-11-17 pure-joint cap entry
-Pure joint free-entry certificates now allow singular configurations while retaining joint position/rate, complete CAD sweeps and native tracking. Counter stopped before grasp on a Cartesian Jacobian threshold despite executing joint commands. Lab lost the left bottle grasp at 1.92 native turns; shared Dex1-only bottle motor preload increases from 0.6 to 1.5 mm with force/velocity limits and full geometry unchanged. Native retries remain pending; no additional full-task success claimed.
-
-## 2026-11-17 Dex1 physical-speed repair
-Office/Shenzhen cups passed native completion and frozen-source independent audit at 14.1/20.77 s, 2.92x/2.12x historical qualified videos; both are public Bench preferred native replays. Recorded-action replay QA remains pending.
-Preserve certified phone insertion pose through release; recover either cup arm through bounded alternative IK seeds; clear the second folded cloth stack vertically at its achieved waist pose. School trace proved the reversed low arc unfolded a completed four-layer shape. Other scene/task native validations remain pending.
+## 2026-11-17 Dex1 five-task speed and rack repair
+Office/Shenzhen cups passed native completion and frozen-source independent audit at 14.1/20.77 s, 2.92x/2.12x historical full replays. Both videos are public Bench preferred native replays. Recorded-action replay QA is pending.
+Shared experts implement registered URDF bounds, box-frame release compensation, loaded rack grip pressure, contact-reachable cloth corners and native screw finishing. Cloth withdrawal waits for measured jaw opening and clears vertically.
+Latest CPU gate passed 706 tests, 14 skips and 420 subtests. Full native verification of the remaining 23 scene/task pairs is pending in runs/dex1_bench_speed_20261117.
+Each new launch freezes its source and selected layout. Candidate rack station/overhang layouts and School phone box adaptation await native validation and platform preset publication.
 
 # 2026-11-16 Aurora Lite expert collection
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.

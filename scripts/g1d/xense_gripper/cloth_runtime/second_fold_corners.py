@@ -425,6 +425,13 @@ def actions(env, demo):
         if envelopes[a].floor(1.0) > envelopes[a].floor(0.015) + 0.0002:
             raise RuntimeError("Full opening needs additional table clearance")
     yield from hold(30, 1.0, "second_release")
+    for _ in range(30):
+        openings = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
+        if min(openings) >= 0.98:
+            break
+        yield from hold(2, 1.0, "second_release")
+    else:
+        raise RuntimeError("Actual grippers did not fully open before retreat")
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Full opening did not detach both corner grasps")
     # Retain the achieved waist pose and clear the stack vertically. Reversing

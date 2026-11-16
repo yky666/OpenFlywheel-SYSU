@@ -235,3 +235,41 @@ def test_dex1_scene_contact_override_preserves_other_body_priors(tmp_path, monke
     assert dex["minimum_patch_span_m"] == 0.003 and dex["right_table_clearance_m"] == 0.0005
     assert dex["ik_seeds"]["left"] == aurora["ik_seeds"]["left"]
     assert aurora["tool_pitch_deg"] == 70 and "right_tool_yaw_deg" not in aurora
+
+
+def test_second_retreat_waits_for_measured_jaw_opening():
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import pytest
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    tree = ast.parse(source.read_text())
+    loop = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.For) and "Actual grippers did not fully open before retreat" in ast.unparse(node)
+    )
+    function = ast.parse("def release(env, hold): pass").body[0]
+    function.body = [loop]
+    namespace = {}
+    exec(
+        compile(ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[])), str(source), "exec"), namespace
+    )
+    step = [0]
+    positions = [0.71, 0.80, 0.90, 0.97, 0.99]
+    env = SimpleNamespace(
+        grasp=SimpleNamespace(hands=[0, 1], _openness=lambda hand: [positions[min(step[0], len(positions) - 1)]])
+    )
+
+    def hold(count, opening, phase):
+        step[0] += 1
+        yield {"opening": opening, "phase": phase}
+
+    commands = list(namespace["release"](env, hold))
+    assert len(commands) == 4 and all(row["phase"] == "second_release" for row in commands)
+    assert list(namespace["release"](env, hold)) == []
+    env.grasp._openness = lambda hand: [0.70]
+    with pytest.raises(RuntimeError, match="Actual grippers did not fully open"):
+        list(namespace["release"](env, hold))
