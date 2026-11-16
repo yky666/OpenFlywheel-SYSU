@@ -11,7 +11,7 @@ def segment_references(start, goal, minimum_frames):
     start, goal = np.asarray(start, float), np.asarray(goal, float)
     if start.shape != (7,) or goal.shape != (7,) or not np.isfinite([start, goal]).all():
         raise ValueError("Finite seven-joint segment required")
-    # Exact cubic extrema retain the same 0.4 rad/s and 0.6 rad/s虏 bounds.
+    # Exact cubic extrema retain the same 0.4 rad/s and 0.6 rad/s² bounds.
     # A fixed extra 40 frames made every tiny Cartesian lift unnecessarily slow.
     distance = float(np.max(np.abs(goal - start)))
     seconds = max(1.5 * distance / 0.4, math.sqrt(6 * distance / 0.6))
@@ -125,6 +125,21 @@ class JointSegments:
                     if guard.certify_direct(arm, measured, action[arm.arm_key]):
                         admitted = action, trial
                         break
+                    # One pose has multiple IK solutions. If the nearest one
+                    # steers a wrist link into itself, search the existing
+                    # bounded seeds using the actual motor command as filter.
+                    def motor_clear(candidate):
+                        proposed, _ = preview_motor_command(self, arm, point, orientation, hand, candidate)
+                        return guard.certify_direct(arm, measured, proposed[arm.arm_key])
+
+                    planner.solution_filter = motor_clear
+                    target = planner.solve(point, orientation)
+                    planner.solution_filter = None
+                    if target is not None:
+                        action, trial = preview_motor_command(self, arm, point, orientation, hand, target)
+                        if guard.certify_direct(arm, measured, action[arm.arm_key]):
+                            admitted = action, trial
+                            break
             finally:
                 planner.lower, planner.upper = lower, upper
                 planner.solution_filter = endpoint_filter

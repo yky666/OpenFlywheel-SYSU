@@ -1,8 +1,10 @@
-# 2026-11-16 Dexterous four-task expert repair
-Branch liuxiaofan/four-task-experts-20261116: subdivide held-cup receiver alignment and phone placement into <=10 mm / <=3 degree pose proposals with measured execution waits.
-Native contact, slip, mesh collision, motor and original task gates remain unchanged. No complete-task success claimed.
-Validation: 36 focused CPU tests passed; broader suite had 76 passes and 10 failures from missing runtime dependencies/assets or unavailable encoding. Ruff passed.
-Native reruns pending: SSH session capacity is exhausted; member workspace lacks XPolicyLab and robot USD caches. Folder grasp stability and bimanual unscrew remain unresolved.
+# 2026-11-17 Dexterous four-task expert repair
+Branch liuxiaofan/four-task-experts-20261116 / draft PR14: retain <=10 mm / <=3 degree Cartesian transfers and search alternative bounded IK motor targets when the nearest lift solution fails the unchanged mesh sweep.
+Add a source-bound Wuji2.2 native bimanual screw candidate, actual thumb/index identity and opening measurements, CPU PhysX callback evidence, reset API compatibility, and bounded recording/Kit threads. Original object geometry, masses, pitch/travel, vendor motors, collision and task thresholds remain unchanged.
+Validation: 73 focused CPU tests passed in the isolated SSH candidate checkout; Ruff passed. No full native task or recording/replay qualification is claimed.
+Native cup02 reached both real finger grasps but failed at frame1803 lifting the receiver: wrist-roll/wrist-yaw source-mesh clearance. cup03 reruns the alternative-IK fix. Screw cap09 passed native contact verification but found no mesh-clear bottle grasp; cap10 expands the posture search and records rejection reasons.
+Private evidence: /workspace/_dexhand_experts_20261116/four_tasks_runtime/runs/. Runtime source overlays and generated layout/config files must be identified by receipts; these diagnostic runs are not clean published-commit replays.
+Platform asset release5 (108255 files / 5347 links / zero pending) and accessible SSH mounts still lack rsr_a4_folder, rsr_folder_home and rsr_phone_cradle. The published file_rack is a different asset. Folder/phone native reruns remain blocked on their original asset bytes.
 
 # 2026-11-16 Aurora expert and tactile evidence
 PR7 merged fixed-mount collision filtering and executed-frame validation. PR8 Web 6984b96 is live with native third view and failure reasons;53 Web tests passed.

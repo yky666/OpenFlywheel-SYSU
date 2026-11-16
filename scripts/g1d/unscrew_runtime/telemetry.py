@@ -4,13 +4,46 @@ import json
 from pathlib import Path
 
 import numpy as np
-
 from scripts.g1d import scripted_demo as demo
 
 from .judge import Judge
 from .robot import SafeRobot
 from .tabletop_screw import task_spec
 from .unscrew_audit import reconstruct
+
+
+def configure_screw_contacts(env, *, reset=False):
+    """Bind sensors during reset so real settling contacts verify reporting."""
+    model = next(r.asset_name for r in env.robot_manager.robot_list if r.type == "target")
+    evidence, finger_links = None, None
+    if model == "g1d_wuji_hand2_2":
+        from .dexterous_evidence import source_evidence, validate
+
+        evidence = source_evidence(model)
+        _, mapping, _ = validate(evidence)
+        finger_links = set(mapping["left"]) | set(mapping["right"])
+    elif model != "g1d":
+        raise ValueError("No validated screw contact adapter for " + model)
+    lm = env.scene_manager.layout_manager
+    obj = lm.get_scene_object(0, lm.get_instance_name(0, "bottle"))
+    paths = [obj.usd_prim_path + "/" + n for n in ("bottle", "cap")]
+    contacts = env.rsr_contacts
+    if (
+        reset
+        or contacts.view is None
+        or getattr(contacts, "target_paths", None) != paths
+        or getattr(contacts, "intentional_finger_links", None) != finger_links
+    ):
+        contacts.close_native()
+        contacts.configure_paths(paths, finger_links=finger_links)
+        if evidence is not None:
+            contacts.enable_native(env)
+    else:
+        # Settling verifies sensor operation, but is outside the policy audit.
+        contacts.max_forbidden_impulse = contacts.target_max_impulse = 0.0
+        contacts.forbidden_link = None
+        contacts.sample()
+    return evidence
 
 
 class RawTelemetry:
@@ -37,7 +70,7 @@ class ScrewTelemetry(RawTelemetry):
         self.robot = SafeRobot(env)
         lm = env.scene_manager.layout_manager
         self.obj = lm.get_scene_object(0, lm.get_instance_name(0, "bottle"))
-        env.rsr_contacts.configure_paths([self.obj.usd_prim_path + "/" + n for n in ("bottle", "cap")])
+        self.dexterous_hand_evidence = configure_screw_contacts(env)
         self.judge = Judge(task_spec())
         self.last = -1
         self.frames = []
@@ -94,6 +127,9 @@ class ScrewTelemetry(RawTelemetry):
             max_forbidden_impulse=c.max_forbidden_impulse,
             contact_sensor_error=c.error,
             contact_reporting_seen=c.seen,
+            reset_contact_calibration=getattr(self.env, "unscrew_contact_calibration", None),
             forbidden_link=c.forbidden_link,
         )
+        if self.dexterous_hand_evidence is not None:
+            raw["dexterous_hand_evidence"] = self.dexterous_hand_evidence
         return dict(**reconstruct(raw), raw=raw)

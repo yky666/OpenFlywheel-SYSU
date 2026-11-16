@@ -6,13 +6,12 @@ from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.contact_control import ClosureTrajectory, ContactClosure
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
+from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.prop_probe import PropProbe
 from scripts.g1d.dexterous_prop_adapter import wrist_target
-
-from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench.joint_segments import JointSegments
 
 
 def pivot_pose(tcp, hand_rotation, anchor, axis, angle_deg):

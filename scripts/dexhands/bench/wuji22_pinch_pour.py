@@ -9,15 +9,14 @@ import os
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
 from scripts.dexhands.bench.contact_control import ClosureTrajectory
 from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
+from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.g1d.dexterous_prop_adapter import wrist_target
-
-from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench.joint_segments import JointSegments
 
 
 def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, angle_deg, spin_deg):
@@ -474,7 +473,9 @@ if __name__ == "__main__":
         extra_kit_args=(
             "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
             f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
-            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu} "
+            "--/plugins/carb.tasking.plugin/threadCount=8 "
+            "--/plugins/omni.tbb.globalcontrol/maxThreadCount=8"
         ),
         policy_module="scripts.dexhands.bench.wuji22_pinch_pour",
     )

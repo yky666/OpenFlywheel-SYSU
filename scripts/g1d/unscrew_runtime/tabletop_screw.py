@@ -52,8 +52,12 @@ def allowed_contact_pairs(robot_names, world):
     ]
 
 
-def role_holds(pairs):
+def role_holds(pairs, evidence=None):
     """Both distinct fingers of the task's assigned hand must contact its body."""
+    if evidence is not None:
+        from .dexterous_evidence import role_contacts
+
+        return role_contacts(pairs, evidence)
     return {
         body: all(
             any(
@@ -69,7 +73,8 @@ def role_holds(pairs):
 def reconstruct(raw, geometry):
     result = mechanism_metrics(raw)
     pairs = raw["gripper_pairs"]
-    held = role_holds(pairs)
+    evidence = raw.get("dexterous_hand_evidence")
+    held = role_holds(pairs, evidence)
     for body in ("bottle", "cap"):
         result[body]["held"] = held[body]
     result["mechanism"]["different_hands"] = held["bottle"] and held["cap"]
@@ -82,9 +87,15 @@ def reconstruct(raw, geometry):
         np.all(np.abs(local[:, :2]) <= [0.108, 0.078]) and np.all(local[:, 2] >= -0.004) and np.all(local[:, 2] <= 0.06)
     )
     fingers = raw["finger_joint_positions"]
-    result["cap"]["released"] = bool(
-        not any(target == "cap" for _, target in pairs) and all(x < -0.009 for x in fingers["right"])
-    )
+    if evidence is None:
+        opened = all(x < -0.009 for x in fingers["right"])
+    else:
+        from .dexterous_evidence import measured_open
+        from .screw_profiles import profile
+
+        cap_width = 2 * profile(raw.get("mechanism_profile", "nongfu_original_pitch_v1"))["cap_half_xy"]
+        opened = measured_open(fingers["right"], evidence, cap_width + 0.01)
+    result["cap"]["released"] = bool(not any(target == "cap" for _, target in pairs) and opened)
     base = np.asarray(raw["base_pose"])
     initial = np.asarray(raw["initial_base_pose"])
     norm = np.linalg.norm(base[3:]) * np.linalg.norm(initial[3:])

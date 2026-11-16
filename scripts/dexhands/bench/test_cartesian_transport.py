@@ -3,7 +3,6 @@
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
-
 from scripts.dexhands.bench.joint_segments import cartesian_references
 
 

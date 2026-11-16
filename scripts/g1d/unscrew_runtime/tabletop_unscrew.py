@@ -8,7 +8,6 @@ import traceback
 
 import numpy as np
 from scipy.spatial.transform import Rotation
-
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
@@ -45,6 +44,7 @@ class ScrewContacts:
                     max_forbidden_impulse=c.max_forbidden_impulse,
                     target_max_impulse=c.target_max_impulse,
                     sensor_error=c.error,
+                    native_callbacks=copy.deepcopy(getattr(c, "native_callbacks", None)),
                 )
             )
             return result
