@@ -38,7 +38,7 @@ console.log('RoboRSR posture UI checks passed');
 // Default landing retains the migrated original replay application and its QA evidence.
 assert.ok(html.includes('id="legacy-frame"'));
 assert.ok(html.includes('/roborsr/dex1/?scene=office#task-phone'));
-assert.ok(html.includes("let focusedMode = initialQuery.get('model') === 'wuji' ? 'wuji' : 'dex1'"));
+assert.ok(html.includes("let focusedMode = ['dex1','wuji','aurora'].includes(initialQuery.get('model')) ? initialQuery.get('model') : 'aurora'"));
 assert.ok(html.includes("doc.getElementById('verified-replay')"));
 const selection = html.slice(html.indexOf('function selectedWujiCase()'), html.indexOf('function renderFocused()'));
 const selectionContext = {
@@ -66,3 +66,18 @@ assert.ok(context.replayStageSummary({frames:933,error:"GraspFailure('segment_en
 assert.ok(html.includes('id="focused-motion"'));
 assert.ok(html.includes('当前选择历史回合，手部姿态及 QA 对应该版本。'));
 console.log('RoboRSR planning-stop and movement replay checks passed');
+
+const auroraHelpers=html.slice(html.indexOf('function auroraCase()'),html.indexOf('function auroraMediaUrl('));
+const auroraContext={auroraTask:'g1d_fold_towel_twice',auroraScene:'g1d_school',auroraData:{cases:[
+  {task:'g1d_fold_towel_twice',env_cfg:'g1d_school',id:'school-towel',media:[{camera:'cam_head'},{camera:'tactile_left_positive'}]},
+  {task:'g1d_fold_towel_twice',env_cfg:'g1d',id:'office-towel'}
+]}};
+vm.runInNewContext(auroraHelpers,auroraContext);
+assert.equal(auroraContext.auroraCase().id,'school-towel');
+assert.equal(Array.from(auroraContext.auroraRgb(auroraContext.auroraCase())).join(','),'cam_head');
+assert.equal(Array.from(auroraContext.auroraRgb()).length,0);
+assert.ok(html.includes('id="aurora-tab"'));
+assert.ok(html.includes('id="aurora-workspace"'));
+assert.ok(html.includes("['g1d_fold_towel_twice', '抹布两折']"));
+assert.ok(!html.includes('<summary>极光 Lite · 四路触觉专家示教</summary>'));
+console.log('Aurora five-task gallery and exact scene media selection checks passed');
