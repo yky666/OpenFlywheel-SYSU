@@ -311,14 +311,31 @@ class WujiScrew(JointSegments, FeedbackPour):
         arm = self.arms[1]
         proposal = self.proposals["right"]
         opened, closed = np.asarray(proposal["open"]["positions_rad"]), np.asarray(proposal["closed"]["positions_rad"])
+        transport = self.case.get("screw_turn_transport", "cartesian")
+        if transport not in {"cartesian", "certified_joint_segments"}:
+            raise GraspFailure("unsupported_screw_turn_transport")
+        angles = [30, 60, 90] if transport == "certified_joint_segments" else [15, 30, 45, 60, 75, 90]
+        self.planning_reports["screw_turn_transport"] = dict(mode=transport, native_validated=False)
         for cycle in range(12):
             if self.native.obj.release_events:
                 break
             centre, _, _, _, _ = self.object("target_cup")
             axis = self.object("source_cup")[1].apply([0, 0, 1])
             start, start_rotation = arm.grasp_point().copy(), arm.pose()[1]
-            for degrees in [15, 30, 45, 60, 75, 90]:
+            for degrees in angles:
                 goal, rotation = screw_orbit(start, start_rotation, centre, axis, degrees, 0.0027)
+                if transport == "certified_joint_segments":
+                    # A local twist may use the complete swept joint-curve
+                    # certificate, avoiding repeated stops at 3 degree poses.
+                    # Held geometry, motor rates and native contact remain
+                    # checked by move()/check_held(); this never skips a guard.
+                    yield from self.move(
+                        arm, goal, rotation, closed, 30, "native_screw_joint_turn_" + str(cycle) + "_" + str(degrees)
+                    )
+                    yield from self.wait_pose(arm, "target_cup", goal, rotation)
+                    if self.native.obj.release_events:
+                        break
+                    continue
                 yield from self.move_cartesian(
                     arm,
                     goal,

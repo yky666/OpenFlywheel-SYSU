@@ -48,6 +48,14 @@ class PhoneTask(JointSegments, PropProbe):
             self.open_hand[8:] = self.hand[self.active_arm.grip_key][8:]
             self.closed_hand[8:] = self.hand[self.active_arm.grip_key][8:]
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
+        # Screen the hand posture that will actually be commanded, including
+        # the measured reset posture retained for unused digits.
+        self.case["hand_proposal"] = dict(self.case["hand_proposal"], positions_rad=self.open_hand.tolist())
+        self.case["closed_proposal"] = dict(self.case["closed_proposal"], positions_rad=self.closed_hand.tolist())
+        if "posture_reference_rad" in self.pinch_plan:
+            self.planners[self.active_arm.arm_key].posture_reference = np.asarray(
+                self.pinch_plan["posture_reference_rad"], float
+            )
         if self.expected_task == "g1d_put_phone_into_the_box":
             env.phone_monitor.update()
         if "shoulder_yaw_upper_rad" in self.pinch_plan:
@@ -71,9 +79,15 @@ class PhoneTask(JointSegments, PropProbe):
         self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])
         self.table_hull, self.table_paths = native_table(self)
         self.arm_mesh_guard = ArmMeshGuard(self)
-        self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(
-            self.active_arm, q
-        )[0]
+        self.planners[self.active_arm.arm_key].solution_filter = self.mesh_clear
+
+    def mesh_clear(self, q):
+        okay, why = self.arm_mesh_guard.clear(self.active_arm, q)
+        if not okay:
+            rejected = self.planning_reports.setdefault("arm_mesh_rejections", [])
+            if len(rejected) < 64:
+                rejected.append(why)
+        return okay
 
     def refresh_phone_guard(self, arm):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
@@ -92,6 +106,15 @@ class PhoneTask(JointSegments, PropProbe):
                     name="phone",
                     anchor_link=arm.robot.ee_link_name,
                     vertices_local=rotation.inv().apply(phone["vertices"] - position),
+                    support_contacts={
+                        body["name"]: dict(
+                            initial_bottom_z=float(phone["lo"][2]),
+                            until_bottom_z=float(body["hi"][2] + 2 * guard.geometry.margin),
+                            initial_center_xy=phone["vertices"].mean(0)[:2].tolist(),
+                        )
+                        for body in guard.scene_obstacles
+                        if getattr(self, "phone_lift_feedback", False) and body["name"] in {"native_table", "cradle"}
+                    },
                 )
             ]
         else:
@@ -104,6 +127,14 @@ class PhoneTask(JointSegments, PropProbe):
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
+        if phase == "lift_verified_phone" and self.case.get("phone_lift_transport") == "feedback":
+            arm, goal, rotation, hand = args[:4]
+            self.phone_lift_feedback = True
+            try:
+                yield from self.feedback_lift(arm, goal, hand, phase, "target", self.refresh_phone_guard, 0.10)
+            finally:
+                self.phone_lift_feedback = False
+            return
         if phase in ["transfer_phone_above_box", "lower_phone_clear_of_box_rim"]:
             arm, goal, rotation, hand = args[:4]
             yield from self.move_cartesian(
