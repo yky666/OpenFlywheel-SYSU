@@ -1,5 +1,6 @@
 """Wuji2.2 phone grasp, lift, place and release under the original native judge."""
 
+from collections import deque
 import json
 import os
 from pathlib import Path
@@ -380,12 +381,17 @@ class PhoneTask(JointSegments, PropProbe):
 
     def recentre_phone(self, arm, centre_goal, phase):
         orientation = arm.pose()[1]
-        for index in range(12):
+        progress = deque(maxlen=13)
+        index = 0
+        while True:
             self.check_held()
             measured = self.object("target")[0]
             error = np.asarray(centre_goal) - measured
             if np.linalg.norm(error[:2]) <= 0.003 and abs(error[2]) <= 0.003:
                 return arm.grasp_point().copy(), arm.pose()[1]
+            progress.append(float(np.linalg.norm(error)))
+            if len(progress) == progress.maxlen and progress[-1] >= progress[0] - 1e-6:
+                raise GraspFailure("measured_phone_centroid_stalled_" + phase)
             point = arm.grasp_point() + error * min(1.0, 0.01 / max(np.linalg.norm(error), 1e-12))
             planner = self.planners[arm.arm_key]
             planner.preferred_seeds = [arm.q().copy()]
@@ -393,7 +399,7 @@ class PhoneTask(JointSegments, PropProbe):
             planner.goal_cache.clear()
             yield from self.move(arm, point, orientation, self.closed_hand, 8, phase + "_" + str(index))
             yield from self.wait_pose(arm, "target", point, orientation, frames=90)
-        raise GraspFailure("measured_phone_centroid_not_arrived_" + phase)
+            index += 1
 
     def release_phone(self, arm, goal, goal_rotation):
         start = self.hand[arm.grip_key].copy()

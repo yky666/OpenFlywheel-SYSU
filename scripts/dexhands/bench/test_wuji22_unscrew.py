@@ -178,6 +178,7 @@ class NativeWujiScrewTests(unittest.TestCase):
             endpoint_lead = expert.planning_reports["loaded_endpoint_feedback"]["desired_lead_rad"]
             self.assertGreater(endpoint_lead, np.radians(60) - obj.angle)
             self.assertLessEqual(endpoint_lead, np.radians(10))
+            self.assertAlmostEqual(endpoint_lead, np.radians(10))
             expert.env.step_lim, expert.env.take_action_cnt[0], obj.angle = 2, 0, 0
             with self.assertRaisesRegex(GraspFailure, "native_control_budget_exhausted"):
                 list(ScrewTask.thread_stroke(expert, arm, np.radians(60), "global_limit"))

@@ -500,12 +500,9 @@ class ScrewTask(BimanualScrewProbe):
             cap_point, cap_rotation = bodies["cap"]
             axis = bodies["bottle"][1].apply([0, 0, 1])
             maximum_lead = getattr(self, "thread_lead_rad", np.radians(10))
-            # Keep a bounded drive lead at the stroke endpoint so load-induced
-            # tracking error cannot leave the real cap short of the target.
-            lead = min(
-                angle_rad - advanced + min(np.radians(3), maximum_lead),
-                maximum_lead * min(1, (index + 1) / 20),
-            )
+            # Maintain the bounded drive lead through the stroke. Completion
+            # comes from measured cap rotation, including motor tracking lag.
+            lead = maximum_lead * min(1, (index + 1) / 20)
             self.refresh_screw_geometry()
             measured = arm.q().copy()
             lower, upper, endpoint_filter = planner.lower.copy(), planner.upper.copy(), planner.solution_filter

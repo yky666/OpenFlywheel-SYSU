@@ -600,9 +600,43 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
             move=move,
             wait_pose=lambda *args, **kw: iter(()),
         )
-        with self.assertRaisesRegex(GraspFailure, "measured_phone_centroid_not_arrived"):
+        with self.assertRaisesRegex(GraspFailure, "measured_phone_centroid_stalled"):
             list(PhoneTask.recentre_phone(expert, arm, np.array([0.22, -0.4, 0.86]), "release"))
         self.assertEqual(move.call_count, 12)
+
+    def test_measured_recentering_continues_past_twelve_actual_progress_steps(self):
+        from types import SimpleNamespace
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        position = np.zeros(3)
+        moves = []
+        arm = SimpleNamespace(
+            arm_key="right",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: position.copy(),
+            pose=lambda: (position.copy(), Rotation.identity()),
+        )
+
+        def move(arm, goal, *args):
+            delta = goal - position
+            position[:] += delta * min(1.0, 0.001 / np.linalg.norm(delta))
+            moves.append(position.copy())
+            yield {}
+
+        expert = SimpleNamespace(
+            check_held=lambda: None,
+            object=lambda label: (position.copy(),),
+            planners={"right": SimpleNamespace(goal_cache={})},
+            closed_hand=np.zeros(20),
+            move=move,
+            wait_pose=lambda *args, **kw: iter(()),
+        )
+        list(PhoneTask.recentre_phone(expert, arm, np.array([0, 0, 0.025]), "descent"))
+        self.assertGreater(len(moves), 12)
+        self.assertLessEqual(abs(position[2] - 0.025), 0.003)
 
     def test_phone_descent_routes_to_measured_centroid_correction(self):
         from types import SimpleNamespace
