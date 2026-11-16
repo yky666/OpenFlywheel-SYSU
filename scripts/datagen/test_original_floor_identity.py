@@ -17,3 +17,13 @@ class OriginalFloorIdentityTests(unittest.TestCase):
         self.assertTrue(
             original_floor_path("/World/Rooms/real_scene1/Background/Colliders/floor", "real_scene1_office")
         )
+
+
+def test_recovered_school_floor_identity_requires_the_registered_scene_and_exact_floor():
+    root = "/World/envs/env_0/Rooms/real_scene4_preview_recovered/real_scene4_preview_recovered_0_3/Background/"
+    assert original_floor_path(root + "Floor", "real_scene4_school")
+    assert not original_floor_path(root + "Floor", "real_scene1_office")
+    assert not original_floor_path(root + "Table", "real_scene4_school")
+    assert not original_floor_path(
+        root.replace("real_scene4_preview_recovered/", "unregistered_room/") + "Floor", "real_scene4_school"
+    )

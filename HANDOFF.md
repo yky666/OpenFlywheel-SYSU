@@ -2,7 +2,7 @@
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Other task experts and new-mount reruns remain pending.
 Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
-Latest focused CPU validation 66 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
+Latest focused CPU validation 69 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -83,9 +83,16 @@ Latest focused CPU validation 66 passed. Exact stereo camera publication binding
 
 ## 最近任务
 
+### 2026-11-16 recovered-school floor support and five-scene phone validation
+- Reconstructed the first-step school rejection: only the two wheel support margins failed; actual solid overlap was false. Recognize the updated registered room real_scene4_preview_recovered floor under the existing school identity.
+- Reused existing wheel support clearance for this exact floor; regression proof rejects foreign rooms and tables. Focused tests69 passed; full gate retains two missing qc_lerobot collection errors.
+- Active phone trials office/counter v7 and school/Shenzhen/Shanghai v8 cover all five scenes on GPU1-3; offline tactile, rendering and publication finalizers started. Other three task adapters pending.
+- V7 shared asset library release2, repository LFS meshes uploaded and PR10 head51830ffd. Six prior native Bench videos verified through Range HTTP206 and MP4 headers; current candidate model hashes agree.
+
+
 ### 2026-11-16 V7 repository and shared platform publication
 - V7 full URDF, camera/adapter visual and collision meshes, model contract and source audits added to real2sim/robot; platform embodiment registration and native full-body preview updated.
-- Asset submission 20261116-140855-7d3811 approved as library release 2; official shared mirror sync in progress, receipt runs/aurora_bench_20261116/v7_asset_sync.log.
+- Asset submission 20261116-140855-7d3811 approved as library release 2; official shared mirror sync completed and all 384 model files SHA256-verified, receipt runs/aurora_bench_20261116/v7_shared_asset_verified.json.
 - Bench has all five V7 cup-scene videos plus office phone failure, all four-channel tactile. Current repository model version and per-episode frozen URDF hashes agree.
 - Phone approach 7.45 mm error traced to 0.05 rad dispatcher margin clipping a 0.025 rad planner endpoint; align planner with dispatch bounds. New office/school/counter native phone trials on GPU3/1/2; remaining three task adapters pending. Focused tests 66 passed.
 
