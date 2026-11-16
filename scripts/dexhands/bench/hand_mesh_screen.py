@@ -11,6 +11,26 @@ from scripts.g1d.unscrew_runtime.kinematics import Chain
 from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 
+def source_tabletop(path, points, table_height=None):
+    """Recognize enabled room worktops by registered height and source geometry."""
+    if "/env_0/" not in path or "/Rooms/" not in path:
+        return False
+    if path.endswith("/Table/Colliders/top"):
+        return True
+    if table_height is None or not any(group in path for group in ("/Table/", "/Counter/")):
+        return False
+    vertices = np.asarray(points, float)
+    if vertices.ndim != 2 or vertices.shape[1] != 3 or len(vertices) < 4 or not np.isfinite(vertices).all():
+        return False
+    extent = np.ptp(vertices, axis=0)
+    return bool(
+        np.isfinite(table_height)
+        and abs(vertices[:, 2].max() - table_height) <= 0.002
+        and extent[:2].min() >= 0.15
+        and extent[:2].max() >= 0.3
+    )
+
+
 def native_table(expert):
     import omni.usd
     from pxr import Gf, UsdGeom, UsdPhysics
@@ -20,9 +40,11 @@ def native_table(expert):
     paths = []
     origin = np.asarray(expert.env.scene_manager.env_origins[0].detach().cpu())
     transforms = UsdGeom.XformCache()
+    scene = getattr(expert.env, "folder_scene", getattr(expert.env, "phone_scene", {}))
+    table_height = scene.get("table_top_m", getattr(expert.env, "unscrew_table_top", None))
     for prim in stage.Traverse():
         path = str(prim.GetPath())
-        if "/env_0/" not in path or not path.endswith("/Table/Colliders/top"):
+        if "/env_0/" not in path or "/Rooms/" not in path:
             continue
         if (
             not prim.HasAPI(UsdPhysics.CollisionAPI)
@@ -35,10 +57,14 @@ def native_table(expert):
             half = float(UsdGeom.Cube(prim).GetSizeAttr().Get()) / 2
             points = np.array([[x, y, z] for x in [-half, half] for y in [-half, half] for z in [-half, half]])
         else:
-            raise ValueError("Unrecognized native tabletop collision primitive: " + path)
+            if path.endswith("/Table/Colliders/top"):
+                raise ValueError("Unrecognized native tabletop collision primitive: " + path)
+            continue
         transform = transforms.GetLocalToWorldTransform(prim)
-        meshes.extend([np.asarray(transform.Transform(Gf.Vec3d(*point)), float) - origin for point in points])
-        paths.append(path)
+        world = np.asarray([np.asarray(transform.Transform(Gf.Vec3d(*point)), float) - origin for point in points])
+        if source_tabletop(path, world, table_height):
+            meshes.extend(world)
+            paths.append(path)
     if not meshes:
         raise ValueError("Native source tabletop collider not found")
     return RobotGeometry.hull("native_table", np.asarray(meshes)), paths

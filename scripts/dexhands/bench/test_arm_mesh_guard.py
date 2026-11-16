@@ -13,6 +13,22 @@ from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
 
 class ArmMeshGuardTest(unittest.TestCase):
+    def test_registered_room_worktop_is_found_without_office_specific_name(self):
+        from scripts.dexhands.bench.hand_mesh_screen import source_tabletop
+
+        points = np.array([[x, y, z] for x in [-0.5, 0.5] for y in [-0.3, 0.3] for z in [0.80, 0.833]])
+        path = "/World/envs/env_0/Rooms/real_scene2/Counter/Collision/worktop"
+        self.assertTrue(source_tabletop(path, points, 0.833))
+        self.assertFalse(source_tabletop(path, points, 0.749))
+        self.assertFalse(source_tabletop(path.replace("env_0", "env_1"), points, 0.833))
+        self.assertFalse(source_tabletop(path.replace("/Rooms/", "/rigid/"), points, 0.833))
+        self.assertFalse(source_tabletop(path.replace("/Counter/", "/Background/Furniture/Desk/"), points, 0.833))
+        self.assertFalse(source_tabletop(path, np.empty((0, 3)), 0.833))
+        self.assertFalse(source_tabletop(path, points * [0.1, 0.1, 1], 0.833))
+        self.assertFalse(source_tabletop(path, points))
+        legacy = "/World/envs/env_0/Rooms/real_scene1/Table/Colliders/top"
+        self.assertTrue(source_tabletop(legacy, points))
+
     def test_scene_pair_margin_keeps_exact_neighbour_check_and_other_padding(self):
         geometry = RobotGeometry.__new__(RobotGeometry)
         geometry.margin = 0.003
