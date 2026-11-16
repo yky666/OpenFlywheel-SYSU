@@ -207,8 +207,19 @@ class Safety:
                 anchor = self.geometry.poses(self.previous, self.root_pose())[self.tool_links[side]]
                 hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
             support = {}
+            phone_floor = None
+            if self.env.task_name == "g1d_put_phone_into_the_box" and body["label"] == "phone":
+                from scripts.datagen.original_phone_geometry import geometry_metrics, profiles
+
+                _, box_profile = profiles()
+                metrics = geometry_metrics(self.pose("phone"), self.pose("box"))
+                if metrics["inside"] and metrics["box_tilt_degrees"] < 0.5 and metrics["floor_gap_m"] >= -0.0005:
+                    phone_floor = box_profile["floor_collider"].removeprefix("/root")
             for c in obstacles:
-                if c["label"] not in ("room", "cradle") or abs(c["hi"][2] - body["lo"][2]) > 0.006:
+                floor_contact = c["label"] == "box" and phone_floor and c["name"].endswith(phone_floor)
+                if (c["label"] not in ("room", "cradle") and not floor_contact) or abs(
+                    c["hi"][2] - body["lo"][2]
+                ) > 0.006:
                     continue
                 if self.geometry.overlap(body, c, 0.006):
                     support[c["name"]] = dict(
@@ -367,6 +378,8 @@ class Safety:
                 poses={label: self.pose(label).tolist() for label in self.labels},
             )
         )
+        if len(self.history) % 30 == 0:
+            (self.snapshot / "latest_native_state.json").write_text(json.dumps(self.history[-1]))
         self.last_observed_control = step
         self.pending_action = None
 
@@ -432,7 +445,15 @@ def actions(env):
             depth = (
                 0.030 if safety.world["platform_scene"] == "real_scene2_counter" and label == "target_cup" else 0.020
             )
-            return point - hand.apply([depth, 0, 0]), hand, rim, radius, opening
+            retreat = hand.apply([depth, 0, 0])
+            if (
+                safety.world["platform_scene"] == "real_scene4_school"
+                and safety.robot.arms[0].robot.asset_name == "g1d"
+            ):
+                # Backing off along the tilted tool also raised the pinch onto
+                # the cup rim. Keep the original side-wall grip height here.
+                retreat[2] = 0.0
+            return point - retreat, hand, rim, radius, opening
 
         from scripts.g1d.xense_gripper.timing import speed_scale
 
@@ -492,7 +513,22 @@ def actions(env):
                     action[arm.arm_key] = arm.ik(arm.requested_point, arm.requested_rotation)
                 yield from emit_checked(action)
             else:
-                raise RuntimeError("Cup reference waypoint cannot be reached within bounded retiming")
+                raise RuntimeError(
+                    "Cup reference waypoint cannot be reached within bounded retiming: "
+                    + str(
+                        [
+                            dict(
+                                arm=arm.arm_key,
+                                target_m=arm.requested_point.tolist(),
+                                target_rotation_xyzw=arm.requested_rotation.as_quat().tolist(),
+                                measured_joints=arm.q().tolist(),
+                                commanded_joints=arm.previous_goal.tolist(),
+                            )
+                            for arm in driving_arms
+                            if not arm.endpoint_reached
+                        ]
+                    )
+                )
     except Exception as exc:
         failure = repr(exc)
         env.success[0] = False

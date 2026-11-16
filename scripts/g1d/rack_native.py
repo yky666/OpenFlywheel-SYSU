@@ -218,8 +218,9 @@ def controller_module():
             from scripts.g1d.xense_gripper.timing import controls
 
             start = self.lift_position()
-            # Leave motor-tracking headroom below the measured 76.5 mm/s limit.
-            command_velocity = 0.075
+            # The loaded native column develops more than 2 mm of lag near
+            # its velocity ceiling. Preserve the tracking gate with headroom.
+            command_velocity = 0.060
             count = max(
                 controls(count, self.arm.robot), int(np.ceil(1.875 * abs(height - start) * 30 / command_velocity))
             )

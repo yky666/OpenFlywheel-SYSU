@@ -82,3 +82,37 @@ def test_second_hover_route_loads_with_package_local_dependencies(monkeypatch, t
     assert len(stages) == 2 and steps == 180
     assert reports[-1]["passed"]
     assert reports[-1]["descent_targets"]["left"] == [0.12, 0.0, 0.0]
+
+
+def test_second_hover_tries_left_first_when_right_first_crosses_fingers(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime import second_corner_hover_route as route
+
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+    monkeypatch.setenv("AURORA_CLOTH_PLAN_DIR", str(tmp_path))
+    initial = {side: np.zeros(7) for side in ("left", "right")}
+    goals = {side: np.ones(7) for side in initial}
+    checks = []
+
+    def validate(commands, **kwargs):
+        checks.append(commands)
+        return {"passed": len(checks) > 1}
+
+    monkeypatch.setattr(route, "RobotCollisionGuard", lambda *args: SimpleNamespace(validate=validate))
+    monkeypatch.setattr(route, "solve", lambda kin, side, point, rotation, seed: seed)
+    monkeypatch.setattr(route, "joint_frames", lambda kin, current, desired, steps: [dict(current, **desired)])
+    monkeypatch.setattr(route, "cartesian_frames", lambda kin, current, targets, rotations, steps: [current])
+    kin = SimpleNamespace(
+        arm_names=lambda side: [side + str(i) for i in range(7)],
+        fk=lambda values: {model.mount(side): np.eye(4) for side in initial},
+    )
+    values = {name: 0.0 for side in initial for name in kin.arm_names(side)}
+    stages, _, reports = route.plan(kin, tmp_path, values, initial, goals, 0.7)
+    assert reports[0]["order"] == ["right", "left"] and not reports[0]["passed"]
+    assert reports[-1]["order"] == ["left", "right"] and reports[-1]["passed"]
+    assert np.array_equal(stages[0]["left"], goals["left"])
+    assert np.array_equal(stages[0]["right"], initial["right"])
+    assert len(checks) == 3

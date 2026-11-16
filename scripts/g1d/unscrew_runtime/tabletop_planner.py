@@ -216,6 +216,10 @@ class TabletopPlanner:
                     print("[tabletop planner]", unreached, "retry samples", n, flush=True)
                     n = int(np.ceil(n * 1.5))
                     continue
+                # Include the next stationary command in the certified rate
+                # envelope. IK endpoint tolerance can leave a nonzero terminal
+                # joint velocity even with a smooth Cartesian time law.
+                candidate.append(candidate[-1].copy())
                 values = np.vstack([start, candidate])
                 vel = np.diff(values, axis=0) * self.hz
                 acc = np.diff(np.vstack([prev_v, vel]), axis=0) * self.hz

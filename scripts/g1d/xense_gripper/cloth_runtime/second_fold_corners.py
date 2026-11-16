@@ -294,6 +294,10 @@ def actions(env, demo):
     current_values = {name: float(data.joint_pos[0, index]) for index, name in enumerate(left.key.joint_names)}
     initial = {side_of(arm): arm.q().copy() for arm in arms}
     goals = {side_of(arm): hover[arm] for arm in arms}
+    plan["hover_initial_joints"] = {side: values.tolist() for side, values in initial.items()}
+    plan["hover_target_joints"] = {side: values.tolist() for side, values in goals.items()}
+    plan["hover_measured_joints"] = current_values
+    save()
     stages, move_steps, route_reports = plan_hover_transition(kin, ROOT, current_values, initial, goals, table)
     plan["second_hover_route"] = route_reports
     save()

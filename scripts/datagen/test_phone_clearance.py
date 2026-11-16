@@ -118,3 +118,26 @@ def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypa
     assert constructor.call_args.kwargs["carried"] is carried
     assert certify.call_args.kwargs["allowed_pairs"] is allowed
     assert certify.call_args.kwargs["allow_rrt"]
+
+
+def test_cartesian_plan_certifies_deceleration_into_stationary_hold():
+    from scipy.spatial.transform import Rotation
+
+    from scripts.g1d.unscrew_runtime.tabletop_planner import TabletopPlanner
+
+    planner = TabletopPlanner.__new__(TabletopPlanner)
+    planner.q, planner.names = {"joint": 0.0}, ["joint"]
+    planner.br, planner.bp = Rotation.identity(), np.zeros(3)
+    planner.prev_velocity = np.zeros(1)
+    planner.hz, planner.velocity, planner.acceleration = 30, 1.0, 4.0
+    planner.limits, planner.tcp_reach = np.array([[-2.0, 2.0]]), 0.12
+    planner.side, planner.base, planner.obstacles, planner.carried = "right", [], [], []
+    planner.tcp = lambda q: (np.array([q[0], 0.0, 0.0]), Rotation.identity())
+    planner.sigma_min = lambda q: 0.1
+    planner.chain = SimpleNamespace(solve=lambda seed, point, rotation, *args, **kwargs: (point[:1].copy(), 0.0))
+    result = planner.plan([(np.array([0.1, 0.0, 0.0]), Rotation.identity(), 30)], certify=False)
+    motor = np.asarray(result["motor"])
+    assert np.array_equal(motor[-1], motor[-2])
+    velocity = np.diff(np.vstack([[0.0], motor, motor[-1]]), axis=0) * 30
+    assert np.max(np.abs(np.diff(np.vstack([[0.0], velocity]), axis=0) * 30)) <= 4.0
+    assert np.array_equal(planner.prev_velocity, np.zeros(1))
