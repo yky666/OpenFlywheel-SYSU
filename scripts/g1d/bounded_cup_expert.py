@@ -544,7 +544,7 @@ def actions(env):
             C2C_DRY_RATE=np.deg2rad(1) * scale,
             C2C_TILT_RATE=np.deg2rad(0.5) * scale,
             RETURN_RATE=np.deg2rad(0.5) * scale,
-            C2C_TILT=np.deg2rad(115),
+            C2C_TILT=demo.C2C_TILT,
         )
         if safety.world["platform_scene"] == "real_scene2_counter":
             # Raise the source's planned pouring arc above the receiving palm.

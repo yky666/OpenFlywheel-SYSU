@@ -132,3 +132,21 @@ def test_global_cup_waypoint_recovery_cannot_move_a_held_object():
     )
     with pytest.raises(RuntimeError, match="both cups to be unheld"):
         unheld_waypoint_plan(None, safety)
+
+
+def test_native_cup_expert_keeps_the_registered_roll_range():
+    import ast
+    import inspect
+    from types import SimpleNamespace
+
+    from scripts.g1d.bounded_cup_expert import actions
+
+    source = ast.parse(inspect.getsource(actions))
+    limits = [node.value for node in ast.walk(source) if isinstance(node, ast.keyword) and node.arg == "C2C_TILT"]
+    assert len(limits) == 1
+    sentinel = object()
+    expression = ast.Expression(body=limits[0])
+    assert (
+        eval(compile(expression, "native_cup_roll_range", "eval"), {"demo": SimpleNamespace(C2C_TILT=sentinel)})
+        is sentinel
+    )
