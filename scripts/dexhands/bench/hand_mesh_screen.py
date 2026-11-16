@@ -41,7 +41,7 @@ def native_table(expert):
     origin = np.asarray(expert.env.scene_manager.env_origins[0].detach().cpu())
     transforms = UsdGeom.XformCache()
     scene = getattr(expert.env, "folder_scene", getattr(expert.env, "phone_scene", {}))
-    table_height = scene.get("table_top_m", getattr(expert.env, "unscrew_table_top", None))
+    table_height = scene.get("table_top_m", getattr(expert.env, "unscrew_table_top", getattr(expert, "table", None)))
     for prim in stage.Traverse():
         path = str(prim.GetPath())
         if "/env_0/" not in path or "/Rooms/" not in path:
