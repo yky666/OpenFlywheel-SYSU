@@ -9,7 +9,7 @@ const icons = {
 };
 const state = { task: 'phone', scene: 'office', language: 'zh', camera: 'all', data: null, media: [], activeMedia: null, selectedVideo: null };
 const envScenes = { g1d: 'office', g1d_counter: 'counter', g1d_shenzhen_lab: 'shenzhen-lab', g1d_lab: 'shanghai-lab', g1d_school: 'school' };
-const taskNames = { g1d_put_phone_into_the_box: 'phone', g1d_bimanual_unscrew: 'cap', g1d_pour_beans_cup_to_cup: 'beans', g1d_folder_return: 'folder', g1d_fold_towel_twice: 'towel' };
+const taskNames = { g1d_put_phone_into_the_box: 'phone', g1d_bimanual_unscrew: 'cap', g1d_pour_beans_cup_to_cup: 'beans', g1d_folder_return: 'folder', g1d_folder_return_to_rack: 'folder', g1d_fold_towel_twice: 'towel' };
 const failureNames = { scene_clearance_rejected: '手指与桌面未满足原有 3 mm 间隙，下一段动作被拦截。', native_joint_rate_violation: '实测关节速度或加速度超限，回合停止。', native_tracking_error: '实测关节跟踪误差超过原有限值。', measured_grasp_slip: '夹持或抬升时检测到资料夹滑移。', native_thread_lift_not_completed_after_axial_pull: '轴向拉升后仍未完成原生螺纹升程，瓶盖尚未脱扣。', robot_self_clearance_rejected: '手腕自身未满足原有 3 mm 间隙，下一段动作被拦截。', insufficient_consecutive_stability: '手机已放入并松手，但角速度反复达到或超过 0.15 rad/s，未满足连续 30 控制步稳定；不能以最后一帧稳定判成功。' };
 const phaseNames = { close: '合爪', grasp_pressure: '夹持加压', lift_clearance: '抬升', lift_level: '抬升并调平', approach: '接近', final_stability: '松手后稳定性检查', thread_end_dwell: '螺纹末端保持', twist_dwell: '旋拧后保持', insertion_dwell: '入盒后保持' };
 phaseNames.close_bottle = '夹紧瓶身';
@@ -90,6 +90,16 @@ function normalizeMedia(raw) {
   return list.map((item) => ({ ...item, task: taskNames[item.task] || item.task, scene: envScenes[item.canonical_env_cfg] || envScenes[item.env_cfg] || item.scene, video: item.video, poster: item.poster }));
 }
 
+function acceleratedReplay(entries) {
+  return entries.find((item) =>
+    item.preferredReplay &&
+    item.native_full_task_success &&
+    item.independent_audit_passed &&
+    item.complete_episode_preserved &&
+    Number(item.physical_speedup) >= 2
+  );
+}
+
 function renderVideo() {
   let notice = document.getElementById('scene-version-notice');
   if (!notice) { notice = el('div', '', '绿幕场景版本提示：当前回放属于旧版场景；四片折叠绿幕、管架、窗帘与桌架的新重建已接入隔离复验，尚未计为新版通过。累计18/18为历史冻结版本结果。'); notice.id='scene-version-notice'; notice.setAttribute('role','status'); notice.style.cssText='padding:14px 24px;background:#fff1d6;color:#704414;border-bottom:1px solid #ddb875;font-size:14px;line-height:1.6'; $('#player').before(notice); }
@@ -97,11 +107,11 @@ function renderVideo() {
 
   video.pause();
   const entries = state.media.filter((x) => x.task === state.task && x.scene === state.scene);
-  const entry = entries.find((x) => x.video === state.selectedVideo) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
+  const entry = entries.find((x) => x.video === state.selectedVideo) || acceleratedReplay(entries) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
   const currentEntries = entries.filter((x) => !x.historicalReplay);
   if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? '本回合使用已记录的 real_scene4_preview_recovered 场景。横向、纵向两折均执行至松手，最终四层形状判据未通过。' : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
   const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed' && (state.task !== 'folder' || x.assetVersion === 'blue_rack_252x257x275'));
-  const verified = currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
+  const verified = acceleratedReplay(currentEntries) || currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
   for (const [id, target] of [['#latest-debug', latestDebug], ['#verified-replay', verified]]) {
     const button = $(id); button.hidden = !target; button.disabled = target === entry;
     button.onclick = () => { state.selectedVideo = target.video; renderVideo(); };
@@ -145,6 +155,11 @@ function renderVideo() {
   third.hidden = !entry?.third_person_video;
   if (entry?.third_person_video) third.href = entry.third_person_video;
   if (state.task === 'towel' && ready) note.textContent = '完整原生两折回合，30 fps 原速。夹持采用接触判定后的原生无滑移约束；最终四层形状未通过，详见下方实际指标。';
+  if (entry && acceleratedReplay([entry])) {
+    note.textContent = `原生整任务与独立运动审计通过。完整回合 ${Number(entry.duration_seconds).toFixed(2)} s，相对同任务同场景历史完整回合实际提速 ${Number(entry.physical_speedup).toFixed(2)}×，相机按 30 fps 原速记录，动作重放验收待完成。`;
+    if (state.task === 'towel') note.textContent += '夹持采用双侧实际接触判定后的原生无滑移约束。';
+    if (state.scene === 'school') notice.textContent = '当前回放使用平台四片折叠绿幕、管架与桌架重建。本回合原生验收与独立运动审计通过，动作重放验收待完成。';
+  }
   updatePlaying(); updateCamera();
 }
 
