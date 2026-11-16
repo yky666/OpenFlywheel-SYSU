@@ -7,7 +7,7 @@ import types
 
 from .motion_quality import initial_cap_grasp_quality
 
-METHODS = {"emit", "hold", "move", "free_approach", "grip", "close", "run", "run_side_grip"}
+METHODS = {"emit", "hold", "move", "free_approach", "grip", "close", "run", "run_side_grip", "dex1_startup_clearance"}
 
 
 class SuspendActions(ast.NodeTransformer):

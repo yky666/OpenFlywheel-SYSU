@@ -359,3 +359,87 @@ def test_grasp_posture_ik_uses_redundancy_without_changing_tcp_or_exceeding_join
     assert np.all(q >= -1) and np.all(q <= 1)
     with pytest.raises(ValueError, match="endpoint_unreachable"):
         solve_grasp_posture(planner, q, np.array([2, 0, 0]), rotation, 5)
+
+
+def test_fast_dex1_entry_clears_right_fingers_before_left_grasp(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    import numpy as np
+
+    from scripts.g1d.unscrew_runtime import tabletop_unscrew
+
+    monkeypatch.setenv("DEX1_SPEED_SCALE", "2")
+    names = ["right_" + str(i) for i in range(7)]
+    robot = SimpleNamespace(asset_name="g1d", ee_link_name="right_dex1_base_link")
+    arm = SimpleNamespace(robot=robot, REACH=[0.12, 0, 0], arm_key="right", grip_key="grip")
+    controller = SimpleNamespace(
+        arms={"right": arm},
+        g=None,
+        joints=lambda: dict(zip(names, [0] * 7)),
+        base=lambda: [0, 0, 0, 1, 0, 0, 0],
+        obstacles=lambda: [],
+        native_limits={},
+        guard=SimpleNamespace(prev_velocity={"right": np.zeros(7)}),
+        plans=[],
+        out=tmp_path,
+        robot=SimpleNamespace(grip={"grip": [1.0]}),
+    )
+    planner = SimpleNamespace(q=dict(zip(names, [0] * 7)), names=names)
+    emitted = []
+    controller.emit = lambda *args, **kwargs: emitted.append((args, kwargs))
+
+    def certify(planner, target, **kwargs):
+        assert target[1] == -0.45 and target[3] == -0.8
+        return {"motor": [target.tolist()], "geometry_certified": True}
+
+    with (
+        patch.object(tabletop_unscrew, "TabletopPlanner", return_value=planner),
+        patch.object(tabletop_unscrew, "plan_joint_entry", side_effect=certify),
+    ):
+        tabletop_unscrew.DesktopScrew.dex1_startup_clearance(controller)
+    assert emitted[0][0][0] == "right"
+    assert emitted[0][0][3] == "right_startup_clearance"
+    assert emitted[0][1]["certified"]
+    assert controller.plans[0]["geometry_certified"]
+
+
+def test_fast_dex1_clearance_suspends_through_standard_iterator(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    import numpy as np
+
+    from scripts.g1d.unscrew_runtime.expert import adapted
+
+    monkeypatch.setenv("DEX1_SPEED_SCALE", "2")
+    module = adapted()
+    controller = module.DesktopScrew.__new__(module.DesktopScrew)
+    names = ["right_" + str(i) for i in range(7)]
+    arm = SimpleNamespace(
+        robot=SimpleNamespace(asset_name="g1d", ee_link_name="hand"),
+        REACH=[0.12, 0, 0],
+        arm_key="right",
+        grip_key="grip",
+    )
+    controller.arms = {"right": arm}
+    controller.g = None
+    controller.joints = lambda: dict(zip(names, [0.0] * 7))
+    controller.base = lambda: [0, 0, 0, 1, 0, 0, 0]
+    controller.obstacles = lambda: []
+    controller.native_limits = {}
+    controller.guard = SimpleNamespace(prev_velocity={"right": np.zeros(7)})
+    controller.robot = SimpleNamespace(grip={"grip": [1.0]})
+    controller.plans, controller.out = [], tmp_path
+
+    def emit(*args, **kwargs):
+        yield {"phase": args[3], "certified": kwargs["certified"]}
+
+    controller.emit = emit
+    planner = SimpleNamespace(q=controller.joints(), names=names)
+    with (
+        patch.object(module, "TabletopPlanner", return_value=planner),
+        patch.object(module, "plan_joint_entry", return_value={"motor": [[0.0] * 7], "geometry_certified": True}),
+    ):
+        actions = list(controller.dex1_startup_clearance())
+    assert actions == [{"phase": "right_startup_clearance", "certified": True}]

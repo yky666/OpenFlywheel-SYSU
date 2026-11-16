@@ -520,6 +520,35 @@ class DesktopScrew:
         for q in plan["motor"]:
             self.emit(side, q, self.robot.grip[a.grip_key][0], phase, certified=True)
 
+    def dex1_startup_clearance(self):
+        """Clear the idle right fingers from the left bottle-entry corridor."""
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        arm = self.arms["right"]
+        if arm.robot.asset_name != "g1d" or speed_scale(arm.robot.asset_name) == 1:
+            return
+        planner = TabletopPlanner(
+            self.g,
+            self.joints(),
+            self.base(),
+            "right",
+            self.obstacles(),
+            velocity=0.7,
+            tool_link=arm.robot.ee_link_name,
+            tcp_reach=float(arm.REACH[0]),
+            wrist_caps=None,
+            native_limits=self.native_limits,
+        )
+        target = np.array([planner.q[name] for name in planner.names], dtype=float)
+        target[1] = min(target[1], -0.45)
+        target[3] = -0.8
+        plan = plan_joint_entry(planner, target, previous_velocity=self.guard.prev_velocity[arm.arm_key])
+        plan["phase"] = "right_startup_clearance"
+        self.plans.append(plan)
+        (self.out / "phase_plans.json").write_text(json.dumps(self.plans, indent=2))
+        for joints in plan["motor"]:
+            self.emit("right", joints, self.robot.grip[arm.grip_key][0], plan["phase"], certified=True)
+
     def select_cap_grasp(self, cap, axis, preferred, profile):
         """Search equivalent azimuths on the same cylindrical cap, before motors."""
         from scripts.g1d.unscrew_runtime.posture_ik import solve_grasp_posture
@@ -634,6 +663,7 @@ class DesktopScrew:
         if max(abs(actual[n] - q) for n, q in self.world["reference_robot_joints"].items()) > 0.002:
             raise ValueError("Different native robot reset")
         self.motion_profile = profile
+        self.dex1_startup_clearance()
         left, right = self.arms["left"], self.arms["right"]
         body = np.asarray(self.t.bodies()["bottle"]["pose"])
         bottle = body[:3]

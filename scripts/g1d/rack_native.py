@@ -218,8 +218,12 @@ def controller_module():
             from scripts.g1d.xense_gripper.timing import controls
 
             start = self.lift_position()
-            count = max(controls(count, self.arm.robot), int(np.ceil(1.875 * abs(height - start) * 30 / 0.0765)))
-            if not 0 <= height <= 0.42 or 1.875 * abs(height - start) * 30 / count > 0.0765:
+            # Leave motor-tracking headroom below the measured 76.5 mm/s limit.
+            command_velocity = 0.075
+            count = max(
+                controls(count, self.arm.robot), int(np.ceil(1.875 * abs(height - start) * 30 / command_velocity))
+            )
+            if not 0 <= height <= 0.42 or 1.875 * abs(height - start) * 30 / count > command_velocity:
                 raise RuntimeError("Native G1-D column position or speed limit exceeded")
             for progress in np.arange(1, count + 1) / count:
                 smooth = progress**3 * (10 + progress * (-15 + 6 * progress))

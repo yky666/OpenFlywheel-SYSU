@@ -85,8 +85,8 @@ Latest full CPU gate passed 635 tests, 14 skipped and 420 subtests on 2026-11-17
 
 ### 2026-11-17 Dex1 five-task retiming and upright rack insertion
 - Owned branch feat/aurora-task-experts-20261116 adds physical 2x candidates for 25 task/scene pairs, official nominal G1-D effort limits, native 30 Hz recordings and upright middle-slot rack geometry.
-- Repaired camera clock, folder symlink binding, premature screw contact failure, rack column command dispatch and Dex1 startup torso sweep. Office abduction and school phone -5 cm long-edge offset pass dense offline CAD checks. Cloth smoke records exactly 21 frames for 20 controls.
-- Full CPU gate passed 663 tests, 14 skipped and 420 subtests after RRT/phone repairs. Current native candidates remain unaccepted, cup episodes running, others queued under runs/dex1_bench_speed_20261117/queue.json.
+- Repaired camera clock, folder binding/column dispatch, premature screw contact failure, free-hand startup sweeps and native column overshoot proposals. Office abduction and school phone -5 cm long-edge offset pass dense offline CAD checks. Cloth smoke records exactly 21 frames for 20 controls.
+- Full CPU gate passed 665 tests, 14 skipped and 420 subtests after startup iterator and column command headroom regressions. Current native candidates remain unaccepted, cup episodes running, others queued under runs/dex1_bench_speed_20261117/queue.json.
 - Counter rigid candidates use existing explicit 8 cm clearance station variant. Rack fast candidates explicitly allow 4 mm dynamic TCP lag (legacy default 2 mm); final insertion gate unchanged. Acceleration is a planner setting; Dex1 force estimate and cloth contact-qualified no-slip attachment model remain uncalibrated.
 
 
