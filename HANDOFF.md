@@ -1,3 +1,4 @@
+2026-11-16 Refresh preserves the selected replay verdict and position; unlimited-horizon debug episodes explicitly retain pending formal-time acceptance. UI tests pass.
 2026-11-16 Selected replay verdicts now follow that exact historical episode; absent per-episode QA/posture fields stay unverified. UI regression checks and syntax pass.
 2026-11-16 RoboRSR replay landing refresh
 Default landing embeds the migrated original Dex1 replay/QA application and selects an existing verified clip; historical 20/20 stays bound to its frozen evidence.
