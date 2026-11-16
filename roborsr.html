@@ -238,8 +238,9 @@ const sceneCards = [
   ['school','g1d_school','绿幕实验室']
 ];
 const initialQuery = new URLSearchParams(location.search);
-let focusedTask = taskCards.find(task => '#task-'+task.short === location.hash) || taskCards[0];
-let focusedScene = sceneCards.find(scene => scene[0] === initialQuery.get('scene')) || sceneCards[0];
+const requestedTask = initialQuery.get('task') === 'g1d_folder_return_to_rack' ? 'g1d_folder_return' : initialQuery.get('task');
+let focusedTask = taskCards.find(task => '#task-'+task.short === location.hash) || taskCards.find(task => task.key === requestedTask || task.short === requestedTask) || taskCards[0];
+let focusedScene = sceneCards.find(scene => scene[0] === initialQuery.get('scene') || scene[1] === initialQuery.get('scene')) || sceneCards[0];
 let focusedMode = ['dex1','wuji','aurora'].includes(initialQuery.get('model')) ? initialQuery.get('model') : 'aurora';
 auroraTask=auroraTaskCards.some(task=>task[0]===initialQuery.get('task'))?initialQuery.get('task'):auroraTask;
 auroraScene=sceneCards.find(scene=>scene[0]===initialQuery.get('scene') || scene[1]===initialQuery.get('scene'))?.[1] || auroraScene;

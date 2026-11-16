@@ -50,7 +50,7 @@ def legacy_route(handler, url):
     parts = relative.split("/")
     allowed = relative in {"index.html", "app.js", "style.css", "favicon.svg", "migration.json"}
     allowed |= len(parts) == 2 and (
-        parts[0] == "data" and parts[1] in {"benchmark.json", "media.json", "campaign.json", "qa-results.json", "towel.json"}
+        parts[0] == "data" and parts[1] in {"benchmark.json", "media.json", "campaign.json", "qa-results.json", "towel.json", "accelerated.json"}
         or parts[0] == "media" and bool(re.fullmatch(r"[a-zA-Z0-9_.-]+\.(mp4|jpg|png)", parts[1]))
     )
     if url.path == "/api/roborsr/grasp-v4":
