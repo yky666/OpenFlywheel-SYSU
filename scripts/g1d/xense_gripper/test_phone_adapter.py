@@ -220,3 +220,11 @@ def test_aurora_grasp_target_bounds_motor_lead_and_preserves_dex_commands():
     assert abs(bounded_grasp_opening(aurora, [0.02, 0.021], 0) - 0.0199 / 0.0425) < 1e-12
     assert bounded_grasp_opening(aurora, [0.02, 0.021], 1) == 1
     assert bounded_grasp_opening(SimpleNamespace(asset_name="g1d"), [0.02, 0.021], 0.2) == 0.2
+
+
+def test_aurora_closure_budget_accounts_for_its_stroke_and_bounded_lead():
+    from scripts.g1d.unscrew_runtime.robot import grasp_closing_steps
+
+    aurora = SimpleNamespace(asset_name="g1d_aurora_lite_ws", gripper_scale=(0.0, 0.0425))
+    assert grasp_closing_steps(aurora, 100) >= 525
+    assert grasp_closing_steps(SimpleNamespace(asset_name="g1d"), 100) == 100

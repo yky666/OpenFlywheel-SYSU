@@ -55,6 +55,16 @@ def bounded_grasp_opening(robot, fingers, opening):
     return float(np.clip(max(float(opening), minimum), 0, 1))
 
 
+def grasp_closing_steps(robot, source_steps):
+    """Allow the bounded jaw lead to traverse the registered physical stroke."""
+    if getattr(robot, "asset_name", "g1d") != "g1d_aurora_lite_ws":
+        return source_steps
+    from env.robot_manager.aurora_contract import GRASP_MOTOR_LEAD_M
+
+    low, high = robot.gripper_scale
+    return source_steps + int(np.ceil((high - low) / GRASP_MOTOR_LEAD_M))
+
+
 class SafeArm(demo.Arm):
     """Task expert IK with shoulder abduction constrained away from the torso."""
 

@@ -240,10 +240,14 @@ class NativeTactileRecorder:
             native_actor_filters=actors,
             contact_sidecar="native_contacts.jsonl.gz",
             expert_parameters=expert_parameters or {},
-            grasp_planning=dict(
-                assigned_sensor_halfspace_margin_m=GRASP_SENSOR_MARGIN_M,
-                maximum_jaw_target_lead_m=GRASP_MOTOR_LEAD_M,
-                scope="Assigned gel-object pairs only; sensor solid intersection remains forbidden",
+            grasp_planning=(
+                dict(
+                    assigned_sensor_halfspace_margin_m=GRASP_SENSOR_MARGIN_M,
+                    maximum_jaw_target_lead_m=GRASP_MOTOR_LEAD_M,
+                    scope="Assigned gel-object pairs only; sensor solid intersection remains forbidden",
+                )
+                if env.task_name in {"g1d_put_phone_into_the_box", "g1d_folder_return", "g1d_bimanual_unscrew"}
+                else None
             ),
             source_script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         )

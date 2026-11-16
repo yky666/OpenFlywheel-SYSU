@@ -11,7 +11,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
-from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening, source_geometry
+from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening, grasp_closing_steps, source_geometry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner
 from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
@@ -514,7 +514,7 @@ class DesktopFolder:
             self.emit(target, self.opening, "descent", certified=True)
         self.hold(10, "pregrasp_settle")
         self.align_before_close()
-        for u in np.linspace(0, 1, 150):
+        for u in np.linspace(0, 1, grasp_closing_steps(self.arm.robot, 150)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(self.robot.hold[self.arm.arm_key], float(self.opening * (1 - s)), "close", allowed=self.allowed)
             if self.t.measure()["folder"]["held"]:

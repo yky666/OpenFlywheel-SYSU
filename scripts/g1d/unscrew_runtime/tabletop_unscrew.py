@@ -12,7 +12,12 @@ from scipy.spatial.transform import Rotation
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
-from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening, opening_for_gap, source_geometry
+from scripts.g1d.unscrew_runtime.robot import (
+    bounded_grasp_opening,
+    grasp_closing_steps,
+    opening_for_gap,
+    source_geometry,
+)
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner, axial_orbit
@@ -564,7 +569,7 @@ class DesktopScrew:
     def close(self, side, body, fast=False, regrasp=False):
         a = self.arms[side]
         start = self.robot.grip[a.grip_key][0]
-        for u in np.linspace(0, 1, 30 if regrasp else 60 if fast else 100):
+        for u in np.linspace(0, 1, grasp_closing_steps(a.robot, 30 if regrasp else 60 if fast else 100)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(side, self.robot.hold[a.arm_key], float(start * (1 - s)), "close_" + body)
             if self.t.frames[-1]["metrics"][body]["held"]:
