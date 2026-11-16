@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+
 from scripts.g1d.dexterous_contacts import build_finger_links
 from scripts.g1d.hand_pad_geometry import HandPadGeometry
 

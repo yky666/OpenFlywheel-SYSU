@@ -9,6 +9,7 @@ import os
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
 from scripts.dexhands.bench.contact_control import ClosureTrajectory
@@ -172,7 +173,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 phase,
                 phase[len("lift_") :],
                 self.refresh_scene_guard,
-                0.10,
+                # The receiver turns during alignment after stable lift. A
+                # straight 10 cm lift reaches a wrist singularity before that
+                # turn; retain 15 mm above the unchanged native grasp gate.
+                self.gate.min_lift + 0.015 if phase == "lift_target_cup" else 0.10,
             )
             return
         self.refresh_scene_guard(args[0] if args else kwargs["arm"])

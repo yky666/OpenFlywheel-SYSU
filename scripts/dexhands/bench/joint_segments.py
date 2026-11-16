@@ -125,6 +125,7 @@ class JointSegments:
                     if guard.certify_direct(arm, measured, action[arm.arm_key]):
                         admitted = action, trial
                         break
+
                     # One pose has multiple IK solutions. If the nearest one
                     # steers a wrist link into itself, search the existing
                     # bounded seeds using the actual motor command as filter.

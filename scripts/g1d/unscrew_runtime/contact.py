@@ -1,6 +1,7 @@
 """Native contact readers reused from the benchmark."""
 
 import numpy as np
+
 from scripts.g1d import scripted_demo as demo
 
 

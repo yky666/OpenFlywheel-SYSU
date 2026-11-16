@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
@@ -110,6 +111,7 @@ class WujiScrew(JointSegments, FeedbackPour):
         self.arm_mesh_guard = ArmMeshGuard(self)
         for arm in self.arms:
             self.planners[arm.arm_key].solution_filter = lambda q, a=arm: self.mesh_clear(a, q)
+        self.keep_shoulders_outside_torso()
         self.gate = GraspGate()
         self.phase, self.planning_reports = "initial", {}
         self.verified_bimanual_grasp = False
@@ -129,6 +131,15 @@ class WujiScrew(JointSegments, FeedbackPour):
         passed, reason = self.arm_mesh_guard.clear(arm, positions)
         self.arm_mesh_guard.report = dict(passed=passed, **(reason or {}))
         return passed
+
+    def keep_shoulders_outside_torso(self):
+        # Retain the original screw controller's conservative abduction bounds.
+        for arm in self.arms:
+            planner = self.planners[arm.arm_key]
+            if arm.arm_key.startswith("left"):
+                planner.lower[1] = max(planner.lower[1], 0.15)
+            else:
+                planner.upper[1] = min(planner.upper[1], -0.15)
 
     def object(self, label):
         if label not in self.body_names:
@@ -216,19 +227,33 @@ class WujiScrew(JointSegments, FeedbackPour):
         opened, closed = np.asarray(proposal["open"]["positions_rad"]), np.asarray(proposal["closed"]["positions_rad"])
         centre, _, _, bottom, top = self.object(label)
         point = centre.copy()
+        frame = self.case.get("screw_grasp_frames", {}).get("left" if index == 0 else "right", {})
+        self.planners[arm.arm_key].posture_reference = frame.get("posture_reference_rad")
         if index == 0:
-            point[2] = bottom + min(0.10, 0.6 * (top - bottom))
+            height = float(frame.get("height_m", min(0.10, 0.6 * (top - bottom))))
+            if not np.isfinite(height) or not 0.02 <= height <= top - bottom - 0.02:
+                raise ValueError("Bottle grasp proposal must lie on the measured original body")
+            point[2] = bottom + height
+        offset = np.asarray(frame.get("approach_offset_m", [-0.08 if index == 0 else 0.08, 0, 0.03]), float)
+        if offset.shape != (3,) or not np.isfinite(offset).all() or np.linalg.norm(offset) > 0.16:
+            raise ValueError("Finite bounded approach proposal required")
         selected = None
         reports = []
         self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = opened
-        for yaw in (
-            [-60, -30, 0, 30, 60, -90, 90, -120, 120, 180] if index == 0 else [60, 30, 0, -30, -60, 90, -90, 180]
-        ):
+        yaws = [-60, -30, 0, 30, 60, -90, 90, -120, 120, 180] if index == 0 else [60, 30, 0, -30, -60, 90, -90, 180]
+        swivels = [-30, 0, 30, -60, 60, -90, 90, 180] if index == 0 else [30, 0, -30, 60, -60, 90, -90, 180]
+        for name, values in [("yaw_deg", yaws), ("swivel_deg", swivels)]:
+            if name in frame:
+                preferred = float(frame[name])
+                if not np.isfinite(preferred) or abs(preferred) > 180:
+                    raise ValueError("Finite bounded grasp angle required")
+                values[:] = [preferred] + [angle for angle in values if angle != preferred]
+        for yaw in yaws:
             axis = Rotation.from_euler("z", yaw, degrees=True).apply([-1 if index == 0 else 1, 0, 0])
-            for swivel in [-30, 0, 30, -60, 60, -90, 90, 180] if index == 0 else [30, 0, -30, 60, -60, 90, -90, 180]:
+            for swivel in swivels:
                 tangent = Rotation.from_rotvec(axis * np.radians(swivel)).apply([0, 0, -1])
                 _, rotation = wrist_target(proposal["open"], point, axis, tangent, [0, 0, -1])
-                approach = point + np.array([-0.08 if index == 0 else 0.08, 0, 0.03])
+                approach = point + offset
                 self.refresh_guard(arm)
                 planner = self.planners[arm.arm_key]
                 accepted = all(

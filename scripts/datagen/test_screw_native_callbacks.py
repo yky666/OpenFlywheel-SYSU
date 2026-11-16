@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+
 from scripts.g1d.unscrew_runtime.contact import callback_measurements
 
 

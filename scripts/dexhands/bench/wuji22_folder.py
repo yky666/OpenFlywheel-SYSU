@@ -200,7 +200,9 @@ if __name__ == "__main__":
         extra_kit_args=(
             "--/app/extensions/fsWatcherEnabled=false --/app/settings/persistent=false "
             f"--/app/userConfigPath={os.environ['ROBORSR_KIT_USER_CONFIG']} "
-            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu}"
+            f"--/renderer/multiGpu/enabled=false --/renderer/activeGpu={gpu} "
+            "--/plugins/carb.tasking.plugin/threadCount=8 "
+            "--/plugins/omni.tbb.globalcontrol/maxThreadCount=8"
         ),
         policy_module="scripts.dexhands.bench.wuji22_folder",
     )

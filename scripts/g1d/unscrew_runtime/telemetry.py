@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+
 from scripts.g1d import scripted_demo as demo
 
 from .judge import Judge

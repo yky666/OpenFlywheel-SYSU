@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+
 from scripts.datagen.collect import state_keys, write_trajectory
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.grasp_telemetry import GraspTelemetry
