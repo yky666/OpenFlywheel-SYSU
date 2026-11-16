@@ -485,6 +485,43 @@ class PhonePivotTests(unittest.TestCase):
             self.assertTrue(expert.inserting_phone)
         self.assertEqual(expert.refresh_phone_guard.call_count, 2)
 
+    def test_phone_initial_lift_retains_only_its_cradle_support(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        arm = SimpleNamespace(
+            arm_key="right", robot=SimpleNamespace(ee_link_name="hand"), pose=lambda: (np.zeros(3), Rotation.identity())
+        )
+        vertices = np.array([[0.3, 0, 0.03], [0.5, 0, 0.03], [0.3, 0.04, 0.04], [0.3, 0, 0.04]])
+        phone = dict(name="phone", vertices=vertices, lo=vertices.min(0), hi=vertices.max(0))
+        cradle = dict(name="cradle", hi=np.array([0.5, 0.04, 0.03]))
+        guard = SimpleNamespace(geometry=SimpleNamespace(colliders=[], margin=0.003))
+        expert = PhoneTask.__new__(PhoneTask)
+        expert.arm_mesh_guard = guard
+        expert.table_hull = dict(name="table")
+        expert.grasp_hand = {"right": np.zeros(20)}
+        expert.released = expert.verified_lift = False
+        expert.grasp_digits = ("thumb", "index", "middle")
+        expert.telemetry = SimpleNamespace(mapping={"right": {}})
+        expert.case = {}
+
+        def hull(expert, label, separate=False):
+            return phone if label == "phone" else [cradle] if label == "cradle" else [dict(name="box")]
+
+        with patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", side_effect=hull):
+            expert.refresh_phone_guard(arm)
+            supports = guard.scene_carried[0]["support_contacts"]
+            self.assertEqual(set(supports), {"cradle"})
+            self.assertAlmostEqual(supports["cradle"]["initial_bottom_z"], 0.03)
+            self.assertAlmostEqual(supports["cradle"]["until_bottom_z"], 0.036)
+            np.testing.assert_allclose(supports["cradle"]["initial_center_xy"], vertices.mean(0)[:2])
+            self.assertEqual(guard.scene_allowed_pairs, [])
+            expert.verified_lift = True
+            expert.refresh_phone_guard(arm)
+            self.assertNotIn("support_contacts", guard.scene_carried[0])
+
     def test_phone_box_contact_is_planned_only_for_verified_placement_descent(self):
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -494,7 +531,7 @@ class PhonePivotTests(unittest.TestCase):
         arm = SimpleNamespace(
             arm_key="right", robot=SimpleNamespace(ee_link_name="hand"), pose=lambda: (np.zeros(3), Rotation.identity())
         )
-        guard = SimpleNamespace(geometry=SimpleNamespace(colliders=[("r_thumb_tip",), ("r_wrist",)]))
+        guard = SimpleNamespace(geometry=SimpleNamespace(colliders=[("r_thumb_tip",), ("r_wrist",)], margin=0.003))
         expert = SimpleNamespace(
             arm_mesh_guard=guard,
             table_hull={},
@@ -505,7 +542,7 @@ class PhonePivotTests(unittest.TestCase):
         )
 
         def hull(expert, label, separate=False):
-            value = dict(name=label, vertices=np.zeros((4, 3)))
+            value = dict(name=label, vertices=np.zeros((4, 3)), lo=np.zeros(3), hi=np.zeros(3))
             return [value] if separate else value
 
         with patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", side_effect=hull):

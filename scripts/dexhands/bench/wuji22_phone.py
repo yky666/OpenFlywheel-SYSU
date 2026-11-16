@@ -139,20 +139,26 @@ class PhoneTask(JointSegments, PropProbe):
 
         guard = self.arm_mesh_guard
         phone = object_hull(self, "phone")
-        guard.scene_obstacles = (
-            [self.table_hull] + object_hull(self, "box", separate=True) + object_hull(self, "cradle", separate=True)
-        )
+        cradle = object_hull(self, "cradle", separate=True)
+        guard.scene_obstacles = [self.table_hull] + object_hull(self, "box", separate=True) + cradle
         guard.scene_carried = []
         held = arm.arm_key in self.grasp_hand
         if held and not getattr(self, "phone_pivoting", False):
             position, rotation = arm.pose()
-            guard.scene_carried = [
-                dict(
-                    name="phone",
-                    anchor_link=arm.robot.ee_link_name,
-                    vertices_local=rotation.inv().apply(phone["vertices"] - position),
-                )
-            ]
+            carried = dict(
+                name="phone",
+                anchor_link=arm.robot.ee_link_name,
+                vertices_local=rotation.inv().apply(phone["vertices"] - position),
+            )
+            if not self.verified_lift:
+                carried["support_contacts"] = {
+                    "cradle": dict(
+                        initial_bottom_z=float(phone["lo"][2]),
+                        until_bottom_z=max(float(hull["hi"][2]) for hull in cradle) + 2 * guard.geometry.margin,
+                        initial_center_xy=phone["vertices"].mean(0)[:2].tolist(),
+                    )
+                }
+            guard.scene_carried = [carried]
         else:
             guard.scene_obstacles.append(phone)
         guard.scene_allowed_pairs = [
