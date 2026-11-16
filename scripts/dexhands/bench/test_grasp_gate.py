@@ -114,9 +114,12 @@ class GateTests(unittest.TestCase):
             phase="initial",
             check_held=lambda: None,
             profile=SimpleNamespace(preshape=np.zeros(20)),
+            hand={"right_hand": np.zeros(20)},
             command=lambda *args: {},
         )
-        arm = SimpleNamespace(grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity()))
+        arm = SimpleNamespace(
+            grip_key="right_hand", grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity())
+        )
         with self.assertRaisesRegex(GraspFailure, "grasp_pose_not_reached"):
             list(CupPour.wait_pose(expert, arm, "source_cup", np.ones(3) * 0.1, Rotation.identity(), frames=3))
         self.assertEqual(expert.phase, "verify_pose_source_cup")
