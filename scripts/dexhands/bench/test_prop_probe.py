@@ -638,6 +638,43 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
         self.assertGreater(len(moves), 12)
         self.assertLessEqual(abs(position[2] - 0.025), 0.003)
 
+    def test_phone_withdrawal_reuses_verified_above_pose(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        arm = SimpleNamespace(
+            arm_key="right", grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity())
+        )
+        above, above_rotation = np.array([0.42, -0.4, 0.93]), Rotation.from_euler("z", 0.1)
+
+        def completed(value):
+            yield from []
+            return value
+
+        expert = PhoneTask.__new__(PhoneTask)
+        expert.grip_actions = lambda: completed((arm, np.zeros(3), Rotation.identity()))
+        expert.transfer_phone = lambda *args: completed((above.copy(), above_rotation))
+        expert.recentre_phone = lambda *args: completed((above - [0, 0, 0.08], Rotation.from_euler("z", 0.12)))
+        expert.case = {"phone_cartesian_descent": True}
+        expert.object = lambda label: (np.zeros(3), Rotation.identity(), np.ones(3), 0, 0.8)
+        expert.env = SimpleNamespace(phone_monitor=SimpleNamespace(phone={"points_local": [[0, 0, 0]]}))
+        expert.planning_reports = {}
+        expert.refresh_phone_guard = Mock()
+        expert.gate = SimpleNamespace(acquired={"target"}, lifted={"target"})
+        expert.grasp_hand = {"right": np.zeros(20)}
+        expert.open_hand = np.zeros(20)
+        expert.release_phone = lambda *args: iter(())
+        expert.move = Mock(side_effect=RuntimeError("withdrawal planned"))
+        with patch("scripts.datagen.original_phone_geometry.resting_support", return_value=(Rotation.identity(), {})):
+            with self.assertRaisesRegex(RuntimeError, "withdrawal planned"):
+                list(expert.actions())
+        np.testing.assert_array_equal(expert.move.call_args.args[1], above)
+        self.assertLess((expert.move.call_args.args[2] * above_rotation.inv()).magnitude(), 1e-12)
+
     def test_phone_descent_routes_to_measured_centroid_correction(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch

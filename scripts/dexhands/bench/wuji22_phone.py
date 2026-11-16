@@ -496,6 +496,7 @@ class PhoneTask(JointSegments, PropProbe):
         # The original judge remembers the verified lift. Placement must then
         # descend into the box while maintaining contact and material-point stability.
         self.placement_descent = self.case.get("phone_release_bottom_above_floor_m") is not None
+        above_rotation = goal_rotation
         goal = above - [0, 0, approach_height]
         if self.case.get("phone_cartesian_descent"):
             goal, goal_rotation = yield from self.recentre_phone(arm, goal_centre, "lower_phone_clear_of_box_rim")
@@ -509,9 +510,9 @@ class PhoneTask(JointSegments, PropProbe):
         self.gate.lifted.clear()
         self.grasp_hand.pop(arm.arm_key, None)
         yield from self.release_phone(arm, goal, goal_rotation)
-        retreat = goal + [0.10, 0, 0.14]
-        yield from self.move(arm, retreat, goal_rotation, self.open_hand, 120, "withdraw_phone_hand")
-        yield from self.wait_pose(arm, "target", retreat, goal_rotation)
+        retreat = above
+        yield from self.move(arm, retreat, above_rotation, self.open_hand, 120, "withdraw_phone_hand")
+        yield from self.wait_pose(arm, "target", retreat, above_rotation)
         self.phase = "original_phone_final_stability"
         for _ in range(120):
             self.check_held()
