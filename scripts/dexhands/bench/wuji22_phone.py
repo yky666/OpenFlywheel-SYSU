@@ -89,11 +89,14 @@ class PhoneTask(JointSegments, PropProbe):
 
         root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
         contract = json.loads((root / "model_contract.json").read_text())
+        waypoints = self.case.get("closure_path_rad")
+        if waypoints is not None:
+            waypoints = np.asarray(waypoints, float).copy()
+            if self.case.get("preserve_unused_reset", True):
+                waypoints[:, 8:] = self.open_hand[8:]
         self.closure_path = (
-            ClosureTrajectory(
-                self.case["closure_path_rad"], contract["hands"]["right"], self.open_hand, self.closed_hand
-            )
-            if self.case.get("closure_path_rad") is not None
+            ClosureTrajectory(waypoints, contract["hands"]["right"], self.open_hand, self.closed_hand)
+            if waypoints is not None
             else None
         )
         self.hand_mesh_screen = HandMeshScreen(root / "robot.urdf", contract["hands"]["right"])

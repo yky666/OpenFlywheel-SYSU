@@ -638,6 +638,34 @@ class PhoneReleaseFeedbackTests(unittest.TestCase):
         self.assertGreater(len(moves), 12)
         self.assertLessEqual(abs(position[2] - 0.025), 0.003)
 
+    def test_unused_reset_is_applied_to_every_closure_waypoint(self):
+        import inspect
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench.contact_control import ClosureTrajectory
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        # Exercise the production setup with an explicit stale unused-digit path.
+        source = inspect.getsource(PhoneTask.__init__)
+        block = source[source.index('        waypoints = self.case.get("closure_path_rad")') :]
+        block = block[: block.index("        self.hand_mesh_screen")]
+        opened, closed = np.zeros(20), np.r_[np.ones(8) * 0.2, np.zeros(12)]
+        old_path = np.array([opened, closed])
+        old_path[:, 8:] = 0.3
+        expert = SimpleNamespace(case={"closure_path_rad": old_path.tolist()}, open_hand=opened, closed_hand=closed)
+        contract = {"hands": {"right": {"joints": [str(i) for i in range(20)]}}}
+        with patch(
+            "scripts.g1d.dexterous_prop_adapter.validate_hand_target", side_effect=lambda row, _: row["positions_rad"]
+        ):
+            exec(
+                inspect.cleandoc(block),
+                {"self": expert, "np": np, "contract": contract, "ClosureTrajectory": ClosureTrajectory},
+            )
+        np.testing.assert_array_equal(expert.closure_path.values[:, 8:], 0)
+        np.testing.assert_array_equal(old_path[:, 8:], 0.3)
+        np.testing.assert_array_equal(expert.closure_path.target(1), closed)
+
     def test_phone_withdrawal_reuses_verified_above_pose(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
