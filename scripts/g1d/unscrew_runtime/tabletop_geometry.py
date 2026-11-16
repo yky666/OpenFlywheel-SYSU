@@ -47,7 +47,7 @@ class RobotGeometry:
             else json.loads((self.urdf.parent / "physics_contract.json").read_text())
         )
         self.grasp_sensor_margin = min(self.margin, float(contract.get("grasp_sensor_margin_m", self.margin)))
-        if not np.isfinite(self.grasp_sensor_margin) or not 0 < self.grasp_sensor_margin <= self.margin:
+        if not np.isfinite(self.grasp_sensor_margin) or not 0 <= self.grasp_sensor_margin <= self.margin:
             raise GeometryViolation("Invalid grasp sensor clearance")
         links = {link.get("name") for link in self.root.findall("link")}
         self.grasp_sensor_gels = {

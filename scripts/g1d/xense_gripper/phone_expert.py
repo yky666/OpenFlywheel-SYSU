@@ -17,8 +17,8 @@ def eval_one_episode(TASK_ENV, model_client):
     output = Path(os.environ["AURORA_EPISODE_DIR"])
     os.environ["ORIGINAL_PHONE_RUN"] = str(output)
     monitor = TASK_ENV.phone_monitor
-    monitor.update()
     try:
+        monitor.update()
         recorder = NativeTactileRecorder(
             TASK_ENV,
             output / "recording",
@@ -48,18 +48,19 @@ def eval_one_episode(TASK_ENV, model_client):
         )
         raise
     TASK_ENV.aurora_tactile_recorder = recorder
-    guard = SelfCollisionGuard(TASK_ENV)
     count, completed, failure = 0, False, None
-    iterator = actions(TASK_ENV)
-    # The original phone expert holds both arms through the normal motor API.
-    # Keep the auxiliary body targets at their measured initial positions.
-    names = list(recorder.key.joint_names)
-    joints = demo.as_np(recorder.key.data.joint_pos[0])
-    body = dict(
-        waist_joint_state=[float(joints[names.index(name)]) for name in ("torso_Joint", "Yaw_Joint")],
-        lift_joint_state=[sum(float(joints[names.index(name)]) for name in ("LZ_mt_Joint", "LZ_it_Joint"))],
-    )
+    iterator = None
     try:
+        guard = SelfCollisionGuard(TASK_ENV)
+        iterator = actions(TASK_ENV)
+        # The original phone expert holds both arms through the normal motor API.
+        # Keep the auxiliary body targets at their measured initial positions.
+        names = list(recorder.key.joint_names)
+        joints = demo.as_np(recorder.key.data.joint_pos[0])
+        body = dict(
+            waist_joint_state=[float(joints[names.index(name)]) for name in ("torso_Joint", "Yaw_Joint")],
+            lift_joint_state=[sum(float(joints[names.index(name)]) for name in ("LZ_mt_Joint", "LZ_it_Joint"))],
+        )
         capture_native_rgb(TASK_ENV)
         for action in iterator:
             abort = output / "abort.request.json"
@@ -87,7 +88,8 @@ def eval_one_episode(TASK_ENV, model_client):
         traceback.print_exc()
     finally:
         try:
-            iterator.close()
+            if iterator is not None:
+                iterator.close()
         except Exception as error:
             failure = repr(error)
             completed = False
@@ -101,7 +103,13 @@ def eval_one_episode(TASK_ENV, model_client):
         except Exception as error:
             rgb_error = repr(error)
             traceback.print_exc()
-        recorder.close(count)
+        try:
+            recorder.close(count)
+        except Exception as error:
+            failure = "Native recording finalization failed " + repr(error)
+            completed = False
+            TASK_ENV.success[0], TASK_ENV.end_flag[0] = False, True
+            traceback.print_exc()
         result = dict(
             frames=count,
             controller_completed=completed,

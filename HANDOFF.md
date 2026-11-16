@@ -2,7 +2,7 @@
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Phone, folder and unscrew source expert adapters now run with the registered V7 tool; their complete native successes and the Aurora towel runtime remain pending.
 Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
-Latest focused CPU validation 119 passed plus 379 subtests. Folder and screw failed-attempt videos and tactile exports are now published. GPU0 excluded. Prior reservations expired; current foreign jobs occupy about20.9GiB per card. Fifteen rigid-task scene candidates wait in runs/aurora_bench_20261116/grasp_fix_queue.json for GPUs1–3. Native grasp repair validation and the Aurora towel runtime remain pending.
+Latest focused CPU validation 121 passed plus 379 subtests. Folder and screw failed-attempt videos and tactile exports are now published. GPU0 excluded. Prior reservations expired; current foreign jobs occupy about20.9GiB per card. Fifteen rigid-task scene candidates wait in runs/aurora_bench_20261116/grasp_fix_queue.json for GPUs1–3. Native grasp repair validation and the Aurora towel runtime remain pending.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -83,10 +83,15 @@ Latest focused CPU validation 119 passed plus 379 subtests. Folder and screw fai
 
 ## 最近任务
 
+### 2026-11-16 native startup compatibility repair
+- v13 rejected the native self-collision guard's valid zero-margin geometry. Permit exact zero margin and add a constructor regression. Preserve all v13 attempts, retry fifteen scene candidates with v14 IDs.
+- Phone guard initialization and recorder finalization now always produce failure receipts, preventing an unhandled startup error from leaving postprocessing waiting for an outcome.
+- Focused121 tests plus379 subtests passed. Native v14 recheck queued on GPUs1–3 using measured free memory and at most4 compute processes per card; GPU0 excluded. Existing jobs preserved. Full gate still has qc_lerobot collection failures.
+
 ### 2026-11-16 Aurora grasp clearance and Bench video completion
 - Diagnosed common pre-contact failures from native terminal geometry. Assigned sensor-object pairs use 0.1mm halfspace margin; phone/folder/screw Aurora motor lead is capped at 0.1mm and closing duration accounts for physical stroke. Other pairs retain source margins and solid intersections remain forbidden. Sweep sampling uses the smallest active margin. Native recheck pending.
 - Repaired source-task budget metadata and generic publication round binding. Published folder341/screw365-frame failed attempts, three native cameras plus four simulated tactile streams each. Native contact audits show no unintended pairs; H5 independent readback passed. Gateway49 media Range206/ftyp checks passed; browser UI verification blocked by disabled local browser control.
-- Focused119 tests plus379 subtests passed. Full gate lint/format passes, still two existing qc_lerobot import collection errors. Five Aurora collection requests exported after platform API update, including recovered folder and actual articulated bottle bindings.
+- Focused121 tests plus379 subtests passed. Full gate lint/format passes, still two existing qc_lerobot import collection errors. Five Aurora collection requests exported after platform API update, including recovered folder and actual articulated bottle bindings.
 - Fifteen phone/folder/screw scene candidates queued by queue_grasp_fixes.py on GPUs1–3 with automatic video/tactile postprocessing. Current foreign jobs leave~3.2GiB per GPU; GPU0 excluded. Aurora towel runtime/dynamic-cloth tactile and remaining cup fixes still pending; formal accepted0/25.
 
 ### 2026-11-16 Aurora source prior native validation

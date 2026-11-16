@@ -228,3 +228,39 @@ def test_aurora_closure_budget_accounts_for_its_stroke_and_bounded_lead():
     aurora = SimpleNamespace(asset_name="g1d_aurora_lite_ws", gripper_scale=(0.0, 0.0425))
     assert grasp_closing_steps(aurora, 100) >= 525
     assert grasp_closing_steps(SimpleNamespace(asset_name="g1d"), 100) == 100
+
+
+def test_native_exact_self_collision_guard_accepts_zero_margin(tmp_path):
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    urdf = tmp_path / "robot.urdf"
+    urdf.write_text(
+        '<robot><link name="AGV_link"><collision><geometry><box size="1 1 1"/></geometry></collision></link></robot>'
+    )
+    geometry = RobotGeometry(urdf, margin=0, physics_contract={"filtered_pairs": {}, "grasp_sensor_margin_m": 0.0001})
+    assert geometry.margin == geometry.grasp_sensor_margin == 0
+    assert geometry.clear({}, [0, 0, 0, 1, 0, 0, 0], "right")[0]
+
+
+def test_phone_guard_initialization_failure_finalizes_zero_frame_receipt(tmp_path, monkeypatch):
+    import json
+    from unittest.mock import Mock
+
+    from scripts.g1d.xense_gripper import phone_expert
+
+    monkeypatch.setenv("AURORA_EPISODE_DIR", str(tmp_path))
+    monitor = SimpleNamespace(update=lambda: None, summary=lambda: {})
+    env = SimpleNamespace(
+        task_name="g1d_put_phone_into_the_box", phone_monitor=monitor, step_lim=1500, success=[True], end_flag=[False]
+    )
+    recorder = SimpleNamespace(close=Mock())
+    with (
+        patch.object(phone_expert, "NativeTactileRecorder", return_value=recorder),
+        patch.object(phone_expert, "SelfCollisionGuard", side_effect=RuntimeError("guard initialization failed")),
+        patch.object(phone_expert, "capture_native_rgb"),
+    ):
+        phone_expert.eval_one_episode(env, None)
+    recorder.close.assert_called_once_with(0)
+    outcome = json.loads((tmp_path / "native_outcome.json").read_text())
+    assert outcome["frames"] == 0 and not outcome["native_task_success"]
+    assert "guard initialization failed" in outcome["controller_error"]
