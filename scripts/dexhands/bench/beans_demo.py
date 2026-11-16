@@ -125,7 +125,7 @@ class CupPour:
             progress.append(position_error + 0.3 * np.radians(angular_error))
             if len(progress) == progress.maxlen and min(list(progress)[-30:]) >= progress[0] - 0.0005:
                 raise GraspFailure(f"pose_progress_stalled_{label}: {position_error:.4f}m {angular_error:.1f}deg")
-            yield self.command(arm, point, rotation, self.profile.preshape, joint_target)
+            yield self.command(arm, point, rotation, self.hand[arm.grip_key], joint_target)
         raise GraspFailure(f"grasp_pose_not_reached_{label}: {position_error:.4f}m {angular_error:.1f}deg")
 
     def close_live(self, arm, label, rotation, target, frames, phase):

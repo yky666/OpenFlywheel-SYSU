@@ -90,10 +90,12 @@ def validate_forehand_frame(rotation, reference, side, outward_axis=None, forwar
     inward = float(np.dot(palm, -outward))
     pointing = float(np.dot(fingers, forward))
     outside = float(np.dot(root_offset, outward))
-    if inward < -1e-8 or pointing < 0.5 or outside <= 0 or palm[2] > 0.2:
+    facing = float(np.dot(palm, -root_offset) / max(np.linalg.norm(root_offset), 1e-8))
+    if facing <= 0 or pointing < 0.5 or outside <= 0 or palm[2] > 0.2:
         raise ValueError("Forehand requires an outside inward/downward palm and forward fingers")
     return dict(
         palm_inward_cosine=inward,
+        palm_toward_target_cosine=facing,
         fingers_forward_cosine=pointing,
         wrist_outside_m=outside,
         palm_up_component=float(palm[2]),

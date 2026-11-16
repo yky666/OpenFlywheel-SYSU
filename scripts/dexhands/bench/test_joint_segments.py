@@ -202,3 +202,28 @@ def test_cup_planning_and_execution_share_configured_heights():
             pass
         else:
             raise AssertionError("Invalid cup motion heights admitted")
+
+
+def test_pose_wait_preserves_the_last_commanded_hand_shape():
+    from types import SimpleNamespace
+
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.beans_demo import CupPour
+
+    expert = CupPour.__new__(CupPour)
+    commanded = np.full(20, 0.23)
+    expert.hand = {"right_hand": commanded}
+    expert.profile = SimpleNamespace(preshape=np.zeros(20))
+    expert.planners = {}
+    expert.check_held = lambda: None
+    expert.command = lambda arm, point, rotation, hand, target: hand.copy()
+    arm = SimpleNamespace(
+        arm_key="right_arm",
+        grip_key="right_hand",
+        grasp_point=lambda: np.zeros(3),
+        pose=lambda: (np.zeros(3), Rotation.identity()),
+    )
+    motion = expert.wait_pose(arm, "target_cup", np.ones(3), Rotation.identity())
+    np.testing.assert_array_equal(next(motion), commanded)
+    motion.close()

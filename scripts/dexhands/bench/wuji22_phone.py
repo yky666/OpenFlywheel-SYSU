@@ -130,6 +130,10 @@ class PhoneTask(JointSegments, PropProbe):
         self.arm_mesh_guard = ArmMeshGuard(self)
         self.planners[self.active_arm.arm_key].solution_filter = lambda q: self.arm_mesh_guard.clear(self.active_arm, q)
 
+        self.planners[self.active_arm.arm_key].preferred_seeds = [
+            np.asarray(goal) for goal in self.case.get("forehand_grasp_frame", {}).get("goals", {}).values()
+        ]
+
     def refresh_phone_guard(self, arm):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
 
