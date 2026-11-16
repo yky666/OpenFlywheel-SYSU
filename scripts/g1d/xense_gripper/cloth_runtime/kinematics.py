@@ -6,9 +6,9 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from env.global_configs import ROBOTS_PATH
+from . import model
 
-URDF = Path(ROBOTS_PATH) / "g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
+URDF = model.urdf()
 
 
 def matrix(xyz=(0, 0, 0), rot=None):

@@ -160,7 +160,7 @@ def record_episode(env, plugin, output, cfg):
         sidecar.write_text(json.dumps(quality, indent=2) + "\n")
         env.success[0], env.end_flag[0] = False, True
         return
-    keys = state_keys(env)
+    keys = state_keys(env) + list(plugin.extra_state_keys(env) if hasattr(plugin, "extra_state_keys") else ())
     rm = env.robot_manager
     joints = {rm.process_name(r.arm_name): list(r.arm_joints_name) for r in rm.robot_list if r.type == "target"}
     states, actions = {k: [] for k in keys}, {k: [] for k in keys}

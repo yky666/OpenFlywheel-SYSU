@@ -27,20 +27,49 @@ def validate(kin, root, values, stages, table, steps=120):
     return dict(passed=True, sampled_frames=frames, minimum_table_clearance_m=float(minimum), pair_buffer_m=0.001)
 
 
+def ordered_stages(initial, goals, names, order):
+    current = {side: np.array(joints, copy=True) for side, joints in initial.items()}
+    stages, overrides = [], []
+    for side in order:
+        current[side] = np.array(goals[side], copy=True)
+        stages.append({name: joints.copy() for name, joints in current.items()})
+        overrides.append(
+            {name: float(value) for arm, joints in current.items() for name, value in zip(names(arm), joints)}
+        )
+    return stages, overrides
+
+
 def choose(kin, root, values, initial, goals, names, table, steps=120):
+    from . import model
+
     reports = []
     for order in (("left", "right"), ("right", "left")):
-        current = {side: np.array(joints, copy=True) for side, joints in initial.items()}
-        stages, overrides = [], []
-        for side in order:
-            current[side] = np.array(goals[side], copy=True)
-            stages.append({name: joints.copy() for name, joints in current.items()})
-            overrides.append(
-                {name: float(value) for arm, joints in current.items() for name, value in zip(names(arm), joints)}
-            )
+        stages, overrides = ordered_stages(initial, goals, names, order)
         report = validate(kin, root, values, overrides, table, steps)
         report["order"] = list(order)
         reports.append(report)
         if report["passed"]:
             return stages, reports
-    raise RuntimeError("Both registered-robot startup paths were rejected " + str(reports))
+    if model.asset_name() == "g1d":
+        # A direct joint chord can sweep Dex1 fingers through the torso.
+        # Try outward shoulder postures, certifying every leg at full density.
+        for roll in (0.45, 0.8, 1.1):
+            detour = {side: np.array(joints, copy=True) for side, joints in initial.items()}
+            for side, joints in detour.items():
+                joints[0] = 0.0
+                joints[1] = roll if side == "left" else -roll
+                joints[3] = -0.8
+            first = {name: float(v) for side, q in detour.items() for name, v in zip(names(side), q)}
+            report = validate(kin, root, values, [first], table, steps)
+            report["detour_shoulder_roll_rad"] = roll
+            reports.append(report)
+            if not report["passed"]:
+                continue
+            for order in (("left", "right"), ("right", "left")):
+                stages, overrides = ordered_stages(detour, goals, names, order)
+                report = validate(kin, root, dict(values, **first), overrides, table, steps)
+                report.update(order=list(order), detour_shoulder_roll_rad=roll)
+                reports.append(report)
+                if report["passed"]:
+                    return [detour, *stages], reports
+    raise RuntimeError("Registered-robot startup proposals were rejected " + str(reports))

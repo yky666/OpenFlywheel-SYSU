@@ -8,16 +8,18 @@ import traceback
 import numpy as np
 
 from scripts.g1d import scripted_demo
-from scripts.g1d.xense_gripper.expert import SelfCollisionGuard, capture_native_rgb
+from scripts.g1d.xense_gripper.expert import SelfCollisionGuard
 
 
 def eval_one_episode(TASK_ENV, model_client):
     output = Path(os.environ["AURORA_EPISODE_DIR"])
+    robot_asset = next(robot.asset_name for robot in TASK_ENV.robot_manager.robot_list if robot.type == "target")
+    os.environ["CLOTH_ROBOT_ASSET"] = robot_asset
     if "AURORA_CLOTH_PLAN_DIR" not in os.environ:
         from scripts.g1d.xense_gripper.cloth_runtime.prepare import prepare
 
-        scene = str(TASK_ENV.eval_cfg["config_name"]).removeprefix("aurora30_cloth_")
-        prepare(scene, output / "plan")
+        scene = str(TASK_ENV.eval_cfg["config_name"]).removeprefix("aurora30_cloth_").removeprefix("dex130_cloth_")
+        prepare(scene, output / "plan", robot_asset)
         os.environ["AURORA_CLOTH_PLAN_DIR"] = str(output / "plan")
         os.environ["TWOFOLD_SCENE_PROFILE"] = str(output / "plan/scene_profile.json")
     (output / "scene_profile.json").write_bytes(Path(os.environ["TWOFOLD_SCENE_PROFILE"]).read_bytes())
@@ -44,7 +46,7 @@ def eval_one_episode(TASK_ENV, model_client):
                     particle_mass_sum_kg=float(masses.sum()),
                     all_particle_masses_positive=True,
                     source_asset=garment.usd_path,
-                    grasp_model="bilateral actual-gel-contact-qualified native no-slip attachments",
+                    grasp_model="bilateral actual-pad-contact-qualified native no-slip attachments",
                     speed_scale=speed_scale(),
                     frame_hz=30,
                 ),
@@ -76,35 +78,43 @@ def eval_one_episode(TASK_ENV, model_client):
             position, orientation = garment.get_world_pose()
             return np.r_[array(position).reshape(-1), array(orientation).reshape(-1)]
 
-        tactile = NativeTactileRecorder(
-            env,
-            output / "recording",
-            ("towel",),
-            monitor=monitor,
-            terminal_details=lambda: summary,
-            instruction=(
-                "Fold the towel across once and then orthogonally into four layers "
-                "from both corners, release and retreat."
-            ),
-            expert_parameters=dict(source="registered Aurora V7 two-corner expert", control_budget_frames=3600),
-            object_sources={
-                "towel": dict(
-                    actor_path=garment.mesh_prim_path,
-                    world_pose=world_pose,
-                    geometry=dict(
-                        kind="particle_cloud",
-                        collision_radius_m=radius,
-                        particle_count=len(env.fold_rest),
-                        triangles=np.load(Path(garment.usd_path).parent / "mesh.npz")["faces"].tolist(),
-                    ),
-                    particle_positions=lambda: env.grasp.nodes(0),
-                    fixture_reactions=grasp.native_proxy.reaction_forces,
-                )
-            },
-        )
-        env.aurora_tactile_recorder = tactile
-        capture_native_rgb(env)
-        recorder = DemoRecorder(env, output, env.get_obs())
+        if robot_asset == "g1d_aurora_lite_ws":
+            tactile = NativeTactileRecorder(
+                env,
+                output / "recording",
+                ("towel",),
+                monitor=monitor,
+                terminal_details=lambda: summary,
+                instruction=(
+                    "Fold the towel across once and then orthogonally into four layers "
+                    "from both corners, release and retreat."
+                ),
+                expert_parameters=dict(source="registered Aurora V7 two-corner expert", control_budget_frames=3600),
+                object_sources={
+                    "towel": dict(
+                        actor_path=garment.mesh_prim_path,
+                        world_pose=world_pose,
+                        geometry=dict(
+                            kind="particle_cloud",
+                            collision_radius_m=radius,
+                            particle_count=len(env.fold_rest),
+                            triangles=np.load(Path(garment.usd_path).parent / "mesh.npz")["faces"].tolist(),
+                        ),
+                        particle_positions=lambda: env.grasp.nodes(0),
+                        fixture_reactions=grasp.native_proxy.reaction_forces,
+                    )
+                },
+            )
+            env.aurora_tactile_recorder = tactile
+
+        def observe():
+            observation = env.get_obs()
+            env.aurora_last_rgb_time_s = float(env.sim.sim.current_time)
+            writer = getattr(env, "video_writers", {}).get(0, {}).get("cam_head")
+            env.aurora_last_rgb_count = writer.n_frames if writer is not None else 0
+            return observation
+
+        recorder = DemoRecorder(env, output, observe())
         for controller in (first_fold_midline.actions, second_fold_corners.actions):
             for action in controller(env, demo):
                 abort = output / "abort.request.json"
@@ -114,11 +124,11 @@ def eval_one_episode(TASK_ENV, model_client):
                 executed = limiter(action)
                 guard.check(executed, compliant_closing=True)
                 recorder.before(executed)
-                tactile.sample(executed, env.fold_phase)
+                if tactile is not None:
+                    tactile.sample(executed, env.fold_phase)
                 env.take_action(executed)
                 monitor.last_payload = contacts.sample()
-                capture_native_rgb(env)
-                recorder.after(env.get_obs())
+                recorder.after(observe())
                 probe.record()
                 grasp.check_retention()
                 frames.append(env.grasp.nodes(0).detach().cpu().numpy().copy())
@@ -163,26 +173,42 @@ def eval_one_episode(TASK_ENV, model_client):
             task_success=successful,
             metrics=getattr(env, "fold_metrics", {}),
             abort_reason=failure,
-            grasp_model="bilateral actual-gel-contact-qualified native no-slip attachments",
-            controller_version="aurora-v7-two-corner-fold-v1",
+            grasp_model="bilateral actual-pad-contact-qualified native no-slip attachments",
+            controller_version=robot_asset + "-two-corner-fold-v2",
+            robot_asset=robot_asset,
             speed_scale=speed_scale(),
         )
-        if probe is not None:
-            probe.save()
-        if grasp is not None:
-            grasp.save()
+        artifact_errors = []
+        for resource in (probe, grasp):
+            if resource is None:
+                continue
+            try:
+                resource.save()
+            except Exception as error:
+                artifact_errors.append(repr(error))
         if frames:
             np.savez_compressed(
                 output / "trace.npz", trajectory=frames, phase=phases, held=held, hands=hands, arm_joints=joints
             )
         (output / "summary.json").write_text(json.dumps(summary, indent=2))
         if recorder is not None:
-            recorder.finish(summary)
+            try:
+                recorder.finish(summary)
+            except Exception as error:
+                artifact_errors.append(repr(error))
         env.success[0], env.end_flag[0] = successful, True
         if tactile is not None:
-            tactile.close(len(frames))
+            try:
+                tactile.close(len(frames))
+            except Exception as error:
+                artifact_errors.append(repr(error))
         if contacts is not None:
-            contacts.close()
+            try:
+                contacts.close()
+            except Exception as error:
+                artifact_errors.append(repr(error))
+        summary["artifact_errors"] = artifact_errors
+        (output / "summary.json").write_text(json.dumps(summary, indent=2))
         (output / "native_outcome.json").write_text(
             json.dumps(
                 dict(
@@ -190,6 +216,7 @@ def eval_one_episode(TASK_ENV, model_client):
                     controller_completed=failure is None,
                     controller_error=failure,
                     native_task_success=successful,
+                    artifact_errors=artifact_errors,
                 ),
                 indent=2,
             )

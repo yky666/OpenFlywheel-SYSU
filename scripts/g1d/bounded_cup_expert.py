@@ -8,6 +8,7 @@ import ast
 import hashlib
 import inspect
 import json
+import os
 from pathlib import Path
 import tempfile
 
@@ -47,7 +48,12 @@ class ContinuousArm(demo.Arm):
         # original guard margin rather than relaxing that margin's comparison.
         limits = float32_interior(limits)
         dt = 1 / 30
-        lower, upper = interval(self.previous_goal, self.previous_velocity, limits)
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        scale = speed_scale(self.robot.asset_name)
+        lower, upper = interval(
+            self.previous_goal, self.previous_velocity, limits, velocity=0.6 * scale, acceleration=2.0 * scale**2
+        )
         if np.any(upper - lower <= 2e-7):
             raise RuntimeError("Continuous IK has no rate-constrained native joint interval")
         seed = self.previous_goal.copy()
@@ -427,8 +433,13 @@ def actions(env):
             )
             return point - hand.apply([depth, 0, 0]), hand, rim, radius, opening
 
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        scale = speed_scale(safety.robot.arms[0].robot.asset_name)
+
         def slower_waypoints(start, rotation, keys):
-            return demo.waypoints(start, rotation, [(*key[:-1], int(key[-1]) * 2) for key in keys])
+            retimed = [(*key[:-1], max(1, int(np.ceil(int(key[-1]) * 2 / scale)))) for key in keys]
+            return demo.waypoints(start, rotation, retimed)
 
         driving_arms = []
 
@@ -445,11 +456,11 @@ def actions(env):
             Arm=DrivingArm,
             cup_grasp=clear_palm_grasp,
             waypoints=slower_waypoints,
-            CUP_SPEED=0.002,
+            CUP_SPEED=0.002 * scale,
             C2C_MEET_Y=cup_air_goal_y(safety.base[1], demo.C2C_MEET_Y),
-            C2C_DRY_RATE=np.deg2rad(1),
-            C2C_TILT_RATE=np.deg2rad(0.5),
-            RETURN_RATE=np.deg2rad(0.5),
+            C2C_DRY_RATE=np.deg2rad(1) * scale,
+            C2C_TILT_RATE=np.deg2rad(0.5) * scale,
+            RETURN_RATE=np.deg2rad(0.5) * scale,
             C2C_TILT=np.deg2rad(115),
         )
         if safety.world["platform_scene"] == "real_scene2_counter":
@@ -503,7 +514,8 @@ def actions(env):
                 dict(
                     executed_controls=count,
                     expert_failure=failure,
-                    physics_changed=False,
+                    physics_changed=os.environ.get("DEX1_HARDWARE_LIMITS") == "1",
+                    requested_physical_speed_scale=scale if "scale" in locals() else 1.0,
                     original_fluid_thresholds_changed=False,
                     native_bimanual_hold_required=True,
                     control_budget=int(env.step_lim),

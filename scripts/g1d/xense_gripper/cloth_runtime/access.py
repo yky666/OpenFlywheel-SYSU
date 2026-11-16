@@ -1,5 +1,7 @@
 """Measured particle-cloth access for the registered Aurora articulation."""
 
+import os
+
 import torch
 
 
@@ -20,15 +22,23 @@ class ClothAccess:
         for robot in manager.robot_list:
             if robot.type != "target":
                 continue
-            if robot.asset_name != "g1d_aurora_lite_ws":
+            if robot.asset_name not in {"g1d", "g1d_aurora_lite_ws"}:
                 raise ValueError("The cloth adapter requires the registered Aurora body")
+            os.environ.setdefault("CLOTH_ROBOT_ASSET", robot.asset_name)
             key = manager.robot_key[manager.robot_list.index(robot)]
             side = robot.arm_name.split("_")[0]
             self.hands.append(
                 dict(
                     key=key,
                     base=key.body_names.index(robot.ee_link_name),
-                    tips=[key.body_names.index(f"{side}_aurora_{pad}_gel_link") for pad in ("positive", "negative")],
+                    tips=[
+                        key.body_names.index(name)
+                        for name in (
+                            [f"{side}_dex1_finger_link_{index}_tip" for index in (1, 2)]
+                            if robot.asset_name == "g1d"
+                            else [f"{side}_aurora_{pad}_gel_link" for pad in ("positive", "negative")]
+                        )
+                    ],
                     fingers=list(robot.gripper_joint_indices),
                     scale=(*robot.gripper_scale, robot.gripper_move["sign"]),
                 )

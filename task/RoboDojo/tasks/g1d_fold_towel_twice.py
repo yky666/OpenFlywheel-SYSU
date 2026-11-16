@@ -1,5 +1,6 @@
 """The registered two-corner, two-fold task with native particle-cloth state."""
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +26,10 @@ class g1d_fold_towel_twice(TaskEnv):
         from scripts.g1d.xense_gripper.cloth_runtime.native_proxy_boundary import prepare_fixtures
 
         super()._setup_scene(sim)
+        assets = {robot.asset_name for robot in self.robot_manager.robot_list if robot.type == "target"}
+        if len(assets) != 1:
+            raise ValueError("The cloth task requires two arms from one registered body")
+        os.environ["CLOTH_ROBOT_ASSET"] = assets.pop()
         carb.settings.get_settings().set_bool("/physics/disableContactProcessing", False)
         prepare_fixtures(get_current_stage())
 

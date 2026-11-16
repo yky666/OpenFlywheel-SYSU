@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import ConvexHull
 
+from . import model
+
 
 class GripperEnvelope:
     def __init__(self, kin, side, rotation, root, table, clearance=0.0002):
@@ -15,26 +17,24 @@ class GripperEnvelope:
         entries = [
             e
             for e in json.loads((Path(root) / "robot_collision_inputs.json").read_text())
-            if e["body"].startswith(side + "_aurora_")
+            if e["body"].startswith(model.prefix(side))
         ]
         self.floor_heights = []
         self.y_min = []
         self.y_max = []
         self.inner_ranges = None
         for opening in self.openings:
-            overrides = {
-                n: 0.0425 * opening for n in kin.joints if n.startswith(side + "_aurora_") and n.endswith("_jaw_joint")
-            }
+            overrides = model.opening_joints(kin.joints, side, opening)
             fk = kin.fk(overrides)
-            inverse = np.linalg.inv(fk[side + "_aurora_mount_link"])
+            inverse = np.linalg.inv(fk[model.mount(side)])
             geometry = []
             tips = []
             for entry in entries:
                 transform = inverse @ fk[entry["body"]]
                 vertices = np.asarray(entry["vertices"])
-                local = vertices @ transform[:3, :3].T + transform[:3, 3] - [0.146276923397, 0, 0]
+                local = vertices @ transform[:3, :3].T + transform[:3, 3] - [model.tcp(), 0, 0]
                 geometry.append(rotation.apply(local))
-                if entry["body"].endswith("_gel_link"):
+                if model.is_pad(entry["body"]):
                     tips.append((float(np.mean(local[:, 1])), vertices, transform))
             world_relative = np.concatenate(geometry)
             self.floor_heights.append(table + clearance - float(world_relative[:, 2].min()))
@@ -53,9 +53,7 @@ class GripperEnvelope:
                         face_points.append(vertices[selected])
                     if not face_points:
                         raise RuntimeError("No inward pad facets in the registered gripper geometry")
-                    local = (
-                        np.concatenate(face_points) @ transform[:3, :3].T + transform[:3, 3] - [0.146276923397, 0, 0]
-                    )
+                    local = np.concatenate(face_points) @ transform[:3, :3].T + transform[:3, 3] - [model.tcp(), 0, 0]
                     z = rotation.apply(local)[:, 2]
                     ranges.append([float(z.min()), float(z.max())])
                 self.inner_ranges = np.asarray(ranges)

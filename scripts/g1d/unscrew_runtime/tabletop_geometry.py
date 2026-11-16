@@ -362,6 +362,15 @@ class RobotGeometry:
         """
         names = [n for n in q0 if n.startswith(active_side + "_")]
         travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
+        for joint in self.root.findall("joint"):
+            name = joint.get("name")
+            if name in names or name not in q0 or name not in q1:
+                continue
+            change = abs(q1[name] - q0[name])
+            if joint.get("type") == "prismatic":
+                travel += change
+            elif name in {"Yaw_Joint", "torso_Joint"}:
+                travel += 1.5 * change
         allowed = {frozenset(pair) for pair in allowed_pairs}
         margin = self.sweep_margin(q0, base_pose, obstacles, allowed, carried, travel)
         coarse_count = max(1, int(np.ceil(travel / (self.margin / 2))))

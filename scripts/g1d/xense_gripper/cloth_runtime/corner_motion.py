@@ -1,4 +1,5 @@
-from .timing import controls
+from . import model
+from .timing import controls, speed_scale
 
 """Shared, bounded motion planning for the two corner-fold operations."""
 import numpy as np
@@ -28,7 +29,7 @@ def joint_frames(kinematics, initial, targets, steps):
     change = max(
         abs(targets[name] - initial[name]) for side in SIDES for name in kinematics.arm_names(side) if name in targets
     )
-    count = max(steps, int(np.ceil(1.5 * change * 30 / 0.7)))
+    count = max(steps, int(np.ceil(1.5 * change * 30 / (0.7 * speed_scale()))))
     frames = []
     for index in range(1, count + 1):
         u = index / count
@@ -46,9 +47,7 @@ def cartesian_frames(kinematics, initial, targets, rotations, steps):
     kinematics.DEFAULT.update(initial)
     poses = kinematics.fk(initial)
     starts = {
-        side: poses[side + "_aurora_mount_link"][:3, 3]
-        + poses[side + "_aurora_mount_link"][:3, :3] @ [0.146276923397, 0, 0]
-        for side in SIDES
+        side: poses[model.mount(side)][:3, 3] + poses[model.mount(side)][:3, :3] @ [model.tcp(), 0, 0] for side in SIDES
     }
     seeds = arm_targets(kinematics, initial)
     count = max(1, controls(steps) // 3)
@@ -153,4 +152,19 @@ def corner_arc_frames(
         previous = frames[-1]
         if index in (40, 60, 80):
             checkpoints[index] = dict(previous)
+    scale = speed_scale()
+    if scale > 1:
+        original = frames
+        names = list(original[0])
+        values = np.array([[state[name] for name in names] for state in original])
+        source_times = np.arange(len(original))
+        target_times = np.linspace(0, len(original) - 1, max(2, int(np.ceil(len(original) / scale))))
+        retimed = np.column_stack(
+            [np.interp(target_times, source_times, values[:, index]) for index in range(len(names))]
+        )
+        frames = [dict(zip(names, map(float, row))) for row in retimed]
+        for key, state in checkpoints.items():
+            target = np.array([state[name] for name in names])
+            nearest = int(np.argmin(np.linalg.norm(retimed - target, axis=1)))
+            checkpoints[key] = dict(frames[nearest])
     return frames, checkpoints

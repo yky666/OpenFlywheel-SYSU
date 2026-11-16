@@ -21,9 +21,9 @@ class RawTelemetry:
         self.last = step
         frame = self.measure()
         self.judge.update(frame, step)
-        waiting_for_first_contact = (
-            self.robot.arms[0].robot.asset_name == "g1d_aurora_lite_ws" and self.judge.stage == 0
-        )
+        # No target contact exists during the free-space approach. Later stages
+        # still require native sensor reporting and measured bilateral grasp.
+        waiting_for_first_contact = self.judge.stage == 0
         if not self.env.rsr_contacts.seen and not waiting_for_first_contact:
             self.judge.fail("contact_sensor_unverified")
         self.frames.append(dict(step=step, metrics=frame, judgement=self.judge.result()))

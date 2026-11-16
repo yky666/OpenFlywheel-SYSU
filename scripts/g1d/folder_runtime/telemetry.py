@@ -13,7 +13,7 @@ from .substeps import FolderSubstepContacts
 
 
 class FolderTelemetry(Telemetry):
-    def __init__(self, env, table):
+    def __init__(self, env, table, *, profile_id=None):
         self.env = env
         self.robot = demo.Robot(env)
         self.initial = self.pose("folder")
@@ -27,17 +27,18 @@ class FolderTelemetry(Telemetry):
                 NativeHand(env, next(r for r in robots if r.arm_name.startswith(side)), side)
                 for side in ["left", "right"]
             ]
-        profile_id = "synthetic_a4_hard_source_recovered_v1" if self.native_hands else "synthetic_a4_hard_v2"
-        if robots[0].asset_name == "g1d_aurora_lite_ws":
-            from pathlib import Path
+        if profile_id is None:
+            profile_id = "synthetic_a4_hard_source_recovered_v1" if self.native_hands else "synthetic_a4_hard_v2"
+            if robots[0].asset_name == "g1d_aurora_lite_ws":
+                from pathlib import Path
 
-            from env.global_configs import object_dir
+                from env.global_configs import object_dir
 
-            from .shape import ROOT, sha
+                from .shape import ROOT, sha
 
-            folder = Path(object_dir("Rigid/rsr_a4_folder/00000", ROOT / "Assets"))
-            if sha(folder / "object.usdz") == "244560c9c409266e0eb9a6b18c3f2cfaba7d5d4cef3fe7f5960cb393f646ec40":
-                profile_id = "synthetic_a4_hard_source_recovered_v1"
+                folder = Path(object_dir("Rigid/rsr_a4_folder/00000", ROOT / "Assets"))
+                if sha(folder / "object.usdz") == "244560c9c409266e0eb9a6b18c3f2cfaba7d5d4cef3fe7f5960cb393f646ec40":
+                    profile_id = "synthetic_a4_hard_source_recovered_v1"
         self.profile = load_profile(profile_id)
         self.contact = FolderSubstepContacts(env)
         self.contact.configure(env, "folder")

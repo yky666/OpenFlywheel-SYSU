@@ -32,6 +32,10 @@ class Expert:
         self.robot = Robot(env)
         self.arm = next(a for a in self.robot.arms if a.arm_key.startswith("right"))
         self.limit = Limiter(env)
+        if self.arm.robot.asset_name == "g1d":
+            from scripts.g1d.xense_gripper.timing import speed_scale
+
+            self.limit.dq_max *= speed_scale(self.arm.robot.asset_name)
         self.count = 0
         self.phase = "initializing"
         self.grip = 1.0
@@ -309,7 +313,25 @@ class Expert:
         hand = rotation(phone[3:]) * TOP_ROT
         self.report(phone_bottom_m=bottom, phone_top_m=top, pinch_height_above_bottom_m=pinch_height)
         yield from self.clearance_move(grasp, hand, 180, "approach", (0.12, 0.10, 0.08, 0.06, 0.04), grip=1.0)
-        yield from self.move(grasp, hand, 110, "descend", grip=1.0, tolerance=0.003)
+        pinch_proposals = []
+        for height in sorted({pinch_height, 0.023, 0.027, 0.031}):
+            if height < pinch_height:
+                continue
+            candidate = grasp + [0, 0, height - pinch_height]
+            before = int(self.env.take_action_cnt[0])
+            try:
+                yield from self.move(candidate, hand, 110, "descend", grip=1.0, tolerance=0.003)
+            except Exception as error:
+                if int(self.env.take_action_cnt[0]) != before:
+                    raise
+                pinch_proposals.append(dict(height_m=height, admitted=False, failure=repr(error)))
+                self.report(pinch_height_proposals=pinch_proposals)
+                continue
+            pinch_proposals.append(dict(height_m=height, admitted=True))
+            self.report(pinch_height_proposals=pinch_proposals, selected_pinch_height_m=height)
+            break
+        else:
+            raise RuntimeError("No original-cradle pinch clears the registered finger collision geometry")
         self.phase = "close_grip"
         start = self.grip
         from scripts.g1d.xense_gripper.timing import controls

@@ -8,9 +8,16 @@ from pxr import Gf, PhysxSchema, UsdGeom, UsdPhysics, Vt
 
 def prepare_fixtures(stage):
     """Create GPU rigid actors before physics initialization; no collision shapes."""
+    from .model import asset_name
+
     for side in ["left", "right"]:
-        for number in ["positive", "negative"]:
-            path = f"/World/grasp_fixtures/{side}_aurora_{number}_gel_link"
+        names = (
+            [f"{side}_dex1_finger_link_{number}_tip" for number in (1, 2)]
+            if asset_name() == "g1d"
+            else [f"{side}_aurora_{number}_gel_link" for number in ("positive", "negative")]
+        )
+        for name in names:
+            path = f"/World/grasp_fixtures/{name}"
             if stage.GetPrimAtPath(path):
                 continue
             x = UsdGeom.Xform.Define(stage, path)

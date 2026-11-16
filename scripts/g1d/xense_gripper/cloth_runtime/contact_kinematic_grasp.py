@@ -155,19 +155,27 @@ class ContactKinematicGrasp:
                 self.last_attempt[k] = attempt
                 pose = data.body_link_pose_w[0, hand["base"]]
                 local = _quat_apply_inverse(pose[3:].expand(len(nodes), 4), nodes - pose[:3])
-                tipdata = []
+                tipdata, tip_vertices = [], []
                 for entry in self.hulls[k]:
                     p = data.body_link_pose_w[0, entry["index"]]
                     v = torch.cat([part["vertices"] for part in entry["parts"]])
                     world = p[:3] + _quat_apply(p[3:].expand(len(v), 4), v)
                     v = _quat_apply_inverse(pose[3:].expand(len(v), 4), world - pose[:3])
+                    tip_vertices.append(v)
                     tipdata.append((float(v[:, 1].mean()), float(v[:, 1].min()), float(v[:, 1].max()), entry, p))
                 tipdata.sort(key=lambda x: x[0])
                 low, high = tipdata
                 require_layers = bool(getattr(self.env, "require_two_layers", False))
                 max_gap = float(os.environ.get("GRASP_MAX_GAP", ".008" if require_layers else ".006"))
                 # Broad phase only. Actual surface normals reject points beyond the fingertip.
-                footprint = (local[:, 0] > 0.129) & (local[:, 0] < 0.164) & (local[:, 2].abs() < 0.010)
+                surface_vertices = torch.cat(tip_vertices)
+                lower, upper = surface_vertices.min(dim=0).values, surface_vertices.max(dim=0).values
+                footprint = (
+                    (local[:, 0] >= lower[0] - self.capture_distance)
+                    & (local[:, 0] <= upper[0] + self.capture_distance)
+                    & (local[:, 2] >= lower[2] - self.capture_distance)
+                    & (local[:, 2] <= upper[2] + self.capture_distance)
+                )
                 roi = torch.nonzero(footprint).flatten()
                 attempt["roi_nodes"] = len(roi)
                 if len(roi) < 4:

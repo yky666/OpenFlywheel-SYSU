@@ -6,13 +6,15 @@ import numpy as np
 
 from scripts.g1d.unscrew_runtime.robot import source_geometry
 
+from . import model
+
 
 class RobotCollisionGuard:
     def __init__(self, kinematics, root, profile):
         self.kinematics = kinematics
         self.table = float(profile["table_height_m"])
         self.bounds = np.asarray(profile["table_bounds_xy_m"])
-        self.geometry = source_geometry(SimpleNamespace(asset_name="g1d_aurora_lite_ws"), margin=0.0001)
+        self.geometry = source_geometry(SimpleNamespace(asset_name=model.asset_name()), margin=0.0001)
         self.pairs = np.unique(np.concatenate(list(self.geometry.self_pairs.values())), axis=0)
         rotation = kinematics.ROOT[:3, :3]
         from scipy.spatial.transform import Rotation
@@ -42,7 +44,11 @@ class RobotCollisionGuard:
             margin = pair_buffer / 2 if cross_arm else min(pair_buffer, 0.0002) / 2
             if self.geometry.overlap(a, b, margin):
                 return dict(passed=False, reason="registered robot collision buffer", bodies=[a["name"], b["name"]])
-        minimum = min(item["lo"][2] - self.table for item in world if "_aurora_" in item["name"])
+        minimum = min(
+            item["lo"][2] - self.table
+            for item in world
+            if any(item["name"].startswith(model.prefix(side)) for side in ("left", "right"))
+        )
         return dict(passed=True, minimum_table_clearance_m=float(minimum), pair_buffer_m=pair_buffer)
 
     def validate(self, states, **options):

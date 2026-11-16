@@ -1,6 +1,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+import xml.etree.ElementTree as ET
 
 import numpy as np
 
@@ -166,6 +167,7 @@ def test_grasp_sensor_clearance_is_limited_to_assigned_gel_object_pairs():
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     geometry.margin = 0.003
     geometry.grasp_sensor_margin = 0.0001
     sensor = "right_aurora_positive_sensor_link"
@@ -183,6 +185,7 @@ def test_grasp_sensor_clearance_still_rejects_solid_intersection():
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
     sensor, gel = "right_aurora_positive_sensor_link", "right_aurora_positive_gel_link"
     geometry.grasp_sensor_gels = {sensor: gel}
@@ -203,6 +206,7 @@ def test_grasp_sweep_uses_the_smallest_active_clearance():
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
     geometry.grasp_sensor_gels = {"right_aurora_positive_sensor_link": "right_aurora_positive_gel_link"}
     geometry.clear = lambda *args: (True, None)
@@ -277,6 +281,7 @@ def test_distant_grasp_target_keeps_coarse_sweep_only_with_full_displacement_sep
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
     geometry.grasp_sensor_gels = {"right_aurora_positive_sensor_link": "right_aurora_positive_gel_link"}
     vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
@@ -294,6 +299,7 @@ def test_world_geometry_cache_tracks_each_exact_link_transform():
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     vertices = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
     equations = np.array([[1.0, 0.0, 0.0, -1.0], [0.0, 1.0, 0.0, -1.0]])
     geometry.colliders = [(name, 0, vertices, equations) for name in ("fixed", "moving")]
@@ -325,6 +331,7 @@ def test_fine_sensor_collision_is_checked_between_full_geometry_samples():
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     geometry.margin = 0.003
     geometry.sweep_margin = lambda *args: 0.0001
     coarse, fine = [], []
@@ -349,6 +356,7 @@ def test_fine_sensor_pairs_preserve_active_scene_and_all_carried_checks():
     from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
 
     geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.root = ET.Element("robot")
     geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
     geometry.grasp_sensor_gels = {
         side + "_aurora_positive_sensor_link": side + "_aurora_positive_gel_link" for side in ("left", "right")

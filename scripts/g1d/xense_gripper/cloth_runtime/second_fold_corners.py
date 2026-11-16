@@ -7,7 +7,9 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from . import model
 from .scene_runtime import body_lift
+from .timing import controls, speed_scale
 
 ROOT = Path(os.environ["AURORA_CLOTH_PLAN_DIR"])
 
@@ -72,8 +74,8 @@ def actions(env, demo):
     calibration = {}
     for a in arms:
         side = "left" if a is left else "right"
-        T = fk[side + "_aurora_mount_link"]
-        error = float(np.linalg.norm(T[:3, 3] + T[:3, :3] @ [0.146276923397, 0, 0] - a.grasp_point()))
+        T = fk[model.mount(side)]
+        error = float(np.linalg.norm(T[:3, 3] + T[:3, :3] @ [model.tcp(), 0, 0] - a.grasp_point()))
         calibration[side] = error
         if error > 0.002:
             raise RuntimeError(f"FK/live mismatch {side}: {error}m")
@@ -156,9 +158,7 @@ def actions(env, demo):
                 h = arms.index(a)
                 opening = float(command[a.grip_key][0])
                 if not env.grasp.held_nodes(0)[h] or opening > (env.contact_grasp.cap_open[h] or 0.0):
-                    state.update(
-                        {name: 0.0425 * opening for name in kin.joints if name.startswith(side + "_dex1_finger_joint_")}
-                    )
+                    state.update(model.opening_joints(kin.joints, side, opening))
             states.append(state)
         result = guard.validate(states)
         plan.setdefault("path_guards", []).append(dict(phase=phase, **result))
@@ -171,7 +171,10 @@ def actions(env, demo):
     def unchecked_joint_path(goals, steps, grip, phase):
         env.fold_phase = phase
         start = {a: a.q() for a in arms}
-        steps = max(steps, int(np.ceil(1.5 * max(np.max(abs(goals[a] - start[a])) for a in arms) * 30 / 0.7)))
+        steps = max(
+            controls(steps),
+            int(np.ceil(1.5 * max(np.max(abs(goals[a] - start[a])) for a in arms) * 30 / (0.7 * speed_scale()))),
+        )
         for i in range(1, steps + 1):
             u = i / steps
             s = u * u * (3 - 2 * u)
@@ -207,7 +210,7 @@ def actions(env, demo):
         start = {a: a.grasp_point() + (rotations[a].apply(offsets[a]) if offsets else 0) for a in arms}
         seed = {a: a.q() for a in arms}
         plans = {a: [] for a in arms}
-        count = max(1, steps // 3)
+        count = max(1, controls(steps) // 3)
         for u in np.linspace(0, 1, count + 1)[1:]:
             s = u * u * (3 - 2 * u)
             for a in arms:

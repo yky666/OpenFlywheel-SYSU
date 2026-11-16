@@ -31,6 +31,13 @@ class Finished(Exception):
 
 
 class DesktopFolder:
+    goal_label = "folder_home"
+    planning_velocity = 0.6
+    planning_acceleration = 2.0
+    pressure_steps = 60
+    adaptive_carry_pressure = True
+    lift_offset = (0.03, 0, 0.030)
+
     def __init__(self, env, out):
         self.env = env
         self.out = out
@@ -73,7 +80,7 @@ class DesktopFolder:
             raise ValueError("Native motor order differs")
         if max(abs(float(self.key.data.joint_pos[0, i]) - ref[n]) for i, n in enumerate(self.key.joint_names)) > 0.002:
             raise ValueError("Different native robot reset")
-        for label in ("folder", "folder_home"):
+        for label in ("folder", self.goal_label):
             p = self.t.pose(label)
             old = np.array(self.reference["objects"][label])
             angle = (demo.from_wxyz(p[3:]) * demo.from_wxyz(old[3:]).inv()).magnitude()
@@ -112,7 +119,7 @@ class DesktopFolder:
                     joint_names=self.key.joint_names,
                     soft_joint_pos_limits=demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist(),
                     joint_positions=demo.as_np(self.key.data.joint_pos[0]).tolist(),
-                    objects={label: self.t.pose(label).tolist() for label in ("folder", "folder_home")},
+                    objects={label: self.t.pose(label).tolist() for label in ("folder", self.goal_label)},
                 ),
                 indent=2,
             )
@@ -208,7 +215,7 @@ class DesktopFolder:
         if len(self.frames) >= 2700:
             raise RuntimeError("controller_step_budget")
         prior_grip = grip
-        if carry and phase not in ("lower_to_home", "low_release_dwell"):
+        if carry and self.adaptive_carry_pressure and phase not in ("lower_to_home", "low_release_dwell"):
             # Propose the source preload as the folder settles. Aurora's
             # registered sensor clearance bounds the delivered jaw lead below.
             r = self.arm.robot
@@ -415,8 +422,8 @@ class DesktopFolder:
             tool_link=self.arm.robot.ee_link_name,
             tcp_reach=float(self.arm.REACH[0]),
             wrist_caps=None,
-            velocity=0.6,
-            acceleration=2.0,
+            velocity=self.planning_velocity,
+            acceleration=self.planning_acceleration,
             native_limits=dict(
                 zip(self.key.joint_names, demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())
             ),
@@ -540,7 +547,7 @@ class DesktopFolder:
         closing = preload_opening(
             fingers, start, r.gripper_scale, r.gripper_move["sign"], r.gripper_move["mimic"], preload=self.preload
         )
-        for u in np.linspace(0, 1, 60):
+        for u in np.linspace(0, 1, self.pressure_steps):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(
                 self.robot.hold[self.arm.arm_key],
@@ -581,7 +588,7 @@ class DesktopFolder:
         if self.t.measure()["folder"]["lift_m"] < 0.006:
             raise RuntimeError("real_folder_clearance_not_established")
         self.move(
-            self.arm.grasp_point() + [0.03, 0, 0.030],
+            self.arm.grasp_point() + self.lift_offset,
             self.arm.pose()[1],
             130,
             "lift",
@@ -597,6 +604,9 @@ class DesktopFolder:
             self.move(start + [0, 0, min(0.012, raise_m)], hand, 50, "lift_transport_clearance", carry=True)
             if raise_m > 0.012:
                 self.move(start + [0, 0, raise_m], hand, 130, "lift_transport", carry=True)
+        self.transfer_to_goal()
+
+    def transfer_to_goal(self):
         p = self.t.pose("folder")
         home = self.t.pose("folder_home")
         desired = demo.from_wxyz(home[3:])

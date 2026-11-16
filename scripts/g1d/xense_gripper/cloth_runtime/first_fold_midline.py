@@ -24,8 +24,9 @@ def actions(env, demo):
     initial_lift = sum(
         float(data0.joint_pos[0, arms[0].key.joint_names.index(n)]) for n in ["LZ_mt_Joint", "LZ_it_Joint"]
     )
-    for i in range(1, controls(90) + 1):
-        u = i / controls(90)
+    body_steps = max(controls(90), int(np.ceil(1.5 * abs(body_lift() - initial_lift) * 30 / 0.0765)))
+    for i in range(1, body_steps + 1):
+        u = i / body_steps
         s = u * u * (3 - 2 * u)
         yield (
             {a.arm_key: body_hold[a] for a in arms}

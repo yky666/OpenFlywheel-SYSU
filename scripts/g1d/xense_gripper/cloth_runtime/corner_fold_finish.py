@@ -22,8 +22,9 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
         side = "left" if arm.arm_key.startswith("left") else "right"
         envelopes[arm] = GripperEnvelope(kin, side, rotations[arm], root, table, clearance=0.0002)
 
-    for index in range(1, 61):
-        theta = np.pi * index / 60
+    arc_points = 60
+    for index in range(1, arc_points + 1):
+        theta = np.pi * index / arc_points
         targets = {}
         for arm in arms:
             floor = envelopes[arm].floor(closed) + rotations[arm].apply(offsets[arm])[2]
@@ -39,11 +40,13 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
             retreat_waypoints.append({arm: arm.q().copy() for arm in arms})
 
     yield from joints({arm: arm.q() for arm in arms}, 60, closed, "first_place")
-    partial = min(1.0, max(env.contact_grasp.cap_open) + 0.06)
-    yield from path({arm: arm.grasp_point() + [0, 0, 0.025] for arm in arms}, 15, partial, "first_release_lift")
+    for arm in arms:
+        if envelopes[arm].floor(1.0) > envelopes[arm].floor(closed) + 0.0002:
+            raise RuntimeError("Stationary full opening needs additional table clearance")
+    yield from joints({arm: arm.q() for arm in arms}, 30, 1.0, "first_release")
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Corner release did not free both hands")
-    yield from joints({arm: arm.q() for arm in arms}, 30, 1.0, "first_release")
+    yield from path({arm: arm.grasp_point() + [0, 0, 0.025] for arm in arms}, 15, 1.0, "first_release_lift")
 
     data = arms[0].key.data
     values = {name: float(data.joint_pos[0, index]) for index, name in enumerate(arms[0].key.joint_names)}

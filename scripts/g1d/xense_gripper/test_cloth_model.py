@@ -1,0 +1,57 @@
+"""Both registered cloth tools retain their frame and jaw direction contracts."""
+
+import inspect
+
+from scripts.g1d.xense_gripper.cloth_runtime import corner_fold_finish, model
+
+
+def test_dex1_jaws_open_towards_lower_registered_positions(monkeypatch):
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+    joints = {"right_dex1_finger_joint_1": {"limit": [-0.02, 0.0245]}}
+    assert model.mount("right") == "right_dex1_base_link"
+    assert model.tcp() == 0.12
+    assert model.opening_joints(joints, "right", 1) == {"right_dex1_finger_joint_1": -0.02}
+    assert model.is_pad("left_dex1_finger_link_1_tip")
+
+
+def test_aurora_jaws_open_towards_higher_registered_positions(monkeypatch):
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d_aurora_lite_ws")
+    joints = {"right_aurora_negative_jaw_joint": {"limit": [0, 0.0425]}}
+    assert model.mount("right") == "right_aurora_mount_link"
+    assert model.opening_joints(joints, "right", 1) == {"right_aurora_negative_jaw_joint": 0.0425}
+    assert model.is_pad("left_aurora_positive_gel_link")
+
+
+def test_first_fold_releases_before_lifting_the_material():
+    source = inspect.getsource(corner_fold_finish.actions)
+    assert source.index('"first_release"') < source.index('"first_release_lift"')
+
+
+def test_dex1_startup_certifies_abduction_detour_after_direct_chords_fail(monkeypatch):
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime import startup_route_guard
+
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+    calls = []
+
+    def validate(kin, root, values, stages, table, steps):
+        calls.append((values, stages, steps))
+        return {"passed": len(calls) > 2, "minimum_table_clearance_m": 0.01}
+
+    monkeypatch.setattr(startup_route_guard, "validate", validate)
+    initial = {side: np.zeros(7) for side in ("left", "right")}
+    goals = {side: np.ones(7) for side in initial}
+
+    def names(side):
+        return [side + str(i) for i in range(7)]
+
+    stages, reports = startup_route_guard.choose(None, None, {}, initial, goals, names, 0.7)
+    assert len(stages) == 3
+    assert stages[0]["left"][1] == 0.45
+    assert stages[0]["right"][1] == -0.45
+    assert stages[0]["left"][3] == -0.8
+    assert calls[-1][0]["left1"] == 0.45
+    assert all(call[2] == 120 for call in calls)
+    assert all(np.array_equal(stages[-1][side], goals[side]) for side in goals)
+    assert reports[-1]["passed"]

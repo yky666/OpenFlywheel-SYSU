@@ -41,7 +41,7 @@ class ContactProbe:
             self.links.append((key, key.body_names.index(name)))
         bodies = {h["body"] for h in hulls}
         if bodies != expected:
-            raise RuntimeError(f"Expected four registered gel links, recorded {len(bodies)}")
+            raise RuntimeError(f"Expected four registered pad links, recorded {len(bodies)}")
         (dest / "live_hulls.json").write_text(json.dumps(hulls))
 
     def record(self):

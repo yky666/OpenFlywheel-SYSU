@@ -2,6 +2,7 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
+from . import model
 from .kinematics import DEFAULT as DEFAULT, ROOT as ROOT, fk as fk, joints as joints, matrix as matrix
 
 by_child = {j["child"]: (name, j) for name, j in joints.items()}
@@ -9,7 +10,7 @@ by_child = {j["child"]: (name, j) for name, j in joints.items()}
 
 def chain(side):
     result = []
-    name = side + "_aurora_mount_link"
+    name = model.mount(side)
     while name != "AGV_link":
         joint, j = by_child[name]
         result.append((joint, j))
@@ -47,7 +48,7 @@ def solve(side, point, rot, seed=None, continuity_weight=0.0):
 
     def residual(q):
         T = forward(q)
-        grip = T[:3, 3] + T[:3, :3] @ np.array([0.146276923397, 0, 0])
+        grip = T[:3, 3] + T[:3, :3] @ np.array([model.tcp(), 0, 0])
         return np.r_[grip - point, 0.15 * (rot * Rotation.from_matrix(T[:3, :3]).inv()).as_rotvec()]
 
     result = least_squares(

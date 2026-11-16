@@ -81,12 +81,13 @@ def planned_finger_positions(robot, fingers, opening, compliant=False):
 
 def grasp_closing_steps(robot, source_steps):
     """Cover the registered free jaw stroke, then let bilateral contact end closing."""
-    if getattr(robot, "asset_name", "g1d") != "g1d_aurora_lite_ws":
-        return source_steps
-    from scripts.g1d.xense_gripper.timing import controls
+    from scripts.g1d.xense_gripper.timing import controls, speed_scale
 
+    if robot.asset_name != "g1d_aurora_lite_ws" and speed_scale(robot.asset_name) == 1:
+        return source_steps
     low, high = robot.gripper_scale
-    stroke_controls = int(np.ceil((high - low) / (0.07 / 30)))
+    velocity = 0.07 if robot.asset_name == "g1d_aurora_lite_ws" else 0.064
+    stroke_controls = int(np.ceil((high - low) / (velocity / 30)))
     return max(controls(source_steps, robot), stroke_controls)
 
 

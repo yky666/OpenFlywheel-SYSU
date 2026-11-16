@@ -92,8 +92,11 @@ class SelfCollisionGuard:
         self.env = env
         robot = next(item for item in env.robot_manager.robot_list if item.type == "target")
         self.key = env.robot_manager.robot_key[env.robot_manager.robot_list.index(robot)]
-        path = Path(ROBOTS_PATH) / robot.asset_name / (robot.asset_name + ".urdf")
-        self.geometry = RobotGeometry(path, margin=0, physics_contract=planning_contract(path))
+        from scripts.g1d.unscrew_runtime.robot import registered_urdf
+
+        path = registered_urdf(robot)
+        contract = planning_contract(path) if robot.asset_name == "g1d_aurora_lite_ws" else None
+        self.geometry = RobotGeometry(path, margin=0, physics_contract=contract)
         self.arms = [demo.Arm(env, item) for item in env.robot_manager.robot_list if item.type == "target"]
         self.root_id = self.key.body_names.index("AGV_link")
 
