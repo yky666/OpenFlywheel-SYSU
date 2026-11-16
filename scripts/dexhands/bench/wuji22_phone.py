@@ -139,7 +139,9 @@ class PhoneTask(JointSegments, PropProbe):
             finally:
                 self.phone_lift_feedback = False
             return
-        if phase in ["transfer_phone_above_box", "lower_phone_clear_of_box_rim"]:
+        if phase in ["transfer_phone_above_box", "lower_phone_clear_of_box_rim"] or (
+            phase == "align_phone_pinch" and self.case.get("phone_pinch_approach_transport") == "cartesian"
+        ):
             arm, goal, rotation, hand = args[:4]
             yield from self.move_cartesian(
                 arm,
