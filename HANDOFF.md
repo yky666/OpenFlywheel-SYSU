@@ -2,7 +2,7 @@
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Phone, folder and unscrew source expert adapters now run with the registered V7 tool; their complete native successes and the Aurora towel runtime remain pending.
 Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
-Latest focused CPU validation 118 passed. Exact stereo camera publication binding repaired for four selected cases; office native episode package completed. GPU0 excluded. GPU3 reservation is active; GPUs1/2 have been reacquired by the exact-card waiters. GPU3 reservation now adopts account-owned simulations across private worktrees, preventing double reservation of their memory.
+Latest focused CPU validation 118 passed plus 379 subtests. Folder and screw failed-attempt videos and tactile exports are now published. GPU0 excluded. Prior reservations expired; current foreign jobs occupy about20.9GiB per card. Fifteen rigid-task scene candidates wait in runs/aurora_bench_20261116/grasp_fix_queue.json for GPUs1–3. Native grasp repair validation and the Aurora towel runtime remain pending.
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.
@@ -82,6 +82,12 @@ Latest focused CPU validation 118 passed. Exact stereo camera publication bindin
 6. 现场采集（卷尺、ChArUco、机器人相机画面）后跑 `overlay.py` / `acceptance.py`。
 
 ## 最近任务
+
+### 2026-11-16 Aurora grasp clearance and Bench video completion
+- Diagnosed common pre-contact failures from native terminal geometry. Assigned sensor-object pairs use 0.1mm halfspace margin and Aurora motor lead capped at 0.1mm; other pairs retain their source margins and solid intersections remain forbidden. Sweep sampling uses the smallest active margin. Native recheck pending.
+- Repaired source-task budget metadata and generic publication round binding. Published folder341/screw365-frame failed attempts, three native cameras plus four simulated tactile streams each. Native contact audits show no unintended pairs; H5 independent readback passed. Gateway49 media Range206/ftyp checks passed; browser UI verification blocked by disabled local browser control.
+- Focused118 tests plus379 subtests passed. Full gate lint/format passes, still two existing qc_lerobot import collection errors. Five Aurora collection requests exported after platform API update, including recovered folder and actual articulated bottle bindings.
+- Fifteen phone/folder/screw scene candidates queued by queue_grasp_fixes.py on GPUs1–3 with automatic video/tactile postprocessing. Current foreign jobs leave~3.2GiB per GPU; GPU0 excluded. Aurora towel runtime/dynamic-cloth tactile and remaining cup fixes still pending; formal accepted0/25.
 
 ### 2026-11-16 Aurora source prior native validation
 - Folder candidate startup uses root Y -1.03m and waist 0.4rad relative to office, translated with each scene; near-endpoint IK refits retain original bounds and 2mm/2deg checks. Offline endpoint cleared, complete native entry remains unresolved.

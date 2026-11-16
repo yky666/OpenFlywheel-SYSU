@@ -160,3 +160,63 @@ def test_aurora_precontact_motion_keeps_contact_verification_required_for_task_c
     telemetry.env.take_action_cnt[0] += 1
     telemetry.update()
     assert telemetry.judge.failure == "contact_sensor_unverified"
+
+
+def test_grasp_sensor_clearance_is_limited_to_assigned_gel_object_pairs():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.margin = 0.003
+    geometry.grasp_sensor_margin = 0.0001
+    sensor = "right_aurora_positive_sensor_link"
+    gel = "right_aurora_positive_gel_link"
+    geometry.grasp_sensor_gels = {sensor: gel}
+    allowed = {frozenset((gel, "phone"))}
+    assert geometry.scene_pair_margin(sensor, "phone", allowed) == 0.0001
+    assert geometry.scene_pair_margin(sensor, "box", allowed) == 0.003
+    assert geometry.scene_pair_margin("left_aurora_positive_sensor_link", "phone", allowed) == 0.003
+    assert geometry.scene_pair_margin(sensor, "phone", set()) == 0.003
+    assert geometry.scene_pair_margin("right_wrist_yaw_link", "phone", allowed) == 0.003
+
+
+def test_grasp_sensor_clearance_still_rejects_solid_intersection():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
+    sensor, gel = "right_aurora_positive_sensor_link", "right_aurora_positive_gel_link"
+    geometry.grasp_sensor_gels = {sensor: gel}
+    vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
+    body = geometry.hull(sensor, vertices)
+    geometry.world = lambda joints, base: ([body], {})
+    geometry.self_pairs = {"right": np.empty((0, 2), dtype=int)}
+    geometry.active_indices = {"right": np.array([0])}
+    separated = geometry.hull("phone", vertices + [0.0205, 0, 0])
+    allowed = [(gel, "phone")]
+    assert geometry.clear({}, [], "right", [separated], allowed)[0]
+    assert not geometry.clear({}, [], "right", [separated])[0]
+    overlap = geometry.hull("phone", vertices + [0.0199, 0, 0])
+    assert not geometry.clear({}, [], "right", [overlap], allowed)[0]
+
+
+def test_grasp_sweep_uses_the_smallest_active_clearance():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
+    geometry.grasp_sensor_gels = {"right_aurora_positive_sensor_link": "right_aurora_positive_gel_link"}
+    geometry.clear = lambda *args: (True, None)
+    q0, q1 = {"right_jaw": 0.0}, {"right_jaw": 0.001}
+    _, proof = geometry.certify_segment(
+        q0, q1, [], "right", allowed_pairs=[("right_aurora_positive_gel_link", "phone")]
+    )
+    assert proof["displacement_bound_m"] <= 0.00005 + 1e-12
+
+
+def test_aurora_grasp_target_bounds_motor_lead_and_preserves_dex_commands():
+    from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening
+
+    aurora = SimpleNamespace(asset_name="g1d_aurora_lite_ws", gripper_scale=(0.0, 0.0425))
+    assert abs(bounded_grasp_opening(aurora, [0.02, 0.021], 0) - 0.0199 / 0.0425) < 1e-12
+    assert bounded_grasp_opening(aurora, [0.02, 0.021], 1) == 1
+    assert bounded_grasp_opening(SimpleNamespace(asset_name="g1d"), [0.02, 0.021], 0.2) == 0.2

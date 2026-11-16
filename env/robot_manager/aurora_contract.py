@@ -31,6 +31,9 @@ def fixed_assembly_pairs(urdf_text):
 
 
 MAX_OPENING_M = 0.085
+# The frozen sensor convex shell is at least 0.393 mm behind the gel face.
+GRASP_SENSOR_MARGIN_M = 0.0001
+GRASP_MOTOR_LEAD_M = 0.0001
 CAD_TO_MOUNT_Z_M = 0.07850000009999997
 CHANNELS = tuple(f"{arm}_{finger}" for arm in ("left", "right") for finger in ("positive", "negative"))
 
@@ -87,6 +90,7 @@ def normalized_action(opening_m):
 def planning_collision_contract(path):
     """Mirror native fixed-assembly, adjacent-link and internal rack filtering."""
     contract = json.loads(path.with_name("physics_contract.json").read_text())
+    contract["grasp_sensor_margin_m"] = GRASP_SENSOR_MARGIN_M
     pairs = list(contract["additional_internal_slider_carrier_pairs"])
     pairs.extend(fixed_assembly_pairs(path.read_text()))
     pairs.extend(

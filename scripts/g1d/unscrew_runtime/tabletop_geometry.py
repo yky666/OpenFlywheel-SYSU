@@ -46,6 +46,17 @@ class RobotGeometry:
             if physics_contract is not None
             else json.loads((self.urdf.parent / "physics_contract.json").read_text())
         )
+        self.grasp_sensor_margin = min(self.margin, float(contract.get("grasp_sensor_margin_m", self.margin)))
+        if not np.isfinite(self.grasp_sensor_margin) or not 0 < self.grasp_sensor_margin <= self.margin:
+            raise GeometryViolation("Invalid grasp sensor clearance")
+        links = {link.get("name") for link in self.root.findall("link")}
+        self.grasp_sensor_gels = {
+            name: name.replace("_sensor_link", "_gel_link")
+            for name in links
+            if "_aurora_" in name
+            and name.endswith("_sensor_link")
+            and name.replace("_sensor_link", "_gel_link") in links
+        }
         self.filtered = {frozenset((a, b)) for a, bs in contract["filtered_pairs"].items() for b in bs}
         self.fixed = {}
         self.colliders = []
@@ -201,6 +212,12 @@ class RobotGeometry:
             )
         return result, poses
 
+    def scene_pair_margin(self, robot_name, object_name, allowed):
+        gel = self.grasp_sensor_gels.get(robot_name)
+        if gel is not None and frozenset((gel, object_name)) in allowed:
+            return self.grasp_sensor_margin
+        return self.margin
+
     def clear(self, joints, base_pose, active_side, obstacles=(), allowed_pairs=(), carried=()):
         if active_side not in ("left", "right"):
             raise GeometryViolation("No declared active arm")
@@ -227,8 +244,9 @@ class RobotGeometry:
                 a, b = world[oi[ai]], obstacles[bi]
                 if frozenset((a["name"], b["name"])) in allowed:
                     continue
-                if self.overlap(a, b, self.margin):
-                    return False, dict(kind="scene_clearance", a=a["name"], b=b["name"], margin_m=self.margin)
+                margin = self.scene_pair_margin(a["name"], b["name"], allowed)
+                if self.overlap(a, b, margin):
+                    return False, dict(kind="scene_clearance", a=a["name"], b=b["name"], margin_m=margin)
         for body in carried:
             anchor = poses[body["anchor_link"]]
             local = body.get("_local_hull")
@@ -243,9 +261,10 @@ class RobotGeometry:
             for robot in world:
                 if frozenset((robot["name"], body["name"])) in allowed:
                     continue
-                if self.overlap(robot, item, self.margin):
+                margin = self.scene_pair_margin(robot["name"], body["name"], allowed)
+                if self.overlap(robot, item, margin):
                     return False, dict(
-                        kind="carried_object_robot_clearance", a=body["name"], b=robot["name"], margin_m=self.margin
+                        kind="carried_object_robot_clearance", a=body["name"], b=robot["name"], margin_m=margin
                     )
             for obstacle in obstacles:
                 label = obstacle.get("label", obstacle["name"].split("/")[0])
@@ -265,7 +284,7 @@ class RobotGeometry:
         return True, None
 
     def certify_segment(self, q0, q1, base_pose, active_side, obstacles=(), allowed_pairs=(), carried=()):
-        """Linear motor segment; sample spacing bounds each link's travel by margin/2.
+        """Linear motor segment; sample spacing uses the smallest active pair margin.
 
         The 1.5m lever bound exceeds this G1-D's arm reach. The expanded halfspaces
         contain Euclidean margins, so the displacement bound covers between samples.
@@ -274,7 +293,10 @@ class RobotGeometry:
         """
         names = [n for n in q0 if n.startswith(active_side + "_")]
         travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
-        count = max(1, int(np.ceil(travel / (self.margin / 2))))
+        allowed = {frozenset(pair) for pair in allowed_pairs}
+        grasp_gels = set(self.grasp_sensor_gels.values())
+        margin = self.grasp_sensor_margin if any(pair & grasp_gels for pair in allowed) else self.margin
+        count = max(1, int(np.ceil(travel / (margin / 2))))
         for u in np.linspace(0, 1, count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
             ok, why = self.clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)

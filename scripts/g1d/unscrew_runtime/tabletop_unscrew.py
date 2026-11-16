@@ -12,7 +12,7 @@ from scipy.spatial.transform import Rotation
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
-from scripts.g1d.unscrew_runtime.robot import opening_for_gap, source_geometry
+from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening, opening_for_gap, source_geometry
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner, axial_orbit
@@ -251,6 +251,9 @@ class DesktopScrew:
         if len(self.frames) >= int(task_spec()["max_steps"]):
             raise RuntimeError("controller_step_budget")
         a = self.arms[side]
+        opening = bounded_grasp_opening(
+            a.robot, demo.as_np(self.key.data.joint_pos[0, list(a.robot.gripper_joint_indices)]), opening
+        )
         self.phase = phase
         self.t.moving_side = side
         before = self.joints()

@@ -11,7 +11,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
-from scripts.g1d.unscrew_runtime.robot import source_geometry
+from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening, source_geometry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner
 from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
@@ -206,8 +206,8 @@ class DesktopFolder:
             raise RuntimeError("controller_step_budget")
         prior_grip = grip
         if carry and phase not in ("lower_to_home", "low_release_dwell"):
-            # Preserve the source 2 mm preload as the thin folder settles in
-            # the jaws. Native Dex1 lag coupling still limits the actual lead.
+            # Propose the source preload as the folder settles. Aurora's
+            # registered sensor clearance bounds the delivered jaw lead below.
             r = self.arm.robot
             fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
             grip = preload_opening(
@@ -232,6 +232,19 @@ class DesktopFolder:
             # Adaptive squeezing changes the lower finger's swept geometry.
             certified = False
             allowed = self.allowed
+        bounded = bounded_grasp_opening(
+            self.arm.robot,
+            demo.as_np(self.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)]),
+            grip,
+        )
+        if abs(bounded - grip) > 1e-12:
+            certified = False
+        grip = bounded
+        prior_grip = bounded_grasp_opening(
+            self.arm.robot,
+            demo.as_np(self.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)]),
+            prior_grip,
+        )
         if not certified:
             ok, why = self.g.certify_segment(
                 self.joints(),

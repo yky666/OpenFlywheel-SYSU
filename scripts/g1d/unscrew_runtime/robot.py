@@ -44,6 +44,17 @@ def opening_for_gap(robot, width_m):
     return float(np.clip(opening, 0, 1))
 
 
+def bounded_grasp_opening(robot, fingers, opening):
+    """Bound Aurora spring advance by the registered sensor/gel separation."""
+    if getattr(robot, "asset_name", "g1d") != "g1d_aurora_lite_ws":
+        return float(opening)
+    from env.robot_manager.aurora_contract import GRASP_MOTOR_LEAD_M
+
+    low, high = robot.gripper_scale
+    minimum = (float(np.asarray(fingers).min()) - GRASP_MOTOR_LEAD_M - low) / (high - low)
+    return float(np.clip(max(float(opening), minimum), 0, 1))
+
+
 class SafeArm(demo.Arm):
     """Task expert IK with shoulder abduction constrained away from the torso."""
 

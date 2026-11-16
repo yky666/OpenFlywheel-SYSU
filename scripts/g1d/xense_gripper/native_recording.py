@@ -9,7 +9,12 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from env.global_configs import ROBOTS_PATH
-from env.robot_manager.aurora_contract import CHANNELS, fixed_assembly_pairs
+from env.robot_manager.aurora_contract import (
+    CHANNELS,
+    GRASP_MOTOR_LEAD_M,
+    GRASP_SENSOR_MARGIN_M,
+    fixed_assembly_pairs,
+)
 from env.robot_manager.tactile_geometry import object_matrix
 from scripts.g1d.cup_hold import finger_hold, world_bottom
 from scripts.g1d.xense_gripper.urdf_tools import origin_transform
@@ -235,6 +240,11 @@ class NativeTactileRecorder:
             native_actor_filters=actors,
             contact_sidecar="native_contacts.jsonl.gz",
             expert_parameters=expert_parameters or {},
+            grasp_planning=dict(
+                assigned_sensor_halfspace_margin_m=GRASP_SENSOR_MARGIN_M,
+                maximum_jaw_target_lead_m=GRASP_MOTOR_LEAD_M,
+                scope="Assigned gel-object pairs only; sensor solid intersection remains forbidden",
+            ),
             source_script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         )
         pending_schema = self.out / "scene_schema.pending.json"

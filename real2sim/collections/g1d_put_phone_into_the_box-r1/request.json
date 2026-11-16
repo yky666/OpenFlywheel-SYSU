@@ -1,0 +1,91 @@
+{
+  "task": "g1d_put_phone_into_the_box",
+  "source": "expert",
+  "split": "train",
+  "target": 5,
+  "embodiment": "g1d_aurora_lite_ws",
+  "scenes": [
+    "real_scene1_office",
+    "real_scene2_counter",
+    "real_scene5_shenzhen_lab",
+    "real_scene3_lab",
+    "real_scene4_school"
+  ],
+  "roles": [
+    {
+      "label": "phone",
+      "candidates": [
+        "Rigid/iphone_17_pro_max/00000"
+      ],
+      "holdout": [],
+      "count": 1
+    },
+    {
+      "label": "box",
+      "candidates": [
+        "Rigid/plastic_box/00003"
+      ],
+      "holdout": [],
+      "count": 1
+    },
+    {
+      "label": "cradle",
+      "count": 1,
+      "candidates": [
+        "Geometry/rsr_phone_cradle/00000"
+      ],
+      "holdout": []
+    }
+  ],
+  "plan_id": "aurora-lite-four-pad-20261116:g1d_put_phone_into_the_box",
+  "scene_env_cfgs": {
+    "real_scene1_office": "g1d",
+    "real_scene2_counter": "g1d_counter",
+    "real_scene5_shenzhen_lab": "g1d_shenzhen_lab",
+    "real_scene3_lab": "g1d_lab",
+    "real_scene4_school": "g1d_school"
+  },
+  "tactile": {
+    "channels": [
+      "left_positive",
+      "left_negative",
+      "right_positive",
+      "right_negative"
+    ],
+    "opening_m": [
+      0,
+      0.085
+    ],
+    "source": "simulation",
+    "hardware_connected": false,
+    "force_feedback_to_physics": false,
+    "frame_association": "pre-action frame_id and simulation_time_s",
+    "missing_frames": "error",
+    "real_sensor_calibration_validated": false
+  },
+  "notes": "V7一体法兰与相机支架已入共享资产库第2版；五任务×五场景全部专家/train。办公室倒杯原生成功；手机、文件夹、拧瓶盖已有原生失败视频与四路仿真触觉。指定夹持对象的外壳余量和合爪超前量修复已通过CPU检查，15项五场景复测等待GPU1–3，GPU0排除。抹布两折Aurora运行时与动态布面触觉仍待接入。正式合格回合0，真机标定待验证。",
+  "adaptation": {
+    "stage": "waiting_gpu_native_recheck",
+    "formal_episodes": 0,
+    "runtime": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/runs/aurora_bench_20261116",
+    "cases": [
+      "g1d_aurora_lite_ws__g1d__g1d_put_phone_into_the_box",
+      "g1d_aurora_lite_ws__g1d_counter__g1d_put_phone_into_the_box",
+      "g1d_aurora_lite_ws__g1d_shenzhen_lab__g1d_put_phone_into_the_box",
+      "g1d_aurora_lite_ws__g1d_lab__g1d_put_phone_into_the_box",
+      "g1d_aurora_lite_ws__g1d_school__g1d_put_phone_into_the_box"
+    ],
+    "model_version": "20261116.v7-camera-up",
+    "asset_library_release": 2,
+    "active_scenes": [],
+    "queued_scenes": [
+      "g1d",
+      "g1d_counter",
+      "g1d_shenzhen_lab",
+      "g1d_lab",
+      "g1d_school"
+    ],
+    "expert_adapter_connected": true,
+    "review_url": "/roborsr"
+  }
+}

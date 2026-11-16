@@ -59,7 +59,11 @@ def eval_one_episode(TASK_ENV, model_client):
             monitor=monitor,
             terminal_details=lambda: episode.summary() if episode is not None else dict(initialization_failed=True),
             instruction=instruction,
-            expert_parameters=dict(source="registered source expert", control_budget_frames=int(TASK_ENV.step_lim)),
+            expert_parameters=dict(
+                source="registered source expert",
+                original_control_budget_frames=int(TASK_ENV.step_lim),
+                control_budget_frames=int(TASK_ENV.step_lim),
+            ),
         )
         TASK_ENV.aurora_tactile_recorder = recorder
         guard = SelfCollisionGuard(TASK_ENV)

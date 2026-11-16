@@ -223,9 +223,14 @@ class Safety:
             r = arm.robot
             lo, hi = r.gripper_scale
             g = float(action[arm.grip_key][0])
-            value = lo + g * (hi - lo) if r.gripper_move["sign"] == 1 else hi - g * (hi - lo)
+            from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening
+
             if not np.isfinite(g) or not 0 <= g <= 1:
                 raise RuntimeError("Invalid normalized cup gripper target")
+            fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
+            g = bounded_grasp_opening(r, fingers, g)
+            action[arm.grip_key] = np.asarray([g], dtype=np.float32)
+            value = lo + g * (hi - lo) if r.gripper_move["sign"] == 1 else hi - g * (hi - lo)
             names = [self.key.joint_names[i] for i in r.gripper_joint_indices]
             positions = np.array([value, value * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]])
             fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
