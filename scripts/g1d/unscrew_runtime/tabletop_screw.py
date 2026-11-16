@@ -95,6 +95,7 @@ def reconstruct(raw, geometry):
     if norm < 1e-9:
         raise ValueError("Invalid native base quaternion")
     angle = 2 * math.acos(float(np.clip(abs(np.dot(base[3:], initial[3:])) / norm, 0, 1)))
+    rate_limits = raw.get("motion_rate_limits", dict(velocity=1.2, acceleration=4.0))
     vel = np.asarray(raw["arm_joint_velocity"])
     acc = np.asarray(raw["arm_joint_acceleration"])
     side = raw["moving_side"]
@@ -105,7 +106,9 @@ def reconstruct(raw, geometry):
     result["safety"].update(
         base_moved=bool(np.linalg.norm(base[:3] - initial[:3]) > 0.001 or angle > 0.001),
         idle_arm_moved=bool(np.max(np.abs(actual - target)) > 0.035),
-        motion_limit_violation=bool(np.max(np.abs(vel)) > 1.2 or np.max(np.abs(acc)) > 4.001),
+        motion_limit_violation=bool(
+            np.max(np.abs(vel)) > rate_limits["velocity"] or np.max(np.abs(acc)) > rate_limits["acceleration"] + 0.001
+        ),
         bottle_tipped=bool(result["bottle"]["tilt_deg"] > 15),
         object_dropped=bool(min(p[:, 2].min() for p in points.values()) < raw["table_top_m"] - 0.05),
         solver_invalid=bool(result["safety"]["solver_invalid"] or not np.isfinite(finite).all()),

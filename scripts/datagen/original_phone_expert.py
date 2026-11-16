@@ -120,6 +120,9 @@ class Expert:
                 self.safety.observe()
 
     def hold(self, steps, phase, grip=None):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        steps = controls(steps, self.arm.robot)
         self.phase = phase
         if grip is not None:
             self.robot.grip[self.arm.grip_key] = [float(grip)]
@@ -309,7 +312,9 @@ class Expert:
         yield from self.move(grasp, hand, 110, "descend", grip=1.0, tolerance=0.003)
         self.phase = "close_grip"
         start = self.grip
-        for u in np.linspace(0, 1, 55):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        for u in np.linspace(0, 1, controls(55, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.robot.grip[self.arm.grip_key] = [float(start * (1 - s))]
             yield from self.emit(self.robot.hold | self.robot.grip)
@@ -390,7 +395,7 @@ class Expert:
             raise RuntimeError("Measured phone support plane is not aligned before release")
         self.phase = "release"
         start = self.grip
-        for u in np.linspace(0, 1, 45):
+        for u in np.linspace(0, 1, controls(45, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             # Release inside the cavity with a smaller opening; fully open
             # above the rim after withdrawing. Actual contact determines release.

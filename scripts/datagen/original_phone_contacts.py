@@ -116,7 +116,7 @@ def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path, fing
 
 
 class NativeContacts:
-    def __init__(self, env, phone_path, box_path, cradle_path):
+    def __init__(self, env, phone_path, box_path, cradle_path, allow_particle_actors=False):
         import carb
         from omni.physx import get_physx_simulation_interface
         from pxr import PhysxSchema, Usd, UsdPhysics
@@ -138,9 +138,12 @@ class NativeContacts:
             raise RuntimeError("No robot collision-body coverage for native contacts")
         for path in [phone_path, box_path, *self.robot_paths]:
             prim = self.stage.GetPrimAtPath(path)
-            if not prim or not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+            if not prim:
                 raise RuntimeError("Contact actor is missing: " + path)
-            PhysxSchema.PhysxContactReportAPI.Apply(prim).CreateThresholdAttr().Set(0)
+            if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                PhysxSchema.PhysxContactReportAPI.Apply(prim).CreateThresholdAttr().Set(0)
+            elif not allow_particle_actors or not any("ParticleCloth" in schema for schema in prim.GetAppliedSchemas()):
+                raise RuntimeError("Contact actor is neither rigid nor the declared native particle cloth: " + path)
         self.pending, self.active = [], {}
         self.counter = self.applied_counter = 0
         self.error = None

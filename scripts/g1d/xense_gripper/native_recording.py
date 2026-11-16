@@ -3,6 +3,7 @@
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -11,7 +12,6 @@ import numpy as np
 from env.global_configs import ROBOTS_PATH
 from env.robot_manager.aurora_contract import (
     CHANNELS,
-    GRASP_MOTOR_LEAD_M,
     GRASP_SENSOR_MARGIN_M,
     fixed_assembly_pairs,
 )
@@ -201,14 +201,21 @@ class NativeTactileRecorder:
                 actors[label] = obj.usd_prim_path
             else:
                 actors[label] = object_sources[label]["actor_path"]
-            geometry[label] = cooked_geometry(stage, stage.GetPrimAtPath(actors[label]))
+            geometry[label] = (
+                object_sources[label]["geometry"]
+                if object_sources is not None and "geometry" in object_sources[label]
+                else cooked_geometry(stage, stage.GetPrimAtPath(actors[label]))
+            )
+        self.particle_actors = {name for name, value in geometry.items() if value["kind"] == "particle_cloud"}
+        if self.particle_actors and len(self.particle_actors) != len(self.labels):
+            raise ValueError("The cloth recorder requires a particle-only task actor set")
         self.task_actors = set(actors.values())
         self.robot_link_names = set(self.key.body_names)
         robot_paths = self.monitor.contacts.robot_paths
         self.physics = tensors.create_simulation_view("torch")
         self.physics.set_subspace_roots("/")
         self.views = {}
-        for channel in CHANNELS:
+        for channel in () if self.particle_actors else CHANNELS:
             side, pad = channel.split("_")
             paths = [path for path in robot_paths if path.endswith(f"/{side}_aurora_{pad}_gel_link")]
             if len(paths) != 1:
@@ -228,7 +235,13 @@ class NativeTactileRecorder:
             task=env.task_name,
             instruction=instruction
             or "Lift both cups, pour the beans into the receiving cup, and restore the source upright.",
-            native_force="last physics-step world normal/friction force, N; filtered to registered task actors",
+            native_force=(
+                "last physics-step rigid normal/friction force, N; unavailable entries have an explicit validity mask"
+            ),
+            native_force_available={channel: not bool(self.particle_actors) for channel in CHANNELS},
+            cloth_fixture_force=(
+                "1 kg no-slip fixture momentum change per native physics step, N; estimated constraint reaction"
+            ),
             urdf_sha256=hashlib.sha256(urdf_path.read_bytes()).hexdigest(),
             asset_directory=str(urdf_path.parent.resolve()),
             model_version=json.loads((urdf_path.parent / "model_contract.json").read_text()).get("model_version"),
@@ -239,11 +252,16 @@ class NativeTactileRecorder:
             native_root_pose_wxyz=array(self.key.data.root_pose_w[0]).tolist(),
             native_actor_filters=actors,
             contact_sidecar="native_contacts.jsonl.gz",
-            expert_parameters=expert_parameters or {},
+            expert_parameters={
+                **(expert_parameters or {}),
+                "requested_physical_speed_scale": float(os.environ.get("AURORA_SPEED_SCALE", "1")),
+            },
             grasp_planning=(
                 dict(
                     assigned_sensor_halfspace_margin_m=GRASP_SENSOR_MARGIN_M,
-                    maximum_jaw_target_lead_m=GRASP_MOTOR_LEAD_M,
+                    maximum_jaw_force_preload_m=40.0 / 1e4,
+                    jaw_geometry_source="measured joints while closing; commanded geometry while opening",
+                    native_actual_sensor_solids_checked=True,
                     scope="Assigned gel-object pairs only; sensor solid intersection remains forbidden",
                 )
                 if env.task_name in {"g1d_put_phone_into_the_box", "g1d_folder_return", "g1d_bimanual_unscrew"}
@@ -288,6 +306,9 @@ class NativeTactileRecorder:
         for channel in CHANNELS:
             pose = body_poses[self.body_ids[channel]]
             pads[channel] = (object_matrix(pose) @ self.local[channel]).tolist()
+            if channel not in self.views:
+                normal[channel], friction[channel] = [0.0] * 3, [0.0] * 3
+                continue
             view = self.views[channel]
             force = array(view.get_contact_force_matrix(dt=self.dt)).reshape(-1, 3).sum(axis=0)
             forces, _, counts, starts = view.get_friction_data(dt=self.dt)
@@ -302,6 +323,14 @@ class NativeTactileRecorder:
         objects = {}
         for label in self.labels:
             objects[label] = dict(pose_wxyz=self.object_pose(label).tolist())
+            if label in getattr(self, "particle_actors", ()):
+                from scripts.g1d.xense_gripper.particle_recording import write_particles
+
+                source = self.object_sources[label]
+                objects[label].update(
+                    write_particles(self.out, label, self.count, array(source["particle_positions"]()))
+                )
+                objects[label]["fixture_reactions"] = source["fixture_reactions"]()
         timestamp = float(self.env.sim.sim.current_time)
         rgb_indices = native_rgb_reference(self.env, timestamp)
         contacts = self.monitor.last_payload
@@ -331,6 +360,7 @@ class NativeTactileRecorder:
             target_m_or_rad=targets.tolist(),
             pad_world=pads,
             objects=objects,
+            native_force_available={channel: channel in self.views for channel in CHANNELS},
             native_contact_normal_force_w_n=normal,
             native_friction_force_w_n=friction,
             body_pose_wxyz=body_poses.tolist(),

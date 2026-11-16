@@ -53,13 +53,26 @@ class AuroraArm(demo.Arm):
         self.REACH = tcp_offset(self.chain_urdf, side)
         self.previous_goal = self.q().copy()
         self.previous_velocity = np.zeros_like(self.previous_goal)
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.speed_scale = speed_scale(robot.asset_name)
 
     def ik(self, point, rotation):
         requested = super().ik(point, rotation)
         limits = demo.as_np(self.key.data.soft_joint_pos_limits[0, self.cols]).reshape(-1, 2) + [0.025, -0.025]
-        lower, upper = interval(self.previous_goal, self.previous_velocity, float32_interior(limits))
+        scale = getattr(self, "speed_scale", 1.0)
+        lower, upper = interval(
+            self.previous_goal,
+            self.previous_velocity,
+            float32_interior(limits),
+            velocity=0.6 * scale,
+            acceleration=2 * scale**2,
+        )
         displacement = requested - self.previous_goal
-        speed = np.minimum(6 * np.abs(displacement), braking_speed(np.abs(displacement)))
+        speed = np.minimum(
+            6 * scale * np.abs(displacement),
+            braking_speed(np.abs(displacement), velocity=0.6 * scale, acceleration=1.8 * scale**2),
+        )
         desired = self.previous_goal + np.sign(displacement) * speed / 30
         target = np.clip(desired, lower, upper)
         self.previous_velocity = (target - self.previous_goal) * 30
@@ -84,15 +97,18 @@ class SelfCollisionGuard:
         self.arms = [demo.Arm(env, item) for item in env.robot_manager.robot_list if item.type == "target"]
         self.root_id = self.key.body_names.index("AGV_link")
 
-    def check(self, action):
+    def check(self, action, compliant_closing=False):
         measured = dict(zip(self.key.joint_names, demo.as_np(self.key.data.joint_pos[0])))
         target = dict(measured)
         for arm in self.arms:
             target.update(zip((self.key.joint_names[i] for i in arm.cols), map(float, action[arm.arm_key])))
-            target.update(
-                (self.key.joint_names[i], float(action[arm.grip_key][0]) * 0.0425)
-                for i in arm.robot.gripper_joint_indices
+            from scripts.g1d.unscrew_runtime.robot import planned_finger_positions
+
+            fingers = demo.as_np(self.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
+            positions = planned_finger_positions(
+                arm.robot, fingers, float(action[arm.grip_key][0]), compliant=compliant_closing
             )
+            target.update(zip((self.key.joint_names[i] for i in arm.robot.gripper_joint_indices), positions))
         target.update(zip(("torso_Joint", "Yaw_Joint"), action["waist_joint_state"]))
         target.update((name, float(action["lift_joint_state"][0]) / 2) for name in ("LZ_mt_Joint", "LZ_it_Joint"))
         root = demo.as_np(self.key.data.body_link_pose_w[0, self.root_id])
@@ -144,6 +160,10 @@ def bounded_grippers(env, action, gap_step_m=0.001):
 
 
 def marked_waypoints(point, rotation, keys):
+    from scripts.g1d.xense_gripper.timing import speed_scale
+
+    scale = speed_scale("g1d_aurora_lite_ws")
+    keys = [(*key[:-1], max(1, math.ceil(key[-1] / scale))) for key in keys]
     for phase, key in enumerate(keys):
         for index, target in enumerate(demo.waypoints(point, rotation, [key])):
             yield (*target, phase > 0 or index == key[-1] - 1, index == key[-1] - 1)
@@ -230,12 +250,16 @@ def actions(env, grasp_pitch_deg=CUP_GRASP_PITCH_DEG, closure_step_m=0.001):
         driving_arms.append(arm)
         return arm
 
+    from scripts.g1d.xense_gripper.timing import speed_scale
+
+    scale = speed_scale(root.asset_name)
     namespace = dict(demo.cup_to_cup_actions.__globals__)
     namespace.update(
         CUP_SLIDE=0.08,
-        C2C_DRY_RATE=np.deg2rad(1),
-        C2C_TILT_RATE=np.deg2rad(0.5),
-        RETURN_RATE=np.deg2rad(1),
+        CUP_SPEED=demo.CUP_SPEED * scale,
+        C2C_DRY_RATE=np.deg2rad(1) * scale,
+        C2C_TILT_RATE=np.deg2rad(0.5) * scale,
+        RETURN_RATE=np.deg2rad(1) * scale,
         STEP_MARGIN=90,
     )
     expert = retimed_expert(namespace)

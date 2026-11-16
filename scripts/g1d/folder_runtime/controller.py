@@ -11,7 +11,12 @@ from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
-from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening, grasp_closing_steps, source_geometry
+from scripts.g1d.unscrew_runtime.robot import (
+    force_grasp_opening,
+    grasp_closing_steps,
+    planned_finger_positions,
+    source_geometry,
+)
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner
 from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
@@ -58,7 +63,11 @@ class DesktopFolder:
             a.arm_key: demo.as_np(self.key.data.soft_joint_pos_limits[0, a.cols]).reshape(-1, 2)
             for a in self.robot.arms
         }
-        self.guard = TabletopMotionGuard(home, limits, (self.arm.arm_key,), self.base())
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.guard = TabletopMotionGuard(
+            home, limits, (self.arm.arm_key,), self.base(), speed_scale=speed_scale(self.arm.robot.asset_name)
+        )
         ref = dict(zip(self.reset["joint_names"], self.reset["measured"]))
         if [self.key.joint_names[i] for i in self.arm.cols] != self.names:
             raise ValueError("Native motor order differs")
@@ -155,8 +164,11 @@ class DesktopFolder:
         return result
 
     def carried(self, support=False):
-        anchor = self.g.poses(self.joints(), self.base())[self.arm.robot.ee_link_name]
-        hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
+        if getattr(self.arm.robot, "asset_name", "g1d") == "g1d_aurora_lite_ws":
+            hp, hr = self.arm.pose()
+        else:
+            anchor = self.g.poses(self.joints(), self.base())[self.arm.robot.ee_link_name]
+            hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
         items = self.obstacles()
         result = []
         for item in items:
@@ -186,18 +198,9 @@ class DesktopFolder:
         q = self.joints()
         q.update(zip(self.names, map(float, target)))
         r = self.arm.robot
-        scale = r.gripper_scale
-        val = (
-            grip * (scale[1] - scale[0]) + scale[0]
-            if r.gripper_move["sign"] == 1
-            else -grip * (scale[1] - scale[0]) + scale[1]
-        )
-        q.update(
-            zip(
-                [self.key.joint_names[i] for i in r.gripper_joint_indices],
-                [val, val * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]],
-            )
-        )
+        fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
+        positions = planned_finger_positions(r, fingers, grip, compliant=True)
+        q.update(zip([self.key.joint_names[i] for i in r.gripper_joint_indices], positions))
         return q
 
     def emit(self, target, grip, phase, certified=False, allowed=(), carry=False):
@@ -232,7 +235,7 @@ class DesktopFolder:
             # Adaptive squeezing changes the lower finger's swept geometry.
             certified = False
             allowed = self.allowed
-        bounded = bounded_grasp_opening(
+        bounded = force_grasp_opening(
             self.arm.robot,
             demo.as_np(self.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)]),
             grip,
@@ -240,7 +243,7 @@ class DesktopFolder:
         if abs(bounded - grip) > 1e-12:
             certified = False
         grip = bounded
-        prior_grip = bounded_grasp_opening(
+        prior_grip = force_grasp_opening(
             self.arm.robot,
             demo.as_np(self.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)]),
             prior_grip,
@@ -287,6 +290,12 @@ class DesktopFolder:
         self.env.take_action(action)
         self.env.get_obs()
         metrics = self.t.measure()
+        actual_joints = dict(zip(self.key.joint_names, demo.as_np(self.key.data.joint_pos[0])))
+        clear, reason = self.g.grasp_sensor_clear(
+            actual_joints, self.base(), "right", self.obstacles(), self.allowed, ()
+        )
+        if not clear:
+            raise RuntimeError("native_actual_sensor_geometry_rejected:" + str(reason))
         body = demo.as_np(self.key.data.body_link_pose_w[0, self.torso])
         br = demo.from_wxyz(body[3:])
         chain = self.planner_chain()
@@ -383,6 +392,9 @@ class DesktopFolder:
         return self.chain
 
     def hold(self, count, phase, carry=False):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        count = controls(count, self.arm.robot)
         for _ in range(count):
             self.emit(
                 self.robot.hold[self.arm.arm_key],

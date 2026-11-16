@@ -199,11 +199,13 @@ class RobotGeometry:
         v = v[h.vertices]
         return dict(name=name, vertices=v, lo=v.min(0), hi=v.max(0), eq=face_planes(h.equations))
 
-    def world(self, joints, base_pose):
+    def world(self, joints, base_pose, only_names=None):
         poses = self.poses(joints, base_pose)
         result = []
         cache = getattr(self, "_world_cache", {})
         for name, colliders in groupby(self.colliders, key=lambda collider: collider[0]):
+            if only_names is not None and name not in only_names:
+                continue
             t = poses[name]
             previous = cache.get(name)
             if previous is not None and np.array_equal(previous[0], t):
@@ -321,8 +323,37 @@ class RobotGeometry:
                     return fine_margin
         return self.margin
 
+    def grasp_sensor_clear(self, joints, base_pose, active_side, obstacles, allowed_pairs, carried):
+        """Check exactly the pairs whose smaller clearance needs finer sampling."""
+        allowed = {frozenset(pair) for pair in allowed_pairs}
+        sensors, poses = self.world(joints, base_pose, only_names=self.grasp_sensor_gels)
+        targets = [(item, False) for item in obstacles]
+        for body in carried:
+            anchor = poses[body["anchor_link"]]
+            vertices = np.asarray(body["vertices_local"]) @ anchor[:3, :3].T + anchor[:3, 3]
+            targets.append((self.hull(body["name"], vertices), True))
+        for sensor in sensors:
+            gel = self.grasp_sensor_gels[sensor["name"]]
+            for target, is_carried in targets:
+                if not is_carried and not sensor["name"].startswith(active_side + "_"):
+                    continue
+                if frozenset((gel, target["name"])) not in allowed:
+                    continue
+                if self.overlap(sensor, target, self.grasp_sensor_margin):
+                    if is_carried:
+                        return False, dict(
+                            kind="carried_object_robot_clearance",
+                            a=target["name"],
+                            b=sensor["name"],
+                            margin_m=self.grasp_sensor_margin,
+                        )
+                    return False, dict(
+                        kind="scene_clearance", a=sensor["name"], b=target["name"], margin_m=self.grasp_sensor_margin
+                    )
+        return True, None
+
     def certify_segment(self, q0, q1, base_pose, active_side, obstacles=(), allowed_pairs=(), carried=()):
-        """Linear motor segment; sample spacing uses the smallest active pair margin.
+        """Certify source-clearance pairs and fine sensor pairs at their own spacing.
 
         The 1.5m lever bound exceeds this G1-D's arm reach. The expanded halfspaces
         contain Euclidean margins, so the displacement bound covers between samples.
@@ -333,10 +364,23 @@ class RobotGeometry:
         travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
         allowed = {frozenset(pair) for pair in allowed_pairs}
         margin = self.sweep_margin(q0, base_pose, obstacles, allowed, carried, travel)
-        count = max(1, int(np.ceil(travel / (margin / 2))))
-        for u in np.linspace(0, 1, count + 1):
+        coarse_count = max(1, int(np.ceil(travel / (self.margin / 2))))
+        fine_count = max(1, int(np.ceil(travel / (margin / 2))))
+        for u in np.linspace(0, 1, coarse_count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
             ok, why = self.clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
             if not ok:
-                return False, dict(u=float(u), samples=count + 1, **why)
-        return True, dict(samples=count + 1, displacement_bound_m=travel / count, sampling_margin_m=margin)
+                return False, dict(u=float(u), samples=coarse_count + 1, **why)
+        if margin < self.margin:
+            for u in np.linspace(0, 1, fine_count + 1):
+                q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
+                ok, why = self.grasp_sensor_clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
+                if not ok:
+                    return False, dict(u=float(u), samples=fine_count + 1, **why)
+        return True, dict(
+            samples=fine_count + 1,
+            full_geometry_samples=coarse_count + 1,
+            grasp_sensor_samples=fine_count + 1 if margin < self.margin else 0,
+            displacement_bound_m=travel / fine_count,
+            sampling_margin_m=margin,
+        )

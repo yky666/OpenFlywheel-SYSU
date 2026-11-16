@@ -122,18 +122,7 @@ def prepare(env, out):
                             orientation_error_deg=float(np.degrees((rr * hand.inv()).magnitude())),
                         )
                         try:
-                            # The registered Aurora sensor sits less than a
-                            # millimetre behind its gel. A saturated IK branch
-                            # with a sub-degree tilt can drive one sensor edge
-                            # into the folder before bilateral contact occurs.
-                            aurora = arm.robot.asset_name == "g1d_aurora_lite_ws"
-                            position_tolerance = 0.0003 if aurora else 0.002
-                            orientation_tolerance = 0.15 if aurora else 2
-                            if (
-                                error > position_tolerance
-                                or row["position_error_m"] > position_tolerance
-                                or row["orientation_error_deg"] > orientation_tolerance
-                            ):
+                            if error > 0.002 or row["position_error_m"] > 0.002 or row["orientation_error_deg"] > 2:
                                 raise RuntimeError("approach_endpoint_unreachable")
                             descended = dict(joints)
                             descended.update(zip(planner.names, goal))

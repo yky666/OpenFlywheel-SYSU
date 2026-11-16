@@ -1,0 +1,25 @@
+device: cuda:0
+use_fabric: true
+decimation: 1
+dt: 0.0016666666666666668
+render_interval: 20
+scene:
+  num_envs: 1
+  env_spacing: 7
+
+physx:
+  gpu_max_rigid_contact_count: 262144
+  gpu_max_rigid_patch_count: 32768
+  gpu_found_lost_pairs_capacity: 262144
+  gpu_found_lost_aggregate_pairs_capacity: 262144
+  gpu_total_aggregate_pairs_capacity: 262144
+  gpu_collision_stack_size: 33554432
+  gpu_max_soft_body_contacts: 16384
+  gpu_max_particle_contacts: 1048576
+render:
+  antialiasing_mode: TAA
+  enable_reflections: true
+  enable_global_illumination: true
+  enable_direct_lighting: true
+  samples_per_pixel: 16
+  enable_shadows: true

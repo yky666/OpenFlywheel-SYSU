@@ -67,7 +67,7 @@ def eval_one_episode(TASK_ENV, model_client):
             if abort.exists():
                 raise RuntimeError("Aurora phone attempt interrupted " + abort.read_text())
             # Auxiliary positions are used only to check the fixed-base geometry.
-            guard.check(action | body)
+            guard.check(action | body, compliant_closing=True)
             recorder.sample(action, getattr(TASK_ENV, "original_phone_expert_phase", "phone_expert"))
             TASK_ENV.take_action(action)
             count += 1

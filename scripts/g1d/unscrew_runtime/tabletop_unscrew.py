@@ -13,9 +13,10 @@ from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
 from scripts.g1d.unscrew_runtime.robot import (
-    bounded_grasp_opening,
+    force_grasp_opening,
     grasp_closing_steps,
     opening_for_gap,
+    planned_finger_positions,
     source_geometry,
 )
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
@@ -99,7 +100,10 @@ class DesktopScrewTelemetry(ScrewTelemetry):
             self.previous_velocity = velocity.copy()
             self.native_step = step
         rows = self.ledger.freeze()
+        from scripts.g1d.xense_gripper.timing import motion_limits
+
         raw.update(
+            motion_rate_limits=motion_limits(self.robot.arms[0].robot),
             native_link_poses={
                 name: demo.as_np(self.key.data.body_link_pose_w[0, i]).tolist()
                 for i, name in enumerate(self.key.body_names)
@@ -151,7 +155,11 @@ class DesktopScrew:
             a.arm_key: demo.as_np(self.key.data.soft_joint_pos_limits[0, a.cols]).reshape(-1, 2)
             for a in self.robot.arms
         }
-        self.guard = TabletopMotionGuard(home, limits, tuple(home), self.base())
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.guard = TabletopMotionGuard(
+            home, limits, tuple(home), self.base(), speed_scale=speed_scale(self.arms["right"].robot.asset_name)
+        )
         self.native_limits = dict(
             zip(self.key.joint_names, demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())
         )
@@ -256,7 +264,7 @@ class DesktopScrew:
         if len(self.frames) >= int(task_spec()["max_steps"]):
             raise RuntimeError("controller_step_budget")
         a = self.arms[side]
-        opening = bounded_grasp_opening(
+        opening = force_grasp_opening(
             a.robot, demo.as_np(self.key.data.joint_pos[0, list(a.robot.gripper_joint_indices)]), opening
         )
         self.phase = phase
@@ -265,12 +273,12 @@ class DesktopScrew:
         after = dict(before)
         after.update(zip([self.key.joint_names[i] for i in a.cols], map(float, q)))
         r = a.robot
-        lo, hi = r.gripper_scale
-        value = lo + opening * (hi - lo) if r.gripper_move["sign"] == 1 else hi - opening * (hi - lo)
         after.update(
             zip(
                 [self.key.joint_names[i] for i in r.gripper_joint_indices],
-                [value, value * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]],
+                planned_finger_positions(
+                    r, demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)]), opening, compliant=True
+                ),
             )
         )
         if not certified:
@@ -293,6 +301,13 @@ class DesktopScrew:
         self.env.get_obs()
         self.t.update()
         m = self.t.frames[-1]["metrics"]
+        actual = dict(zip(self.key.joint_names, demo.as_np(self.key.data.joint_pos[0])))
+        for active_side in ("left", "right"):
+            clear, reason = self.g.grasp_sensor_clear(
+                actual, self.base(), active_side, self.obstacles(), self.allowed(), ()
+            )
+            if not clear:
+                raise RuntimeError("native_actual_sensor_geometry_rejected:" + str(reason))
         tracking = {}
         from scripts.g1d.unscrew_runtime.kinematics import Chain
 
@@ -385,6 +400,10 @@ class DesktopScrew:
             raise RuntimeError("native_judge:" + str(self.t.judge.reason))
 
     def hold(self, side, count, phase, carry=False):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        if phase != "bimanual_dwell":
+            count = controls(count, self.arms[side].robot)
         a = self.arms[side]
         for _ in range(count):
             self.emit(side, self.robot.hold[a.arm_key], self.robot.grip[a.grip_key][0], phase, carry=carry)
@@ -560,6 +579,9 @@ class DesktopScrew:
         raise RuntimeError("No original-cap azimuth satisfies strict5deg grasp and full geometry")
 
     def grip(self, side, opening, count, phase):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        count = controls(count, self.arms[side].robot)
         a = self.arms[side]
         start = self.robot.grip[a.grip_key][0]
         for u in np.linspace(0, 1, count):

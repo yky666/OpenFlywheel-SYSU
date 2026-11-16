@@ -50,6 +50,9 @@ class FolderTelemetry(Telemetry):
         self.rate_step = -1
         self.previous_velocity = np.zeros(7)
         self.rate_invalid = False
+        from scripts.g1d.xense_gripper.timing import motion_limits
+
+        self.motion_limits = motion_limits(self.robot.arms[0].robot)
 
     def measure(self):
         lm = self.env.scene_manager.layout_manager
@@ -92,7 +95,8 @@ class FolderTelemetry(Telemetry):
             self.rate_step = step
             self.last_acceleration = acceleration
             self.rate_invalid = self.rate_invalid or bool(
-                np.max(np.abs(velocity)) > 1.2 or np.max(np.abs(acceleration)) > 4.001
+                np.max(np.abs(velocity)) > self.motion_limits["velocity"]
+                or np.max(np.abs(acceleration)) > self.motion_limits["acceleration"] + 0.001
             )
         raw.update(
             physics_dt=contact.dt,
@@ -102,6 +106,7 @@ class FolderTelemetry(Telemetry):
             initial_base_pose=self.initial_base.tolist(),
             actual_arm_positions={a.arm_key: a.q().tolist() for a in self.robot.arms},
             initial_arm_positions={k: v.tolist() for k, v in self.home.items()},
+            motion_rate_limits=self.motion_limits,
             active_joint_velocity=velocity.tolist(),
             active_joint_acceleration=getattr(self, "last_acceleration", np.zeros(7)).tolist(),
         )

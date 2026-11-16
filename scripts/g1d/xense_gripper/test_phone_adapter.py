@@ -208,7 +208,7 @@ def test_grasp_sweep_uses_the_smallest_active_clearance():
     geometry.clear = lambda *args: (True, None)
     vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
     sensor = geometry.hull("right_aurora_positive_sensor_link", vertices)
-    geometry.world = lambda *args: ([sensor], {})
+    geometry.world = lambda *args, **kwargs: ([sensor], {})
     target = geometry.hull("phone", vertices + [0.021, 0, 0])
     q0, q1 = {"right_jaw": 0.0}, {"right_jaw": 0.001}
     _, proof = geometry.certify_segment(
@@ -226,11 +226,14 @@ def test_aurora_grasp_target_bounds_motor_lead_and_preserves_dex_commands():
     assert bounded_grasp_opening(SimpleNamespace(asset_name="g1d"), [0.02, 0.021], 0.2) == 0.2
 
 
-def test_aurora_closure_budget_accounts_for_its_stroke_and_bounded_lead():
+def test_aurora_closure_budget_covers_native_free_stroke(monkeypatch):
     from scripts.g1d.unscrew_runtime.robot import grasp_closing_steps
 
     aurora = SimpleNamespace(asset_name="g1d_aurora_lite_ws", gripper_scale=(0.0, 0.0425))
-    assert grasp_closing_steps(aurora, 100) >= 525
+    assert grasp_closing_steps(aurora, 100) == 100
+    monkeypatch.setenv("AURORA_SPEED_SCALE", "2")
+    assert grasp_closing_steps(aurora, 100) == 50
+    assert grasp_closing_steps(aurora, 10) >= np.ceil(0.0425 / (0.07 / 30))
     assert grasp_closing_steps(SimpleNamespace(asset_name="g1d"), 100) == 100
 
 
@@ -279,7 +282,7 @@ def test_distant_grasp_target_keeps_coarse_sweep_only_with_full_displacement_sep
     vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
     sensor = geometry.hull("right_aurora_positive_sensor_link", vertices)
     target = geometry.hull("phone", vertices + [1, 0, 0])
-    geometry.world = lambda *args: ([sensor], {"hand": np.eye(4)})
+    geometry.world = lambda *args, **kwargs: ([sensor], {"hand": np.eye(4)})
     allowed = {frozenset(("right_aurora_positive_gel_link", "phone"))}
     assert geometry.sweep_margin({}, [], [target], allowed, [], 0.01) == 0.003
     assert geometry.sweep_margin({}, [], [target], allowed, [], 1.0) == 0.0001
@@ -316,3 +319,76 @@ def test_world_geometry_cache_tracks_each_exact_link_transform():
         for key in ("vertices", "lo", "hi", "eq"):
             np.testing.assert_array_equal(cached[key], uncached[key])
     assert len(geometry._world_cache) == 2
+
+
+def test_fine_sensor_collision_is_checked_between_full_geometry_samples():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.margin = 0.003
+    geometry.sweep_margin = lambda *args: 0.0001
+    coarse, fine = [], []
+
+    def clear(joints, *args):
+        coarse.append(joints["right_jaw"])
+        return True, None
+
+    def sensor_clear(joints, *args):
+        value = joints["right_jaw"]
+        fine.append(value)
+        return not 0.00048 <= value <= 0.00052, dict(kind="scene_clearance")
+
+    geometry.clear, geometry.grasp_sensor_clear = clear, sensor_clear
+    passed, why = geometry.certify_segment({"right_jaw": 0.0}, {"right_jaw": 0.002}, [], "right")
+    assert not passed and why["kind"] == "scene_clearance"
+    assert len(coarse) < len(fine)
+    assert max(np.diff(fine)) * 1.5 <= 0.00005 + 1e-12
+
+
+def test_fine_sensor_pairs_preserve_active_scene_and_all_carried_checks():
+    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+    geometry = RobotGeometry.__new__(RobotGeometry)
+    geometry.margin, geometry.grasp_sensor_margin = 0.003, 0.0001
+    geometry.grasp_sensor_gels = {
+        side + "_aurora_positive_sensor_link": side + "_aurora_positive_gel_link" for side in ("left", "right")
+    }
+    vertices = np.array([[x, y, z] for x in (-0.01, 0.01) for y in (-0.01, 0.01) for z in (-0.01, 0.01)])
+    sensors = [geometry.hull(name, vertices + [10 * i, 0, 0]) for i, name in enumerate(geometry.grasp_sensor_gels)]
+    geometry.world = lambda *args, **kwargs: (sensors, {"hand": np.eye(4)})
+    geometry.self_pairs = {side: np.empty((0, 2), dtype=int) for side in ("left", "right")}
+    geometry.active_indices = {"left": np.array([0]), "right": np.array([1])}
+    allowed = [(gel, "cloth") for gel in geometry.grasp_sensor_gels.values()]
+    for displacement in (0.0199, 0.0205):
+        target = geometry.hull("cloth", vertices + [displacement, 0, 0])
+        carried = [dict(name="cloth", anchor_link="hand", vertices_local=target["vertices"].tolist())]
+        for side in ("left", "right"):
+            for obstacles, payload in (([target], []), ([], carried)):
+                full, _ = geometry.clear({}, [], side, obstacles, allowed, payload)
+                fine, _ = geometry.grasp_sensor_clear({}, [], side, obstacles, allowed, payload)
+                assert fine == full
+
+
+def test_force_producing_targets_keep_measured_geometry_only_while_closing():
+    from scripts.g1d.unscrew_runtime.robot import force_grasp_opening, planned_finger_positions
+
+    aurora = SimpleNamespace(
+        asset_name="g1d_aurora_lite_ws", gripper_scale=(0.0, 0.0425), gripper_move={"sign": 1, "mimic": [None, 1, 0]}
+    )
+    measured = np.array([0.014, 0.0143])
+    opening = force_grasp_opening(aurora, measured, 0.0)
+    assert abs(opening * 0.0425 - 0.0103) < 1e-12
+    np.testing.assert_array_equal(planned_finger_positions(aurora, measured, opening, compliant=True), measured)
+    np.testing.assert_allclose(planned_finger_positions(aurora, measured, 1.0, compliant=True), [0.0425, 0.0425])
+    np.testing.assert_allclose(planned_finger_positions(aurora, measured, opening), [0.0103, 0.0103])
+
+
+def test_requested_speed_profile_leaves_dex_and_success_sampling_unchanged(monkeypatch):
+    from scripts.g1d.xense_gripper.timing import controls, motion_limits, speed_scale
+
+    monkeypatch.setenv("AURORA_SPEED_SCALE", "2")
+    assert speed_scale("g1d") == 1
+    aurora = SimpleNamespace(asset_name="g1d_aurora_lite_ws")
+    assert controls(60, aurora) == 30
+    assert controls(1, aurora) == 1
+    assert motion_limits(aurora) == dict(speed_scale=2.0, velocity=2.4, acceleration=16.0)

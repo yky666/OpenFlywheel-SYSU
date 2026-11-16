@@ -76,8 +76,11 @@ class TabletopPlanner:
         self.side = side
         self.obstacles = list(obstacles)
         self.hz = hz
-        self.velocity = velocity
-        self.acceleration = acceleration
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.speed_scale = speed_scale(geometry.urdf.stem)
+        self.velocity = velocity * self.speed_scale
+        self.acceleration = acceleration * self.speed_scale**2
         self.names = [
             side + "_" + n + "_joint"
             for n in (
@@ -96,6 +99,10 @@ class TabletopPlanner:
         self.chain = Chain(geometry.urdf, "torso_link", tool_link or side + "_dex1_base_link", self.names)
         root = ET.parse(geometry.urdf).getroot()
         defs = {j.get("name"): j for j in root.findall("joint")}
+        registered_velocity = min(
+            float(defs[name].find("limit").get("velocity", str(self.velocity))) for name in self.names
+        )
+        self.velocity = min(self.velocity, registered_velocity)
         self.limits = joint_bounds(
             [[float(defs[n].find("limit").get(k)) for k in ("lower", "upper")] for n in self.names],
             self.names,
@@ -145,7 +152,7 @@ class TabletopPlanner:
             point = np.asarray(point, float)
             p0, r0 = self.tcp(q)
             start = q.copy()
-            n = max(2, int(count))
+            n = max(2, int(np.ceil(count / getattr(self, "speed_scale", 1.0))))
             planned = None
             if orbit is not None:
                 pend, rend = axial_orbit(p0, r0, **orbit, progress=1.0)

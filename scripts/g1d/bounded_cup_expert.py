@@ -126,7 +126,11 @@ class Safety:
             a.arm_key: demo.as_np(self.key.data.soft_joint_pos_limits[0, a.cols]).reshape(-1, 2)
             for a in self.robot.arms
         }
-        self.guard = TabletopMotionGuard(home, limits, tuple(home), self.base)
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.guard = TabletopMotionGuard(
+            home, limits, tuple(home), self.base, speed_scale=speed_scale(self.robot.arms[0].robot.asset_name)
+        )
         self.room = RoomClearance(self.geometry, self.world["colliders"])
         self.native_velocity = {a.arm_key: demo.as_np(self.key.data.joint_vel[0, a.cols]) for a in self.robot.arms}
         self.both_airborne_seen = False
@@ -190,8 +194,12 @@ class Safety:
             if body["label"] not in held:
                 continue
             side = self.assignment[body["label"]]
-            anchor = self.geometry.poses(self.previous, self.root_pose())[self.tool_links[side]]
-            hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
+            if self.robot.arms[0].robot.asset_name == "g1d_aurora_lite_ws":
+                arm = next(arm for arm in self.robot.arms if arm.arm_key.startswith(side))
+                hp, hr = arm.pose()
+            else:
+                anchor = self.geometry.poses(self.previous, self.root_pose())[self.tool_links[side]]
+                hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
             support = {}
             for c in obstacles:
                 if c["label"] not in ("room", "cradle") or abs(c["hi"][2] - body["lo"][2]) > 0.006:
@@ -221,19 +229,17 @@ class Safety:
         for arm in self.robot.arms:
             target.update(zip([self.key.joint_names[i] for i in arm.cols], map(float, action[arm.arm_key])))
             r = arm.robot
-            lo, hi = r.gripper_scale
             g = float(action[arm.grip_key][0])
-            from scripts.g1d.unscrew_runtime.robot import bounded_grasp_opening
+            from scripts.g1d.unscrew_runtime.robot import force_grasp_opening, planned_finger_positions
 
             if not np.isfinite(g) or not 0 <= g <= 1:
                 raise RuntimeError("Invalid normalized cup gripper target")
             fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
             if self.env.task_name == "g1d_put_phone_into_the_box":
-                g = bounded_grasp_opening(r, fingers, g)
+                g = force_grasp_opening(r, fingers, g)
                 action[arm.grip_key] = np.asarray([g], dtype=np.float32)
-            value = lo + g * (hi - lo) if r.gripper_move["sign"] == 1 else hi - g * (hi - lo)
             names = [self.key.joint_names[i] for i in r.gripper_joint_indices]
-            positions = np.array([value, value * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]])
+            positions = planned_finger_positions(r, fingers, g, compliant=True)
             fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
             coupling = getattr(r, "finger_coupling", None)
             if coupling:
@@ -325,7 +331,7 @@ class Safety:
             velocity = demo.as_np(self.key.data.joint_vel[0, arm.cols])
             acceleration = (velocity - self.native_velocity[arm.arm_key]) * 30
             self.native_velocity[arm.arm_key] = velocity.copy()
-            if abs(velocity).max() > 1.2 or abs(acceleration).max() > 4.001:
+            if abs(velocity).max() > self.guard.velocity or abs(acceleration).max() > self.guard.acceleration + 0.001:
                 raise RuntimeError("Native cup joint motion limit violation")
             expected = command_poses[arm.robot.ee_link_name]
             goal = expected[:3, 3] + expected[:3, :3] @ arm.REACH

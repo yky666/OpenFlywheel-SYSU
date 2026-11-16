@@ -55,14 +55,39 @@ def bounded_grasp_opening(robot, fingers, opening):
     return float(np.clip(max(float(opening), minimum), 0, 1))
 
 
+def force_grasp_opening(robot, fingers, opening):
+    """Bound contact preload by the configured 40 N / 10 kN/m actuator model."""
+    if getattr(robot, "asset_name", "g1d") != "g1d_aurora_lite_ws":
+        return float(opening)
+    low, high = robot.gripper_scale
+    maximum_preload_m = 40.0 / 1e4
+    minimum = (float(np.asarray(fingers).max()) - maximum_preload_m - low) / (high - low)
+    return float(np.clip(max(float(opening), minimum), 0, 1))
+
+
+def planned_finger_positions(robot, fingers, opening, compliant=False):
+    """A loaded position target generates force; native geometry uses measured jaws."""
+    low, high = robot.gripper_scale
+    value = low + opening * (high - low) if robot.gripper_move["sign"] == 1 else high - opening * (high - low)
+    positions = np.array([value, value * robot.gripper_move["mimic"][1] + robot.gripper_move["mimic"][2]])
+    if (
+        compliant
+        and getattr(robot, "asset_name", "g1d") == "g1d_aurora_lite_ws"
+        and positions.mean() < np.asarray(fingers).mean()
+    ):
+        return np.asarray(fingers).copy()
+    return positions
+
+
 def grasp_closing_steps(robot, source_steps):
-    """Allow the bounded jaw lead to traverse the registered physical stroke."""
+    """Cover the registered free jaw stroke, then let bilateral contact end closing."""
     if getattr(robot, "asset_name", "g1d") != "g1d_aurora_lite_ws":
         return source_steps
-    from env.robot_manager.aurora_contract import GRASP_MOTOR_LEAD_M
+    from scripts.g1d.xense_gripper.timing import controls
 
     low, high = robot.gripper_scale
-    return source_steps + int(np.ceil((high - low) / GRASP_MOTOR_LEAD_M))
+    stroke_controls = int(np.ceil((high - low) / (0.07 / 30)))
+    return max(controls(source_steps, robot), stroke_controls)
 
 
 class SafeArm(demo.Arm):
