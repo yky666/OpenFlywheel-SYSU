@@ -15,6 +15,46 @@ class A4FolderCriteria(unittest.TestCase):
             points=np.array([[x, y, z] for x in (-0.1175, 0.1175) for y in (-0.16, 0.16) for z in (-0.008, 0.008)]),
         )
 
+    def test_profile_loads_shared_directory_symlink_and_keeps_identity_checks(self):
+        import hashlib
+        import json
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+
+        from scripts.g1d.folder_runtime import shape
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            checkout = root / "checkout"
+            shared = root / "shared" / "folder"
+            shared.mkdir(parents=True)
+            geometry = shared / "GEOMETRY.json"
+            geometry.write_text(json.dumps({"points_local": self.shape["points"].tolist()}))
+            model = shared / "object.usdz"
+            model.write_bytes(b"identity-bound fixture model")
+            profile = {
+                "geometry_sha256": hashlib.sha256(geometry.read_bytes()).hexdigest(),
+                "object_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
+            }
+            (root / "folder_assets.json").write_text(json.dumps({"profiles": {"fixture": profile}}))
+            linked = checkout / "Assets/Object/RoboDojo/Rigid/rsr_a4_folder/00000"
+            linked.parent.mkdir(parents=True)
+            linked.symlink_to(shared, target_is_directory=True)
+            with patch.object(shape, "ROOT", checkout), patch.object(shape, "__file__", str(root / "shape.py")):
+                loaded = shape.load_profile("fixture")
+                np.testing.assert_array_equal(loaded["points"], self.shape["points"])
+                model.write_bytes(b"changed model")
+                with self.assertRaisesRegex(ValueError, "differs from profile"):
+                    shape.load_profile("fixture")
+                model.write_bytes(b"identity-bound fixture model")
+                escaped = root / "outside_geometry.json"
+                escaped.write_bytes(geometry.read_bytes())
+                geometry.unlink()
+                geometry.symlink_to(escaped)
+                with self.assertRaises(ValueError):
+                    shape.load_profile("fixture")
+
     def raw(self):
         return dict(
             geometry_profile_id=self.shape["id"],

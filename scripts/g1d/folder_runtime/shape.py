@@ -28,8 +28,10 @@ def load_profile(identity="synthetic_a4_hard_v2"):
     directory = Path(object_dir("Rigid/rsr_a4_folder/00000", assets))
     f = directory / "GEOMETRY.json"
     obj = directory / "object.usdz"
+    # The selected asset directory can be a shared-library symlink.
+    # Its two identity-bound files must still stay inside that directory.
     for p in (f, obj):
-        p.resolve().relative_to(assets.resolve())
+        p.resolve().relative_to(directory.resolve())
     if sha(f) != cfg["geometry_sha256"] or sha(obj) != cfg["object_sha256"]:
         raise ValueError("Folder asset/geometry differs from profile")
     data = json.loads(f.read_text())
