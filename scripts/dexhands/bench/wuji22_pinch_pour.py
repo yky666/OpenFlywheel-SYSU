@@ -20,6 +20,13 @@ from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.g1d.dexterous_prop_adapter import wrist_target
 
 
+def grasp_motion_heights(frame):
+    heights = np.asarray([frame.get("hover_m", 0.07), frame.get("lift_m", 0.12)], float)
+    if not np.isfinite(heights).all() or heights[0] < 0 or heights[1] <= 0:
+        raise ValueError("Finite nonnegative hover and positive lift heights required")
+    return heights
+
+
 def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, angle_deg, spin_deg):
     """Move the real rigid grasp around the rim; axial spin leaves a round rim invariant."""
     axis = cup_rotation.apply(np.cross([0, 0, 1], np.asarray(rim) * [1, 1, 0]))
@@ -110,6 +117,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     self.closed_by_arm[arm.arm_key],
                 )
         self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
+        for arm, label in zip(self.arms, ["source_cup", "target_cup"]):
+            self.planners[arm.arm_key].preferred_seeds = [
+                np.asarray(goal) for goal in self.case_frames.get(label, {}).get("goals", {}).values()
+            ]
         from scripts.dexhands.bench.arm_mesh_guard import ArmMeshGuard
 
         self.arm_mesh_guard = ArmMeshGuard(self)
@@ -257,6 +268,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         reports = []
         obstacles = [self.table_hull] + [object_hull(self, item) for item in self.objects]
         preferred = self.case_frames.get(label) if hasattr(self, "case_frames") else None
+        hover_height, lift_height = grasp_motion_heights(preferred or {})
         heights = [preferred["height_m"]] if preferred else [0.085, 0.065, 0.075, 0.055]
         for height in heights:
             point = np.r_[centre[:2], bottom + height]
@@ -329,12 +341,12 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                                 reach=arm.REACH,
                                 allowed_digits=digits,
                             )[0]
-                            for a, b in [(approach + [0, 0, 0.07], approach), (approach, point)]
+                            for a, b in [(approach + [0, 0, hover_height], approach), (approach, point)]
                             for u in np.linspace(0, 1, 21)
                         )
                         accepted = path_clear and all(
                             self.planners[arm.arm_key].solve(p, rotation) is not None
-                            for p in [point, approach, approach + [0, 0, 0.07], point + [0, 0, 0.12]]
+                            for p in [point, approach, approach + [0, 0, hover_height], point + [0, 0, lift_height]]
                         )
                         reports.append(
                             dict(
@@ -519,6 +531,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.phase = "plan_opposed_pinch_" + label
             yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
             point, rotation, approach = self.plan(index, arm, label)
+            hover_height, lift_height = grasp_motion_heights(self.case_frames.get(label, {}))
             self.rotations[index] = rotation
             hand = self.open_by_arm[arm.arm_key]
             self.phase = "preshape_opposed_pinch_" + label
@@ -534,7 +547,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     joint_target=home_q,
                 )
             for goal, phase, frames in [
-                (approach + [0, 0, 0.07], "hover_", 120),
+                (approach + [0, 0, hover_height], "hover_", 120),
                 (approach, "approach_", 90),
                 (point, "align_", 90),
             ]:
@@ -550,7 +563,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 yield from self.wait_pose(arm, label, point, rotation)
             yield from self.close_pinch(arm, label, point, rotation)
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
-            lift = point + [0, 0, 0.12]
+            lift = point + [0, 0, lift_height]
             yield from self.move(arm, lift, rotation, hand, 120, "lift_" + label)
             yield from self.wait_for_grasp(arm, label, rotation, lift, "lift")
         self.gate.require_pour(self.telemetry.sample())
