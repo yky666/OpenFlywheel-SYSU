@@ -15,7 +15,7 @@ from .alignment import joint_closing_axis, parallel_hand
 from .world import capture
 
 
-def alternate_entry_endpoint(planner, point, hand, joints, base, obstacles, tcp):
+def alternate_entry_endpoint(planner, point, hand, joints, base, obstacles, tcp, allowed_pairs=()):
     """Search IK redundancy after the nominal endpoint fails full geometry."""
     measured = np.array([joints[name] for name in planner.names])
     neutral = measured.copy()
@@ -41,7 +41,9 @@ def alternate_entry_endpoint(planner, point, hand, joints, base, obstacles, tcp)
             continue
         candidate = dict(joints)
         candidate.update(zip(planner.names, goal))
-        clear, _ = planner.geometry.clear(candidate, base, "right", obstacles)
+        clear, _ = planner.geometry.clear(
+            candidate, base, "right", obstacles, allowed_pairs=allowed_pairs, carried=planner.carried
+        )
         if clear:
             return goal
     return None

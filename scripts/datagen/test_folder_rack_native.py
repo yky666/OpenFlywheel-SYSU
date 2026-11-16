@@ -234,8 +234,9 @@ def test_carried_rrt_rejects_edges_that_only_pass_coarse_samples():
         sigma_min=lambda q: 0.1,
         geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, {}), certify_segment=segment),
     )
-    with pytest.raises(JointEntryFailure, match="RRT candidate edge failed full collision sweep"):
+    with pytest.raises(JointEntryFailure, match="Finite RRT search exhausted") as failure:
         plan_joint_entry(planner, [0.2], allow_rrt=True, max_iterations=3)
+    assert "'nodes': [1, 1]" in str(failure.value)
     assert len(sweeps) > 1
 
 
@@ -348,8 +349,9 @@ def test_free_hand_rrt_shortcuts_preserve_full_finger_sweeps():
         sigma_min=lambda q: 0.1,
         geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, {}), certify_segment=segment),
     )
-    with pytest.raises(JointEntryFailure, match="RRT candidate edge failed full collision sweep"):
+    with pytest.raises(JointEntryFailure, match="Finite RRT search exhausted") as failure:
         plan_joint_entry(planner, [0.2], allow_rrt=True, max_iterations=3)
+    assert "'nodes': [1, 1]" in str(failure.value)
     assert len(sweeps) > 1
 
 
@@ -420,11 +422,84 @@ def test_folder_alternate_endpoint_keeps_only_geometry_clear_ik_branches():
         limits=np.array([[-2.0, 2.0]] * 7),
         chain=SimpleNamespace(solve=solve),
         tcp=lambda q: (np.zeros(3), Rotation.identity()),
-        geometry=SimpleNamespace(clear=lambda candidate, *args: (candidate["joint4"] == 0.0, None)),
+        carried=[],
+        geometry=SimpleNamespace(clear=lambda candidate, *args, **kwargs: (candidate["joint4"] == 0.0, None)),
     )
     joints = dict(zip(planner.names, np.ones(7)))
     result = alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12)
     assert len(calls) == 2 and np.array_equal(result[4:], np.zeros(3))
     assert all(joints[name] == 1.0 for name in planner.names)
-    planner.geometry.clear = lambda *args: (False, {"kind": "robot_self_clearance"})
+    planner.geometry.clear = lambda *args, **kwargs: (False, {"kind": "robot_self_clearance"})
     assert alternate_entry_endpoint(planner, np.zeros(3), Rotation.identity(), joints, [], [], 0.12) is None
+
+
+def test_rack_default_exposes_folder_edge_in_every_registered_room(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+
+    from scripts.g1d import rack_layouts
+
+    for category in ["rsr_a4_folder", "file_rack"]:
+        root = tmp_path / "Object/RoboDojo/Rigid" / category / "00000"
+        root.mkdir(parents=True)
+        (root / "metadata.json").write_text(json.dumps({"physics": {}}))
+    cases = [
+        ("g1d", "real_scene1_office", -0.305, 0.0),
+        ("g1d_counter", "real_scene2_counter", -0.32, -0.07),
+        ("g1d_lab", "real_scene3_lab", -0.257, 0.0),
+        ("g1d_school", "real_scene4_school", -0.302, -0.06),
+        ("g1d_shenzhen_lab", "real_scene5_shenzhen_lab", -0.3, 0.0),
+    ]
+    for scene, directory, room_y, shift_y in cases:
+        spec = dict(
+            scene=directory, room=directory, room_pos=[0, room_y, 0], object_shift=[0, shift_y], table_top_m=0.75
+        )
+        monkeypatch.setattr(rack_layouts, "scene_spec", lambda *args, spec=spec, **kwargs: spec)
+        path = rack_layouts.build(tmp_path, scene)
+        data = json.loads(path.read_text())
+        parameters = json.loads(
+            (
+                Path(rack_layouts.__file__).resolve().parents[2]
+                / "real2sim/scenes"
+                / directory
+                / "usd/build_params.json"
+            ).read_text()
+        )["table"]
+        front = parameters.get("front_y", -parameters["width"] / 2) + room_y
+        folder_y = data["Rigid"]["rsr_a4_folder"][0]["default_pos"][1]
+        assert np.isclose(folder_y - 0.16, front - 0.04)
+        custom = json.loads(rack_layouts.build(tmp_path, scene, 1, folder_xy=(0.1, -0.3)).read_text())
+        assert np.isclose(custom["Rigid"]["rsr_a4_folder"][0]["default_pos"][1], -0.3 + shift_y)
+
+
+def test_joint_carry_can_cross_a_singular_pose_with_all_motor_and_mesh_checks():
+    import pytest
+
+    from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path
+
+    checks = []
+
+    def clear(*args, **kwargs):
+        checks.append(args)
+        return True, {"samples": 2}
+
+    planner = SimpleNamespace(
+        q={"joint": 0.0},
+        names=["joint"],
+        limits=np.array([[-1.0, 1.0]]),
+        hz=30,
+        velocity=0.45,
+        acceleration=1.5,
+        base=[],
+        side="right",
+        obstacles=[],
+        carried=[{"name": "folder"}],
+        sigma_min=lambda q: 1e-6,
+        geometry=SimpleNamespace(certify_segment=clear),
+    )
+    with pytest.raises(JointEntryFailure, match="near_singular"):
+        certify_joint_path(planner, [[0.1]])
+    result = certify_joint_path(planner, [[0.1]], require_nonsingular=False)
+    assert result["geometry_certified"] and checks
+    assert result["min_jacobian_sigma"] == 1e-6 and not result["nonsingular_path_required"]
+    assert result["max_velocity_rad_s"] <= 0.45 and result["max_acceleration_rad_s2"] <= 1.5

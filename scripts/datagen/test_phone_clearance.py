@@ -54,7 +54,9 @@ def test_clearance_never_retries_after_a_dispatched_native_action():
     assert calls == [0.12]
 
 
-def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypatch):
+@pytest.mark.parametrize("phase", ["transfer", "withdraw_clearance", "pinch_hover_shift"])
+@pytest.mark.parametrize("nominal_reachable", [True, False])
+def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypatch, phase, nominal_reachable):
     from types import SimpleNamespace
     from unittest.mock import patch
 
@@ -62,6 +64,7 @@ def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypa
     from scipy.spatial.transform import Rotation
 
     from scripts.datagen.original_phone_expert import Expert
+    from scripts.g1d.folder_runtime import prepare
     from scripts.g1d.unscrew_runtime import tabletop_joint_entry, tabletop_planner
 
     monkeypatch.setenv("ORIGINAL_PHONE_PINCH_OFFSET_M", "-0.05")
@@ -83,7 +86,7 @@ def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypa
     expert.arm, expert.grip = arm, 0.5
     expert.limit = SimpleNamespace(lim={"right": bounds})
     expert.safety = SimpleNamespace(
-        geometry=None,
+        geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, None)),
         previous=dict(zip(names, [0.0] * 7)),
         allowed=allowed,
         root_pose=lambda: [0, 0, 0, 1, 0, 0, 0],
@@ -104,17 +107,20 @@ def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypa
         br=Rotation.identity(),
         bp=np.zeros(3),
         tcp_reach=0.12,
-        chain=SimpleNamespace(solve=lambda *args, **kwargs: (np.zeros(7), 0.0)),
+        chain=SimpleNamespace(solve=lambda *args, **kwargs: (np.zeros(7), 0.0 if nominal_reachable else 0.01)),
+        geometry=expert.safety.geometry,
         tcp=lambda target: (np.zeros(3), Rotation.identity()),
     )
     with (
         patch.object(tabletop_planner, "TabletopPlanner", return_value=planner) as constructor,
+        patch.object(prepare, "alternate_entry_endpoint", return_value=np.zeros(7)) as alternate,
         patch.object(
             tabletop_joint_entry, "plan_joint_entry", return_value={"motor": [[0.0] * 7], "geometry_certified": True}
         ) as certify,
     ):
-        actions = list(expert.move(np.zeros(3), Rotation.identity(), 150, "transfer"))
+        actions = list(expert.move(np.zeros(3), Rotation.identity(), 150, phase))
     assert len(actions) == 1
+    assert alternate.called == (not nominal_reachable)
     assert constructor.call_args.kwargs["carried"] is carried
     assert certify.call_args.kwargs["allowed_pairs"] is allowed
     assert certify.call_args.kwargs["allow_rrt"]
@@ -151,3 +157,36 @@ def test_native_audit_uses_recorded_scale_and_legacy_default():
     for value in [0, 2.6, float("nan"), float("inf")]:
         with pytest.raises(AssertionError):
             recorded_motion_limits({"requested_physical_speed_scale": value})
+
+
+def test_hardware_mode_preserves_native_shoulder_range_and_mesh_dispatch(tmp_path, monkeypatch):
+    import xml.etree.ElementTree as ET
+
+    from scripts.g1d.unscrew_runtime import tabletop_planner as motion
+
+    root = ET.Element("robot")
+    for side in ("left", "right"):
+        for suffix in (
+            "shoulder_pitch",
+            "shoulder_roll",
+            "shoulder_yaw",
+            "elbow",
+            "wrist_roll",
+            "wrist_pitch",
+            "wrist_yaw",
+        ):
+            joint = ET.SubElement(root, "joint", name=side + "_" + suffix + "_joint")
+            ET.SubElement(joint, "limit", lower="-1", upper="1", velocity="5")
+    urdf = tmp_path / "g1d_dex1.urdf"
+    ET.ElementTree(root).write(urdf)
+    geometry = SimpleNamespace(urdf=urdf, poses=lambda *args: {"torso_link": np.eye(4)})
+    monkeypatch.setattr(motion, "Chain", lambda *args: None)
+    monkeypatch.setenv("DEX1_SPEED_SCALE", "1")
+    monkeypatch.delenv("DEX1_HARDWARE_LIMITS", raising=False)
+    legacy = motion.TabletopPlanner(geometry, {}, [0, 0, 0, 1, 0, 0, 0], "right")
+    assert legacy.limits[1, 1] == -0.15
+    monkeypatch.setenv("DEX1_HARDWARE_LIMITS", "1")
+    for side in ("left", "right"):
+        native = motion.TabletopPlanner(geometry, {}, [0, 0, 0, 1, 0, 0, 0], side)
+        assert np.allclose(native.limits[1], [-0.975, 0.975])
+        assert native.geometry is geometry

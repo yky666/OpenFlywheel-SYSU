@@ -685,16 +685,43 @@ class DesktopScrew:
             hand = swing * Rotation.from_quat(profile["left_hand_quaternion_xyzw"])
             point = bottle + axis * profile["left_body_offset_m"] - hand.apply([0.015, 0, 0])
             self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 20, "left_open")
-            self.free_approach(
-                "left",
-                point,
-                hand,
-                "left_grasp_entry",
-                endpoint_seed=profile["left_endpoint_seed"],
-                entry_waypoints=profile.get("left_entry_waypoints"),
-                entry_velocity=profile.get("entry_velocity", 0.7),
-                allow_rrt=True,
-            )
+            before = len(self.frames)
+            try:
+                self.free_approach(
+                    "left",
+                    point,
+                    hand,
+                    "left_grasp_entry",
+                    endpoint_seed=profile["left_endpoint_seed"],
+                    entry_waypoints=profile.get("left_entry_waypoints"),
+                    entry_velocity=profile.get("entry_velocity", 0.7),
+                    allow_rrt=True,
+                )
+            except JointEntryFailure as error:
+                if len(self.frames) != before:
+                    raise
+                # Enter below the cap from outside the open-jaw envelope,
+                # certifying the free approach and the straight body pinch.
+                (self.out / "left_entry_recovery.json").write_text(
+                    json.dumps(
+                        dict(
+                            original_failure=str(error),
+                            backoff_m=0.08,
+                            native_actions_before_recovery=before,
+                        ),
+                        indent=2,
+                    )
+                )
+                self.free_approach(
+                    "left",
+                    point - hand.apply([0.08, 0, 0]),
+                    hand,
+                    "left_body_pregrasp",
+                    endpoint_seed=profile["left_endpoint_seed"],
+                    allow_rrt=True,
+                    entry_velocity=profile.get("entry_velocity", 0.7),
+                )
+                self.move("left", point, hand, 80, "left_grasp_entry")
             self.close("left", "bottle", fast=True)
         else:
             hand = swing * Rotation.from_euler("y", 15, degrees=True)
@@ -938,9 +965,31 @@ class DesktopScrew:
             raise RuntimeError("physical_thread_end_not_reached")
         if not self.t.frames[-1]["metrics"]["cap"]["held"]:
             raise RuntimeError("cap_contact_lost_at_thread_end")
-        self.move(
-            "right", right.grasp_point() + [0, 0, 0.10], right.pose()[1], 70, "separate_cap", carry=True, support=True
-        )
+        lift_heights = (0.04, 0.06, 0.08, 0.10) if os.environ.get("DEX1_HARDWARE_LIMITS") == "1" else (0.10,)
+        separation_proposals = []
+        for height in lift_heights:
+            before = len(self.frames)
+            try:
+                self.move(
+                    "right",
+                    right.grasp_point() + [0, 0, height],
+                    right.pose()[1],
+                    70,
+                    "separate_cap",
+                    carry=True,
+                    support=True,
+                )
+            except PlanningFailure as error:
+                if len(self.frames) != before:
+                    raise
+                separation_proposals.append(dict(height_m=height, admitted=False, failure=str(error)))
+                (self.out / "cap_separation_candidates.json").write_text(json.dumps(separation_proposals, indent=2))
+                continue
+            separation_proposals.append(dict(height_m=height, admitted=True))
+            (self.out / "cap_separation_candidates.json").write_text(json.dumps(separation_proposals, indent=2))
+            break
+        else:
+            raise PlanningFailure("No bounded cap separation lift clears native geometry")
         self.hold("right", 5, "separate_dwell", carry=True)
         if profile.get("post_separation_bottle_preload_m") is not None:
             motor = left.robot

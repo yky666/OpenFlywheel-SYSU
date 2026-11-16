@@ -430,6 +430,52 @@ def retimed_expert(namespace):
     return namespace["cup_to_cup_actions"]
 
 
+def unheld_waypoint_plan(arm, safety):
+    """Recover a stalled local IK branch before either cup is grasped."""
+    from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
+    from scripts.g1d.unscrew_runtime.tabletop_planner import TabletopPlanner
+
+    if any(safety.held(label) for label in safety.assignment):
+        raise RuntimeError("Joint waypoint recovery requires both cups to be unheld")
+    planner = TabletopPlanner(
+        safety.geometry,
+        safety.previous,
+        safety.root_pose(),
+        arm.arm_key.split("_")[0],
+        safety.obstacles(),
+        tool_link=arm.robot.ee_link_name,
+        tcp_reach=float(arm.REACH[0]),
+        wrist_caps=arm.wrist_caps,
+        native_limits=dict(zip(arm.key.joint_names, safety.native_limits)),
+        velocity=0.6,
+        acceleration=2.0,
+    )
+    seed = np.array([planner.q[name] for name in planner.names])
+    target, error = planner.chain.solve(
+        seed,
+        planner.br.inv().apply(arm.requested_point - planner.bp),
+        planner.br.inv() * arm.requested_rotation,
+        planner.limits[:, 0],
+        planner.limits[:, 1],
+        pad=planner.tcp_reach,
+    )
+    position, rotation = planner.tcp(target)
+    if (
+        error > 0.002
+        or np.linalg.norm(position - arm.requested_point) > 0.002
+        or (rotation * arm.requested_rotation.inv()).magnitude() > np.deg2rad(2)
+    ):
+        raise RuntimeError("Global cup waypoint endpoint is unreachable")
+    return plan_joint_entry(
+        planner,
+        target,
+        previous_velocity=safety.guard.prev_velocity[arm.arm_key],
+        allow_rrt=True,
+        allowed_pairs=safety.allowed,
+        require_nonsingular=False,
+    )
+
+
 def actions(env):
     import carb
 
@@ -527,7 +573,21 @@ def actions(env):
                 for arm in driving_arms:
                     action[arm.arm_key] = arm.ik(arm.requested_point, arm.requested_rotation)
                 yield from emit_checked(action)
-            else:
+            if not all(arm.endpoint_reached for arm in driving_arms) and not any(
+                safety.held(label) for label in safety.assignment
+            ):
+                for arm in driving_arms:
+                    if arm.endpoint_reached:
+                        continue
+                    recovery = unheld_waypoint_plan(arm, safety)
+                    for target in recovery["motor"]:
+                        action = dict(action)
+                        action[arm.arm_key] = np.asarray(target)
+                        yield from emit_checked(action)
+                    arm.previous_goal = np.asarray(recovery["motor"][-1]).copy()
+                    arm.previous_velocity = safety.guard.prev_velocity[arm.arm_key].copy()
+                    arm.endpoint_reached = True
+            if not all(arm.endpoint_reached for arm in driving_arms):
                 raise RuntimeError(
                     "Cup reference waypoint cannot be reached within bounded retiming: "
                     + str(

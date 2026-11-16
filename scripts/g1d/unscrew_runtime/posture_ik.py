@@ -30,16 +30,30 @@ def solve_grasp_posture(planner, seed, point, rotation, target_deg):
             1e-5 * (candidate - seed),
         ]
 
-    fit = least_squares(residual, seed, bounds=(lower, upper), max_nfev=150, ftol=1e-9, xtol=1e-9, gtol=1e-9)
-    position, actual_rotation = planner.tcp(fit.x)
-    delta = forearm(fit.x)
-    angle = math.degrees(math.atan2(abs(delta[2]), np.linalg.norm(delta[:2])))
-    error = float(np.linalg.norm(position - point))
-    if (
-        not np.isfinite(fit.x).all()
-        or error > 0.002
-        or (rotation * actual_rotation.inv()).magnitude() > math.radians(2)
-        or abs(angle - target_deg) > 0.25
-    ):
-        raise ValueError("cap_grasp_posture_endpoint_unreachable")
-    return fit.x, error
+    measured = np.array([planner.q[name] for name in planner.names])
+    rng = np.random.default_rng(20261117)
+    starts = [seed, measured, *[seed + rng.normal(0, 0.5, len(seed)) for _ in range(4)]]
+    for direction in (sign, -sign):
+        slope = direction * math.tan(math.radians(target_deg))
+        for start in starts:
+            fit = least_squares(
+                residual,
+                np.clip(start, lower + 1e-7, upper - 1e-7),
+                bounds=(lower, upper),
+                max_nfev=150,
+                ftol=1e-9,
+                xtol=1e-9,
+                gtol=1e-9,
+            )
+            position, actual_rotation = planner.tcp(fit.x)
+            delta = forearm(fit.x)
+            angle = math.degrees(math.atan2(abs(delta[2]), np.linalg.norm(delta[:2])))
+            error = float(np.linalg.norm(position - point))
+            if (
+                np.isfinite(fit.x).all()
+                and error <= 0.002
+                and (rotation * actual_rotation.inv()).magnitude() <= math.radians(2)
+                and abs(angle - target_deg) <= 0.25
+            ):
+                return fit.x, error
+    raise ValueError("cap_grasp_posture_endpoint_unreachable")

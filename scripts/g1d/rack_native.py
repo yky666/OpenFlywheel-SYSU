@@ -349,6 +349,9 @@ def controller_module():
                 or np.degrees((actual_rotation * target_rotation.inv()).magnitude()) > 2
             ):
                 raise PlanningFailure("The measured top-edge grasp cannot reach the middle-slot endpoint")
+            # These are bounded joint-position commands. They do not invert a
+            # Cartesian velocity Jacobian while carrying the folder. Keep sigma
+            # as telemetry and retain every geometry, rate and native state gate.
             guides = parameters.get("transport_joint_waypoints", [])
             if guides:
                 try:
@@ -357,6 +360,7 @@ def controller_module():
                         [*guides, goal],
                         previous_velocity=self.guard.prev_velocity[self.arm.arm_key],
                         allowed_pairs=self.allowed,
+                        require_nonsingular=False,
                     )
                     plan["search"] = dict(method="joint_guides_recertified_from_native_grasp")
                 except JointEntryFailure as guide_error:
@@ -367,7 +371,7 @@ def controller_module():
                         allow_rrt=True,
                         allowed_pairs=self.allowed,
                         seed=int(parameters.get("joint_search_seed", 20261117)),
-                        search_singularity=True,
+                        require_nonsingular=False,
                     )
                     plan["search"]["prior_rejection"] = str(guide_error)
             else:
@@ -378,7 +382,7 @@ def controller_module():
                     allow_rrt=True,
                     allowed_pairs=self.allowed,
                     seed=int(parameters.get("joint_search_seed", 20261117)),
-                    search_singularity=True,
+                    require_nonsingular=False,
                 )
             closed = self.command_joints(goal, self.robot.grip[self.arm.grip_key][0])
             opened = self.command_joints(goal, 1.0)

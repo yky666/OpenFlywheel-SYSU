@@ -65,6 +65,13 @@ def actions(env, demo):
             | {"waist_joint_state": [values["torso_Joint"], values["Yaw_Joint"]], "lift_joint_state": [body_lift()]}
         )
     kin.DEFAULT.update({n: float(data.joint_pos[0, j]) for j, n in enumerate(left.key.joint_names)})
+    planned_body = dict(
+        Yaw_Joint=target_pitch,
+        torso_Joint=target_yaw,
+        LZ_mt_Joint=body_lift() / 2,
+        LZ_it_Joint=body_lift() / 2,
+    )
+    kin.DEFAULT.update(planned_body)
     rotations = {
         left: Rotation.from_euler("y", float(config.get("left_tool_pitch_deg", tool_pitch)), degrees=True)
         * Rotation.from_euler("x", 90, degrees=True),
@@ -92,7 +99,7 @@ def actions(env, demo):
     from .second_corner_patch_plan import select_pair
 
     envelopes = {
-        a: GripperEnvelope(kin, "left" if a is left else "right", rotations[a], ROOT, table, clearance=0.0002)
+        a: GripperEnvelope(kin, "left" if a is left else "right", rotations[a], ROOT, table, clearance=0.001)
         for a in arms
     }
     offsets = {a: rotations[a].apply([demo.FINGER_TIPS, 0, 0]) for a in arms}
@@ -127,6 +134,7 @@ def actions(env, demo):
         required_patch_span_m=float(required_span),
         patch_search_attempts=patch_attempts,
         fk_calibration_m=calibration,
+        commanded_body_joints=planned_body,
         grasp_patches=reports,
         pickup_heights=height_reports,
         full_stroke_gripper_Y_clearance_m=float(guaranteed_gap),
@@ -138,6 +146,9 @@ def actions(env, demo):
 
     def solve(a, point, seed):
         side = "left" if a is left else "right"
+        # IK and full command-CAD validation must use the same commanded waist
+        # and column state. The measured waist can lag enough to hit the table.
+        kin.DEFAULT.update(planned_body)
         q, error, angle = kin.solve(side, point, rotations[a], seed)
         if error > 0.003 or angle > 0.04:
             raise RuntimeError(f"second gravity IK unreachable {side}: {error}m {angle}rad")

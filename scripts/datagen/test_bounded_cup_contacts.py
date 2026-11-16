@@ -120,3 +120,15 @@ def test_phone_release_support_is_confined_to_verified_box_floor(monkeypatch):
     assert observer.planning_geometry()[1][0]["support_contacts"] == {}
     metrics.update(inside=True, floor_gap_m=-0.001)
     assert observer.planning_geometry()[1][0]["support_contacts"] == {}
+
+
+def test_global_cup_waypoint_recovery_cannot_move_a_held_object():
+    import pytest
+
+    from scripts.g1d.bounded_cup_expert import unheld_waypoint_plan
+
+    safety = SimpleNamespace(
+        assignment={"source_cup": "left", "target_cup": "right"}, held=lambda label: label == "source_cup"
+    )
+    with pytest.raises(RuntimeError, match="both cups to be unheld"):
+        unheld_waypoint_plan(None, safety)

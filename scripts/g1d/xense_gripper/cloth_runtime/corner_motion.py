@@ -62,7 +62,7 @@ def cartesian_frames(kinematics, initial, targets, rotations, steps):
             seeds[side] = solve(kinematics, side, point, rotations[side], seeds[side])
             goals.update(dict(zip(kinematics.arm_names(side), seeds[side])))
         largest = max(abs(goals[name] - previous[name]) for name in goals)
-        substeps = max(3, int(np.ceil(largest * 30 / 0.7)))
+        substeps = max(3, int(np.ceil(largest * 30 / (0.7 * speed_scale()))))
         for part in range(1, substeps + 1):
             frames.append(
                 dict(

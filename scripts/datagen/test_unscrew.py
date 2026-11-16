@@ -443,3 +443,72 @@ def test_fast_dex1_clearance_suspends_through_standard_iterator(tmp_path, monkey
     ):
         actions = list(controller.dex1_startup_clearance())
     assert actions == [{"phase": "right_startup_clearance", "certified": True}]
+
+
+def test_rrt_rejects_thin_obstacle_before_adding_tree_edge(monkeypatch):
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+
+    from scripts.g1d.unscrew_runtime import tabletop_joint_entry as entry
+
+    names = ["right" + str(i) for i in range(7)]
+    sweeps = []
+
+    def sweep(*args, **kwargs):
+        sweeps.append(args)
+        return False, {"kind": "thin_cap_contact"}
+
+    planner = SimpleNamespace(
+        q=dict(zip(names, np.zeros(7))),
+        names=names,
+        limits=np.array([[-1.0, 1.0]] * 7),
+        geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, None), certify_segment=sweep),
+        base=[],
+        side="right",
+        obstacles=[],
+        carried=[],
+        sigma_min=lambda q: 0.1,
+    )
+
+    def blocked(*args, **kwargs):
+        raise entry.JointEntryFailure("direct path blocked")
+
+    monkeypatch.setattr(entry, "certify_joint_path", blocked)
+    with pytest.raises(entry.JointEntryFailure, match="Finite RRT search exhausted") as failure:
+        entry.plan_joint_entry(planner, np.ones(7) * 0.05, allow_rrt=True, max_iterations=1)
+    assert "'nodes': [1, 1]" in str(failure.value)
+    assert sweeps
+
+
+def test_cap_posture_searches_both_signs_of_the_same_forearm_angle():
+    from types import SimpleNamespace
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.g1d.unscrew_runtime.posture_ik import solve_grasp_posture
+
+    names = ["joint" + str(i) for i in range(7)]
+    seed = np.zeros(7)
+    seed[2] = 0.3
+
+    def poses(joints, base):
+        elbow, wrist = np.eye(4), np.eye(4)
+        wrist[:3, 3] = [0.3, 0, joints["joint2"]]
+        return {"right_elbow_link": elbow, "right_wrist_roll_link": wrist}
+
+    planner = SimpleNamespace(
+        side="right",
+        names=names,
+        q=dict(zip(names, seed)),
+        base=[],
+        limits=np.array([[-1.0, 1.0]] * 7),
+        geometry=SimpleNamespace(poses=poses),
+        tcp=lambda q: (q[:3], Rotation.identity()),
+    )
+    point = np.array([0, 0, -0.3 * np.tan(np.deg2rad(5))])
+    q, error = solve_grasp_posture(planner, seed, point, Rotation.identity(), 5)
+    assert q[2] < 0 and error < 1e-6
+    assert abs(np.rad2deg(np.arctan2(abs(q[2]), 0.3)) - 5) < 0.25

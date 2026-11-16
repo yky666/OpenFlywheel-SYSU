@@ -9,7 +9,7 @@ class JointEntryFailure(ValueError):
     pass
 
 
-def certify_joint_path(planner, targets, previous_velocity=None, allowed_pairs=()):
+def certify_joint_path(planner, targets, previous_velocity=None, allowed_pairs=(), require_nonsingular=True):
     start = np.array([planner.q[n] for n in planner.names], float)
     previous = dict(planner.q)
     minimum, samples, motor = 1.0, 0, []
@@ -36,7 +36,7 @@ def certify_joint_path(planner, targets, previous_velocity=None, allowed_pairs=(
             if tick % 5 == 0 or tick == len(values) - 1:
                 sigma = planner.sigma_min(q)
                 minimum = min(minimum, sigma)
-                if sigma < 0.0015:
+                if require_nonsingular and sigma < 0.0015:
                     raise JointEntryFailure(str(dict(kind="near_singular", leg=leg, tick=tick)))
             current = dict(planner.q)
             current.update(zip(planner.names, map(float, q)))
@@ -70,6 +70,7 @@ def certify_joint_path(planner, targets, previous_velocity=None, allowed_pairs=(
         geometry_certified=True,
         geometry_samples=samples,
         min_jacobian_sigma=minimum,
+        nonsingular_path_required=bool(require_nonsingular),
         max_velocity_rad_s=float(np.abs(v).max()),
         max_acceleration_rad_s2=float(np.abs(a).max()),
         joint_limits_used=planner.limits.tolist(),
@@ -87,9 +88,12 @@ def plan_joint_entry(
     search_seconds=240.0,
     allowed_pairs=(),
     search_singularity=False,
+    require_nonsingular=True,
 ):
     try:
-        plan = certify_joint_path(planner, [target], previous_velocity, allowed_pairs)
+        plan = certify_joint_path(
+            planner, [target], previous_velocity, allowed_pairs, require_nonsingular=require_nonsingular
+        )
         plan["search"] = dict(method="direct_joint_path")
         return plan
     except JointEntryFailure as exc:
@@ -107,6 +111,7 @@ def plan_joint_entry(
         raise JointEntryFailure("RRT goal outside measured joint bounds")
     queries = 0
     last_rejected_geometry = None
+    certified_edges = {}
 
     def clear(q):
         nonlocal queries, last_rejected_geometry
@@ -131,6 +136,9 @@ def plan_joint_entry(
         if not all(clear(a + u * (b - a)) for u in np.linspace(0, 1, count)):
             return False
         if full:
+            edge_key = (np.asarray(a, dtype=float).tobytes(), np.asarray(b, dtype=float).tobytes())
+            if edge_key in certified_edges:
+                return certified_edges[edge_key]
             before, after = dict(planner.q), dict(planner.q)
             before.update(zip(planner.names, map(float, a)))
             after.update(zip(planner.names, map(float, b)))
@@ -145,6 +153,7 @@ def plan_joint_entry(
             )
             if not ok:
                 last_rejected_geometry = why
+            certified_edges[edge_key] = ok
             return ok
         return True
 
@@ -159,7 +168,9 @@ def plan_joint_entry(
         old = tree[index][0]
         distance = np.linalg.norm(point - old)
         new = old + (point - old) * min(1.0, 0.18 / max(1e-12, distance))
-        if not coarse(old, new):
+        # A coarse edge can skip a thin cap or container wall. Admit tree
+        # edges only after the same full sweep used by the final dispatcher.
+        if not coarse(old, new, full=True):
             return None, False
         tree.append([new, index])
         return len(tree) - 1, distance <= 0.18
@@ -217,7 +228,9 @@ def plan_joint_entry(
             raise JointEntryFailure("RRT candidate edge failed full collision sweep: " + str(last_rejected_geometry))
         shortened.append(path[last])
         index = last
-    plan = certify_joint_path(planner, shortened[1:], previous_velocity, allowed_pairs)
+    plan = certify_joint_path(
+        planner, shortened[1:], previous_velocity, allowed_pairs, require_nonsingular=require_nonsingular
+    )
     plan["search"] = dict(
         method="deterministic_bidir_rrt_then_full_sweeps",
         seed=seed,

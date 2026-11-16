@@ -12,9 +12,16 @@ from scripts.g1d.rack_native import TASK, rack_binding
 from scripts.objects.file_rack_geometry import DEPTH, HEIGHT, WIDTH
 
 
-def build(assets, env_cfg, seed=0, *, folder_xy=(0.10, -0.44), rack_xy=(0.38, -0.34)):
+def build(assets, env_cfg, seed=0, *, folder_xy=None, rack_xy=(0.38, -0.34)):
     assets = Path(assets)
     spec = scene_spec(env_cfg, assets=assets)
+    if folder_xy is None:
+        source = Path(__file__).resolve().parents[2] / "real2sim/scenes" / spec["scene"] / "usd/build_params.json"
+        table = json.loads(source.read_text())["table"]
+        front = float(table.get("front_y", -float(table["width"]) / 2)) + spec["room_pos"][1]
+        # Keep the leading folder edge beyond the table so the lower jaw can
+        # enter underneath. Account for each room's object-coordinate shift.
+        folder_xy = (0.10, front + 0.12 - spec["object_shift"][1])
     positions = np.asarray([folder_xy, rack_xy], float)
     if positions.shape != (2, 2) or not np.isfinite(positions).all():
         raise ValueError("Two finite XY positions required")

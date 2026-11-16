@@ -1,5 +1,6 @@
 """Bounded, continuous-branch desktop arm plans; no simulator writes."""
 
+import os
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -108,10 +109,12 @@ class TabletopPlanner:
             self.names,
             native_limits,
         )
-        if side == "left":
-            self.limits[1, 0] = max(self.limits[1, 0], 0.15)
-        else:
-            self.limits[1, 1] = min(self.limits[1, 1], -0.15)
+        hardware_bounds = geometry.urdf.stem == "g1d_dex1" and os.environ.get("DEX1_HARDWARE_LIMITS") == "1"
+        if not hardware_bounds:
+            if side == "left":
+                self.limits[1, 0] = max(self.limits[1, 0], 0.15)
+            else:
+                self.limits[1, 1] = min(self.limits[1, 1], -0.15)
         # Optional task heuristics narrow the URDF bounds; None still keeps the
         # complete URDF joint margin, dynamics, singularity and geometry checks.
         if wrist_caps is not None:

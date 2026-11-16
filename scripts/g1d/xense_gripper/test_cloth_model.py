@@ -146,3 +146,58 @@ def test_second_hover_waypoint_rechecks_all_actual_command_samples(monkeypatch):
     assert len(checked[-1][0]) == 6
     assert reports[0]["seed"] == 20261117
     assert all(value == 0 for value in values.values())
+
+
+def test_cloth_cartesian_dispatch_retimes_its_joint_rate_cap(monkeypatch):
+    from types import SimpleNamespace
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.g1d.xense_gripper.cloth_runtime import corner_motion
+
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+
+    def names(side):
+        return [side + str(i) for i in range(7)]
+
+    initial = {name: 0.0 for side in ("left", "right") for name in names(side)}
+    kin = SimpleNamespace(
+        DEFAULT={}, arm_names=names, fk=lambda values: {model.mount(side): np.eye(4) for side in ("left", "right")}
+    )
+    monkeypatch.setattr(
+        corner_motion, "solve", lambda kin, side, point, rotation, seed: np.r_[point[0] - 0.12, np.zeros(6)]
+    )
+    lengths = []
+    for scale in [1, 2]:
+        monkeypatch.setenv("DEX1_SPEED_SCALE", str(scale))
+        frames = corner_motion.cartesian_frames(
+            kin,
+            initial,
+            {side: np.array([1.12, 0, 0]) for side in ("left", "right")},
+            {side: Rotation.identity() for side in ("left", "right")},
+            12,
+        )
+        lengths.append(len(frames))
+        commands = np.array([0.0] + [frame["left0"] for frame in frames])
+        assert np.max(np.abs(np.diff(commands))) * 30 <= 0.7 * scale + 1e-8
+    assert lengths == [44, 22]
+
+
+def test_second_fold_ik_uses_the_same_commanded_body_as_cad_validation():
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    path = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    tree = ast.parse(path.read_text())
+    function = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "solve")
+    kin = SimpleNamespace(DEFAULT={"Yaw_Joint": 0.549}, solve=lambda *args: (np.zeros(7), 0.0, 0.0))
+    left = object()
+    planned = {"Yaw_Joint": 0.55, "torso_Joint": -0.3}
+    namespace = {"kin": kin, "left": left, "planned_body": planned, "rotations": {left: None}}
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
+    namespace["solve"](left, np.zeros(3), np.zeros(7))
+    assert kin.DEFAULT == planned
