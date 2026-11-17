@@ -268,5 +268,5 @@ def test_release_compensation_follows_the_box_frame_and_keeps_containment_gate()
         compile(value, "<release_compensation>", "eval"),
         {"rotation": shape.rotation, "box": np.array([0, 0, 0, root, 0, 0, root])},
     )
-    np.testing.assert_allclose(delta, [0, 0.004, 0], atol=1e-12)
+    np.testing.assert_allclose(delta, [0, 0.0015, 0], atol=1e-12)
     assert shape.profiles()[1]["xy_margin_m"] == 0.002

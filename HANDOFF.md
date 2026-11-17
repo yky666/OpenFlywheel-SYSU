@@ -1,8 +1,8 @@
 ## 2026-11-17 Dex1 five-task speed and rack repair
 Office, school and Shenzhen beans completed in 14.1/15.6/20.77 s at actual 2.92/2.88/2.12x, independently audited and published as complete 30 Hz videos. Recorded-action replay QA remains pending.
 Hardware URDF joint constraints remain authoritative. Rack candidates share deeper 30-degree grasps and scene-specific reachable upright endpoints; full native rack placement is pending. Rejected actions are never dispatched and now preserve prior recordings.
-Office cloth completed both folds and release at 2.5x command timing; contact/geometry audit and full video publication are pending. Cloth uses contact-qualified native no-slip attachments. Both releases now wait for actual opening and retreat above the observed stack.
-Latest CPU gate passed 708 tests, 14 skips and 422 subtests. Remaining 22 speed scene/task pairs and cloth replay verification continue in runs/dex1_bench_speed_20261117.
+Office/Shanghai cloth completed both folds and release in 43.23/43.53 s; stored contact evidence and all recorded robot poses passed independent audit, full videos are public. Cloth physics-substep self-intersection remains pending. Cloth uses contact-qualified native no-slip attachments. Both releases now wait for actual opening and retreat above the observed stack.
+Latest CPU gate passed 708 tests, 14 skips and 422 subtests. Phone box-frame release compensation is now 1.5mm: prior settled-pose replay geometry rejected 4mm, while 1.5mm clears both tested opening sweeps and forecasts 3mm final margin. Remaining speed scene/task pairs and cloth replay verification continue in runs/dex1_bench_speed_20261117.
 
 # 2026-11-16 Aurora Lite expert collection
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.

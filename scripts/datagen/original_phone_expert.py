@@ -448,8 +448,8 @@ class Expert:
         desired_centre = np.array([box[0], box[1], floor + 0.008 - local_points[:, 2].min()])
         if float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0")):
             # Three native releases drifted about 6 mm toward the box's -X wall.
-            # Place 4 mm toward +X before opening; certify the complete new sweep.
-            desired_centre += rotation(box[3:]).apply([0.004, 0, 0])
+            # Place 1.5 mm toward +X, within the measured complete opening clearance.
+            desired_centre += rotation(box[3:]).apply([0.0015, 0, 0])
         place = desired_centre - desired_hand.apply(offset)
         yield from self.clearance_move(place, desired_hand, 150, "transfer", (0.12, 0.10, 0.08, 0.06, 0.04, 0.02))
         if not self.state()["held"]:
