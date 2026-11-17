@@ -157,11 +157,7 @@
     "asset_identity": "Garment/microfiber_towel/00000",
     "robot_identity": "g1d_aurora_lite_ws",
     "source_expert_profile_sha256": "9bf32a358c3ae8283fb4bdf9f9664b045fe2ce12f4c2813f15278388f01768ae",
-    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
-    "dex1_second_corner": {
-      "minimum_patch_span_m": 0.003,
-      "hover_opening": 0.18
-    }
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments"
   },
   "g1d_counter": {
     "key": "counter",
@@ -232,25 +228,7 @@
     "asset_identity": "Garment/microfiber_towel/00000",
     "robot_identity": "g1d_aurora_lite_ws",
     "source_expert_profile_sha256": "af2afeac281729b4f09bcafa1aaa5ebf7a43cbc0010827d92afce5a989640077",
-    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
-    "dex1_second_corner": {
-      "tool_pitch_deg": 35,
-      "right_tool_yaw_deg": 150,
-      "right_table_clearance_m": 0.0005,
-      "minimum_patch_span_m": 0.003,
-      "far_material_corner_x_m": 0.1425,
-      "ik_seeds": {
-        "right": [
-          -0.7211696754,
-          -0.5978311883,
-          0.7718466615,
-          0.7800087955,
-          0.420321612,
-          -0.5448267355,
-          0.7673561755
-        ]
-      }
-    }
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments"
   },
   "g1d_lab": {
     "key": "lab",
@@ -410,24 +388,6 @@
     "asset_identity": "Garment/microfiber_towel/00000",
     "robot_identity": "g1d_aurora_lite_ws",
     "source_expert_profile_sha256": "e06812e46ebdc2717bd0f190229c2f4c43d455e8ea8795fa60d3c2aecf9ea9ea",
-    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
-    "dex1_second_corner": {
-      "tool_pitch_deg": 35,
-      "right_tool_yaw_deg": 150,
-      "right_table_clearance_m": 0.0005,
-      "minimum_patch_span_m": 0.003,
-      "far_material_corner_x_m": 0.1425,
-      "ik_seeds": {
-        "right": [
-          -0.7211696754,
-          -0.5978311883,
-          0.7718466615,
-          0.7800087955,
-          0.420321612,
-          -0.5448267355,
-          0.7673561755
-        ]
-      }
-    }
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments"
   }
 }

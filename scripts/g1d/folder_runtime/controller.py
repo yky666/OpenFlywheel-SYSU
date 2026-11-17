@@ -36,6 +36,8 @@ class DesktopFolder:
     planning_velocity = 0.6
     planning_acceleration = 2.0
     pressure_steps = 60
+    lift_clearance_steps = 100
+    control_step_budget = 2700
     adaptive_carry_pressure = True
     lift_offset = (0.03, 0, 0.030)
 
@@ -216,7 +218,7 @@ class DesktopFolder:
 
     def emit(self, target, grip, phase, certified=False, allowed=(), carry=False):
         self.phase = phase
-        if len(self.frames) >= 2700:
+        if len(self.frames) >= self.control_step_budget:
             raise RuntimeError("controller_step_budget")
         # A ramp proposal can exceed the available finger-to-finger clearance.
         # Its fallback must retain the last delivered target.
@@ -582,7 +584,7 @@ class DesktopFolder:
         # outboard while raising. The full payload remains collision checked.
         start = self.arm.grasp_point().copy()
         hand = self.arm.pose()[1]
-        self.move(start + [0, 0, 0.030], hand, 100, "lift_clearance", carry=True, support=True)
+        self.move(start + [0, 0, 0.030], hand, self.lift_clearance_steps, "lift_clearance", carry=True, support=True)
         if self.t.measure()["folder"]["lift_m"] < 0.006:
             # A real edge pinch can peel the front before the rear leaves its
             # original support. Level the carried folder while raising the grip;

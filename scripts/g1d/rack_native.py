@@ -66,6 +66,18 @@ def motion_profile():
             raise ValueError("Entry column height exceeds the native total range")
         if not profile.get("lift_assist_m", 0):
             raise ValueError("Entry staging requires the native column-assisted expert")
+    transit = profile.get("column_raise_height_m")
+    if transit is not None and (not np.isfinite(transit) or not profile.get("placement_lift_m", 0) <= transit <= 0.42):
+        raise ValueError("Transit column height must fit the registered stroke")
+    for key in ("lift_clearance_steps", "column_raise_steps", "column_lower_steps", "controller_step_budget"):
+        if key in profile and (type(profile[key]) is not int or not 0 < profile[key] <= 2910):
+            raise ValueError("Rack control count exceeds the native episode budget: " + key)
+    vertical = profile.get("grasp_vertical_offset_m", 0)
+    if not np.isfinite(vertical) or abs(vertical) > 0.015:
+        raise ValueError("Vertical grasp adjustment exceeds 15 mm")
+    release_descent = profile.get("release_descent_m", 0)
+    if not np.isfinite(release_descent) or not 0 <= release_descent <= min(0.02, profile.get("placement_lift_m", 0)):
+        raise ValueError("Final seating descent must fit the placement column height")
     entry_guides = np.asarray(profile.get("entry_joint_waypoints", []), float)
     if entry_guides.size and (
         entry_guides.ndim != 2 or entry_guides.shape[1] != 7 or not np.isfinite(entry_guides).all()
@@ -205,6 +217,8 @@ def controller_module():
         planning_velocity = 0.45
         planning_acceleration = 1.5
         lift_offset = tuple(parameters.get("pickup_offset_m", (0, 0, 0.030)))
+        lift_clearance_steps = parameters.get("lift_clearance_steps", 100)
+        control_step_budget = parameters.get("controller_step_budget", 2700)
         pressure_steps = int(parameters.get("pressure_steps", 120))
         adaptive_carry_pressure = not parameters.get("freeze_carry_pressure", False)
 
@@ -422,9 +436,12 @@ def controller_module():
             if parameters.get("transport_strategy") == "joint":
                 assist = parameters.get("lift_assist_m", 0)
                 if assist:
+                    transit = parameters.get("column_raise_height_m", self.placement_lift + assist)
                     yield from self.lift_to(
-                        self.placement_lift + assist,
-                        int(np.ceil(1.875 * abs(self.placement_lift + assist - self.lift_position()) * 30 / 0.05)),
+                        transit,
+                        parameters.get(
+                            "column_raise_steps", int(np.ceil(1.875 * abs(transit - self.lift_position()) * 30 / 0.05))
+                        ),
                         "rack_column_raise",
                         carry=True,
                     )
@@ -456,7 +473,10 @@ def controller_module():
                 if assist:
                     yield from self.lift_to(
                         self.placement_lift,
-                        int(np.ceil(1.875 * abs(self.lift_position() - self.placement_lift) * 30 / 0.05)),
+                        parameters.get(
+                            "column_lower_steps",
+                            int(np.ceil(1.875 * abs(self.lift_position() - self.placement_lift) * 30 / 0.05)),
+                        ),
                         "lower_to_home",
                         carry=True,
                     )
@@ -526,7 +546,10 @@ def controller_module():
         def release_from_slot(self):
             rack_rotation = demo.from_wxyz(self.t.pose("file_rack")[3:])
             target_hand = self.arm.pose()[1]
-            yield from self.hold(15, "rack_pre_release_dwell", carry=True)
+            descent = parameters.get("release_descent_m", 0)
+            if descent:
+                yield from self.lift_to(self.placement_lift - descent, 60, "rack_final_seating", carry=True)
+            yield from self.hold(60 if descent else 15, "rack_pre_release_dwell", carry=True)
             start = self.robot.grip[self.arm.grip_key][0]
             from scripts.g1d.xense_gripper.timing import controls
 

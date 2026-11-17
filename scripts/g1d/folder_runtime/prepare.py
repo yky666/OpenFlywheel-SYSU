@@ -109,6 +109,8 @@ def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
         if rack_motion.get("entry_lift_m") is not None:
             height = rack_motion["entry_lift_m"]
             joints.update(LZ_mt_Joint=height / 2, LZ_it_Joint=height / 2)
+    if rack_motion:
+        nominal_grip = nominal_grip + rotation.apply([0, 0, rack_motion.get("grasp_vertical_offset_m", 0)])
     yaw_candidates = rack_motion["grasp_yaw_deg"] if rack_motion else (10, 0, -10, 15, -15, 30, -30, 45, -45, 90, -90)
     lateral_candidates = rack_motion["grasp_lateral_offsets_m"] if rack_motion else (-0.025, 0.0, -0.050, 0.025, 0.050)
     depth_candidates = (

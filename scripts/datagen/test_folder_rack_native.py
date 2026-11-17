@@ -631,3 +631,77 @@ def test_scene_pickup_offset_is_bounded_and_delivered_to_controller(tmp_path, mo
     profile["pickup_offset_m"] = [0, 0.02, 0.03]
     path.write_text(json.dumps(profile))
     assert controller_module().DesktopFolder.lift_offset == (0, 0.02, 0.03)
+
+
+def test_reused_rack_prior_accepts_bounded_finish_controls(tmp_path, monkeypatch):
+    import json
+
+    import pytest
+
+    from scripts.g1d.rack_native import motion_profile
+
+    profile = motion_profile()
+    profile.update(
+        lift_assist_m=0.3,
+        placement_lift_m=0.095,
+        column_raise_height_m=0.38,
+        column_raise_steps=500,
+        column_lower_steps=360,
+        lift_clearance_steps=240,
+        grasp_vertical_offset_m=-0.007,
+        release_descent_m=0.004,
+        controller_step_budget=2900,
+    )
+    path = tmp_path / "motion.json"
+    monkeypatch.setenv("RACK_MOTION_PROFILE", str(path))
+    path.write_text(json.dumps(profile))
+    expert = controller_module().DesktopFolder
+    assert expert.lift_clearance_steps == 240 and expert.control_step_budget == 2900
+    for key, value in [
+        ("column_raise_height_m", 0.43),
+        ("column_lower_steps", 0),
+        ("grasp_vertical_offset_m", -0.016),
+        ("release_descent_m", 0.021),
+        ("controller_step_budget", 3000),
+    ]:
+        changed = dict(profile, **{key: value})
+        path.write_text(json.dumps(changed))
+        with pytest.raises(ValueError):
+            motion_profile()
+
+
+def test_rack_seats_lower_before_release_then_withdraws():
+    from scripts.g1d.rack_native import motion_profile
+
+    profile = motion_profile()
+    profile.update(lift_assist_m=0.3, placement_lift_m=0.095, release_descent_m=0.004)
+    with patch("scripts.g1d.rack_native.motion_profile", return_value=profile):
+        module = controller_module()
+        expert = module.DesktopFolder.__new__(module.DesktopFolder)
+    expert.placement_lift = 0.095
+    expert.t = SimpleNamespace(pose=lambda label: [0, 0, 0, 1, 0, 0, 0])
+    expert.arm = SimpleNamespace(
+        arm_key="arm",
+        grip_key="grip",
+        pose=lambda: (np.zeros(3), Rotation.identity()),
+        robot=SimpleNamespace(asset_name="g1d", gripper_scale=(0.0112, 0.0332)),
+    )
+    expert.robot = SimpleNamespace(grip={"grip": [0.2]}, hold={"arm": np.zeros(7)})
+    expert.allowed = []
+    events = []
+
+    def lift(height, count, phase, carry):
+        events.append((phase, height, carry))
+        yield {"phase": phase}
+
+    def hold(count, phase, **kwargs):
+        events.append((phase, count))
+        yield {"phase": phase}
+
+    expert.lift_to, expert.hold = lift, hold
+    expert.emit = lambda target, opening, phase, **kwargs: iter([{"phase": phase}])
+    actions = list(expert.release_from_slot())
+    assert events[0] == ("rack_final_seating", 0.091, True)
+    assert events[1] == ("rack_pre_release_dwell", 60)
+    assert events[-2][0] == "rack_column_withdraw" and not events[-2][2]
+    assert actions[-1]["phase"] == "rack_final_stability"
