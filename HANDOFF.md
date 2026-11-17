@@ -1,5 +1,5 @@
 ## 2026-11-17 Aurora depth/contact visibility
-Four optical streams change subtly: office cup peak indentation is 0.424/0.256/0.401/0.229 mm, with 868 contact frames per pad. Same-recording source hashes match.
+Four optical streams change subtly: office cup peak indentation is 0.424/0.256/0.401/0.229 mm, with 868 contact frames per pad. Same-recording source hashes match. The default office phone run has zero tactile-contact frames; UI now explains zero-contact states and hides peak navigation for those episodes.
 Added per-frame depth heatmaps using fixed 0–1 mm colour scale, 5x5 max pooling, 1 micrometre quantization, contact-area readings and pause-at-peak navigation. Original optical videos remain synchronized.
 18 recorded episodes republished with measured sparse depth grids. Future episode publication refreshes the telemetry. This remains simulated geometric/FEM tactile observation; hardware calibration and feedback coupling remain unvalidated.
 58 Web tests and existing UI checks pass; real Chrome checks all 25 selections, four depth canvases, zero-contact and peak frames, seek and 1.5x synchronization with 0.098 s maximum measured drift.

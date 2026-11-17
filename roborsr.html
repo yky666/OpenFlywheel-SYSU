@@ -17,6 +17,7 @@
 <div id="aurora-empty" hidden>该组合的视频尚未生成。</div>
 <p id="aurora-caption" class="footnote"></p>
 <p id="aurora-sensor-note" class="footnote">左右夹爪与四路仿真触觉随主视频同步。指垫中心间距来自记录位姿，接触合力来自 PhysX；触觉图像来自仿真 FEM，硬件标定待验证。</p>
+<p id="aurora-contact-status" class="footnote" role="status"></p>
 <button id="aurora-contact-peak" hidden>定位接触峰值</button>
 <div id="aurora-grip-data" class="stats" aria-live="off"></div>
 <div id="aurora-touch" class="videos"></div>
@@ -429,6 +430,7 @@ async function loadAuroraTelemetry(row) {
   const request=++auroraTelemetryRequest;
   auroraTelemetry=null;
   el('aurora-contact-peak').hidden=true;
+  el('aurora-contact-status').textContent='';
   el('aurora-grip-data').replaceChildren(node('p','正在读取本回合夹爪遥测…'));
   if (!row?.frames) {el('aurora-grip-data').replaceChildren();return;}
   try {
@@ -438,7 +440,9 @@ async function loadAuroraTelemetry(row) {
     if (request!==auroraTelemetryRequest) return;
     if (data.case!==row.id || data.attempt!==row.attempt || data.samples.length!==row.frames) throw new Error('遥测与录像回合不匹配');
     auroraTelemetry=data; renderAuroraTelemetry();
-    el('aurora-contact-peak').hidden=!data.samples.some(sample=>sample.pads);
+    const contactFrames=data.samples.filter(sample=>Object.values(sample.pads || {}).some(pad=>pad.max_depth_mm>0)).length;
+    el('aurora-contact-peak').hidden=contactFrames===0;
+    el('aurora-contact-status').textContent=contactFrames>0?'本回合有 '+contactFrames+' / '+data.samples.length+' 帧指垫接触。':'本回合尚未形成指垫接触，光学画面和热图显示无接触状态。';
 
   } catch(error) {
     if(request===auroraTelemetryRequest) el('aurora-grip-data').replaceChildren(node('p',error.message));
@@ -456,7 +460,7 @@ function renderAuroraTelemetry() {
     gauge.setAttribute('aria-label',label+'指垫中心间距，毫米');stat.append(gauge);
     for(const side of ['positive','negative']) {
       const force=sample.force_n[arm+'_'+side];
-      stat.append(node('p',(side==='positive'?'正侧':'负侧')+'接触合力 '+force.toFixed(2)+' N'));
+      stat.append(node('p',(side==='positive'?'正侧':'负侧')+'法向接触力 '+force.toFixed(2)+' N'));
     }
     panel.append(stat);
   }
