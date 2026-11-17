@@ -481,7 +481,16 @@ class Expert:
             offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
             desired_hand = desired_phone * rotation(phone[3:]).inv() * actual_hand
             aligned_point = phone[:3] - desired_hand.apply(offset)
-            yield from self.move(aligned_point, desired_hand, 60, "align_above_box", tolerance=0.0006)
+            # An off-centre grip changes the reachable wrist branch. Search
+            # bounded above-rim heights before dispatching any correction.
+            yield from self.clearance_move(
+                aligned_point,
+                desired_hand,
+                60,
+                "align_above_box",
+                (0.0, 0.02, 0.04, 0.06, -0.02),
+                tolerance=0.0006,
+            )
         state = self.state()
         phone = np.asarray(state["phone_pose"])
         angle = float(np.degrees((desired_phone * rotation(phone[3:]).inv()).magnitude()))
