@@ -90,6 +90,20 @@ function normalizeMedia(raw) {
   return list.map((item) => ({ ...item, task: taskNames[item.task] || item.task, scene: envScenes[item.canonical_env_cfg] || envScenes[item.env_cfg] || item.scene, video: item.video, poster: item.poster }));
 }
 
+function towelReplayNote(entry) {
+  let result = '最终四层形状未通过，详见下方实际指标。';
+  if (entry?.native_full_task_success) {
+    result = '原生两折与松手后四层形状通过，独立复核待完成。';
+    if (entry.independent_audit_passed) {
+      result = '两次对折与松手后四层形状通过。';
+      const error = Number(entry.fold_metrics?.p95_target_error_m);
+      if (Number.isFinite(error)) result += `材料目标 P95 误差 ${(error * 1000).toFixed(1)} mm。`;
+      result += '记录帧的本体碰撞几何复核通过，布料物理子步自交与动作重放待验。';
+    }
+  }
+  return `完整原生两折回合，30 fps 原速。${result}夹持采用双侧实际接触判定后的原生无滑移约束。`;
+}
+
 function acceleratedReplay(entries) {
   return entries.find((item) =>
     item.preferredReplay &&
@@ -154,7 +168,7 @@ function renderVideo() {
   const third = $('#third-person-link');
   third.hidden = !entry?.third_person_video;
   if (entry?.third_person_video) third.href = entry.third_person_video;
-  if (state.task === 'towel' && ready) note.textContent = '完整原生两折回合，30 fps 原速。夹持采用接触判定后的原生无滑移约束；最终四层形状未通过，详见下方实际指标。';
+  if (state.task === 'towel' && ready) note.textContent = towelReplayNote(entry);
   if (entry && acceleratedReplay([entry])) {
     note.textContent = `原生整任务与独立运动审计通过。完整回合 ${Number(entry.duration_seconds).toFixed(2)} s，相对同任务同场景历史完整回合实际提速 ${Number(entry.physical_speedup).toFixed(2)}×，相机按 30 fps 原速记录，动作重放验收待完成。`;
     if (state.task === 'towel') note.textContent += '夹持采用双侧实际接触判定后的原生无滑移约束。';

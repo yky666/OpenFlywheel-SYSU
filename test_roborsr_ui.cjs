@@ -141,3 +141,11 @@ vm.runInNewContext('{'+acceleratedProgress+'}', progressContext);
 assert.ok(progressNode.textContent.includes('0 / 3'));
 assert.ok(fs.readFileSync(path.join(__dirname,'roborsr_dex1/index.html'),'utf8').includes('id="accelerated-progress"'));
 console.log('Dex1 accelerated progress counts unique complete audited scene/task pairs');
+
+const towelNoteHelper = dex1App.slice(dex1App.indexOf('function towelReplayNote('), dex1App.indexOf('function acceleratedReplay('));
+const towelNoteContext = {};
+vm.runInNewContext(towelNoteHelper, towelNoteContext);
+assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:true,fold_metrics:{p95_target_error_m:0.0205228}}).includes('20.5 mm'));
+assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:false}).includes('最终四层形状未通过'));
+assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:false}).includes('独立复核待完成'));
+console.log('Towel replay completion note follows the selected native evidence');
