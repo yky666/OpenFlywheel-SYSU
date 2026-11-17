@@ -1,3 +1,7 @@
+## 2026-11-17 Wuji multi-server queue visibility
+Focused task/scene now shows matching remote GPU jobs and waiting states, including server ID. Existing episode histories and QA evidence remain the source of replay results.
+20847 Isaac5.1 isolated Vulkan, RGB and GPU physics smoke passed. Its 20-case Wuji queue is waiting after another user occupied GPUs1-7. 26 Python route/account tests and all Bench JavaScript checks pass, including remote waiting/running and exact scene matching.
+
 ## 2026-11-17 Aurora depth/contact visibility
 Four optical streams change subtly: office cup peak indentation is 0.424/0.256/0.401/0.229 mm, with 868 contact frames per pad. Same-recording source hashes match. The default office phone run has zero tactile-contact frames; UI now explains zero-contact states and hides peak navigation for those episodes.
 Added per-frame depth heatmaps using fixed 0–1 mm colour scale, 5x5 max pooling, 1 micrometre quantization, contact-area readings and pause-at-peak navigation. Original optical videos remain synchronized.

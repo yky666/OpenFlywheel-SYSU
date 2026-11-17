@@ -149,3 +149,25 @@ assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:true,indepe
 assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:false}).includes('最终四层形状未通过'));
 assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:false}).includes('独立复核待完成'));
 console.log('Towel replay completion note follows the selected native evidence');
+
+const remoteLiveSection = html.slice(html.indexOf('  const trials=(candidate?.native_candidate_runs'), html.indexOf('  const previousValue ='));
+const selectedRemoteCase = 'g1d_wuji_hand2_2__g1d__g1d_folder_return';
+const liveMessages = [];
+const remoteLiveContext = {
+  row:{id:selectedRemoteCase,status:'execution_failed'},
+  candidate:{native_candidate_runs:[
+    {host:'20847',gpu:3,canonical_case_id:selectedRemoteCase,status:'waiting_free_gpu',process_verified:false},
+    {host:'20847',gpu:4,canonical_case_id:'g1d_wuji_hand2_2__g1d_school__g1d_folder_return',status:'running_job',process_verified:true,live_frames:87}
+  ]},
+  el:()=>({append:value=>liveMessages.push(value)}),
+  node:(_tag,text)=>text
+};
+vm.runInNewContext(remoteLiveSection,remoteLiveContext);
+assert.deepEqual(liveMessages,['20847 · GPU 3 · 等待空闲 GPU']);
+remoteLiveContext.candidate.native_candidate_runs[0].process_verified=true;
+remoteLiveContext.candidate.native_candidate_runs[0].live_frames=32;
+liveMessages.length=0;
+vm.runInNewContext('{'+remoteLiveSection+'}',remoteLiveContext);
+assert.equal(liveMessages.length,1);
+assert.ok(liveMessages[0].includes('20847 · GPU 3 · 正在复验 · 32 控制步'));
+console.log('Remote GPU waiting and task-scene matching checks passed');
