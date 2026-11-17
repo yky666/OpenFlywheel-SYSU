@@ -135,6 +135,31 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual((quality["accepted"], quality["frames"], quality["stable_frames"]), (True, 7, 5))
         self.assertEqual(len(env.actions), 7)
 
+    @needs_xpolicylab
+    def test_safety_rejection_preserves_only_dispatched_actions(self):
+        for rejected_after in (0, 2):
+            with self.subTest(rejected_after=rejected_after), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "layout.json").write_text("{}")
+                env, plugin = FakeEnv(root / "layout.json"), Plugin()
+                original = plugin.Episode
+
+                class RejectingEpisode(original):
+                    def before_action(self, action):
+                        if env.t == rejected_after:
+                            raise RuntimeError("native collision safety stop")
+
+                plugin.Episode = RejectingEpisode
+                collect.record_episode(env, plugin, root, dict(env_cfg="cfg", fps=30))
+                quality = json.loads((root / "episode_000003.json").read_text())
+                self.assertFalse(quality["accepted"])
+                self.assertEqual(quality["frames"], rejected_after)
+                self.assertEqual(len(env.actions), rejected_after)
+                self.assertEqual(quality["aborted"]["frame"], rejected_after)
+                self.assertFalse(quality["aborted"]["dispatched"])
+                self.assertIn("native collision safety stop", quality["aborted"]["reason"])
+                self.assertEqual((root / "episode_000003.hdf5").exists(), bool(rejected_after))
+
     def test_beans_plus_v2_audit_needs_open_grippers_at_the_end(self):
         from scripts.datagen.plugins import g1d_pour_beans_plus_v2 as v2
 

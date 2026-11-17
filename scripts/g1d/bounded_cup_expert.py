@@ -273,6 +273,17 @@ class Safety:
                 self.previous, target, self.root_pose(), side, obstacles, self.allowed, carried
             )
             if not ok:
+                (self.snapshot / "rejected_geometry.json").write_text(
+                    json.dumps(
+                        dict(
+                            reason=why,
+                            dispatched=False,
+                            control_step=int(self.env.take_action_cnt[0]),
+                            object_poses={label: self.pose(label).tolist() for label in self.reference["objects"]},
+                        ),
+                        indent=2,
+                    )
+                )
                 raise RuntimeError("Cup full sweep rejected: " + str(why))
         try:
             self.guard.check(action, {a.arm_key: a.q() for a in self.robot.arms}, self.root_pose(), geometry_clear=True)

@@ -1,14 +1,15 @@
 ## 2026-11-17 Dex1 five-task speed and rack repair
-Office/Shenzhen cups passed native completion and frozen-source independent audit at 14.1/20.77 s, 2.92x/2.12x historical full replays. Both videos are public Bench preferred native replays. Recorded-action replay QA is pending.
-Shared experts implement registered URDF bounds, box-frame release compensation, loaded rack grip pressure, contact-reachable cloth corners and native screw finishing. Both cloth releases wait for measured jaw opening. Vertical withdrawal derives its clearance from the observed stack and complete gripper envelope.
-Latest CPU gate passed 707 tests, 14 skips and 420 subtests. Full native verification of the remaining 23 scene/task pairs is pending in runs/dex1_bench_speed_20261117.
-Each new launch freezes its source and selected layout. Candidate rack station/overhang layouts and School phone box adaptation await native validation and platform preset publication.
+Office, school and Shenzhen beans completed in 14.1/15.6/20.77 s at actual 2.92/2.88/2.12x, independently audited and published as complete 30 Hz videos. Recorded-action replay QA remains pending.
+Hardware URDF joint constraints remain authoritative. Rack candidates share deeper 30-degree grasps and scene-specific reachable upright endpoints; full native rack placement is pending. Rejected actions are never dispatched and now preserve prior recordings.
+Office cloth completed both folds and release at 2.5x command timing; contact/geometry audit and full video publication are pending. Cloth uses contact-qualified native no-slip attachments. Both releases now wait for actual opening and retreat above the observed stack.
+Latest CPU gate passed 708 tests, 14 skips and 422 subtests. Remaining 22 speed scene/task pairs and cloth replay verification continue in runs/dex1_bench_speed_20261117.
 
 # 2026-11-16 Aurora Lite expert collection
 Scope confirmed by user: phone, unscrew, cup-to-cup beans, folder return and two-fold towel, all expert/train across five scenes. Formal accepted count remains zero.
 Three nominal-mount native cup candidates succeeded (office 1590, Shanghai 1558, Shenzhen 1578 controls) under the extended 80 s diagnostic budget; original budget 20 s. All four simulated tactile pads recorded. Phone, folder and unscrew source expert adapters now run with the registered V7 tool; their complete native successes remain pending. Aurora towel modules and five scene configurations are implemented, with native validation pending.
 Recovered 152 CAD/source/preview files from sys01:/mnt/data/yangky/g1d/assets/grippers to /home/yangkaiyuan/BanzhiFlywheel-local-cache/aurora_bench_20261116/mount_recovery_20261116, SHA256 verified against the old host and transferred archive. V2-V7 camera/flange assemblies retained. User confirmed V7 integrated flange/camera bracket. V7 CAD rebuild uses a 75 mm normalized mount and a 180-degree camera-up mounting index. Bare gripper/contact geometry is retained; added housing/adapter mass is estimated. Office V7 camera-up cup v3 succeeded natively in 1263 controls (42.1 s), four simulated tactile channels independently audited and packaged; formal acceptance remains pending.
 Latest full CPU gate passed 635 tests, 14 skipped and 420 subtests on 2026-11-17. Folder and screw failed-attempt videos and tactile exports are now published. GPUs0–3 now authorized by user. Fifteen rigid-task scene candidates run or wait in runs/aurora_bench_20261116/grasp_fix_queue.json across all four cards. Native grasp repair validation and the Aurora towel runtime remain pending.
+
 ## 2026-11-15 Receiver Cartesian alignment
 - Source cup native 100 mm lift passed; receiver alignment joint chord swept thumb through the original cup wall at frame 1126.
 - Divide final receiver approach into <=10 mm Cartesian targets, live mesh certification and measured pose waits.

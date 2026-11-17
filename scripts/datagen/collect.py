@@ -166,7 +166,7 @@ def record_episode(env, plugin, output, cfg):
     states, actions = {k: [] for k in keys}, {k: [] for k in keys}
     trajectory = cfg.get("trajectory", True)
     images = {camera: [] for camera in CAMERAS if trajectory}
-    stable, last = 0, None
+    stable, last, frames = 0, None, 0
     to_end = getattr(plugin, "RECORD_TO_END", False)
     doomed = early_abort.for_episode(plugin, episode) if cfg.get("early_abort", True) else None
     for action in itertools.chain(episode.actions(), itertools.repeat(None, plugin.TAIL)):
@@ -174,7 +174,13 @@ def record_episode(env, plugin, output, cfg):
             raise RuntimeError("Expert produced no actions")
         action = last = action if action is not None else last
         if hasattr(episode, "before_action"):
-            episode.before_action(action)
+            try:
+                episode.before_action(action)
+            except Exception as error:
+                # Preserve only actions already dispatched before the safety stop.
+                stable = 0
+                quality["aborted"] = dict(reason=repr(error), frame=frames, dispatched=False)
+                break
         for key in keys:
             states[key].append(np.asarray(obs["state"][key], dtype=np.float32).reshape(-1))
             actions[key].append(np.asarray(action[key], dtype=np.float32).reshape(-1))
@@ -189,7 +195,7 @@ def record_episode(env, plugin, output, cfg):
         if doomed and not stable and (reason := doomed(episode)):
             quality["aborted"] = dict(reason=reason, frame=frames)
             break
-    if not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
+    if frames and not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
         raise ValueError("Non-finite state or action")
     accepted = stable >= plugin.HOLD and bool(env.success[0])
     quality.update(
@@ -202,7 +208,7 @@ def record_episode(env, plugin, output, cfg):
         joint_names=joints,
         **episode.summary(),
     )
-    if trajectory:
+    if trajectory and frames:
         info = dict(frequency=cfg["fps"], env_cfg=cfg["env_cfg"], physics_dt=env.dt, layout=layout_file.name)
         write_trajectory(path, instruction, info, states, actions, images, episode.privileged())
     sidecar.write_text(json.dumps(quality, indent=2) + "\n")
