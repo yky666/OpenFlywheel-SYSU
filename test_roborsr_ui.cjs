@@ -181,3 +181,11 @@ assert.equal(rackContext.nativeRackReplay([{...currentRack,complete_episode_pres
 assert.equal(rackContext.nativeRackReplay([{...currentRack,assetVersion:'historical_planar_folder'}]), undefined);
 assert.equal(rackContext.nativeRackReplay([{...currentRack,independent_audit_passed:false},currentRack]), currentRack);
 console.log('Current rack success selects complete audited insertion evidence');
+
+const schoolTowelHelper = dex1App.slice(dex1App.indexOf('function towelSchoolNotice('), dex1App.indexOf('function towelReplayNote('));
+const schoolTowelContext = {};
+vm.runInNewContext(schoolTowelHelper, schoolTowelContext);
+assert.ok(schoolTowelContext.towelSchoolNotice({native_full_task_success:true,physical_speedup:1.8}).includes('形状通过'));
+assert.ok(schoolTowelContext.towelSchoolNotice({native_full_task_success:false}).includes('判据未通过'));
+assert.ok(!schoolTowelContext.towelSchoolNotice({native_full_task_success:true}).includes('real_scene4_preview_recovered'));
+console.log('School towel notice follows native result independently of speed ratio');

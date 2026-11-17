@@ -1,3 +1,7 @@
+## 2026-11-17 School towel replay status
+School towel notice follows the selected native outcome independently of the measured speed ratio. Completed failed-shape episodes remain explicitly labelled debug.
+58 Web tests and all JavaScript suites pass.
+
 ## 2026-11-17 Dex1 native rack evidence
 Bench selects the current blue-rack native full-task replay when both native completion and independent audit pass. History/debug labels remain for failed or partial clips. Recorded action replay QA remains explicit.
 Native rack selection tests added. Publication requires matching complete native evidence and full video frames.

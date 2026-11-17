@@ -96,6 +96,12 @@ function normalizeMedia(raw) {
   return list.map((item) => ({ ...item, task: taskNames[item.task] || item.task, scene: envScenes[item.canonical_env_cfg] || envScenes[item.env_cfg] || item.scene, video: item.video, poster: item.poster }));
 }
 
+function towelSchoolNotice(entry) {
+  return entry?.native_full_task_success
+    ? '学校实验室完整两折回放，松手后四层形状通过。'
+    : '学校实验室完整两折回放，松手后四层形状判据未通过。';
+}
+
 function towelReplayNote(entry) {
   let result = '最终四层形状未通过，详见下方实际指标。';
   if (entry?.native_full_task_success) {
@@ -130,7 +136,7 @@ function renderVideo() {
   const currentRack = state.task === 'folder' && task().assetUpdate ? nativeRackReplay(entries) : null;
   const entry = entries.find((x) => x.video === state.selectedVideo) || currentRack || acceleratedReplay(entries) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
   const currentEntries = entries.filter((x) => !x.historicalReplay);
-  if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? '本回合使用已记录的 real_scene4_preview_recovered 场景。横向、纵向两折均执行至松手，最终四层形状判据未通过。' : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
+  if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? towelSchoolNotice(entry) : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
   const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed' && (state.task !== 'folder' || x.assetVersion === 'blue_rack_252x257x275'));
   const verified = currentRack || acceleratedReplay(currentEntries) || currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
   for (const [id, target] of [['#latest-debug', latestDebug], ['#verified-replay', verified]]) {
