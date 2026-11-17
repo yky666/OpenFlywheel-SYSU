@@ -157,7 +157,11 @@
     "asset_identity": "Garment/microfiber_towel/00000",
     "robot_identity": "g1d_aurora_lite_ws",
     "source_expert_profile_sha256": "9bf32a358c3ae8283fb4bdf9f9664b045fe2ce12f4c2813f15278388f01768ae",
-    "native_grasp_model": "bilateral contact-qualified no-slip native attachments"
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
+    "dex1_second_corner": {
+      "minimum_patch_span_m": 0.003,
+      "hover_opening": 0.18
+    }
   },
   "g1d_counter": {
     "key": "counter",

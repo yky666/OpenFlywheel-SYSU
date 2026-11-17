@@ -266,6 +266,12 @@ def actions(env, demo):
         commands = list(unchecked_path(targets, steps, grip, phase, offsets))
         yield from validate_commands(commands, phase)
 
+    hover_opening = float(config.get("hover_opening", 1.0))
+    if not np.isfinite(hover_opening) or not 0.18 <= hover_opening <= 1.0:
+        raise ValueError("Hover opening exceeds the bounded approach range")
+    if hover_opening < 1.0:
+        env.contact_grasp.allow_capture = False
+        yield from hold(60, hover_opening, "second_hover_pre_pinch")
     hover_points = {a: pickup[a] + [0, 0, 0.06] for a in arms}
     hover = {}
     for a in arms:
@@ -328,13 +334,15 @@ def actions(env, demo):
         yield from joint_path(
             {arm: stage[side_of(arm)] for arm in arms},
             route_reports[-1].get("stage_steps", [move_steps] * len(stages))[index],
-            1.0,
+            hover_opening,
             "second_hover_route_" + str(index),
         )
     descent = route_reports[-1].get("descent_targets")
     if descent:
-        yield from path({arm: np.asarray(descent[side_of(arm)]) for arm in arms}, 120, 1.0, "second_hover_descend")
-    yield from hold(30, 1.0, "second_hover_settle")
+        yield from path(
+            {arm: np.asarray(descent[side_of(arm)]) for arm in arms}, 120, hover_opening, "second_hover_descend"
+        )
+    yield from hold(30, hover_opening, "second_hover_settle")
     check_pose(hover_points, "hover")
     pre_pinch = {left: float(os.environ.get("LEFT_PRE_PINCH", ".18")), right: 0.18}
     closed = 0.015
