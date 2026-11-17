@@ -26,6 +26,15 @@ def preloaded_opening(finger_positions, robot, advance_m=0.0015):
     return float(np.clip(opening, 0, 1))
 
 
+def release_controls(start, goal, robot):
+    from scripts.g1d.xense_gripper.timing import controls
+
+    if robot.asset_name != "g1d":
+        return controls(45, robot)
+    stroke = abs(goal - start) * abs(robot.gripper_scale[1] - robot.gripper_scale[0])
+    return max(2, int(np.ceil(1.875 * stroke * 30 / 0.064)) + 1)
+
+
 class Expert:
     def __init__(self, env):
         self.env = env
@@ -482,12 +491,15 @@ class Expert:
         offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
         desired_hand = desired_phone * rotation(phone[3:]).inv() * actual_hand
         place = desired_centre - desired_hand.apply(offset)
+        release_opening = 0.90 if self.arm.robot.asset_name == "g1d" else 0.875
         proposals = []
         for release_height in np.arange(0.008, 0.0641, 0.004):
             candidate = place + [0, 0, float(release_height - 0.008)]
             before = int(self.env.take_action_cnt[0])
             try:
-                yield from self.vertical_centred(candidate, desired_hand, "insert_centred", release_opening=0.875)
+                yield from self.vertical_centred(
+                    candidate, desired_hand, "insert_centred", release_opening=release_opening
+                )
             except Exception as exc:
                 if int(self.env.take_action_cnt[0]) != before:
                     raise  # Never retry an executed trajectory or hide a native failure.
@@ -511,11 +523,15 @@ class Expert:
         )
         self.phase = "release"
         start = self.grip
-        for u in np.linspace(0, 1, controls(45, self.arm.robot)):
+        for u in np.linspace(0, 1, release_controls(start, release_opening, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             # Release inside the cavity with a smaller opening; fully open
             # above the rim after withdrawing. Actual contact determines release.
-            self.robot.grip[self.arm.grip_key] = [float(start + (0.875 - start) * s)]
+            self.robot.grip[self.arm.grip_key] = [float(start + (release_opening - start) * s)]
+            yield from self.emit(self.robot.hold | self.robot.grip)
+        for _ in range(20):
+            if not self.state()["phone_robot_contact"]:
+                break
             yield from self.emit(self.robot.hold | self.robot.grip)
         gripper_world, _ = self.safety.geometry.world(self.safety.previous, self.safety.root_pose())
         lowest_gripper_z = min(

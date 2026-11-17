@@ -158,5 +158,6 @@
   "right_grasp_forearm_definition": "elbow_link to wrist_roll_link relative to horizontal",
   "right_endpoint_proposal_sha256": "9adac8aaa76d36365c918489d27e8b8eeb4e030d9a62b14e1da5ec9fa316fe9b",
   "right_grasp_native_quality_validated": false,
-  "dex1_bottle_preload_m": 0.0015
+  "dex1_bottle_preload_m": 0.0015,
+  "dex1_post_separation_bottle_preload_m": 0.00025
 }

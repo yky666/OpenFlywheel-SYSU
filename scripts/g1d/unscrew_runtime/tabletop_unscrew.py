@@ -997,6 +997,7 @@ class DesktopScrew:
             raise RuntimeError("physical_thread_end_not_reached")
         if not self.t.frames[-1]["metrics"]["cap"]["held"]:
             raise RuntimeError("cap_contact_lost_at_thread_end")
+        self.hold("right", 15, "thread_release_settle", carry=True)
         lift_heights = (0.04, 0.06, 0.08, 0.10) if os.environ.get("DEX1_HARDWARE_LIMITS") == "1" else (0.10,)
         separation_axis = np.array([0.0, 0.0, 1.0])
         if os.environ.get("DEX1_HARDWARE_LIMITS") == "1":
@@ -1027,7 +1028,10 @@ class DesktopScrew:
         else:
             raise PlanningFailure("No bounded cap separation lift clears native geometry")
         self.hold("right", 5, "separate_dwell", carry=True)
-        if profile.get("post_separation_bottle_preload_m") is not None:
+        settle_preload = profile.get("post_separation_bottle_preload_m")
+        if left.robot.asset_name == "g1d":
+            settle_preload = profile.get("dex1_post_separation_bottle_preload_m", settle_preload)
+        if settle_preload is not None:
             motor = left.robot
             opening = preload_opening(
                 demo.as_np(self.key.data.joint_pos[0, list(motor.gripper_joint_indices)]),
@@ -1035,7 +1039,7 @@ class DesktopScrew:
                 motor.gripper_scale,
                 motor.gripper_move["sign"],
                 motor.gripper_move["mimic"],
-                preload=float(profile["post_separation_bottle_preload_m"]),
+                preload=float(settle_preload),
                 keep_target=False,
             )
             self.grip("left", opening, 120, "bottle_settle_pressure")

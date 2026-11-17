@@ -270,3 +270,17 @@ def test_release_compensation_follows_the_box_frame_and_keeps_containment_gate()
     )
     np.testing.assert_allclose(delta, [0, 0.0015, 0], atol=1e-12)
     assert shape.profiles()[1]["xy_margin_m"] == 0.002
+
+
+def test_dex1_release_command_rate_respects_the_existing_finger_limit():
+    from types import SimpleNamespace
+
+    from scripts.datagen.original_phone_expert import release_controls
+
+    robot = SimpleNamespace(asset_name="g1d", gripper_scale=[-0.02, 0.0245])
+    for start in (0.0, 0.2, 0.828, 0.899, 0.90):
+        count = release_controls(start, 0.90, robot)
+        u = np.linspace(0, 1, count)
+        smooth = u**3 * (10 + u * (-15 + 6 * u))
+        positions = (start + (0.90 - start) * smooth) * 0.0445
+        assert np.max(np.abs(np.diff(positions))) * 30 <= 0.064 + 1e-10

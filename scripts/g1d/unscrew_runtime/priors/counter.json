@@ -102,5 +102,6 @@
   ],
   "right_grasp_forearm_target_deg": 5,
   "right_grasp_native_quality_validated": false,
-  "dex1_bottle_preload_m": 0.0015
+  "dex1_bottle_preload_m": 0.0015,
+  "dex1_post_separation_bottle_preload_m": 0.00025
 }
