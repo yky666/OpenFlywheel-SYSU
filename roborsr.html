@@ -17,6 +17,7 @@
 <div id="aurora-empty" hidden>该组合的视频尚未生成。</div>
 <p id="aurora-caption" class="footnote"></p>
 <p id="aurora-sensor-note" class="footnote">左右夹爪与四路仿真触觉随主视频同步。指垫中心间距来自记录位姿，接触合力来自 PhysX；触觉图像来自仿真 FEM，硬件标定待验证。</p>
+<button id="aurora-contact-peak" hidden>定位接触峰值</button>
 <div id="aurora-grip-data" class="stats" aria-live="off"></div>
 <div id="aurora-touch" class="videos"></div>
 </div></section>
@@ -223,6 +224,12 @@ function renderAurora() {
           tactile.addEventListener('loadedmetadata',()=>syncAuroraSensors(true));
           panel.append(tactile);
         } else panel.append(node('span','本回合触觉待生成'));
+        const canvas=document.createElement('canvas'); canvas.width=100; canvas.height=175;
+        canvas.id='depth-'+arm+'-'+side; canvas.style.cssText='display:block;width:100%;max-height:260px;object-fit:contain;background:#112c32';
+        canvas.setAttribute('aria-label',cameraNames[channel]+'压入深度热图');
+        panel.append(canvas);
+        panel.append(node('div','压入深度 · 0–1 mm · 5×5区域最大值'));
+        const reading=node('div','形变数据待同步'); reading.id='depth-reading-'+arm+'-'+side; panel.append(reading);
         pads.append(panel);
       }
       group.append(pads); touch.append(group);
@@ -421,6 +428,7 @@ function auroraTelemetrySample(data, time) {
 async function loadAuroraTelemetry(row) {
   const request=++auroraTelemetryRequest;
   auroraTelemetry=null;
+  el('aurora-contact-peak').hidden=true;
   el('aurora-grip-data').replaceChildren(node('p','正在读取本回合夹爪遥测…'));
   if (!row?.frames) {el('aurora-grip-data').replaceChildren();return;}
   try {
@@ -430,6 +438,8 @@ async function loadAuroraTelemetry(row) {
     if (request!==auroraTelemetryRequest) return;
     if (data.case!==row.id || data.attempt!==row.attempt || data.samples.length!==row.frames) throw new Error('遥测与录像回合不匹配');
     auroraTelemetry=data; renderAuroraTelemetry();
+    el('aurora-contact-peak').hidden=!data.samples.some(sample=>sample.pads);
+
   } catch(error) {
     if(request===auroraTelemetryRequest) el('aurora-grip-data').replaceChildren(node('p',error.message));
   }
@@ -437,6 +447,7 @@ async function loadAuroraTelemetry(row) {
 function renderAuroraTelemetry() {
   const sample=auroraTelemetrySample(auroraTelemetry,el('aurora-video').currentTime);
   if (!sample) return;
+  drawAuroraDepth(sample);
   const panel=el('aurora-grip-data'); panel.replaceChildren();
   for (const [arm,label] of [['left','左夹爪'],['right','右夹爪']]) {
     const stat=document.createElement('div'); stat.className='stat'; stat.append(node('span',label+' · 指垫中心间距'));
@@ -450,6 +461,30 @@ function renderAuroraTelemetry() {
     panel.append(stat);
   }
 }
+function drawAuroraDepth(sample) {
+  for(const arm of ['left','right']) for(const side of ['positive','negative']) {
+    const pad=sample.pads?.[arm+'_'+side];
+    const canvas=el('depth-'+arm+'-'+side);
+    if(!canvas) continue;
+    const context=canvas.getContext('2d'); context.fillStyle='#112c32';context.fillRect(0,0,100,175);
+    if(pad) for(const [cell,microns] of pad.depth_um) {
+      context.fillStyle='hsl('+(240*(1-Math.min(1,microns/1000)))+' 90% 50%)';
+      context.fillRect((cell%20)*5,Math.floor(cell/20)*5,5,5);
+    }
+    const reading=el('depth-reading-'+arm+'-'+side);
+    if(reading) reading.textContent=pad?'最大压入 '+pad.max_depth_mm.toFixed(3)+' mm · 接触面积 '+pad.contact_area_percent.toFixed(1)+'%':'形变数据待同步';
+  }
+}
+el('aurora-contact-peak').onclick=()=>{
+  if(!auroraTelemetry) return;
+  let best=0,maximum=0;
+  auroraTelemetry.samples.forEach((sample,index)=>{
+    const value=Math.max(0,...Object.values(sample.pads || {}).map(pad=>pad.max_depth_mm));
+    if(value>maximum){maximum=value;best=index;}
+  });
+  el('aurora-video').pause();
+  el('aurora-video').currentTime=(best+0.5)/auroraTelemetry.fps; syncAuroraSensors(true);
+};
 function syncAuroraSensors(forceSeek=false) {
   const source=el('aurora-video');
   el('aurora-touch').querySelectorAll('video').forEach(video=>{

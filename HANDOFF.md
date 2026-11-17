@@ -1,3 +1,9 @@
+## 2026-11-17 Aurora depth/contact visibility
+Four optical streams change subtly: office cup peak indentation is 0.424/0.256/0.401/0.229 mm, with 868 contact frames per pad. Same-recording source hashes match.
+Added per-frame depth heatmaps using fixed 0–1 mm colour scale, 5x5 max pooling, 1 micrometre quantization, contact-area readings and pause-at-peak navigation. Original optical videos remain synchronized.
+18 recorded episodes republished with measured sparse depth grids. Future episode publication refreshes the telemetry. This remains simulated geometric/FEM tactile observation; hardware calibration and feedback coupling remain unvalidated.
+58 Web tests and existing UI checks pass; real Chrome checks all 25 selections, four depth canvases, zero-contact and peak frames, seek and 1.5x synchronization with 0.098 s maximum measured drift.
+
 ## 2026-11-17 Aurora synchronized sensor replay
 Added visible left/right gripper groups, four simulated tactile videos, measured pad-centre separation and per-pad PhysX normal contact force. Playback, seeking, rate and drift follow the selected RGB episode; telemetry is version-bound to case and attempt.
 Published measured telemetry for 18 selected episodes with source SHA256 and frame counts; unavailable recordings show pending. Publisher utility is ops/publish_aurora_telemetry.py; the current run publisher invokes it after new episode publication. All 18 source hashes match the FEM input records.

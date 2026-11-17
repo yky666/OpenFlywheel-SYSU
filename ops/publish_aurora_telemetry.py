@@ -40,6 +40,35 @@ def convert(rows):
     return samples
 
 
+
+def attach_tactile(samples, directory):
+    import numpy as np
+
+    metrics = [json.loads(line) for line in (directory / "metrics.jsonl").read_text().splitlines()]
+    if len(metrics) != len(samples):
+        raise ValueError("Tactile metric frame count differs")
+    for index, (sample, metric) in enumerate(zip(samples, metrics)):
+        if metric["frame_id"] != index:
+            raise ValueError("Tactile metrics are out of order")
+        with np.load(directory / "packets" / f"{index:05d}.npz") as packet:
+            if int(packet["frame_id"]) != index:
+                raise ValueError("Tactile packet is out of order")
+            depth = -packet["depth_mm"]
+        if depth.shape != (4, 175, 100) or not np.isfinite(depth).all() or depth.max() > 1.00001:
+            raise ValueError("Depth grid exceeds validated tactile dimensions/domain")
+        pooled = depth.reshape(4, 35, 5, 20, 5).max(axis=(2, 4))
+        sample["pads"] = {}
+        for channel_index, channel in enumerate(CHANNELS):
+            values = np.rint(pooled[channel_index].ravel() * 1000).astype(int)
+            cells = np.flatnonzero(values > 0)
+            row = metric["channels"][channel]
+            sample["pads"][channel] = dict(
+                max_depth_mm=round(-row["min_depth_mm"], 6),
+                contact_area_percent=round(100 * row["contact_pixels"] / 17500, 3),
+                depth_um=[[int(cell), int(values[cell])] for cell in cells],
+            )
+    return samples
+
 def publish(base):
     run = base / "runs/aurora_bench_20261116"
     with (run / "publication.lock").open("a") as lock:
@@ -70,7 +99,8 @@ def publish(base):
                     gap_source="Euclidean distance between recorded positive/negative pad centres",
                     force_source="Magnitude of recorded PhysX net normal contact force vector in world frame",
                     simulated=True, hardware_calibration_validated=False,
-                    samples=convert(rows),
+                    depth_grid=dict(rows=35, columns=20, max_mm=1, pooling="5x5 spatial maximum", units="micrometres"),
+                    samples=attach_tactile(convert(rows), source.parents[1] / "tactile"),
                 )
                 target = stage / case["id"] / (case["attempt"] + ".json")
                 target.parent.mkdir(parents=True, exist_ok=True)

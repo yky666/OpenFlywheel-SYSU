@@ -352,3 +352,28 @@ class AuroraMeasuredConversion(unittest.TestCase):
         invalid["native_contact_normal_force_w_n"]["left_positive"] = [float("nan"), 0, 0]
         with self.assertRaises(ValueError):
             convert([invalid])
+
+
+class AuroraDepthGrid(unittest.TestCase):
+    def test_depth_units_and_pooling_preserve_small_contact(self):
+        import numpy as np
+        from ops.publish_aurora_telemetry import attach_tactile
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "packets").mkdir()
+            channels = ("left_positive", "left_negative", "right_positive", "right_negative")
+            depth = np.zeros((4, 175, 100), dtype=np.float32)
+            depth[0, 4, 4] = -0.5
+            np.savez(directory / "packets/00000.npz", frame_id=0, depth_mm=depth)
+            row = dict(frame_id=0, channels={
+                channel: dict(min_depth_mm=-0.5 if index == 0 else 0, contact_pixels=1 if index == 0 else 0)
+                for index, channel in enumerate(channels)
+            })
+            (directory / "metrics.jsonl").write_text(json.dumps(row) + "\n")
+            result = attach_tactile([{}], directory)[0]["pads"]
+            self.assertEqual(result["left_positive"]["depth_um"], [[0, 500]])
+            self.assertEqual(result["left_positive"]["max_depth_mm"], 0.5)
+            self.assertEqual(result["right_negative"]["depth_um"], [])
+            np.savez(directory / "packets/00000.npz", frame_id=3, depth_mm=depth)
+            with self.assertRaises(ValueError):
+                attach_tactile([{}], directory)
