@@ -1,3 +1,8 @@
+## 2026-11-18 Dataset QC artifact reader
+Implemented the stdlib qc_lerobot.DatasetQC reader over ds_qc.py status JSON, summaries and read-only SQLite episode results. Gateway routes /api/qc/ to the data backend; --qc-datasets-root mounts the result tree.
+Added signed gateway tests for authentication, exact-code filtering, paging, read-only access, corrupt results, traversal and HEAD responses. Web Python suite passes73 tests and17 subtests; simulation CPU gate now collects and runs, with613 passed and3 existing platform API compatibility failures.
+This reader displays recorded QC outputs. Native task completion, independent physics/contact audit, action replay and official dataset export are measured separately by the Bench pipeline.
+
 ## 2026-11-17 School towel replay status
 School towel notice follows the selected native outcome independently of the measured speed ratio. Completed failed-shape episodes remain explicitly labelled debug.
 58 Web tests and all JavaScript suites pass.

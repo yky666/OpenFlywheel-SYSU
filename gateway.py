@@ -58,7 +58,7 @@ _page = {}  # etag -> gzip bytes of index.html
 
 
 def backend_of(path, query):
-    if path.startswith(("/api/datasets/", "/api/assets/")):
+    if path.startswith(("/api/datasets/", "/api/assets/", "/api/qc/")):
         return "data"
     if path == "/api/items" and parse_qs(query).get("kind") == ["dataset"]:
         return "data"
