@@ -8,7 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from . import model
-from .corner_fold_finish import wait_for_open
+from .corner_fold_finish import release_open
 from .scene_runtime import body_lift
 from .timing import controls, speed_scale
 
@@ -433,8 +433,7 @@ def actions(env, demo):
     for a in arms:
         if envelopes[a].floor(1.0) > envelopes[a].floor(0.015) + 0.0002:
             raise RuntimeError("Full opening needs additional table clearance")
-    yield from hold(30, 1.0, "second_release")
-    yield from wait_for_open(env, hold, "second_release")
+    yield from release_open(env, hold, "second_release", arms)
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Full opening did not detach both corner grasps")
     # Retain the achieved waist pose and clear the stack vertically. Reversing

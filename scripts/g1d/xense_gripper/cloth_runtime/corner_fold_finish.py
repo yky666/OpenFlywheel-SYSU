@@ -9,6 +9,24 @@ from .gripper_envelope import GripperEnvelope
 from .startup_route_guard import validate
 
 
+def release_open(env, hold, phase, arms):
+    """Open at fixed arm targets with a smooth, bounded jaw stroke."""
+    starts = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
+    strokes = [abs(hand["scale"][1] - hand["scale"][0]) for hand in env.grasp.hands]
+    # The quintic profile peaks at 1.875 times its average velocity.
+    # 40 mm/s stays below the Dex1 native 64 mm/s jaw limit.
+    duration = 1.875 * max(strokes) * (1 - min(starts)) / 0.04
+    count = max(2, int(np.ceil(duration * 30)))
+    for index in range(1, count + 1):
+        u = index / count
+        blend = u**3 * (10 + u * (-15 + 6 * u))
+        # Use a common progress parameter so both jaws finish before withdrawal.
+        openings = {arm: start + (1 - start) * blend for arm, start in zip(arms, starts)}
+        yield from hold(1, openings, phase)
+    yield from wait_for_open(env, hold, phase)
+    yield from hold(15, 1.0, phase)
+
+
 def wait_for_open(env, hold, phase):
     for _ in range(30):
         openings = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]

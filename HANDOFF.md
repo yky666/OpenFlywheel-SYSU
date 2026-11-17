@@ -1,3 +1,8 @@
+## 2026-11-17 Cloth release and withdrawal repair
+Old office/Shanghai R18 shape P95 rises from 35.7/35.0mm before release to 48.0/45.8mm after withdrawal and settling. V6 vertical withdrawal already avoids continued unfolding; its release still transiently adds 3-4mm error.
+Second-fold release now opens each hand from its measured opening through a 40mm/s quintic jaw profile, holds arm targets, confirms actual opening and allows settling before the existing stack-clear vertical withdrawal. First-fold release stays at its proven timing because a smoothed-first-fold probe changed the next grasp geometry and failed the approach guard.
+Full CPU/UI gate passed 714 tests, 14 skips and 422 subtests. Office/Shanghai native V8 full two-fold comparisons wait in runs/dex1_bench_speed_20261117/release_queue.json; the queue and completed-media publisher are running. A different user currently occupies all four GPUs with ~0.9-2GB free per card. Final release metrics, collision audits and updated videos remain pending. Physics-substep cloth self-intersection and recorded-action replay remain pending.
+
 ## 2026-11-17 Dex1 five-task speed and rack repair
 Office, school and Shenzhen beans completed in 14.1/15.6/20.77 s at actual 2.92/2.88/2.12x, independently audited and published as complete 30 Hz videos. Recorded-action replay QA remains pending.
 Hardware URDF joint constraints remain authoritative. Rack candidates use deeper grasps and scene-specific reachable upright endpoints. School loaded pickup adds 20mm forward displacement to clear the torso, with native completion pending. Rejected actions are never dispatched and now preserve prior recordings.

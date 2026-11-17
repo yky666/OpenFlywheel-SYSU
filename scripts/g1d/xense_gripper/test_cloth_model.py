@@ -263,7 +263,37 @@ def test_fold_retreat_waits_for_measured_jaw_opening():
         list(wait_for_open(env, hold, "first_release"))
     directory = Path(__file__).with_name("cloth_runtime")
     assert "wait_for_open(env, partial(joints," in (directory / "corner_fold_finish.py").read_text()
-    assert 'wait_for_open(env, hold, "second_release")' in (directory / "second_fold_corners.py").read_text()
+    assert 'release_open(env, hold, "second_release", arms)' in (directory / "second_fold_corners.py").read_text()
+
+
+def test_release_open_limits_jaw_speed_and_waits_for_actual_opening():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime.corner_fold_finish import release_open
+
+    arms = [object(), object()]
+    commands = []
+    hands = [{"index": index, "scale": (0.0112, 0.0332, 1)} for index in range(2)]
+    initial = [0.05, 0.12]
+    measured = initial.copy()
+    access = SimpleNamespace(hands=hands, _openness=lambda hand: [measured[hand["index"]]])
+    env = SimpleNamespace(grasp=access)
+
+    def hold(count, opening, phase):
+        targets = [opening[arm] for arm in arms] if isinstance(opening, dict) else [opening] * 2
+        for _ in range(count):
+            commands.append(targets)
+            for index, goal in enumerate(targets):
+                measured[index] += np.clip(goal - measured[index], -0.03, 0.03)
+            yield {"opening": targets, "phase": phase}
+
+    result = list(release_open(env, hold, "second_release", arms))
+    speeds = np.diff(np.vstack([initial, commands]), axis=0) * 0.022 * 30
+    assert np.all(speeds >= -1e-12) and np.max(speeds) <= 0.04
+    assert min(measured) >= 0.98 and commands[-1] == [1.0, 1.0]
+    assert all(command["phase"] == "second_release" for command in result)
 
 
 def test_vertical_retreat_clears_the_observed_stack_height():
