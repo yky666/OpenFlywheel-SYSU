@@ -418,7 +418,8 @@ class Expert:
                 lift_hand = Rotation.from_euler("x", 10, degrees=True) * hand
                 yield from self.move(lift_origin + [0, 0, 0.07], lift_hand, 60, "lift")
             else:
-                yield from self.move(lift_origin + [0, 0, 0.06], hand, 120, "lift")
+                lift_height = 0.07 if canonical == "g1d_counter" else 0.06
+                yield from self.move(lift_origin + [0, 0, lift_height], hand, 120, "lift")
         else:
             yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
         yield from self.hold(15, "lift_dwell")
