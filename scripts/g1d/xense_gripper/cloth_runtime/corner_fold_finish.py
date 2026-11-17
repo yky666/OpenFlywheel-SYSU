@@ -8,31 +8,33 @@ from .gripper_envelope import GripperEnvelope
 from .startup_route_guard import validate
 
 
-def release_open(env, hold, phase, arms):
+def release_open(env, hold, phase, arms, target=1.0):
     """Open at fixed arm targets with a smooth, bounded jaw stroke."""
     starts = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
+    if not np.isfinite(target) or not max(starts) <= target <= 1.0:
+        raise ValueError("Release target must open both measured jaws within their stroke")
     strokes = [abs(hand["scale"][1] - hand["scale"][0]) for hand in env.grasp.hands]
     # The quintic profile peaks at 1.875 times its average velocity.
     # 40 mm/s stays below the Dex1 native 64 mm/s jaw limit.
-    duration = 1.875 * max(strokes) * (1 - min(starts)) / 0.04
+    duration = 1.875 * max(stroke * (target - start) for stroke, start in zip(strokes, starts)) / 0.04
     count = max(2, int(np.ceil(duration * 30)))
     for index in range(1, count + 1):
         u = index / count
         blend = u**3 * (10 + u * (-15 + 6 * u))
-        # Use a common progress parameter so both jaws finish before withdrawal.
-        openings = {arm: start + (1 - start) * blend for arm, start in zip(arms, starts)}
+        # Use a common progress parameter so both jaws reach the requested release opening.
+        openings = {arm: start + (target - start) * blend for arm, start in zip(arms, starts)}
         yield from hold(1, openings, phase)
-    yield from wait_for_open(env, hold, phase)
-    yield from hold(15, 1.0, phase)
+    yield from wait_for_open(env, hold, phase, target)
+    yield from hold(15, target, phase)
 
 
-def wait_for_open(env, hold, phase):
+def wait_for_open(env, hold, phase, target=1.0):
     for _ in range(30):
         openings = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
-        if min(openings) >= 0.98:
+        if min(openings) >= target - 0.02:
             return
-        yield from hold(2, 1.0, phase)
-    raise RuntimeError("Actual grippers did not fully open before retreat")
+        yield from hold(2, target, phase)
+    raise RuntimeError("Actual grippers did not reach the release opening")
 
 
 def actions(env, demo, arms, rotations, origin, table, rest, path, joints, closed, root, kin, safe_goals):

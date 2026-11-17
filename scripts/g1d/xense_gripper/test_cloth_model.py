@@ -259,10 +259,11 @@ def test_fold_retreat_waits_for_measured_jaw_opening():
     assert len(commands) == 4 and all(row["phase"] == "second_release" for row in commands)
     assert list(wait_for_open(env, hold, "first_release")) == []
     env.grasp._openness = lambda hand: [0.70]
-    with pytest.raises(RuntimeError, match="Actual grippers did not fully open"):
+    with pytest.raises(RuntimeError, match="Actual grippers did not reach the release opening"):
         list(wait_for_open(env, hold, "first_release"))
     directory = Path(__file__).with_name("cloth_runtime")
-    assert 'release_open(env, hold, "second_release", arms)' in (directory / "second_fold_corners.py").read_text()
+    source = (directory / "second_fold_corners.py").read_text()
+    assert 'release_open(env, hold, "second_release", arms, target=release_grip)' in source
 
 
 def test_release_open_limits_jaw_speed_and_waits_for_actual_opening():
@@ -306,3 +307,36 @@ def test_vertical_retreat_clears_the_observed_stack_height():
     relative_bottom = envelope.table + envelope.clearance - envelope.floor(1.0)
     assert abs(height + relative_bottom - 0.725) < 1e-12
     assert abs(envelope.clearance_height(0.74) - height - 0.02) < 1e-12
+
+
+def test_partial_release_stops_before_full_opening_and_retains_speed_bound():
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+
+    from scripts.g1d.xense_gripper.cloth_runtime.corner_fold_finish import release_open
+
+    arms = [object(), object()]
+    initial = np.array([0.03, 0.05])
+    measured = initial.copy()
+    hands = [{"index": index, "scale": (-0.02, 0.0245)} for index in range(2)]
+    env = SimpleNamespace(grasp=SimpleNamespace(hands=hands, _openness=lambda hand: [measured[hand["index"]]]))
+    commands = []
+
+    def hold(count, opening, phase):
+        targets = [opening[arm] for arm in arms] if isinstance(opening, dict) else [opening] * 2
+        for _ in range(count):
+            measured[:] += np.clip(np.asarray(targets) - measured, -0.01, 0.01)
+            commands.append(targets)
+            yield targets
+
+    list(release_open(env, hold, "second_release", arms, target=0.12))
+    assert np.allclose(measured, 0.12)
+    assert np.max(commands) <= 0.12
+    assert np.min(measured - initial) > 0.025
+    velocities = np.diff(np.vstack([initial, commands]), axis=0) * 0.0445 * 30
+    assert np.max(velocities) <= 0.04
+    for target in [0.01, 1.1, float("nan")]:
+        with pytest.raises(ValueError, match="Release target"):
+            list(release_open(env, hold, "second_release", arms, target=target))

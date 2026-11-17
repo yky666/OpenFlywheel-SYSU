@@ -1,3 +1,7 @@
+## 2026-11-17 partial opening after School fold
+School V8 completed both corner folds with bilateral two-layer acquisition. Shape P95 rose18.9→43.4mm during full opening, then settled41.6mm. New School/Counter release opens to0.12, confirms detachment, clears observed stack vertically, then fully opens. Earlier folding commands preserved.
+717 tests,14 skipped,422 subtests and all UI suites pass. School V9 native verification waits for GPU memory.
+
 ## 2026-11-17 remaining Dex1 scenes
 School native cloth acquired both second-fold corners and reached release. Shenzhen70deg missed the lower layer at the far corner;35deg/150deg office prior passed fresh-checkpoint approach and closing geometry and is queued for native contact validation. First-fold source preserved.
 School folder177deg middle-slot endpoint and full carried guide pass existing2mm CAD buffers offline. Native verification queued; other rack scenes lower the column before entry, with Office retaining its feasible lateral grasp. Full native videos publish only after audit.

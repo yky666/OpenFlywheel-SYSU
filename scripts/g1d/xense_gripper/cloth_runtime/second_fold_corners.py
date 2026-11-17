@@ -429,13 +429,14 @@ def actions(env, demo):
     body["waist_joint_state"] = [frames[-1]["torso_Joint"], frames[-1]["Yaw_Joint"]]
     yield from hold(60, closed, "second_place")
     # Both closing axes lie in the tabletop plane at these tool orientations.
-    # Fully release the four-layer stack before retracing the reached arc.
+    # Detach both measured corner grasps before clearing the stack vertically.
     for a in arms:
         if envelopes[a].floor(1.0) > envelopes[a].floor(0.015) + 0.0002:
             raise RuntimeError("Full opening needs additional table clearance")
-    yield from release_open(env, hold, "second_release", arms)
+    release_grip = float(config.get("release_opening", 1.0))
+    yield from release_open(env, hold, "second_release", arms, target=release_grip)
     if any(env.grasp.held_nodes(0)):
-        raise RuntimeError("Full opening did not detach both corner grasps")
+        raise RuntimeError("Release opening did not detach both corner grasps")
     # Retain the achieved waist pose and clear the stack vertically. Reversing
     # the low arc with open fingers swept through and unfolded the placed cloth.
     planned_body.update(torso_Joint=frames[-1]["torso_Joint"], Yaw_Joint=frames[-1]["Yaw_Joint"])
@@ -443,6 +444,8 @@ def actions(env, demo):
     retreat = {a: a.grasp_point().copy() for a in arms}
     for a in arms:
         retreat[a][2] = max(retreat[a][2], envelopes[a].clearance_height(surface_top))
-    yield from path(retreat, 120, 1.0, "second_retreat")
+    yield from path(retreat, 120, release_grip, "second_retreat")
     check_pose(retreat, "retreat")
+    if release_grip < 1.0:
+        yield from release_open(env, hold, "second_clear_open", arms)
     yield from hold(90, 1.0, "released")
