@@ -56,13 +56,17 @@ def publish(base):
                     report.append(dict(case=case["id"], status="recording_unavailable"))
                     continue
                 content = source.read_bytes()
+                digest = hashlib.sha256(content).hexdigest()
+                touch = json.loads((source.parents[1] / "tactile/report.json").read_text())
+                if touch.get("source_frames_sha256") != digest or touch.get("frames") != case["frames"]:
+                    raise ValueError("Tactile and gripper telemetry originate from different recordings")
                 rows = [json.loads(line) for line in content.splitlines()]
                 if len(rows) != case["frames"]:
                     raise ValueError("Published replay and recording frame count differ")
                 payload = dict(
                     schema="roborsr.aurora_telemetry.v1",
                     case=case["id"], attempt=case["attempt"], fps=30,
-                    source_sha256=hashlib.sha256(content).hexdigest(),
+                    source_sha256=digest,
                     gap_source="Euclidean distance between recorded positive/negative pad centres",
                     force_source="Magnitude of recorded PhysX net normal contact force vector in world frame",
                     simulated=True, hardware_calibration_validated=False,

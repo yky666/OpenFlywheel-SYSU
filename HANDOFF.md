@@ -1,7 +1,7 @@
 ## 2026-11-17 Aurora synchronized sensor replay
 Added visible left/right gripper groups, four simulated tactile videos, measured pad-centre separation and per-pad PhysX normal contact force. Playback, seeking, rate and drift follow the selected RGB episode; telemetry is version-bound to case and attempt.
-Published measured telemetry for 18 selected episodes with source SHA256 and frame counts; unavailable recordings show pending. Publisher utility is ops/publish_aurora_telemetry.py and must run after new Aurora episode publication.
-Validation includes 16 route tests, existing Bench UI checks and real Chrome across 25 selections. Two meters/four videos render, 20 s seek and 1.5x playback synchronize with measured max drift 0.104 s; no page errors.
+Published measured telemetry for 18 selected episodes with source SHA256 and frame counts; unavailable recordings show pending. Publisher utility is ops/publish_aurora_telemetry.py; the current run publisher invokes it after new episode publication. All 18 source hashes match the FEM input records.
+Validation includes 57 Web tests, existing Bench UI checks and real Chrome across 25 selections. Two meters/four videos render, 20 s seek and 1.5x playback synchronize with measured max drift 0.104 s; no page errors.
 Simulation FEM imagery and PhysX force provenance are labeled; hardware calibration and full task QA retain their current evidence status.
 
 ## 2026-11-17 Dex1 accelerated expert progress
