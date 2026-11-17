@@ -484,6 +484,7 @@ class ScrewTask(BimanualScrewProbe):
         closure = ContactClosure(
             arm.robot.gripper_joints_name,
             preload_rad=frame.get("closure_preload_rad", 0.005),
+            preload_by_digit_rad=frame.get("closure_preload_by_digit_rad"),
             confirmation_frames=1,
             recovery_step_rad=frame.get("closure_recovery_step_rad", 0.003),
             balance_digits=("thumb", "index"),

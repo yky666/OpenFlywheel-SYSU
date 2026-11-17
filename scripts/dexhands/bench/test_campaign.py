@@ -1,6 +1,7 @@
 """A platform restart must not terminate the experiment progress publisher."""
 
 import ast
+import hashlib
 import inspect
 import json
 from pathlib import Path
@@ -13,6 +14,15 @@ from scripts.dexhands.bench import campaign
 
 
 class PublisherRecovery(unittest.TestCase):
+    def test_recorded_camera_configuration_is_frozen(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary)
+            (run / "manifest.json").write_text(json.dumps({"cases": []}))
+            with patch.object(campaign, "RUN", run):
+                fingerprints = campaign.contract_fingerprints()
+            camera = "env_cfg/camera/g1d_dexhands_camera.yml"
+            self.assertEqual(fingerprints[camera], hashlib.sha256((campaign.ROOT / camera).read_bytes()).hexdigest())
+
     def test_bimanual_cap_cannot_dispatch_old_single_hand_search(self):
         with self.assertRaisesRegex(AssertionError, "bilateral entry"):
             campaign.preflight_case(dict(cap_bimanual_probe=True, expert_variant="prop_signed_frame_v1"))

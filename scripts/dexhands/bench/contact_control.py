@@ -66,7 +66,15 @@ def preshape_waypoints(start, target, names, order):
 
 
 class ContactClosure:
-    def __init__(self, names, preload_rad=0.0, confirmation_frames=2, recovery_step_rad=0.0, balance_digits=()):
+    def __init__(
+        self,
+        names,
+        preload_rad=0.0,
+        confirmation_frames=2,
+        recovery_step_rad=0.0,
+        balance_digits=(),
+        preload_by_digit_rad=None,
+    ):
         if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
             raise ValueError("Bounded closure preload required")
         if type(confirmation_frames) is not int or confirmation_frames < 1:
@@ -77,6 +85,13 @@ class ContactClosure:
         self.confirmation_frames = confirmation_frames
         self.preload_rad = float(preload_rad)
         self.indices = digit_indices(names)
+        overrides = {} if preload_by_digit_rad is None else preload_by_digit_rad
+        if not isinstance(overrides, dict) or not set(overrides) <= set(self.indices):
+            raise ValueError("Registered digit names required for closure preload")
+        values = np.asarray(list(overrides.values()), dtype=float)
+        if values.shape != (len(overrides),) or not np.isfinite(values).all() or np.any((values < 0) | (values > 0.08)):
+            raise ValueError("Bounded finite per-digit closure preload required")
+        self.preload_by_digit_rad = dict(zip(overrides, values.tolist()))
         self.balance_digits = tuple(balance_digits)
         if len(set(self.balance_digits)) != len(self.balance_digits) or not set(self.balance_digits) <= set(
             self.indices
@@ -98,9 +113,9 @@ class ContactClosure:
         both = set(self.balance_digits) <= set(fingers)
         self.balanced_frames = self.balanced_frames + 1 if both else 0
         self.balanced |= self.balanced_frames >= 2
-        preload = self.preload_rad if self.balanced else 0.0
         recovery = self.recovery_step_rad if self.balanced else 0.0
         for digit, indices in self.indices.items():
+            preload = self.preload_by_digit_rad.get(digit, self.preload_rad) if self.balanced else 0.0
             self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
             if self.counts[digit] >= self.confirmation_frames and digit not in self.latched:
                 self.latched[digit] = anchor[indices].copy()

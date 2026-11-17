@@ -12,5 +12,5 @@
 	branch = main
 [submodule "BanzhiFlywheelWeb"]
 	path = BanzhiFlywheelWeb
-	url = https://github.com/Zheng-Chong/BanzhiFlywheelWeb.git
-	branch = main
+	url = https://github.com/yky666/BanzhiFlywheel-SYSU.git
+	branch = web/qc-results-20261118

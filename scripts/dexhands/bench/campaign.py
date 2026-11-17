@@ -134,6 +134,7 @@ def contract_fingerprints():
         "scripts/dexhands/bench/test_measured_hands.py",
         "scripts/dexhands/bench/shared_gpu_once.py",
         "env_cfg/robot/_robot_info.json",
+        "env_cfg/camera/g1d_dexhands_camera.yml",
     }
     names.update(
         str(path.relative_to(ROOT))

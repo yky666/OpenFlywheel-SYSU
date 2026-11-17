@@ -12,6 +12,45 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_per_digit_preload_preserves_independent_contact_anchors(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(
+            names, preload_rad=0.0075, confirmation_frames=1, preload_by_digit_rad={"middle": 0.012}
+        )
+        actual = np.array([0.1, 0.2, 0.3, 0, 0])
+        target = closure.update(np.ones(5), actual, ["thumb", "index", "middle"], measured=actual)
+        np.testing.assert_allclose(target[:3], actual[:3] + [0.0075, 0.0075, 0.012])
+        np.testing.assert_allclose(target[3:], [1, 1])
+        again = closure.update(np.ones(5), target, ["thumb", "index", "middle"], measured=actual + 0.05)
+        np.testing.assert_array_equal(again, target)
+
+    def test_per_digit_preload_waits_for_bilateral_contact(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(
+            names,
+            confirmation_frames=1,
+            balance_digits=("thumb", "index"),
+            preload_by_digit_rad={"thumb": 0.006, "middle": 0.012},
+        )
+        first = closure.update(np.ones(5), np.zeros(5), ["thumb"], measured=np.zeros(5))
+        self.assertEqual(first[0], 0)
+        for _ in range(2):
+            held = closure.update(np.ones(5), first, ["thumb", "index", "middle"], measured=np.zeros(5))
+        np.testing.assert_allclose(held[:3], [0.006, 0, 0.012])
+
+    def test_per_digit_preload_rejects_unknown_or_invalid_values(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        for invalid in [
+            {"palm": 0.01},
+            {"middle": -0.01},
+            {"middle": 0.09},
+            {"middle": float("nan")},
+            {"middle": [0.01]},
+            [0.01],
+        ]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                ContactClosure(names, preload_by_digit_rad=invalid)
+
     def test_balanced_closure_bridges_unloaded_contact_offset_in_small_steps(self):
         names = ["thumb", "index", "middle", "ring", "pinky"]
         closure = ContactClosure(
