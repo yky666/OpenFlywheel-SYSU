@@ -64,6 +64,10 @@ class GripperEnvelope:
         # Linear interpolation of its samples is a conservative upper bound.
         return float(np.interp(np.clip(opening, 0.0, 1.0), self.openings, self.floor_heights))
 
+    def clearance_height(self, surface_top, opening=1.0, margin=0.005):
+        """TCP height that clears the observed surface with the complete tool."""
+        return float(surface_top + margin + self.floor(opening) - self.table - self.clearance)
+
     def pinch_height(self, layer_points, nominal):
         low, high = np.min(layer_points[:, 2]), np.max(layer_points[:, 2])
         upper = float(low - np.max(self.inner_ranges[:, 0]) - self.clearance)

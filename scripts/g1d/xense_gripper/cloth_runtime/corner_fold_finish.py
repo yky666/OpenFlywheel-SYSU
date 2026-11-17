@@ -1,11 +1,21 @@
 """Fold the near corners, then retreat through previously reached arm poses."""
 
+from functools import partial
 import json
 
 import numpy as np
 
 from .gripper_envelope import GripperEnvelope
 from .startup_route_guard import validate
+
+
+def wait_for_open(env, hold, phase):
+    for _ in range(30):
+        openings = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
+        if min(openings) >= 0.98:
+            return
+        yield from hold(2, 1.0, phase)
+    raise RuntimeError("Actual grippers did not fully open before retreat")
 
 
 def actions(env, demo, arms, rotations, origin, table, rest, path, joints, closed, root, kin, safe_goals):
@@ -44,9 +54,14 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
         if envelopes[arm].floor(1.0) > envelopes[arm].floor(closed) + 0.0002:
             raise RuntimeError("Stationary full opening needs additional table clearance")
     yield from joints({arm: arm.q() for arm in arms}, 30, 1.0, "first_release")
+    yield from wait_for_open(env, partial(joints, {arm: arm.q() for arm in arms}), "first_release")
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Corner release did not free both hands")
-    yield from path({arm: arm.grasp_point() + [0, 0, 0.025] for arm in arms}, 15, 1.0, "first_release_lift")
+    surface_top = float(env.grasp.nodes(0)[:, 2].max())
+    retreat = {arm: arm.grasp_point().copy() for arm in arms}
+    for arm in arms:
+        retreat[arm][2] = max(retreat[arm][2], envelopes[arm].clearance_height(surface_top))
+    yield from path(retreat, 15, 1.0, "first_release_lift")
 
     data = arms[0].key.data
     values = {name: float(data.joint_pos[0, index]) for index, name in enumerate(arms[0].key.joint_names)}

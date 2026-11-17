@@ -1,7 +1,7 @@
 ## 2026-11-17 Dex1 five-task speed and rack repair
 Office/Shenzhen cups passed native completion and frozen-source independent audit at 14.1/20.77 s, 2.92x/2.12x historical full replays. Both videos are public Bench preferred native replays. Recorded-action replay QA is pending.
-Shared experts implement registered URDF bounds, box-frame release compensation, loaded rack grip pressure, contact-reachable cloth corners and native screw finishing. Cloth withdrawal waits for measured jaw opening and clears vertically.
-Latest CPU gate passed 706 tests, 14 skips and 420 subtests. Full native verification of the remaining 23 scene/task pairs is pending in runs/dex1_bench_speed_20261117.
+Shared experts implement registered URDF bounds, box-frame release compensation, loaded rack grip pressure, contact-reachable cloth corners and native screw finishing. Both cloth releases wait for measured jaw opening. Vertical withdrawal derives its clearance from the observed stack and complete gripper envelope.
+Latest CPU gate passed 707 tests, 14 skips and 420 subtests. Full native verification of the remaining 23 scene/task pairs is pending in runs/dex1_bench_speed_20261117.
 Each new launch freezes its source and selected layout. Candidate rack station/overhang layouts and School phone box adaptation await native validation and platform preset publication.
 
 # 2026-11-16 Aurora Lite expert collection

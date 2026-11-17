@@ -8,6 +8,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from . import model
+from .corner_fold_finish import wait_for_open
 from .scene_runtime import body_lift
 from .timing import controls, speed_scale
 
@@ -425,19 +426,16 @@ def actions(env, demo):
         if envelopes[a].floor(1.0) > envelopes[a].floor(0.015) + 0.0002:
             raise RuntimeError("Full opening needs additional table clearance")
     yield from hold(30, 1.0, "second_release")
-    for _ in range(30):
-        openings = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
-        if min(openings) >= 0.98:
-            break
-        yield from hold(2, 1.0, "second_release")
-    else:
-        raise RuntimeError("Actual grippers did not fully open before retreat")
+    yield from wait_for_open(env, hold, "second_release")
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Full opening did not detach both corner grasps")
     # Retain the achieved waist pose and clear the stack vertically. Reversing
     # the low arc with open fingers swept through and unfolded the placed cloth.
     planned_body.update(torso_Joint=frames[-1]["torso_Joint"], Yaw_Joint=frames[-1]["Yaw_Joint"])
-    retreat = {a: a.grasp_point() + [0, 0, 0.08] for a in arms}
+    surface_top = float(env.grasp.nodes(0)[:, 2].max())
+    retreat = {a: a.grasp_point().copy() for a in arms}
+    for a in arms:
+        retreat[a][2] = max(retreat[a][2], envelopes[a].clearance_height(surface_top))
     yield from path(retreat, 120, 1.0, "second_retreat")
     check_pose(retreat, "retreat")
     yield from hold(90, 1.0, "released")

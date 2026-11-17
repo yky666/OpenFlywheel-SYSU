@@ -237,26 +237,14 @@ def test_dex1_scene_contact_override_preserves_other_body_priors(tmp_path, monke
     assert aurora["tool_pitch_deg"] == 70 and "right_tool_yaw_deg" not in aurora
 
 
-def test_second_retreat_waits_for_measured_jaw_opening():
-    import ast
+def test_fold_retreat_waits_for_measured_jaw_opening():
     from pathlib import Path
     from types import SimpleNamespace
 
     import pytest
 
-    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
-    tree = ast.parse(source.read_text())
-    loop = next(
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.For) and "Actual grippers did not fully open before retreat" in ast.unparse(node)
-    )
-    function = ast.parse("def release(env, hold): pass").body[0]
-    function.body = [loop]
-    namespace = {}
-    exec(
-        compile(ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[])), str(source), "exec"), namespace
-    )
+    from scripts.g1d.xense_gripper.cloth_runtime.corner_fold_finish import wait_for_open
+
     step = [0]
     positions = [0.71, 0.80, 0.90, 0.97, 0.99]
     env = SimpleNamespace(
@@ -267,9 +255,25 @@ def test_second_retreat_waits_for_measured_jaw_opening():
         step[0] += 1
         yield {"opening": opening, "phase": phase}
 
-    commands = list(namespace["release"](env, hold))
+    commands = list(wait_for_open(env, hold, "second_release"))
     assert len(commands) == 4 and all(row["phase"] == "second_release" for row in commands)
-    assert list(namespace["release"](env, hold)) == []
+    assert list(wait_for_open(env, hold, "first_release")) == []
     env.grasp._openness = lambda hand: [0.70]
     with pytest.raises(RuntimeError, match="Actual grippers did not fully open"):
-        list(namespace["release"](env, hold))
+        list(wait_for_open(env, hold, "first_release"))
+    directory = Path(__file__).with_name("cloth_runtime")
+    assert "wait_for_open(env, partial(joints," in (directory / "corner_fold_finish.py").read_text()
+    assert 'wait_for_open(env, hold, "second_release")' in (directory / "second_fold_corners.py").read_text()
+
+
+def test_vertical_retreat_clears_the_observed_stack_height():
+    from scripts.g1d.xense_gripper.cloth_runtime.gripper_envelope import GripperEnvelope
+
+    envelope = GripperEnvelope.__new__(GripperEnvelope)
+    envelope.table = 0.7
+    envelope.clearance = 0.001
+    envelope.floor = lambda opening: 0.73
+    height = envelope.clearance_height(0.72)
+    relative_bottom = envelope.table + envelope.clearance - envelope.floor(1.0)
+    assert abs(height + relative_bottom - 0.725) < 1e-12
+    assert abs(envelope.clearance_height(0.74) - height - 0.02) < 1e-12
