@@ -91,7 +91,12 @@ class FolderTask(PhoneTask):
             count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.015)))
             for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
                 planner = self.planners[arm.arm_key]
-                planner.preferred_seeds = [arm.q().copy()]
+                # Retain the admitted grasp branches when solving intermediate
+                # Cartesian poses. A local-only seed can fold the wrist into itself.
+                source_goals = self.case.get("forehand_grasp_frame", {}).get("goals", {})
+                planner.preferred_seeds = [arm.q().copy()] + [
+                    np.asarray(goal, dtype=float) for goal in source_goals.values()
+                ]
                 planner.previous_goal = arm.q().copy()
                 planner.goal_cache.clear()
                 self.refresh_folder_guard(arm)
