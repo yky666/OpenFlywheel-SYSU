@@ -165,7 +165,7 @@ class Expert:
         planner.limits[:, 1] = np.minimum(planner.limits[:, 1], dispatch_bounds[:, 1] - 1e-6)
         planner.prev_velocity = self.safety.guard.prev_velocity[self.arm.arm_key].copy()
         joint_transfer = (
-            phase in {"transfer", "withdraw_clearance", "pinch_hover_shift"}
+            phase in {"transfer", "align_above_box", "withdraw_clearance", "pinch_hover_shift"}
             and float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0")) != 0
         )
         if phase == "approach" or joint_transfer:
@@ -454,6 +454,34 @@ class Expert:
         yield from self.clearance_move(place, desired_hand, 150, "transfer", (0.12, 0.10, 0.08, 0.06, 0.04, 0.02))
         if not self.state()["held"]:
             raise RuntimeError("Measured grip lost during transfer")
+        # Off-centre native grips can rotate within the jaws during transfer.
+        # Correct that measured drift above the rim before planning insertion.
+        for _ in range(2):
+            state = self.state()
+            phone = np.asarray(state["phone_pose"])
+            angle = float(np.degrees((desired_phone * rotation(phone[3:]).inv()).magnitude()))
+            if angle <= 3.0:
+                break
+            yield from self.hold(15, "transfer_settle")
+            state = self.state()
+            if not state["held"]:
+                raise RuntimeError("Measured grip lost before above-box alignment")
+            phone = np.asarray(state["phone_pose"])
+            actual_hand = self.arm.pose()[1]
+            offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
+            desired_hand = desired_phone * rotation(phone[3:]).inv() * actual_hand
+            aligned_point = phone[:3] - desired_hand.apply(offset)
+            yield from self.move(aligned_point, desired_hand, 60, "align_above_box", tolerance=0.0006)
+        state = self.state()
+        phone = np.asarray(state["phone_pose"])
+        angle = float(np.degrees((desired_phone * rotation(phone[3:]).inv()).magnitude()))
+        self.report(above_box_phone_alignment_error_deg=angle)
+        if not state["held"]:
+            raise RuntimeError("Measured grip lost during above-box alignment")
+        actual_hand = self.arm.pose()[1]
+        offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
+        desired_hand = desired_phone * rotation(phone[3:]).inv() * actual_hand
+        place = desired_centre - desired_hand.apply(offset)
         proposals = []
         for release_height in np.arange(0.008, 0.0641, 0.004):
             candidate = place + [0, 0, float(release_height - 0.008)]
