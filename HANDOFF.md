@@ -1,3 +1,8 @@
+## 2026-11-17 second-fold terminal clearance
+School pilot adds10mm clearance through a quintic blend over the final quarter of the second-fold arc, then uses partial opening, vertical withdrawal and full opening above the stack. Earlier arc geometry retained; other scenes await a successful School native run before prior transfer.
+718 tests,14 skipped,422 subtests and all UI suites pass. Regenerated School native-grasp arc passes180 CAD command frames with2.098mm minimum table clearance. Native shape/contact/release validation remains pending.
+Entry runs/dex1_bench_speed_20261117/multiscene_repair_queue.json, School attempt dex1_g1d_school_cloth_tail_clearance_v11. Existing foreign training PIDs3538483–3538486 remain active after their allocation spike caused V9 PhysX startup OOM; queue resumes after those processes exit.
+
 ## 2026-11-17 partial opening after School fold
 School V8 completed both corner folds with bilateral two-layer acquisition. Shape P95 rose18.9→43.4mm during full opening, then settled41.6mm. New School/Counter release opens to0.12, confirms detachment, clears observed stack vertically, then fully opens. Earlier folding commands preserved.
 717 tests,14 skipped,422 subtests and all UI suites pass. School V9 native verification waits for GPU memory.

@@ -413,6 +413,7 @@ def actions(env, demo):
         yaw_bias=yaw_bias,
         placement_floor_m=float(config.get("minimum_node_height_m", 0.008)),
         waist_pitch_arc_delta_rad=float(config.get("waist_pitch_arc_delta_rad", 0.0)),
+        terminal_clearance_m=float(config.get("terminal_clearance_m", 0.0)),
     )
 
     def commands_for(states, grip):

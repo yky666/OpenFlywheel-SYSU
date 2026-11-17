@@ -340,3 +340,48 @@ def test_partial_release_stops_before_full_opening_and_retains_speed_bound():
     for target in [0.01, 1.1, float("nan")]:
         with pytest.raises(ValueError, match="Release target"):
             list(release_open(env, hold, "second_release", arms, target=target))
+
+
+def test_second_corner_terminal_clearance_preserves_earlier_arc(monkeypatch):
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+    from scipy.spatial.transform import Rotation
+
+    from scripts.g1d.xense_gripper.cloth_runtime import corner_motion
+
+    monkeypatch.setattr(corner_motion, "speed_scale", lambda: 1.0)
+    monkeypatch.setattr(corner_motion, "solve", lambda kin, side, point, rotation, seed: np.asarray(point))
+    initial = {"left0": 0.15, "left1": -0.4, "left2": 0.78, "right0": 0.15, "right1": -0.3, "right2": 0.78}
+    initial.update(Yaw_Joint=0.55, torso_Joint=-0.3)
+    kin = SimpleNamespace(DEFAULT={}, arm_names=lambda side: [side + str(axis) for axis in range(3)])
+    arguments = dict(
+        kinematics=kin,
+        initial=initial,
+        starts={"left": np.array([0.15, -0.4, 0.78]), "right": np.array([0.15, -0.3, 0.78])},
+        offsets={side: np.zeros(3) for side in ("left", "right")},
+        radii={side: 0.15 for side in ("left", "right")},
+        center=np.array([0.0, 0.0, 0.75]),
+        rotations={side: Rotation.identity() for side in ("left", "right")},
+        envelopes={side: SimpleNamespace(floor=lambda opening: 0.75) for side in ("left", "right")},
+        openings={side: 0.04 for side in ("left", "right")},
+        moving_sign=1,
+        table=0.75,
+        placement_floor_m=0.008,
+        yaw_amplitude=0.3,
+    )
+    original, _ = corner_motion.corner_arc_frames(**arguments)
+    raised, _ = corner_motion.corner_arc_frames(**arguments, terminal_clearance_m=0.01)
+    assert len(original) == len(raised) == 360
+    assert original[:270] == raised[:270]
+    for old, new in zip(original, raised):
+        for side in ("left", "right"):
+            assert old[side + "0"] == new[side + "0"]
+            assert old[side + "1"] == new[side + "1"]
+            assert new[side + "2"] >= old[side + "2"] - 1e-12
+    for side in ("left", "right"):
+        assert raised[-1][side + "2"] - original[-1][side + "2"] == pytest.approx(0.01)
+    for value in [-0.01, float("nan"), float("inf")]:
+        with pytest.raises(ValueError, match="Terminal cloth clearance"):
+            corner_motion.corner_arc_frames(**arguments, terminal_clearance_m=value)

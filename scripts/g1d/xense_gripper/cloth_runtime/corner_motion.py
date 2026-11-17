@@ -118,13 +118,18 @@ def corner_arc_frames(
     yaw_bias=0.0,
     placement_floor_m=0.002,
     waist_pitch_arc_delta_rad=0.0,
+    terminal_clearance_m=0.0,
 ):
+    if not np.isfinite(terminal_clearance_m) or terminal_clearance_m < 0:
+        raise ValueError("Terminal cloth clearance must be finite and nonnegative")
     seeds = arm_targets(kinematics, initial)
     frames = []
     previous = dict(initial)
     checkpoints = {}
     for index in range(1, 121):
         angle = np.pi * index / 120
+        tail_progress = max(0.0, (index / 120 - 0.75) / 0.25)
+        tail_lift = terminal_clearance_m * tail_progress**3 * (10 + tail_progress * (-15 + 6 * tail_progress))
         yaw = yaw_bias - yaw_amplitude * np.cos(angle)
         kinematics.DEFAULT.update(previous)
         kinematics.DEFAULT["torso_Joint"] = yaw
@@ -135,6 +140,7 @@ def corner_arc_frames(
             offset = rotations[side].apply(offsets[side])
             floor = max(envelopes[side].floor(openings[side]) + offset[2], table + placement_floor_m)
             point = corner_arc_point(starts[side], center, radii[side], angle, 0, moving_sign, table, floor, height)
+            point[2] += tail_lift
             seeds[side] = solve(kinematics, side, point - offset, rotations[side], seeds[side])
             goals.update(dict(zip(kinematics.arm_names(side), seeds[side])))
         largest = max(abs(goals[name] - previous[name]) for name in goals)
