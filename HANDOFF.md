@@ -1,5 +1,7 @@
 ## 2026-11-17 Dex1 accelerated expert progress
-Bench now counts unique complete native, independently audited >=2x scene/task pairs alongside its frozen acceptance statistics. The current overlay contains Office/Shenzhen bean-pouring clips at 14.1/20.77 s and 2.92x/2.12x physical speedup.
+Bench counts unique complete native, independently audited >=2x scene/task pairs. Office/school/Shenzhen beans are published at 14.1/15.6/20.77 s, actual 2.92/2.88/2.12x.
+Office Dex1 towel completed both folds and release in 43.23 s. Its selected replay now reports measured four-layer shape and contact-qualified native no-slip grasp, with cloth substep self-intersection and action replay audits pending. No accepted previous cloth baseline is available for an actual speedup comparison.
+Validation passed 55 Python tests and all JavaScript suites, plus Chrome full playback, tail decoding, legacy-registry replacement, missing-overlay fallback, parent task/scene selection and mobile layout.
 
 2026-11-17 Accelerated native episodes use an independent accelerated.json overlay, preserving videos across concurrent folder/campaign media.json publishers. Each case override requires a complete independently audited native clip; QA counts are recomputed from current-case evidence. Missing overlays retain the existing gallery. Canonical task/scene query IDs now resolve to the correct outer-frame replay. Validation passed 55 Python tests, 17 subtests, all five JavaScript suites and real Chrome playback/tail decoding, concurrent legacy-registry replacement, missing-overlay fallback and parent-frame selection.
 
