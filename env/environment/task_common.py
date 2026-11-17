@@ -70,7 +70,7 @@ class TaskEnvCommon:
     def _keep_only_cameras(config):
         """Drop cameras not listed in eval_cfg.observation.vision.cameras (all are kept when unset)."""
         keep = OmegaConf.select(config, "eval_cfg.observation.vision.cameras")
-        if not keep:
+        if keep is None:
             return
         cameras = [k for k, v in config.camera.items() if isinstance(v, DictConfig) and "camera" in v]
         missing = set(keep) - set(cameras)

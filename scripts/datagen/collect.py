@@ -123,7 +123,12 @@ def write_trajectory(path, instruction, info, states, actions, images, privilege
 
 
 def record_episode(env, plugin, output, cfg):
+    import cv2
+
     from XPolicyLab.utils.process_data import encode_image_bit
+
+    # Collectors share the host; avoid starting one encoder thread per CPU core.
+    cv2.setNumThreads(1)
 
     if env.num_envs != 1 or env.task_name != plugin.TASK:
         raise ValueError(f"Collector needs one {plugin.TASK} environment")
@@ -163,9 +168,13 @@ def record_episode(env, plugin, output, cfg):
     keys = state_keys(env)
     rm = env.robot_manager
     joints = {rm.process_name(r.arm_name): list(r.arm_joints_name) for r in rm.robot_list if r.type == "target"}
+    if getattr(plugin, "FULL_HAND_JOINTS", False):
+        joints.update(
+            {rm.process_name(r.gripper_name): list(r.gripper_joints_name) for r in rm.robot_list if r.type == "target"}
+        )
     states, actions = {k: [] for k in keys}, {k: [] for k in keys}
     trajectory = cfg.get("trajectory", True)
-    images = {camera: [] for camera in CAMERAS if trajectory}
+    images = {camera: [] for camera in getattr(plugin, "CAMERAS", CAMERAS) if trajectory}
     stable, last = 0, None
     to_end = getattr(plugin, "RECORD_TO_END", False)
     doomed = early_abort.for_episode(plugin, episode) if cfg.get("early_abort", True) else None

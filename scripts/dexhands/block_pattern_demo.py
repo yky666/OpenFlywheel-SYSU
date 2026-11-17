@@ -287,10 +287,7 @@ class PinchArm(sd.Arm):
         err = self.error(
             np.array([side * x, y, z]), Rotation.from_euler("z", sd.PATTERN_PLACE_YAW[self.arm_key]) * sd.TOP_ROT
         )
-        rng = np.random.default_rng(0)
-        fits = [self.solve(err, s) for s in [self.q()] + [rng.uniform(*self.lim.T) for _ in range(NOMINAL_STARTS)]]
-        reached = [f.x for f in fits if np.linalg.norm(f.fun[:3]) < 0.003] or [min(fits, key=lambda f: f.cost).x]
-        self.nominal = min(reached, key=lambda q: np.linalg.norm(q - self.q()))
+        self.nominal = self.choose_nominal(err)
         pos, rot = super().pose()
         fk_pos, fk_rot = self.fk(self.q())
         root_rot = sd.from_wxyz(sd.as_np(self.key.data.root_quat_w[0]))
@@ -300,6 +297,12 @@ class PinchArm(sd.Arm):
             f" {np.degrees((fk_rot * rot.inv()).magnitude()):.1f} deg (ik() takes up the difference)",
             flush=True,
         )
+
+    def choose_nominal(self, err):
+        rng = np.random.default_rng(0)
+        fits = [self.solve(err, s) for s in [self.q()] + [rng.uniform(*self.lim.T) for _ in range(NOMINAL_STARTS)]]
+        reached = [f.x for f in fits if np.linalg.norm(f.fun[:3]) < 0.003] or [min(fits, key=lambda f: f.cost).x]
+        return min(reached, key=lambda q: np.linalg.norm(q - self.q()))
 
     def fk(self, q):
         """ee link pose (4x4) in the URDF root's frame at arm joints `q`."""
@@ -391,6 +394,10 @@ class PinchRobot(sd.Robot):
     def holding(self, arm, width):
         return self.closing(width)
 
+    def pick_layer(self, label):
+        pattern = self.env.pattern[0]
+        return dict(zip(sd.block_patterns.labels(pattern), (z for _, _, z in pattern["pieces"]))).get(label, 0.0)
+
     def pick(self, label, lift=sd.LIFT, close=False, across=None, prefer=None, period=np.pi, arm=None):
         """scripted_demo.Robot.pick with the hand yaw `prefer`red among those the arm reaches: of the yaws that grip
         the block alike, the nearest that the URDF IK reaches at the grip and the lift above it, else the closest
@@ -399,9 +406,7 @@ class PinchRobot(sd.Robot):
         range is reached by every hand (offline IK, |x| 0.10 .. 0.19, y -0.53 .. -0.37, 11-06). A block for a layer
         above the table is lifted that much higher: lifted HOVER only, the third cube of a tower hung under the top of
         the two below, the RH56DFTP's hand ran into them on the way over and the cube fell (sim, 11-06)."""
-        pattern = self.env.pattern[0]
-        layer = dict(zip(sd.block_patterns.labels(pattern), (z for _, _, z in pattern["pieces"]))).get(label, 0.0)
-        lift += layer
+        lift += self.pick_layer(label)
         if prefer is not None and across is not None:
             centre, rot, _, bottom, top = self.object(label)
             arm = arm or self.arm_for(centre[0])

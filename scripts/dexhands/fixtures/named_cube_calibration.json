@@ -1,0 +1,128 @@
+{
+  "Rigid": {
+    "wood_block_cube": [
+      {
+        "category": "wood_block_cube",
+        "category_idx": 1,
+        "label": "target_block",
+        "default_pos": [
+          -0.17,
+          -0.4,
+          0.731
+        ],
+        "default_ori": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "physics": {
+          "mass": 0.0201,
+          "size": [
+            0.03,
+            0.03,
+            0.03
+          ],
+          "type": "rigid"
+        },
+        "visual": {},
+        "relative_plane": "Table",
+        "need_check_stable": true
+      }
+    ],
+    "wood_block_cuboid": [
+      {
+        "category": "wood_block_cuboid",
+        "category_idx": 7,
+        "label": "other_0",
+        "default_pos": [
+          -0.16,
+          -0.53,
+          0.731
+        ],
+        "default_ori": [
+          0.6547612830642117,
+          0.0,
+          0.0,
+          -0.7558357375780186
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "physics": {
+          "mass": 0.0403,
+          "size": [
+            0.06,
+            0.03,
+            0.03
+          ],
+          "type": "rigid"
+        },
+        "visual": {},
+        "relative_plane": "Table",
+        "need_check_stable": true
+      },
+      {
+        "category": "wood_block_cuboid",
+        "category_idx": 5,
+        "label": "other_1",
+        "default_pos": [
+          0.16,
+          -0.45,
+          0.731
+        ],
+        "default_ori": [
+          0.9121943284115368,
+          0.0,
+          0.0,
+          -0.4097578641268833
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "physics": {
+          "mass": 0.0403,
+          "size": [
+            0.06,
+            0.03,
+            0.03
+          ],
+          "type": "rigid"
+        },
+        "visual": {},
+        "relative_plane": "Table",
+        "need_check_stable": true
+      }
+    ]
+  },
+  "Room": {
+    "default": "real_scene1",
+    "default_pos": [
+      0.0,
+      -0.305,
+      0.0
+    ],
+    "default_ori": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "collision": false,
+    "table_height": 0.715
+  }
+}

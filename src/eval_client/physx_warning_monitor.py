@@ -177,7 +177,7 @@ class PhysXWarningMonitor:
     # "GPU <kernel> fail to launch kernel!!" messages emitted right before
     # PhysX gives up and aborts the process. Anchored on the trailing
     # "fail to launch kernel" so it does not match unrelated lines.
-    FATAL_PATTERN = re.compile(rb"fail to launch kernel")
+    FATAL_PATTERN = re.compile(rb"fail to launch kernel|PhysX error: GPU [^\r\n]*fail to launch!!")
     # PhysX UI reports this after the simulation has already been stopped.
     # Reusing the current Kit process is not useful; main.py exits with rc=99
     # so eval_policy.sh can start a fresh process.
