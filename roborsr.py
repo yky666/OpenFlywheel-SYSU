@@ -16,6 +16,7 @@ PUBLIC_PATHS = {
     "/api/roborsr/aurora",
     "/roborsr/dex1",
     "/roborsr/media",
+    "/roborsr/telemetry",
 }
 MODELS = {"g1d_wuji_hand2_2", "g1d_wuji_hand2_1", "g1d_sharpa_wave"}
 SCENES = {"g1d", "g1d_counter", "g1d_shenzhen_lab", "g1d_lab", "g1d_school"}
@@ -133,6 +134,37 @@ def route(handler):
         return True
     if url.path == "/roborsr":
         handler.send_page("roborsr.html")
+        return True
+    if url.path == "/roborsr/telemetry":
+        query = parse_qs(url.query)
+        case_id = query.get("case", [""])[0]
+        attempt = query.get("v", [""])[0]
+        parts = case_id.split("__")
+        valid = (
+            len(parts) == 3
+            and parts[0] == "g1d_aurora_lite_ws"
+            and parts[1] in SCENES
+            and parts[2] in TASKS | {"g1d_fold_towel_twice"}
+            and re.fullmatch(r"[a-z0-9_]+", case_id)
+            and re.fullmatch(r"[A-Za-z0-9_-]{1,180}", attempt)
+        )
+        if not valid:
+            handler.send_json({"error": "遥测参数无效"}, 400)
+            return True
+        root = (AURORA_ROOT / "telemetry").resolve()
+        target = (root / case_id / (attempt + ".json")).resolve()
+        if not target.is_relative_to(root):
+            handler.send_json({"error": "遥测路径无效"}, 400)
+            return True
+        try:
+            data = json.loads(target.read_text())
+        except (OSError, ValueError):
+            handler.send_json({"error": "此回合的夹爪遥测待同步"}, 404)
+            return True
+        if data.get("case") != case_id or data.get("attempt") != attempt:
+            handler.send_json({"error": "遥测回合不匹配"}, 409)
+            return True
+        handler.send_json(data)
         return True
     root = CANDIDATE_ROOT if url.path == "/api/roborsr/grasp-v2" else OUTPUT_ROOT
     if url.path == "/api/roborsr/grasp-v3":

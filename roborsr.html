@@ -16,7 +16,9 @@
 <div class="video-shell"><p id="aurora-view-label">原生仿真回放</p><video id="aurora-video" controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;aspect-ratio:4/3;background:#112c32" aria-label="千觉专家示教视频"></video></div>
 <div id="aurora-empty" hidden>该组合的视频尚未生成。</div>
 <p id="aurora-caption" class="footnote"></p>
-<div id="aurora-touch" class="videos" hidden></div>
+<p id="aurora-sensor-note" class="footnote">左右夹爪与四路仿真触觉随主视频同步。指垫中心间距来自记录位姿，接触合力来自 PhysX；触觉图像来自仿真 FEM，硬件标定待验证。</p>
+<div id="aurora-grip-data" class="stats" aria-live="off"></div>
+<div id="aurora-touch" class="videos"></div>
 </div></section>
 <details class="secondary" id="diagnostics" hidden><summary>运行详情、历史版本与实现恢复记录</summary><p id="updated" class="muted">正在读取服务器进度</p><p id="error" role="status"></p>
 
@@ -167,9 +169,9 @@ function auroraMediaUrl(row, camera) {
 }
 function selectAuroraCase(task, scene) {
   auroraTask=task; auroraScene=scene; auroraLoaded='';
-  el('aurora-touch').hidden=true;
-  el('aurora-touch-toggle').setAttribute('aria-expanded','false');
-  el('aurora-touch-toggle').textContent='查看触觉';
+  el('aurora-touch').hidden=false;
+  el('aurora-touch-toggle').setAttribute('aria-expanded','true');
+  el('aurora-touch-toggle').textContent='收起触觉';
   renderAurora();
   const url=new URL(location.href); url.searchParams.set('model','aurora'); url.searchParams.set('scene',scene);
   url.searchParams.set('task',task); history.replaceState(null,'',url);
@@ -207,12 +209,26 @@ function renderAurora() {
     if (ready) video.src=auroraMediaUrl(row,auroraCamera); else video.removeAttribute('src');
     video.load(); auroraLoaded=key;
     const touch=el('aurora-touch'); touch.replaceChildren();
-    for (const media of row?.media || []) {
-      if (!media.camera.startsWith('tactile_')) continue;
-      const section=document.createElement('section'); section.append(node('p',cameraNames[media.camera]));
-      const tactile=document.createElement('video'); tactile.controls=true; tactile.muted=true; tactile.playsInline=true;
-      tactile.preload='none'; tactile.src=auroraMediaUrl(row,media.camera); section.append(tactile); touch.append(section);
+    for (const [arm,label] of [['left','左夹爪'],['right','右夹爪']]) {
+      const group=document.createElement('section');
+      group.append(node('h3',label));
+      const pads=document.createElement('div'); pads.className='videos';
+      for (const side of ['positive','negative']) {
+        const channel='tactile_'+arm+'_'+side;
+        const panel=document.createElement('section'); panel.append(node('p',cameraNames[channel]));
+        if ((row?.media || []).some(media=>media.camera===channel)) {
+          const tactile=document.createElement('video');
+          tactile.controls=false; tactile.muted=true; tactile.playsInline=true; tactile.preload='metadata';
+          tactile.src=auroraMediaUrl(row,channel); tactile.setAttribute('aria-label',cameraNames[channel]);
+          tactile.addEventListener('loadedmetadata',()=>syncAuroraSensors(true));
+          panel.append(tactile);
+        } else panel.append(node('span','本回合触觉待生成'));
+        pads.append(panel);
+      }
+      group.append(pads); touch.append(group);
     }
+    loadAuroraTelemetry(row);
+
   }
   el('aurora-touch-toggle').hidden=!(row?.media || []).some(media=>media.camera.startsWith('tactile_'));
 }
@@ -396,27 +412,64 @@ el('focused-refresh').onclick=refresh;
 el('dex1-tab').onclick=()=>selectMode('dex1');
 el('wuji-tab').onclick=()=>selectMode('wuji');
 el('aurora-tab').onclick=()=>selectMode('aurora');
+let auroraTelemetry=null;
+let auroraTelemetryRequest=0;
+function auroraTelemetrySample(data, time) {
+  if (!data?.samples?.length || !Number.isFinite(time)) return null;
+  return data.samples[Math.min(data.samples.length-1,Math.max(0,Math.floor(time*data.fps)))];
+}
+async function loadAuroraTelemetry(row) {
+  const request=++auroraTelemetryRequest;
+  auroraTelemetry=null;
+  el('aurora-grip-data').replaceChildren(node('p','正在读取本回合夹爪遥测…'));
+  if (!row?.frames) {el('aurora-grip-data').replaceChildren();return;}
+  try {
+    const response=await fetch('/roborsr/telemetry?case='+encodeURIComponent(row.id)+'&v='+encodeURIComponent(row.attempt),{cache:'no-store'});
+    if (!response.ok) throw new Error('本回合夹爪遥测待同步');
+    const data=await response.json();
+    if (request!==auroraTelemetryRequest) return;
+    if (data.case!==row.id || data.attempt!==row.attempt || data.samples.length!==row.frames) throw new Error('遥测与录像回合不匹配');
+    auroraTelemetry=data; renderAuroraTelemetry();
+  } catch(error) {
+    if(request===auroraTelemetryRequest) el('aurora-grip-data').replaceChildren(node('p',error.message));
+  }
+}
+function renderAuroraTelemetry() {
+  const sample=auroraTelemetrySample(auroraTelemetry,el('aurora-video').currentTime);
+  if (!sample) return;
+  const panel=el('aurora-grip-data'); panel.replaceChildren();
+  for (const [arm,label] of [['left','左夹爪'],['right','右夹爪']]) {
+    const stat=document.createElement('div'); stat.className='stat'; stat.append(node('span',label+' · 指垫中心间距'));
+    stat.append(node('strong',sample.gap_mm[arm].toFixed(1)+' mm'));
+    const gauge=document.createElement('meter'); gauge.min=0; gauge.max=100; gauge.value=sample.gap_mm[arm];
+    gauge.setAttribute('aria-label',label+'指垫中心间距，毫米');stat.append(gauge);
+    for(const side of ['positive','negative']) {
+      const force=sample.force_n[arm+'_'+side];
+      stat.append(node('p',(side==='positive'?'正侧':'负侧')+'接触合力 '+force.toFixed(2)+' N'));
+    }
+    panel.append(stat);
+  }
+}
+function syncAuroraSensors(forceSeek=false) {
+  const source=el('aurora-video');
+  el('aurora-touch').querySelectorAll('video').forEach(video=>{
+    if (video.readyState<1) return;
+    const time=Math.min(source.currentTime,Math.max(0,video.duration-1/30));
+    if(forceSeek || Math.abs(video.currentTime-time)>0.12) video.currentTime=time;
+    video.playbackRate=source.playbackRate;
+    if(source.paused || source.ended || el('aurora-touch').hidden || focusedMode!=='aurora') video.pause();
+    else if(video.paused) video.play().catch(()=>{});
+  });
+  renderAuroraTelemetry();
+}
 el('aurora-touch-toggle').onclick=()=>{
   const panel=el('aurora-touch'); panel.hidden=!panel.hidden;
   el('aurora-touch-toggle').setAttribute('aria-expanded',String(!panel.hidden));
   el('aurora-touch-toggle').textContent=panel.hidden?'查看触觉':'收起触觉';
-  panel.querySelectorAll('video').forEach(video=>{
-    if(panel.hidden){video.pause();return;}
-    const align=()=>{video.currentTime=el('aurora-video').currentTime;if(!el('aurora-video').paused)video.play().catch(()=>{});};
-    if(video.readyState>=2)align();
-    else{video.addEventListener('loadeddata',align,{once:true});video.preload='auto';video.load();}
-  });
+  syncAuroraSensors(true);
 };
-for(const event of ['play','pause','seeked','ratechange']) el('aurora-video').addEventListener(event,()=>{
-  if(el('aurora-touch').hidden)return;
-  const source=el('aurora-video');
-  el('aurora-touch').querySelectorAll('video').forEach(video=>{
-    if(event==='seeked')video.currentTime=source.currentTime;
-    video.playbackRate=source.playbackRate;
-    if(event==='play')video.play().catch(()=>{});
-    if(event==='pause')video.pause();
-  });
-});
+for(const event of ['play','pause','seeked','ratechange','timeupdate','ended'])
+  el('aurora-video').addEventListener(event,()=>syncAuroraSensors(event==='seeked'));
 
 // Retain the original replay application, including its scene/QA/source bindings.
 el('legacy-frame').src='/roborsr/dex1/?scene='+encodeURIComponent(focusedScene[0])+'#task-'+(new URLSearchParams(location.search).get('task')==='g1d_fold_towel_twice'?'towel':focusedTask.short);

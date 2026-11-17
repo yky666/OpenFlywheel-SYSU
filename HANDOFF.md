@@ -1,3 +1,9 @@
+## 2026-11-17 Aurora synchronized sensor replay
+Added visible left/right gripper groups, four simulated tactile videos, measured pad-centre separation and per-pad PhysX normal contact force. Playback, seeking, rate and drift follow the selected RGB episode; telemetry is version-bound to case and attempt.
+Published measured telemetry for 18 selected episodes with source SHA256 and frame counts; unavailable recordings show pending. Publisher utility is ops/publish_aurora_telemetry.py and must run after new Aurora episode publication.
+Validation includes 16 route tests, existing Bench UI checks and real Chrome across 25 selections. Two meters/four videos render, 20 s seek and 1.5x playback synchronize with measured max drift 0.104 s; no page errors.
+Simulation FEM imagery and PhysX force provenance are labeled; hardware calibration and full task QA retain their current evidence status.
+
 ## 2026-11-17 Dex1 accelerated expert progress
 Bench counts unique complete native, independently audited >=2x scene/task pairs. Office/school/Shenzhen beans are published at 14.1/15.6/20.77 s, actual 2.92/2.88/2.12x.
 Office Dex1 towel completed both folds and release in 43.23 s. Its selected replay now reports measured four-layer shape and contact-qualified native no-slip grasp, with cloth substep self-intersection and action replay audits pending. No accepted previous cloth baseline is available for an actual speedup comparison.

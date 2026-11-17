@@ -298,3 +298,57 @@ class AcceleratedReplayRoute(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AuroraTelemetry(unittest.TestCase):
+    def test_selected_episode_and_path_boundary(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_aurora_lite_ws__g1d__g1d_pour_beans_cup_to_cup"
+            directory = root / "telemetry" / case
+            directory.mkdir(parents=True)
+            payload = dict(case=case, attempt="recorded_v1", fps=30, samples=[])
+            target = directory / "recorded_v1.json"
+            target.write_text(json.dumps(payload))
+            with patch.object(roborsr, "AURORA_ROOT", root):
+                query = "/roborsr/telemetry?case=" + case + "&v="
+                handler = Handler(query + "recorded_v1")
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response, (200, payload))
+                for bad in ["../../private", "%2e%2e%2fprivate", ""]:
+                    handler = Handler(query + bad)
+                    roborsr.route(handler)
+                    self.assertEqual(handler.response[0], 400)
+                handler = Handler(query + "missing_v2")
+                roborsr.route(handler)
+                self.assertEqual(handler.response[0], 404)
+                target.write_text(json.dumps(dict(payload, attempt="different")))
+                handler = Handler(query + "recorded_v1")
+                roborsr.route(handler)
+                self.assertEqual(handler.response[0], 409)
+
+
+class AuroraMeasuredConversion(unittest.TestCase):
+    def test_measured_gap_force_and_recording_validation(self):
+        from ops.publish_aurora_telemetry import convert
+        row = dict(
+            frame_id=0,
+            pad_world={
+                arm + "_" + side: [[1, 0, 0, x], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+                for arm in ("left", "right")
+                for side, x in (("positive", 0.02), ("negative", -0.02))
+            },
+            native_contact_normal_force_w_n={
+                arm + "_" + side: [3, 4, 0]
+                for arm in ("left", "right") for side in ("positive", "negative")
+            },
+        )
+        sample = convert([row])[0]
+        self.assertEqual(sample["gap_mm"], dict(left=40, right=40))
+        self.assertEqual(sample["force_n"]["left_positive"], 5)
+        with self.assertRaises(ValueError):
+            convert([dict(row, frame_id=3)])
+        invalid = dict(row, native_contact_normal_force_w_n=dict(row["native_contact_normal_force_w_n"]))
+        invalid["native_contact_normal_force_w_n"]["left_positive"] = [float("nan"), 0, 0]
+        with self.assertRaises(ValueError):
+            convert([invalid])
