@@ -55,6 +55,11 @@ def motion_profile():
         raise ValueError("Native column assist is outside the bounded task range")
     if not 0 <= profile.get("placement_lift_m", 0) <= 0.42 - profile.get("lift_assist_m", 0):
         raise ValueError("Placement column height exceeds the native total range")
+    pickup = np.asarray(profile.get("pickup_offset_m", [0, 0, 0.030]), float)
+    if pickup.shape != (3,) or not np.isfinite(pickup).all() or np.max(np.abs(pickup)) > 0.06:
+        raise ValueError("Rack pickup offset must be a finite bounded three-dimensional displacement")
+    if not 0 <= pickup[2] <= 0.06:
+        raise ValueError("Rack pickup must preserve a nonnegative lift")
     entry = profile.get("entry_lift_m")
     if entry is not None:
         if not np.isfinite(entry) or not 0 <= entry <= 0.42 - profile.get("lift_assist_m", 0):
@@ -199,7 +204,7 @@ def controller_module():
         motion_parameters = parameters
         planning_velocity = 0.45
         planning_acceleration = 1.5
-        lift_offset = (0, 0, 0.030)
+        lift_offset = tuple(parameters.get("pickup_offset_m", (0, 0, 0.030)))
         pressure_steps = int(parameters.get("pressure_steps", 120))
         adaptive_carry_pressure = not parameters.get("freeze_carry_pressure", False)
 

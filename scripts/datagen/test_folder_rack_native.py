@@ -611,3 +611,23 @@ def test_transport_pressure_collision_retains_last_certified_opening(tmp_path):
     assert expert.robot.grip["grip"] == [0.06]
     assert expert.pressure_proposals[0]["retained"] == 0.06
     assert expert.g.certify_segment.call_args.args[1] == {"opening": 0.06}
+
+
+def test_scene_pickup_offset_is_bounded_and_delivered_to_controller(tmp_path, monkeypatch):
+    import json
+
+    import pytest
+
+    from scripts.g1d.rack_native import motion_profile
+
+    profile = motion_profile()
+    path = tmp_path / "motion.json"
+    monkeypatch.setenv("RACK_MOTION_PROFILE", str(path))
+    for offset in ([0, 0], [0, float("nan"), 0.03], [0, 0.061, 0.03], [0, 0, -0.01]):
+        profile["pickup_offset_m"] = offset
+        path.write_text(json.dumps(profile))
+        with pytest.raises(ValueError, match="pickup"):
+            motion_profile()
+    profile["pickup_offset_m"] = [0, 0.02, 0.03]
+    path.write_text(json.dumps(profile))
+    assert controller_module().DesktopFolder.lift_offset == (0, 0.02, 0.03)
