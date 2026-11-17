@@ -226,6 +226,22 @@ class RigidObject(SingleRigidPrim, SingleGeometryPrim):
         if self.mass <= 0:
             self.mass = 0.05
         self.set_mass(self.mass)
+        # Solver iterations change contact convergence, not material or geometry.
+        # Keep asset/default values unless a layout explicitly requests a profile.
+        solver_fields = {
+            "solver_position_iteration_count": "CreateSolverPositionIterationCountAttr",
+            "solver_velocity_iteration_count": "CreateSolverVelocityIterationCountAttr",
+        }
+        if any(name in self.physics_config for name in solver_fields):
+            api = PhysxSchema.PhysxRigidBodyAPI.Apply(get_prim_at_path(self._prim_path))
+            for name, method in solver_fields.items():
+                if name not in self.physics_config:
+                    continue
+                value = self.physics_config[name]
+                minimum = 1 if "position" in name else 0
+                if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= 255:
+                    raise ValueError(f"Invalid rigid-body solver iteration count: {name}={value!r}")
+                getattr(api, method)().Set(value)
 
         if self._default_linear_velocity is not None or self._default_angular_velocity is not None:
             self.set_default_state(
