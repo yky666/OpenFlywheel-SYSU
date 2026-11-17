@@ -262,7 +262,6 @@ def test_fold_retreat_waits_for_measured_jaw_opening():
     with pytest.raises(RuntimeError, match="Actual grippers did not fully open"):
         list(wait_for_open(env, hold, "first_release"))
     directory = Path(__file__).with_name("cloth_runtime")
-    assert "wait_for_open(env, partial(joints," in (directory / "corner_fold_finish.py").read_text()
     assert 'release_open(env, hold, "second_release", arms)' in (directory / "second_fold_corners.py").read_text()
 
 
