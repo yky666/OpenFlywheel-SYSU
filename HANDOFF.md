@@ -1,3 +1,8 @@
+## 2026-11-17 remaining Dex1 scenes
+School native cloth acquired both second-fold corners and reached release. Shenzhen70deg missed the lower layer at the far corner;35deg/150deg office prior passed fresh-checkpoint approach and closing geometry and is queued for native contact validation. First-fold source preserved.
+School folder177deg middle-slot endpoint and full carried guide pass existing2mm CAD buffers offline. Native verification queued; other rack scenes lower the column before entry, with Office retaining its feasible lateral grasp. Full native videos publish only after audit.
+716 tests,14 skipped,422 subtests and all UI suites pass.
+
 ## 2026-11-17 Remaining cloth scenes and rack insertion
 School/counter/Shenzhen cloth now reuse their historical scene-specific70-degree second-corner priors; the previously transplanted office35-degree overrides caused IK/closing collisions. Preserve the first fold and reuse the verified smooth release/vertical withdrawal. Fresh full native2x runs are queued in runs/dex1_bench_speed_20261117/multiscene_repair_queue.json.
 School rack V14 reuses native54053 central grasp and477-control low-torque turn. Added bounded per-profile initial lift/column timing, vertical grasp offset,2900-control budget and4mm final seating with a dwell; column commands retain60mm/s headroom under the unchanged native position/speed/tracking gates. Fresh run uses prior timing to validate the finish before retiming.
