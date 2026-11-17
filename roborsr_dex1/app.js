@@ -23,7 +23,7 @@ function badge(text, style) { return el('span', `badge ${style || ''}`, text); }
 function cell(task = state.task, scene = state.scene) { return state.data.cases.find((entry) => entry.task === task && entry.scene === scene); }
 function task() { return state.data.tasks.find((entry) => entry.id === state.task); }
 function scene() { return state.data.scenes.find((entry) => entry.id === state.scene); }
-function latestLabel(status = '') { if (status.includes('failed') || status.includes('superseded')) return '复验 / 调试未通过'; if (status.includes('running') || status.includes('waiting') || status === 'starting') return '调试验证中'; if (status.includes('passed')) return '已有通过的冻结回合'; return '待验证'; }
+function latestLabel(status = '') { if (status.startsWith('native_complete')) return '原生通过，动作重放待验'; if (status.includes('failed') || status.includes('superseded')) return '复验 / 调试未通过'; if (status.includes('running') || status.includes('waiting') || status === 'starting') return '调试验证中'; if (status.includes('passed')) return '已有通过的冻结回合'; return '待验证'; }
 function readLocation() { const url = new URL(location.href); const sceneId = url.searchParams.get('scene'); if (state.data.scenes.some((x) => x.id === sceneId)) state.scene = sceneId; const requestedTask = url.hash.replace('#task-', ''); const selectedTask = requestedTask === 'folder-rack' ? 'folder' : requestedTask; if (state.data.tasks.some((x) => x.id === selectedTask)) state.task = selectedTask; }
 function saveLocation() { const url = new URL(location.href); url.searchParams.set('scene', state.scene); url.hash = `task-${state.task}`; history.replaceState({}, '', url); }
 
@@ -51,19 +51,25 @@ function renderInstructions() {
   document.querySelectorAll('[data-lang]').forEach((button) => { button.classList.toggle('active', button.dataset.lang === state.language); button.setAttribute('aria-pressed', String(button.dataset.lang === state.language)); });
 }
 
+function nativeRackReplay(entries) {
+  return entries.find((entry) => entry.assetVersion === 'blue_rack_252x257x275'
+    && entry.native_full_task_success && entry.independent_audit_passed && entry.complete_episode_preserved);
+}
+
 function renderCase() {
   const current = task(); const record = cell();
   const rackUpdate = current.id === 'folder' && current.assetUpdate;
+  const rackNative = rackUpdate && nativeRackReplay(state.media.filter((entry) => entry.task === 'folder' && entry.scene === state.scene));
   $('#task-name').textContent = current.name; $('#task-en').textContent = current.en; $('#task-index').textContent = `TASK ${String(state.data.tasks.indexOf(current) + 1).padStart(2, '0')} / ${scene().name}`;
   $('#task-definition').textContent = current.definition;
   const criteria = $('#task-criteria'); criteria.replaceChildren(); current.criteria.forEach((text) => criteria.append(el('li', '', text)));
   const badges = $('#case-badges'); badges.replaceChildren();
   badges.append(badge(record.data ? (rackUpdate ? '历史原位 / 标准QA通过' : '标准数据 / 回放通过') : record.native ? '原生整任务通过' : '整任务尚未通过', record.data ? 'full' : record.native ? 'native' : 'pending'));
-  if (rackUpdate) badges.append(badge('蓝色三槽资料架 / 中槽专家调试中', 'pending'));
+  if (rackUpdate) badges.append(badge(rackNative ? '蓝色三槽资料架 / 中槽原生通过' : '蓝色三槽资料架 / 中槽专家调试中', rackNative ? 'native' : 'pending'));
   if (record.motionPending) badges.append(badge('最新双手低肘待验', 'pending'));
   if (record.stationProposal) badges.append(badge('工位适配提案', 'pending'));
   const facts = $('#case-facts'); facts.replaceChildren();
-  const values = [[rackUpdate ? '历史原位控制步' : '原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? (rackUpdate ? '历史原位 QA 通过' : '标准 QA 通过') : record.qaStatus === 'running' ? '标准 QA 验证中' : '待完整验收'], ['当前复验', rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
+  const values = [[rackUpdate && !rackNative ? '历史原位控制步' : '原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? (rackUpdate ? '历史原位 QA 通过' : '标准 QA 通过') : record.qaStatus === 'running' ? '标准 QA 验证中' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
   for (const [name, value] of values) { const fact = el('div', 'case-fact', name); fact.append(el('strong', name === '证据版本' || name === '原生控制步' ? 'number' : '', value)); facts.append(fact); }
   $('#expert-update').hidden = !record.debugUpdate;
   $('#expert-update-text').textContent = record.debugUpdate || '';
@@ -121,17 +127,18 @@ function renderVideo() {
 
   video.pause();
   const entries = state.media.filter((x) => x.task === state.task && x.scene === state.scene);
-  const entry = entries.find((x) => x.video === state.selectedVideo) || acceleratedReplay(entries) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
+  const currentRack = state.task === 'folder' && task().assetUpdate ? nativeRackReplay(entries) : null;
+  const entry = entries.find((x) => x.video === state.selectedVideo) || currentRack || acceleratedReplay(entries) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
   const currentEntries = entries.filter((x) => !x.historicalReplay);
   if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? '本回合使用已记录的 real_scene4_preview_recovered 场景。横向、纵向两折均执行至松手，最终四层形状判据未通过。' : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
   const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed' && (state.task !== 'folder' || x.assetVersion === 'blue_rack_252x257x275'));
-  const verified = acceleratedReplay(currentEntries) || currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
+  const verified = currentRack || acceleratedReplay(currentEntries) || currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
   for (const [id, target] of [['#latest-debug', latestDebug], ['#verified-replay', verified]]) {
     const button = $(id); button.hidden = !target; button.disabled = target === entry;
     button.onclick = () => { state.selectedVideo = target.video; renderVideo(); };
   }
   const variants = $('#replay-variant'); variants.replaceChildren();
-  $('#verified-replay').textContent = state.task === 'folder' && task().assetUpdate ? '历史原位通过回合' : '已通过回合';
+  $('#verified-replay').textContent = verified?.assetVersion === 'blue_rack_252x257x275' ? '当前入架通过回合' : state.task === 'folder' && task().assetUpdate ? '历史原位通过回合' : '已通过回合';
   if (!entry) { const option = el('option', '', '当前蓝色三槽入架版本 · 录像待完成'); option.value = ''; option.selected = true; variants.append(option); }
   entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
   variants.disabled = entries.length < 2;
@@ -162,7 +169,7 @@ function renderVideo() {
   if (state.task === 'folder' && task().assetUpdate) {
     if (!ready) note.textContent = '蓝色三槽资料架中槽入架版本，本场景完整录像待完成。原位版本录像可在回放版本中查看。';
     else if (entry.assetVersion !== 'blue_rack_252x257x275') note.textContent = '历史原位归还版本回放。当前任务目标已更新为蓝色三槽资料架中槽入架。' + note.textContent;
-    else note.textContent = '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
+    else note.textContent = nativeRackReplay([entry]) ? '当前蓝色三槽中槽入架完整原生回合通过独立审计，动作重放和标准数据 QA 待完成。' : '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
   }
   if (entry?.historicalReplay) note.textContent = '历史回合：不代表当前版本状态。' + note.textContent;
   const third = $('#third-person-link');

@@ -92,7 +92,7 @@ for (const missing of ['preferredReplay','native_full_task_success','independent
   assert.equal(acceleratedContext.acceleratedReplay([{...accelerated,[missing]:false}]), undefined);
 }
 assert.equal(acceleratedContext.acceleratedReplay([{...accelerated,physical_speedup:1.99}]), undefined);
-assert.ok(dex1App.includes('const verified = acceleratedReplay(currentEntries)'));
+assert.ok(dex1App.includes('const verified = currentRack || acceleratedReplay(currentEntries)'));
 assert.ok(dex1App.includes('相机按 30 fps 原速记录'));
 console.log('Dex1 complete accelerated replay selection checks passed');
 
@@ -171,3 +171,13 @@ vm.runInNewContext('{'+remoteLiveSection+'}',remoteLiveContext);
 assert.equal(liveMessages.length,1);
 assert.ok(liveMessages[0].includes('20847 · GPU 3 · 正在复验 · 32 控制步'));
 console.log('Remote GPU waiting and task-scene matching checks passed');
+
+const rackHelper = dex1App.slice(dex1App.indexOf('function nativeRackReplay('), dex1App.indexOf('function renderCase('));
+const rackContext = {};
+vm.runInNewContext(rackHelper, rackContext);
+const currentRack = {assetVersion:'blue_rack_252x257x275',native_full_task_success:true,independent_audit_passed:true,complete_episode_preserved:true};
+assert.equal(rackContext.nativeRackReplay([{...currentRack,native_full_task_success:false}]), undefined);
+assert.equal(rackContext.nativeRackReplay([{...currentRack,complete_episode_preserved:false}]), undefined);
+assert.equal(rackContext.nativeRackReplay([{...currentRack,assetVersion:'historical_planar_folder'}]), undefined);
+assert.equal(rackContext.nativeRackReplay([{...currentRack,independent_audit_passed:false},currentRack]), currentRack);
+console.log('Current rack success selects complete audited insertion evidence');

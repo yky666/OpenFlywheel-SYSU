@@ -1,3 +1,7 @@
+## 2026-11-17 Dex1 native rack evidence
+Bench selects the current blue-rack native full-task replay when both native completion and independent audit pass. History/debug labels remain for failed or partial clips. Recorded action replay QA remains explicit.
+Native rack selection tests added. Publication requires matching complete native evidence and full video frames.
+
 ## 2026-11-17 Wuji multi-server queue visibility
 Focused task/scene now shows matching remote GPU jobs and waiting states, including server ID. Existing episode histories and QA evidence remain the source of replay results.
 20847 Isaac5.1 isolated Vulkan, RGB and GPU physics smoke passed. Its 20-case Wuji queue is waiting after another user occupied GPUs1-7. 26 Python route/account tests and all Bench JavaScript checks pass, including remote waiting/running and exact scene matching.
