@@ -268,6 +268,25 @@ class CupForbiddenContactTest(unittest.TestCase):
 
 
 class BalancedClosureTests(unittest.TestCase):
+    def test_three_digit_closure_waits_for_the_configured_middle_finger(self):
+        from scripts.dexhands.bench.contact_control import BalancedContactClosure
+
+        names = [digit + "_joint" for digit in ["thumb", "index", "middle", "ring", "little"]]
+        control = BalancedContactClosure(names, ["thumb", "index", "middle"])
+        current = np.zeros(5)
+        for _ in range(3):
+            current = control.update(np.ones(5), current, ["thumb", "index"])
+        self.assertFalse(control.bilateral)
+        self.assertEqual(current[1], 0)
+        self.assertEqual(current[2], 1)
+        for _ in range(2):
+            current = control.update(np.ones(5), current, ["thumb", "index", "middle"])
+        self.assertTrue(control.bilateral)
+        self.assertGreater(current[1], 0)
+        self.assertLessEqual(current[1], 0.02)
+        with self.assertRaisesRegex(ValueError, "Opposing"):
+            BalancedContactClosure(names, ["index", "middle"])
+
     def test_thumb_applies_bounded_preload_before_index_closes(self):
         from scripts.dexhands.bench.contact_control import BalancedContactClosure
 

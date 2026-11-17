@@ -142,8 +142,15 @@ class ClosureTrajectory:
 class BalancedContactClosure:
     """Hold the first contacting digit until the opposing digit catches up."""
 
-    def __init__(self, names):
+    def __init__(self, names, required_digits=("thumb", "index")):
         self.indices = digit_indices(names)
+        self.required_digits = set(required_digits)
+        if (
+            "thumb" not in self.required_digits
+            or len(self.required_digits) < 2
+            or not self.required_digits <= self.indices.keys()
+        ):
+            raise ValueError("Opposing configured thumb and finger contact groups required")
         self.latched = {}
         self.both_frames = 0
         self.bilateral = False
@@ -152,16 +159,15 @@ class BalancedContactClosure:
         if sensor_error:
             raise RuntimeError("Native contact sensor unavailable during balanced closure")
         target = np.asarray(requested, float).copy()
-        observed = {"thumb", "index"}.intersection(fingers)
-        self.both_frames = self.both_frames + 1 if len(observed) == 2 else 0
+        observed = self.required_digits.intersection(fingers)
+        self.both_frames = self.both_frames + 1 if observed == self.required_digits else 0
         if not self.bilateral and self.both_frames >= 2:
             self.bilateral = True
-            for digit in ["thumb", "index"]:
+            for digit in self.required_digits:
                 self.latched.setdefault(digit, np.asarray(previous)[self.indices[digit]].copy())
-        if not self.bilateral and len(observed) == 1:
-            digit = next(iter(observed))
-            if digit not in self.latched:
-                self.latched[digit] = np.asarray(previous)[self.indices[digit]].copy()
+        if not self.bilateral:
+            for digit in observed:
+                self.latched.setdefault(digit, np.asarray(previous)[self.indices[digit]].copy())
         for digit, anchor in self.latched.items():
             indices = self.indices[digit]
             if self.bilateral or digit == "thumb":

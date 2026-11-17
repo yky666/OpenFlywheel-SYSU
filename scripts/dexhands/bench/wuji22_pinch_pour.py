@@ -370,6 +370,16 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         start = self.hand[arm.grip_key].copy()
         target = self.closed_by_arm[arm.arm_key]
         anchor = self.object(label)[0].copy()
+        from scripts.dexhands.bench.contact_control import BalancedContactClosure
+
+        balanced = (
+            BalancedContactClosure(
+                arm.robot.gripper_joints_name,
+                self.case.get("grasp_contact_groups", {}).get(label, ["thumb", "index"]),
+            )
+            if self.case.get("balance_contact_close", False)
+            else None
+        )
         for index in range(90):
             if np.linalg.norm(self.object(label)[0][:2] - anchor[:2]) > 0.01:
                 raise GraspFailure("cup_displaced_during_opposed_pinch_" + label)
@@ -384,6 +394,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             # first contact left the thumb without load during the lift.
             path = self.closure_paths.get(arm.arm_key)
             hand = path.target(blend) if path is not None else start + blend * (target - start)
+            if balanced is not None:
+                hand = balanced.update(
+                    hand, self.hand[arm.grip_key], rows[label]["fingers"], rows[label]["sensor_error"]
+                )
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
 

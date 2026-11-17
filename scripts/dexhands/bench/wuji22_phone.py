@@ -394,7 +394,7 @@ class PhoneTask(JointSegments, PropProbe):
         self.phase = "close_" + self.prop_label + "_thumb_index"
         closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
         balanced = (
-            BalancedContactClosure(arm.robot.gripper_joints_name)
+            BalancedContactClosure(arm.robot.gripper_joints_name, self.grasp_digits)
             if self.pinch_plan.get("balance_contact_close")
             else None
         )
