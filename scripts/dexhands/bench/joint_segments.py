@@ -101,6 +101,14 @@ class JointSegments:
                     planner.preferred_seeds = []
                     planner.previous_goal = measured.copy()
                     planner.goal_cache.clear()
+
+                    def motor_clear(candidate):
+                        candidate_action, _ = preview_motor_command(self, arm, point, orientation, hand, candidate)
+                        return guard.certify_direct(arm, measured, candidate_action[arm.arm_key])
+
+                    # Search another IK branch when its actual rate-limited
+                    # motor sweep fails. The lead endpoint is not executed.
+                    planner.solution_filter = motor_clear
                     target = planner.solve(point, orientation)
                     if target is None:
                         continue

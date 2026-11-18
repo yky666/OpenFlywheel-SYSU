@@ -335,6 +335,72 @@ class JointSegmentsTests(unittest.TestCase):
         np.testing.assert_array_equal(next(actions)["right"], np.full(7, 0.0001))
         actions.close()
 
+    def test_feedback_lift_retries_ik_branches_against_actual_motor_sweeps(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from scipy.spatial.transform import Rotation
+
+        arm = SimpleNamespace(
+            arm_key="right",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: np.array([0.0, 0.0, 0.8]),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        original_filter = object()
+        planner = SimpleNamespace(
+            lower=np.full(7, -2.0),
+            upper=np.full(7, 2.0),
+            solution_filter=original_filter,
+            last_report={},
+            goal_cache={},
+        )
+        unsafe, safe = np.full(7, 0.01), np.full(7, -0.01)
+        checked = []
+
+        def solve(point, rotation):
+            for candidate in [unsafe, safe]:
+                checked.append(candidate.copy())
+                if planner.solution_filter(candidate):
+                    return candidate
+            return None
+
+        planner.solve = solve
+        guard = SimpleNamespace(report={}, certify_direct=lambda arm, start, goal: goal[0] < 0)
+        expert = SimpleNamespace(
+            planners={"right": planner},
+            arm_mesh_guard=guard,
+            grasp_hand={},
+            check_held=Mock(),
+            telemetry=SimpleNamespace(sample=lambda: {"target": {"height": 0.0}}),
+            planning_reports={},
+            hold={},
+            hand={},
+            bias={},
+            velocity={},
+        )
+
+        def preview(expert, arm, point, rotation, hand, target):
+            return {"right": target.copy()}, SimpleNamespace(hold={}, hand={}, bias={}, velocity={})
+
+        with patch("scripts.dexhands.bench.joint_segments.preview_motor_command", side_effect=preview):
+            actions = JointSegments.feedback_lift(
+                expert,
+                arm,
+                np.array([0.0, 0.0, 1.0]),
+                np.zeros(20),
+                "lift",
+                "target",
+                lambda arm: None,
+                0.05,
+            )
+            np.testing.assert_array_equal(next(actions)["right"], safe)
+            actions.close()
+        self.assertEqual(len(checked), 2)
+        self.assertIs(planner.solution_filter, original_filter)
+        np.testing.assert_array_equal(planner.lower, np.full(7, -2.0))
+        np.testing.assert_array_equal(planner.upper, np.full(7, 2.0))
+
     def test_feedback_lift_moves_vertically_with_bounded_lead_and_ceiling(self):
         current = np.array([0.2, -0.6, 0.8])
         point = lift_reference(current, [0.2, -0.6], 0.801, 2)
