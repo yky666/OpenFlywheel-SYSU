@@ -425,6 +425,14 @@ def actions(env, demo):
     yield from path({a: a.grasp_point() + [0, 0, 0.006] for a in arms}, 45, closed, "second_capture_lift")
     if not all(env.grasp.held_nodes(0)):
         raise RuntimeError("Two independent cloth layers were not retained by both grippers")
+    spread = float(config.get("post_capture_spread_m", 0.0))
+    if not np.isfinite(spread) or spread < 0:
+        raise ValueError("Post-capture corner spread must be finite and nonnegative")
+    if spread:
+        spread_targets = {a: a.grasp_point().copy() for a in arms}
+        spread_targets[right][1] += spread
+        yield from path(spread_targets, 45, closed, "second_capture_lift")
+        check_pose(spread_targets, "capture_spread")
     now = env.grasp.nodes(0).cpu().numpy()
     offsets = {}
     corners = {}

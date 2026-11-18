@@ -248,7 +248,8 @@
         0,
         0
       ],
-      "release_opening_increment": 0.04
+      "release_opening_increment": 0.04,
+      "post_capture_spread_m": 0.015
     }
   },
   "g1d_lab": {

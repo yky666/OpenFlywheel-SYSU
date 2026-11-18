@@ -477,3 +477,70 @@ def test_wait_for_open_checks_distinct_targets_for_both_hands():
     assert len(list(wait_for_open(env, hold, "second_release", targets))) == 2
     with pytest.raises(ValueError, match="every measured hand"):
         list(wait_for_open(env, hold, "second_release", {"left": 0.06}))
+
+
+def test_second_fold_spreads_the_acquired_far_corner_before_planning_the_arc():
+    import ast
+    from pathlib import Path
+
+    import numpy as np
+    import pytest
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    action = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "actions"
+    )
+    start = next(
+        index
+        for index, node in enumerate(action.body)
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "spread"
+    )
+    block = action.body[start : start + 3]
+    function = ast.FunctionDef(
+        name="spread",
+        args=ast.arguments(posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]),
+        body=block,
+        decorator_list=[],
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
+
+    class Arm:
+        def __init__(self, point):
+            self.point = np.asarray(point)
+
+        def grasp_point(self):
+            return self.point
+
+    left, right = Arm([0.14, -0.42, 0.90]), Arm([0.14, -0.34, 0.87])
+    arms = [left, right]
+    calls = []
+
+    def path(targets, steps, grip, phase):
+        calls.append((targets, steps, grip, phase))
+        yield phase
+
+    scope = dict(
+        np=np,
+        config={},
+        arms=arms,
+        right=right,
+        closed=0.015,
+        path=path,
+        check_pose=lambda targets, phase: calls.append(phase),
+    )
+    exec(compile(module, str(source), "exec"), scope)
+    assert list(scope["spread"]()) == []
+    scope["config"] = {"post_capture_spread_m": 0.015}
+    assert list(scope["spread"]()) == ["second_capture_lift"]
+    targets, steps, opening, phase = calls[0]
+    np.testing.assert_array_equal(targets[left], left.grasp_point())
+    np.testing.assert_allclose(targets[right], right.grasp_point() + [0, 0.015, 0])
+    assert steps == 45 and opening == 0.015 and phase == "second_capture_lift"
+    assert calls[1] == "capture_spread"
+    assert right.grasp_point()[1] == -0.34
+    for invalid in [-0.001, np.nan, np.inf]:
+        scope["config"] = {"post_capture_spread_m": invalid}
+        with pytest.raises(ValueError, match="finite and nonnegative"):
+            list(scope["spread"]())
