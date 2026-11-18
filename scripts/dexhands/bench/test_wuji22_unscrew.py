@@ -180,6 +180,11 @@ class NativeWujiScrewTests(unittest.TestCase):
         arm = SimpleNamespace(arm_key="right_arm", ik=Mock(return_value=np.zeros(7)), q=lambda: np.zeros(7))
         guard = SimpleNamespace(certify_direct=Mock(return_value=True), report=dict(passed=True))
         expert = SimpleNamespace(
+            planners={
+                "right_arm": SimpleNamespace(
+                    preferred_seeds=[np.ones(7)], previous_goal=None, goal_cache={"old": np.ones(7)}
+                )
+            },
             cap_grasp_servo=None,
             telemetry=SimpleNamespace(bodies=lambda: {"cap": cap}),
             refresh_screw_geometry=Mock(),
@@ -191,6 +196,8 @@ class NativeWujiScrewTests(unittest.TestCase):
         with patch("scripts.dexhands.bench.joint_segments.preview_motor_command", return_value=(action, trial)):
             ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
             np.testing.assert_allclose(arm.ik.call_args.args[0], [0.001, 0, 0])
+            self.assertEqual(expert.planners["right_arm"].preferred_seeds, [])
+            self.assertEqual(expert.planners["right_arm"].goal_cache, {})
             cap[1] = Rotation.from_euler("z", 0.02)
             ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
             np.testing.assert_allclose(arm.ik.call_args.args[0], [0.002, 0, 0])
@@ -224,7 +231,7 @@ class NativeWujiScrewTests(unittest.TestCase):
         np.testing.assert_allclose(points, surface - turn.inv().apply(offset))
         np.testing.assert_allclose(normals, normal, atol=1e-12)
 
-    def test_first_contact_servo_preserves_contact_tcp_offset(self):
+    def test_contact_servo_preserves_planned_offset_in_both_alignment_modes(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
 
@@ -233,27 +240,38 @@ class NativeWujiScrewTests(unittest.TestCase):
 
         from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
 
-        cap = [np.array([0.01, 0, 0]), Rotation.identity()]
-        arm = SimpleNamespace(arm_key="right_arm", ik=Mock(return_value=np.zeros(7)), q=lambda: np.zeros(7))
-        expert = SimpleNamespace(
-            case={"cap_grasp_frames": {"right": {"stop_on_first_contact": True}}},
-            cap_grasp_servo=None,
-            telemetry=SimpleNamespace(bodies=lambda: {"cap": cap}),
-            refresh_screw_geometry=Mock(),
-            arm_mesh_guard=SimpleNamespace(certify_direct=Mock(return_value=True), report={}),
-            planning_reports={},
-        )
-        trial = SimpleNamespace(hold={}, hand={}, bias={}, velocity={})
-        with patch(
-            "scripts.dexhands.bench.joint_segments.preview_motor_command",
-            return_value=({"right_arm": np.zeros(7)}, trial),
-        ):
-            ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
-            np.testing.assert_allclose(arm.ik.call_args.args[0], np.zeros(3))
-            cap[0] += [0, 0.0005, 0]
-            cap[1] = Rotation.from_euler("z", 0.02)
-            ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
-            np.testing.assert_allclose(arm.ik.call_args.args[0], cap[0] + cap[1].apply([-0.01, 0, 0]))
+        for stopped in (False, True):
+            with self.subTest(stop_on_first_contact=stopped):
+                cap = [np.array([0.01, 0, 0]), Rotation.identity()]
+                arm = SimpleNamespace(arm_key="right_arm", ik=Mock(return_value=np.zeros(7)), q=lambda: np.zeros(7))
+                expert = SimpleNamespace(
+                    case={
+                        "cap_grasp_frames": {
+                            "right": {"stop_on_first_contact": stopped, "independent_contact_reference": True}
+                        }
+                    },
+                    planners={
+                        "right_arm": SimpleNamespace(
+                            preferred_seeds=[np.ones(7)], previous_goal=None, goal_cache={"old": np.ones(7)}
+                        )
+                    },
+                    cap_grasp_servo=None,
+                    telemetry=SimpleNamespace(bodies=lambda: {"cap": cap}),
+                    refresh_screw_geometry=Mock(),
+                    arm_mesh_guard=SimpleNamespace(certify_direct=Mock(return_value=True), report={}),
+                    planning_reports={},
+                )
+                trial = SimpleNamespace(hold={}, hand={}, bias={}, velocity={})
+                with patch(
+                    "scripts.dexhands.bench.joint_segments.preview_motor_command",
+                    return_value=({"right_arm": np.zeros(7)}, trial),
+                ):
+                    ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+                    np.testing.assert_allclose(arm.ik.call_args.args[0], np.zeros(3))
+                    cap[0] += [0, 0.0005, 0]
+                    cap[1] = Rotation.from_euler("z", 0.02)
+                    ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+                    np.testing.assert_allclose(arm.ik.call_args.args[0], cap[0] + cap[1].apply([-0.01, 0, 0]))
 
     def test_thread_stroke_uses_live_cap_orbit_and_actual_motor_clearance(self):
         from types import SimpleNamespace

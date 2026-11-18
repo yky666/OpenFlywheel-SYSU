@@ -464,11 +464,8 @@ class ScrewTask(BimanualScrewProbe):
         cap_point, cap_rotation = self.telemetry.bodies()["cap"]
         if self.cap_grasp_servo is None:
             frame = getattr(self, "case", {}).get("cap_grasp_frames", {}).get("right", {})
-            contact_offset = (
-                cap_rotation.inv().apply(np.asarray(point) - cap_point)
-                if frame.get("stop_on_first_contact", False)
-                else np.zeros(3)
-            )
+            independent = frame.get("stop_on_first_contact", False) or frame.get("independent_contact_reference", False)
+            contact_offset = cap_rotation.inv().apply(np.asarray(point) - cap_point) if independent else np.zeros(3)
             self.cap_grasp_servo = (np.asarray(point).copy(), rotation, cap_rotation.inv() * rotation, contact_offset)
         previous_point, previous_rotation, offset, contact_offset = self.cap_grasp_servo
         desired_point = np.asarray(cap_point) + cap_rotation.apply(contact_offset)
@@ -480,6 +477,12 @@ class ScrewTask(BimanualScrewProbe):
         angle = float(np.linalg.norm(turn))
         target_rotation = base.demo.Rotation.from_rotvec(turn * min(1.0, 0.005 / max(angle, 1e-12))) * previous_rotation
         self.refresh_screw_geometry()
+        planner = self.planners[arm.arm_key]
+        # Re-solve the measured contact reference at its actual small lead.
+        # General cached goals permit4mm/4degrees of error around a small cap.
+        planner.preferred_seeds = []
+        planner.previous_goal = arm.q().copy()
+        planner.goal_cache.clear()
         target = arm.ik(target_point, target_rotation)
         action, trial = preview_motor_command(self, arm, target_point, target_rotation, hand, target)
         clear = self.arm_mesh_guard.certify_direct(arm, arm.q().copy(), action[arm.arm_key])
