@@ -1,6 +1,6 @@
 ## 2026-11-18 cloth QA evidence display
 Cloth replay notes now follow recorded-action and dataset audit results. Browser startup found an extra parenthesis in the QA context row; fixed and full app.js parsing is now part of the regression suite. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
-Incomplete phases retain their measured status.73 Python tests,17 subtests and all JavaScript suites pass. Full native replay video links, failed phase labels and separate arm/gripper deviations are included in per-episode QA details.
+Per-episode proof downloads use inline evidence in the existing public overlay because the data endpoint whitelists filenames. Incomplete phases retain their measured status.73 Python tests,17 subtests and all JavaScript suites pass. Full native replay video links, failed phase labels and separate arm/gripper deviations are included in per-episode QA details.
 
 ## 2026-11-18 Dataset QC artifact reader
 Implemented the stdlib qc_lerobot.DatasetQC reader over ds_qc.py status JSON, summaries and read-only SQLite episode results. Gateway routes /api/qc/ to the data backend; --qc-datasets-root mounts the result tree.

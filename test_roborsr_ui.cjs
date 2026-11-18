@@ -197,3 +197,17 @@ assert.ok(schoolTowelContext.towelSchoolNotice({native_full_task_success:true,ph
 assert.ok(schoolTowelContext.towelSchoolNotice({native_full_task_success:false}).includes('判据未通过'));
 assert.ok(!schoolTowelContext.towelSchoolNotice({native_full_task_success:true}).includes('real_scene4_preview_recovered'));
 console.log('School towel notice follows native result independently of speed ratio');
+
+const evidenceStart = dex1App.lastIndexOf("    const link = el(", dex1App.indexOf("下载本回合QA证据 JSON"));
+const evidenceEnd = dex1App.indexOf("    if (qa.replayVideo)", evidenceStart);
+const evidenceCode = dex1App.slice(evidenceStart, evidenceEnd);
+const downloadedEvidence = [];
+const evidenceContext = {qa:{evidence:{trial_id:'canonical-cloth',passed:false}},el:()=>({}),body:{append:link=>downloadedEvidence.push(link)},encodeURIComponent,JSON};
+vm.runInNewContext(evidenceCode,evidenceContext);
+assert.ok(downloadedEvidence[0].href.startsWith('data:application/json'));
+assert.equal(JSON.parse(decodeURIComponent(downloadedEvidence[0].href.split(',')[1])).trial_id,'canonical-cloth');
+assert.equal(downloadedEvidence[0].download,'cloth-qa-results.json');
+const legacyEvidence=[];
+vm.runInNewContext(evidenceCode,{qa:{},el:()=>({}),body:{append:link=>legacyEvidence.push(link)},encodeURIComponent,JSON});
+assert.equal(legacyEvidence[0].href,'data/qa-results.json');
+console.log('Per-episode QA downloads use the published inline evidence and preserve legacy links');
