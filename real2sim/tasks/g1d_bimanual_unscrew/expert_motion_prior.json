@@ -21,6 +21,11 @@
       "kind": "reference_framework",
       "url": "https://dex-cap.github.io/",
       "scope": "人手动作到机器人指尖IK重定向及交互修正方法"
+    },
+    {
+      "kind": "real_dexterous_robot_reference",
+      "url": "https://huggingface.co/datasets/JensenYuan/DexTacWAM_unscrew_bottle_cap",
+      "scope": "作者登记的Dexmate双Sharpa Wave实机拧盖数据；用于双手分工与接触阶段参考"
     }
   ],
   "task_specific_reference_clips": [
@@ -73,6 +78,34 @@
         }
       ],
       "retargeting": "将两侧夹爪接触区域转换为拇指与对侧手指组的物体局部表面约束，再求解Wuji手型和整臂路径。当前Wuji回合独立验证完整成功与QA。"
+    },
+    {
+      "source_kind": "real_sharpa_wave_bimanual_demonstration",
+      "url": "https://dextacwam.github.io/static/videos/web/tasks/bottle_cap.mp4",
+      "source_page": "https://dextacwam.github.io/",
+      "duration_s": 27.25,
+      "inspection": "three sampled frames",
+      "sampled_captions": [
+        {
+          "time_s": 5.45,
+          "caption_zh": "左手处在瓶身侧面，右手由外上方靠近瓶盖，可见手指弯曲并朝向瓶顶；瓶顶提环部件清晰可见。"
+        },
+        {
+          "time_s": 13.62,
+          "caption_zh": "左手保持在瓶身周围，右手多根手指在瓶盖周围形成围合；瓶体位置较前一采样帧升高，瓶盖周围有遮挡。"
+        },
+        {
+          "time_s": 21.8,
+          "caption_zh": "左手仍在瓶身旁，右手移向前方较低处并呈张开状态；瓶顶提环部件不再位于瓶口上方。"
+        }
+      ],
+      "unobserved_fields": [
+        "每个手指的确切承载接触区域",
+        "接触力与摩擦",
+        "两采样帧之间的连续运动",
+        "Wuji制造商关节坐标"
+      ],
+      "retargeting": "以左手稳瓶、右手围合瓶盖及退出放盖的接触阶段为参考。Wuji目标螺纹、5.4mm升程、低肘要求及原生完整判据由本任务重新验证。"
     }
   ],
   "observation_policy": "每条人工视频caption须填写来源、时间区间、可见手指及遮挡情况。当前阶段文本为工程动作提案。接触力、摩擦、隐藏接触与关节数值须通过传感或仿真验证。",

@@ -675,6 +675,10 @@ class BimanualScrewProbe(PropProbe):
             else:
                 point, rotation = yield from self.align_first_contact(arm, label, point, rotation, open_hand)
             self.arm_mesh_guard.planning_hand_targets.pop(arm.grip_key, None)
+            prepare_closure = getattr(self, "prepare_native_closure", None)
+            if prepare_closure is not None:
+                prepare_closure(arm, label, initial_cap_rotation)
+                closed_hand = self.closed_by_side[side]
             self.phase = "close_native_" + label
             cylindrical = closure_mode == "cylindrical_contact_latched"
             closure = ContactClosure(

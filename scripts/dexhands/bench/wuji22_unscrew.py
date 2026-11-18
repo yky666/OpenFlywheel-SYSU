@@ -14,6 +14,17 @@ from scripts.dexhands.bench.prop_probe import SCREW_GRASP_DIGITS, BimanualScrewP
 from scripts.g1d.dexterous_contacts import build_finger_links
 
 
+def cap_closure_targets(proposal, frame, rotation_delta, cap_position, hand_position, hand_rotation):
+    """Retarget the registered cap surfaces to the measured first-contact wrist."""
+    nominal_rotation = rotation_delta * base.demo.Rotation.from_quat(frame["orientation_xyzw"])
+    reference = np.asarray(frame["grasp_reference_hand_frame_m"], float)
+    points = np.asarray(cap_position) + nominal_rotation.apply(
+        np.asarray(proposal["surface_targets_hand_frame_m"]) - reference
+    )
+    normals = nominal_rotation.apply(proposal["contact_normals_hand_frame"])
+    return hand_rotation.inv().apply(points - hand_position), hand_rotation.inv().apply(normals)
+
+
 def moving_arm_sides(targets, previous, arm_keys):
     return {
         key.split("_")[0]
@@ -394,6 +405,59 @@ class ScrewTask(BimanualScrewProbe):
                 "original_native_screw_judge_"
                 + str(self.native.judge.result().get("failure_reason") or "not_successful")
             )
+
+    def prepare_native_closure(self, arm, label, initial_cap_rotation):
+        if label != "target" or not self.case.get("retarget_cap_at_first_contact", False):
+            return
+        from scripts.g1d.hand_pad_geometry import HandPadGeometry
+
+        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+        contract = json.loads((root / "model_contract.json").read_text())["hands"]["right"]
+        source = self.proposals["right"]["closed"]
+        geometry = HandPadGeometry(root / "robot.urdf", contract, tuple(source["contact_digits"][1:]))
+        cap_position, cap_rotation = self.telemetry.bodies()["cap"]
+        hand_position, hand_rotation = arm.pose()
+        delta = (
+            cap_rotation * initial_cap_rotation.inv()
+            if initial_cap_rotation is not None
+            else base.demo.Rotation.identity()
+        )
+        points, normals = cap_closure_targets(
+            source,
+            self.case["cap_grasp_frames"]["right"],
+            delta,
+            cap_position,
+            hand_position,
+            hand_rotation,
+        )
+        inset = float(self.case.get("cap_closure_inset_m", 0.0))
+        if not np.isfinite(inset) or not 0 <= inset <= 0.001:
+            raise ValueError("Cap closure inset must stay within one millimeter")
+        measured = base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
+        proposal = geometry.solve_targets(measured, points + inset * normals, normals)
+        self.planning_reports["first_contact_cap_closure"] = dict(proposal, inset_m=inset)
+        if max(proposal["endpoint_errors_m"]) > 0.002 or max(proposal["pad_normal_errors_deg"]) > 60:
+            raise GraspFailure("measured_cap_closure_targets_unreachable")
+        target = np.asarray(proposal["positions_rad"], float)
+        self.refresh_screw_geometry()
+        guard = self.arm_mesh_guard
+        start, base_pose = guard.snapshot(arm)
+        finish = dict(start)
+        finish.update(zip(arm.robot.gripper_joints_name, target.tolist()))
+        clear, certificate = guard.geometry.certify_segment(
+            start,
+            finish,
+            base_pose,
+            "right",
+            obstacles=guard.scene_obstacles,
+            allowed_pairs=guard.scene_allowed_pairs,
+            carried=guard.scene_carried,
+        )
+        self.planning_reports["first_contact_cap_closure"]["mesh_sweep"] = dict(passed=clear, **certificate)
+        if not clear:
+            raise GraspFailure("no_source_clear_first_contact_cap_closure")
+        self.closed_by_side["right"] = target
+        self.profile = self.profile._replace(closed=target)
 
     def grasp_command(self, arm, point, rotation, hand):
         if not arm.arm_key.startswith("right"):

@@ -170,6 +170,31 @@ class NativeWujiScrewTests(unittest.TestCase):
             with self.assertRaisesRegex(GraspFailure, "no_source_clear_cap_grasp_servo"):
                 ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
 
+    def test_cap_closure_retargets_surfaces_after_early_wrist_contact(self):
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_unscrew import cap_closure_targets
+
+        reference = np.array([0.01, 0.08, -0.12])
+        surface = reference + [[-0.015, 0, 0], [0.015, 0, 0]]
+        normal = np.array([[1, 0, 0], [-1, 0, 0]])
+        turn = Rotation.from_euler("z", 30, degrees=True)
+        cap = np.array([0, -0.42, 0.936])
+        offset = np.array([0.028, 0, 0.013])
+        hand = cap - turn.apply(reference) + offset
+        points, normals = cap_closure_targets(
+            dict(surface_targets_hand_frame_m=surface, contact_normals_hand_frame=normal),
+            dict(orientation_xyzw=Rotation.identity().as_quat(), grasp_reference_hand_frame_m=reference),
+            turn,
+            cap,
+            hand,
+            turn,
+        )
+        np.testing.assert_allclose(turn.apply(points) + hand, cap + turn.apply(surface - reference))
+        np.testing.assert_allclose(points, surface - turn.inv().apply(offset))
+        np.testing.assert_allclose(normals, normal, atol=1e-12)
+
     def test_first_contact_servo_preserves_contact_tcp_offset(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
