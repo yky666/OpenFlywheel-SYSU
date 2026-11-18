@@ -82,7 +82,11 @@ class PhoneTask(JointSegments, PropProbe):
         # Phone pickup need not remain upright; the unchanged native judge
         # requires the final phone to lie correctly inside the box.
         self.grasp_digits = tuple(self.case.get("grasp_contact_groups", {}).get("target", ["thumb", "index"]))
-        self.gate = GraspGate(max_upright_deg=None, required_digits=self.case.get("grasp_contact_groups"))
+        self.gate = GraspGate(
+            max_upright_deg=None,
+            required_digits=self.case.get("required_grasp_digits", self.case.get("grasp_contact_groups")),
+            allowed_digits=self.case.get("grasp_contact_groups"),
+        )
         if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
         self.released = self.verified_lift = False

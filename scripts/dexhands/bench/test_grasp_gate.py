@@ -21,6 +21,17 @@ def row(height=0.0, fingers=None, relative=None):
 
 
 class GateTests(unittest.TestCase):
+    def test_registered_two_digit_requirement_can_allow_a_supplemental_contact(self):
+        required = {"target": ["thumb", "index"]}
+        allowed = {"target": ["thumb", "index", "middle"]}
+        gate = GraspGate(hold_frames=2, required_digits=required, allowed_digits=allowed)
+        self.assertFalse(gate.sample("target", 1, row(), "grip"))
+        self.assertTrue(gate.sample("target", 2, row(), "grip"))
+        with self.assertRaises(GraspFailure):
+            gate.require_held("target", row(fingers=["index", "middle"]))
+        with self.assertRaises(ValueError):
+            GraspGate(required_digits={"target": ["thumb", "ring"]}, allowed_digits=allowed)
+
     def test_selected_three_finger_group_requires_every_loaded_digit(self):
         gate = GraspGate(hold_frames=1, required_digits={"target": ["thumb", "index", "middle"]})
         row = dict(fingers=["thumb", "index"], sensor_error=None, upright_deg=0, height=0.1, relative=[0, 0, 0])

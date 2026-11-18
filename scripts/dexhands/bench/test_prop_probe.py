@@ -9,6 +9,31 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_folder_entry_retains_registered_required_digits_and_intended_contacts(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from scripts.dexhands.bench.wuji22_folder import FolderTask
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        case = dict(
+            grasp_contact_groups={"target": ["thumb", "index", "middle"]},
+            required_grasp_digits={"target": ["thumb", "index"]},
+        )
+
+        def initialize(expert, env):
+            expert.case = case
+            expert.active_arm = SimpleNamespace(arm_key="right")
+            expert.planners = {"right": SimpleNamespace(upper=np.full(7, 2.0))}
+
+        expert = FolderTask.__new__(FolderTask)
+        env = SimpleNamespace(ensure_folder_measurements=lambda: None)
+        with patch.object(PhoneTask, "__init__", initialize):
+            FolderTask.__init__(expert, env)
+        self.assertEqual(expert.gate.required_digits, {"target": {"thumb", "index"}})
+        self.assertEqual(case["grasp_contact_groups"]["target"], ["thumb", "index", "middle"])
+        self.assertGreater(expert.gate.min_lift, 0)
+
     def test_phone_closure_stops_only_after_consecutive_native_grip_confirmation(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -277,6 +302,24 @@ class PropScopeTests(unittest.TestCase):
         aligned, aligned_reach = screw_grasp_frame(proposal, np.zeros(3), "left", frame, object_rotation_delta=tilt)
         np.testing.assert_allclose(aligned.as_matrix(), (tilt * rotation).as_matrix())
         np.testing.assert_array_equal(aligned_reach, reference)
+        right_frame = dict(
+            orientation_xyzw=[-0.1096529036839275, 0.44452359320132484, -0.8126399473676081, 0.36054310663697015],
+            grasp_reference_hand_frame_m=[0.007778876405143121, 0.090817391434704, -0.08523299529157147],
+            forehand_required=True,
+            finger_direction_world=[-0.4987564942892933, 0.643406061673634, -0.580750031602133],
+        )
+        source_right = Rotation.from_quat(right_frame["orientation_xyzw"])
+        right_frame["grasp_reference_hand_frame_m"] = (
+            np.asarray(right_frame["grasp_reference_hand_frame_m"]) - source_right.inv().apply([0.02, 0, 0])
+        ).tolist()
+        cap_tilt = Rotation.from_rotvec([0.043, -0.137, -0.025])
+        tilted_right, right_reach = screw_grasp_frame(
+            proposal, np.zeros(3), "right", right_frame, object_rotation_delta=cap_tilt
+        )
+        np.testing.assert_allclose(
+            tilted_right.as_matrix(), (cap_tilt * Rotation.from_quat(right_frame["orientation_xyzw"])).as_matrix()
+        )
+        self.assertGreater((-tilted_right.apply(right_reach))[0], 0)
         self.assertGreater(np.linalg.norm(reach - proposal["pinch_midpoint_hand_frame_m"]), 0.02)
         with self.assertRaisesRegex(ValueError, "outer side"):
             screw_grasp_frame(proposal, np.zeros(3), "right", frame)

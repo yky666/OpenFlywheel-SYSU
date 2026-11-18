@@ -239,14 +239,16 @@ def screw_grasp_frame(proposal, point, side, frame, object_rotation_delta=None):
     if side not in {"left", "right"}:
         raise ValueError("Registered left or right hand required")
     rotation = base.demo.Rotation.from_quat(quaternion)
-    if object_rotation_delta is not None:
-        rotation = object_rotation_delta * rotation
     if frame.get("forehand_required"):
         from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
 
         validate_forehand_frame(
             rotation, reference, side, frame.get("outward_axis_world"), frame.get("finger_direction_world", [0, 1, 0])
         )
+    # Forehand is defined in the registered object frame. Native bottle
+    # tilt is followed rigidly, while the actual wrist must remain outside.
+    if object_rotation_delta is not None:
+        rotation = object_rotation_delta * rotation
     sign = -1 if side == "left" else 1
     offset = -rotation.apply(reference)
     if sign * offset[0] <= 0 or np.dot(rotation.apply([0, sign, 0]), -offset) <= 0:

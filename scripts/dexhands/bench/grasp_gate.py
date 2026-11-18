@@ -10,13 +10,25 @@ class GraspFailure(RuntimeError):
 
 
 class GraspGate:
-    def __init__(self, hold_frames=15, min_lift=0.05, max_slip=0.01, max_upright_deg=15, required_digits=None):
+    def __init__(
+        self,
+        hold_frames=15,
+        min_lift=0.05,
+        max_slip=0.01,
+        max_upright_deg=15,
+        required_digits=None,
+        allowed_digits=None,
+    ):
         self.hold_frames, self.min_lift, self.max_slip = hold_frames, min_lift, max_slip
         self.max_upright_deg = max_upright_deg
         self.required_digits = {label: set(digits) for label, digits in (required_digits or {}).items()}
         for digits in self.required_digits.values():
             if "thumb" not in digits or len(digits) < 2 or not digits <= {"thumb", "index", "middle", "ring", "little"}:
                 raise ValueError("A thumb and registered opposing fingers are required")
+        if allowed_digits is not None:
+            for label, digits in self.required_digits.items():
+                if not digits <= set(allowed_digits.get(label, [])):
+                    raise ValueError("Required grasp digits must belong to intended contact groups")
         self.history = {}
         self.reference = {}
         self.acquired = set()
