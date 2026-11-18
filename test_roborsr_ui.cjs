@@ -289,3 +289,17 @@ for (const replay of [{action_dimension:55,auxiliary_action_keys:['lift_joint_st
   assert.equal(target.textContent.includes('升降柱以米记录'),replay.action_dimension===55);
 }
 console.log('Wuji recording captions follow each episode dimension and metre lift channel');
+
+const stageSummaryCode=html.slice(html.indexOf('function replayStageSummary('),html.indexOf('function episodeTime('));
+const stageSummaryContext={};vm.runInNewContext(stageSummaryCode,stageSummaryContext);
+for (const [error,phrase] of [
+  ['whole_object_lift_not_reached_source_cup','整杯高度'],
+  ['native_finger_contact_lost_bottle','瓶身'],
+  ['native_finger_contact_lost_target_cup','接豆杯'],
+  ['opposed_phone_contact_lost','对侧手指'],
+  ['measured_cup_slip_target','实测滑移'],
+  ['no_certified_cartesian_lift_step_target','运动路径检查'],
+  ['No source-mesh-clear arm path','网格间隙'],
+  ['native_grasp_not_confirmed_grip_target','旋拧尚未开始']
+]) assert.ok(stageSummaryContext.replayStageSummary({frames:900,error,task:'g1d_bimanual_unscrew'}).includes(phrase));
+console.log('Wuji stopped-stage summaries describe physical contact, height and path evidence');

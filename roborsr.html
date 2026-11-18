@@ -61,6 +61,14 @@ function movementReplay(replays) {
 function replayStageSummary(row) {
   if (row.frames <= 1) return '规划检查阶段停止，录像仅有初始画面，尚未执行抓取。';
   const error = row.error || '';
+  if (error.includes('whole_object_lift_not_reached_source_cup')) return '已建立左杯抓持并执行抬升。手部到达当前抬升端点，整杯高度仍未达到运行时门限。';
+  if (error.includes('native_finger_contact_lost_bottle')) return '左手对瓶身的真实手指接触中断，需要继续修复稳瓶抓持。';
+  if (error.includes('native_finger_contact_lost_target_cup')) return '右手与接豆杯的真实接触中断，后续倾倒停止。';
+  if (error.includes('opposed_phone_contact_lost')) return '试抬过程中对侧手指接触中断，物体抓持尚未稳定。';
+  if (error.includes('measured_cup_slip_target')) return '物体相对手部的实测滑移超过原门限，搬运停止。';
+  if (error.includes('no_certified_cartesian_lift_step')) return '抬升的下一步未通过整手与整臂运动路径检查。';
+  if (error.includes('No source-mesh-clear arm path')) return '下一段运动未通过网格间隙检查，实际回放保留了停止前的动作。';
+  if (error.includes('native_grasp_not_confirmed_grip_target') && row.task === 'g1d_bimanual_unscrew') return '右手对瓶盖的持续加载接触尚未确认，旋拧尚未开始。';
   if (error.includes('segment_endpoint_unreachable_hover_target')) return '右手抓盖上方的悬停目标未通过可达性检查，尚未进入旋拧。';
   if (error.includes('no_source_clear_hand_preshape_target')) return '右手预形路径未通过网格间隙检查，尚未接近瓶盖。';
   return row.native_task_success === true ? '所选回合已通过完整原生任务判定。' : '所选回合尚未通过完整任务，保留实际执行过程供调试。';
