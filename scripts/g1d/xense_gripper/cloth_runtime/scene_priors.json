@@ -276,7 +276,8 @@
       "post_capture_spread_m": 0.0,
       "tool_pitch_deg": 80,
       "right_tool_yaw_deg": 180,
-      "reuse_verified_approach": true
+      "reuse_verified_approach": true,
+      "terminal_clearance_m": 0.006
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   },
