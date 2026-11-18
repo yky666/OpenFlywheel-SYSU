@@ -13,6 +13,26 @@ from scripts.dexhands.bench.grasp_gate import GraspFailure
 from scripts.dexhands.bench.wuji22_folder import FolderTask
 
 
+def initial_layout_report(layout, poses):
+    """Compare settled body roots with the selected frozen layout."""
+    checks = {}
+    for label in ("folder", "file_rack"):
+        entry = next(item for group in layout["Rigid"].values() for item in group if item["label"] == label)
+        measured = np.asarray(poses[label], float)
+        expected_rotation = Rotation.from_quat(entry["default_ori"], scalar_first=True)
+        measured_rotation = Rotation.from_quat(measured[3:], scalar_first=True)
+        distance = float(np.linalg.norm(measured[:3] - entry["default_pos"]))
+        angle = float(np.degrees((measured_rotation * expected_rotation.inv()).magnitude()))
+        checks[label] = dict(
+            expected_pose_world_wxyz=[*entry["default_pos"], *entry["default_ori"]],
+            measured_pose_world_wxyz=measured.tolist(),
+            position_error_m=distance,
+            angle_error_deg=angle,
+            passed=bool(distance <= 0.003 and angle <= 2.0),
+        )
+    return dict(passed=all(check["passed"] for check in checks.values()), objects=checks)
+
+
 def rack_folder_pose(rack_position, rack_rotation, points, clearance):
     """Keep the grasped near edge uppermost and the whole folder above the slot floor."""
     from scripts.objects.file_rack_geometry import FLOOR, HEIGHT, slot_bounds
@@ -85,6 +105,14 @@ class RackTask(FolderTask):
         return point, hand_rotation
 
     def actions(self):
+        self.phase = "check_settled_frozen_layout"
+        yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+        layout = self.env.scene_manager.layout_manager.saved_layouts[0]
+        poses = {label: self.env.rsr_telemetry.pose(label) for label in ("folder", "file_rack")}
+        report = initial_layout_report(layout, poses)
+        self.planning_reports["initial_layout_admission"] = report
+        if not report["passed"]:
+            raise GraspFailure("settled_objects_departed_frozen_layout")
         arm, _, _ = yield from self.grip_actions()
         rack_position, rack_rotation, *_ = self.object("file_rack")
         points = self.env.rsr_telemetry.profile["points"]

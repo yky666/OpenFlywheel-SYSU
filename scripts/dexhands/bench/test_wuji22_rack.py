@@ -42,3 +42,25 @@ def test_folder_lift_can_follow_the_full_measured_object_turn(gain, expected):
     point, rotation = expert.lift_pose_target(arm, np.array([0, 0, 1.001]), Rotation.identity())
     assert point[2] == pytest.approx(1.001)
     assert np.degrees(rotation.magnitude()) == pytest.approx(expected)
+
+
+def test_initial_rack_layout_detects_settling_displacement_before_motion():
+    from scripts.dexhands.bench.wuji22_rack import initial_layout_report
+
+    layout = {
+        "Rigid": {
+            "objects": [
+                dict(label="folder", default_pos=[0.14, -0.5, 0.723], default_ori=[1, 0, 0, 0]),
+                dict(label="file_rack", default_pos=[0.4, -0.34, 0.8525], default_ori=[1, 0, 0, 0]),
+            ]
+        }
+    }
+    poses = {item["label"]: [*item["default_pos"], *item["default_ori"]] for item in layout["Rigid"]["objects"]}
+    assert initial_layout_report(layout, poses)["passed"]
+    poses["file_rack"][0] += 0.001
+    assert initial_layout_report(layout, poses)["passed"]
+    poses["folder"] = [0.092174, -0.282772, 0.723, 0.936444, 0, 0, -0.350818]
+    report = initial_layout_report(layout, poses)
+    assert not report["passed"]
+    assert report["objects"]["folder"]["position_error_m"] > 0.22
+    assert report["objects"]["folder"]["angle_error_deg"] > 40
