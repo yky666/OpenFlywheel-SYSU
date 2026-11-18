@@ -23,7 +23,58 @@
       "scope": "人手动作到机器人指尖IK重定向及交互修正方法"
     }
   ],
-  "task_specific_reference_clips": [],
+  "task_specific_reference_clips": [
+    {
+      "source_kind": "historical_dex1_simulation_video",
+      "url": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/media/g1d_put_phone_into_the_box__g1d__full_standard_qa.mp4",
+      "inspection": "three sampled frames",
+      "sampled_captions": [
+        {
+          "time_s": 6.33,
+          "caption_zh": "手机在源位置直立，右夹爪张开并与手机两侧对齐，左夹爪远离手机等待。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        },
+        {
+          "time_s": 15.83,
+          "caption_zh": "右夹爪位于直立手机两侧，腕相机中手机占据视野中央，左手仍保持等待。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        },
+        {
+          "time_s": 25.33,
+          "caption_zh": "手机位于蓝色盒内，右夹爪保持在手机两侧，右腕位姿已由侧向搬运转为盒内放置。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        }
+      ],
+      "retargeting": "将两侧夹爪接触区域转换为拇指与对侧手指组的物体局部表面约束，再求解Wuji手型和整臂路径。当前Wuji回合独立验证完整成功与QA。"
+    }
+  ],
   "observation_policy": "每条人工视频caption须填写来源、时间区间、可见手指及遮挡情况。当前阶段文本为工程动作提案。接触力、摩擦、隐藏接触与关节数值须通过传感或仿真验证。",
   "stages": [
     {

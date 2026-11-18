@@ -23,7 +23,58 @@
       "scope": "人手动作到机器人指尖IK重定向及交互修正方法"
     }
   ],
-  "task_specific_reference_clips": [],
+  "task_specific_reference_clips": [
+    {
+      "source_kind": "historical_dex1_simulation_video",
+      "url": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/media/qa20261104_beans_g1d.mp4",
+      "inspection": "three sampled frames",
+      "sampled_captions": [
+        {
+          "time_s": 8.23,
+          "caption_zh": "左右夹爪分别包围两个透明杯的侧壁，杯口开放，颗粒集中在左侧源杯中。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        },
+        {
+          "time_s": 20.58,
+          "caption_zh": "左源杯靠近右目标杯上方并开始倾斜，右杯相对直立，两只腕与杯口保持侧向关系。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        },
+        {
+          "time_s": 32.93,
+          "caption_zh": "源杯倾斜在目标杯上方，可见颗粒离开源杯并进入目标杯，右夹爪继续位于目标杯侧壁。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        }
+      ],
+      "retargeting": "将两侧夹爪接触区域转换为拇指与对侧手指组的物体局部表面约束，再求解Wuji手型和整臂路径。当前Wuji回合独立验证完整成功与QA。"
+    }
+  ],
   "observation_policy": "每条人工视频caption须填写来源、时间区间、可见手指及遮挡情况。当前阶段文本为工程动作提案。接触力、摩擦、隐藏接触与关节数值须通过传感或仿真验证。",
   "stages": [
     {

@@ -23,7 +23,58 @@
       "scope": "人手动作到机器人指尖IK重定向及交互修正方法"
     }
   ],
-  "task_specific_reference_clips": [],
+  "task_specific_reference_clips": [
+    {
+      "source_kind": "historical_dex1_simulation_video",
+      "url": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/media/g1d_bimanual_unscrew__g1d__full_standard_qa.mp4",
+      "inspection": "three sampled frames",
+      "sampled_captions": [
+        {
+          "time_s": 32.79,
+          "caption_zh": "左夹爪在瓶身侧面闭合，右夹爪两侧对着红色瓶盖，双臂从瓶体两侧接近。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        },
+        {
+          "time_s": 81.98,
+          "caption_zh": "左夹爪仍包围瓶身，右夹爪在瓶盖两侧保持接近，右腕姿态与前一采样帧不同。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        },
+        {
+          "time_s": 131.17,
+          "caption_zh": "左手位置大致维持，右手仍在瓶盖侧壁操作；此采样帧尚不能证明瓶盖已经脱扣。",
+          "observed_fields": [
+            "夹爪相对物体位置",
+            "可见腕姿",
+            "可见物体状态"
+          ],
+          "unobserved_fields": [
+            "连续接触力",
+            "遮挡面的接触",
+            "Wuji各指关节值"
+          ]
+        }
+      ],
+      "retargeting": "将两侧夹爪接触区域转换为拇指与对侧手指组的物体局部表面约束，再求解Wuji手型和整臂路径。当前Wuji回合独立验证完整成功与QA。"
+    }
+  ],
   "observation_policy": "每条人工视频caption须填写来源、时间区间、可见手指及遮挡情况。当前阶段文本为工程动作提案。接触力、摩擦、隐藏接触与关节数值须通过传感或仿真验证。",
   "stages": [
     {
