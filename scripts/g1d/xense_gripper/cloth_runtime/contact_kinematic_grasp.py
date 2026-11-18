@@ -43,8 +43,10 @@ def largest_material_contact_patch(ids, rest, spacing):
     return ids[best]
 
 
-def sample_contact_patches(contacts, rest_y, require_layers):
+def sample_contact_patches(contacts, rest_y, require_layers, retain_full=False):
     """Keep qualified legacy boundaries and restore full contact patches after layer loss."""
+    if require_layers and retain_full:
+        return contacts
     sampled = []
     for available in contacts:
         ids = available[:: max(1, len(available) // 12)][:12]
@@ -92,6 +94,11 @@ class ContactKinematicGrasp:
         self.boundary_errors = []
         self.max_boundary_drift = 0.0
         self.max_retention_drift = 0.0
+        from .scene_runtime import profile
+
+        self.full_layer_patch_hands = set(profile().get("second_corner", {}).get("retain_full_layer_patches", []))
+        if not self.full_layer_patch_hands.issubset({"left", "right"}):
+            raise ValueError("Full layer contact patches require registered left/right hand names")
         from pathlib import Path
 
         rest = np.load(Path(self.access.view(0)[1].usd_path).parent / "mesh.npz")["points"]
@@ -286,7 +293,8 @@ class ContactKinematicGrasp:
                         continue
                 groups = []
                 used = []
-                sampled = sample_contact_patches([neg, pos], self.rest_y, require_layers)
+                retain_full = ("left", "right")[k] in self.full_layer_patch_hands
+                sampled = sample_contact_patches([neg, pos], self.rest_y, require_layers, retain_full=retain_full)
                 for ids, entry, p in [(sampled[0], low[3], low[4]), (sampled[1], high[3], high[4])]:
                     if used:
                         ids = ids[~torch.isin(ids, torch.cat(used))]
@@ -314,6 +322,9 @@ class ContactKinematicGrasp:
                             for i, o, b in groups
                         ],
                         event="capture",
+                        contact_patch_policy="full_qualified_patch"
+                        if require_layers and retain_full
+                        else "adaptive_qualified_boundary",
                         tick=self.tick,
                         hand=k,
                         opening=opening,

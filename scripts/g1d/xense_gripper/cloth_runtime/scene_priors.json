@@ -464,7 +464,10 @@
       "reuse_verified_approach": true,
       "preserve_arc_start": true,
       "post_capture_spread_m": 0.015,
-      "terminal_spread_recovery_m": 0.008
+      "terminal_spread_recovery_m": 0.008,
+      "retain_full_layer_patches": [
+        "right"
+      ]
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   }

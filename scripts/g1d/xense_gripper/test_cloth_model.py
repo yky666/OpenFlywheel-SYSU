@@ -697,6 +697,10 @@ def test_contact_sampling_preserves_qualified_boundaries_and_restores_lost_layer
     np.testing.assert_array_equal(sampled[0], np.r_[negative[:12], negative[-1]])
     np.testing.assert_array_equal(sampled[1], positive)
     assert [int(np.sum(rest_y[np.concatenate(sampled)] * sign > 0.008)) for sign in [-1, 1]] == [13, 4]
+    full = sample([negative, positive], rest_y, True, retain_full=True)
+    np.testing.assert_array_equal(full[0], negative)
+    np.testing.assert_array_equal(full[1], positive)
+    np.testing.assert_array_equal(sample([negative], rest_y, False, retain_full=True)[0], negative[::1][:12])
 
 
 def test_two_layer_capture_requires_the_actual_retained_nodes_to_match_data_qa():
