@@ -1,0 +1,110 @@
+{
+  "schema": "g1d.rack_motion.v1",
+  "grasp_yaw_deg": [
+    20
+  ],
+  "grasp_lateral_offsets_m": [
+    0
+  ],
+  "upright_yaw_deg": 182,
+  "pre_release_clearance_m": 0.009,
+  "front_lip_clearance_m": 0.012,
+  "turn_raise_m": 0.2,
+  "turn_outboard_inset_m": 0.07,
+  "source": "Latest four-panel school native55300 measured grasp, exact middle-slot IK; full477-control carry+300-control lower+opening CPU sweep certified. Native whole-task execution pending.",
+  "pressure_steps": 120,
+  "preload_m": 0.00075,
+  "transport_strategy": "joint",
+  "lift_assist_m": 0.3,
+  "slot_x_offset_m": -0.02,
+  "joint_search_seed": 20261122,
+  "place_endpoint_seed": [
+    -1.4988773213491804,
+    -0.8811288515602544,
+    -0.3585984322826553,
+    1.529830540505546,
+    1.8276106469181164,
+    -0.9526921301394898,
+    -1.3648234444472849
+  ],
+  "withdraw_offset_m": [
+    0,
+    0,
+    0.08
+  ],
+  "grasp_edge_insets_m": [
+    0
+  ],
+  "placement_lift_m": 0.1,
+  "freeze_carry_pressure": true,
+  "transport_joint_waypoints": [
+    [
+      -0.05131301429610935,
+      -0.24042625203881107,
+      -0.08100824186861946,
+      0.2535535418488776,
+      1.61848312136712,
+      -0.5584582536923868,
+      0.5166180387908578
+    ],
+    [
+      -1.4440796340641286,
+      -0.6168607969881443,
+      0.4424724028148508,
+      0.9423336747431086,
+      1.945220851348877,
+      -0.911253519389342,
+      -0.5541042904633648
+    ],
+    [
+      -1.8389178233140937,
+      -1.1049914721465341,
+      -0.14551158361179733,
+      1.971257203909368,
+      1.7068923269691652,
+      -0.9160873259870025,
+      -1.225847382341268
+    ]
+  ],
+  "grasp_vertical_offset_m": -0.007,
+  "lift_clearance_steps": 240,
+  "entry_joint_waypoints": [
+    [
+      0.2866389213165928,
+      -0.7573853235798587,
+      -0.7394784222129502,
+      0.5647923295556645,
+      0.7948547341687213,
+      0.12857122266376994,
+      0.485624263468077
+    ],
+    [
+      0.577321077039283,
+      -0.6805568430990055,
+      -0.6407538821145421,
+      0.4849057690326269,
+      1.0789584495838174,
+      0.1771119374631533,
+      0.6218078139528648
+    ],
+    [
+      0.9963163899113778,
+      -0.4805266137728018,
+      -0.23578775402116758,
+      0.24271535925687207,
+      1.156114399100561,
+      0.08402691266590188,
+      0.9318535974990685
+    ]
+  ],
+  "column_raise_steps": 500,
+  "pre_column_offset_m": [
+    0,
+    0,
+    0.03
+  ],
+  "column_lower_steps": 300,
+  "column_raise_height_m": 0.38,
+  "slot_y_offset_m": 0.002,
+  "release_column_clearance_m": 0.01
+}

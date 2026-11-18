@@ -55,6 +55,35 @@ def fixture():
 
 
 class NativeWujiScrewTests(unittest.TestCase):
+    def test_native_hold_tracks_the_measured_cap_after_verified_grasp(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        expert = ScrewTask.__new__(ScrewTask)
+        arm = SimpleNamespace(
+            arm_key="right",
+            grasp_point=lambda: np.array([0.1, -0.4, 0.9]),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        expert.gate = SimpleNamespace(acquired={"target"})
+        expert.empty_cap_reset = False
+        expert.arm_by_side = {"right": arm}
+        expert.grasp_hand = {"right": np.zeros(20)}
+        expert.hold, expert.hand = {"left": np.zeros(7)}, {"left_hand": np.zeros(20)}
+        expert.check_held = Mock()
+        expert.grasp_command = Mock(return_value={"tracked": True})
+        self.assertEqual(list(expert.hold_native(2, "verify_bimanual_body_and_cap_hold")), [{"tracked": True}] * 2)
+        self.assertEqual(expert.grasp_command.call_count, 2)
+        expert.gate.acquired.clear()
+        fallback = list(expert.hold_native(1, "empty_reset_settle"))[0]
+        self.assertEqual(set(fallback), {"left", "left_hand"})
+        self.assertEqual(expert.grasp_command.call_count, 2)
+
     def test_cap_planning_scope_includes_configured_middle_without_expanding_neck_scope(self):
         from types import SimpleNamespace
         from unittest.mock import patch

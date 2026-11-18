@@ -1,0 +1,15 @@
+{
+  "id": "Rigid/file_rack/00000",
+  "asset_release": 5,
+  "files": {
+    "object.usdz": "7fbd784e184f02c9f5be877265d190f8934a2f7805a3174b9083190fae56ce11",
+    "metadata.json": "9c316b605de6a15d4f4ff651b5e20f17496ca60375f3066c8fa3b76faa7c4597"
+  },
+  "slot": 1,
+  "outer_size_m": [
+    0.252,
+    0.257,
+    0.275
+  ],
+  "internals_and_physics": "estimated"
+}

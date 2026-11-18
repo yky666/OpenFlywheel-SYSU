@@ -67,7 +67,11 @@ class PropTelemetry:
         point, hand_rotation = arm.pose()
         active = self.contacts.active
         contact_digits = finger_contacts(active, self.path, "right", self.robot_root, self.mapping)
-        if getattr(self.expert, "expected_task", None) in {"g1d_put_phone_into_the_box", "g1d_folder_return"}:
+        if getattr(self.expert, "expected_task", None) in {
+            "g1d_put_phone_into_the_box",
+            "g1d_folder_return",
+            "g1d_folder_return_to_rack",
+        }:
             active = loaded_screw_contacts(active, payload["batches"])
         digits = finger_contacts(active, self.path, "right", self.robot_root, self.mapping)
         planned_feature = self.expert.case.get("pinch_plan", {}).get("object_point_local_m", [0, 0, 0])

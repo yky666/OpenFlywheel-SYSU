@@ -1,0 +1,30 @@
+{
+  "scripts/objects/file_rack_geometry.py": "577e9b627d8ebc80b08f6b5c72524c86c7120336f39db4bd4479e39197596f49",
+  "scripts/objects/make_file_rack.py": "5097db473b24a93435588cd06a1765084381d1f3302deedc982c23ff76325328",
+  "scripts/objects/test_file_rack.py": "840a6056d46c2cb7bd5127ca06aa829c6da95925a5ecb4adfc471166511ac528",
+  "scripts/g1d/rack_native.py": "37ac5ec8805caa517050a095f9b406be3d1913bec1ef8389860032b69f3912fb",
+  "scripts/g1d/rack_layouts.py": "cc1cdc1a7a8c1aa75b9ec9ee10303b3f42f31a0be815f659d867d5d69317ec22",
+  "scripts/g1d/folder_rack.py": "6c4435b72cb569746d6a90afd0e1587e991e68c07296b1b88dfe603b6b88c848",
+  "scripts/datagen/plugins/g1d_folder_return_to_rack.py": "ba5056b4d4c07560d20a239c907401e18f5588aa61fbafc8a78923a5d7da4234",
+  "scripts/datagen/test_folder_rack_native.py": "98751548b7668235d12b9bd14783c65fab0b17b1f3ddb92bb1ed20a7216a31ec",
+  "scripts/g1d/folder_runtime/rack_task.json": "728880ba77bd1c7731f5902a65c569edf20a8b1315c02fe95414215c42a8ac2a",
+  "task/RoboDojo/config/g1d_folder_return_to_rack.yml": "8cff142427fee6f8804f40d810c1afc129f7cbcb8c0ffe4fd6a3f54fe3e19df5",
+  "task/RoboDojo/tasks/g1d_folder_return_to_rack.py": "b46a37e7be0d8dfcc47a8b3fab29ef8f5b7aed2c023bea71a689a1f6d2ff0862",
+  "source_snapshot": "/data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/runs/file-rack-multiscene-20261117/runtime-axial-release-ad",
+  "historical_dex1_source_commit": "1ddb7b910bed99aa870265ae343b45395d3be729",
+  "current_wuji_native_success": false,
+  "additional_source_file_sha256": {
+    "scripts/g1d/folder_runtime/controller.py": "f72fb81146c86dad84db0d7c790ccf7dcb3625f3e03bd9fb8163181d6de9c6e5",
+    "scripts/g1d/folder_runtime/expert.py": "a725d99c6b5d475a864fec745c03792e2d55ddeee0e364f4a94846b875d291e6",
+    "scripts/g1d/folder_runtime/prepare.py": "c32e438d29358c9043087368c86ec8c55b20a01f8259e2743b71da97a7d5f3a7",
+    "scripts/g1d/folder_runtime/clip_peel.py": "171654e381d1853740f3dc3a2d5e6e2802bd7424f35c3663fb5be1667b21a772",
+    "scripts/g1d/unscrew_runtime/tabletop_joint_entry.py": "fb441b84f86111e024e4578086d207b415b3c971201e11dbfeceec6723ba8a2b"
+  },
+  "local_adaptations": [
+    "Registered Wuji2.2 full-hand collision bounds and source hashes",
+    "Preserve current all-finger intended contacts and shared-asset identity checks",
+    "Current full-task native judge reused for three-slot insertion",
+    "Independent native trace audit checks measured hand geometry and rack binding",
+    "Additional moving column axes counted in source mesh sweep; existing per-pair margins retained"
+  ]
+}

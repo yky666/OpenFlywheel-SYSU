@@ -512,7 +512,11 @@ class ScrewTask(BimanualScrewProbe):
         self.phase = phase
         for _ in range(frames):
             self.check_held()
-            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+            if "target" in self.gate.acquired and not self.empty_cap_reset:
+                arm = self.arm_by_side["right"]
+                yield self.grasp_command(arm, arm.grasp_point(), arm.pose()[1], self.grasp_hand[arm.arm_key])
+            else:
+                yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
 
     def open_cap(self, phase):
         self.cap_grasp_servo = None

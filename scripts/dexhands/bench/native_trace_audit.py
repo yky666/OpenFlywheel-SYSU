@@ -15,7 +15,7 @@ def audit(directory, result):
     try:
         if result["task"] == "g1d_put_phone_into_the_box":
             details = audit_phone(directory, result)
-        elif result["task"] == "g1d_folder_return":
+        elif result["task"] in {"g1d_folder_return", "g1d_folder_return_to_rack"}:
             details = audit_folder(directory, result)
         else:
             return dict(passed=False, reason="task_specific_independent_audit_pending")
@@ -84,7 +84,15 @@ def audit_folder(directory, result):
     from scripts.g1d.unscrew_runtime.judge import Judge
 
     profile = load_profile("synthetic_a4_hard_source_recovered_v1")
-    judge = Judge(load("g1d_folder_return"))
+    task = result["task"]
+    judge = Judge(load(task))
+    binding = geometry = hand_links = None
+    if task == "g1d_folder_return_to_rack":
+        from scripts.g1d.rack_native import rack_binding, reconstruct
+        from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+
+        binding = rack_binding()
+
     with gzip.open(directory / "original_folder_native.jsonl.gz", "rt") as f:
         frames = [json.loads(line) for line in f]
     assert len(frames) == result["frames"]
@@ -93,6 +101,33 @@ def audit_folder(directory, result):
         raw = frame["metrics"]["raw"]
         assert np.asarray(raw["finger_positions"]).shape == (2, 20)
         verify_substeps(raw, index)
+        if binding is not None:
+            assert raw["rack_asset"] == binding
+            assert raw["hand_model"] == "g1d_wuji_hand2_2"
+            root = Path(__file__).resolve().parents[3] / "Assets/Robots" / raw["hand_model"]
+            urdf = root / "robot.urdf"
+            assert hashlib.sha256(urdf.read_bytes()).hexdigest() == raw["hand_urdf_sha256"]
+            if geometry is None:
+                from scripts.dexhands.bench.arm_mesh_guard import source_filters
+
+                contract = json.loads((root / "model_contract.json").read_text())
+                geometry = RobotGeometry(urdf, physics_contract=source_filters(urdf, contract))
+                dynamics = json.loads((root / "vendor_dynamics.json").read_text())
+                hand_links = set(dynamics["right"]["rigid_bodies"])
+            poses = raw["hand_link_poses_world_wxyz"]
+            vertices = []
+            for name, _, points, _ in geometry.colliders:
+                if name not in hand_links:
+                    continue
+                pose = np.asarray(poses[name], float)
+                assert pose.shape == (7,) and np.isfinite(pose).all()
+                assert abs(np.linalg.norm(pose[3:]) - 1) < 1e-3
+                from scripts.g1d.scripted_demo import from_wxyz
+
+                vertices.append(from_wxyz(pose[3:]).apply(points) + pose[:3])
+            assert vertices
+            points = np.concatenate(vertices)
+            np.testing.assert_allclose(raw["hand_bounds_world"], [points.min(0), points.max(0)], atol=1e-7, rtol=0)
         judge.update(reconstruct(raw, profile), index)
     assert judge.success, judge.result()
     return dict(independent_native_success=True, frames=len(frames), judgement=judge.result())

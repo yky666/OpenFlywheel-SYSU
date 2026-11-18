@@ -26,6 +26,15 @@ class Finished(Exception):
 
 
 class DesktopFolder:
+    goal_label = "folder_home"
+    planning_velocity = 0.6
+    planning_acceleration = 2.0
+    pressure_steps = 60
+    adaptive_carry_pressure = True
+    carry_pressure_slew_m = 0.0001
+    lift_offset = (0.03, 0, 0.030)
+    lift_clearance_steps = 100
+
     def __init__(self, env, out):
         self.env = env
         self.out = out
@@ -64,7 +73,7 @@ class DesktopFolder:
             raise ValueError("Native motor order differs")
         if max(abs(float(self.key.data.joint_pos[0, i]) - ref[n]) for i, n in enumerate(self.key.joint_names)) > 0.002:
             raise ValueError("Different native robot reset")
-        for label in ("folder", "folder_home"):
+        for label in ("folder", self.goal_label):
             p = self.t.pose(label)
             old = np.array(self.reference["objects"][label])
             angle = (demo.from_wxyz(p[3:]) * demo.from_wxyz(old[3:]).inv()).magnitude()
@@ -103,7 +112,7 @@ class DesktopFolder:
                     joint_names=self.key.joint_names,
                     soft_joint_pos_limits=demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist(),
                     joint_positions=demo.as_np(self.key.data.joint_pos[0]).tolist(),
-                    objects={label: self.t.pose(label).tolist() for label in ("folder", "folder_home")},
+                    objects={label: self.t.pose(label).tolist() for label in ("folder", self.goal_label)},
                 ),
                 indent=2,
             )
@@ -205,7 +214,11 @@ class DesktopFolder:
         if len(self.frames) >= 2700:
             raise RuntimeError("controller_step_budget")
         prior_grip = grip
-        if carry and phase not in ("lower_to_home", "low_release_dwell"):
+        if (
+            carry
+            and self.adaptive_carry_pressure
+            and phase not in ("lower_to_home", "low_release_dwell", "rack_transport_pressure")
+        ):
             # Preserve the source 2 mm preload as the thin folder settles in
             # the jaws. Native Dex1 lag coupling still limits the actual lead.
             r = self.arm.robot
@@ -222,7 +235,7 @@ class DesktopFolder:
             # Slew the extra pressure instead of adding a sudden 2 mm spring
             # lead under load. The original preload goal and native coupling
             # stay unchanged; every candidate still needs its full certificate.
-            delta = 0.0001 / (r.gripper_scale[1] - r.gripper_scale[0])
+            delta = self.carry_pressure_slew_m / (r.gripper_scale[1] - r.gripper_scale[0])
             grip = float(prior_grip + np.clip(grip - prior_grip, -delta, delta))
             # Changing a finger target invalidates a precomputed motor sweep.
             certified = False
@@ -307,7 +320,9 @@ class DesktopFolder:
             all_joint_positions=demo.as_np(self.key.data.joint_pos[0]).tolist(),
             command_fk_tracking_m=tracking,
             command_fk_tracking_deg=angle,
-            jaw_folder_parallel_deg=self.jaw_alignment(),
+            jaw_folder_parallel_deg=self.jaw_alignment((0, 0, 1)),
+            jaw_grasp_axis_alignment_deg=self.jaw_alignment(),
+            grasp_alignment_axis_local=list(getattr(self, "grasp_axis_local", (0, 0, 1))),
             geometry_certificate="precomputed_phase" if certified else "online_segment",
         )
         self.frames.append(row)
@@ -340,7 +355,7 @@ class DesktopFolder:
             raise RuntimeError("native_collision_or_sensor")
         if (
             phase in ("close", "pinch_settle", "grasp_pressure", "pinch_stability")
-            and row["jaw_folder_parallel_deg"] > 2
+            and row["jaw_grasp_axis_alignment_deg"] > 2
         ):
             raise RuntimeError("measured_jaws_not_parallel_to_folder")
         if tracking > 0.002 or angle > 2:
@@ -388,8 +403,8 @@ class DesktopFolder:
             self.obstacles(exclude=("folder",) if carry else ()),
             carried=self.carried(support) if carry else (),
             wrist_caps=None,
-            velocity=0.6,
-            acceleration=2.0,
+            velocity=self.planning_velocity,
+            acceleration=self.planning_acceleration,
             native_limits=dict(
                 zip(self.key.joint_names, demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())
             ),
@@ -435,15 +450,17 @@ class DesktopFolder:
         self.centre_corrections += 1
         return target
 
-    def jaw_alignment(self):
+    def jaw_alignment(self, local_axis=None):
+        if local_axis is None:
+            local_axis = getattr(self, "grasp_axis_local", (0, 0, 1))
         parent = demo.as_np(self.key.data.body_link_pose_w[0, self.key.body_names.index(self.jaw_parent)])
         axis = demo.from_wxyz(parent[3:]).apply(self.jaw_axis_parent)
-        normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply([0, 0, 1])
+        normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply(local_axis)
         return parallel_error(axis, normal)
 
     def align_before_close(self):
-        if self.jaw_alignment() > 2:
-            normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply([0, 0, 1])
+        if (self.jaw_alignment()) > 2:
+            normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply(getattr(self, "grasp_axis_local", (0, 0, 1)))
             hand = parallel_hand(self.arm.pose()[1], self.jaw_axis_hand, normal)
             self.move(self.arm.grasp_point(), hand, 60, "pregrasp_alignment")
         consecutive, records = 0, []
@@ -512,7 +529,7 @@ class DesktopFolder:
         closing = preload_opening(
             fingers, start, r.gripper_scale, r.gripper_move["sign"], r.gripper_move["mimic"], preload=self.preload
         )
-        for u in np.linspace(0, 1, 60):
+        for u in np.linspace(0, 1, self.pressure_steps):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(
                 self.robot.hold[self.arm.arm_key],
@@ -534,7 +551,7 @@ class DesktopFolder:
         # outboard while raising. The full payload remains collision checked.
         start = self.arm.grasp_point().copy()
         hand = self.arm.pose()[1]
-        self.move(start + [0, 0, 0.030], hand, 100, "lift_clearance", carry=True, support=True)
+        self.move(start + [0, 0, 0.030], hand, self.lift_clearance_steps, "lift_clearance", carry=True, support=True)
         if self.t.measure()["folder"]["lift_m"] < 0.006:
             # A real edge pinch can peel the front before the rear leaves its
             # original support. Level the carried folder while raising the grip;
@@ -553,7 +570,7 @@ class DesktopFolder:
         if self.t.measure()["folder"]["lift_m"] < 0.006:
             raise RuntimeError("real_folder_clearance_not_established")
         self.move(
-            self.arm.grasp_point() + [0.03, 0, 0.030],
+            self.arm.grasp_point() + self.lift_offset,
             self.arm.pose()[1],
             130,
             "lift",
@@ -569,6 +586,9 @@ class DesktopFolder:
             self.move(start + [0, 0, min(0.012, raise_m)], hand, 50, "lift_transport_clearance", carry=True)
             if raise_m > 0.012:
                 self.move(start + [0, 0, raise_m], hand, 130, "lift_transport", carry=True)
+        self.transfer_to_goal()
+
+    def transfer_to_goal(self):
         p = self.t.pose("folder")
         home = self.t.pose("folder_home")
         desired = demo.from_wxyz(home[3:])

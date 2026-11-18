@@ -100,6 +100,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         self.collision_local = {}
         self.hand_screens = {}
         self.closure_paths = {}
+        self.preshape_via_by_arm = {}
         self.table_hull, self.table_paths = native_table(self)
         for arm, side in zip(self.arms, ["left", "right"]):
             proposal = self.proposals[side]
@@ -114,6 +115,11 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
             root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
             contract = json.loads((root / "model_contract.json").read_text())
+            from scripts.g1d.dexterous_prop_adapter import validate_hand_target
+
+            self.preshape_via_by_arm[arm.arm_key] = [
+                validate_hand_target(via, contract["hands"][side]) for via in proposal.get("preshape_via_proposals", [])
+            ]
             self.hand_screens[arm.arm_key] = HandMeshScreen(root / "robot.urdf", contract["hands"][side])
             if proposal.get("closure_path_rad") is not None:
                 self.closure_paths[arm.arm_key] = ClosureTrajectory(
@@ -599,6 +605,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             if orders:
                 from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
 
+                for stage, via in enumerate(self.preshape_via_by_arm.get(arm.arm_key, [])):
+                    yield from BimanualScrewProbe.preshape_hand(
+                        self, arm, via, orders, label + "_staging_" + str(stage)
+                    )
                 yield from BimanualScrewProbe.preshape_hand(self, arm, hand, orders, label)
             else:
                 hand_start = self.hand[arm.grip_key].copy()

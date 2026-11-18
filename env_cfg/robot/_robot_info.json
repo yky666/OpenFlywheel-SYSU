@@ -468,5 +468,15 @@
       20,
       20
     ]
+  },
+  "g1d_counter_fixed_clearance": {
+    "arm_dim": [
+      7,
+      7
+    ],
+    "ee_dim": [
+      1,
+      1
+    ]
   }
 }

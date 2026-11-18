@@ -321,6 +321,7 @@ class PropScopeTests(unittest.TestCase):
         expert.hold, expert.hand = {"left": np.zeros(7)}, {"left_hand": np.zeros(20)}
         expert.case_frames = {"source_cup": dict(preshape_orders=orders)}
         expert.open_by_arm = {"left": np.full(20, 0.3)}
+        expert.preshape_via_by_arm = {}
         expert.rotations = [None]
         expert.plan = Mock(return_value=(np.zeros(3), Rotation.identity(), np.zeros(3)))
         expert.object = Mock(return_value=(np.zeros(3), Rotation.identity(), np.ones(3), 0, 0.8))
@@ -342,6 +343,18 @@ class PropScopeTests(unittest.TestCase):
         np.testing.assert_array_equal(target, expert.open_by_arm["left"])
         self.assertEqual(actual_orders, orders)
         self.assertEqual(label, "source_cup")
+        observed.clear()
+        via = np.full(20, 0.15)
+        expert.preshape_via_by_arm = {"left": [via]}
+        with patch.object(BimanualScrewProbe, "preshape_hand", ordered):
+            actions = expert.actions()
+            next(actions)
+            self.assertEqual(next(actions), {"ordered": True})
+            self.assertEqual(next(actions), {"ordered": True})
+            actions.close()
+        self.assertEqual([item[-1] for item in observed], ["source_cup_staging_0", "source_cup"])
+        np.testing.assert_array_equal(observed[0][2], via)
+        np.testing.assert_array_equal(observed[1][2], expert.open_by_arm["left"])
 
     def test_pose_wait_keeps_the_current_hand_until_certified_preshape(self):
         from types import SimpleNamespace

@@ -281,9 +281,16 @@ class RobotGeometry:
         Native measured tracking/collision still has to be checked during execution.
         """
         prefixes = getattr(self, "active_prefixes", {}).get(active_side, active_side + "_")
-        names = [name for name in q0 if name.startswith(prefixes)]
-        # Registered hand links lie within 0.3 m of their finger axes.
-        travel = sum((1.5 if name.startswith(active_side + "_") else 0.3) * abs(q1[name] - q0[name]) for name in names)
+        names = [name for name in q0 if name.startswith(prefixes) or q1[name] != q0[name]]
+        # Count every moving native axis, including column-assisted rack motion.
+        travel = 0.0
+        for name in names:
+            if name.startswith(prefixes):
+                lever = 1.5 if name.startswith(active_side + "_") else 0.3
+            else:
+                body_types = {joint.get("name"): joint.get("type") for joint in self.root.findall("joint")}
+                lever = 1.0 if body_types.get(name) == "prismatic" else 1.5
+            travel += lever * abs(q1[name] - q0[name])
         count = max(1, int(np.ceil(travel / (self.margin / 2))))
         for u in np.linspace(0, 1, count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}

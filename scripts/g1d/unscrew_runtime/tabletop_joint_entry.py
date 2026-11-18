@@ -9,7 +9,7 @@ class JointEntryFailure(ValueError):
     pass
 
 
-def certify_joint_path(planner, targets, previous_velocity=None):
+def certify_joint_path(planner, targets, previous_velocity=None, allowed_pairs=()):
     start = np.array([planner.q[n] for n in planner.names], float)
     previous = dict(planner.q)
     minimum, samples, motor = 1.0, 0, []
@@ -36,7 +36,15 @@ def certify_joint_path(planner, targets, previous_velocity=None):
                     raise JointEntryFailure(str(dict(kind="near_singular", leg=leg, tick=tick)))
             current = dict(planner.q)
             current.update(zip(planner.names, map(float, q)))
-            ok, why = planner.geometry.certify_segment(previous, current, planner.base, planner.side, planner.obstacles)
+            ok, why = planner.geometry.certify_segment(
+                previous,
+                current,
+                planner.base,
+                planner.side,
+                planner.obstacles,
+                allowed_pairs=allowed_pairs,
+                carried=getattr(planner, "carried", ()),
+            )
             samples += why.get("samples", 0)
             if not ok:
                 raise JointEntryFailure(str(dict(leg=leg, tick=tick, **why)))
@@ -66,10 +74,18 @@ def certify_joint_path(planner, targets, previous_velocity=None):
 
 
 def plan_joint_entry(
-    planner, target, previous_velocity=None, allow_rrt=False, seed=20261028, max_iterations=3000, search_seconds=240.0
+    planner,
+    target,
+    previous_velocity=None,
+    allow_rrt=False,
+    seed=20261028,
+    max_iterations=3000,
+    search_seconds=240.0,
+    allowed_pairs=(),
+    search_singularity=False,
 ):
     try:
-        plan = certify_joint_path(planner, [target], previous_velocity)
+        plan = certify_joint_path(planner, [target], previous_velocity, allowed_pairs)
         plan["search"] = dict(method="direct_joint_path")
         return plan
     except JointEntryFailure as exc:
@@ -90,15 +106,40 @@ def plan_joint_entry(
     def clear(q):
         nonlocal queries
         queries += 1
+        if search_singularity and planner.sigma_min(q) < 0.0015:
+            return False
         full = dict(planner.q)
         full.update(zip(planner.names, map(float, q)))
-        return planner.geometry.clear(full, planner.base, planner.side, planner.obstacles)[0]
+        return planner.geometry.clear(
+            full,
+            planner.base,
+            planner.side,
+            planner.obstacles,
+            allowed_pairs=allowed_pairs,
+            carried=getattr(planner, "carried", ()),
+        )[0]
 
-    def coarse(a, b):
+    def coarse(a, b, full=False):
         # This is only a search heuristic. Every output is subsequently checked
         # at the source geometry's full displacement-bound sweep resolution.
-        count = max(2, int(np.ceil(np.abs(b - a).max() / 0.025)) + 1)
-        return all(clear(a + u * (b - a)) for u in np.linspace(0, 1, count))
+        spacing = 0.005 if getattr(planner, "carried", ()) else 0.025
+        count = max(2, int(np.ceil(np.abs(b - a).max() / spacing)) + 1)
+        if not all(clear(a + u * (b - a)) for u in np.linspace(0, 1, count)):
+            return False
+        if getattr(planner, "carried", ()) and full:
+            before, after = dict(planner.q), dict(planner.q)
+            before.update(zip(planner.names, map(float, a)))
+            after.update(zip(planner.names, map(float, b)))
+            return planner.geometry.certify_segment(
+                before,
+                after,
+                planner.base,
+                planner.side,
+                planner.obstacles,
+                allowed_pairs=allowed_pairs,
+                carried=getattr(planner, "carried", ()),
+            )[0]
+        return True
 
     if not clear(start) or not clear(target):
         raise JointEntryFailure("RRT start or endpoint has forbidden contact")
@@ -123,6 +164,7 @@ def plan_joint_entry(
             index = tree[index][1]
         return result[::-1]
 
+    iteration = -1
     for iteration in range(max_iterations):
         if time.monotonic() - began > search_seconds:
             break
@@ -140,6 +182,8 @@ def plan_joint_entry(
         if ia is None:
             continue
         for _ in range(80):
+            if time.monotonic() - began > search_seconds:
+                break
             ib, reached = extend(tb, ta[ia][0])
             if ib is None:
                 break
@@ -150,15 +194,24 @@ def plan_joint_entry(
         if path is not None:
             break
     if path is None:
-        raise JointEntryFailure("Finite RRT search exhausted; " + direct_failure)
+        detail = dict(
+            iterations=iteration + 1,
+            nodes=[len(tree) for tree in trees],
+            collision_queries=queries,
+            elapsed_seconds=time.monotonic() - began,
+            direct_failure=direct_failure,
+        )
+        raise JointEntryFailure("Finite RRT search exhausted; " + str(detail))
     shortened, index = [path[0]], 0
     while index < len(path) - 1:
         last = len(path) - 1
-        while last > index + 1 and not coarse(path[index], path[last]):
+        while last > index + 1 and not coarse(path[index], path[last], full=True):
             last -= 1
+        if getattr(planner, "carried", ()) and not coarse(path[index], path[last], full=True):
+            raise JointEntryFailure("RRT candidate edge failed full carried sweep")
         shortened.append(path[last])
         index = last
-    plan = certify_joint_path(planner, shortened[1:], previous_velocity)
+    plan = certify_joint_path(planner, shortened[1:], previous_velocity, allowed_pairs)
     plan["search"] = dict(
         method="deterministic_bidir_rrt_then_full_sweeps",
         seed=seed,

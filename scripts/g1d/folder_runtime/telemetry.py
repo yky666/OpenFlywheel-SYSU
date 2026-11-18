@@ -13,7 +13,7 @@ from .substeps import FolderSubstepContacts
 
 
 class FolderTelemetry(Telemetry):
-    def __init__(self, env, table):
+    def __init__(self, env, table, *, profile_id=None):
         self.env = env
         self.robot = demo.Robot(env)
         self.initial = self.pose("folder")
@@ -27,7 +27,11 @@ class FolderTelemetry(Telemetry):
                 NativeHand(env, next(r for r in robots if r.arm_name.startswith(side)), side)
                 for side in ["left", "right"]
             ]
-        self.profile = load_profile("synthetic_a4_hard_source_recovered_v1") if self.native_hands else load_profile()
+        self.profile = (
+            load_profile(profile_id)
+            if profile_id
+            else (load_profile("synthetic_a4_hard_source_recovered_v1") if self.native_hands else load_profile())
+        )
         self.contact = FolderSubstepContacts(env)
         self.contact.configure(env, "folder")
         self.judge = Judge(load("g1d_folder_return"))

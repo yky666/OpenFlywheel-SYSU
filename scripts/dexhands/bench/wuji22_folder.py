@@ -126,7 +126,10 @@ class FolderTask(PhoneTask):
         centre, object_rotation, *_ = self.object("target")
         reference_object, reference_hand = self.folder_lift_reference
         turn = object_rotation * reference_object.inv()
-        desired = Rotation.from_rotvec(turn.as_rotvec() * 0.5) * reference_hand
+        gain = float(self.case.get("folder_lift_follow_gain", 0.5))
+        if not np.isfinite(gain) or not 0 <= gain <= 1:
+            raise ValueError("Folder wrist-follow gain must lie between zero and one")
+        desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * reference_hand
         row = self.telemetry.sample()["target"]
         anchor = centre + object_rotation.apply(row["grasp_feature_local_m"])
         tcp = arm.grasp_point().copy()

@@ -24,7 +24,7 @@ def adapted():
     path = Path(__file__).with_name("controller.py")
     tree = ast.parse(path.read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "DesktopFolder")
-    methods = {"emit", "hold", "move", "run", "align_before_close", "wait_for_stable_pinch"}
+    methods = {"emit", "hold", "move", "run", "align_before_close", "wait_for_stable_pinch", "transfer_to_goal"}
     transform = SuspendActions(methods)
     for i, method in enumerate(cls.body):
         if isinstance(method, ast.FunctionDef) and method.name in methods:
@@ -39,16 +39,22 @@ def adapted():
 
 
 class Episode:
+    task = "g1d_folder_return"
+    goal_label = "folder_home"
+
+    def controller_module(self):
+        return adapted()
+
     def __init__(self, env):
         env.ensure_folder_measurements()
         self.env = env
         self.out = Path(env.folder_output)
-        self.module = adapted()
+        self.module = self.controller_module()
         self.failure = None
         self.done = False
         self.reject = None
         try:
-            prepare(env, self.out)
+            prepare(env, self.out, goal_label=self.goal_label, top_edge_grasp=self.goal_label == "file_rack")
             self.controller = self.module.DesktopFolder(env, self.out)
             self.generator = self.controller.run()
         except Exception as exc:
@@ -106,7 +112,7 @@ class Episode:
 
     def summary(self):
         return dict(
-            task="g1d_folder_return",
+            task=self.task,
             platform_scene=self.env.folder_scene["scene"],
             env_cfg=self.env.folder_scene["env_cfg"],
             executed_steps=len(self.controller.frames),
@@ -129,9 +135,12 @@ class ReplayEpisode(Episode):
         env.ensure_folder_measurements()
         self.env = env
         self.out = Path(env.folder_output)
-        self.module = adapted()
+        self.module = self.controller_module()
         self.failure, self.reject, self.done = None, None, False
-        prepare_observer(env, self.out)
+        if self.goal_label == "folder_home":
+            prepare_observer(env, self.out)
+        else:
+            prepare_observer(env, self.out, goal_label=self.goal_label)
         self.controller = self.module.DesktopFolder(env, self.out)
         self.generator = None
 

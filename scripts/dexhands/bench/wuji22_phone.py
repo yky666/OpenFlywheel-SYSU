@@ -76,6 +76,7 @@ def release_lean_rotation(rotation, direction, degrees):
 class PhoneTask(JointSegments, PropProbe):
     prop_label = "phone"
     expected_task = "g1d_put_phone_into_the_box"
+    support_label = "folder_home"
 
     def __init__(self, env):
         super().__init__(env)
@@ -357,7 +358,7 @@ class PhoneTask(JointSegments, PropProbe):
         labels = (
             [self.prop_label, "box", "cradle"]
             if self.expected_task.endswith("box")
-            else [self.prop_label, "folder_home"]
+            else [self.prop_label, self.support_label]
         )
         obstacles = [self.table_hull] + [object_hull(self, label) for label in labels]
         for sign in [self.pinch_plan["axis_sign"]] if self.pinch_plan else [-1, 1]:
