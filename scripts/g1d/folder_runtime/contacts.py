@@ -2,6 +2,8 @@ import numpy as np
 
 from scripts.g1d import scripted_demo as demo
 
+RIGHT_HAND_CONTACT_DIGITS = frozenset({"thumb", "index", "middle", "ring", "little"})
+
 
 class ContactReports:
     def __init__(self, stage):
@@ -90,7 +92,7 @@ class ContactReports:
                 intentional = "dex1" in path or "finger" in path
                 hand_contact = intentional
                 if self.hand_groups is not None:
-                    intentional = self.hand_groups.get(path) in {"thumb", "index"}
+                    intentional = self.hand_groups.get(path) in RIGHT_HAND_CONTACT_DIGITS
                     hand_contact = path in self.hand_groups
                 if hand_contact and impulse > 1e-06:
                     self.pairs[path, self.phone_path] = impulse

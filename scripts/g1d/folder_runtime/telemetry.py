@@ -5,6 +5,7 @@ import numpy as np
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.judge import Judge
 
+from .contacts import RIGHT_HAND_CONTACT_DIGITS
 from .pose import Telemetry
 from .protocol import load
 from .shape import load_profile, reconstruct
@@ -95,6 +96,7 @@ class FolderTelemetry(Telemetry):
         )
         if self.native_hands:
             raw["dexterous_finger_groups"] = dict(contact.hand_groups)
+            raw["intended_grasp_digits"] = sorted(RIGHT_HAND_CONTACT_DIGITS)
             raw["finger_positions"] = [hand.positions().tolist() for hand in self.native_hands]
             raw["measured_pinch_gaps_m"] = [hand.gap() for hand in self.native_hands]
         raw["motion_limit_latched"] = bool(self.rate_invalid)

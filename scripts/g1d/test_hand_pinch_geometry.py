@@ -30,6 +30,44 @@ class PinchGeometryTest(unittest.TestCase):
 
 
 class NativeContactIdentityTest(unittest.TestCase):
+    def test_folder_native_contacts_credit_task_hand_digits_and_keep_other_collisions(self):
+        from types import SimpleNamespace
+
+        from scripts.g1d.folder_runtime.contacts import ContactReports
+
+        paths = ["/robot/r_middle", "/robot/l_middle", "/robot/r_ring", "/robot/r_palm"]
+        groups = {paths[0]: "middle", paths[1]: "left_middle", paths[2]: "ring"}
+        for index, extra, forbidden in [(0, 0, False), (2, 0, False), (1, 0, True), (3, 0, True), (0, 0.02, True)]:
+            with self.subTest(body=paths[index], other_contact=extra):
+                pair = np.zeros((len(paths), 3))
+                pair[index, 0] = 0.01
+                net = pair.copy()
+                net[index, 1] = extra
+                contact = ContactReports.__new__(ContactReports)
+                contact.view = SimpleNamespace(
+                    sensor_paths=paths,
+                    get_net_contact_forces=lambda dt: net,
+                    get_contact_force_matrix=lambda dt: pair[:, None, :],
+                )
+                contact.phone_view = SimpleNamespace(get_net_contact_forces=lambda dt: pair.sum(0))
+                contact.torso_view = SimpleNamespace(get_contact_force_matrix=lambda dt: np.zeros((len(paths), 3)))
+                contact.self_view = SimpleNamespace(
+                    sensor_paths=paths, get_contact_force_matrix=lambda dt: np.zeros((len(paths), len(paths), 3))
+                )
+                contact.hand_groups = groups
+                contact.robot_paths = paths
+                contact.phone_path = "/folder"
+                contact.max_forbidden_impulse = contact.phone_max_impulse = 0
+                contact.seen = False
+                contact.error = contact.forbidden_link = None
+                contact.sample()
+                self.assertIsNone(contact.error)
+                self.assertEqual(contact.max_forbidden_impulse > 1e-6, forbidden)
+                if index in [0, 2]:
+                    self.assertIn((paths[index], "/folder"), contact.phone_contacts())
+                if forbidden:
+                    self.assertEqual(contact.forbidden_link, paths[index])
+
     def test_only_registered_opposed_digits_credit_phone_grasp(self):
         from scripts.datagen.original_phone_contacts import contact_metrics
 
