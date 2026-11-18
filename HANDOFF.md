@@ -1,3 +1,6 @@
+## 2026-11-18 rack QA caption and station diagnostic
+The folder-video caption previously overwrote full-standard acceptance with hardcoded pending text. It now follows actual dataset/replay qualification and distinguishes station-variant diagnostics in both the selector and player label. Four canonical scene videos and all five data gates are public. Counter physical successes at the shifted8cm station remain excluded pending registration reconciliation. Added full-QA/native-only/debug/station-variant caption regressions.
+
 ## 2026-11-18 latest rack replay and scene binding
 Current blue-rack clips now take precedence over older accelerated replays while explicit version selection remains available. School folder notices compare the selected clip Room SHA with the current admitted candidate and follow the actual native/standard-QA outcome. The new folder notice reports its own scene and QA evidence. Added regressions for latest failed clips, explicit history selection and Room-hash mismatch.
 

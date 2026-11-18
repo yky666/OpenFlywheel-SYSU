@@ -244,3 +244,14 @@ assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'latest',qualified
 assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'latest',native_full_task_success:false},'latest').includes('仍在调试'));
 assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'old'},'latest').includes('绑定待核对'));
 console.log('Latest rack replay priority and exact school-scene binding checks passed');
+
+const folderReplayHelper = rackApp.slice(rackApp.indexOf('function folderReplayNote('), rackApp.indexOf('function renderVideo()'));
+const folderReplayContext = {nativeRackReplay:entries=>entries.find(e=>e.native_full_task_success && e.independent_audit_passed && e.complete_episode_preserved)};
+vm.runInNewContext(folderReplayHelper,folderReplayContext);
+assert.ok(folderReplayContext.folderReplayNote({qualified_level:'full_standard_qa',standard_dataset_qualified:true,recorded_action_replay_verified:true}).includes('完整标准数据QA均已通过'));
+assert.ok(folderReplayContext.folderReplayNote({qualified_level:'native_audit_only',native_full_task_success:true,independent_audit_passed:true,complete_episode_preserved:true}).includes('QA待完成'));
+assert.ok(folderReplayContext.folderReplayNote({qualified_level:'debug_failed'}).includes('尚未通过'));
+assert.equal(folderReplayContext.folderReplayNote({qualified_level:'station_variant_diagnostic',qualification_reason:'登记站位待核对'}),'登记站位待核对');
+assert.ok(rackApp.includes("else note.textContent = folderReplayNote(entry);"));
+assert.ok(rackApp.includes("'站位变体待验'"));
+console.log('Rack replay captions follow completed standard QA and station exclusions');

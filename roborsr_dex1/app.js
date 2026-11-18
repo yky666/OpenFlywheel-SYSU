@@ -145,6 +145,14 @@ function folderSchoolNotice(entry, roomSha) {
   return '当前回放已绑定平台最新四片折叠绿幕、管架、窗帘与桌架重建。' + status;
 }
 
+
+function folderReplayNote(entry) {
+  if (entry.qualified_level === 'station_variant_diagnostic') return entry.qualification_reason;
+  if (entry.qualified_level === 'full_standard_qa' && entry.standard_dataset_qualified && entry.recorded_action_replay_verified) return '当前蓝色三槽资料架中槽入架回合的原生整任务、独立审计、录制动作回放和完整标准数据QA均已通过。视频按30 fps原速呈现完整放入、松手撤离。';
+  if (nativeRackReplay([entry])) return '当前蓝色三槽中槽入架完整原生回合通过独立审计，动作重放和标准数据QA待完成。';
+  return '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
+}
+
 function renderVideo() {
   let notice = document.getElementById('scene-version-notice');
   if (!notice) { notice = el('div', '', '绿幕场景版本提示：当前回放属于旧版场景；四片折叠绿幕、管架、窗帘与桌架的新重建已接入隔离复验，尚未计为新版通过。累计18/18为历史冻结版本结果。'); notice.id='scene-version-notice'; notice.setAttribute('role','status'); notice.style.cssText='padding:14px 24px;background:#fff1d6;color:#704414;border-bottom:1px solid #ddb875;font-size:14px;line-height:1.6'; $('#player').before(notice); }
@@ -166,7 +174,7 @@ function renderVideo() {
   const variants = $('#replay-variant'); variants.replaceChildren();
   $('#verified-replay').textContent = verified?.assetVersion === 'blue_rack_252x257x275' ? '当前入架通过回合' : state.task === 'folder' && task().assetUpdate ? '历史原位通过回合' : '已通过回合';
   if (!entry) { const option = el('option', '', '当前蓝色三槽入架版本 · 录像待完成'); option.value = ''; option.selected = true; variants.append(option); }
-  entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
+  entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'station_variant_diagnostic' ? '站位变体待验' : item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
   variants.disabled = entries.length < 2;
   state.activeMedia = entry || null;
   const placement = entry?.completed_placement_sequence && entry.phase_ranges?.find((range) => range.phase === 'lower_to_home');
@@ -184,7 +192,7 @@ function renderVideo() {
   }
   if (ready) {
     video.src = entry.video; if (entry.poster) video.poster = entry.poster; else video.removeAttribute('poster'); video.load();
-    const debug = entry.qualified_level === 'debug_failed'; $('#video-label').textContent = debug ? '失败回放 / 未计入成功' : entry.qualified_level === 'full_standard_qa' ? '完整标准 QA 回放' : '原生整任务验收回放';
+    const debug = entry.qualified_level === 'debug_failed'; $('#video-label').textContent = entry.qualified_level === 'station_variant_diagnostic' ? '站位变体动作回放 / 登记验收待处理' : debug ? '失败回放 / 未计入成功' : entry.qualified_level === 'full_standard_qa' ? '完整标准 QA 回放' : '原生整任务验收回放';
     note.textContent = debug ? `${cell().native ? '该组合另有原生成功回合；' : ''}当前回放整任务失败，仅展示调试过程，不计入成功或 Benchmark。` : `${cell().data && entry.qualified_level !== 'full_standard_qa' ? '该场景另有完整标准 QA 通过回合；当前展示独立原生验收回放。' : ''}网页为完整三路视频的压缩预览；30 fps 时间顺序保留，原始验收视频不变。`;
   } else {
     video.removeAttribute('src'); video.removeAttribute('poster'); video.load(); $('#video-label').textContent = '原生三路回放';
@@ -195,7 +203,7 @@ function renderVideo() {
   if (state.task === 'folder' && task().assetUpdate) {
     if (!ready) note.textContent = '蓝色三槽资料架中槽入架版本，本场景完整录像待完成。原位版本录像可在回放版本中查看。';
     else if (entry.assetVersion !== 'blue_rack_252x257x275') note.textContent = '历史原位归还版本回放。当前任务目标已更新为蓝色三槽资料架中槽入架。' + note.textContent;
-    else note.textContent = nativeRackReplay([entry]) ? '当前蓝色三槽中槽入架完整原生回合通过独立审计，动作重放和标准数据 QA 待完成。' : '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
+    else note.textContent = folderReplayNote(entry);
   }
   if (entry?.historicalReplay) note.textContent = '历史回合：不代表当前版本状态。' + note.textContent;
   const third = $('#third-person-link');
