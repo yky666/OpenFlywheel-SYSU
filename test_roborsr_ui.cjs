@@ -280,3 +280,12 @@ assert.ok(html.includes("g1d_folder_return_to_rack:'资料夹归位 · 蓝色三
 console.log('Wuji blue rack captions retain exact task mode and failure evidence');
 
 assert.ok(blueRackContext.episodeDescription({frames:404,layout_role:'native_debug_fixture',layout_note:'isolated object positions'},'').includes('布局适配调试 · isolated object positions'));
+
+const recordingCaptionCode=html.slice(html.indexOf('  const lift = replay.auxiliary_action_keys'),html.indexOf("  el('focused-explanation').textContent = replayStageSummary(replay);"));
+for (const replay of [{action_dimension:55,auxiliary_action_keys:['lift_joint_state']},{action_dimension:54}]) {
+  const target={};
+  vm.runInNewContext(recordingCaptionCode,{replay,el:()=>target});
+  assert.ok(target.textContent.includes(replay.action_dimension+' 维'));
+  assert.equal(target.textContent.includes('升降柱以米记录'),replay.action_dimension===55);
+}
+console.log('Wuji recording captions follow each episode dimension and metre lift channel');
