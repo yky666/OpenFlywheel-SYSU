@@ -180,7 +180,7 @@
       "post_capture_spread_m": 0.015,
       "release_opening_increment": 0.04
     },
-    "dex1_first_corner_terminal_clearance_m": 0.006
+    "dex1_first_corner_terminal_clearance_m": 0.0
   },
   "g1d_counter": {
     "key": "counter",
@@ -270,7 +270,7 @@
       "release_opening_increment": 0.04,
       "post_capture_spread_m": 0.015
     },
-    "dex1_first_corner_terminal_clearance_m": 0.006
+    "dex1_first_corner_terminal_clearance_m": 0.0
   },
   "g1d_lab": {
     "key": "lab",
