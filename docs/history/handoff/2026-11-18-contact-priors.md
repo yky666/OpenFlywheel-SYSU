@@ -64,3 +64,9 @@ Public bridge/publisher/history sync retain real failed videos and live status. 
 2026-11-18 Final restored-source gate694 passed,3 unchanged platform failures,9 skipped,125 subtests. Existing native rack tests and five new Wuji placement/follow tests pass. Cup10mm opening reached a valid grasp endpoint but all direct ordered preshapes failed at frame1 after native whole-body certification. Added optional staged, independently certified source-hand preshapes; original default unchanged. USD package test will run in the21197 Isaac environment after freezing source.
 
 2026-11-18 Gate695 passed,3 unchanged platform failures,9 skipped,125 subtests. Cap opening10mm acquired both hands and reached verify_bimanual_body_and_cap_hold1350, then target index lost positive load1354 while its native geometric contact remained. Left thumb/index/middle remained loaded, final tilt3.65degrees. hold_native had frozen arm references after acquisition; it now reuses certified measured-cap tracking during held dwell, retaining all current contact/load/slip/native criteria. Phone thumb/middle now reached1021 before wrist-roll/yaw self-clearance; thumb/index failed1044.
+
+## Publisher recovery and measured pose diagnostics
+
+2026-11-18. Versioned publish_variant_history.py recovers changing NFS log/result reads and commits complete hardlinked histories atomically. Three regression tests pass. Whole check gate698 passed,3 unchanged platform failures,9 skipped,125 subtests. Receipt at migrated master publisher_pose_trace_cpu_gate.log. PosePlanner diagnostic report records requested world TCP/orientation, hand-frame reference and native planning bounds.
+
+Cap tracking v1 failed at1354 in verify_bimanual_body_and_cap_hold with native_finger_contact_lost_target; v2 failed1430 before twist with native_finger_contact_lost_bottle. Actual loading gates preserved. No complete Wuji task success or standardQA pass. Blue rack edge trial still requires reachable full-body entry.

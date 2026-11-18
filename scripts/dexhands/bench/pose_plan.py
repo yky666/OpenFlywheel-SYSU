@@ -113,6 +113,10 @@ class PosePlanner:
                 break
         error = residual(best.x)
         self.last_report = dict(
+            requested_tcp_world_m=np.asarray(point, dtype=float).tolist(),
+            requested_hand_rotation_xyzw=rotation.as_quat().tolist(),
+            grasp_reference_hand_frame_m=np.asarray(self.arm.REACH, dtype=float).tolist(),
+            native_planning_joint_bounds_rad=np.c_[self.lower, self.upper].tolist(),
             position_error_m=float(np.linalg.norm(error[:3])),
             angle_error_deg=float(np.degrees(np.linalg.norm(error[3:6]) / 0.3)),
             goal_rad=best.x.tolist(),
