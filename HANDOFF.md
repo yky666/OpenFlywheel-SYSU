@@ -1,3 +1,6 @@
+## 2026-11-18 Wuji registered blue-rack replay
+Wuji histories now name g1d_folder_return_to_rack and display the actual blue three-slot middle-slot asset dimensions. Historical flat-home clips retain their own captions. The replay selector marks blue-rack histories. Native/QA outcomes remain read from each selected episode. Test roborsr UI suite passes.
+
 ## 2026-11-18 pending replay metrics
 Pending standard-QA episodes now display a pending deviation message until actual finite replay metrics exist. Added pending and completed metric regressions. This keeps counter native5/5 and standard4/5 progress readable while its approved-station exact action replays finish.
 

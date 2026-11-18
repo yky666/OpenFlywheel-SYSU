@@ -267,3 +267,14 @@ vm.runInNewContext(replayMetricsCode,{qa:{bodyChannels:true,maxArmStateDeviation
 assert.ok(completeReplayMetrics[0].includes('1.000e-8'));
 assert.ok(completeReplayMetrics[0].includes('2.000e-8'));
 console.log('Pending action replay has no fabricated or NaN deviation metrics');
+
+const episodeDescriptionCode = html.slice(html.indexOf('function episodeDescription('), html.indexOf('function showEpisode('));
+const blueRackContext = {nativeCapPostureSummary:()=>''};
+vm.runInNewContext(episodeDescriptionCode, blueRackContext);
+const blueRackDescription = blueRackContext.episodeDescription({frames:1,current_task_mode:'blue_three_slot_rack_middle_slot',error:'entry unreachable'},'');
+assert.ok(blueRackDescription.includes('蓝色三槽资料架'));
+assert.ok(blueRackDescription.includes('252 × 257 × 275 mm'));
+assert.ok(blueRackDescription.includes('entry unreachable'));
+assert.ok(!blueRackContext.episodeDescription({frames:890,task:'g1d_folder_return'},'').includes('蓝色三槽'));
+assert.ok(html.includes("g1d_folder_return_to_rack:'资料夹归位 · 蓝色三槽架'"));
+console.log('Wuji blue rack captions retain exact task mode and failure evidence');

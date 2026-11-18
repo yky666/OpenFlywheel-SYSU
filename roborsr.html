@@ -34,7 +34,7 @@
 </details>
 <footer><span>RoboRSR Bench · 五任务 × 五场景</span><span>专家成功、数据合格与模型闭环效果分别记录</span></footer>
 <script>
-const names={g1d_wuji_hand2_2:'Wuji Hand2.2',g1d_sharpa_wave:'Sharpa Wave',g1d_wuji_hand2_1:'Wuji Hand2.1',g1d_put_phone_into_the_box:'手机装盒',g1d_bimanual_unscrew:'双手拧瓶盖',g1d_pour_beans_cup_to_cup:'双杯倒豆',g1d_folder_return:'资料夹归位'};
+const names={g1d_wuji_hand2_2:'Wuji Hand2.2',g1d_sharpa_wave:'Sharpa Wave',g1d_wuji_hand2_1:'Wuji Hand2.1',g1d_put_phone_into_the_box:'手机装盒',g1d_bimanual_unscrew:'双手拧瓶盖',g1d_pour_beans_cup_to_cup:'双杯倒豆',g1d_folder_return:'资料夹归位',g1d_folder_return_to_rack:'资料夹归位 · 蓝色三槽架'};
 const statuses={ready:'待排队',waiting_idle_gpu:'等待空闲 GPU',paused_expert_upgrade:'暂停旧专家，等待抓持升级',waiting_shared_gpu0:'等待 GPU0 单路共用',starting_job:'正在启动',running_job:'运行中',executed:'已执行',execution_failed:'执行失败',initialization_failed:'环境初始化失败（无物理回合）',blocked_dependencies:'等待依赖恢复',command_failed:'启动失败',scheduler_error:'调度错误',command_succeeded:'执行已结束'};
 const el=id=>document.getElementById(id);
 let progress=null;let candidate=null;const requestedRevision=new URLSearchParams(location.search).get('revision');const selectedRevision=['grasp-v2','grasp-v3'].includes(requestedRevision)?requestedRevision:'grasp-v4';
@@ -108,6 +108,7 @@ function episodeDescription(row, scope) {
     if (row.error.includes('bottle_tipped')) parts.push('瓶身倾角触发原生 15° 限值');
     parts.push('终止原因 ' + row.error);
   }
+  if (row.current_task_mode === 'blue_three_slot_rack_middle_slot') parts.push('蓝色三槽资料架 · 中间槽 · 252 × 257 × 275 mm');
   if (row.debug_notes) parts.push(row.debug_notes);
   if (!row.error && !row.debug_notes) parts.push(row.blocker || '回放保持原始 30 Hz 时间顺序');
   return parts.filter(Boolean).join(' · ');
@@ -367,7 +368,7 @@ function renderFocused() {
   el('focused-replay').replaceChildren();
   for (let i=0; i<focusedReplays.length; i++) {
     const replay=focusedReplays[i];
-    const option=node('option',(replay.native_task_success?'原生成功':replay.frames<=1?'规划停止':'失败调试')+' · '+replay.frames+' 控制步 · '+(replay._history||'当前回合'));
+    const option=node('option',(replay.native_task_success?'原生成功':replay.frames<=1?'规划停止':'失败调试')+' · '+replay.frames+' 控制步 · '+(replay.current_task_mode === 'blue_three_slot_rack_middle_slot' ? '蓝色三槽架 · ' : '')+(replay._history||'当前回合'));
     option.value=replay._history||'current'; el('focused-replay').append(option);
   }
   el('focused-motion').hidden = !movementReplay(focusedReplays);
