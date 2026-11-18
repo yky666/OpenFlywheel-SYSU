@@ -7,11 +7,31 @@ from pathlib import Path
 import numpy as np
 
 
+def canonical_commands(action, dtype=np.float64):
+    """Keep recorded float32 values while preserving the source interpolation input type."""
+    return {key: np.asarray(value, dtype=np.float32).astype(dtype, copy=True) for key, value in action.items()}
+
+
+def execution_dtype(source):
+    source = Path(source)
+    physics_path = source / "cloth_physics.json"
+    physics = json.loads(physics_path.read_text()) if physics_path.exists() else {}
+    name = physics.get("executed_action_dtype")
+    if name is None:
+        receipt_path = source / "launch.json"
+        receipt = json.loads(receipt_path.read_text()) if receipt_path.exists() else {}
+        name = "float32" if receipt.get("replay_source") else "float64"
+    if name not in {"float32", "float64"}:
+        raise ValueError("Unsupported recorded execution dtype")
+    return np.dtype(name)
+
+
 class RecordedActions:
     def __init__(self, source):
         import h5py
 
         self.source = Path(source).resolve()
+        self.action_dtype = execution_dtype(self.source)
         self.path = self.source / "episode_000000.hdf5"
         self.quality = json.loads(self.path.with_suffix(".json").read_text())
         outcome = json.loads((self.source / "native_outcome.json").read_text())
@@ -57,7 +77,7 @@ class RecordedActions:
             } and not phase.startswith(("second_corner_body", "second_hover"))
             if phase == "second_close":
                 env.require_two_layers = True
-            yield {key: rows[index].copy() for key, rows in self.actions.items()}
+            yield canonical_commands({key: rows[index] for key, rows in self.actions.items()}, self.action_dtype)
 
     def first_fold(self, env, demo):
         env.require_two_layers = False
@@ -66,8 +86,7 @@ class RecordedActions:
     def second_fold(self, env, demo):
         yield from self.commands(env, self.split, self.count)
 
-    def before(self, env, action):
-        obs = env.get_obs()
+    def before(self, env, action, obs):
         for key in self.keys:
             actual = np.asarray(obs["state"][key]).reshape(-1)
             self.deviation[key] = max(self.deviation[key], float(np.abs(actual - self.states[key][self.steps]).max()))
@@ -110,6 +129,7 @@ class RecordedActions:
             max_state_deviation=self.deviation,
             max_command_difference=self.command_error,
             state_tolerance=0.001,
+            executed_action_dtype=self.action_dtype.name,
             expert_planning_used=False,
             replayed_body_commands=True,
             recorded_phase_context_used=True,

@@ -14,6 +14,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.datagen.body_export import BODY_KEYS, body_arrays
 from scripts.datagen.collect import CAMERAS, planned_poses
+from scripts.g1d.xense_gripper.cloth_runtime.replay import execution_dtype
 from scripts.objects.towel_twofold import measure
 
 ACCEPTANCE = "cloth_four_layers_body_channels_v1"
@@ -68,6 +69,16 @@ def audit(privileged, quality):
     lift = states[:, names.index("LZ_mt_Joint")] + states[:, names.index("LZ_it_Joint")]
     body = np.c_[body, lift]
     with h5py.File(quality["raw"], "r") as handle:
+        declared_manifest = handle.get("additional_info/source_manifest")
+        if declared_manifest is not None:
+            manifest_name = declared_manifest[()].decode()
+            assert manifest_name in {"source_manifest.json", "complete_source_manifest.json"}, (
+                "Unsupported manifest path"
+            )
+            manifest = Path(quality["raw"]).parent / manifest_name
+            assert digest(manifest) == quality["revision"]["frozen_source_manifest_sha256"], (
+                "Frozen source manifest SHA256 differs"
+            )
         stored_body, body_actions = body_arrays(handle)
         np.testing.assert_allclose(stored_body, body, rtol=0, atol=1e-7)
         np.testing.assert_allclose(
@@ -104,8 +115,9 @@ def audit(privileged, quality):
             limit = limits[name]
             assert states[:, index].min() >= float(limit.get("lower")) - 0.001
             assert states[:, index].max() <= float(limit.get("upper")) + 0.001
-            if "dex1_finger" not in name:
-                assert np.max(np.abs(np.diff(states[:, index]) * 30)) <= float(limit.get("velocity")) + 1e-6
+            assert np.max(np.abs(np.diff(states[:, index]) * 30)) <= float(limit.get("velocity")) + 1e-6, (
+                f"Recorded joint velocity exceeds URDF limit for {name}"
+            )
         for index, row in enumerate(states):
             result = guard.check(dict(zip(names, map(float, row))))
             assert result["passed"], dict(frame=index, **result)
@@ -133,6 +145,10 @@ def stage(source, run):
     raw = run / "raw/seed56100/episode_000000.hdf5"
     raw.parent.mkdir(parents=True, exist_ok=False)
     shutil.copy2(source / "episode_000000.hdf5", raw)
+    manifest = source / "source_manifest.json"
+    if digest(manifest) != receipt["source_manifest_sha256"]:
+        raise ValueError("Source runtime manifest differs from the launch receipt")
+    shutil.copy2(manifest, raw.parent / manifest.name)
     with np.load(source / "trace.npz") as trace:
         nodes, phases, held = trace["trajectory"], trace["phase"], trace["held"]
     split = int(np.flatnonzero(np.char.startswith(phases, "second_"))[0])
@@ -149,10 +165,19 @@ def stage(source, run):
                 values = values.sum(axis=1, keepdims=True)
             handle[f"state/{key}s"] = values.astype(np.float32)
             handle[f"action/{key}s"] = handle[f"privileged/aux_action_{key}"][()]
+        if "additional_info/source_manifest" in handle:
+            handle["additional_info/source_recorded_manifest_name"] = handle["additional_info/source_manifest"][()]
+            del handle["additional_info/source_manifest"]
+        handle["additional_info/source_manifest"] = "source_manifest.json"
         handle["additional_info/source_recorded_env_cfg"] = handle["additional_info/env_cfg"][()]
         del handle["additional_info/env_cfg"]
         handle["additional_info/env_cfg"] = receipt["runtime_station"]
         handle["additional_info/body_state_keys"] = json.dumps(BODY_KEYS)
+        dtype_key = "additional_info/executed_action_dtype"
+        if dtype_key in handle:
+            assert handle[dtype_key][()].decode() == execution_dtype(source).name, "Recorded execution dtype differs"
+        else:
+            handle[dtype_key] = execution_dtype(source).name
         handle["additional_info/layout"] = "g1d_fold_towel_twice_0.json"
         data = dict(
             cloth_rest_nodes=rest,
@@ -183,6 +208,7 @@ def stage(source, run):
         config_name=receipt["runtime_station"],
         cameras=list(CAMERAS),
         body_state_keys=BODY_KEYS,
+        executed_action_dtype=execution_dtype(source).name,
         full_joint_names=names,
         revision=receipt["source_revision"],
         expert=None,

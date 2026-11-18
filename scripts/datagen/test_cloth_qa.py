@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import h5py
@@ -138,3 +139,94 @@ def test_cloth_audit_rejects_unfolded_layers_and_missing_body_frames(cloth):
         handle["action/lift_joint_states"] = np.zeros((29, 1))
         with pytest.raises(ValueError, match="arm frame count"):
             body_arrays(handle)
+
+
+def test_cloth_audit_applies_urdf_velocity_limit_to_fingers(cloth):
+    import xml.etree.ElementTree as ET
+
+    from scripts.datagen.cloth_qa import digest
+
+    privileged, quality = cloth
+    name = "left_dex1_finger_joint_1"
+    quality["full_joint_names"].append(name)
+    privileged["full_joint_states"] = np.c_[privileged["full_joint_states"], np.arange(30) * 0.01]
+    path = Path(quality["source_case"]) / "runtime/Assets/Robots/g1d/g1d_dex1.urdf"
+    tree = ET.parse(path)
+    joint = ET.SubElement(tree.getroot(), "joint", name=name)
+    ET.SubElement(joint, "limit", lower="0", upper="1", velocity="0.2")
+    tree.write(path)
+    quality["robot_urdf_sha256"] = digest(path)
+    with pytest.raises(AssertionError, match="joint velocity exceeds URDF limit"):
+        audit(privileged, quality)
+
+
+def test_cloth_audit_rejects_changed_source_manifest(cloth):
+    privileged, quality = cloth
+    raw = Path(quality["raw"])
+    raw.with_name("source_manifest.json").write_text("{}")
+    quality["revision"] = {"frozen_source_manifest_sha256": "0" * 64}
+    with h5py.File(raw, "a") as handle:
+        handle["additional_info/source_manifest"] = "source_manifest.json"
+    with pytest.raises(AssertionError, match="source manifest SHA256 differs"):
+        audit(privileged, quality)
+
+
+def test_staging_preserves_recorded_execution_type_and_source(tmp_path, monkeypatch):
+    from scripts.datagen import cloth_qa
+
+    source = tmp_path / "source"
+    source.mkdir()
+    metadata = {
+        "native_outcome": {"native_task_success": True},
+        "independent_cloth_audit": {"passed": True},
+        "episode_000000": {"frames": 32},
+        "layout": {},
+        "scene_profile": {},
+        "cloth_physics": {"particle_mass_sum_kg": 0.025, "executed_action_dtype": "float64"},
+        "source_manifest": {},
+        "summary": {"metrics": {"fold_target_signs": [-1, 1]}},
+        "kinematic_events": [],
+    }
+    for name, value in metadata.items():
+        (source / (name + ".json")).write_text(json.dumps(value))
+    (source / "launch.json").write_text(
+        json.dumps(
+            {
+                "source_manifest_sha256": cloth_qa.digest(source / "source_manifest.json"),
+                "runtime_station": "dex130_cloth_g1d",
+                "source_revision": {"commit": "test"},
+                "layout_sha256": "test",
+            }
+        )
+    )
+    np.savez(
+        source / "trace.npz",
+        trajectory=np.zeros((32, 4, 3)),
+        phase=["first_close"] + ["second_close"] * 31,
+        held=np.zeros((32, 2)),
+    )
+    np.save(source / "final_masses.npy", np.ones(4))
+    mesh = source / "runtime/Assets/Object/Real2Sim/Garment/microfiber_towel/00000/mesh.npz"
+    mesh.parent.mkdir(parents=True)
+    np.savez(mesh, points=np.zeros((4, 3)))
+    urdf = source / "runtime/Assets/Robots/g1d/g1d_dex1.urdf"
+    urdf.parent.mkdir(parents=True)
+    urdf.write_text("<robot/>")
+    raw = source / "episode_000000.hdf5"
+    with h5py.File(raw, "w") as handle:
+        handle["additional_info/full_joint_names"] = json.dumps(
+            ["torso_Joint", "Yaw_Joint", "LZ_mt_Joint", "LZ_it_Joint"]
+        )
+        handle["additional_info/env_cfg"] = "dex130_cloth_g1d"
+        handle["additional_info/executed_action_dtype"] = "float64"
+        handle["privileged/full_joint_states"] = np.zeros((32, 4))
+        handle["privileged/aux_action_waist_joint_state"] = np.zeros((32, 2))
+        handle["privileged/aux_action_lift_joint_state"] = np.zeros((32, 1))
+        handle["instruction"] = "Fold twice."
+    before = cloth_qa.digest(raw)
+    monkeypatch.setattr(cloth_qa, "planned_poses", lambda layout: {})
+    result = cloth_qa.stage(source, tmp_path / "run")
+    assert result["executed_action_dtype"] == "float64"
+    assert cloth_qa.digest(raw) == before
+    with h5py.File(result["raw"], "r") as handle:
+        assert handle["additional_info/executed_action_dtype"][()].decode() == "float64"

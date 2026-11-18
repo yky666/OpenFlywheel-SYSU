@@ -26,6 +26,7 @@ def eval_one_episode(TASK_ENV, model_client):
     from scripts.g1d.xense_gripper.cloth_runtime import demo, first_fold_midline, second_fold_corners
     from scripts.g1d.xense_gripper.cloth_runtime.contact_kinematic_grasp import ContactKinematicGrasp
     from scripts.g1d.xense_gripper.cloth_runtime.contact_probe import ContactProbe
+    from scripts.g1d.xense_gripper.cloth_runtime.replay import RecordedActions, canonical_commands, execution_dtype
     from scripts.g1d.xense_gripper.cloth_runtime.timing import speed_scale
     from scripts.g1d.xense_gripper.cloth_runtime.towel_demo_recording import DemoRecorder
 
@@ -36,6 +37,9 @@ def eval_one_episode(TASK_ENV, model_client):
     failure, recorder, grasp, probe, tactile, contacts = None, None, None, None, None, None
     recorded = None
     try:
+        replay_source = os.environ.get("CLOTH_REPLAY_SOURCE")
+        command_dtype = execution_dtype(replay_source) if replay_source else np.dtype("float64")
+        env.cloth_action_dtype = command_dtype.name
         view, garment = env.grasp.view(0)
         masses = view.get_masses().detach().cpu().numpy()
         if not np.isfinite(masses).all() or not (masses > 0).all():
@@ -50,6 +54,7 @@ def eval_one_episode(TASK_ENV, model_client):
                     grasp_model="bilateral actual-pad-contact-qualified native no-slip attachments",
                     speed_scale=speed_scale(),
                     frame_hz=30,
+                    executed_action_dtype=command_dtype.name,
                 ),
                 indent=2,
             )
@@ -118,8 +123,6 @@ def eval_one_episode(TASK_ENV, model_client):
         recorder = DemoRecorder(env, output, observe())
         controllers = (first_fold_midline.actions, second_fold_corners.actions)
         if os.environ.get("CLOTH_REPLAY_SOURCE"):
-            from scripts.g1d.xense_gripper.cloth_runtime.replay import RecordedActions
-
             recorded = RecordedActions(os.environ["CLOTH_REPLAY_SOURCE"])
             controllers = recorded.controllers
             env.end_on_success = False
@@ -135,7 +138,9 @@ def eval_one_episode(TASK_ENV, model_client):
                 else:
                     grasp.command({key: value.copy() for key, value in action.items()}, limiter.arms)
                     executed = action
-                    recorded.before(env, executed)
+                executed = canonical_commands(executed, command_dtype)
+                if recorded is not None:
+                    recorded.before(env, executed, recorder.obs)
                 guard.check(executed, compliant_closing=True)
                 recorder.before(executed)
                 if tactile is not None:

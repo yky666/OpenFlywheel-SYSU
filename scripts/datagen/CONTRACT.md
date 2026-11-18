@@ -28,6 +28,7 @@
 - **身体自由度**保持独立于16维双臂向量。布料标准化副本在 `additional_info/body_state_keys` 声明 `[waist_joint_state, lift_joint_state]`，并保存对应 `state/`、`action/` 列。腰顺序为偏航、俯仰（rad），升降为两级柱高度之和（m）。状态取动作前实测值，动作取原始位置目标。
 - 声明身体通道的布料数据由官方 XPolicyLab 转换器通过 `body_export.py` 适配，增加 `observation.body_state`、`body_action` 两个3维特征，顺序为 `[waist_yaw, waist_pitch, lift_height]`。同一数据集所有回合必须声明一致。导出验收逐帧比较双臂和身体数值。使用这类数据的策略需要输出身体通道。
 - `cloth_qa.py` 从保留的原始回合创建标准化副本，并从实际启动回执恢复配置名，保留原配置名和原文件SHA256。原录制不覆盖。独立验收重算四层形状连续30帧稳定、双侧实际接触抓取、第二折双层获取、最终松爪、质量和全回合本体碰撞/关节约束。
+- 布料入口先量化到 HDF5 的 float32 数值，再以 float64 传入原有插值器。`cloth_physics.json` 和质检单记录 `executed_action_dtype`。重放恢复源回合的输入类型，旧专家回合使用 float64，早期直接数组重放回合使用 float32。
 - 布料原生重放使用冻结场景、本体、完整身体和双臂记录动作，以及记录的阶段上下文来驱动接触观察器。重新根据接触建立无滑移附着，未使用专家规划或录制节点位置。报告独立标明阶段上下文和附着模型。通过要求完整动作消费、命令差为零、状态最大偏差不超过0.001及原生任务成功。此验收覆盖该专家重放链路，学习策略闭环另行验证。
 - 旧版通用 `collect.py` 与未声明身体通道的数据仍使用16维。移动底盘速度与位姿尚未纳入本扩展。
 - **夹爪 state**：两指关节实测位置的均值，换算到 0（闭合）到 1（张开）。被物体挡住时，读数停在物体宽度对应的开度上，不裁剪。由 env 配置里的 `observation.robot.ee_state: measured` 打开，G1-D 的八个配置（`g1d`、`g1d_counter`、`g1d_lab`、`g1d_school`、`g1d_shenzhen_lab`、`g1d_beans_collect`、`g1d_mobile`、`g1d_counter_mobile`）都已打开。不写这个键时仍是上一步的指令值，这是 RoboDojo 原来的行为，X5 等任务不受影响。

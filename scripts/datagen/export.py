@@ -34,6 +34,7 @@ SAME = (
     "state_keys",
     "expert",
     "body_state_keys",
+    "executed_action_dtype",
 )
 
 
@@ -206,7 +207,7 @@ def verify(dataset_dir, name, chosen):
 
 def expert_line(expert):
     if not expert:
-        return "no registered version (collected before scripts/datagen/experts.json)"
+        return "unregistered expert version with its collection source revision recorded below"
     line = f"`{expert['task']}` {expert['version']} (scripts/datagen/experts.json, code of {expert['commit'][:9]})"
     return line + (f"; these files differed from it: {', '.join(expert['drift'])}" if expert["drift"] else "")
 

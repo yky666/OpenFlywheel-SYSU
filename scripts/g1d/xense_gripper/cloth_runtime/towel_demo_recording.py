@@ -57,16 +57,22 @@ class DemoRecorder:
         assert all(np.isfinite(np.asarray(rows)).all() for rows in [*self.states.values(), *self.actions.values()])
         profile = json.loads((self.dest / "scene_profile.json").read_text())
         assert all(len(rows) == count for rows in self.aux.values())
+        env_cfg = str(self.env.eval_cfg["config_name"])
         info = {
             "frequency": 30,
-            "env_cfg": profile["env_cfg"],
+            "env_cfg": env_cfg,
             "physics_dt": float(self.env.dt),
             "scene": profile["scene"],
             "grasp_model": summary["grasp_model"],
-            "source_manifest": "complete_source_manifest.json",
             "auxiliary_action_keys": list(self.aux),
             "full_joint_names": self.full_joint_names,
         }
+        if hasattr(self.env, "cloth_action_dtype"):
+            info["executed_action_dtype"] = self.env.cloth_action_dtype
+        for name in ["source_manifest.json", "complete_source_manifest.json"]:
+            if (self.dest / name).is_file():
+                info["source_manifest"] = name
+                break
         privileged = {"aux_action_" + k: np.asarray(v) for k, v in self.aux.items()}
         if self.full_states:
             privileged["full_joint_states"] = np.asarray(self.full_states)
@@ -81,7 +87,7 @@ class DemoRecorder:
         )
         quality = {
             "task": "g1d_fold_towel_twice",
-            "env_cfg": profile["env_cfg"],
+            "env_cfg": env_cfg,
             "layout_seed": int(getattr(self.env, "eval_seed", profile.get("layout_seed", 100))),
             "layout_id": int(getattr(self.env, "current_env_seed_map", {0: 0})[0]),
             "physics_dt": float(self.env.dt),
