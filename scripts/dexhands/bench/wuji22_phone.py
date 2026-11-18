@@ -246,6 +246,44 @@ class PhoneTask(JointSegments, PropProbe):
     def native_passed(self):
         return self.env.phone_monitor.update()
 
+    def close_pinch(self, arm, point, rotation):
+        """Latch the current hand command once the native holding gate passes."""
+        self.phase = "close_" + self.prop_label + "_thumb_index"
+        closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
+        balanced = (
+            BalancedContactClosure(arm.robot.gripper_joints_name, self.grasp_digits)
+            if self.pinch_plan.get("balance_contact_close")
+            else None
+        )
+        anchor = self.object("target")[0].copy()
+        for index in range(90):
+            if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
+                raise GraspFailure("phone_displaced_during_close")
+            self.check_held()
+            row = self.telemetry.sample()["target"]
+            step = int(self.env.take_action_cnt[0])
+            if self.gate.sample("target", step, row, "grip"):
+                break
+            fraction = (index + 1) / 90
+            if row["sensor_error"]:
+                raise GraspFailure("native_contact_sensor_unavailable_" + self.prop_label)
+            if self.closure_path is not None:
+                # Preserve the opposed pad path through contact; latching every
+                # digit joint at first touch prevented the final pad orientation.
+                hand = self.closure_path.target(fraction)
+            else:
+                hand = closure.update(
+                    self.open_hand + fraction * (self.closed_hand - self.open_hand),
+                    self.hand[arm.grip_key],
+                    row["fingers"],
+                    row["sensor_error"],
+                )
+            if balanced is not None:
+                hand = balanced.update(hand, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
+            yield self.command(arm, point, rotation, hand)
+        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
+
     def grip_actions(self):
         arm = self.active_arm
         self.phase = "plan_full_" + self.prop_label + "_task"
@@ -391,38 +429,7 @@ class PhoneTask(JointSegments, PropProbe):
         ]:
             yield from self.move(arm, goal, rotation, self.open_hand, frames, phase)
             yield from self.wait_pose(arm, "target", goal, rotation)
-        self.phase = "close_" + self.prop_label + "_thumb_index"
-        closure = ContactClosure(arm.robot.gripper_joints_name, preload_rad=0.06)
-        balanced = (
-            BalancedContactClosure(arm.robot.gripper_joints_name, self.grasp_digits)
-            if self.pinch_plan.get("balance_contact_close")
-            else None
-        )
-        anchor = self.object("target")[0].copy()
-        for index in range(90):
-            if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
-                raise GraspFailure("phone_displaced_during_close")
-            self.check_held()
-            row = self.telemetry.sample()["target"]
-            fraction = (index + 1) / 90
-            if row["sensor_error"]:
-                raise GraspFailure("native_contact_sensor_unavailable_" + self.prop_label)
-            if self.closure_path is not None:
-                # Preserve the opposed pad path through contact; latching every
-                # digit joint at first touch prevented the final pad orientation.
-                hand = self.closure_path.target(fraction)
-            else:
-                hand = closure.update(
-                    self.open_hand + fraction * (self.closed_hand - self.open_hand),
-                    self.hand[arm.grip_key],
-                    row["fingers"],
-                    row["sensor_error"],
-                )
-            if balanced is not None:
-                hand = balanced.update(hand, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
-            yield self.command(arm, point, rotation, hand)
-        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
-        yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
+        yield from self.close_pinch(arm, point, rotation)
         lift = point + [0, 0, lift_height]
         yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_" + self.prop_label)
         yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")

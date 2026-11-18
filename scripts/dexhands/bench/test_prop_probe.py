@@ -9,6 +9,54 @@ from scipy.spatial.transform import Rotation
 
 
 class PropScopeTests(unittest.TestCase):
+    def test_phone_closure_stops_only_after_consecutive_native_grip_confirmation(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.grasp_gate import GraspGate
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        expert = PhoneTask.__new__(PhoneTask)
+        names = ["r_thumb_" + str(i) for i in range(4)] + ["r_index_" + str(i) for i in range(4)]
+        arm = SimpleNamespace(arm_key="right", grip_key="right_hand", robot=SimpleNamespace(gripper_joints_name=names))
+        expert.hand = {"right_hand": np.zeros(8)}
+        expert.grasp_hand = {}
+        expert.open_hand, expert.closed_hand = np.zeros(8), np.full(8, 0.4)
+        expert.profile = SimpleNamespace(closed=expert.closed_hand)
+        expert.pinch_plan = {}
+        expert.closure_path = None
+        expert.grasp_digits = ("thumb", "index")
+        expert.gate = GraspGate()
+        expert.env = SimpleNamespace(take_action_cnt=[0])
+        expert.object = Mock(return_value=(np.zeros(3),))
+        expert.check_held = Mock()
+        row = dict(fingers=["index"], sensor_error=None, upright_deg=0.0, relative=[0, 0, 0], height=0.0)
+        expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
+
+        def command(arm, point, rotation, hand):
+            expert.hand[arm.grip_key] = np.asarray(hand).copy()
+            return {arm.grip_key: np.asarray(hand).copy()}
+
+        expert.command = command
+        actions = expert.close_pinch(arm, np.zeros(3), Rotation.identity())
+        count = 0
+        for action in actions:
+            count += 1
+            expert.env.take_action_cnt[0] += 1
+            # Initial one-sided contact cannot trigger early lift.
+            if count == 20:
+                self.assertFalse(expert.gate.acquired)
+                row["fingers"] = ["index", "thumb"]
+            if count == 25:
+                row["fingers"] = ["index"]
+            if count == 30:
+                self.assertFalse(expert.gate.acquired)
+                row["fingers"] = ["index", "thumb"]
+        self.assertEqual(count, 44)
+        self.assertEqual(expert.gate.acquired, {"target"})
+        np.testing.assert_array_equal(expert.grasp_hand["right"], action["right_hand"])
+        self.assertLess(float(np.max(action["right_hand"])), 0.4)
+
     def test_pose_wait_keeps_the_current_hand_until_certified_preshape(self):
         from types import SimpleNamespace
         from unittest.mock import patch
