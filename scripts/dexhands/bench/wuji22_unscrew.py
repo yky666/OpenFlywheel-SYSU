@@ -354,6 +354,20 @@ class ScrewTask(BimanualScrewProbe):
                     forces[digit] += float(np.linalg.norm(impulses, axis=1).sum()) * 30
         target = self.grasp_hand[arm.arm_key].copy()
         closed = self.closed_by_side[side]
+        override = self.case.get(body_name + "_force_closed_positions_rad")
+        if override is not None:
+            closed = np.asarray(override, float)
+            limits = base.demo.as_np(
+                arm.key.data.soft_joint_pos_limits[0, list(arm.robot.gripper_joint_indices)]
+            ).reshape(-1, 2)
+            if (
+                closed.shape != target.shape
+                or not np.isfinite(closed).all()
+                or limits.shape != (len(target), 2)
+                or np.any(closed < limits[:, 0])
+                or np.any(closed > limits[:, 1])
+            ):
+                raise ValueError("Grip-force target must fit registered native finger joint bounds")
         for digit, columns in indices.items():
             if forces[digit] < target_force:
                 target[columns] += np.clip(closed[columns] - target[columns], -0.001, 0.001)
@@ -365,6 +379,7 @@ class ScrewTask(BimanualScrewProbe):
             measured_force_n=forces,
             minimum_force_target_n=target_force,
             max_joint_increment_rad=0.001,
+            feedback_closed_positions_rad=closed.tolist(),
             native_substeps=len(payload["batches"]),
         )
 

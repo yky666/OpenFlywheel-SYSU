@@ -96,7 +96,9 @@ class JointSegments:
             try:
                 for scale in [1, 0.5, 0.25, 0.125]:
                     point = current + scale * (requested - current)
-                    planner.preferred_seeds = [measured.copy()]
+                    # A measured pose seeds optimization. Admitting it as a
+                    # preferred goal can erase a submillimeter Cartesian lead.
+                    planner.preferred_seeds = []
                     planner.previous_goal = measured.copy()
                     planner.goal_cache.clear()
                     target = planner.solve(point, orientation)

@@ -34,6 +34,7 @@ class PropScopeTests(unittest.TestCase):
         expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
 
         def command(arm, point, rotation, hand):
+            hand = expert.grasp_hand.get(arm.arm_key, hand)
             expert.hand[arm.grip_key] = np.asarray(hand).copy()
             return {arm.grip_key: np.asarray(hand).copy()}
 
@@ -52,10 +53,53 @@ class PropScopeTests(unittest.TestCase):
             if count == 30:
                 self.assertFalse(expert.gate.acquired)
                 row["fingers"] = ["index", "thumb"]
-        self.assertEqual(count, 44)
+            if count == 45:
+                self.assertEqual(expert.phase, "verify_grip_target")
+                self.assertFalse(expert.gate.acquired)
+            if count == 48:
+                row["fingers"] = ["index"]
+            if count == 49:
+                row["fingers"] = ["index", "thumb"]
+        self.assertEqual(count, 63)
         self.assertEqual(expert.gate.acquired, {"target"})
         np.testing.assert_array_equal(expert.grasp_hand["right"], action["right_hand"])
         self.assertLess(float(np.max(action["right_hand"])), 0.4)
+
+    def test_complete_flat_prop_grip_excludes_zero_impulse_contact_manifolds(self):
+        from io import StringIO
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.prop_probe import PropTelemetry
+
+        contacts = {
+            digit: dict(actor0="/robot/r_" + digit, actor1="/phone", impulses=[[0, 0, impulse]])
+            for digit, impulse in [("thumb", 0.002), ("index", 0.003), ("middle", 0.0)]
+        }
+        telemetry = PropTelemetry.__new__(PropTelemetry)
+        arm = SimpleNamespace(
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+            grasp_point=lambda: np.zeros(3),
+            key=SimpleNamespace(data=SimpleNamespace(body_link_pose_w=np.empty((1, 0, 7)))),
+        )
+        telemetry.expert = SimpleNamespace(
+            expected_task="g1d_put_phone_into_the_box",
+            env=SimpleNamespace(take_action_cnt=[1]),
+            active_arm=arm,
+            phase="close_phone_thumb_index",
+            table=0.0,
+            case={"pinch_plan": {}},
+            object=Mock(return_value=(np.zeros(3), Rotation.identity(), np.ones(3), 0.0, 1.0)),
+        )
+        telemetry.contacts = SimpleNamespace(active=contacts, sample=lambda: dict(sensor_error=None, batches=[]))
+        telemetry.path, telemetry.robot_root = "/phone", "/robot"
+        telemetry.mapping = {"right": {"r_" + d: d for d in ["thumb", "index", "middle"]}}
+        telemetry.step, telemetry.rows, telemetry.contact_anchor_local = None, None, None
+        telemetry.finger_body_indices, telemetry.finger_body_names = [], []
+        telemetry.log = StringIO()
+        row = telemetry.sample()["target"]
+        self.assertEqual(row["fingers"], ["index", "thumb"])
+        self.assertEqual(row["contact_fingers"], ["index", "middle", "thumb"])
 
     def test_cup_entry_reuses_the_source_certified_ordered_preshape(self):
         from types import SimpleNamespace

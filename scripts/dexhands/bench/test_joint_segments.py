@@ -164,6 +164,54 @@ class JointSegmentsTests(unittest.TestCase):
         self.assertEqual(len(actions), 101)
         self.assertIn("target", expert.lift_hold_poses)
 
+    def test_feedback_lift_optimizes_a_lead_smaller_than_the_goal_reuse_tolerance(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scipy.spatial.transform import Rotation
+
+        arm = SimpleNamespace(
+            arm_key="right",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: np.array([0.0, 0.0, 0.8]),
+            pose=lambda: (np.zeros(3), Rotation.identity()),
+        )
+        planner = SimpleNamespace(
+            lower=np.full(7, -2.0),
+            upper=np.full(7, 2.0),
+            solution_filter=None,
+            goal_cache={},
+            last_report={},
+        )
+
+        def solve(point, rotation):
+            self.assertGreater(point[2], 0.8)
+            self.assertLess(point[2] - 0.8, 0.004)
+            np.testing.assert_array_equal(planner.previous_goal, np.zeros(7))
+            # Mirrors PosePlanner's direct reuse of an approximately valid
+            # preferred goal, which would otherwise return the measured pose.
+            return np.zeros(7) if planner.preferred_seeds else np.full(7, 0.0001)
+
+        planner.solve = solve
+        expert = SimpleNamespace(
+            planners={"right": planner},
+            arm_mesh_guard=SimpleNamespace(report={}, certify_direct=lambda *args: True),
+            grasp_hand={},
+            telemetry=SimpleNamespace(sample=lambda: {"target": {"height": 0.0}}),
+            check_held=Mock(),
+            command=lambda *args, **kwargs: {"right": kwargs["joint_target"].copy()},
+            planning_reports={},
+            hold={},
+            hand={},
+            bias={},
+            velocity={},
+        )
+        actions = JointSegments.feedback_lift(
+            expert, arm, np.array([0.0, 0.0, 1.0]), np.zeros(20), "lift", "target", lambda arm: None, 0.05
+        )
+        np.testing.assert_array_equal(next(actions)["right"], np.full(7, 0.0001))
+        actions.close()
+
     def test_feedback_lift_moves_vertically_with_bounded_lead_and_ceiling(self):
         current = np.array([0.2, -0.6, 0.8])
         point = lift_reference(current, [0.2, -0.6], 0.801, 2)

@@ -314,6 +314,47 @@ class NativeWujiScrewTests(unittest.TestCase):
         targets["left_arm_joint_state"] += 0.01
         self.assertEqual(moving_arm_sides(targets, previous, keys), {"left", "right"})
 
+    def test_force_feedback_has_bounded_headroom_after_initial_grip_goal_saturates(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        import numpy as np
+
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        arm = SimpleNamespace(
+            arm_key="left_arm",
+            grip_key="left_hand",
+            robot=SimpleNamespace(gripper_joint_indices=[0, 1]),
+            key=SimpleNamespace(data=SimpleNamespace(soft_joint_pos_limits=np.array([[[-0.1, 0.1], [-0.1, 0.1]]]))),
+        )
+        expert = SimpleNamespace(
+            case={"bottle_force_target_n": 0.5, "bottle_force_closed_positions_rad": [0.004, 0.004]},
+            gate=SimpleNamespace(acquired={"bottle"}),
+            env=SimpleNamespace(dt=1 / 600, take_action_cnt=[12]),
+            telemetry=SimpleNamespace(
+                sample=Mock(),
+                native_payload=dict(sensor_error=None, batches=[dict(contacts=[]) for _ in range(20)]),
+                paths={"bottle": "/bottle"},
+                robot_root="/robot",
+                mapping={"left": {}},
+            ),
+            arm_by_side={"left": arm},
+            grasp_closures={"left_arm": SimpleNamespace(indices={"thumb": [0], "index": [1]})},
+            grasp_hand={"left_arm": np.zeros(2)},
+            hand={"left_hand": np.zeros(2)},
+            closed_by_side={"left": np.zeros(2)},
+            planning_reports={},
+        )
+        ScrewTask.maintain_grip_force(expert)
+        np.testing.assert_array_equal(expert.hand["left_hand"], [0.001, 0.001])
+        for invalid in [[float("nan"), 0.004], [0.2, 0.004], [0.004]]:
+            expert.env.take_action_cnt[0] += 1
+            expert.case["bottle_force_closed_positions_rad"] = invalid
+            with self.assertRaisesRegex(ValueError, "native finger joint bounds"):
+                ScrewTask.maintain_grip_force(expert)
+            np.testing.assert_array_equal(expert.hand["left_hand"], [0.001, 0.001])
+
     def test_bottle_force_feedback_uses_native_impulses_once_per_control(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

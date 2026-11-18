@@ -65,10 +65,14 @@ class PropTelemetry:
         centre, rotation, _, bottom, _ = self.expert.object("target")
         arm = self.expert.active_arm
         point, hand_rotation = arm.pose()
-        digits = finger_contacts(self.contacts.active, self.path, "right", self.robot_root, self.mapping)
+        active = self.contacts.active
+        contact_digits = finger_contacts(active, self.path, "right", self.robot_root, self.mapping)
+        if getattr(self.expert, "expected_task", None) in {"g1d_put_phone_into_the_box", "g1d_folder_return"}:
+            active = loaded_screw_contacts(active)
+        digits = finger_contacts(active, self.path, "right", self.robot_root, self.mapping)
         planned_feature = self.expert.case.get("pinch_plan", {}).get("object_point_local_m", [0, 0, 0])
         if self.contact_anchor_local is None and self.expert.phase.startswith("verify_grip_"):
-            anchor = contact_patch_anchor(self.contacts.active, self.path, self.mapping["right"], centre, rotation)
+            anchor = contact_patch_anchor(active, self.path, self.mapping["right"], centre, rotation)
             if anchor is not None:
                 if np.linalg.norm(anchor - planned_feature) > 0.04:
                     raise ValueError("Native contact position is inconsistent with the registered grasp region")
@@ -79,6 +83,7 @@ class PropTelemetry:
             cup_centre_world=centre.tolist(),
             tcp_world=arm.grasp_point().tolist(),
             fingers=sorted(digits),
+            contact_fingers=sorted(contact_digits),
             sensor_error=payload["sensor_error"],
             height=float(bottom - self.expert.table),
             relative=feature_relative.tolist(),

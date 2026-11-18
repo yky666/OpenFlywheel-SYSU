@@ -12,7 +12,7 @@ from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.contact_control import BalancedContactClosure, ClosureTrajectory, ContactClosure
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.joint_segments import JointSegments
-from scripts.dexhands.bench.prop_probe import PropProbe
+from scripts.dexhands.bench.prop_probe import BimanualScrewProbe, PropProbe
 from scripts.g1d.dexterous_prop_adapter import wrist_target
 
 
@@ -282,6 +282,12 @@ class PhoneTask(JointSegments, PropProbe):
                 hand = balanced.update(hand, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        # Reconfirm after entering verify_grip so its native material-point
+        # anchor is measured before lift, including after early closure stop.
+        self.gate.acquired.discard("target")
+        self.gate.reference.pop("target", None)
+        self.gate.history.pop(("target", "grip"), None)
+        self.gate.last_step.pop(("target", "grip"), None)
         yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
 
     def grip_actions(self):
@@ -411,17 +417,21 @@ class PhoneTask(JointSegments, PropProbe):
             yield from self.move(arm, clearance, empty_rotation, empty_hand, 60, "empty_clearance_" + self.prop_label)
             yield from self.wait_pose(arm, "target", clearance, empty_rotation)
         self.phase = "preshape_" + self.prop_label + "_at_home"
-        hand_start = self.hand[arm.grip_key].copy()
-        home_q = arm.q().copy()
-        for index in range(60):
-            self.check_held()
-            yield self.command(
-                arm,
-                arm.grasp_point(),
-                arm.pose()[1],
-                hand_start + (index + 1) / 60 * (self.open_hand - hand_start),
-                joint_target=home_q,
-            )
+        orders = self.pinch_plan.get("preshape_orders")
+        if orders:
+            yield from BimanualScrewProbe.preshape_hand(self, arm, self.open_hand, orders, self.prop_label)
+        else:
+            hand_start = self.hand[arm.grip_key].copy()
+            home_q = arm.q().copy()
+            for index in range(60):
+                self.check_held()
+                yield self.command(
+                    arm,
+                    arm.grasp_point(),
+                    arm.pose()[1],
+                    hand_start + (index + 1) / 60 * (self.open_hand - hand_start),
+                    joint_target=home_q,
+                )
         for goal, phase, frames in [
             (approach + [0, 0, hover_height], "hover_" + self.prop_label, 120),
             (approach, "approach_" + self.prop_label + "_edge", 90),
