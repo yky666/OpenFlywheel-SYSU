@@ -1484,3 +1484,23 @@ def test_phone_normal_entry_plans_the_configured_closed_hand_lift_pose():
     assert calls[-1][0][2] == 0.08
     assert np.all(calls[-1][2] == 1)
     assert all(np.all(hand == 0) for _, _, hand in calls[:3])
+
+
+def test_cup_outward_shoulder_bound_is_optional_and_stays_inside_native_limits():
+    from types import SimpleNamespace
+
+    from scripts.dexhands.bench.wuji22_pinch_pour import set_shoulder_roll_upper
+
+    planner = SimpleNamespace(lower=np.full(7, -1.5), upper=np.full(7, 1.5))
+    set_shoulder_roll_upper(planner, {})
+    np.testing.assert_array_equal(planner.upper, np.full(7, 1.5))
+    set_shoulder_roll_upper(planner, {"shoulder_roll_upper_rad": -0.1})
+    assert planner.upper[1] == -0.1
+    for value in [float("nan"), -2.0, 1.6]:
+        try:
+            set_shoulder_roll_upper(planner, {"shoulder_roll_upper_rad": value})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid shoulder planning bound accepted")
+    assert planner.upper[1] == -0.1

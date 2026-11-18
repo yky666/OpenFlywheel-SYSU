@@ -32,6 +32,15 @@ def grasp_motion_heights(frame):
     return heights
 
 
+def set_shoulder_roll_upper(planner, frame):
+    upper = frame.get("shoulder_roll_upper_rad")
+    if upper is None:
+        return
+    if not np.isfinite(upper) or not planner.lower[1] < upper <= planner.upper[1]:
+        raise ValueError("Shoulder roll planning bound must stay inside native limits")
+    planner.upper[1] = float(upper)
+
+
 def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, angle_deg, spin_deg):
     """Move the real rigid grasp around the rim; axial spin leaves a round rim invariant."""
     axis = cup_rotation.apply(np.cross([0, 0, 1], np.asarray(rim) * [1, 1, 0]))
@@ -134,6 +143,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 )
         self.planners = {arm.arm_key: PosePlanner(arm, self.model) for arm in self.arms}
         for arm, label in zip(self.arms, ["source_cup", "target_cup"]):
+            set_shoulder_roll_upper(self.planners[arm.arm_key], self.case_frames.get(label, {}))
             self.planners[arm.arm_key].preferred_seeds = [
                 np.asarray(goal) for goal in self.case_frames.get(label, {}).get("goals", {}).values()
             ]

@@ -168,3 +168,7 @@ Native recording metadata now carries explicit action timing semantics, env_cfg 
 Caption refinement aligns rack candidate with actual thumb-top/index-middle underside grip and removes stale flat-marker wording. Four task priors now record observed candidate boundaries and pending full-task validation. New phone support1/2mm candidates and two right-wrist neck-clearance candidates admitted after preflight; no safety gates relaxed.
 
 Metadata/caption full gate:716 passed,9 skipped,127 subtests; the same three unrelated platform baseline failures remain. Registry completeness now passes.
+
+Receiver cup now truly acquired in native_lift_v2, but its lift after~10mm reached measured torso/right-shoulder-yaw3mm clearance. Add optional narrower shoulder-roll planning upper bound, keeping all native limits and collision checks. Outward-0.10rad candidate passes grip/approach/hover/120mm lift and60 connected whole-robot self-geometry sweeps with measured loaded left hand; actual scene, payload and contact validation remain pending. Rack local branch reached closure2071, but folder drifted during entry and loaded contact was unconfirmed; no lift claim.
+
+Outward shoulder-roll optional bound full gate717 passed,9 skipped,127 subtests, same three platform baseline failures. -0.10/-0.15/-0.20rad right-roll upper candidates all passed four endpoint goals and60 connected120mm self-geometry lift sweeps; scene/native admission remains pending.
