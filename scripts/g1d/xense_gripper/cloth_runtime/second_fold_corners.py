@@ -414,6 +414,7 @@ def actions(env, demo):
         placement_floor_m=float(config.get("minimum_node_height_m", 0.008)),
         waist_pitch_arc_delta_rad=float(config.get("waist_pitch_arc_delta_rad", 0.0)),
         terminal_clearance_m=float(config.get("terminal_clearance_m", 0.0)),
+        preserve_start=config.get("preserve_arc_start", False),
     )
 
     def commands_for(states, grip):

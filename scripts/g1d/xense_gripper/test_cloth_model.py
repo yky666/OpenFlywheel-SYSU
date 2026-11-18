@@ -372,6 +372,11 @@ def test_second_corner_terminal_clearance_preserves_earlier_arc(monkeypatch):
         yaw_amplitude=0.3,
     )
     original, _ = corner_motion.corner_arc_frames(**arguments)
+    continuous, _ = corner_motion.corner_arc_frames(**arguments, preserve_start=True)
+    for side in ("left", "right"):
+        assert continuous[0][side + "2"] >= initial[side + "2"]
+        for axis in range(3):
+            assert continuous[-1][side + str(axis)] == pytest.approx(original[-1][side + str(axis)])
     raised, _ = corner_motion.corner_arc_frames(**arguments, terminal_clearance_m=0.01)
     assert len(original) == len(raised) == 360
     assert original[:270] == raised[:270]
@@ -385,3 +390,28 @@ def test_second_corner_terminal_clearance_preserves_earlier_arc(monkeypatch):
     for value in [-0.01, float("nan"), float("inf")]:
         with pytest.raises(ValueError, match="Terminal cloth clearance"):
             corner_motion.corner_arc_frames(**arguments, terminal_clearance_m=value)
+
+
+def test_corner_arc_retains_measured_start_without_changing_final_fold():
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime.corner_motion import corner_arc_point
+
+    start = np.array([0.1471006, -0.3941219, 0.7615156])
+    arguments = dict(
+        start=start,
+        center=np.array([-0.0001574, 0, 0.749]),
+        radius=0.145,
+        axis=0,
+        moving_sign=1,
+        table=0.749,
+        floor=0.757,
+    )
+    np.testing.assert_array_equal(corner_arc_point(**arguments, angle=0, preserve_start=True), start)
+    first = corner_arc_point(**arguments, angle=1e-6, preserve_start=True)
+    assert first[2] >= start[2] and np.linalg.norm(first - start) < 1e-6
+    np.testing.assert_array_equal(
+        corner_arc_point(**arguments, angle=np.pi, preserve_start=True),
+        corner_arc_point(**arguments, angle=np.pi),
+    )
+    assert corner_arc_point(**arguments, angle=0)[2] < start[2] - 0.004

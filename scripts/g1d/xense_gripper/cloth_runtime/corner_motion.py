@@ -94,10 +94,17 @@ def body_frames(kinematics, initial, target_pitch, steps=90, target_yaw=0.0):
     return frames
 
 
-def corner_arc_point(start, center, radius, angle, axis, moving_sign, table, floor, height=0.10):
+def corner_arc_point(start, center, radius, angle, axis, moving_sign, table, floor, height=0.10, preserve_start=False):
     point = np.asarray(start).copy()
     point[axis] = center[axis] + moving_sign * radius * np.cos(angle)
-    point[2] = max(table + 0.002 + min(radius, height) * np.sin(angle), floor)
+    baseline = table + 0.002
+    if preserve_start:
+        progress = angle / np.pi
+        blend = progress**3 * (10 + progress * (-15 + 6 * progress))
+        residual = start[axis] - (center[axis] + moving_sign * radius)
+        point[axis] += residual * (1 - blend)
+        baseline = start[2] + (baseline - start[2]) * blend
+    point[2] = max(baseline + min(radius, height) * np.sin(angle), floor)
     return point
 
 
@@ -119,6 +126,7 @@ def corner_arc_frames(
     placement_floor_m=0.002,
     waist_pitch_arc_delta_rad=0.0,
     terminal_clearance_m=0.0,
+    preserve_start=False,
 ):
     if not np.isfinite(terminal_clearance_m) or terminal_clearance_m < 0:
         raise ValueError("Terminal cloth clearance must be finite and nonnegative")
@@ -139,7 +147,9 @@ def corner_arc_frames(
         for side in SIDES:
             offset = rotations[side].apply(offsets[side])
             floor = max(envelopes[side].floor(openings[side]) + offset[2], table + placement_floor_m)
-            point = corner_arc_point(starts[side], center, radii[side], angle, 0, moving_sign, table, floor, height)
+            point = corner_arc_point(
+                starts[side], center, radii[side], angle, 0, moving_sign, table, floor, height, preserve_start
+            )
             point[2] += tail_lift
             seeds[side] = solve(kinematics, side, point - offset, rotations[side], seeds[side])
             goals.update(dict(zip(kinematics.arm_names(side), seeds[side])))

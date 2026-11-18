@@ -323,7 +323,8 @@
           -0.5448267355,
           0.7673561755
         ]
-      }
+      },
+      "preserve_arc_start": true
     }
   },
   "g1d_shenzhen_lab": {
