@@ -167,6 +167,17 @@ class PhoneTask(JointSegments, PropProbe):
                         initial_center_xy=phone["vertices"].mean(0)[:2].tolist(),
                     )
                 }
+                table_top = float(self.table_hull["hi"][2])
+                bottom = float(phone["lo"][2])
+                if table_top - 0.0005 <= bottom <= table_top + 2 * guard.geometry.margin:
+                    # The near table surface needs the same bounded vertical
+                    # departure used for cradle support. Robot/table clearance
+                    # and native impacts remain checked independently.
+                    carried["support_contacts"][self.table_hull["name"]] = dict(
+                        initial_bottom_z=bottom,
+                        until_bottom_z=table_top + 2 * guard.geometry.margin,
+                        initial_center_xy=phone["vertices"].mean(0)[:2].tolist(),
+                    )
             guard.scene_carried = [carried]
         else:
             guard.scene_obstacles.append(phone)

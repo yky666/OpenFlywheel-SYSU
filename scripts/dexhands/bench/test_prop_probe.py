@@ -903,7 +903,7 @@ class PhonePivotTests(unittest.TestCase):
         guard = SimpleNamespace(geometry=SimpleNamespace(colliders=[], margin=0.003))
         expert = PhoneTask.__new__(PhoneTask)
         expert.arm_mesh_guard = guard
-        expert.table_hull = dict(name="table")
+        expert.table_hull = dict(name="table", hi=np.array([1, 1, 0]))
         expert.grasp_hand = {"right": np.zeros(20)}
         expert.released = expert.verified_lift = False
         expert.grasp_digits = ("thumb", "index", "middle")
@@ -921,6 +921,16 @@ class PhonePivotTests(unittest.TestCase):
             self.assertAlmostEqual(supports["cradle"]["until_bottom_z"], 0.036)
             np.testing.assert_allclose(supports["cradle"]["initial_center_xy"], vertices.mean(0)[:2])
             self.assertEqual(guard.scene_allowed_pairs, [])
+            near_vertices = vertices - [0, 0, 0.029]
+            phone.update(vertices=near_vertices, lo=near_vertices.min(0), hi=near_vertices.max(0))
+            expert.refresh_phone_guard(arm)
+            supports = guard.scene_carried[0]["support_contacts"]
+            self.assertEqual(set(supports), {"cradle", "table"})
+            self.assertAlmostEqual(supports["table"]["initial_bottom_z"], 0.001)
+            self.assertAlmostEqual(supports["table"]["until_bottom_z"], 0.006)
+            phone["lo"][2] = -0.001
+            expert.refresh_phone_guard(arm)
+            self.assertNotIn("table", guard.scene_carried[0]["support_contacts"])
             expert.verified_lift = True
             expert.refresh_phone_guard(arm)
             self.assertNotIn("support_contacts", guard.scene_carried[0])
@@ -937,7 +947,7 @@ class PhonePivotTests(unittest.TestCase):
         guard = SimpleNamespace(geometry=SimpleNamespace(colliders=[("r_thumb_tip",), ("r_wrist",)], margin=0.003))
         expert = SimpleNamespace(
             arm_mesh_guard=guard,
-            table_hull={},
+            table_hull=dict(name="table", hi=np.array([1, 1, 0])),
             grasp_hand={"right": np.zeros(20)},
             released=False,
             verified_lift=True,
@@ -998,7 +1008,7 @@ class FolderFollowingTests(unittest.TestCase):
         expert.arm_mesh_guard = guard
         expert.active_arm = arm
         expert.grasp_hand = {}
-        expert.table_hull = dict(name="table")
+        expert.table_hull = dict(name="table", hi=np.array([1, 1, 0]))
         expert.released = False
         expert.inserting_index = True
         expert.grasp_digits = ("thumb", "index", "middle")
