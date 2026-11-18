@@ -26,7 +26,7 @@
         "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_float32_v1",
         "path": "lerobot/dex1_towel_office_float32_body_v1"
       },
-      "validation": "All five standard QA phases passed. Fresh native replay consumed1350 recorded commands, native task success, zero arm/body and material-node trajectory difference, normalized gripper error2.98e-8. All1350 numeric rows and4050 AV1 camera frames verified. Actual execution input float32, recorded phase context and fresh contact-qualified no-slip attachments. Recorded fingertip/table penetration zero; physics-substep triangle self-intersection pending. Dataset distribution upload pending.",
+      "validation": "All five standard QA phases passed. Fresh native replay consumed1350 recorded commands with native task success. Arm/body and material-node trajectories match exactly, normalized gripper error2.98e-8. All1350 numeric rows and4050 AV1 camera frames verified. Actual execution inputfloat32, recorded phase context and fresh contact-qualified no-slip attachments are explicit. Recorded fingertip/table penetration is zero and all14 registered gripper links stay below0.272mm point intrusion. Supplementary triangle audit across all1350 recorded frames finds30 frames with non-neighbor intersections, including29 first-fold placement/release frames and1 second-approach frame. Formal physical acceptance is incomplete. Physics-substep checks and dataset distribution upload remain pending.",
       "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations",
       "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
     },
