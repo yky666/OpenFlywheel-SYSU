@@ -1,6 +1,10 @@
 ## 2026-11-19 Wuji partial-stage evidence
 Replay summaries explain observed complete dual-cup grip/lift before pour-entry path rejection, confirmed left bottle acquisition before right-hand approach rejection, and unconfirmed folder support after closure. Complete native and standard-QA statuses stay tied to the selected physical episode. All roborsr UI regressions pass.
 
+## 2026-11-19 current cloth acceptance summary
+Bench coverage and protocol descriptions now derive towel native and full-QA counts from the validated task/scene overlay. Neutral fallback copy covers unavailable towel snapshots. Removed static claims that every towel scene still failed or every standard-data phase passed.
+Regression cases cover 0/5, 3/5, mixed4/5-native with3/5-QA, 5/5 and missing towel data. Full Web validation passes73 Python tests,17 subtests and every JavaScript suite. Runtime publication uses the immutable r2s-web release path.
+
 ## 2026-11-18 isolated fixture disclosure
 Wuji episode captions now expose native_debug_fixture and the recorded layout note. These labels follow selected episode metadata while native/QA outcomes remain independent.
 
