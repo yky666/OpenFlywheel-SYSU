@@ -1,3 +1,7 @@
+## 2026-11-18 cloth QA evidence display
+Cloth replay notes now follow recorded-action and dataset audit results. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
+Incomplete phases retain their measured status.58 Python tests,17 subtests and all JavaScript suites pass.
+
 ## 2026-11-17 School towel replay status
 School towel notice follows the selected native outcome independently of the measured speed ratio. Completed failed-shape episodes remain explicitly labelled debug.
 58 Web tests and all JavaScript suites pass.

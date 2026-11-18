@@ -148,6 +148,13 @@ vm.runInNewContext(towelNoteHelper, towelNoteContext);
 assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:true,fold_metrics:{p95_target_error_m:0.0205228}}).includes('20.5 mm'));
 assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:false}).includes('最终四层形状未通过'));
 assert.ok(towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:false}).includes('独立复核待完成'));
+const clothQaNote = towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:true,recorded_action_replay_verified:true,dataset_qualified:true});
+assert.ok(clothQaNote.includes('完整记录动作原生重放通过'));
+assert.ok(clothQaNote.includes('标准数据导出与独立验收通过'));
+assert.ok(clothQaNote.includes('物理子步自交待验'));
+const failedClothNote = towelNoteContext.towelReplayNote({native_full_task_success:true,independent_audit_passed:true,recorded_action_replay_status:'failed',standard_data_audit_passed:true});
+assert.ok(failedClothNote.includes('记录动作原生重放未通过'));
+assert.ok(failedClothNote.includes('标准数据导出与独立验收通过'));
 console.log('Towel replay completion note follows the selected native evidence');
 
 const remoteLiveSection = html.slice(html.indexOf('  const trials=(candidate?.native_candidate_runs'), html.indexOf('  const previousValue ='));

@@ -78,14 +78,15 @@ function renderCase() {
   qaBox.replaceChildren();
   const qa = record.qaSummary;
   if (qa) {
-    const heading = el('summary', '', rackUpdate ? '历史原位版本 QA · 五阶段全部通过' : '标准 QA 证据 · 五阶段全部通过'); qaBox.append(heading);
+    const qaPassed = qa.phases.every(p => p.passed);
+    const heading = el('summary', '', qaPassed ? (rackUpdate ? '历史原位版本 QA · 五阶段全部通过' : '标准 QA 证据 · 五阶段全部通过') : '标准 QA · 阶段结果'); qaBox.append(heading);
     const body = el('div', 'instructions-body');
-    body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各16维 · 30 Hz'));
+    body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各16维 · 30 Hz' + (qa.bodyChannels ? ' · 腰部与升降 state/action 各3维' : '')));
     const phases = { collect: '标准采集', loader_audit: '官方加载与原生审计', replay: '记录动作重放', export: '官方 LeRobot 导出', dataset_audit: '独立数据审计' };
     qa.phases.forEach(p => body.append(el('p', '', (p.passed ? '✓ ' : '待验 ') + (phases[p.name] || p.name))));
     body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
-    body.append(el('p', 'subtle', '所选单布局开发验收回合，不进入训练集；不代表固定布局重复验证或模型闭环成功。'));
-    const link = el('a', 'text-link', '下载20组QA证据 JSON ↓'); link.href = 'data/qa-results.json'; link.download='roborsr-20-qa-results.json'; body.append(link);
+    body.append(el('p', 'subtle', qa.contextNote || '所选单布局开发验收回合，不进入训练集；不代表固定布局重复验证或模型闭环成功。')));
+    const link = el('a', 'text-link', qa.evidenceUrl ? '下载本回合QA证据 JSON ↓' : '下载20组QA证据 JSON ↓'); link.href = qa.evidenceUrl || 'data/qa-results.json'; link.download=qa.evidenceUrl ? 'cloth-qa-results.json' : 'roborsr-20-qa-results.json'; body.append(link);
     qaBox.append(body);
   }
   renderInstructions(); renderVideo();
@@ -110,7 +111,10 @@ function towelReplayNote(entry) {
       result = '两次对折与松手后四层形状通过。';
       const error = Number(entry.fold_metrics?.p95_target_error_m);
       if (Number.isFinite(error)) result += `材料目标 P95 误差 ${(error * 1000).toFixed(1)} mm。`;
-      result += '记录帧的本体碰撞几何复核通过，布料物理子步自交与动作重放待验。';
+      result += '记录帧的本体碰撞几何复核通过。';
+      result += entry.recorded_action_replay_verified ? '完整记录动作原生重放通过。' : entry.recorded_action_replay_status === 'failed' ? '记录动作原生重放未通过。' : '记录动作原生重放待验。';
+      result += entry.standard_data_audit_passed || entry.dataset_qualified ? '标准数据导出与独立验收通过。' : '标准数据验收待完成。';
+      result += '布料物理子步自交待验。';
     }
   }
   return `完整原生两折回合，30 fps 原速。${result}夹持采用双侧实际接触判定后的原生无滑移约束。`;
