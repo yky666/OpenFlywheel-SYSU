@@ -162,12 +162,12 @@ def actions(env, demo):
     def save():
         (env.run_dest / "second_corner_plan.json").write_text(json.dumps(plan, indent=2))
 
-    def solve(a, point, seed):
+    def solve(a, point, seed, continuity=0.0):
         side = "left" if a is left else "right"
         # IK and full command-CAD validation must use the same commanded waist
         # and column state. The measured waist can lag enough to hit the table.
         kin.DEFAULT.update(planned_body)
-        q, error, angle = kin.solve(side, point, rotations[a], seed)
+        q, error, angle = kin.solve(side, point, rotations[a], seed, continuity_weight=continuity)
         if error > 0.003 or angle > 0.04:
             raise RuntimeError(f"second gravity IK unreachable {side}: {error}m {angle}rad")
         return q
@@ -234,7 +234,7 @@ def actions(env, demo):
         plan.setdefault("measured_pose_checks", {})[phase] = rows
         save()
 
-    def unchecked_path(targets, steps, grip, phase, offsets=None):
+    def unchecked_path(targets, steps, grip, phase, offsets=None, continuity=0.0):
         env.fold_phase = phase
         start = {a: a.grasp_point() + (rotations[a].apply(offsets[a]) if offsets else 0) for a in arms}
         seed = {a: a.q() for a in arms}
@@ -245,7 +245,7 @@ def actions(env, demo):
             for a in arms:
                 point = start[a] + s * (targets[a] - start[a])
                 grasp = point - rotations[a].apply(offsets[a]) if offsets else point
-                seed[a] = solve(a, grasp, seed[a])
+                seed[a] = solve(a, grasp, seed[a], continuity=continuity)
                 plans[a].append(seed[a])
         plan["stages"].append(
             dict(
@@ -268,8 +268,8 @@ def actions(env, demo):
                 )
             previous = {a: plans[a][k] for a in arms}
 
-    def path(targets, steps, grip, phase, offsets=None):
-        commands = list(unchecked_path(targets, steps, grip, phase, offsets))
+    def path(targets, steps, grip, phase, offsets=None, continuity=0.0):
+        commands = list(unchecked_path(targets, steps, grip, phase, offsets, continuity))
         yield from validate_commands(commands, phase)
 
     stagger_height = float(config.get("pickup_stagger_height_m", 0.0))
@@ -576,7 +576,7 @@ def actions(env, demo):
                 # Keep the inner finger at the cloth edge as the outer finger opens.
                 point = release_origins[a] - rotations[a].apply([0.0, displacement, 0.0])
                 seed = last_commanded[a] if last_commanded is not None else a.q()
-                goals[a] = solve(a, point, seed)
+                goals[a] = solve(a, point, seed, continuity=0.001)
             yield from joint_path(goals, steps, grip, phase)
 
         return moving_hold
@@ -593,9 +593,18 @@ def actions(env, demo):
     # the low arc with open fingers swept through and unfolded the placed cloth.
     surface_top = float(env.grasp.nodes(0)[:, 2].max())
     retreat = {a: a.grasp_point().copy() for a in arms}
+    retreat_lift = float(config.get("minimum_retreat_lift_m", 0.0))
+    if not np.isfinite(retreat_lift) or retreat_lift < 0:
+        raise ValueError("Minimum retreat lift must be finite and nonnegative")
     for a in arms:
-        retreat[a][2] = max(retreat[a][2], envelopes[a].clearance_height(surface_top))
-    yield from path(retreat, 120, release_grip, "second_retreat")
+        retreat[a][2] = max(retreat[a][2] + retreat_lift, envelopes[a].clearance_height(surface_top))
+    yield from path(
+        retreat,
+        120,
+        release_grip,
+        "second_retreat",
+        continuity=0.001 if config.get("compensate_release_opening", False) else 0.0,
+    )
     check_pose(retreat, "retreat")
     if partial_release:
         clear_spread = float(config.get("clear_open_spread_m", 0.0))

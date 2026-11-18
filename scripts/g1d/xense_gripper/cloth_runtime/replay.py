@@ -137,3 +137,21 @@ class RecordedActions:
         )
         (Path(destination) / "recorded_action_replay.json").write_text(json.dumps(report, indent=2) + "\n")
         return report
+
+
+def released_state(rest, frames, phases, held, fold_signs=(1, 1)):
+    """Recompute the terminal pose and consecutive released validity from material states."""
+    from scripts.objects.towel_twofold import measure
+
+    if not len(frames):
+        return {}, 0
+    metrics, _ = measure(rest, frames[-1], fold_signs)
+    valid_frames = 0
+    for nodes, phase, grasped in zip(reversed(frames[-30:]), reversed(phases[-30:]), reversed(held[-30:])):
+        if phase != "released" or any(grasped):
+            break
+        _, valid = measure(rest, nodes, fold_signs)
+        if not valid:
+            break
+        valid_frames += 1
+    return metrics, valid_frames

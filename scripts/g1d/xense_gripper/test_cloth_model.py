@@ -194,13 +194,21 @@ def test_second_fold_ik_uses_the_same_commanded_body_as_cad_validation():
     path = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
     tree = ast.parse(path.read_text())
     function = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "solve")
-    kin = SimpleNamespace(DEFAULT={"Yaw_Joint": 0.549}, solve=lambda *args: (np.zeros(7), 0.0, 0.0))
+    weights = []
+
+    def solve(*args, continuity_weight=0.0):
+        weights.append(continuity_weight)
+        return np.zeros(7), 0.0, 0.0
+
+    kin = SimpleNamespace(DEFAULT={"Yaw_Joint": 0.549}, solve=solve)
     left = object()
     planned = {"Yaw_Joint": 0.55, "torso_Joint": -0.3}
     namespace = {"kin": kin, "left": left, "planned_body": planned, "rotations": {left: None}}
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
     namespace["solve"](left, np.zeros(3), np.zeros(7))
     assert kin.DEFAULT == planned
+    namespace["solve"](left, np.zeros(3), np.zeros(7), continuity=0.001)
+    assert weights == [0.0, 0.001]
 
 
 def test_dex1_scene_contact_override_preserves_other_body_priors(tmp_path, monkeypatch):
@@ -967,7 +975,16 @@ def test_explicit_release_observation_cannot_pass_on_early_success():
         if isinstance(node, ast.FunctionDef) and node.name == "eval_one_episode"
     )
     attempt = next(node for node in episode.body if isinstance(node, ast.Try))
-    module = ast.fix_missing_locations(ast.Module(body=attempt.finalbody[:3], type_ignores=[]))
+    assignments = [
+        node
+        for node in attempt.finalbody
+        if isinstance(node, ast.Assign)
+        and any(
+            isinstance(target, ast.Name) and target.id in {"released_frames", "observation_complete", "successful"}
+            for target in node.targets
+        )
+    ]
+    module = ast.fix_missing_locations(ast.Module(body=assignments, type_ignores=[]))
     for required, recorded_frames, end_flag, replay, failure, expected in [
         (0, 30, True, None, None, True),
         (0, 30, False, object(), None, True),
@@ -1040,7 +1057,7 @@ def test_release_compensation_keeps_the_inner_dex1_finger_fixed(monkeypatch):
         env=SimpleNamespace(grasp=SimpleNamespace(hands=hands, _openness=lambda hand: [hand["opening"]])),
         rotations=rotations,
         last_commanded=None,
-        solve=lambda arm, point, seed: point,
+        solve=lambda arm, point, seed, continuity=0.0: point,
         joint_path=joint_path,
         hold=hold,
     )
@@ -1072,3 +1089,65 @@ def test_release_compensation_keeps_the_inner_dex1_finger_fixed(monkeypatch):
 
     with pytest.raises(ValueError, match="symmetric Dex1"):
         scope["release_callback"]()
+
+
+def test_terminal_material_validation_rejects_unfolding_after_latched_success():
+    import numpy as np
+
+    from scripts.g1d.xense_gripper.cloth_runtime.replay import released_state
+
+    x, y = np.meshgrid(np.linspace(-0.15, 0.15, 11), np.linspace(-0.15, 0.15, 11))
+    rest = np.c_[x.ravel(), y.ravel(), np.zeros(x.size)]
+    folded = np.c_[-np.abs(rest[:, 0]), np.abs(rest[:, 1]), np.full(len(rest), 0.004)]
+    frames = [folded] * 180
+    phases = ["released"] * len(frames)
+    held = [[0, 0]] * len(frames)
+    metrics, valid = released_state(rest, frames, phases, held, (-1, 1))
+    assert valid == 30 and metrics["p95_target_error_m"] < 1e-12
+    metrics, valid = released_state(rest, frames[:-1] + [rest], phases, held, (-1, 1))
+    assert valid == 0 and metrics["p95_target_error_m"] > 0.03
+    _, valid = released_state(rest, [rest] + [folded] * 15, phases[:16], held[:16], (-1, 1))
+    assert valid == 15
+    _, valid = released_state(rest, frames, phases, held[:-1] + [[1, 0]], (-1, 1))
+    assert valid == 0
+    assert released_state(rest, [], [], [], (-1, 1)) == ({}, 0)
+
+
+def test_release_retreat_lift_preserves_the_table_clearance_floor():
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    action = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "actions"
+    )
+    begin = next(
+        i
+        for i, node in enumerate(action.body)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id == "retreat_lift"
+    )
+    module = ast.fix_missing_locations(ast.Module(body=action.body[begin : begin + 3], type_ignores=[]))
+    arms = ["left", "right"]
+    for lift, expected in [(0.0, [0.81, 0.9]), (0.08, [0.88, 0.98])]:
+        retreat = dict(left=np.array([0.0, 0.0, 0.8]), right=np.array([0.0, 0.0, 0.9]))
+        scope = dict(
+            config={"minimum_retreat_lift_m": lift},
+            np=np,
+            arms=arms,
+            retreat=retreat,
+            envelopes={arm: SimpleNamespace(clearance_height=lambda surface: 0.81) for arm in arms},
+            surface_top=0.78,
+        )
+        exec(compile(module, str(source), "exec"), scope)
+        np.testing.assert_allclose([retreat[arm][2] for arm in arms], expected)
+    for lift in [-0.01, np.nan, np.inf]:
+        with pytest.raises(ValueError, match="finite and nonnegative"):
+            exec(compile(module, str(source), "exec"), dict(config={"minimum_retreat_lift_m": lift}, np=np))

@@ -26,7 +26,12 @@ def eval_one_episode(TASK_ENV, model_client):
     from scripts.g1d.xense_gripper.cloth_runtime import demo, first_fold_midline, second_fold_corners
     from scripts.g1d.xense_gripper.cloth_runtime.contact_kinematic_grasp import ContactKinematicGrasp
     from scripts.g1d.xense_gripper.cloth_runtime.contact_probe import ContactProbe
-    from scripts.g1d.xense_gripper.cloth_runtime.replay import RecordedActions, canonical_commands, execution_dtype
+    from scripts.g1d.xense_gripper.cloth_runtime.replay import (
+        RecordedActions,
+        canonical_commands,
+        execution_dtype,
+        released_state,
+    )
     from scripts.g1d.xense_gripper.cloth_runtime.timing import speed_scale
     from scripts.g1d.xense_gripper.cloth_runtime.towel_demo_recording import DemoRecorder
 
@@ -198,6 +203,9 @@ def eval_one_episode(TASK_ENV, model_client):
         failure = repr(error)
         traceback.print_exc()
     finally:
+        env.fold_metrics, env.fold_hold = released_state(
+            env.fold_rest, frames, phases, held, getattr(env, "fold_target_signs", (1, 1))
+        )
         released_frames = sum(phase == "released" for phase in phases)
         observation_complete = released_frames >= required_release_frames
         successful = bool(
@@ -214,6 +222,7 @@ def eval_one_episode(TASK_ENV, model_client):
             metrics=getattr(env, "fold_metrics", {}),
             abort_reason=failure,
             grasp_model="bilateral actual-pad-contact-qualified native no-slip attachments",
+            terminal_valid_release_frames=env.fold_hold,
             released_observation=dict(
                 required_frames=required_release_frames,
                 recorded_frames=released_frames,
