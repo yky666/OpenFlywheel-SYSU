@@ -393,10 +393,12 @@ class NativeWujiScrewTests(unittest.TestCase):
             hand={"right_hand": np.zeros(2)},
             grasp_closures={},
             set_contact_scope=Mock(),
+            prepare_native_closure=Mock(),
             check_held=Mock(side_effect=RuntimeError("stop before motor")),
         )
         with self.assertRaisesRegex(RuntimeError, "stop before motor"):
             next(ScrewTask.close_cap(expert, np.zeros(3), Rotation.identity()))
+        expert.prepare_native_closure.assert_called_once_with(arm, "target", None)
         closure = expert.grasp_closures["right_arm"]
         self.assertEqual(closure.preload_rad, 0.06)
         self.assertEqual(closure.recovery_step_rad, 0.002)
@@ -819,6 +821,7 @@ class NativeWujiScrewTests(unittest.TestCase):
             arm = SimpleNamespace(grasp_point=lambda: np.zeros(3), pose=lambda: (np.zeros(3), Rotation.identity()))
             expert = SimpleNamespace(
                 case={"in_place_reset": True},
+                contact_centre=lambda side: np.zeros(3),
                 env=env,
                 planning_reports={},
                 move=move,

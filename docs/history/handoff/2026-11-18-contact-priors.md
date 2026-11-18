@@ -124,3 +124,11 @@ Shifted-phone trials ended862(no certified motor step) and934(measured material-
 Full phone/publication gate709 passed,3 unchanged baseline platform failures,9 skipped,127 subtests.
 
 Publisher history now keeps action dimension and explicit auxiliary channels per episode, so historical54dim and new55dim rack attempts cannot inherit each other's recording labels. Web b03ab54 tests and immutable deployment verified.
+
+## Current stage captions
+Updated the three engineering motion priors with evidence-driven next actions: latch loaded folder grip instead of pushing through unnecessary90-control closing; native column only after whole-folder30mm lift; retain phone forehand and follow measured tilt around the grasp feature; approach the existing cup sidewall grasp vertically to avoid leading-thumb push. These are executable engineering proposals grounded in native failures and source geometry. No unseen human force/kinematics labels asserted, language instructions unchanged. Blue-rack entry trials both780 failed due10mm displacement during extra preload; next0/15-control preload trials started on21197.
+
+## Cap-height configuration was unconsumed
+Measured-servo cases ended1384(actual right contact loss before twist) and1439(right loaded acquisition unconfirmed), left native body hold remained true and1439 body stabilized at2.4degrees. Full source search found cap_grasp_raise_m was present in manifests but absent from executable code, so the advertised2.5/4mm raising had not occurred. Wire the value into the actual cap-axis contact point for initial/followed wrist approach and regrasp. Cap contact surfaces remain anchored at the actual wall, not translated above the cap; source wall targets are already6mm above the cap body origin, cap half-height8.2mm. Refit fingers to those actual wall surfaces after each raised regrasp. Clear outdated original preferred right goals when a raised reference is requested. New regression checks tilted-cap axis, unchanged left/default and invalid inputs. Original collision/physics/success criteria retained.
+
+Cap-height/current-caption full gate710 passed,3 unchanged platform baseline failures,9 skipped,127 subtests. New cap pure/reference regression and regrasp refit call covered;81 selected tests and7 subtests pass.

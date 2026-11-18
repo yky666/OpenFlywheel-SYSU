@@ -608,6 +608,14 @@ class BimanualScrewProbe(PropProbe):
 
         yield from JointSegments.move(self, *args, **kwargs)
 
+    def contact_centre(self, side):
+        body = "bottle" if side == "left" else "cap"
+        point, rotation = self.telemetry.bodies()[body]
+        height = float(self.case.get("cap_grasp_raise_m", 0.0)) if side == "right" else 0.0
+        if not np.isfinite(height):
+            raise ValueError("Finite cap contact height required")
+        return np.asarray(point) + rotation.apply([0, 0, height])
+
     def actions(self):
         self.phase = "plan_bimanual_outer_palm_grasps"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
@@ -619,7 +627,7 @@ class BimanualScrewProbe(PropProbe):
             self.refresh_screw_scene_geometry()
             arm = self.arm_by_side[side]
             open_hand, closed_hand = self.open_by_side[side], self.closed_by_side[side]
-            centre = self.telemetry.bodies()["bottle" if side == "left" else "cap"][0]
+            centre = self.contact_centre(side)
             point = centre.copy()
             frame = self.case.get("cap_grasp_frames", {}).get(side, {})
             if side == "left":
@@ -635,7 +643,8 @@ class BimanualScrewProbe(PropProbe):
 
             def target_pose(offset):
                 if side == "right" and frame.get("follow_cap_pose", False):
-                    cap_point, cap_rotation = self.telemetry.bodies()["cap"]
+                    _, cap_rotation = self.telemetry.bodies()["cap"]
+                    cap_point = self.contact_centre("right")
                     change = cap_rotation * reference_body_rotation.inv()
                     return cap_point + change.apply(offset), change * reference_rotation
                 return reference_point + offset, reference_rotation
@@ -644,6 +653,8 @@ class BimanualScrewProbe(PropProbe):
             if closure_mode not in {"contact_latched", "bounded_power_wrap", "cylindrical_contact_latched"}:
                 raise ValueError("Unknown native screw hand closure mode")
             self.planners[arm.arm_key].preferred_seeds = [np.asarray(q) for q in frame.get("goals", {}).values()]
+            if side == "right" and self.case.get("cap_grasp_raise_m", 0.0):
+                self.planners[arm.arm_key].preferred_seeds = []
             sign = -1 if side == "left" else 1
             yaw = base.demo.Rotation.from_euler("z", frame.get("yaw_deg", 0), degrees=True)
             offset = np.asarray(

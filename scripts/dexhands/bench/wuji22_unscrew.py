@@ -567,6 +567,7 @@ class ScrewTask(BimanualScrewProbe):
         self.set_contact_scope("right")
         arm = self.arm_by_side["right"]
         self.phase = "right_cap_regrasp"
+        self.prepare_native_closure(arm, "target", getattr(self, "initial_cap_reference_rotation", None))
         start = self.hand[arm.grip_key].copy()
         from scripts.dexhands.bench.contact_control import ContactClosure
 
@@ -710,7 +711,7 @@ class ScrewTask(BimanualScrewProbe):
         raise GraspFailure("native_control_budget_exhausted")
 
     def regrasp_cap(self, right, reset_rotation):
-        cap = self.telemetry.bodies()["cap"][0]
+        cap = self.contact_centre("right")
         if self.case.get("in_place_reset", False):
             before = int(self.env.take_action_cnt[0])
             try:
@@ -729,7 +730,7 @@ class ScrewTask(BimanualScrewProbe):
             else:
                 self.planning_reports["empty_reset_strategy"] = dict(strategy="in_place")
                 yield from self.wait_pose(right, "target", cap, reset_rotation)
-                yield from self.close_cap(self.telemetry.bodies()["cap"][0], reset_rotation)
+                yield from self.close_cap(self.contact_centre("right"), reset_rotation)
                 return
         axis = self.telemetry.bodies()["bottle"][1].apply([0, 0, 1])
         yield from self.move(
@@ -740,7 +741,7 @@ class ScrewTask(BimanualScrewProbe):
             30,
             "right_empty_reset_clearance",
         )
-        cap = self.telemetry.bodies()["cap"][0]
+        cap = self.contact_centre("right")
         yield from self.move(
             right,
             cap + axis * 0.04,
@@ -752,12 +753,14 @@ class ScrewTask(BimanualScrewProbe):
         yield from self.wait_pose(right, "target", cap + axis * 0.04, reset_rotation)
         yield from self.move(right, cap, reset_rotation, self.open_by_side["right"], 30, "right_return_to_cap")
         yield from self.wait_pose(right, "target", cap, reset_rotation)
-        yield from self.close_cap(self.telemetry.bodies()["cap"][0], reset_rotation)
+        yield from self.close_cap(self.contact_centre("right"), reset_rotation)
 
     def actions(self):
         maximum_stroke = float(self.case.get("thread_stroke_deg", 60))
         if not np.isfinite(maximum_stroke) or not 2 <= maximum_stroke <= 60:
             raise ValueError("Thread stroke must be finite and within 2 to 60 degrees")
+        relative = self.case.get("cap_grasp_frames", {}).get("right", {}).get("object_relative_grasp_frame", False)
+        self.initial_cap_reference_rotation = self.telemetry.bodies()["cap"][1] if relative else None
         yield from super().actions()
         right = self.arm_by_side["right"]
         reset_rotation = right.pose()[1]

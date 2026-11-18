@@ -514,6 +514,7 @@ class PropScopeTests(unittest.TestCase):
             grasp_hand={},
             grasp_closures={},
             telemetry=telemetry,
+            contact_centre=lambda side: telemetry.bodies()["bottle" if side == "left" else "cap"][0],
             table=0.715,
             case={
                 "cap_grasp_frames": {
@@ -1390,3 +1391,24 @@ def test_phone_lift_follows_measured_turn_about_the_grasp_feature():
     expert.case = {"phone_lift_follow_gain": float("nan")}
     with pytest.raises(ValueError, match="wrist-follow"):
         expert.lift_pose_target(arm, tcp, Rotation.identity())
+
+
+def test_screw_contact_height_moves_with_the_cap_axis_only():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+    expert = BimanualScrewProbe.__new__(BimanualScrewProbe)
+    rotation = Rotation.from_euler("y", 20, degrees=True)
+    centre = np.array([0.1, -0.4, 0.9])
+    expert.telemetry = SimpleNamespace(bodies=lambda: {"bottle": (centre, rotation), "cap": (centre, rotation)})
+    expert.case = {"cap_grasp_raise_m": 0.004}
+    assert np.allclose(expert.contact_centre("right"), centre + rotation.apply([0, 0, 0.004]))
+    assert np.allclose(expert.contact_centre("left"), centre)
+    expert.case = {}
+    assert np.allclose(expert.contact_centre("right"), centre)
+    expert.case = {"cap_grasp_raise_m": float("nan")}
+    with pytest.raises(ValueError, match="contact height"):
+        expert.contact_centre("right")
