@@ -1,3 +1,6 @@
+## 2026-11-18 isolated fixture disclosure
+Wuji episode captions now expose native_debug_fixture and the recorded layout note. These labels follow selected episode metadata while native/QA outcomes remain independent.
+
 ## 2026-11-18 Wuji registered blue-rack replay
 Wuji histories now name g1d_folder_return_to_rack and display the actual blue three-slot middle-slot asset dimensions. Historical flat-home clips retain their own captions. The replay selector marks blue-rack histories. Native/QA outcomes remain read from each selected episode. Test roborsr UI suite passes.
 

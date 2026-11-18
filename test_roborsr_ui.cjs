@@ -278,3 +278,5 @@ assert.ok(blueRackDescription.includes('entry unreachable'));
 assert.ok(!blueRackContext.episodeDescription({frames:890,task:'g1d_folder_return'},'').includes('蓝色三槽'));
 assert.ok(html.includes("g1d_folder_return_to_rack:'资料夹归位 · 蓝色三槽架'"));
 console.log('Wuji blue rack captions retain exact task mode and failure evidence');
+
+assert.ok(blueRackContext.episodeDescription({frames:404,layout_role:'native_debug_fixture',layout_note:'isolated object positions'},'').includes('布局适配调试 · isolated object positions'));

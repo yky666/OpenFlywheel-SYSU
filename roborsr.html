@@ -109,6 +109,7 @@ function episodeDescription(row, scope) {
     parts.push('终止原因 ' + row.error);
   }
   if (row.current_task_mode === 'blue_three_slot_rack_middle_slot') parts.push('蓝色三槽资料架 · 中间槽 · 252 × 257 × 275 mm');
+  if (row.layout_role === 'native_debug_fixture') parts.push('布局适配调试 · ' + (row.layout_note || '正式布局验收待验证'));
   if (row.debug_notes) parts.push(row.debug_notes);
   if (!row.error && !row.debug_notes) parts.push(row.blocker || '回放保持原始 30 Hz 时间顺序');
   return parts.filter(Boolean).join(' · ');
