@@ -20,7 +20,7 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
 | 原始回合 | 运行目录的 `output/datagen/<批次>/raw/seed<N>/` | 否 |
 | 数据集 | 运行目录的 `output/datagen/<批次>/lerobot/<名称>/`，以及 ModelScope 私有仓库 | 否 |
 
-服务器、环境和运行目录根路径以 `HANDOFF.md` 为准：采集一直在 `5090-2`，运行目录 `/data/robodojo-runs/<批次>/`；仿真环境 `/root/miniconda3/envs/RoboDojo`，导出环境 `/root/miniconda3/envs/robodojo-lerobot`（lerobot 0.4.4、h5py），上传环境 `/data/robodojo-runs/ms-venv`。
+服务器、环境和运行目录根路径以 `HANDOFF.md` 的当前记录为准。RoboRSR Wuji2.2 的开发主目录现为21231上的 `/data0/yangkaiyuan/roborsr-20847`，代码在其会话 worktree 中修改；20847使用现有执行缓存，21197使用可见的 `/21231_data0/yangkaiyuan/roborsr-20847/releases/<commit>/repo` 冻结版本。启动前验证现有路径可读写、资产完整、Isaac Sim渲染和物理预检及实际GPU容量。当前账号无系统管理员权限，迁移和执行使用已存在的挂载。下文5090-2及 `/data/robodojo-runs/` 等路径保留为历史命令示例，执行时使用当前主目录与服务器配置。
 
 `dsw-share1`、`dsw-share2`（各 8 张 96 GB H20）也能跑仿真，`dsw-1` 没有 GPU。环境从 NAS 备份恢复（`bash /mnt/workspace/robodojo-env/current/restore_env.sh`，见 `scripts/dsw/`），代码在 `/root/RoboDojo`，资产恢复到 `/data/robodojo-assets`。g1d 积木分拣在 H20 上的实测（11-04）：每卡 1 个进程 1.7 帧/秒，8 个 6.6–8.8 帧/秒（GPU 利用率约 90–100%，显存约 35 GB），8 卡 × 8 进程整机约 70 帧/秒、每小时约 230 回合；同一张卡上逐个启动时，第 8 个进程要约 160 秒才走出第一步。
 
@@ -94,6 +94,16 @@ description: 在 RoboDojo 里用脚本专家批量生成 G1-D 仿真示教数据
    rsync -a qc_eval_result/ 5090-2:/data/robodojo-runs/<运行目录>/qc_eval_result/
    ssh 5090-2 r2s publish /data/robodojo-runs/<运行目录>/qc_eval_result eval_result
    ```
+
+## 灵巧手专家的动作先验
+
+给灵巧手设计专家前，读取 `real2sim/tasks/<任务>/registration.json`、`instructions.json` 和已有的 `expert_motion_prior.json`。任务验收与本体模型决定目标和约束，动作先验用于提出抓持与规划候选。
+
+- 将参考视频标成带来源与时间区间的阶段 caption。写清左右手角色、掌心朝向、接近方向、物体局部接触面、拇指和食指/中指/无名指/小指的分工、抓持手型、双手时序以及下一阶段的触发条件。
+- 区分画面观察和工程推断。记录采样帧、可见手指、遮挡及来源本体。隐藏接触、摩擦、力和精确关节角保留为待验证量。不同机器人先验先转为物体局部接触关系，再由当前本体运动学和厂家关节约束重定向。
+- 对Wuji2.2四任务，使用同目录 `expert_motion_prior.json` 中的阶段、逐指描述、接触区域、退出检查和恢复动作作为agent设计输入。当前四份文件共22阶段，已采样观察9帧Dex1历史回放及3帧实机双Sharpa拧盖。资料夹归位尚缺匹配的实际示范视频。
+- 每个规划候选记录所用先验版本或SHA256和实际选择的对捏手指。对捏可以采用拇指与任务适合的其余手指组合，接触组合须落实到当前模型的真实链路。先通过手部与全身几何/IK检查，再原生验证实际接触、稳定抓持和抬升，之后进入搬运、旋拧或倾倒。
+- 数采回合分别记录完整任务成功、录制完整性、独立接触几何审计、原生动作回放和标准数据集导出审计。成功与失败回合都保留可追溯视频和失败阶段，尚未通过完整任务的候选继续用于调试。
 
 ## 给新任务接采集
 
