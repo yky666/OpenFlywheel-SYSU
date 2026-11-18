@@ -43,6 +43,12 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
     )
 
 
+def measured_object_grasp_pose(point, hand_rotation, reference_centre, reference_rotation, centre, rotation):
+    """Retain the measured object-relative grasp after rigid object motion."""
+    turn = rotation * reference_rotation.inv()
+    return np.asarray(centre) + turn.apply(np.asarray(point) - reference_centre), turn * hand_rotation
+
+
 def upright_lift_pose(tcp, hand_rotation, centre, cup_rotation, vertical_lead):
     turn, _ = Rotation.align_vectors(np.array([[0.0, 0.0, 1.0]]), cup_rotation.apply([[0, 0, 1]]))
     angle = turn.magnitude()
@@ -72,6 +78,8 @@ def serial_cup_route(profile):
 
 
 class OpposedPinchPour(JointSegments, FeedbackPour):
+    require_loaded_contacts = True
+
     def __init__(self, env):
         super().__init__(env)
         self.table = self.telemetry.table
@@ -545,6 +553,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.phase = "plan_opposed_pinch_" + label
             yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
             point, rotation, approach = self.plan(index, arm, label)
+            reference_centre, reference_rotation, *_ = self.object(label)
             hover_height, lift_height = grasp_motion_heights(self.case_frames.get(label, {}))
             self.rotations[index] = rotation
             hand = self.open_by_arm[arm.arm_key]
@@ -573,11 +582,18 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             ]:
                 yield from self.move(arm, goal, rotation, hand, frames, phase + label)
                 yield from self.wait_pose(arm, label, goal, rotation)
-            current = self.object(label)[0]
+            current, current_rotation, *_ = self.object(label)
             correction = current[:2] - point[:2]
             if np.linalg.norm(correction) > 0.02:
                 raise GraspFailure("cup_displaced_before_close_" + label)
-            if np.linalg.norm(correction) > 0.003:
+            if self.case.get("follow_cup_pose_before_close", False):
+                point, rotation = measured_object_grasp_pose(
+                    point, rotation, reference_centre, reference_rotation, current, current_rotation
+                )
+                self.rotations[index] = rotation
+                yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_pose_" + label)
+                yield from self.wait_pose(arm, label, point, rotation)
+            elif np.linalg.norm(correction) > 0.003:
                 point = np.r_[current[:2], point[2]]
                 yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
                 yield from self.wait_pose(arm, label, point, rotation)

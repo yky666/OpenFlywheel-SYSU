@@ -145,6 +145,64 @@ class PropScopeTests(unittest.TestCase):
         self.assertEqual(row["fingers"], ["index", "thumb"])
         self.assertEqual(row["contact_fingers"], ["index", "middle", "thumb"])
 
+    def test_cup_grasp_tracks_measured_rotation_and_translation(self):
+        from scripts.dexhands.bench.wuji22_pinch_pour import measured_object_grasp_pose
+
+        before = np.array([0.1, -0.3, 0.75])
+        initial_rotation = Rotation.from_euler("z", 20, degrees=True)
+        local_point = np.array([0, 0, 0.0275])
+        local_hand = Rotation.from_euler("x", -70, degrees=True)
+        point = before + initial_rotation.apply(local_point)
+        hand = initial_rotation * local_hand
+        centre = before + [0.011, -0.004, 0.005]
+        measured_rotation = Rotation.from_euler("x", 12, degrees=True) * initial_rotation
+        moved, turned = measured_object_grasp_pose(point, hand, before, initial_rotation, centre, measured_rotation)
+        np.testing.assert_allclose(measured_rotation.inv().apply(moved - centre), local_point, atol=1e-12)
+        self.assertLess(((measured_rotation.inv() * turned) * local_hand.inv()).magnitude(), 1e-12)
+        self.assertGreater(np.linalg.norm(moved[:2] - centre[:2]), 0.003)
+
+    def test_full_cup_grip_requires_positive_native_load(self):
+        from io import StringIO
+        from types import SimpleNamespace
+
+        from scripts.dexhands.bench.grasp_telemetry import GraspTelemetry
+        from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+        active = {
+            digit: dict(
+                actor0="/robot/l_" + digit,
+                actor1="/cup",
+                collider0="/robot/l_" + digit + "/collision",
+                collider1="/cup/collision",
+                impulses=[[0, 0, force]],
+            )
+            for digit, force in [("thumb", 0.002), ("index", 0.0), ("middle", 0.003)]
+        }
+        telemetry = GraspTelemetry.__new__(GraspTelemetry)
+        arm = SimpleNamespace(pose=lambda: (np.zeros(3), Rotation.identity()), grasp_point=lambda: np.zeros(3))
+        telemetry.expert = SimpleNamespace(
+            env=SimpleNamespace(take_action_cnt=[1]),
+            require_loaded_contacts=OpposedPinchPour.require_loaded_contacts,
+            objects=["source_cup"],
+            arms=[arm],
+            object=lambda label: (np.array([0, 0, 0.76]), Rotation.identity(), np.ones(3), 0.715, 0.81),
+        )
+        telemetry.contacts = SimpleNamespace(
+            active=active, robot_paths=[], sample=lambda: dict(sensor_error=None, batches=[])
+        )
+        telemetry.paths = {"source_cup": "/cup"}
+        telemetry.robot_root = "/robot"
+        telemetry.mapping = {"left": {"l_" + digit: digit for digit in ["thumb", "index", "middle"]}}
+        telemetry.last_step = None
+        telemetry.baseline = None
+        telemetry.intended_pairs = set()
+        telemetry.max_forbidden_impulse = 0
+        telemetry.table = 0.715
+        telemetry.log = StringIO()
+        row = telemetry.sample()["source_cup"]
+        self.assertEqual(row["fingers"], ["middle", "thumb"])
+        self.assertEqual(row["contact_fingers"], ["index", "middle", "thumb"])
+
     def test_cup_entry_reuses_the_source_certified_ordered_preshape(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch
@@ -161,6 +219,7 @@ class PropScopeTests(unittest.TestCase):
         expert.open_by_arm = {"left": np.full(20, 0.3)}
         expert.rotations = [None]
         expert.plan = Mock(return_value=(np.zeros(3), Rotation.identity(), np.zeros(3)))
+        expert.object = Mock(return_value=(np.zeros(3), Rotation.identity(), np.ones(3), 0, 0.8))
         observed = []
 
         def ordered(instance, actual_arm, target, actual_orders, label):

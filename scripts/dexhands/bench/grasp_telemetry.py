@@ -68,18 +68,24 @@ class GraspTelemetry:
         if self.last_step == step:
             return self.rows
         contacts = self.contacts.sample()
+        active = self.contacts.active
+        if getattr(self.expert, "require_loaded_contacts", False):
+            from scripts.dexhands.bench.prop_probe import loaded_screw_contacts
+
+            active = loaded_screw_contacts(active)
         rows = {}
         for label, side, arm in zip(self.expert.objects, ["left", "right"], self.expert.arms):
             centre, rotation, _, bottom, _ = self.expert.object(label)
             point, hand_rotation = arm.pose()
-            digits = sorted(
-                finger_contacts(self.contacts.active, self.paths[label], side, self.robot_root, self.mapping)
-            )
+            digits = sorted(finger_contacts(active, self.paths[label], side, self.robot_root, self.mapping))
             rows[label] = dict(
                 cup_centre_world=centre.tolist(),
                 object_rotation_xyzw=rotation.as_quat().tolist(),
                 tcp_world=arm.grasp_point().tolist(),
                 fingers=digits,
+                contact_fingers=sorted(
+                    finger_contacts(self.contacts.active, self.paths[label], side, self.robot_root, self.mapping)
+                ),
                 sensor_error=contacts["sensor_error"],
                 height=float(bottom - self.table),
                 relative=hand_rotation.inv().apply(centre - point).tolist(),
