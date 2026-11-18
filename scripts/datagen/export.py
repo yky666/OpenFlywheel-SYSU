@@ -22,6 +22,7 @@ import sys
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 CONVERTER = ROOT / "XPolicyLab/scripts/transform_lerobot_v30_format.py"
 CAMERAS = {"cam_high": "cam_head", "cam_left_wrist": "cam_left_wrist", "cam_right_wrist": "cam_right_wrist"}
 SAME = ("task", "plugin", "acceptance_version", "physics_dt", "fps", "cameras", "state_keys", "expert")
@@ -56,7 +57,7 @@ def select(raws, count):
     return sorted(chosen, key=lambda c: c[1]["env_cfg"])
 
 
-def convert(pattern, name, episodes, output):
+def convert(pattern, name, episodes, output, native_contract=None):
     """Run the official converter on data/<pattern>, writing <output>/<name>."""
     os.environ["HF_LEROBOT_HOME"] = str(output)  # read by lerobot at import
     spec = importlib.util.spec_from_file_location("transform_lerobot_v30_format", CONVERTER)
@@ -66,6 +67,10 @@ def convert(pattern, name, episodes, output):
     # (as in server run dirs): pin both to this repo.
     converter.DATA_ROOT, converter.ENV_CFG_ROOT = ROOT / "data", ROOT / "env_cfg"
     converter.ROBOT_INFO_PATH = ROOT / "env_cfg/robot/_robot_info.json"
+    if native_contract is not None:
+        from scripts.datagen.native_export import configure_converter
+
+        configure_converter(converter, native_contract)
     # LeRobot's streaming encoder drops a frame whenever its 30-frame queue stays full for 0.1 s (it only logs), which
     # shifts every later frame of that video; with few CPUs (16 on a Slurm job, 11-10) AV1 falls behind. Unbounded
     # queues never drop: an episode buffers at most its own frames.
@@ -98,7 +103,7 @@ def shard_slices(count, shards):
     return [(i, min(i + size, count)) for i in range(0, count, size)]
 
 
-def convert_shards(name, task, chosen, output, shards, workers):
+def convert_shards(name, task, chosen, output, shards, workers, native_contract=None):
     """The converter on contiguous slices of `chosen`, `workers` at a time, joined into <output>/<name> by LeRobot's
     aggregate_datasets (as rsi_release.convert). The converter's encoder queues are unbounded, so a converter's memory
     grows with its slice (5056 episodes in 48 slices on 96 cores passed 400 GB): keep slices short."""
@@ -111,6 +116,8 @@ def convert_shards(name, task, chosen, output, shards, workers):
         names.append(f"{name}_shard{k:03d}")
         stage(ROOT / "data" / names[-1], task, chosen[start:end])
         jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work))
+        if native_contract is not None:
+            jobs[-1] += (native_contract,)
     # Not multiprocessing.Pool: its daemonic workers cannot start LeRobot's image writer processes.
     spawn = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(min(workers, len(jobs)), mp_context=spawn, max_tasks_per_child=1) as pool:
@@ -123,11 +130,19 @@ def convert_shards(name, task, chosen, output, shards, workers):
     shutil.rmtree(work)
 
 
-def verify(dataset_dir, name, chosen):
+def verify(dataset_dir, name, chosen, native_contract=None):
     import h5py
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
     dataset = LeRobotDataset(name, root=dataset_dir)
+    if native_contract is not None:
+        expected_cameras = {"observation.images." + camera for camera in native_contract["cameras"]}
+        actual_cameras = {key for key in dataset.meta.features if key.startswith("observation.images.")}
+        if actual_cameras != expected_cameras:
+            raise ValueError("Exported native camera features differ from the recorded contract")
+        for feature in ["observation.state", "action"]:
+            if dataset.meta.features[feature]["names"] != [native_contract["motor_names"]]:
+                raise ValueError("Exported native motor names differ from the recorded order")
     frames = sum(q["frames"] for _, q in chosen)
     if (dataset.num_episodes, dataset.num_frames) != (len(chosen), frames):
         raise ValueError(f"Converted {dataset.num_episodes} episodes / {dataset.num_frames} frames, expected {frames}")
@@ -139,14 +154,25 @@ def verify(dataset_dir, name, chosen):
         with h5py.File(path, "r") as f:
             state = np.concatenate([f[f"state/{k}s"][()] for k in quality["state_keys"]], axis=1)
             action = np.concatenate([f[f"action/{k}s"][()] for k in quality["state_keys"]], axis=1)
+        if native_contract is not None:
+            converted = dataset.hf_dataset[start:end]
+            for feature, expected in [("observation.state", state), ("action", action)]:
+                np.testing.assert_allclose(np.stack(converted[feature]), expected, atol=1e-6)
         for row, relative in ((start, 0), (end - 1, quality["frames"] - 1)):
             frame = dataset[row]
             assert int(frame["episode_index"]) == index and int(frame["frame_index"]) == relative
             np.testing.assert_allclose(frame["observation.state"].numpy(), state[relative], atol=1e-6)
             np.testing.assert_allclose(frame["action"].numpy(), action[relative], atol=1e-6)
-            for camera in CAMERAS:
+            for camera in native_contract["cameras"] if native_contract is not None else CAMERAS:
                 assert frame[f"observation.images.{camera}"].shape[0] == 3, camera
-    return dict(status="verified", episodes=dataset.num_episodes, frames=dataset.num_frames, fps=dataset.fps)
+    report = dict(status="verified", episodes=dataset.num_episodes, frames=dataset.num_frames, fps=dataset.fps)
+    if native_contract is not None:
+        report.update(
+            native_all_joint_rows_verified=True,
+            recorded_camera_features_verified=True,
+            recorded_motor_names_verified=True,
+        )
+    return report
 
 
 def expert_line(expert):
@@ -156,7 +182,11 @@ def expert_line(expert):
     return line + (f"; these files differed from it: {', '.join(expert['drift'])}" if expert["drift"] else "")
 
 
-def card(name, config, chosen, verification):
+def card(name, config, chosen, verification, native_contract=None):
+    if native_contract is not None:
+        from scripts.datagen.native_export import native_card
+
+        return native_card(name, config, chosen, verification, native_contract)
     q = chosen[0][1]
     revision = config.get("revision") or {}
     scenes = {}
@@ -217,18 +247,24 @@ def main():
     config = configs[0] if len(configs) == 1 else dict(revision=configs[0].get("revision"), runs=configs)
     chosen = select([run / "raw" for run in args.run], args.episodes)
     task = chosen[0][1]["task"]
+    from scripts.datagen.native_export import inspect_recordings
+
+    native_contract = inspect_recordings(chosen)
+    contract_args = (native_contract,) if native_contract is not None else ()
     if args.shards == 1:
         stage(staging, task, chosen)
-        convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
+        convert(f"{args.name}.{task}.*", args.name, args.episodes, output, *contract_args)
     else:
-        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards)
-    verification = verify(dataset_dir, args.name, chosen)
+        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards, *contract_args)
+    verification = verify(dataset_dir, args.name, chosen, *contract_args)
     shutil.rmtree(staging, ignore_errors=True)
     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")
     provenance = [dict(raw=str(path.resolve()), **quality) for path, quality in chosen]
     (dataset_dir / "collection_quality.json").write_text(json.dumps(provenance, indent=2) + "\n")
     (dataset_dir / "export_verification.json").write_text(json.dumps(verification, indent=2) + "\n")
-    (dataset_dir / "README.md").write_text(card(args.name, config, chosen, verification))
+    (dataset_dir / "README.md").write_text(card(args.name, config, chosen, verification, *contract_args))
+    if native_contract is not None:
+        (dataset_dir / "native_recording_contract.json").write_text(json.dumps(native_contract, indent=2) + "\n")
     print(f"Verified {verification['episodes']} episodes / {verification['frames']} frames: {dataset_dir}")
 
 

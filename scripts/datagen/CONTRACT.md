@@ -86,4 +86,5 @@
 - 带原生升降柱的资料夹候选配置追加 lift_joint_state，共55维。逻辑名称为 lift_height，单位 m，其状态为 LZ_mt_Joint 与 LZ_it_Joint 的总高度，绝对目标由原运行时等分到两个升降关节。
 - additional_info 保存 env_cfg、case、state_keys、joint_names、action_units、action_semantics。旧回合缺少 env_cfg 顶层字段时，从 case.env_cfg 读取。旧55维回合的逻辑升降名称可由 lift_state_semantics 与辅助动作键恢复。
 - 两路真实 RGB 为 cam_head 和 cam_head_right，保持原始分辨率。时间轴为30 Hz，privileged/time_s 对应发送当前动作之前的状态和图像。
-- 当前官方导出封装仍按 Dex1 的16维及三路相机处理。Wuji 的54/55维顺序、升降米制通道和两路头部 RGB 需要完成兼容验证后，再发布标准数据集。原生成功、录制完整性、动作重放和标准导出各自保存实际结果。
+- export.py 自动读取 Wuji 回合的54/55维通道、真实关节名与两路头部 RGB，通过原 XPolicyLab 官方转换器生成 LeRobot v3.0。缺失相机、通道形状、单位、时间戳及混合模式在转换前检查。55维旧录制缺少逻辑升降名称时按上述约定恢复 lift_height。
+- 2026-11-19 已用实际失败回合完成54维908帧、55维2071帧的官方导出与 LeRobot0.4.4加载，逐帧状态和动作、实际相机特征、关节名及四段完整 AV1 视频帧数均通过格式复验。两份目录登记为 incomplete，原始物理失败与 accepted=false 保留。完整原生任务、独立接触审核及原生动作重放继续单独记录。

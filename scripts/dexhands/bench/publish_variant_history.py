@@ -144,6 +144,9 @@ def main():
             reverse=True,
         )
         manifest = read_record(run_directory / "manifest.json", required=True)
+        format_proofs = read_record(run_directory / "native_format_compatibility.json")
+        if format_proofs is not None:
+            manifest["native_format_compatibility"] = format_proofs.get("diagnostics", [])
         manifest["native_candidate_runs"] = [
             row
             for row in live

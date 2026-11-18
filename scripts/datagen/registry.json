@@ -1453,6 +1453,68 @@
           "seed": 6300
         }
       ]
+    },
+    {
+      "name": "wuji_native54_format_diagnostic_20261119a1",
+      "status": "incomplete",
+      "created": "2026-11-19",
+      "task": "g1d_put_phone_into_the_box",
+      "env_cfg": "rsr30_g1d_wuji_hand2_2",
+      "episodes": 1,
+      "frames": 908,
+      "fps": 30,
+      "format": "Official XPolicyLab LeRobot v3.0 diagnostic, Wuji54 dimensions, two recorded head RGB, AV1",
+      "acceptance": "Original complete native task failed. accepted=false and standard_qa_passed=false. Official format export, exact full joint arrays, named channels and complete encoded video frame counts verified.",
+      "code": {
+        "recording_source_commit": "395e4f99964af400cfbb228110e341c14d2001f6",
+        "export_wrapper_sha256": "ea79a89328ec81f215201014e994feba4ecd6b0ab86601f9cb1145b623f69b74",
+        "native_adapter_sha256": "4c9ae87697afeb1ae8bd6ce2a77926afde3d49490ef1a0db966721ad9fa1be89"
+      },
+      "layouts": {
+        "seed": 6200,
+        "layout_sha256": "c93c0217b7cf8c91c8bb36bde686a8d85428b0fd1f754bb80a6d30d87541db8e",
+        "scope": "one original isolated debug episode"
+      },
+      "location": {
+        "host": "4090x4-server-21231",
+        "path": "/data0/yangkaiyuan/roborsr-20847/qa-probes/20261119/wuji_native54_format_diagnostic_20261119a1"
+      },
+      "native_task_success": false,
+      "accepted_episodes": 0,
+      "standard_qa_passed": false,
+      "format_verified": true,
+      "action_dimension": 54
+    },
+    {
+      "name": "wuji_native55_format_diagnostic_20261119a1",
+      "status": "incomplete",
+      "created": "2026-11-19",
+      "task": "g1d_folder_return_to_rack",
+      "env_cfg": "rsr30_g1d_wuji_hand2_2_rack_column_native",
+      "episodes": 1,
+      "frames": 2071,
+      "fps": 30,
+      "format": "Official XPolicyLab LeRobot v3.0 diagnostic, Wuji55 dimensions, two recorded head RGB, AV1",
+      "acceptance": "Original complete native task failed. accepted=false and standard_qa_passed=false. Official format export, exact full joint arrays, named channels and complete encoded video frame counts verified.",
+      "code": {
+        "recording_source_commit": "5dac4f0d77777579751ea6587544937ee1914f88",
+        "export_wrapper_sha256": "ea79a89328ec81f215201014e994feba4ecd6b0ab86601f9cb1145b623f69b74",
+        "native_adapter_sha256": "4c9ae87697afeb1ae8bd6ce2a77926afde3d49490ef1a0db966721ad9fa1be89"
+      },
+      "layouts": {
+        "seed": 6300,
+        "layout_sha256": "e83bc96f388aa7e3aff87891fc25b2d011486bd3db39b09cde1cb6629a6ecd12",
+        "scope": "one original isolated debug episode"
+      },
+      "location": {
+        "host": "4090x4-server-21231",
+        "path": "/data0/yangkaiyuan/roborsr-20847/qa-probes/20261119/wuji_native55_format_diagnostic_20261119a1"
+      },
+      "native_task_success": false,
+      "accepted_episodes": 0,
+      "standard_qa_passed": false,
+      "format_verified": true,
+      "action_dimension": 55
     }
   ]
 }

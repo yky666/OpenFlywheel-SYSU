@@ -57,3 +57,27 @@ def test_task_metadata_preserves_fixture_disclosure_without_quality_claims():
     keys = ("task", "layout_role", "layout_note", "action_dimension", "auxiliary_action_keys")
     assert metadata == {key: case[key] for key in keys}
     assert task_metadata({}) == {}
+
+
+def test_format_diagnostics_survive_manifest_refresh(tmp_path, monkeypatch):
+    import json
+
+    from scripts.dexhands.bench import publish_variant_history as publisher
+
+    (tmp_path / "variants").mkdir()
+    (tmp_path / "manifest.json").write_text(json.dumps({"cases": []}))
+    proof = {"dimension": 55, "frames": 2071, "format_verified": True, "standard_qa_passed": False}
+    (tmp_path / "native_format_compatibility.json").write_text(json.dumps({"diagnostics": [proof]}))
+
+    def write(path, data):
+        path.write_text(json.dumps(data))
+        if "native_candidate_runs" in data:
+            (tmp_path / "stop-publisher").touch()
+
+    monkeypatch.setattr(publisher.campaign, "RUN", tmp_path)
+    monkeypatch.setattr(publisher.campaign, "write_json", write)
+    monkeypatch.setattr(publisher.time, "sleep", lambda seconds: None)
+    publisher.main()
+    result = json.loads((tmp_path / "manifest.json").read_text())
+    assert result["native_format_compatibility"] == [proof]
+    assert not result["native_format_compatibility"][0]["standard_qa_passed"]
