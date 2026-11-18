@@ -1,5 +1,5 @@
 ## 2026-11-18 cloth QA evidence display
-Cloth replay notes now follow recorded-action and dataset audit results. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
+Cloth replay notes now follow recorded-action and dataset audit results. Browser startup found an extra parenthesis in the QA context row; fixed and full app.js parsing is now part of the regression suite. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
 Incomplete phases retain their measured status.73 Python tests,17 subtests and all JavaScript suites pass. Full native replay video links, failed phase labels and separate arm/gripper deviations are included in per-episode QA details.
 
 ## 2026-11-18 Dataset QC artifact reader

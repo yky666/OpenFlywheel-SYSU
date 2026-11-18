@@ -83,6 +83,7 @@ assert.ok(!html.includes('<summary>极光 Lite · 四路触觉专家示教</summ
 console.log('Aurora five-task gallery and exact scene media selection checks passed');
 
 const dex1App = fs.readFileSync(path.join(__dirname, 'roborsr_dex1/app.js'), 'utf8');
+new vm.Script(dex1App, {filename:'roborsr_dex1/app.js'});
 const acceleratedHelper = dex1App.slice(dex1App.indexOf('function acceleratedReplay('), dex1App.indexOf('function renderVideo('));
 const acceleratedContext = {};
 vm.runInNewContext(acceleratedHelper, acceleratedContext);
