@@ -46,6 +46,21 @@ class RecordingChecks(unittest.TestCase):
                 self.assertFalse(report["standard_qa_passed"])
                 self.assertEqual([entry["frames"] for entry in report["media"]], [4, 4])
 
+    def test_wuji_rack_column_channel_is_preserved_in_fifty_five_dimensions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.fixture(root, 20, 30)
+            result = json.loads((root / "result.json").read_text())
+            result["action_dimension"] = 55
+            (root / "result.json").write_text(json.dumps(result))
+            with h5py.File(root / "episode_000000.hdf5", "a") as trajectory:
+                trajectory["state/lift_joint_states"] = np.arange(4).reshape(-1, 1) * 0.0001
+                trajectory["action/lift_joint_states"] = np.arange(1, 5).reshape(-1, 1) * 0.0001
+            report = process(root)
+            self.assertTrue(report["recording_integrity_passed"])
+            self.assertTrue(report["recording_checks"]["lift_joint_states"])
+            self.assertFalse(report["standard_qa_passed"])
+
     def test_ten_hz_recording_fails_thirty_hz_check(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

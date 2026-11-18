@@ -208,7 +208,10 @@ def eval_one_episode(TASK_ENV, model_client):
     env.end_on_success = False
     env.step_lim = control_step_limit(json.loads(os.environ["ROBORSR_CASE_JSON"]))
     expert = CupPour(env)
-    keys = state_keys(env)
+    case = json.loads(os.environ["ROBORSR_CASE_JSON"])
+    auxiliary = case.get("auxiliary_action_keys", [])
+    keys = state_keys(env, auxiliary)
+    units = {key: "m" if key == "lift_joint_state" else "rad" for key in keys}
     states = {key: [] for key in keys}
     actions = {key: [] for key in keys}
     images = {camera: [] for camera in ["cam_head", "cam_head_right"]}
@@ -265,7 +268,13 @@ def eval_one_episode(TASK_ENV, model_client):
             "planning_reports": getattr(expert, "planning_reports", {}),
             "control_failure": error,
             "cameras": list(images),
-            "action_semantics": "absolute joint targets in rad; state and RGB precede the action at time_s",
+            "action_semantics": (
+                "absolute arm/finger targets in rad and lift height in m. State and RGB precede the action at time_s"
+                if auxiliary
+                else "absolute joint targets in rad; state and RGB precede the action at time_s"
+            ),
+            "action_units": units,
+            "auxiliary_action_keys": auxiliary,
         }
         if timestamps:
             write_trajectory(
@@ -278,6 +287,18 @@ def eval_one_episode(TASK_ENV, model_client):
                     physics_dt=env.dt,
                     case=json.loads(os.environ["ROBORSR_CASE_JSON"]),
                     state_keys=keys,
+                    action_units=units,
+                    auxiliary_action_keys=auxiliary,
+                    **(
+                        {
+                            "lift_state_semantics": (
+                                "height in metres is LZ_mt_Joint + LZ_it_Joint. "
+                                "The absolute height target is split equally"
+                            )
+                        }
+                        if "lift_joint_state" in auxiliary
+                        else {}
+                    ),
                     joint_names={
                         name: list(joints)
                         for robot in expert.robots

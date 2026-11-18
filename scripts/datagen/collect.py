@@ -89,11 +89,16 @@ def planned_poses(layout):
     return poses
 
 
-def state_keys(env):
-    """obs['state'] / action keys of the target arms, in the converters' order: arm, gripper per arm, left first."""
+def state_keys(env, auxiliary_keys=()):
+    """Target arm/gripper keys left first, followed by explicitly selected native body channels."""
     rm = env.robot_manager
     robots = sorted((r for r in rm.robot_list if r.type == "target"), key=lambda r: r.arm_name)
-    return [rm.process_name(name) for r in robots for name in (r.arm_name, r.gripper_name)]
+    keys = [rm.process_name(name) for r in robots for name in (r.arm_name, r.gripper_name)]
+    auxiliary_keys = list(auxiliary_keys)
+    available = {name for robot in robots for name in getattr(robot, "body_dims", {})}
+    if len(set(auxiliary_keys)) != len(auxiliary_keys) or not set(auxiliary_keys) <= available:
+        raise ValueError("Unique registered body action keys required for recording")
+    return keys + auxiliary_keys
 
 
 def write_trajectory(path, instruction, info, states, actions, images, privileged):

@@ -851,3 +851,25 @@ class ContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_optional_native_body_recording_keys_are_explicit_and_unique():
+    from types import SimpleNamespace
+
+    from scripts.datagen.collect import state_keys
+
+    left = SimpleNamespace(
+        type="target",
+        arm_name="left_arm",
+        gripper_name="left_ee",
+        body_dims={"waist_joint_state": 2, "lift_joint_state": 1},
+    )
+    right = SimpleNamespace(type="target", arm_name="right_arm", gripper_name="right_ee")
+    env = SimpleNamespace(robot_manager=SimpleNamespace(robot_list=[right, left], process_name=lambda key: key))
+    assert state_keys(env) == ["left_arm", "left_ee", "right_arm", "right_ee"]
+    assert state_keys(env, ["lift_joint_state"])[-1] == "lift_joint_state"
+    import pytest
+
+    for invalid in [["lift_joint_state", "lift_joint_state"], ["unknown_body_channel"]]:
+        with pytest.raises(ValueError):
+            state_keys(env, invalid)

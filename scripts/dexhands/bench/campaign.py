@@ -53,7 +53,13 @@ def preflight_case(case):
     info = json.loads((ROOT / "env_cfg/robot/_robot_info.json").read_text())
     action = info[config["config"]["robot"]]
     assert action["arm_dim"] == [7, 7]
-    assert sum(action["arm_dim"] + action["ee_dim"]) == case["action_dimension"]
+    auxiliary = case.get("auxiliary_action_keys", [])
+    assert auxiliary in ([], ["lift_joint_state"]), "Only the native rack lift channel is supported"
+    if auxiliary:
+        assert case.get("runtime_task", case["task"]) == "g1d_folder_return_to_rack"
+        assert case.get("expert_variant") == "wuji22_rack_full_v1"
+        assert config["observation"]["robot"].get("body_states") is True
+    assert sum(action["arm_dim"] + action["ee_dim"]) + len(auxiliary) == case["action_dimension"]
     assert config["config_name"] == case["env_cfg"], "Layout lookup follows config_name; aliases must match"
     assert config["observation"]["collect_freq"] == 30
     assert config["observation"]["vision"]["cameras"] == ["cam_head", "cam_head_right"]
@@ -140,6 +146,8 @@ def contract_fingerprints():
         "scripts/datagen/collect.py",
         "env/observation_manager/obs_manager.py",
         "env/robot_manager/robot_config/_g1d_dexhands.py",
+        "env/robot_manager/robot_class/g1d.py",
+        "env/robot_manager/robot_class/g1d_dexhands.py",
         "scripts/dexhands/bench/test_measured_hands.py",
         "scripts/dexhands/bench/shared_gpu_once.py",
         "env_cfg/robot/_robot_info.json",
@@ -163,7 +171,8 @@ def contract_fingerprints():
         if not case.get("runtime_admitted", case["task"] == "g1d_pour_beans_cup_to_cup"):
             continue
         names.add("env_cfg/" + case["env_cfg"] + ".yml")
-        names.add("env_cfg/robot/" + case["env_cfg"] + ".yml")
+        effective_config = yaml.safe_load((ROOT / "env_cfg" / (case["env_cfg"] + ".yml")).read_text())
+        names.add("env_cfg/robot/" + effective_config["config"]["robot"] + ".yml")
         layout_path = (
             ROOT / "Assets/Eval_Layout/RoboDojo" / case["env_cfg"] / str(case["seed"]) / (case["task"] + "_0.json")
         )

@@ -176,3 +176,88 @@ class PolicyContract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_native_rack_policy_records_lift_in_metres_with_full_arm_hand_state(tmp_path):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    import h5py
+    import numpy as np
+
+    from scripts.dexhands.bench import beans_demo
+    from scripts.dexhands.bench.postprocess import process
+
+    robots = [
+        SimpleNamespace(
+            type="target",
+            arm_name=side + "_arm",
+            gripper_name=side + "_hand",
+            arm_joints_name=[side + str(i) for i in range(7)],
+            gripper_joints_name=[side + str(i) for i in range(20)],
+        )
+        for side in ["left", "right"]
+    ]
+    robots[0].body_dims = {"lift_joint_state": 1, "waist_joint_state": 2}
+    clock = SimpleNamespace(current_time=0.0)
+    manager = SimpleNamespace(robot_list=robots, process_name=lambda name: name, sim=SimpleNamespace(sim=clock))
+    state = {r.arm_name: np.zeros(7) for r in robots} | {r.gripper_name: np.zeros(20) for r in robots}
+    state["lift_joint_state"] = np.zeros(1)
+    image = np.full((16, 16, 3), 127, dtype=np.uint8)
+    observation = {
+        "state": state,
+        "instruction": "Put the folder in the middle slot.",
+        "vision": {camera: {"color": image} for camera in ["cam_head", "cam_head_right"]},
+    }
+    env = SimpleNamespace(
+        robot_manager=manager,
+        task_name="g1d_folder_return_to_rack",
+        success=[True],
+        task_success=[False],
+        end_flag=[False],
+        dt=1 / 300,
+        get_obs=lambda: observation,
+    )
+
+    def take_action(action):
+        clock.current_time += 1 / 30
+        state["lift_joint_state"] = action["lift_joint_state"].copy()
+
+    env.take_action = take_action
+
+    class Expert:
+        grasp_validated = False
+
+        def __init__(self, environment):
+            self.model = "g1d_wuji_hand2_2"
+            self.robots, self.manager, self.phase = robots, manager, "column_fixture"
+            self.objects = ["folder"]
+
+        def actions(self):
+            for index in range(4):
+                action = {key: value.copy() for key, value in state.items()}
+                action["lift_joint_state"] = np.array([(index + 1) * 0.001])
+                yield action
+
+        def object(self, label):
+            return (np.zeros(3),)
+
+        def finish_check(self):
+            raise RuntimeError("recording fixture only")
+
+    output = tmp_path / "episode"
+    case = dict(action_dimension=55, auxiliary_action_keys=["lift_joint_state"])
+    with patch.dict(beans_demo.os.environ, ROBORSR_EPISODE_DIR=str(output), ROBORSR_CASE_JSON=json.dumps(case)):
+        with patch.object(beans_demo, "CupPour", Expert):
+            beans_demo.eval_one_episode(env, None)
+    result = json.loads((output / "result.json").read_text())
+    assert result["action_dimension"] == 55
+    assert not result["native_task_success"]
+    assert result["action_units"]["lift_joint_state"] == "m"
+    with h5py.File(output / "episode_000000.hdf5") as trajectory:
+        np.testing.assert_allclose(trajectory["state/lift_joint_states"][:, 0], np.arange(4) * 0.001)
+        np.testing.assert_allclose(trajectory["action/lift_joint_states"][:, 0], np.arange(1, 5) * 0.001)
+        assert "LZ_mt_Joint" in trajectory["additional_info/lift_state_semantics"][()].decode()
+    report = process(output)
+    assert report["recording_integrity_passed"]
+    assert not report["standard_qa_passed"]

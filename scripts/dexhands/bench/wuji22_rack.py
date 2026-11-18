@@ -49,6 +49,74 @@ class RackTask(FolderTask):
     expected_task = "g1d_folder_return_to_rack"
     support_label = "file_rack"
 
+    def __init__(self, env):
+        super().__init__(env)
+        self.column_height_m = float(self.case.get("rack_column_height_m", 0.0))
+        if not np.isfinite(self.column_height_m) or not 0 <= self.column_height_m <= 0.42:
+            raise ValueError("Native rack column height must stay within0..0.42metres")
+        auxiliary = self.case.get("auxiliary_action_keys", [])
+        if self.column_height_m and auxiliary != ["lift_joint_state"]:
+            raise ValueError("Column-assisted rack episodes require the recorded native lift channel")
+        if auxiliary:
+            self.hold["lift_joint_state"] = np.array([self.column_position()])
+
+    def column_position(self):
+        key = self.active_arm.key
+        indices = [key.joint_names.index(name) for name in ("LZ_mt_Joint", "LZ_it_Joint")]
+        return float(base.demo.as_np(key.data.joint_pos[0, indices]).sum())
+
+    def lift_column(self, height):
+        """Use the original G1-D lift interface and certify both arms and payload."""
+        if not np.isfinite(height) or not 0 <= height <= 0.42:
+            raise GraspFailure("native_column_height_out_of_bounds")
+        from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance
+
+        arm = self.active_arm
+        self.refresh_folder_guard(arm)
+        guard = self.arm_mesh_guard
+        scene = RoomClearance(guard.geometry, [dict(item, label="room") for item in guard.scene_obstacles])
+        start = self.column_position()
+        controls = max(60, int(np.ceil(1.875 * abs(height - start) * 30 / 0.05)))
+        self.phase = "native_column_raise_for_rack"
+        for progress in np.arange(1, controls + 1) / controls:
+            self.check_held()
+            value = start + (height - start) * progress**3 * (10 + progress * (-15 + 6 * progress))
+            self.refresh_folder_guard(arm)
+            guard = self.arm_mesh_guard
+            joints, base_pose = guard.snapshot(arm)
+            target = dict(joints, LZ_mt_Joint=value / 2, LZ_it_Joint=value / 2)
+            for side in ("left", "right"):
+                clear, proof = guard.geometry.certify_segment(
+                    joints,
+                    target,
+                    base_pose,
+                    side,
+                    obstacles=guard.scene_obstacles,
+                    allowed_pairs=guard.scene_allowed_pairs,
+                    carried=guard.scene_carried,
+                )
+                self.planning_reports["native_column_" + side + "_sweep"] = dict(passed=clear, **proof)
+                if not clear:
+                    raise GraspFailure("native_column_" + side + "_sweep_rejected")
+            clearance = scene.check(guard.geometry.world(target, base_pose)[0])
+            self.planning_reports["native_column_scene_clearance"] = clearance
+            if not clearance["passed"]:
+                raise GraspFailure("native_column_whole_body_scene_rejected")
+            self.hold["lift_joint_state"] = np.array([value])
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+        self.phase = "verify_native_column_arrival"
+        settled = 0
+        key = arm.key
+        indices = [key.joint_names.index(name) for name in ("LZ_mt_Joint", "LZ_it_Joint")]
+        for _ in range(150):
+            self.check_held()
+            velocity = float(base.demo.as_np(key.data.joint_vel[0, indices]).sum())
+            settled = settled + 1 if abs(self.column_position() - height) <= 0.002 and abs(velocity) <= 0.005 else 0
+            if settled >= 15:
+                return
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+        raise GraspFailure("native_column_arrival_not_confirmed")
+
     def refresh_folder_guard(self, arm):
         from scripts.dexhands.bench.hand_mesh_screen import object_hull
         from scripts.g1d.rack_native import rack_floor_contacts
@@ -114,6 +182,8 @@ class RackTask(FolderTask):
         if not report["passed"]:
             raise GraspFailure("settled_objects_departed_frozen_layout")
         arm, _, _ = yield from self.grip_actions()
+        if self.column_height_m:
+            yield from self.lift_column(self.column_height_m)
         rack_position, rack_rotation, *_ = self.object("file_rack")
         points = self.env.rsr_telemetry.profile["points"]
         centre, orientation = rack_folder_pose(rack_position, rack_rotation, points, 0.025)

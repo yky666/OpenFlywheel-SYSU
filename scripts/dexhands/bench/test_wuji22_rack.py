@@ -64,3 +64,85 @@ def test_initial_rack_layout_detects_settling_displacement_before_motion():
     assert not report["passed"]
     assert report["objects"]["folder"]["position_error_m"] > 0.22
     assert report["objects"]["folder"]["angle_error_deg"] > 40
+
+
+def column_expert():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    key = SimpleNamespace(
+        joint_names=["LZ_mt_Joint", "LZ_it_Joint"],
+        data=SimpleNamespace(joint_pos=np.zeros((1, 2)), joint_vel=np.zeros((1, 2))),
+    )
+    geometry = SimpleNamespace(certify_segment=Mock(return_value=(True, {})), world=Mock(return_value=([], {})))
+    guard = SimpleNamespace(
+        geometry=geometry,
+        scene_obstacles=[],
+        scene_allowed_pairs=[],
+        scene_carried=[],
+        snapshot=lambda arm: (
+            {"LZ_mt_Joint": float(key.data.joint_pos[0, 0]), "LZ_it_Joint": float(key.data.joint_pos[0, 1])},
+            [0, 0, 0, 1, 0, 0, 0],
+        ),
+    )
+    expert = SimpleNamespace(
+        active_arm=SimpleNamespace(key=key),
+        column_position=lambda: float(key.data.joint_pos.sum()),
+        check_held=Mock(),
+        refresh_folder_guard=Mock(),
+        arm_mesh_guard=guard,
+        planning_reports={},
+        hold={"left_arm": np.zeros(7), "right_arm": np.zeros(7), "lift_joint_state": np.zeros(1)},
+        hand={"right_ee": np.zeros(20)},
+    )
+    return expert, key
+
+
+def test_native_column_preserves_grasp_and_checks_both_arms_before_dispatch():
+    from unittest.mock import Mock, patch
+
+    from scripts.dexhands.bench.wuji22_rack import RackTask
+
+    expert, key = column_expert()
+    room = Mock(check=Mock(return_value={"passed": True}))
+    actions = []
+    with patch("scripts.g1d.unscrew_runtime.tabletop_room_clearance.RoomClearance", return_value=room):
+        for action in RackTask.lift_column(expert, 0.01):
+            actions.append(action)
+            key.data.joint_pos[:] = float(action["lift_joint_state"][0]) / 2
+    assert len(actions) == 74
+    assert expert.arm_mesh_guard.geometry.certify_segment.call_count == 120
+    sides = [call.args[3] for call in expert.arm_mesh_guard.geometry.certify_segment.call_args_list]
+    assert sides == ["left", "right"] * 60
+    assert room.check.call_count == 60
+    assert expert.column_position() == pytest.approx(0.01)
+    increments = np.diff([0] + [float(a["lift_joint_state"][0]) for a in actions]) * 30
+    assert max(increments) < 0.05
+    for action in actions:
+        np.testing.assert_array_equal(action["right_arm"], np.zeros(7))
+        np.testing.assert_array_equal(action["right_ee"], np.zeros(20))
+
+
+def test_native_column_never_dispatches_after_contact_or_body_sweep_failure():
+    from unittest.mock import Mock, patch
+
+    from scripts.dexhands.bench.grasp_gate import GraspFailure
+    from scripts.dexhands.bench.wuji22_rack import RackTask
+
+    expert, _ = column_expert()
+    room = Mock(check=Mock(return_value={"passed": True}))
+    with patch("scripts.g1d.unscrew_runtime.tabletop_room_clearance.RoomClearance", return_value=room):
+        expert.check_held.side_effect = GraspFailure("lost grasp")
+        with pytest.raises(GraspFailure, match="lost grasp"):
+            next(RackTask.lift_column(expert, 0.01))
+        expert.arm_mesh_guard.geometry.certify_segment.assert_not_called()
+        expert.check_held.side_effect = None
+        expert.arm_mesh_guard.geometry.certify_segment.side_effect = [(True, {}), (False, {"kind": "collision"})]
+        with pytest.raises(GraspFailure, match="right_sweep_rejected"):
+            next(RackTask.lift_column(expert, 0.01))
+        assert expert.hold["lift_joint_state"][0] == 0
+        expert.arm_mesh_guard.geometry.certify_segment.side_effect = None
+        room.check.return_value = {"passed": False}
+        with pytest.raises(GraspFailure, match="whole_body_scene_rejected"):
+            next(RackTask.lift_column(expert, 0.01))
+        assert expert.hold["lift_joint_state"][0] == 0
