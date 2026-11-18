@@ -303,3 +303,8 @@ for (const [error,phrase] of [
   ['native_grasp_not_confirmed_grip_target','旋拧尚未开始']
 ]) assert.ok(stageSummaryContext.replayStageSummary({frames:900,error,task:'g1d_bimanual_unscrew'}).includes(phrase));
 console.log('Wuji stopped-stage summaries describe physical contact, height and path evidence');
+
+assert.ok(stageSummaryContext.replayStageSummary({frames:2568,task:'g1d_pour_beans_cup_to_cup',last_phase:'lip_pour_0.0',error:'segment_endpoint_unreachable_lip_pour_0.0'}).includes('双杯已通过抓持与整杯抬升检查'));
+assert.ok(stageSummaryContext.replayStageSummary({frames:1156,task:'g1d_bimanual_unscrew',error:'segment_endpoint_unreachable_align_target'}).includes('左手已通过本回合抓稳检查'));
+assert.ok(stageSummaryContext.replayStageSummary({frames:2071,task:'g1d_folder_return_to_rack',error:'native_grasp_not_confirmed_grip_target'}).includes('持续承载抓持尚未确认'));
+console.log('Partial grasp/lift milestones retain complete-task failure status');

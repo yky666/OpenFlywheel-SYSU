@@ -61,6 +61,10 @@ function movementReplay(replays) {
 function replayStageSummary(row) {
   if (row.frames <= 1) return '规划检查阶段停止，录像仅有初始画面，尚未执行抓取。';
   const error = row.error || '';
+  const phase = row.last_phase || '';
+  if (row.task === 'g1d_pour_beans_cup_to_cup' && phase.startsWith('lip_pour_') && error.includes('segment_endpoint_unreachable')) return '双杯已通过抓持与整杯抬升检查，当前倾倒段的末端姿态未通过可达性或网格间隙检查。';
+  if (row.task === 'g1d_bimanual_unscrew' && error.includes('segment_endpoint_unreachable_align_target')) return '左手已通过本回合抓稳检查，右手抓盖末端位置未通过可达性或网格间隙检查。';
+  if (row.task === 'g1d_folder_return_to_rack' && error.includes('native_grasp_not_confirmed_grip_target')) return '已执行进近与闭指，资料夹的持续承载抓持尚未确认。';
   if (error.includes('whole_object_lift_not_reached_source_cup')) return '已建立左杯抓持并执行抬升。手部到达当前抬升端点，整杯高度仍未达到运行时门限。';
   if (error.includes('native_finger_contact_lost_bottle')) return '左手对瓶身的真实手指接触中断，需要继续修复稳瓶抓持。';
   if (error.includes('native_finger_contact_lost_target_cup')) return '右手与接豆杯的真实接触中断，后续倾倒停止。';
