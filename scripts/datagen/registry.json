@@ -1444,6 +1444,35 @@
       "published": "https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo",
       "validation": "episodes and frames counted per task from meta/episodes of RoboDojo_lerobot_v30_video on 2026-11-03 (3500 / 1856102 in total, as meta/info.json)",
       "notes": "Official RoboDojo training data, read-only, registered so the platform dataset robodojo@v1 can list it."
+    },
+    {
+      "name": "dex1_towel_counter_spread15_body_v3",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_counter_cloth_spread15_v3",
+      "env_cfg": "dex130_cloth_g1d_counter",
+      "episodes": 1,
+      "frames": 1370,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "dc8a42261f4d2d686a612dc6d7a64912ddece042",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "d1c841e38b3440062461970320e8aee05304da03d26d9ec79c23275f0a90ce21",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_counter_cloth_spread15_v3",
+        "path": "lerobot/dex1_towel_counter_spread15_body_v3"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes1370 recorded commands with zero command, arm/body, full-joint and58081-node trajectory differences. Maximum normalized gripper deviation2.98e-8. All1370 numeric rows and4110 AV1 RGB frames verified. Actual execution uses recorded float32-representable values with float64 interpolation inputs and recorded phase context for fresh contact-qualified no-slip attachments. Full14-link gripper inspection stays below0.346mm recorded point intrusion. All1370 recorded triangle frames contain29 intersecting frames around first placement/release, with no recorded second-fold surface crossings. Formal physical acceptance, physics-substep checks and distribution upload remain pending.",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
     }
   ]
 }

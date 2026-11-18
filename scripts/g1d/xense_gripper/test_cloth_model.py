@@ -630,3 +630,80 @@ def test_first_fold_terminal_clearance_changes_only_the_final_quarter(monkeypatc
         configuration["first_corner_terminal_clearance_m"] = invalid
         with pytest.raises(ValueError, match="finite and nonnegative"):
             arc()
+
+
+def test_two_layer_attachment_retains_the_entire_qualified_contact_patch():
+    import ast
+    from pathlib import Path
+
+    import numpy as np
+
+    source = Path(__file__).with_name("cloth_runtime") / "contact_kinematic_grasp.py"
+    tree = ast.parse(source.read_text())
+    assignment = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, ast.IfExp)
+        and isinstance(node.value.test, ast.Name)
+        and node.value.test.id == "require_layers"
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[assignment], type_ignores=[]))
+    available = np.arange(62)
+    rest_y = np.r_[np.full(58, -0.015), np.full(4, 0.015)]
+    scope = dict(available=available, ids=available, require_layers=True)
+    exec(compile(module, str(source), "exec"), scope)
+    np.testing.assert_array_equal(scope["ids"], available)
+    assert [int(np.sum(rest_y[scope["ids"]] * sign > 0.008)) for sign in [-1, 1]] == [58, 4]
+    scope.update(ids=available, require_layers=False)
+    exec(compile(module, str(source), "exec"), scope)
+    np.testing.assert_array_equal(scope["ids"], available[:: max(1, len(available) // 12)][:12])
+    assert len(scope["ids"]) == 12
+
+
+def test_two_layer_capture_requires_the_actual_retained_nodes_to_match_data_qa():
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    source = Path(__file__).with_name("cloth_runtime") / "contact_kinematic_grasp.py"
+    tree = ast.parse(source.read_text())
+    update = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "update")
+    assignment = next(
+        node
+        for node in ast.walk(update)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id == "independent_counts"
+    )
+    condition = next(
+        node
+        for node in ast.walk(update)
+        if isinstance(node, ast.If)
+        and any(isinstance(part, ast.Name) and part.id == "independent_counts" for part in ast.walk(node.test))
+    )
+    guard = [assignment, condition]
+    marker = ast.parse("accepted.append(True)").body
+    wrapper = ast.For(
+        target=ast.Name(id="iteration", ctx=ast.Store()),
+        iter=ast.List(elts=[ast.Constant(0)], ctx=ast.Load()),
+        body=guard + marker,
+        orelse=[],
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[wrapper], type_ignores=[]))
+    for require_layers, lower_nodes, expected in [(True, 4, [True]), (True, 1, []), (False, 1, [True])]:
+        rest_y = np.r_[np.full(25, -0.015), np.full(lower_nodes, 0.015)]
+        scope = dict(
+            self=SimpleNamespace(rest_y=rest_y),
+            ids=np.arange(len(rest_y)),
+            require_layers=require_layers,
+            attempt={},
+            accepted=[],
+        )
+        exec(compile(module, str(source), "exec"), scope)
+        assert scope["accepted"] == expected
+        if not expected:
+            assert scope["attempt"]["reason"] == "retained_layer_area"
+            assert scope["attempt"]["retained_independent_layer_counts"] == [25, 1]

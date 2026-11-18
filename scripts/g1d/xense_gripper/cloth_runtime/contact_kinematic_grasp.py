@@ -260,21 +260,9 @@ class ContactKinematicGrasp:
                 used = []
                 for ids, entry, p in [(neg, low[3], low[4]), (pos, high[3], high[4])]:
                     available = ids
-                    ids = ids[:: max(1, len(ids) // 12)][:12]
-                    if require_layers:
-                        ids = torch.unique(
-                            torch.cat(
-                                [
-                                    ids,
-                                    available[torch.argmin(self.rest_y[available])][None],
-                                    available[torch.argmax(self.rest_y[available])][None],
-                                ]
-                            )
-                        )
-                        for sign in [-1, 1]:
-                            eligible = available[self.rest_y[available] * sign > 0.001]
-                            if len(eligible) and not bool((self.rest_y[ids] * sign > 0.001).any()):
-                                ids = torch.cat([ids, eligible[:1]])
+                    # Both connected finite-area layer patches have already passed
+                    # contact qualification. Preserve their actual boundary nodes.
+                    ids = available if require_layers else ids[:: max(1, len(ids) // 12)][:12]
                     if used:
                         ids = ids[~torch.isin(ids, torch.cat(used))]
                     if not len(ids):
@@ -283,6 +271,13 @@ class ContactKinematicGrasp:
                     groups.append((ids, offset, entry["index"]))
                     used.append(ids)
                 ids = torch.cat(used)
+                independent_counts = [
+                    int((self.rest_y[ids] < -0.008).sum()),
+                    int((self.rest_y[ids] > 0.008).sum()),
+                ]
+                if require_layers and min(independent_counts) < 4:
+                    attempt.update(retained_independent_layer_counts=independent_counts, reason="retained_layer_area")
+                    continue
                 self.ids[k] = ids.cpu().tolist()
                 self.pins[k] = groups
                 self.cap_open[k] = opening
@@ -308,10 +303,7 @@ class ContactKinematicGrasp:
                             float(torch.cat(contact_dist).max()),
                         ],
                         material_layers=[int((self.rest_y[ids] < -0.001).sum()), int((self.rest_y[ids] > 0.001).sum())],
-                        independent_layer_counts=[
-                            int((self.rest_y[ids] < -0.008).sum()),
-                            int((self.rest_y[ids] > 0.008).sum()),
-                        ],
+                        independent_layer_counts=independent_counts,
                         model=(
                             "contact-qualified native fixture no-slip constraint"
                             if self.native_proxy
