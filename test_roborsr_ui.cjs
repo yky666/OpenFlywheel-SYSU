@@ -212,6 +212,7 @@ vm.runInNewContext(evidenceCode,{qa:{},el:()=>({}),body:{append:link=>legacyEvid
 assert.equal(legacyEvidence[0].href,'data/qa-results.json');
 console.log('Per-episode QA downloads use the published inline evidence and preserve legacy links');
 
+
 const clothCoverageHtml = fs.readFileSync(path.join(__dirname, 'roborsr_dex1/index.html'), 'utf8');
 assert.ok(clothCoverageHtml.includes('id="towel-coverage-note"'));
 assert.ok(clothCoverageHtml.includes('id="towel-protocol-note"'));
@@ -234,3 +235,95 @@ const noClothNodes = {'#towel-coverage-note': {textContent: 'initial'}, '#towel-
 vm.runInNewContext(coverageCode, {data: {cases: []}, $: (id) => noClothNodes[id]});
 assert.equal(noClothNodes['#towel-coverage-note'].textContent, 'initial');
 console.log('Cloth progress summaries follow current native and full-QA scene counts');
+
+// Current blue-rack QA must use its candidate evidence, while historical cells stay frozen.
+const rackApp = fs.readFileSync(path.join(__dirname, 'roborsr_dex1/app.js'), 'utf8');
+const rackSelection = rackApp.slice(rackApp.indexOf('  const current = task(); const historical = cell();'), rackApp.indexOf('  const rackNative = rackUpdate'));
+const historicalCell = {native:true,data:true,controls:999,qaSummary:{frames:999}};
+const candidateCell = {scene:'school',native:true,data:true,controls:2629,qaSummary:{frames:2629,stateShape:[2629,17]}};
+const rackTask = {id:'folder',assetUpdate:{candidateCases:[candidateCell]}};
+const currentRackCaseContext = {task:()=>rackTask,cell:()=>historicalCell,state:{scene:'school'}};
+vm.runInNewContext(rackSelection + 'globalThis.selectedRackRecord=record;', currentRackCaseContext);
+assert.equal(currentRackCaseContext.selectedRackRecord.controls,2629);
+assert.equal(currentRackCaseContext.selectedRackRecord.qaSummary.stateShape[1],17);
+assert.equal(historicalCell.controls,999);
+candidateCell.data=false;candidateCell.qaSummary=undefined;
+vm.runInNewContext('{'+rackSelection + 'globalThis.pendingRackRecord=record;}',currentRackCaseContext);
+assert.equal(currentRackCaseContext.pendingRackRecord.data,false);
+assert.equal(currentRackCaseContext.pendingRackRecord.qaSummary,undefined);
+console.log('Current rack qualification and historical evidence isolation checks passed');
+
+const latestRackSelection = rackApp.slice(rackApp.indexOf('  const currentRack = state.task'), rackApp.indexOf('  const currentEntries = entries.filter'));
+const legacyAccelerated = {video:'legacy.mp4',preferredReplay:true,physical_speedup:2,native_full_task_success:true};
+const latestRackFailure = {video:'latest.mp4',assetVersion:'blue_rack_252x257x275',qualified_level:'debug_failed'};
+const latestRackContext = {state:{task:'folder',selectedVideo:null},task:()=>({assetUpdate:{}}),entries:[latestRackFailure,legacyAccelerated],nativeRackReplay:()=>null,acceleratedReplay:()=>legacyAccelerated,cell:()=>({data:true})};
+vm.runInNewContext(latestRackSelection+'globalThis.selectedLatestRack=entry;',latestRackContext);
+assert.equal(latestRackContext.selectedLatestRack.video,'latest.mp4');
+latestRackContext.state.selectedVideo='legacy.mp4';
+vm.runInNewContext('{'+latestRackSelection+'globalThis.selectedHistoryRack=entry;}',latestRackContext);
+assert.equal(latestRackContext.selectedHistoryRack.video,'legacy.mp4');
+const folderNoticeHelper=rackApp.slice(rackApp.indexOf('function folderSchoolNotice('),rackApp.indexOf('function renderVideo()'));
+const folderNoticeContext={};vm.runInNewContext(folderNoticeHelper,folderNoticeContext);
+assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'latest',qualified_level:'full_standard_qa'},'latest').includes('完整标准QA已通过'));
+assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'latest',native_full_task_success:false},'latest').includes('仍在调试'));
+assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'old'},'latest').includes('绑定待核对'));
+console.log('Latest rack replay priority and exact school-scene binding checks passed');
+
+const folderReplayHelper = rackApp.slice(rackApp.indexOf('function folderReplayNote('), rackApp.indexOf('function renderVideo()'));
+const folderReplayContext = {nativeRackReplay:entries=>entries.find(e=>e.native_full_task_success && e.independent_audit_passed && e.complete_episode_preserved)};
+vm.runInNewContext(folderReplayHelper,folderReplayContext);
+assert.ok(folderReplayContext.folderReplayNote({qualified_level:'full_standard_qa',standard_dataset_qualified:true,recorded_action_replay_verified:true}).includes('完整标准数据QA均已通过'));
+assert.ok(folderReplayContext.folderReplayNote({qualified_level:'native_audit_only',native_full_task_success:true,independent_audit_passed:true,complete_episode_preserved:true}).includes('QA待完成'));
+assert.ok(folderReplayContext.folderReplayNote({qualified_level:'debug_failed'}).includes('尚未通过'));
+assert.equal(folderReplayContext.folderReplayNote({qualified_level:'station_variant_diagnostic',qualification_reason:'登记站位待核对'}),'登记站位待核对');
+assert.ok(rackApp.includes("else note.textContent = folderReplayNote(entry);"));
+assert.ok(rackApp.includes("'站位变体待验'"));
+console.log('Rack replay captions follow completed standard QA and station exclusions');
+
+const replayMetricsCode = rackApp.slice(rackApp.indexOf('    if (qa.bodyChannels && Number.isFinite'), rackApp.indexOf("    body.append(el('p', 'subtle', qa.contextNote"));
+const pendingReplayMetrics = [];
+vm.runInNewContext(replayMetricsCode,{qa:{bodyChannels:true},body:{append:x=>pendingReplayMetrics.push(x)},el:(_tag,_class,text)=>text});
+assert.equal(pendingReplayMetrics.length,1);
+assert.ok(pendingReplayMetrics[0].includes('结束后统计'));
+assert.ok(!pendingReplayMetrics[0].includes('NaN'));
+const completeReplayMetrics = [];
+vm.runInNewContext(replayMetricsCode,{qa:{bodyChannels:true,maxArmStateDeviation:1e-8,maxGripperStateDeviation:2e-8},body:{append:x=>completeReplayMetrics.push(x)},el:(_tag,_class,text)=>text});
+assert.ok(completeReplayMetrics[0].includes('1.000e-8'));
+assert.ok(completeReplayMetrics[0].includes('2.000e-8'));
+console.log('Pending action replay has no fabricated or NaN deviation metrics');
+
+const episodeDescriptionCode = html.slice(html.indexOf('function episodeDescription('), html.indexOf('function showEpisode('));
+const blueRackContext = {nativeCapPostureSummary:()=>''};
+vm.runInNewContext(episodeDescriptionCode, blueRackContext);
+const blueRackDescription = blueRackContext.episodeDescription({frames:1,current_task_mode:'blue_three_slot_rack_middle_slot',error:'entry unreachable'},'');
+assert.ok(blueRackDescription.includes('蓝色三槽资料架'));
+assert.ok(blueRackDescription.includes('252 × 257 × 275 mm'));
+assert.ok(blueRackDescription.includes('entry unreachable'));
+assert.ok(!blueRackContext.episodeDescription({frames:890,task:'g1d_folder_return'},'').includes('蓝色三槽'));
+assert.ok(html.includes("g1d_folder_return_to_rack:'资料夹归位 · 蓝色三槽架'"));
+console.log('Wuji blue rack captions retain exact task mode and failure evidence');
+
+assert.ok(blueRackContext.episodeDescription({frames:404,layout_role:'native_debug_fixture',layout_note:'isolated object positions'},'').includes('布局适配调试 · isolated object positions'));
+
+const recordingCaptionCode=html.slice(html.indexOf('  const lift = replay.auxiliary_action_keys'),html.indexOf("  el('focused-explanation').textContent = replayStageSummary(replay);"));
+for (const replay of [{action_dimension:55,auxiliary_action_keys:['lift_joint_state']},{action_dimension:54}]) {
+  const target={};
+  vm.runInNewContext(recordingCaptionCode,{replay,el:()=>target});
+  assert.ok(target.textContent.includes(replay.action_dimension+' 维'));
+  assert.equal(target.textContent.includes('升降柱以米记录'),replay.action_dimension===55);
+}
+console.log('Wuji recording captions follow each episode dimension and metre lift channel');
+
+const stageSummaryCode=html.slice(html.indexOf('function replayStageSummary('),html.indexOf('function episodeTime('));
+const stageSummaryContext={};vm.runInNewContext(stageSummaryCode,stageSummaryContext);
+for (const [error,phrase] of [
+  ['whole_object_lift_not_reached_source_cup','整杯高度'],
+  ['native_finger_contact_lost_bottle','瓶身'],
+  ['native_finger_contact_lost_target_cup','接豆杯'],
+  ['opposed_phone_contact_lost','对侧手指'],
+  ['measured_cup_slip_target','实测滑移'],
+  ['no_certified_cartesian_lift_step_target','运动路径检查'],
+  ['No source-mesh-clear arm path','网格间隙'],
+  ['native_grasp_not_confirmed_grip_target','旋拧尚未开始']
+]) assert.ok(stageSummaryContext.replayStageSummary({frames:900,error,task:'g1d_bimanual_unscrew'}).includes(phrase));
+console.log('Wuji stopped-stage summaries describe physical contact, height and path evidence');

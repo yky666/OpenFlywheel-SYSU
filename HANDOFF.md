@@ -2,6 +2,24 @@
 Bench coverage and protocol descriptions now derive towel native and full-QA counts from the validated task/scene overlay. Neutral fallback copy covers unavailable towel snapshots. Removed static claims that every towel scene still failed or every standard-data phase passed.
 Regression cases cover 0/5, 3/5, mixed4/5-native with3/5-QA, 5/5 and missing towel data. Full Web validation passes73 Python tests,17 subtests and every JavaScript suite. Runtime publication uses the immutable r2s-web release path.
 
+## 2026-11-18 isolated fixture disclosure
+Wuji episode captions now expose native_debug_fixture and the recorded layout note. These labels follow selected episode metadata while native/QA outcomes remain independent.
+
+## 2026-11-18 Wuji registered blue-rack replay
+Wuji histories now name g1d_folder_return_to_rack and display the actual blue three-slot middle-slot asset dimensions. Historical flat-home clips retain their own captions. The replay selector marks blue-rack histories. Native/QA outcomes remain read from each selected episode. Test roborsr UI suite passes.
+
+## 2026-11-18 pending replay metrics
+Pending standard-QA episodes now display a pending deviation message until actual finite replay metrics exist. Added pending and completed metric regressions. This keeps counter native5/5 and standard4/5 progress readable while its approved-station exact action replays finish.
+
+## 2026-11-18 rack QA caption and station diagnostic
+The folder-video caption previously overwrote full-standard acceptance with hardcoded pending text. It now follows actual dataset/replay qualification and distinguishes station-variant diagnostics in both the selector and player label. Four canonical scene videos and all five data gates are public. Counter physical successes at the shifted8cm station remain excluded pending registration reconciliation. Added full-QA/native-only/debug/station-variant caption regressions.
+
+## 2026-11-18 latest rack replay and scene binding
+Current blue-rack clips now take precedence over older accelerated replays while explicit version selection remains available. School folder notices compare the selected clip Room SHA with the current admitted candidate and follow the actual native/standard-QA outcome. The new folder notice reports its own scene and QA evidence. Added regressions for latest failed clips, explicit history selection and Room-hash mismatch.
+
+## 2026-11-18 current blue-rack native and standard QA
+Folder details now read the current asset candidate for controls, revision, progress and optional17/19-dimensional standard QA. Historical4x5 cases, summary and matrix evidence remain intact. The existing rack badge and row subtitle reflect actual native/data qualification counts. Public QA downloads use the existing whitelisted qa-results endpoint with inline per-episode evidence. 58 Python tests and all JavaScript suites pass, including full script parsing and candidate-vs-history evidence isolation.
+
 ## 2026-11-18 cloth QA evidence display
 Cloth replay notes now follow recorded-action and dataset audit results. Browser startup found an extra parenthesis in the QA context row; fixed and full app.js parsing is now part of the regression suite. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
 Per-episode proof downloads use inline evidence in the existing public overlay because the data endpoint whitelists filenames. Incomplete phases retain their measured status.73 Python tests,17 subtests and all JavaScript suites pass. Full native replay video links, failed phase labels and separate arm/gripper deviations are included in per-episode QA details.

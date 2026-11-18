@@ -57,19 +57,21 @@ function nativeRackReplay(entries) {
 }
 
 function renderCase() {
-  const current = task(); const record = cell();
+  const current = task(); const historical = cell();
   const rackUpdate = current.id === 'folder' && current.assetUpdate;
+  const candidate = rackUpdate && current.assetUpdate.candidateCases?.find((entry) => entry.scene === state.scene);
+  const record = candidate ? { ...historical, ...candidate, qaSummary: candidate.qaSummary } : historical;
   const rackNative = rackUpdate && nativeRackReplay(state.media.filter((entry) => entry.task === 'folder' && entry.scene === state.scene));
   $('#task-name').textContent = current.name; $('#task-en').textContent = current.en; $('#task-index').textContent = `TASK ${String(state.data.tasks.indexOf(current) + 1).padStart(2, '0')} / ${scene().name}`;
   $('#task-definition').textContent = current.definition;
   const criteria = $('#task-criteria'); criteria.replaceChildren(); current.criteria.forEach((text) => criteria.append(el('li', '', text)));
   const badges = $('#case-badges'); badges.replaceChildren();
-  badges.append(badge(record.data ? (rackUpdate ? '历史原位 / 标准QA通过' : '标准数据 / 回放通过') : record.native ? '原生整任务通过' : '整任务尚未通过', record.data ? 'full' : record.native ? 'native' : 'pending'));
-  if (rackUpdate) badges.append(badge(rackNative ? '蓝色三槽资料架 / 中槽原生通过' : '蓝色三槽资料架 / 中槽专家调试中', rackNative ? 'native' : 'pending'));
+  badges.append(badge(historical.data ? (rackUpdate ? '历史原位 / 标准QA通过' : '标准数据 / 回放通过') : historical.native ? '原生整任务通过' : '整任务尚未通过', historical.data ? 'full' : historical.native ? 'native' : 'pending'));
+  if (rackUpdate) badges.append(badge(candidate?.data ? '蓝色三槽资料架 / 标准QA通过' : rackNative ? '蓝色三槽资料架 / 中槽原生通过' : '蓝色三槽资料架 / 中槽专家调试中', candidate?.data ? 'full' : rackNative ? 'native' : 'pending'));
   if (record.motionPending) badges.append(badge('最新双手低肘待验', 'pending'));
   if (record.stationProposal) badges.append(badge('工位适配提案', 'pending'));
   const facts = $('#case-facts'); facts.replaceChildren();
-  const values = [[rackUpdate && !rackNative ? '历史原位控制步' : '原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? (rackUpdate ? '历史原位 QA 通过' : '标准 QA 通过') : record.qaStatus === 'running' ? '标准 QA 验证中' : record.qaStatus === 'failed' ? '原生重放未通过' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
+  const values = [['原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? '标准 QA 通过' : record.qaStatus === 'running' ? '标准 QA 验证中' : record.qaStatus === 'failed' ? '原生重放未通过' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
   for (const [name, value] of values) { const fact = el('div', 'case-fact', name); fact.append(el('strong', name === '证据版本' || name === '原生控制步' ? 'number' : '', value)); facts.append(fact); }
   $('#expert-update').hidden = !record.debugUpdate;
   $('#expert-update-text').textContent = record.debugUpdate || '';
@@ -79,13 +81,14 @@ function renderCase() {
   const qa = record.qaSummary;
   if (qa) {
     const qaPassed = qa.phases.every(p => p.passed);
-    const heading = el('summary', '', qaPassed ? (rackUpdate ? '历史原位版本 QA · 五阶段全部通过' : '标准 QA 证据 · 五阶段全部通过') : '标准 QA · 阶段结果'); qaBox.append(heading);
+    const heading = el('summary', '', qaPassed ? (rackUpdate ? '蓝色资料架 QA · 五阶段全部通过' : '标准 QA 证据 · 五阶段全部通过') : '标准 QA · 阶段结果'); qaBox.append(heading);
     const body = el('div', 'instructions-body');
-    body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各16维 · 30 Hz' + (qa.bodyChannels ? ' · 腰部与升降 state/action 各3维' : '')));
+    body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各' + (qa.stateShape?.[1] || 16) + '维 · 30 Hz' + (qa.bodyChannels && !qa.stateShape ? ' · 腰部与升降 state/action 各3维' : '')));
     const phases = { collect: '标准采集', loader_audit: '官方加载与原生审计', replay: '记录动作重放', export: '官方 LeRobot 导出', dataset_audit: '独立数据审计' };
     qa.phases.forEach(p => body.append(el('p', '', (p.passed ? '✓ ' : p.status === 'failed' ? '未通过 ' : '待验 ') + (phases[p.name] || p.name))));
-    if (qa.bodyChannels) body.append(el('p', '', '机械臂最大偏差 ' + Number(qa.maxArmStateDeviation).toExponential(3) + ' rad · 夹爪归一化状态最大偏差 ' + Number(qa.maxGripperStateDeviation).toExponential(3)));
-    else body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
+    if (qa.bodyChannels && Number.isFinite(qa.maxArmStateDeviation) && Number.isFinite(qa.maxGripperStateDeviation)) body.append(el('p', '', '机械臂最大偏差 ' + Number(qa.maxArmStateDeviation).toExponential(3) + ' rad · 夹爪归一化状态最大偏差 ' + Number(qa.maxGripperStateDeviation).toExponential(3)));
+    else if (Number.isFinite(qa.maxStateDeviation)) body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
+    else body.append(el('p', 'subtle', '重放偏差待完整动作回放结束后统计。'));
     body.append(el('p', 'subtle', qa.contextNote || '所选单布局开发验收回合，不进入训练集；不代表固定布局重复验证或模型闭环成功。'));
     const link = el('a', 'text-link', qa.evidence || qa.evidenceUrl ? '下载本回合QA证据 JSON ↓' : '下载20组QA证据 JSON ↓');
     link.href = qa.evidence
@@ -137,6 +140,20 @@ function acceleratedReplay(entries) {
   );
 }
 
+function folderSchoolNotice(entry, roomSha) {
+  if (!roomSha || entry?.room_sha256 !== roomSha) return '当前回放的新版绿幕场景绑定待核对，可在版本列表选择最新通过回合。';
+  const status = entry.qualified_level === 'full_standard_qa' ? '原生与完整标准QA已通过。' : entry.native_full_task_success ? '原生整任务已通过，标准QA进度见下方。' : '整任务仍在调试，验收进度见下方。';
+  return '当前回放已绑定平台最新四片折叠绿幕、管架、窗帘与桌架重建。' + status;
+}
+
+
+function folderReplayNote(entry) {
+  if (entry.qualified_level === 'station_variant_diagnostic') return entry.qualification_reason;
+  if (entry.qualified_level === 'full_standard_qa' && entry.standard_dataset_qualified && entry.recorded_action_replay_verified) return '当前蓝色三槽资料架中槽入架回合的原生整任务、独立审计、录制动作回放和完整标准数据QA均已通过。视频按30 fps原速呈现完整放入、松手撤离。';
+  if (nativeRackReplay([entry])) return '当前蓝色三槽中槽入架完整原生回合通过独立审计，动作重放和标准数据QA待完成。';
+  return '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
+}
+
 function renderVideo() {
   let notice = document.getElementById('scene-version-notice');
   if (!notice) { notice = el('div', '', '绿幕场景版本提示：当前回放属于旧版场景；四片折叠绿幕、管架、窗帘与桌架的新重建已接入隔离复验，尚未计为新版通过。累计18/18为历史冻结版本结果。'); notice.id='scene-version-notice'; notice.setAttribute('role','status'); notice.style.cssText='padding:14px 24px;background:#fff1d6;color:#704414;border-bottom:1px solid #ddb875;font-size:14px;line-height:1.6'; $('#player').before(notice); }
@@ -145,9 +162,10 @@ function renderVideo() {
   video.pause();
   const entries = state.media.filter((x) => x.task === state.task && x.scene === state.scene);
   const currentRack = state.task === 'folder' && task().assetUpdate ? nativeRackReplay(entries) : null;
-  const entry = entries.find((x) => x.video === state.selectedVideo) || currentRack || acceleratedReplay(entries) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
+  const latestRack = state.task === 'folder' && task().assetUpdate ? currentRack || entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : null;
+  const entry = entries.find((x) => x.video === state.selectedVideo) || latestRack || acceleratedReplay(entries) || (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0];
   const currentEntries = entries.filter((x) => !x.historicalReplay);
-  if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? towelSchoolNotice(entry) : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
+  if (state.scene === 'school') { notice.textContent = state.task === 'folder' ? folderSchoolNotice(entry, task().assetUpdate?.candidateCases.find((item) => item.scene === 'school')?.roomSha256) : state.task === 'towel' ? towelSchoolNotice(entry) : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
   const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed' && (state.task !== 'folder' || x.assetVersion === 'blue_rack_252x257x275'));
   const verified = currentRack || acceleratedReplay(currentEntries) || currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
   for (const [id, target] of [['#latest-debug', latestDebug], ['#verified-replay', verified]]) {
@@ -157,7 +175,7 @@ function renderVideo() {
   const variants = $('#replay-variant'); variants.replaceChildren();
   $('#verified-replay').textContent = verified?.assetVersion === 'blue_rack_252x257x275' ? '当前入架通过回合' : state.task === 'folder' && task().assetUpdate ? '历史原位通过回合' : '已通过回合';
   if (!entry) { const option = el('option', '', '当前蓝色三槽入架版本 · 录像待完成'); option.value = ''; option.selected = true; variants.append(option); }
-  entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
+  entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'station_variant_diagnostic' ? '站位变体待验' : item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
   variants.disabled = entries.length < 2;
   state.activeMedia = entry || null;
   const placement = entry?.completed_placement_sequence && entry.phase_ranges?.find((range) => range.phase === 'lower_to_home');
@@ -175,7 +193,7 @@ function renderVideo() {
   }
   if (ready) {
     video.src = entry.video; if (entry.poster) video.poster = entry.poster; else video.removeAttribute('poster'); video.load();
-    const debug = entry.qualified_level === 'debug_failed'; $('#video-label').textContent = debug ? '失败回放 / 未计入成功' : entry.qualified_level === 'full_standard_qa' ? '完整标准 QA 回放' : '原生整任务验收回放';
+    const debug = entry.qualified_level === 'debug_failed'; $('#video-label').textContent = entry.qualified_level === 'station_variant_diagnostic' ? '站位变体动作回放 / 登记验收待处理' : debug ? '失败回放 / 未计入成功' : entry.qualified_level === 'full_standard_qa' ? '完整标准 QA 回放' : '原生整任务验收回放';
     note.textContent = debug ? `${cell().native ? '该组合另有原生成功回合；' : ''}当前回放整任务失败，仅展示调试过程，不计入成功或 Benchmark。` : `${cell().data && entry.qualified_level !== 'full_standard_qa' ? '该场景另有完整标准 QA 通过回合；当前展示独立原生验收回放。' : ''}网页为完整三路视频的压缩预览；30 fps 时间顺序保留，原始验收视频不变。`;
   } else {
     video.removeAttribute('src'); video.removeAttribute('poster'); video.load(); $('#video-label').textContent = '原生三路回放';
@@ -186,7 +204,7 @@ function renderVideo() {
   if (state.task === 'folder' && task().assetUpdate) {
     if (!ready) note.textContent = '蓝色三槽资料架中槽入架版本，本场景完整录像待完成。原位版本录像可在回放版本中查看。';
     else if (entry.assetVersion !== 'blue_rack_252x257x275') note.textContent = '历史原位归还版本回放。当前任务目标已更新为蓝色三槽资料架中槽入架。' + note.textContent;
-    else note.textContent = nativeRackReplay([entry]) ? '当前蓝色三槽中槽入架完整原生回合通过独立审计，动作重放和标准数据 QA 待完成。' : '当前蓝色三槽资料架中槽入架调试录像，整任务尚未通过。';
+    else note.textContent = folderReplayNote(entry);
   }
   if (entry?.historicalReplay) note.textContent = '历史回合：不代表当前版本状态。' + note.textContent;
   const third = $('#third-person-link');
@@ -209,7 +227,7 @@ function renderMatrix() {
   const head = $('#acceptance-table thead'); const body = $('#acceptance-table tbody'); head.replaceChildren(); body.replaceChildren();
   const heading = el('tr'); heading.append(el('th', '', '任务 / 场景')); for (const item of state.data.scenes) heading.append(el('th', '', item.name)); head.append(heading);
   for (const item of state.data.tasks) {
-    const row = el('tr'); const name = el('th', '', item.name); name.scope = 'row'; name.append(el('small', '', item.id === 'folder' && item.assetUpdate ? '历史原位验收 5/5 · 新资料架版调试中' : item.en)); row.append(name);
+    const row = el('tr'); const name = el('th', '', item.name); name.scope = 'row'; name.append(el('small', '', item.id === 'folder' && item.assetUpdate ? `历史原位验收 5/5 · 新资料架原生 ${item.assetUpdate.candidateCases.filter((entry) => entry.native).length}/5 · 标准QA ${item.assetUpdate.candidateCases.filter((entry) => entry.data).length}/5` : item.en)); row.append(name);
     for (const place of state.data.scenes) {
       const record = cell(item.id, place.id); const td = el('td'); const style = record.data ? 'full' : record.native ? 'native' : '';
       const button = el('button', `matrix-cell ${style}${state.task === item.id && state.scene === place.id ? ' selected' : ''}`);
