@@ -228,3 +228,19 @@ vm.runInNewContext('{'+rackSelection + 'globalThis.pendingRackRecord=record;}',c
 assert.equal(currentRackCaseContext.pendingRackRecord.data,false);
 assert.equal(currentRackCaseContext.pendingRackRecord.qaSummary,undefined);
 console.log('Current rack qualification and historical evidence isolation checks passed');
+
+const latestRackSelection = rackApp.slice(rackApp.indexOf('  const currentRack = state.task'), rackApp.indexOf('  const currentEntries = entries.filter'));
+const legacyAccelerated = {video:'legacy.mp4',preferredReplay:true,physical_speedup:2,native_full_task_success:true};
+const latestRackFailure = {video:'latest.mp4',assetVersion:'blue_rack_252x257x275',qualified_level:'debug_failed'};
+const latestRackContext = {state:{task:'folder',selectedVideo:null},task:()=>({assetUpdate:{}}),entries:[latestRackFailure,legacyAccelerated],nativeRackReplay:()=>null,acceleratedReplay:()=>legacyAccelerated,cell:()=>({data:true})};
+vm.runInNewContext(latestRackSelection+'globalThis.selectedLatestRack=entry;',latestRackContext);
+assert.equal(latestRackContext.selectedLatestRack.video,'latest.mp4');
+latestRackContext.state.selectedVideo='legacy.mp4';
+vm.runInNewContext('{'+latestRackSelection+'globalThis.selectedHistoryRack=entry;}',latestRackContext);
+assert.equal(latestRackContext.selectedHistoryRack.video,'legacy.mp4');
+const folderNoticeHelper=rackApp.slice(rackApp.indexOf('function folderSchoolNotice('),rackApp.indexOf('function renderVideo()'));
+const folderNoticeContext={};vm.runInNewContext(folderNoticeHelper,folderNoticeContext);
+assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'latest',qualified_level:'full_standard_qa'},'latest').includes('完整标准QA已通过'));
+assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'latest',native_full_task_success:false},'latest').includes('仍在调试'));
+assert.ok(folderNoticeContext.folderSchoolNotice({room_sha256:'old'},'latest').includes('绑定待核对'));
+console.log('Latest rack replay priority and exact school-scene binding checks passed');

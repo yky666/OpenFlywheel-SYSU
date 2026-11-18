@@ -139,6 +139,12 @@ function acceleratedReplay(entries) {
   );
 }
 
+function folderSchoolNotice(entry, roomSha) {
+  if (!roomSha || entry?.room_sha256 !== roomSha) return '当前回放的新版绿幕场景绑定待核对，可在版本列表选择最新通过回合。';
+  const status = entry.qualified_level === 'full_standard_qa' ? '原生与完整标准QA已通过。' : entry.native_full_task_success ? '原生整任务已通过，标准QA进度见下方。' : '整任务仍在调试，验收进度见下方。';
+  return '当前回放已绑定平台最新四片折叠绿幕、管架、窗帘与桌架重建。' + status;
+}
+
 function renderVideo() {
   let notice = document.getElementById('scene-version-notice');
   if (!notice) { notice = el('div', '', '绿幕场景版本提示：当前回放属于旧版场景；四片折叠绿幕、管架、窗帘与桌架的新重建已接入隔离复验，尚未计为新版通过。累计18/18为历史冻结版本结果。'); notice.id='scene-version-notice'; notice.setAttribute('role','status'); notice.style.cssText='padding:14px 24px;background:#fff1d6;color:#704414;border-bottom:1px solid #ddb875;font-size:14px;line-height:1.6'; $('#player').before(notice); }
@@ -147,9 +153,10 @@ function renderVideo() {
   video.pause();
   const entries = state.media.filter((x) => x.task === state.task && x.scene === state.scene);
   const currentRack = state.task === 'folder' && task().assetUpdate ? nativeRackReplay(entries) : null;
-  const entry = entries.find((x) => x.video === state.selectedVideo) || currentRack || acceleratedReplay(entries) || (state.task === 'folder' && task().assetUpdate ? entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0]);
+  const latestRack = state.task === 'folder' && task().assetUpdate ? currentRack || entries.find((x) => x.assetVersion === 'blue_rack_252x257x275') : null;
+  const entry = entries.find((x) => x.video === state.selectedVideo) || latestRack || acceleratedReplay(entries) || (cell().data ? entries.find((x) => !x.historicalReplay && x.qualified_level === 'full_standard_qa') : null) || entries.find((x) => !x.historicalReplay) || entries[0];
   const currentEntries = entries.filter((x) => !x.historicalReplay);
-  if (state.scene === 'school') { notice.textContent = state.task === 'towel' ? towelSchoolNotice(entry) : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
+  if (state.scene === 'school') { notice.textContent = state.task === 'folder' ? folderSchoolNotice(entry, task().assetUpdate?.candidateCases.find((item) => item.scene === 'school')?.roomSha256) : state.task === 'towel' ? towelSchoolNotice(entry) : entry?.historicalReplay ? '历史旧版场景回放：不计入平台最新重建的通过结果。请在回放版本中选择“当前”回合。' : '当前回放已绑定平台四片折叠绿幕、管架与桌架重建。四个任务均有原生与完整标准QA通过回合；固定布局重复验证另行统计。'; }
   const latestDebug = currentEntries.find((x) => x.qualified_level === 'debug_failed' && (state.task !== 'folder' || x.assetVersion === 'blue_rack_252x257x275'));
   const verified = currentRack || acceleratedReplay(currentEntries) || currentEntries.find((x) => x.qualified_level === 'full_standard_qa') || currentEntries.find((x) => x.qualified_level === 'native_audit_only');
   for (const [id, target] of [['#latest-debug', latestDebug], ['#verified-replay', verified]]) {

@@ -1,3 +1,6 @@
+## 2026-11-18 latest rack replay and scene binding
+Current blue-rack clips now take precedence over older accelerated replays while explicit version selection remains available. School folder notices compare the selected clip Room SHA with the current admitted candidate and follow the actual native/standard-QA outcome. The new folder notice reports its own scene and QA evidence. Added regressions for latest failed clips, explicit history selection and Room-hash mismatch.
+
 ## 2026-11-18 current blue-rack native and standard QA
 Folder details now read the current asset candidate for controls, revision, progress and optional17/19-dimensional standard QA. Historical4x5 cases, summary and matrix evidence remain intact. The existing rack badge and row subtitle reflect actual native/data qualification counts. Public QA downloads use the existing whitelisted qa-results endpoint with inline per-episode evidence. 58 Python tests and all JavaScript suites pass, including full script parsing and candidate-vs-history evidence isolation.
 
