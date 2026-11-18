@@ -388,6 +388,18 @@ def test_second_corner_terminal_clearance_preserves_earlier_arc(monkeypatch):
             assert new[side + "2"] >= old[side + "2"] - 1e-12
     for side in ("left", "right"):
         assert raised[-1][side + "2"] - original[-1][side + "2"] == pytest.approx(0.01)
+    recovered, _ = corner_motion.corner_arc_frames(**arguments, terminal_right_y_recovery_m=0.008)
+    assert len(recovered) == len(original)
+    assert recovered[:270] == original[:270]
+    for old, new in zip(original, recovered):
+        for key in old:
+            if key != "right1":
+                assert new[key] == old[key]
+        assert -0.008 - 1e-12 <= new["right1"] - old["right1"] <= 1e-12
+    assert recovered[-1]["right1"] - original[-1]["right1"] == pytest.approx(-0.008)
+    for value in [-0.01, float("nan"), float("inf")]:
+        with pytest.raises(ValueError, match="Terminal corner recovery"):
+            corner_motion.corner_arc_frames(**arguments, terminal_right_y_recovery_m=value)
     for value in [-0.01, float("nan"), float("inf")]:
         with pytest.raises(ValueError, match="Terminal cloth clearance"):
             corner_motion.corner_arc_frames(**arguments, terminal_clearance_m=value)

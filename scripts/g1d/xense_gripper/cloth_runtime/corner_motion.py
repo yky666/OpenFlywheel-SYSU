@@ -127,9 +127,12 @@ def corner_arc_frames(
     waist_pitch_arc_delta_rad=0.0,
     terminal_clearance_m=0.0,
     preserve_start=False,
+    terminal_right_y_recovery_m=0.0,
 ):
     if not np.isfinite(terminal_clearance_m) or terminal_clearance_m < 0:
         raise ValueError("Terminal cloth clearance must be finite and nonnegative")
+    if not np.isfinite(terminal_right_y_recovery_m) or terminal_right_y_recovery_m < 0:
+        raise ValueError("Terminal corner recovery must be finite and nonnegative")
     seeds = arm_targets(kinematics, initial)
     frames = []
     previous = dict(initial)
@@ -150,6 +153,10 @@ def corner_arc_frames(
             point = corner_arc_point(
                 starts[side], center, radii[side], angle, 0, moving_sign, table, floor, height, preserve_start
             )
+            if side == "right":
+                point[1] -= (
+                    terminal_right_y_recovery_m * tail_progress**3 * (10 + tail_progress * (-15 + 6 * tail_progress))
+                )
             point[2] += tail_lift
             seeds[side] = solve(kinematics, side, point - offset, rotations[side], seeds[side])
             goals.update(dict(zip(kinematics.arm_names(side), seeds[side])))

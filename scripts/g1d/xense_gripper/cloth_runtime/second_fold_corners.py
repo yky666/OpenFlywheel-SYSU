@@ -451,6 +451,9 @@ def actions(env, demo):
         spread_targets[right][1] += spread
         yield from path(spread_targets, 45, closed, "second_capture_lift")
         check_pose(spread_targets, "capture_spread")
+    recovery = float(config.get("terminal_spread_recovery_m", 0.0))
+    if not np.isfinite(recovery) or not 0 <= recovery <= spread:
+        raise ValueError("Terminal corner recovery must remain within the acquired spread")
     now = env.grasp.nodes(0).cpu().numpy()
     offsets = {}
     corners = {}
@@ -489,6 +492,7 @@ def actions(env, demo):
         waist_pitch_arc_delta_rad=float(config.get("waist_pitch_arc_delta_rad", 0.0)),
         terminal_clearance_m=float(config.get("terminal_clearance_m", 0.0)),
         preserve_start=config.get("preserve_arc_start", False),
+        terminal_right_y_recovery_m=recovery,
     )
 
     def commands_for(states, grip):
