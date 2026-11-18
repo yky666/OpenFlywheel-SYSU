@@ -1388,6 +1388,12 @@ def test_phone_lift_follows_measured_turn_about_the_grasp_feature():
     point, rotation = expert.lift_pose_target(arm, tcp + [0, 0, 0.001], Rotation.identity())
     assert np.allclose(point, tcp + [0, 0, 0.001])
     assert rotation.magnitude() == 0
+    expert.case = {"phone_lift_hand_orientation_xyzw": Rotation.from_euler("x", -5, degrees=True).as_quat()}
+    point, rotation = expert.lift_pose_target(arm, tcp + [0, 0, 0.001], Rotation.identity())
+    assert rotation.as_rotvec()[0] == pytest.approx(-np.radians(0.5))
+    expert.case = {"phone_lift_hand_orientation_xyzw": [0, 0, 0, 2]}
+    with pytest.raises(ValueError, match="unit phone lift"):
+        expert.lift_pose_target(arm, tcp, Rotation.identity())
     expert.case = {"phone_lift_follow_gain": float("nan")}
     with pytest.raises(ValueError, match="wrist-follow"):
         expert.lift_pose_target(arm, tcp, Rotation.identity())

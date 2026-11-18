@@ -216,7 +216,8 @@ class PhoneTask(JointSegments, PropProbe):
         gain = float(self.case.get("phone_lift_follow_gain", 0.0))
         if not np.isfinite(gain) or not 0 <= gain <= 1:
             raise ValueError("Phone wrist-follow gain must lie between zero and one")
-        if gain == 0:
+        target_rotation = self.case.get("phone_lift_hand_orientation_xyzw")
+        if gain == 0 and target_rotation is None:
             return requested, initial_orientation
         centre, object_rotation, *_ = self.object("target")
         if not hasattr(self, "phone_lift_reference"):
@@ -224,6 +225,15 @@ class PhoneTask(JointSegments, PropProbe):
         reference_object, reference_hand = self.phone_lift_reference
         turn = object_rotation * reference_object.inv()
         desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * reference_hand
+        if target_rotation is not None:
+            quaternion = np.asarray(target_rotation, float)
+            if (
+                quaternion.shape != (4,)
+                or not np.isfinite(quaternion).all()
+                or abs(np.linalg.norm(quaternion) - 1) > 1e-5
+            ):
+                raise ValueError("Finite unit phone lift orientation required")
+            desired = Rotation.from_quat(quaternion)
         rotation = arm.pose()[1]
         correction = desired * rotation.inv()
         angle = correction.magnitude()
