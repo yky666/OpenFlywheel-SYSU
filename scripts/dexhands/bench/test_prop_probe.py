@@ -347,7 +347,11 @@ class PropScopeTests(unittest.TestCase):
         from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
 
         names = ["l_thumb_cmc_flex", "l_index_finger_mcp_flex"]
-        left = SimpleNamespace(arm_key="left", grip_key="left_hand", robot=SimpleNamespace(gripper_joints_name=names))
+        left = SimpleNamespace(
+            arm_key="left",
+            grip_key="left_hand",
+            robot=SimpleNamespace(gripper_joints_name=names, hand_limits=lambda: np.array([[-1, 2], [-1, 2]])),
+        )
         right = SimpleNamespace(arm_key="right", grip_key="right_hand")
         proposal = dict(pinch_midpoint_hand_frame_m=[0.03, -0.065, -0.12], pinch_axis_hand_frame=[-1, 0, 0])
         telemetry = SimpleNamespace(

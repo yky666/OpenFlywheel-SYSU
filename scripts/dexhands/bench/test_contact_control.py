@@ -12,6 +12,21 @@ from scripts.dexhands.bench.contact_control import (
 
 
 class ContactControlTests(unittest.TestCase):
+    def test_measured_stop_overshoot_never_becomes_an_out_of_range_motor_anchor(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        limits = np.array([[-1.047, 1.57]] * 5)
+        closure = ContactClosure(names, confirmation_frames=1, balance_digits=("thumb", "index"), joint_limits=limits)
+        measured = np.array([0, -1.047001600265503, 0, 0, 0])
+        requested = np.zeros(5)
+        actual = closure.update(requested, requested, ["index"], measured=measured)
+        self.assertEqual(actual[1], -1.047)
+        np.testing.assert_array_equal(measured, [0, -1.047001600265503, 0, 0, 0])
+        with self.assertRaises(ValueError):
+            closure.update(np.full(5, 2), requested, ["index"], measured=measured)
+        for bad in [[[1, 0]] * 5, [[0, float("nan")]] * 5, [[0, 1]]]:
+            with self.assertRaises(ValueError):
+                ContactClosure(names, joint_limits=bad)
+
     def test_per_digit_preload_preserves_independent_contact_anchors(self):
         names = ["thumb", "index", "middle", "ring", "pinky"]
         closure = ContactClosure(

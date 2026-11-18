@@ -80,6 +80,7 @@ class ContactClosure:
         recovery_step_rad=0.0,
         balance_digits=(),
         preload_by_digit_rad=None,
+        joint_limits=None,
     ):
         if not np.isfinite(preload_rad) or not 0 <= preload_rad <= 0.08:
             raise ValueError("Bounded closure preload required")
@@ -91,6 +92,12 @@ class ContactClosure:
         self.confirmation_frames = confirmation_frames
         self.preload_rad = float(preload_rad)
         self.indices = digit_indices(names)
+        self.joint_limits = None
+        if joint_limits is not None:
+            limits = np.asarray(joint_limits, dtype=float)
+            if limits.shape != (len(names), 2) or not np.isfinite(limits).all() or np.any(limits[:, 0] > limits[:, 1]):
+                raise ValueError("Finite ordered manufacturer hand limits required")
+            self.joint_limits = limits.copy()
         overrides = {} if preload_by_digit_rad is None else preload_by_digit_rad
         if not isinstance(overrides, dict) or not set(overrides) <= set(self.indices):
             raise ValueError("Registered digit names required for closure preload")
@@ -115,6 +122,17 @@ class ContactClosure:
         anchor = np.asarray(previous if measured is None else measured, float)
         if anchor.shape != target.shape or not np.isfinite(anchor).all():
             raise ValueError("Complete finite native closure state required")
+        if self.joint_limits is not None:
+            lower, upper = self.joint_limits.T
+            if (
+                target.shape != lower.shape
+                or not np.isfinite(target).all()
+                or np.any((target < lower) | (target > upper))
+            ):
+                raise ValueError("Requested closure target exceeds manufacturer hand limits")
+            # A physical joint may slightly overshoot its stop. Its contact
+            # anchor is a motor target and must stay inside that same stop.
+            anchor = np.clip(anchor, lower, upper)
         loaded = set(fingers if loaded_fingers is None else loaded_fingers)
         both = set(self.balance_digits) <= set(fingers)
         self.balanced_frames = self.balanced_frames + 1 if both else 0

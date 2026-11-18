@@ -669,6 +669,7 @@ class BimanualScrewProbe(PropProbe):
                 confirmation_frames=1 if cylindrical else 2,
                 recovery_step_rad=frame.get("closure_recovery_step_rad", 0) if cylindrical else 0,
                 balance_digits=("thumb", "index") if frame.get("balanced_closure") else (),
+                joint_limits=arm.robot.hand_limits(),
             )
             self.grasp_closures[arm.arm_key] = closure
             frames = max(1, round(90 * getattr(self, "motion_time_scale", 1.0)))
