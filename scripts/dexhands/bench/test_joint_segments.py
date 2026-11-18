@@ -78,6 +78,56 @@ class JointSegmentsTests(unittest.TestCase):
         self.assertEqual(expert.table, expert.telemetry.table)
         self.assertEqual(expert.gate.required_digits, {"source_cup": {"thumb", "index"}})
 
+    def test_cup_retargets_required_fingers_in_the_measured_wrist_frame(self):
+        import json
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+        names = ["left_" + str(index) for index in range(8)]
+        contract = dict(joints=names, limits={name: dict(lower=-1, upper=1) for name in names})
+        surface = np.array([[-0.02, 0, 0], [0.02, 0, 0], [0, 0.02, 0]])
+        normals = np.array([[1, 0, 0], [-1, 0, 0], [0, -1, 0]])
+        source = dict(
+            contact_digits=["thumb", "index", "middle"],
+            surface_targets_hand_frame_m=surface,
+            contact_normals_hand_frame=normals,
+        )
+        current = np.array([0.03, 0.02, 0])
+        turn = Rotation.from_euler("z", 90, degrees=True)
+        position = np.array([0.1, 0.2, 0.3])
+        rotation = Rotation.from_euler("z", 30, degrees=True)
+        arm = SimpleNamespace(arm_key="left_arm", REACH=np.zeros(3), pose=lambda: (position, rotation))
+        expert = SimpleNamespace(
+            proposals={"left": {"closed": source}},
+            gate=SimpleNamespace(required_digits={"source_cup": {"thumb", "index"}}),
+            object=lambda *args: (current, turn),
+            refresh_scene_guard=Mock(),
+            case={},
+            model="g1d_wuji_hand2_2",
+            closed_by_arm={},
+            closure_paths={},
+        )
+        fit = Mock(return_value=dict(positions_rad=[0.2] * 8, closure_start_positions_rad=[0] * 8))
+        with (
+            patch("scripts.dexhands.bench.contact_control.certified_contact_closure", fit),
+            patch.object(Path, "read_text", return_value=json.dumps({"hands": {"left": contract}})),
+        ):
+            OpposedPinchPour.retarget_cup_closure(
+                expert, arm, "source_cup", np.zeros(3), Rotation.identity(), np.zeros(3), Rotation.identity()
+            )
+        self.assertEqual(fit.call_args.args[2]["contact_digits"], ["thumb", "index"])
+        np.testing.assert_allclose(
+            fit.call_args.args[3], rotation.inv().apply(current + turn.apply(surface) - position)[:2]
+        )
+        np.testing.assert_allclose(fit.call_args.args[4], rotation.inv().apply(turn.apply(normals))[:2], atol=1e-12)
+        np.testing.assert_allclose(expert.closure_paths["left_arm"].target(0), np.zeros(8))
+        np.testing.assert_allclose(expert.closure_paths["left_arm"].target(1), np.full(8, 0.2))
+
     def test_cup_stops_on_approach_contact_without_chasing_the_object(self):
         from types import SimpleNamespace
         from unittest.mock import Mock

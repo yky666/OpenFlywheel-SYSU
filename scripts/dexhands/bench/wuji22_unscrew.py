@@ -409,12 +409,9 @@ class ScrewTask(BimanualScrewProbe):
     def prepare_native_closure(self, arm, label, initial_cap_rotation):
         if label != "target" or not self.case.get("retarget_cap_at_first_contact", False):
             return
-        from scripts.g1d.hand_pad_geometry import HandPadGeometry
+        from scripts.dexhands.bench.contact_control import certified_contact_closure
 
-        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
-        contract = json.loads((root / "model_contract.json").read_text())["hands"]["right"]
         source = self.proposals["right"]["closed"]
-        geometry = HandPadGeometry(root / "robot.urdf", contract, tuple(source["contact_digits"][1:]))
         cap_position, cap_rotation = self.telemetry.bodies()["cap"]
         hand_position, hand_rotation = arm.pose()
         delta = (
@@ -430,32 +427,17 @@ class ScrewTask(BimanualScrewProbe):
             hand_position,
             hand_rotation,
         )
-        inset = float(self.case.get("cap_closure_inset_m", 0.0))
-        if not np.isfinite(inset) or not 0 <= inset <= 0.001:
-            raise ValueError("Cap closure inset must stay within one millimeter")
-        measured = base.demo.as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
-        proposal = geometry.solve_targets(measured, points + inset * normals, normals)
-        self.planning_reports["first_contact_cap_closure"] = dict(proposal, inset_m=inset)
-        if max(proposal["endpoint_errors_m"]) > 0.002 or max(proposal["pad_normal_errors_deg"]) > 60:
-            raise GraspFailure("measured_cap_closure_targets_unreachable")
-        target = np.asarray(proposal["positions_rad"], float)
         self.refresh_screw_geometry()
-        guard = self.arm_mesh_guard
-        start, base_pose = guard.snapshot(arm)
-        finish = dict(start)
-        finish.update(zip(arm.robot.gripper_joints_name, target.tolist()))
-        clear, certificate = guard.geometry.certify_segment(
-            start,
-            finish,
-            base_pose,
-            "right",
-            obstacles=guard.scene_obstacles,
-            allowed_pairs=guard.scene_allowed_pairs,
-            carried=guard.scene_carried,
+        proposal = certified_contact_closure(
+            self,
+            arm,
+            source,
+            points,
+            normals,
+            "first_contact_cap_closure",
+            float(self.case.get("cap_closure_inset_m", 0.0)),
         )
-        self.planning_reports["first_contact_cap_closure"]["mesh_sweep"] = dict(passed=clear, **certificate)
-        if not clear:
-            raise GraspFailure("no_source_clear_first_contact_cap_closure")
+        target = np.asarray(proposal["positions_rad"], float)
         self.closed_by_side["right"] = target
         self.profile = self.profile._replace(closed=target)
 

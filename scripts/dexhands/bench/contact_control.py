@@ -217,3 +217,44 @@ class BalancedContactClosure:
             else:
                 target[indices] = anchor
         return target
+
+
+def certified_contact_closure(expert, arm, source, points, normals, report_key, inset_m=0.0):
+    """Fit measured-wrist finger targets and check the existing whole-body guard."""
+    import json
+    from pathlib import Path
+
+    from scripts.dexhands.bench.grasp_gate import GraspFailure
+    from scripts.dexhands.bench.pose_plan import array
+    from scripts.g1d.hand_pad_geometry import HandPadGeometry
+
+    if not np.isfinite(inset_m) or not 0 <= inset_m <= 0.001:
+        raise ValueError("Contact closure inset must stay within one millimeter")
+    side = "left" if arm.arm_key.startswith("left") else "right"
+    root = Path(__file__).resolve().parents[3] / "Assets/Robots" / expert.model
+    contract = json.loads((root / "model_contract.json").read_text())["hands"][side]
+    geometry = HandPadGeometry(root / "robot.urdf", contract, tuple(source["contact_digits"][1:]))
+    measured = array(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
+    proposal = geometry.solve_targets(measured, points + inset_m * normals, normals)
+    proposal["inset_m"] = float(inset_m)
+    proposal["closure_start_positions_rad"] = np.clip(measured, geometry.lower, geometry.upper).tolist()
+    expert.planning_reports[report_key] = proposal
+    if max(proposal["endpoint_errors_m"]) > 0.002 or max(proposal["pad_normal_errors_deg"]) > 60:
+        raise GraspFailure("measured_contact_closure_targets_unreachable")
+    guard = expert.arm_mesh_guard
+    start, base_pose = guard.snapshot(arm)
+    finish = dict(start)
+    finish.update(zip(arm.robot.gripper_joints_name, proposal["positions_rad"]))
+    clear, certificate = guard.geometry.certify_segment(
+        start,
+        finish,
+        base_pose,
+        side,
+        obstacles=guard.scene_obstacles,
+        allowed_pairs=guard.scene_allowed_pairs,
+        carried=guard.scene_carried,
+    )
+    proposal["mesh_sweep"] = dict(passed=clear, **certificate)
+    if not clear:
+        raise GraspFailure("no_source_clear_measured_contact_closure")
+    return proposal

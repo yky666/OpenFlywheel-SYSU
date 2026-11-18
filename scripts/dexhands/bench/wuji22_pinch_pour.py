@@ -6,6 +6,7 @@ reward remain mandatory; no object attachment or state write is performed.
 
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -370,6 +371,44 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                             return point, rotation, approach
         raise GraspFailure("no_reachable_opposed_cup_pinch_" + label)
 
+    def retarget_cup_closure(self, arm, label, nominal_point, nominal_rotation, centre, rotation):
+        from scripts.dexhands.bench.contact_control import certified_contact_closure
+
+        side = "left" if arm.arm_key.startswith("left") else "right"
+        source = self.proposals[side]["closed"]
+        required = self.gate.required_digits.get(label, set(source["contact_digits"]))
+        selected_digits = self.case.get("closure_target_digits", {}).get(label, required)
+        if not set(selected_digits) <= set(source["contact_digits"]) or "thumb" not in selected_digits:
+            raise ValueError("Registered opposed closure digits required")
+        columns = [index for index, digit in enumerate(source["contact_digits"]) if digit in selected_digits]
+        selected = dict(source, contact_digits=[source["contact_digits"][index] for index in columns])
+        nominal_targets = nominal_point + nominal_rotation.apply(
+            np.asarray(source["surface_targets_hand_frame_m"]) - arm.REACH
+        )
+        current_centre, current_rotation, *_ = self.object(label)
+        world_targets, world_rotation = measured_object_grasp_pose(
+            nominal_targets, nominal_rotation, centre, rotation, current_centre, current_rotation
+        )
+        hand_position, hand_rotation = arm.pose()
+        points = hand_rotation.inv().apply(world_targets - hand_position)[columns]
+        normals = hand_rotation.inv().apply(world_rotation.apply(source["contact_normals_hand_frame"]))[columns]
+        self.refresh_scene_guard(arm)
+        proposal = certified_contact_closure(
+            self,
+            arm,
+            selected,
+            points,
+            normals,
+            label + "_first_contact_closure",
+            float(self.case.get("cup_closure_inset_m", 0.0)),
+        )
+        target = np.asarray(proposal["positions_rad"], float)
+        start = np.asarray(proposal["closure_start_positions_rad"], float)
+        root = Path(__file__).resolve().parents[3] / "Assets/Robots" / self.model
+        contract = json.loads((root / "model_contract.json").read_text())["hands"][side]
+        self.closed_by_arm[arm.arm_key] = target
+        self.closure_paths[arm.arm_key] = ClosureTrajectory(np.linspace(start, target, 21), contract, start, target)
+
     def close_pinch(self, arm, label, point, rotation):
         self.phase = "close_opposed_pinch_" + label
         start = self.hand[arm.grip_key].copy()
@@ -550,6 +589,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.phase = "plan_opposed_pinch_" + label
             yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
             point, rotation, approach = self.plan(index, arm, label)
+            nominal_point, nominal_rotation = point.copy(), rotation
             reference_centre, reference_rotation, *_ = self.object(label)
             hover_height, lift_height = grasp_motion_heights(self.case_frames.get(label, {}))
             self.rotations[index] = rotation
@@ -608,6 +648,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 point = np.r_[current[:2], point[2]]
                 yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
                 yield from self.wait_pose(arm, label, point, rotation)
+            if contact_aligned and self.case.get("retarget_cup_at_first_contact", False):
+                self.retarget_cup_closure(
+                    arm, label, nominal_point, nominal_rotation, reference_centre, reference_rotation
+                )
             yield from self.close_pinch(arm, label, point, rotation)
             yield from self.wait_for_grasp(arm, label, rotation, point, "grip")
             lift = point + [0, 0, lift_height]
