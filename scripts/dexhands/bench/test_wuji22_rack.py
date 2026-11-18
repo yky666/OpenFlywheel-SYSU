@@ -146,3 +146,11 @@ def test_native_column_never_dispatches_after_contact_or_body_sweep_failure():
         with pytest.raises(GraspFailure, match="whole_body_scene_rejected"):
             next(RackTask.lift_column(expert, 0.01))
         assert expert.hold["lift_joint_state"][0] == 0
+
+
+def test_column_environment_resolves_the_native_office_binding():
+    from scripts.g1d.five_scene_tasks import scene_spec
+
+    binding = scene_spec("rsr30_g1d_wuji_hand2_2_rack_column_native")
+    assert binding["canonical_env_cfg"] == "g1d"
+    assert binding["scene"] == "real_scene1_office"

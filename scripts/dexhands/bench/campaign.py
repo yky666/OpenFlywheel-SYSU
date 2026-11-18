@@ -59,6 +59,10 @@ def preflight_case(case):
         assert case.get("runtime_task", case["task"]) == "g1d_folder_return_to_rack"
         assert case.get("expert_variant") == "wuji22_rack_full_v1"
         assert config["observation"]["robot"].get("body_states") is True
+    if case.get("runtime_task", case["task"]) == "g1d_folder_return_to_rack":
+        from scripts.g1d.five_scene_tasks import scene_spec
+
+        assert scene_spec(case["env_cfg"])["scene"] == case["scene"]
     assert sum(action["arm_dim"] + action["ee_dim"]) + len(auxiliary) == case["action_dimension"]
     assert config["config_name"] == case["env_cfg"], "Layout lookup follows config_name; aliases must match"
     assert config["observation"]["collect_freq"] == 30

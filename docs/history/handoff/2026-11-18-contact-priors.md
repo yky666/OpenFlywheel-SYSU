@@ -114,3 +114,6 @@ Restored the recovered rack expert's native lift-column route for Wuji after ver
 
 ## Cap measured root servo
 Keep independent-contact TCP offsets through both first-touch and nominal full alignment. Clear obsolete preferred IK branch caches before measured cap re-centering so submillimetre/two-millimetre root changes are executed rather than reused under the planner's 4 mm/4 degree goal tolerance. Legacy centre-follow frames retain existing behavior.32 screw tests plus2 subtests pass; included in the706-pass full receipt above. Prior actual first-stroke runs still failed on real digit separation, not timeout.
+
+## Native column entry alias recovery
+First column launches exited before environment creation because scene_spec admitted the existing folder_native alias but omitted the new explicit column alias. No physics result or success counted. Added the exact office alias and made rack campaign preflight resolve and compare the scene binding before GPU admission. New regression uses the actual scene registry. Cap measured-servo trials continue independently.
