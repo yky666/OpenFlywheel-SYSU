@@ -211,3 +211,26 @@ const legacyEvidence=[];
 vm.runInNewContext(evidenceCode,{qa:{},el:()=>({}),body:{append:link=>legacyEvidence.push(link)},encodeURIComponent,JSON});
 assert.equal(legacyEvidence[0].href,'data/qa-results.json');
 console.log('Per-episode QA downloads use the published inline evidence and preserve legacy links');
+
+const clothCoverageHtml = fs.readFileSync(path.join(__dirname, 'roborsr_dex1/index.html'), 'utf8');
+assert.ok(clothCoverageHtml.includes('id="towel-coverage-note"'));
+assert.ok(clothCoverageHtml.includes('id="towel-protocol-note"'));
+assert.ok(!clothCoverageHtml.includes('最终形状尚未通过'));
+assert.ok(!clothCoverageHtml.includes('抹布两折五场景尚待整任务成功'));
+const coverageStart = dex1App.indexOf('  const towelCases =');
+const coverageEnd = dex1App.indexOf("  document.querySelectorAll('[data-total]')", coverageStart);
+const coverageCode = dex1App.slice(coverageStart, coverageEnd);
+for (const [native, qualified] of [[0, 0], [3, 3], [4, 3], [5, 5]]) {
+  const nodes = {'#towel-coverage-note': {}, '#towel-protocol-note': {}};
+  const cases = Array.from({length: 5}, (_, i) => ({task: 'towel', native: i < native, data: i < qualified}));
+  cases.push({task: 'phone', native: true, data: true});
+  vm.runInNewContext(coverageCode, {data: {cases}, $: (id) => nodes[id]});
+  for (const node of Object.values(nodes)) {
+    assert.ok(node.textContent.includes(`${native}/5`));
+    assert.ok(node.textContent.includes(`${qualified}/5`));
+  }
+}
+const noClothNodes = {'#towel-coverage-note': {textContent: 'initial'}, '#towel-protocol-note': {textContent: 'initial'}};
+vm.runInNewContext(coverageCode, {data: {cases: []}, $: (id) => noClothNodes[id]});
+assert.equal(noClothNodes['#towel-coverage-note'].textContent, 'initial');
+console.log('Cloth progress summaries follow current native and full-QA scene counts');

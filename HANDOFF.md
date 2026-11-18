@@ -1,3 +1,7 @@
+## 2026-11-19 current cloth acceptance summary
+Bench coverage and protocol descriptions now derive towel native and full-QA counts from the validated task/scene overlay. Neutral fallback copy covers unavailable towel snapshots. Removed static claims that every towel scene still failed or every standard-data phase passed.
+Regression cases cover 0/5, 3/5, mixed4/5-native with3/5-QA, 5/5 and missing towel data. Full Web validation passes73 Python tests,17 subtests and every JavaScript suite. Runtime publication uses the immutable r2s-web release path.
+
 ## 2026-11-18 cloth QA evidence display
 Cloth replay notes now follow recorded-action and dataset audit results. Browser startup found an extra parenthesis in the QA context row; fixed and full app.js parsing is now part of the regression suite. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
 Per-episode proof downloads use inline evidence in the existing public overlay because the data endpoint whitelists filenames. Incomplete phases retain their measured status.73 Python tests,17 subtests and all JavaScript suites pass. Full native replay video links, failed phase labels and separate arm/gripper deviations are included in per-episode QA details.

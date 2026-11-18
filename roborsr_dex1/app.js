@@ -262,6 +262,13 @@ async function initialize() {
     data.updatedAt = extra.updatedAt;
   }
   validate(data); state.data = data;
+  const towelCases = data.cases.filter((item) => item.task === 'towel');
+  if (towelCases.length) {
+    const native = towelCases.filter((item) => item.native).length;
+    const qualified = towelCases.filter((item) => item.data).length;
+    $('#towel-coverage-note').textContent = `抹布两折已有 ${native}/${towelCases.length} 个场景通过原生整任务验收，${qualified}/${towelCases.length} 个场景通过完整标准 QA。完整视频与逐回合证据见下方。`;
+    $('#towel-protocol-note').textContent = `抹布两折原生整任务 ${native}/${towelCases.length}，完整标准 QA ${qualified}/${towelCases.length}。各组合的专家、本体、工位与证据分别绑定。`;
+  }
   document.querySelectorAll('[data-total]').forEach(node => { node.textContent = '/ ' + data.cases.length; });
   $('#task-total').textContent = String(data.tasks.length).padStart(2, '0');
   const acceleratedCount = data.cases.filter((item) =>
