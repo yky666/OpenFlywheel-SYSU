@@ -117,3 +117,8 @@ Keep independent-contact TCP offsets through both first-touch and nominal full a
 
 ## Native column entry alias recovery
 First column launches exited before environment creation because scene_spec admitted the existing folder_native alias but omitted the new explicit column alias. No physics result or success counted. Added the exact office alias and made rack campaign preflight resolve and compare the scene binding before GPU admission. New regression uses the actual scene registry. Cap measured-servo trials continue independently.
+
+## Phone tilt-follow and cup arrival
+Shifted-phone trials ended862(no certified motor step) and934(measured material-point slip), both in feedback lift. Preserve the existing forehand thumb/middle geometry. Added opt-in measured object-turn follow about the real grasp feature, bounded0.5degree/control and still filtered by original mesh/motor/contact/slip guards. Default old fixed-wrist behavior preserved. Cup source geometry shows the leading thumb lies+36mmX while opposing fingers lie-25/32mmX relative TCP; radial left-side approach can contact the thumb prematurely. Four existing-source candidates now test vertical arrival above the same sidewall grasp, two heights and first-touch/full-alignment variants, without changing object layout. Both arms four endpointIK and31 hand-path samples passed CPU screening before20847 admission.
+
+Full phone/publication gate709 passed,3 unchanged baseline platform failures,9 skipped,127 subtests.

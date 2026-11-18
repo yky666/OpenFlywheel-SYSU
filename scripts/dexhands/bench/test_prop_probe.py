@@ -1362,3 +1362,31 @@ def test_screw_scene_preserves_original_collision_pieces():
     assert expert.arm_mesh_guard.scene_obstacles == (table, bottle, cap)
     assert bottle["name"] == cap["name"] == "target"
     assert expert.planning_reports["screw_scene_geometry"]["collision_pieces"] == 2
+
+
+def test_phone_lift_follows_measured_turn_about_the_grasp_feature():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+    expert = PhoneTask.__new__(PhoneTask)
+    expert.case = {"phone_lift_follow_gain": 1.0}
+    expert.phone_lift_reference = (Rotation.identity(), Rotation.identity())
+    object_rotation = Rotation.from_euler("x", 12, degrees=True)
+    expert.object = lambda label: (np.array([0, 0, 1]), object_rotation)
+    expert.telemetry = SimpleNamespace(sample=lambda: {"target": {"grasp_feature_local_m": [0, 0.05, 0]}})
+    tcp = np.array([0, 0.05, 1.02])
+    arm = SimpleNamespace(grasp_point=lambda: tcp.copy(), pose=lambda: (tcp.copy(), Rotation.identity()))
+    point, rotation = expert.lift_pose_target(arm, tcp + [0, 0, 0.001], Rotation.identity())
+    assert rotation.magnitude() == pytest.approx(np.radians(0.5))
+    anchor = np.array([0, 0, 1]) + object_rotation.apply([0, 0.05, 0])
+    assert np.allclose(point - [0, 0, 0.001], anchor + rotation.apply(tcp - anchor))
+    expert.case = {}
+    point, rotation = expert.lift_pose_target(arm, tcp + [0, 0, 0.001], Rotation.identity())
+    assert np.allclose(point, tcp + [0, 0, 0.001])
+    assert rotation.magnitude() == 0
+    expert.case = {"phone_lift_follow_gain": float("nan")}
+    with pytest.raises(ValueError, match="wrist-follow"):
+        expert.lift_pose_target(arm, tcp, Rotation.identity())

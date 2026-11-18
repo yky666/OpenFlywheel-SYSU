@@ -212,6 +212,30 @@ class PhoneTask(JointSegments, PropProbe):
                 return
         yield from super().move(*args, **kwargs)
 
+    def lift_pose_target(self, arm, requested, initial_orientation):
+        gain = float(self.case.get("phone_lift_follow_gain", 0.0))
+        if not np.isfinite(gain) or not 0 <= gain <= 1:
+            raise ValueError("Phone wrist-follow gain must lie between zero and one")
+        if gain == 0:
+            return requested, initial_orientation
+        centre, object_rotation, *_ = self.object("target")
+        if not hasattr(self, "phone_lift_reference"):
+            self.phone_lift_reference = (object_rotation, arm.pose()[1])
+        reference_object, reference_hand = self.phone_lift_reference
+        turn = object_rotation * reference_object.inv()
+        desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * reference_hand
+        rotation = arm.pose()[1]
+        correction = desired * rotation.inv()
+        angle = correction.magnitude()
+        row = self.telemetry.sample()["target"]
+        anchor = centre + object_rotation.apply(row["grasp_feature_local_m"])
+        tcp = arm.grasp_point().copy()
+        lead = requested[2] - tcp[2]
+        if angle < 1e-12:
+            return tcp + [0, 0, lead], rotation
+        point, orientation = pivot_pose(tcp, rotation, anchor, correction.as_rotvec(), min(0.5, np.degrees(angle)))
+        return point + [0, 0, lead], orientation
+
     def pivot_phone(self, arm, angle):
         if not np.isfinite(angle) or abs(angle) > 60:
             raise ValueError("Bounded in-hand pivot proposal required")
