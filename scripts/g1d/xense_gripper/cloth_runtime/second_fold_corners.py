@@ -124,22 +124,27 @@ def actions(env, demo):
     )
     points = {left: left_point, right: right_point}
     reports = {left.arm_key: left_report, right.arm_key: right_report}
-    pickup = {}
-    height_reports = {}
-    for a in arms:
-        nominal = points[a] - rotations[a].apply([demo.FINGER_TIPS, 0, 0])
-        nominal[2], height_reports[a.arm_key] = envelopes[a].pinch_height(
-            np.asarray(reports[a.arm_key]["observed_points"]), nominal[2]
-        )
-        if a is left and height_reports[a.arm_key]["static_both_layer_face_coverage"]:
-            lower = height_reports[a.arm_key]["lower_bound_z"]
-            upper = height_reports[a.arm_key]["upper_bound_z"]
-            nominal[2] = lower + min(0.0005, (upper - lower) * 0.25)
-            height_reports[a.arm_key].update(
-                selected_grasp_z=float(nominal[2]),
-                height_strategy="lower feasible inward-pad region; CAD table floor unchanged",
+
+    def pickup_for(points, reports):
+        pickup = {}
+        height_reports = {}
+        for a in arms:
+            nominal = points[a] - rotations[a].apply([demo.FINGER_TIPS, 0, 0])
+            nominal[2], height_reports[a.arm_key] = envelopes[a].pinch_height(
+                np.asarray(reports[a.arm_key]["observed_points"]), nominal[2]
             )
-        pickup[a] = nominal
+            if a is left and height_reports[a.arm_key]["static_both_layer_face_coverage"]:
+                lower = height_reports[a.arm_key]["lower_bound_z"]
+                upper = height_reports[a.arm_key]["upper_bound_z"]
+                nominal[2] = lower + min(0.0005, (upper - lower) * 0.25)
+                height_reports[a.arm_key].update(
+                    selected_grasp_z=float(nominal[2]),
+                    height_strategy="lower feasible inward-pad region; CAD table floor unchanged",
+                )
+            pickup[a] = nominal
+        return pickup, height_reports
+
+    pickup, height_reports = pickup_for(points, reports)
     guaranteed_gap = pickup[right][1] + min(envelopes[right].y_min) - pickup[left][1] - max(envelopes[left].y_max)
     # The Y projection can overlap for diagonal tools. Every delivered opening
     # and arm command still requires the complete three-dimensional CAD sweep.
@@ -366,6 +371,43 @@ def actions(env, demo):
     save()
     env.contact_grasp.allow_capture = False
     yield from hold(60, pre_pinch, "second_pre_pinch")
+    if config.get("refresh_pickup_at_hover", False):
+        if stagger_height:
+            raise ValueError("Hover pickup refresh requires both hands above the cloth")
+        now = env.grasp.nodes(0).cpu().numpy()
+        origin_x = float(np.median(now[:, 0] - rest[:, 0]))
+        near = np.array([origin_x + corner_x, now[:, 1].min() + 0.020])
+        far = np.array([origin_x + far_corner_x, now[:, 1].max() - float(config.get("far_edge_inset_m", 0.010))])
+        left_point, right_point, left_report, right_report, attempts = select_pair(
+            rest, now, faces, near, far, required_span, corner_x, far_corner_x
+        )
+        points = {left: left_point, right: right_point}
+        reports = {left.arm_key: left_report, right.arm_key: right_report}
+        pickup, height_reports = pickup_for(points, reports)
+        refreshed_paths = {}
+        for arm in arms:
+            seed = solve(arm, pickup[arm], approach_joints[arm][0])
+            ascent = [seed.copy()]
+            for height in np.linspace(pickup[arm][2], pickup[arm][2] + 0.06, 21)[1:]:
+                seed = solve(arm, np.r_[pickup[arm][:2], height], seed)
+                ascent.append(seed.copy())
+            refreshed_paths[arm] = ascent
+        approach_joints = refreshed_paths
+        hover_points = {arm: pickup[arm] + [0, 0, 0.06] for arm in arms}
+        plan["initial_grasp_patches"] = plan["grasp_patches"]
+        plan.update(
+            grasp_patches=reports,
+            pickup_heights=height_reports,
+            pickup_refresh_attempts=attempts,
+            pickup_refreshed_at_hover=True,
+            full_stroke_gripper_Y_clearance_m=float(
+                pickup[right][1] + min(envelopes[right].y_min) - pickup[left][1] - max(envelopes[left].y_max)
+            ),
+        )
+        save()
+        yield from joint_path({arm: approach_joints[arm][-1] for arm in arms}, 60, pre_pinch, "second_pickup_refresh")
+        yield from hold(15, pre_pinch, "second_pickup_refresh_settle")
+        check_pose(hover_points, "pickup_refresh")
     approach = {a: pickup[a].copy() for a in arms}
     for a in arms:
         approach[a][2] = max(approach[a][2], envelopes[a].floor(pre_pinch[a]))

@@ -828,3 +828,92 @@ def test_first_fold_clearance_is_applied_only_to_the_registered_dex1_body():
     profile = {}
     exec(compile(module, str(source), "exec"), dict(profile=profile, robot_asset="g1d"))
     assert profile == {}
+
+
+def test_second_corner_hover_refresh_reobserves_before_rebuilding_descent():
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    action = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "actions"
+    )
+    block = next(
+        node for node in action.body if isinstance(node, ast.If) and "refresh_pickup_at_hover" in ast.unparse(node.test)
+    )
+    function = ast.parse("def refresh(approach_joints, plan):\n    pass").body[0]
+    function.body = [block, ast.Return(ast.Name(id="approach_joints", ctx=ast.Load()))]
+    module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
+
+    class Arm:
+        def __init__(self, key):
+            self.arm_key = key
+
+    left, right = arms = [Arm("left"), Arm("right")]
+    latest = np.array([[0.15, -0.42, 0.76], [0.15, -0.30, 0.762]])
+    selected = []
+    calls = []
+
+    def select_pair(rest, observed, faces, near, far, span, near_x, far_x):
+        selected.append((observed.copy(), near.copy(), far.copy()))
+        return observed[0].copy(), observed[1].copy(), {"new": "left"}, {"new": "right"}, []
+
+    def joint_path(goals, count, grip, phase):
+        calls.append((goals, phase))
+        yield phase
+
+    def hold(count, grip, phase):
+        yield phase
+
+    scope = dict(
+        np=np,
+        config={},
+        stagger_height=0,
+        arms=arms,
+        left=left,
+        right=right,
+        env=SimpleNamespace(
+            grasp=SimpleNamespace(
+                nodes=lambda index: SimpleNamespace(cpu=lambda: SimpleNamespace(numpy=lambda: latest))
+            )
+        ),
+        rest=np.array([[0.15, -0.15, 0], [0.15, 0.15, 0]]),
+        faces=[],
+        corner_x=0.1475,
+        far_corner_x=0.1475,
+        required_span=0.003,
+        select_pair=select_pair,
+        pickup_for=lambda points, reports: (points, {"fresh": True}),
+        envelopes={arm: SimpleNamespace(y_min=[-0.01], y_max=[0.01]) for arm in arms},
+        solve=lambda arm, point, seed: point.copy(),
+        save=lambda: None,
+        pre_pinch={left: 0.18, right: 0.18},
+        joint_path=joint_path,
+        hold=hold,
+        check_pose=lambda points, phase: calls.append((points, phase)),
+    )
+    exec(compile(module, str(source), "exec"), scope)
+    original = {arm: [np.zeros(3)] for arm in arms}
+    plan = {"grasp_patches": {"old": True}}
+    assert list(scope["refresh"](original, plan)) == []
+    assert plan == {"grasp_patches": {"old": True}} and not selected
+    scope["config"] = {"refresh_pickup_at_hover": True}
+    assert list(scope["refresh"](original, plan)) == ["second_pickup_refresh", "second_pickup_refresh_settle"]
+    np.testing.assert_array_equal(selected[0][0], latest)
+    assert selected[0][1][1] == pytest.approx(-0.40)
+    assert selected[0][2][1] == pytest.approx(-0.31)
+    assert plan["initial_grasp_patches"] == {"old": True}
+    assert plan["pickup_refreshed_at_hover"] and plan["pickup_heights"]["fresh"]
+    assert plan["grasp_patches"] == {"left": {"new": "left"}, "right": {"new": "right"}}
+    for index, arm in enumerate(arms):
+        np.testing.assert_allclose(calls[0][0][arm], latest[index] + [0, 0, 0.06])
+        np.testing.assert_allclose(calls[1][0][arm], latest[index] + [0, 0, 0.06])
+    scope["stagger_height"] = 0.03
+    with pytest.raises(ValueError, match="both hands above"):
+        list(scope["refresh"](original, plan))
