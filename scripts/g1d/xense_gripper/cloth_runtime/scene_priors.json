@@ -453,7 +453,9 @@
       },
       "release_opening": 0.12,
       "clear_open_spread_m": 0.01,
-      "reuse_verified_approach": true
+      "reuse_verified_approach": true,
+      "preserve_arc_start": true,
+      "post_capture_spread_m": 0.015
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   }
