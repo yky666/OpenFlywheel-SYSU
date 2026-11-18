@@ -234,7 +234,21 @@
     "source_expert_profile_sha256": "af2afeac281729b4f09bcafa1aaa5ebf7a43cbc0010827d92afce5a989640077",
     "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
     "dex1_second_corner": {
-      "release_opening": 0.12
+      "release_opening": 0.12,
+      "far_material_corner_x_m": 0.13,
+      "far_edge_inset_m": 0.035,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "preserve_arc_start": true,
+      "hover_opening": 0.18,
+      "pickup_stagger_height_m": 0.03,
+      "right_wait_height_m": 0.2,
+      "right_approach_offset_m": [
+        0.04,
+        0,
+        0
+      ],
+      "release_opening_increment": 0.04
     }
   },
   "g1d_lab": {

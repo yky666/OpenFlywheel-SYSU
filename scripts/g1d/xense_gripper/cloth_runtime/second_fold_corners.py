@@ -9,6 +9,7 @@ from scipy.spatial.transform import Rotation
 
 from . import model
 from .corner_fold_finish import release_open
+from .corner_pickup import close as close_grippers
 from .scene_runtime import body_lift
 from .timing import controls, speed_scale
 
@@ -266,6 +267,9 @@ def actions(env, demo):
         commands = list(unchecked_path(targets, steps, grip, phase, offsets))
         yield from validate_commands(commands, phase)
 
+    stagger_height = float(config.get("pickup_stagger_height_m", 0.0))
+    if not np.isfinite(stagger_height) or stagger_height < 0:
+        raise ValueError("Pickup stagger height must be finite and nonnegative")
     hover_opening = float(config.get("hover_opening", 1.0))
     if not np.isfinite(hover_opening) or not 0.18 <= hover_opening <= 1.0:
         raise ValueError("Hover opening exceeds the bounded approach range")
@@ -273,6 +277,12 @@ def actions(env, demo):
         env.contact_grasp.allow_capture = False
         yield from hold(60, hover_opening, "second_hover_pre_pinch")
     hover_points = {a: pickup[a] + [0, 0, 0.06] for a in arms}
+    if stagger_height:
+        wait_height = float(config.get("right_wait_height_m", 0.20))
+        if not np.isfinite(wait_height) or wait_height <= 0:
+            raise ValueError("Right waiting height must be finite and positive")
+        hover_points[left] = pickup[left].copy()
+        hover_points[right] = pickup[right] + [0, 0, wait_height]
     hover = {}
     for a in arms:
         side = "left" if a is left else "right"
@@ -354,26 +364,64 @@ def actions(env, demo):
     approach = {a: pickup[a].copy() for a in arms}
     for a in arms:
         approach[a][2] = max(approach[a][2], envelopes[a].floor(pre_pinch[a]))
-    yield from path(approach, 90, pre_pinch, "second_approach")
-    yield from hold(15, pre_pinch, "second_approach_settle")
-    check_pose(approach, "approach")
+    if stagger_height:
+        yield from hold(15, pre_pinch, "second_approach_settle")
+        check_pose(hover_points, "left_approach")
+    else:
+        yield from path(approach, 90, pre_pinch, "second_approach")
+        yield from hold(15, pre_pinch, "second_approach_settle")
+        check_pose(approach, "approach")
     env.require_two_layers = True
     env.contact_grasp.allow_capture = True
-    env.fold_phase = "second_close"
-    seed = {a: a.q() for a in arms}
-    closing_steps = controls(60)
-    for i in range(closing_steps):
-        grip = {a: max(closed, pre_pinch[a] * (1 - min((i + 1) / (0.75 * closing_steps), 1.0))) for a in arms}
-        goals = {}
-        for h, a in enumerate(arms):
-            finger = env.grasp.hands[h]
-            actual_open = float(np.clip(float(env.grasp._openness(finger)[0]), 0.0, 1.0))
-            effective = max(grip[a], actual_open, env.contact_grasp.cap_open[h] or 0.0)
-            point = pickup[a].copy()
-            point[2] = max(point[2], envelopes[a].floor(effective))
-            seed[a] = solve(a, point, seed[a])
-            goals[a] = seed[a]
-        yield {a.arm_key: goals[a] for a in arms} | {a.grip_key: [grip[a]] for a in arms} | body
+    if stagger_height:
+        # Lift the acquired left corner before the right tool enters the stack.
+        yield from close_grippers(env, arms, [left], pre_pinch, pickup, envelopes, solve, body, closed)
+        if not env.grasp.held_nodes(0)[0]:
+            raise RuntimeError("Left corner did not acquire two independent layers before lifting")
+        gripping = {left: closed, right: pre_pinch[right]}
+        lifted = {left: left.grasp_point() + [0, 0, stagger_height], right: right.grasp_point().copy()}
+        yield from path(lifted, 45, gripping, "second_capture_lift")
+        check_pose(lifted, "left_lift")
+        from .stack_grasp import choose_stack_patch
+
+        observed = env.grasp.nodes(0).cpu().numpy()
+        prior_ids = reports[right.arm_key]["selected_ids"]
+        points[right], reports[right.arm_key] = choose_stack_patch(
+            rest,
+            observed,
+            faces,
+            np.mean(observed[prior_ids, :2], axis=0),
+            rest_x_target=far_corner_x,
+            min_normal_z=0.6,
+            min_layer_rest_y=0.010,
+        )
+        pickup[right] = points[right] - offsets[right]
+        pickup[right][2], height_reports[right.arm_key] = envelopes[right].pinch_height(
+            np.asarray(reports[right.arm_key]["observed_points"]), pickup[right][2]
+        )
+        height = height_reports[right.arm_key]
+        if height["static_both_layer_face_coverage"]:
+            pickup[right][2] = height["lower_bound_z"] + min(
+                0.0005, (height["upper_bound_z"] - height["lower_bound_z"]) * 0.25
+            )
+            height["selected_grasp_z"] = float(pickup[right][2])
+        pickup[right][2] = max(pickup[right][2], envelopes[right].floor(pre_pinch[right]))
+        plan["right_patch_refreshed_after_left_lift"] = True
+        save()
+        outside = np.asarray(config.get("right_approach_offset_m", [0.04, 0, 0]), dtype=float)
+        if outside.shape != (3,) or not np.isfinite(outside).all():
+            raise ValueError("Right approach offset must be a finite XYZ vector")
+        env.contact_grasp.allow_capture = False
+        parked = right.grasp_point().copy()
+        fixed_left = left.grasp_point().copy()
+        for target, steps in [(parked + outside, 40), (pickup[right] + outside, 60), (pickup[right], 40)]:
+            yield from path({left: fixed_left, right: target}, steps, gripping, "second_approach")
+        yield from hold(15, gripping, "second_approach_settle")
+        check_pose({left: fixed_left, right: pickup[right]}, "right_approach")
+        env.contact_grasp.allow_capture = True
+        yield from close_grippers(env, arms, [right], gripping, pickup, envelopes, solve, body, closed)
+    else:
+        yield from close_grippers(env, arms, arms, pre_pinch, pickup, envelopes, solve, body, closed)
     yield from path({a: a.grasp_point() + [0, 0, 0.006] for a in arms}, 45, closed, "second_capture_lift")
     if not all(env.grasp.held_nodes(0)):
         raise RuntimeError("Two independent cloth layers were not retained by both grippers")
