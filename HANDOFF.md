@@ -1,3 +1,6 @@
+## 2026-11-19 native export compatibility evidence
+Wuji replay footer reads published measured format diagnostics. Native54/908 and55/2071 full failed recordings passed official LeRobot export/load, all joint rows, named channels and complete encoded camera frame counts. Their physical/native/full-QA outcomes remain false and the footer follows per-episode full QA independently.
+
 ## 2026-11-19 Wuji partial-stage evidence
 Replay summaries explain observed complete dual-cup grip/lift before pour-entry path rejection, confirmed left bottle acquisition before right-hand approach rejection, and unconfirmed folder support after closure. Complete native and standard-QA statuses stay tied to the selected physical episode. All roborsr UI regressions pass.
 

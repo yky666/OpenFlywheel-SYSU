@@ -332,3 +332,13 @@ assert.ok(stageSummaryContext.replayStageSummary({frames:2568,task:'g1d_pour_bea
 assert.ok(stageSummaryContext.replayStageSummary({frames:1156,task:'g1d_bimanual_unscrew',error:'segment_endpoint_unreachable_align_target'}).includes('左手已通过本回合抓稳检查'));
 assert.ok(stageSummaryContext.replayStageSummary({frames:2071,task:'g1d_folder_return_to_rack',error:'native_grasp_not_confirmed_grip_target'}).includes('持续承载抓持尚未确认'));
 console.log('Partial grasp/lift milestones retain complete-task failure status');
+
+const nativeFormatCode=html.slice(html.indexOf('function nativeFormatSummary('),html.indexOf('function replayHistory('));
+const nativeFormatContext={};vm.runInNewContext(nativeFormatCode,nativeFormatContext);
+assert.equal(nativeFormatContext.nativeFormatSummary(undefined),'');
+assert.equal(nativeFormatContext.nativeFormatSummary([{dimension:54,frames:908,format_verified:false}]),'');
+assert.equal(nativeFormatContext.nativeFormatSummary([{dimension:55,frames:'bad',format_verified:true}]),'');
+const nativeFormatText=nativeFormatContext.nativeFormatSummary([{dimension:54,frames:908,format_verified:true},{dimension:55,frames:2071,format_verified:true}]);
+assert.ok(nativeFormatText.includes('54 维 908 帧')&&nativeFormatText.includes('55 维 2071 帧'));
+assert.ok(nativeFormatText.includes('完整标准 QA 按上方各项实际结果展示'));
+console.log('Native format diagnostics remain distinct from complete-task QA outcomes');
