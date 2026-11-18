@@ -87,6 +87,7 @@ function renderCase() {
     body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
     body.append(el('p', 'subtle', qa.contextNote || '所选单布局开发验收回合，不进入训练集；不代表固定布局重复验证或模型闭环成功。')));
     const link = el('a', 'text-link', qa.evidenceUrl ? '下载本回合QA证据 JSON ↓' : '下载20组QA证据 JSON ↓'); link.href = qa.evidenceUrl || 'data/qa-results.json'; link.download=qa.evidenceUrl ? 'cloth-qa-results.json' : 'roborsr-20-qa-results.json'; body.append(link);
+    if (qa.replayVideo) { const replayLink = el('a', 'text-link', '查看本次原生重放完整视频 ↗'); replayLink.href = qa.replayVideo; replayLink.target = '_blank'; replayLink.rel = 'noopener'; body.append(replayLink); }
     qaBox.append(body);
   }
   renderInstructions(); renderVideo();
