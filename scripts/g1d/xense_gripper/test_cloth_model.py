@@ -953,3 +953,35 @@ def test_released_observation_preserves_default_and_physical_duration():
                 compile(module, str(source), "exec"),
                 dict(config={"released_observation_seconds": duration}, np=np, speed_scale=lambda: 2.5),
             )
+
+
+def test_explicit_release_observation_cannot_pass_on_early_success():
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    source = Path(__file__).with_name("cloth_expert.py")
+    episode = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "eval_one_episode"
+    )
+    attempt = next(node for node in episode.body if isinstance(node, ast.Try))
+    module = ast.fix_missing_locations(ast.Module(body=attempt.finalbody[:3], type_ignores=[]))
+    for required, recorded_frames, end_flag, replay, failure, expected in [
+        (0, 30, True, None, None, True),
+        (0, 30, False, object(), None, True),
+        (180, 30, True, None, None, False),
+        (180, 179, False, None, None, False),
+        (180, 180, False, None, None, True),
+        (180, 180, False, None, "interrupted", False),
+    ]:
+        scope = dict(
+            phases=["second_place"] * 60 + ["released"] * recorded_frames,
+            required_release_frames=required,
+            recorded=replay,
+            failure=failure,
+            env=SimpleNamespace(end_flag=[end_flag], success=[True], fold_hold=30),
+        )
+        exec(compile(module, str(source), "exec"), scope)
+        assert scope["successful"] is expected

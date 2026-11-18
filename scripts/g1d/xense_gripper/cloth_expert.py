@@ -36,7 +36,18 @@ def eval_one_episode(TASK_ENV, model_client):
     frames, phases, held, hands, joints = [], [], [], [], []
     failure, recorder, grasp, probe, tactile, contacts = None, None, None, None, None, None
     recorded = None
+    required_release_frames = 0
     try:
+        duration = float(
+            json.loads((output / "scene_profile.json").read_text())
+            .get("second_corner", {})
+            .get("released_observation_seconds", 0.0)
+        )
+        if not np.isfinite(duration) or duration < 0:
+            raise ValueError("Released observation duration must be finite and nonnegative")
+        required_release_frames = int(np.ceil(duration * 30))
+        if required_release_frames:
+            env.end_on_success = False
         replay_source = os.environ.get("CLOTH_REPLAY_SOURCE")
         command_dtype = execution_dtype(replay_source) if replay_source else np.dtype("float64")
         env.cloth_action_dtype = command_dtype.name
@@ -187,8 +198,14 @@ def eval_one_episode(TASK_ENV, model_client):
         failure = repr(error)
         traceback.print_exc()
     finally:
+        released_frames = sum(phase == "released" for phase in phases)
+        observation_complete = released_frames >= required_release_frames
         successful = bool(
-            failure is None and (env.end_flag[0] or recorded is not None) and env.success[0] and env.fold_hold >= 30
+            failure is None
+            and (env.end_flag[0] or recorded is not None or required_release_frames > 0)
+            and env.success[0]
+            and env.fold_hold >= 30
+            and observation_complete
         )
         summary = dict(
             frames=len(frames),
@@ -197,6 +214,12 @@ def eval_one_episode(TASK_ENV, model_client):
             metrics=getattr(env, "fold_metrics", {}),
             abort_reason=failure,
             grasp_model="bilateral actual-pad-contact-qualified native no-slip attachments",
+            released_observation=dict(
+                required_frames=required_release_frames,
+                recorded_frames=released_frames,
+                complete=observation_complete,
+                frame_hz=30,
+            ),
             controller_version=robot_asset + "-two-corner-fold-v2",
             robot_asset=robot_asset,
             speed_scale=speed_scale(),
