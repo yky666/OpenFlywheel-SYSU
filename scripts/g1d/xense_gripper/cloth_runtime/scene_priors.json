@@ -164,22 +164,24 @@
     "dex1_second_corner": {
       "release_opening": 0.12,
       "terminal_clearance_m": 0.003,
-      "far_material_corner_x_m": 0.13,
-      "far_edge_inset_m": 0.035,
+      "far_material_corner_x_m": 0.1475,
+      "far_edge_inset_m": 0.01,
       "right_table_clearance_m": 0.0005,
       "minimum_patch_span_m": 0.003,
       "preserve_arc_start": true,
       "hover_opening": 0.18,
-      "pickup_stagger_height_m": 0.08,
+      "pickup_stagger_height_m": 0.0,
       "right_wait_height_m": 0.2,
       "right_approach_offset_m": [
         0.04,
         0,
         0
       ],
-      "post_capture_spread_m": 0.015,
+      "post_capture_spread_m": 0.0,
       "release_opening_increment": 0.04,
-      "right_tool_yaw_deg": 195
+      "right_tool_yaw_deg": 180,
+      "tool_pitch_deg": 80,
+      "reuse_verified_approach": true
     },
     "dex1_first_corner_terminal_clearance_m": 0.0
   },
