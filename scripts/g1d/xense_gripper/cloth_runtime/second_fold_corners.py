@@ -97,7 +97,7 @@ def actions(env, demo):
     corner_x = moving_edge * float(config.get("material_corner_x_m", 0.1375))
     near = np.array([origin_x + corner_x, now[:, 1].min() + 0.020])
     far_corner_x = moving_edge * float(config.get("far_material_corner_x_m", abs(corner_x)))
-    far = np.array([origin_x + far_corner_x, now[:, 1].max() - 0.010])
+    far = np.array([origin_x + far_corner_x, now[:, 1].max() - float(config.get("far_edge_inset_m", 0.010))])
     from .second_corner_patch_plan import select_pair
 
     envelopes = {
@@ -436,7 +436,11 @@ def actions(env, demo):
         if envelopes[a].floor(1.0) > envelopes[a].floor(0.015) + 0.0002:
             raise RuntimeError("Full opening needs additional table clearance")
     release_grip = float(config.get("release_opening", 1.0))
-    yield from release_open(env, hold, "second_release", arms, target=release_grip)
+    release_increment = config.get("release_opening_increment")
+    partial_release = release_increment is not None or release_grip < 1.0
+    release_grip = yield from release_open(
+        env, hold, "second_release", arms, target=release_grip, increment=release_increment
+    )
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Release opening did not detach both corner grasps")
     # Retain the achieved waist pose and clear the stack vertically. Reversing
@@ -448,6 +452,6 @@ def actions(env, demo):
         retreat[a][2] = max(retreat[a][2], envelopes[a].clearance_height(surface_top))
     yield from path(retreat, 120, release_grip, "second_retreat")
     check_pose(retreat, "retreat")
-    if release_grip < 1.0:
+    if partial_release:
         yield from release_open(env, hold, "second_clear_open", arms)
     yield from hold(90, 1.0, "released")

@@ -263,7 +263,8 @@ def test_fold_retreat_waits_for_measured_jaw_opening():
         list(wait_for_open(env, hold, "first_release"))
     directory = Path(__file__).with_name("cloth_runtime")
     source = (directory / "second_fold_corners.py").read_text()
-    assert 'release_open(env, hold, "second_release", arms, target=release_grip)' in source
+    assert "release_grip = yield from release_open(" in source
+    assert "target=release_grip, increment=release_increment" in source
 
 
 def test_release_open_limits_jaw_speed_and_waits_for_actual_opening():
@@ -415,3 +416,64 @@ def test_corner_arc_retains_measured_start_without_changing_final_fold():
         corner_arc_point(**arguments, angle=np.pi),
     )
     assert corner_arc_point(**arguments, angle=0)[2] < start[2] - 0.004
+
+
+def test_release_increment_moves_unequal_grasps_by_the_same_amount():
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+
+    from scripts.g1d.xense_gripper.cloth_runtime.corner_fold_finish import release_open
+
+    arms = ["left", "right"]
+    measured = {"left": 0.02, "right": 0.064}
+    env = SimpleNamespace(
+        grasp=SimpleNamespace(
+            hands=[{"side": side, "scale": [0, 0.0445]} for side in arms],
+            _openness=lambda hand: [measured[hand["side"]]],
+        )
+    )
+    rows = []
+
+    def hold(steps, grip, phase):
+        for _ in range(steps):
+            measured.update(grip)
+            rows.append([grip[side] for side in arms])
+            yield grip
+
+    generator = release_open(env, hold, "second_release", arms, increment=0.04)
+    while True:
+        try:
+            next(generator)
+        except StopIteration as result:
+            targets = result.value
+            break
+    deltas = np.asarray(rows) - [0.02, 0.064]
+    np.testing.assert_allclose(deltas[:, 0], deltas[:, 1], atol=1e-15)
+    assert targets == pytest.approx({"left": 0.06, "right": 0.104})
+    assert max(np.diff(np.vstack([[0.02, 0.064], rows]), axis=0).ravel()) * 0.0445 * 30 <= 0.04
+    for value in [0, -0.01, float("nan")]:
+        with pytest.raises(ValueError, match="Release increment"):
+            list(release_open(env, hold, "second_release", arms, increment=value))
+
+
+def test_wait_for_open_checks_distinct_targets_for_both_hands():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from scripts.g1d.xense_gripper.cloth_runtime.corner_fold_finish import wait_for_open
+
+    measured = [0.06, 0.08]
+    env = SimpleNamespace(grasp=SimpleNamespace(hands=[0, 1], _openness=lambda hand: [measured[hand]]))
+    targets = {"left": 0.06, "right": 0.104}
+
+    def hold(steps, target, phase):
+        for _ in range(steps):
+            measured[1] += 0.01
+            yield target
+
+    assert len(list(wait_for_open(env, hold, "second_release", targets))) == 2
+    with pytest.raises(ValueError, match="every measured hand"):
+        list(wait_for_open(env, hold, "second_release", {"left": 0.06}))

@@ -8,30 +8,41 @@ from .gripper_envelope import GripperEnvelope
 from .startup_route_guard import validate
 
 
-def release_open(env, hold, phase, arms, target=1.0):
+def release_open(env, hold, phase, arms, target=1.0, increment=None):
     """Open at fixed arm targets with a smooth, bounded jaw stroke."""
     starts = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
-    if not np.isfinite(target) or not max(starts) <= target <= 1.0:
+    ends = [target] * len(arms)
+    if increment is not None:
+        if not np.isfinite(increment) or not 0 < increment <= 1:
+            raise ValueError("Release increment must be finite and positive within the normalized stroke")
+        ends = [min(1.0, start + increment) for start in starts]
+        target = dict(zip(arms, ends))
+    if not all(np.isfinite(end) and start <= end <= 1.0 for start, end in zip(starts, ends)):
         raise ValueError("Release target must open both measured jaws within their stroke")
     strokes = [abs(hand["scale"][1] - hand["scale"][0]) for hand in env.grasp.hands]
     # The quintic profile peaks at 1.875 times its average velocity.
     # 40 mm/s stays below the Dex1 native 64 mm/s jaw limit.
-    duration = 1.875 * max(stroke * (target - start) for stroke, start in zip(strokes, starts)) / 0.04
+    duration = 1.875 * max(stroke * (end - start) for stroke, start, end in zip(strokes, starts, ends)) / 0.04
     count = max(2, int(np.ceil(duration * 30)))
     for index in range(1, count + 1):
         u = index / count
         blend = u**3 * (10 + u * (-15 + 6 * u))
         # Use a common progress parameter so both jaws reach the requested release opening.
-        openings = {arm: start + (target - start) * blend for arm, start in zip(arms, starts)}
+        openings = {arm: start + (end - start) * blend for arm, start, end in zip(arms, starts, ends)}
         yield from hold(1, openings, phase)
     yield from wait_for_open(env, hold, phase, target)
     yield from hold(15, target, phase)
+    return target
 
 
 def wait_for_open(env, hold, phase, target=1.0):
+    # Per-arm targets retain the same ordered hand mapping as release_open.
+    expected = list(target.values()) if isinstance(target, dict) else [target] * len(env.grasp.hands)
+    if len(expected) != len(env.grasp.hands):
+        raise ValueError("Release targets must cover every measured hand")
     for _ in range(30):
         openings = [float(env.grasp._openness(hand)[0]) for hand in env.grasp.hands]
-        if min(openings) >= target - 0.02:
+        if all(opening >= end - 0.02 for opening, end in zip(openings, expected)):
             return
         yield from hold(2, target, phase)
     raise RuntimeError("Actual grippers did not reach the release opening")
