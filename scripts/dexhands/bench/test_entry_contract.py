@@ -246,7 +246,7 @@ def test_native_rack_policy_records_lift_in_metres_with_full_arm_hand_state(tmp_
             raise RuntimeError("recording fixture only")
 
     output = tmp_path / "episode"
-    case = dict(action_dimension=55, auxiliary_action_keys=["lift_joint_state"])
+    case = dict(action_dimension=55, auxiliary_action_keys=["lift_joint_state"], env_cfg="rack_fixture")
     with patch.dict(beans_demo.os.environ, ROBORSR_EPISODE_DIR=str(output), ROBORSR_CASE_JSON=json.dumps(case)):
         with patch.object(beans_demo, "CupPour", Expert):
             beans_demo.eval_one_episode(env, None)
@@ -258,6 +258,12 @@ def test_native_rack_policy_records_lift_in_metres_with_full_arm_hand_state(tmp_
         np.testing.assert_allclose(trajectory["state/lift_joint_states"][:, 0], np.arange(4) * 0.001)
         np.testing.assert_allclose(trajectory["action/lift_joint_states"][:, 0], np.arange(1, 5) * 0.001)
         assert "LZ_mt_Joint" in trajectory["additional_info/lift_state_semantics"][()].decode()
+        assert trajectory["additional_info/env_cfg"][()].decode() == "rack_fixture"
+        assert "State and RGB precede" in trajectory["additional_info/action_semantics"][()].decode()
+        names = json.loads(trajectory["additional_info/joint_names"][()].decode())
+        assert names["lift_joint_state"] == ["lift_height"]
+        assert len(names["right_hand"]) == 20
+
     report = process(output)
     assert report["recording_integrity_passed"]
     assert not report["standard_qa_passed"]

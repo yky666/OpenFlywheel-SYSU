@@ -162,3 +162,9 @@ Native-wall fits160/170mm passed original full hand sweeps1467/1596 samples; max
 Precise5mm entry1846 still rejected the last segment. The endpoint itself passed exact pose/geometry; its precomputed preferred grip solution belonged to a different null-space branch, so the source sweep moved ring/index links into the table. Tightening accuracy alone does not prevent exact endpoint reuse. Add opt-in folder_local_ik: clear reusable preferred endpoint goals during Cartesian contact entry and optimize from measured arm/previous goal, keeping all full mesh sweeps. Legacy branch behavior remains default. Regression checks both local and default paths through the actual FolderTask.move entry. Same thumb-top pose/fixture retained for the next test.
 
 Folder local-branch regression gate: 716 passed, 9 skipped, 127 subtests; the same three unrelated platform baseline failures remain. Native validation pending.
+
+Native recording metadata now carries explicit action timing semantics, env_cfg and logical lift_height joint name with metre units. CONTRACT and incomplete registry snapshot updated together. Archived89 completed21197 debug episodes under migrated master via inode-verified hardlinks, retaining originals. Official Wuji54/55 and two-head-camera exporter compatibility remains pending; standardQA stays false.
+
+Caption refinement aligns rack candidate with actual thumb-top/index-middle underside grip and removes stale flat-marker wording. Four task priors now record observed candidate boundaries and pending full-task validation. New phone support1/2mm candidates and two right-wrist neck-clearance candidates admitted after preflight; no safety gates relaxed.
+
+Metadata/caption full gate:716 passed,9 skipped,127 subtests; the same three unrelated platform baseline failures remain. Registry completeness now passes.

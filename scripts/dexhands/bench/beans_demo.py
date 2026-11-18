@@ -287,6 +287,8 @@ def eval_one_episode(TASK_ENV, model_client):
                     physics_dt=env.dt,
                     case=json.loads(os.environ["ROBORSR_CASE_JSON"]),
                     state_keys=keys,
+                    action_semantics=result["action_semantics"],
+                    **({"env_cfg": case["env_cfg"]} if case.get("env_cfg") else {}),
                     action_units=units,
                     auxiliary_action_keys=auxiliary,
                     **(
@@ -306,7 +308,8 @@ def eval_one_episode(TASK_ENV, model_client):
                             (expert.manager.process_name(robot.arm_name), robot.arm_joints_name),
                             (expert.manager.process_name(robot.gripper_name), robot.gripper_joints_name),
                         ]
-                    },
+                    }
+                    | ({"lift_joint_state": ["lift_height"]} if "lift_joint_state" in auxiliary else {}),
                 ),
                 states,
                 actions,

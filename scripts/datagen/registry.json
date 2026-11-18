@@ -1337,6 +1337,122 @@
       "published": "https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo",
       "validation": "episodes and frames counted per task from meta/episodes of RoboDojo_lerobot_v30_video on 2026-11-03 (3500 / 1856102 in total, as meta/info.json)",
       "notes": "Official RoboDojo training data, read-only, registered so the platform dataset robodojo@v1 can list it."
+    },
+    {
+      "name": "wuji22_contact_debug_20261118_21197_snapshot",
+      "status": "incomplete",
+      "created": "2026-11-19",
+      "task": "Wuji2.2 four-task contact debugging",
+      "episodes": 89,
+      "frames": 76105,
+      "fps": 30,
+      "format": "XPolicyLab v1.0 raw HDF5; Wuji54 or optional lift55; two head RGB cameras",
+      "accepted_episodes": 0,
+      "standard_qa_passed": false,
+      "location": {
+        "host": "4090x4-server-21231",
+        "path": "/data0/yangkaiyuan/roborsr-20847/transfer/campaign/variants"
+      },
+      "archive_receipt": "/data0/yangkaiyuan/roborsr-20847/transfer/campaign/archive_21197_20261119_snapshot89.json",
+      "task_counts": {
+        "g1d_put_phone_into_the_box": 11,
+        "g1d_folder_return": 13,
+        "g1d_bimanual_unscrew": 43,
+        "g1d_folder_return_to_rack": 20,
+        "g1d_pour_beans_cup_to_cup": 2
+      },
+      "note": "Immutable completed 21197 debug episodes archived as same-inode hardlinks. Physical success and standard QA remain unqualified; no training release. Snapshot counts cover the archive receipt at this commit.",
+      "env_cfg": [
+        "rsr30_g1d_counter_wuji_hand2_2_folder_native",
+        "rsr30_g1d_lab_wuji_hand2_2_folder_native",
+        "rsr30_g1d_school_wuji_hand2_2_folder_native",
+        "rsr30_g1d_shenzhen_lab_wuji_hand2_2_folder_native",
+        "rsr30_g1d_wuji_hand2_2",
+        "rsr30_g1d_wuji_hand2_2_folder_native",
+        "rsr30_g1d_wuji_hand2_2_rack_column_native"
+      ],
+      "acceptance": "Incomplete debug collection; original task physical judges preserved, zero accepted training episodes, native replay and official Wuji export pending.",
+      "code": {
+        "source_commits": [
+          "13723370b0771909d71eb269a40201321e1153f6",
+          "3a0200c57549d5f423383ffe596a19fad609b84e",
+          "45fb3e3dd4cc280d7bca1c6e1425c3a7b9144ab0",
+          "52b4bf6a619b30a9e5ea60fece93e4f4468fac04",
+          "602f9bd3ba2e9b3290872e7deb67f9d4a610b985",
+          "660cf4d9e11dcb5808f343790a947ea2e1b727de",
+          "71899d7178882ea0010d19a001beedb26c204922",
+          "796d9899d50ec23b1b37832b2f07b4613b591885",
+          "7badc4c9062e4f69724f81fe5d161a322cb707c5",
+          "869f0983e20dc9923b8cae11502312843e2b8965",
+          "90be52e52ce42475494c39c824160e531422ab70",
+          "939e58b6a852d07084d5d8c600c3aa7002f36582",
+          "93ad2c187c3ab35f407b83f7e8b93829f99cc50f",
+          "95df520ffb05d296a3eed5017a8fa879c06a3372",
+          "b2b5f49feb3464b1f581e8dc4ae5677e8d9a25c9",
+          "b957e57a7b4c8ffab4802558b1353543686cbc14",
+          "bbc0d005ebfab02f2b8de70e09aab7ebcf7887ff",
+          "bc9de56bac05c086b07433d3965f4e2282286c73",
+          "d2adbd470cfbaa51aa52a836727f974db8957e2d",
+          "d5e142e21799785265e3460711b67f3cd8f8a67d",
+          "f626cedb03c78ebca379e1ac5c67c3ab84f33a17",
+          "fe5fbe7e599ab1b2bcc863ea4c63e72d91b263ed"
+        ],
+        "recording_contract_update": "native action timing, env_cfg and optional metre-valued logical lift channel"
+      },
+      "layouts": [
+        {
+          "env_cfg": "rsr30_g1d_counter_wuji_hand2_2_folder_native",
+          "seed": 5801
+        },
+        {
+          "env_cfg": "rsr30_g1d_lab_wuji_hand2_2_folder_native",
+          "seed": 5803
+        },
+        {
+          "env_cfg": "rsr30_g1d_school_wuji_hand2_2_folder_native",
+          "seed": 5804
+        },
+        {
+          "env_cfg": "rsr30_g1d_shenzhen_lab_wuji_hand2_2_folder_native",
+          "seed": 5802
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2",
+          "seed": 3400
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2",
+          "seed": 5700
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2",
+          "seed": 5902
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2_folder_native",
+          "seed": 5720
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2_folder_native",
+          "seed": 5800
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2_folder_native",
+          "seed": 5900
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2_folder_native",
+          "seed": 6000
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2_folder_native",
+          "seed": 6100
+        },
+        {
+          "env_cfg": "rsr30_g1d_wuji_hand2_2_rack_column_native",
+          "seed": 6300
+        }
+      ]
     }
   ]
 }
