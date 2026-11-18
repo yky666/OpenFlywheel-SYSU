@@ -70,3 +70,9 @@ BanzhiFlywheel 的两个板块在不同机器上：仿真平台的数据（场�
 - 账号的显示名每 5 分钟、以及每次账号变动时由网关推给仿真后端（`PUT /api/_members`，只认网关自身的签名），用于登记文件里的署名；`5090-2` 原有的 `users` 表不被覆盖。
 - `r2s scan` 在拆分后用签名身份调用（`platform.env` 里有 `R2S_GATEWAY_SECRET` 就走这条）。
 - 图片和视频仍从 `5090-2` 经隧道传到阿里云再到浏览器：拆分带来的是隔离和可用性，不是带宽；公网带宽受限于阿里云出口。
+
+## Dataset quality results
+
+Run the data backend with `--qc-datasets-root /path/to/lerobot_v3` to read the existing `scripts/datasets/ds_qc.py` outputs. The tree contains `_status/<id>.json`, `_qc/<id>/summary.json` and `_qc/<id>/results.sqlite`.
+
+Authenticated clients use `GET /api/qc/datasets`, `GET /api/qc/datasets/<id>`, `GET /api/qc/datasets/<id>/episodes?status=reject&code=10010&page=1&page_size=50` and `GET /api/qc/datasets/<id>/episodes/<episode>?subset=<subset>`. Page sizes range from1 to200. Missing mounts or results return404, invalid filters return400, and unreadable artifacts return503. SQLite is opened read-only. The endpoints display the producer's results.

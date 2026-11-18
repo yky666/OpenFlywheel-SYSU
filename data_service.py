@@ -24,9 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import asset_store
 import core
 import datasets
+import qc_lerobot
 
 
-class Handler(asset_store.AssetRoutes, datasets.DatasetRoutes, core.Replies, BaseHTTPRequestHandler):
+class Handler(
+    asset_store.AssetRoutes, datasets.DatasetRoutes, qc_lerobot.QCRoutes, core.Replies, BaseHTTPRequestHandler
+):
     store, secret, assets, archive_to = None, None, None, None
     protocol_version = "HTTP/1.1"
     timeout = 60
@@ -46,7 +49,7 @@ class Handler(asset_store.AssetRoutes, datasets.DatasetRoutes, core.Replies, Bas
     def answer(self):
         if (self.command, self.path) == ("GET", "/api/_health"):
             return self.send_json({"ok": True, "service": "data"})
-        if not (self.asset_route() or self.dataset_route()):
+        if not (self.asset_route() or self.dataset_route() or self.qc_route()):
             self.send_error(404)
 
     do_GET = do_HEAD = do_POST = do_PUT = do_DELETE = answer
@@ -71,6 +74,7 @@ def main():
     parser.add_argument("--import-from", type=Path, metavar="PLATFORM_DB", help="copy its dataset edits, then exit")
     parser.add_argument("--assets-root", type=Path, help="the asset library (asset_store.py), on the NAS")
     parser.add_argument("--assets-archive", type=Path, help="OSS folder each approval's new files are copied to")
+    parser.add_argument("--qc-datasets-root", type=Path, help="ds_qc.py output containing _status/ and _qc/")
     args = parser.parse_args()
     store = core.Store(args.db)
     if args.import_from:
@@ -79,6 +83,7 @@ def main():
         parser.error("--secret is required to serve")
     Handler.store, Handler.secret = store, args.secret.read_bytes().strip()
     Handler.inventory, Handler.stats_dir = args.inventory, args.stats
+    Handler.dqc = qc_lerobot.DatasetQC(args.qc_datasets_root) if args.qc_datasets_root else None
     if args.assets_root:
         Handler.assets, Handler.archive_to = asset_store.Store(args.assets_root), args.assets_archive
     print(f"datasets backend on http://{args.host}:{args.port}, assets: {args.assets_root}", flush=True)
