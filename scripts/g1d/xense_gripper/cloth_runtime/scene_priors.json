@@ -472,7 +472,9 @@
       "terminal_spread_recovery_m": 0.008,
       "retain_full_layer_patches": [
         "right"
-      ]
+      ],
+      "terminal_clearance_m": 0.02,
+      "released_observation_seconds": 6.0
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   }
