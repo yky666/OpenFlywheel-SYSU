@@ -565,7 +565,7 @@ def test_shenzhen_separates_both_released_hands_before_full_opening():
     directory = Path(__file__).with_name("cloth_runtime")
     source = (directory / "second_fold_corners.py").read_text()
     begin = source.index('clear_spread = float(config.get("clear_open_spread_m"')
-    opening = source.index('yield from release_open(env, hold, "second_clear_open"')
+    opening = source.index('yield from release_open(env, release_callback(), "second_clear_open"')
     block = source[begin:opening]
     assert "clear_targets[left][1] -= clear_spread" in block
     assert "clear_targets[right][1] += clear_spread" in block
@@ -985,3 +985,90 @@ def test_explicit_release_observation_cannot_pass_on_early_success():
         )
         exec(compile(module, str(source), "exec"), scope)
         assert scope["successful"] is expected
+
+
+def test_release_compensation_keeps_the_inner_dex1_finger_fixed(monkeypatch):
+    import ast
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    action = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "actions"
+    )
+    factory = next(
+        node for node in action.body if isinstance(node, ast.FunctionDef) and node.name == "release_callback"
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[factory], type_ignores=[]))
+
+    class Arm:
+        def __init__(self, point):
+            self.point = np.array(point)
+
+        def grasp_point(self):
+            return self.point.copy()
+
+        def q(self):
+            return np.zeros(7)
+
+    arms = [Arm([-0.15, 0.0, 0.8]), Arm([-0.15, 0.15, 0.8])]
+    rotations = dict(
+        zip(
+            arms,
+            [
+                Rotation.from_euler("y", 90, degrees=True) * Rotation.from_euler("x", 90, degrees=True),
+                Rotation.from_euler("z", 150, degrees=True) * Rotation.from_euler("y", 35, degrees=True),
+            ],
+        )
+    )
+    starts = [0.02, 0.06]
+    hands = [dict(scale=[0.0245, -0.02], opening=value) for value in starts]
+
+    def joint_path(goals, steps, grip, phase):
+        yield dict(goals=goals, steps=steps, grip=grip, phase=phase)
+
+    hold = object()
+    scope = dict(
+        config={},
+        model=model,
+        arms=arms,
+        env=SimpleNamespace(grasp=SimpleNamespace(hands=hands, _openness=lambda hand: [hand["opening"]])),
+        rotations=rotations,
+        last_commanded=None,
+        solve=lambda arm, point, seed: point,
+        joint_path=joint_path,
+        hold=hold,
+    )
+    exec(compile(module, str(source), "exec"), scope)
+    assert scope["release_callback"]() is hold
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+    scope["config"] = {"compensate_release_opening": True}
+    exec(compile(module, str(source), "exec"), scope)
+    callback = scope["release_callback"]()
+    for opening in [0.1, 0.5, 1.0, 1.0]:
+        grip = {arm: opening for arm in arms}
+        (row,) = callback(1, grip, "second_release")
+        assert row["grip"] is grip and row["phase"] == "second_release"
+        for arm, start in zip(arms, starts):
+            inner_finger_motion = rotations[arm].apply([0.0, 0.0445 * (opening - start), 0.0])
+            np.testing.assert_allclose(row["goals"][arm] + inner_finger_motion, arm.point, atol=1e-12)
+            assert row["goals"][arm][2] == arm.point[2]
+    for arm, hand in zip(arms, hands):
+        arm.point += [0.01, -0.01, 0.1]
+        hand["opening"] = 0.12
+    callback = scope["release_callback"]()
+    grip = {arm: 1.0 for arm in arms}
+    (row,) = callback(1, grip, "second_clear_open")
+    for arm in arms:
+        inner_finger_motion = rotations[arm].apply([0.0, 0.0445 * 0.88, 0.0])
+        np.testing.assert_allclose(row["goals"][arm] + inner_finger_motion, arm.point, atol=1e-12)
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d_aurora_lite_ws")
+    import pytest
+
+    with pytest.raises(ValueError, match="symmetric Dex1"):
+        scope["release_callback"]()

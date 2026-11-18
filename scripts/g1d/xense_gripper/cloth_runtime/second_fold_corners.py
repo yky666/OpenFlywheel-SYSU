@@ -555,17 +555,42 @@ def actions(env, demo):
     for a in arms:
         if envelopes[a].floor(1.0) > envelopes[a].floor(0.015) + 0.0002:
             raise RuntimeError("Full opening needs additional table clearance")
+    planned_body.update(torso_Joint=frames[-1]["torso_Joint"], Yaw_Joint=frames[-1]["Yaw_Joint"])
+
+    def release_callback():
+        if not config.get("compensate_release_opening", False):
+            return hold
+        if model.asset_name() != "g1d":
+            raise ValueError("Opening compensation requires the registered symmetric Dex1 jaws")
+        release_origins = {a: a.grasp_point().copy() for a in arms}
+        release_openings = {a: float(env.grasp._openness(hand)[0]) for a, hand in zip(arms, env.grasp.hands)}
+        release_strokes = {
+            a: abs(float(hand["scale"][1]) - float(hand["scale"][0])) for a, hand in zip(arms, env.grasp.hands)
+        }
+
+        def moving_hold(steps, grip, phase):
+            goals = {}
+            for a in arms:
+                opening = grip[a] if isinstance(grip, dict) else grip
+                displacement = release_strokes[a] * (opening - release_openings[a])
+                # Keep the inner finger at the cloth edge as the outer finger opens.
+                point = release_origins[a] - rotations[a].apply([0.0, displacement, 0.0])
+                seed = last_commanded[a] if last_commanded is not None else a.q()
+                goals[a] = solve(a, point, seed)
+            yield from joint_path(goals, steps, grip, phase)
+
+        return moving_hold
+
     release_grip = float(config.get("release_opening", 1.0))
     release_increment = config.get("release_opening_increment")
     partial_release = release_increment is not None or release_grip < 1.0
     release_grip = yield from release_open(
-        env, hold, "second_release", arms, target=release_grip, increment=release_increment
+        env, release_callback(), "second_release", arms, target=release_grip, increment=release_increment
     )
     if any(env.grasp.held_nodes(0)):
         raise RuntimeError("Release opening did not detach both corner grasps")
     # Retain the achieved waist pose and clear the stack vertically. Reversing
     # the low arc with open fingers swept through and unfolded the placed cloth.
-    planned_body.update(torso_Joint=frames[-1]["torso_Joint"], Yaw_Joint=frames[-1]["Yaw_Joint"])
     surface_top = float(env.grasp.nodes(0)[:, 2].max())
     retreat = {a: a.grasp_point().copy() for a in arms}
     for a in arms:
@@ -582,7 +607,7 @@ def actions(env, demo):
             clear_targets[right][1] += clear_spread
             yield from path(clear_targets, 60, release_grip, "second_retreat")
             check_pose(clear_targets, "clear_open_separation")
-        yield from release_open(env, hold, "second_clear_open", arms)
+        yield from release_open(env, release_callback(), "second_clear_open", arms)
     observation_seconds = float(config.get("released_observation_seconds", 0.0))
     if not np.isfinite(observation_seconds) or observation_seconds < 0:
         raise ValueError("Released observation duration must be finite and nonnegative")

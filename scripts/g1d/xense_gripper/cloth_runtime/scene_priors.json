@@ -165,7 +165,7 @@
     "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
     "dex1_second_corner": {
       "release_opening": 0.12,
-      "terminal_clearance_m": 0.003,
+      "terminal_clearance_m": 0.006,
       "far_material_corner_x_m": 0.1475,
       "far_edge_inset_m": 0.01,
       "right_table_clearance_m": 0.0005,
