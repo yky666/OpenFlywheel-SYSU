@@ -255,9 +255,15 @@ class PhoneTask(JointSegments, PropProbe):
             if self.pinch_plan.get("balance_contact_close")
             else None
         )
-        anchor = self.object("target")[0].copy()
+        reference = np.asarray(self.pinch_plan.get("closure_reference_local_m", [0, 0, 0]), float)
+        if reference.shape != (3,) or not np.isfinite(reference).all():
+            raise ValueError("Finite local closure reference required")
+        centre, orientation, *_ = self.object("target")
+        anchor = centre + orientation.apply(reference)
         for index in range(90):
-            if np.linalg.norm(self.object("target")[0] - anchor) > 0.01:
+            centre, orientation, *_ = self.object("target")
+            measured_reference = centre + orientation.apply(reference)
+            if np.linalg.norm(measured_reference - anchor) > 0.01:
                 raise GraspFailure("phone_displaced_during_close")
             self.check_held()
             row = self.telemetry.sample()["target"]

@@ -28,7 +28,7 @@ class PropScopeTests(unittest.TestCase):
         expert.grasp_digits = ("thumb", "index")
         expert.gate = GraspGate()
         expert.env = SimpleNamespace(take_action_cnt=[0])
-        expert.object = Mock(return_value=(np.zeros(3),))
+        expert.object = Mock(return_value=(np.zeros(3), Rotation.identity()))
         expert.check_held = Mock()
         row = dict(fingers=["index"], sensor_error=None, upright_deg=0.0, relative=[0, 0, 0], height=0.0)
         expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
@@ -64,6 +64,50 @@ class PropScopeTests(unittest.TestCase):
         self.assertEqual(expert.gate.acquired, {"target"})
         np.testing.assert_array_equal(expert.grasp_hand["right"], action["right_hand"])
         self.assertLess(float(np.max(action["right_hand"])), 0.4)
+
+    def test_closure_material_reference_preserves_ten_mm_slip_guard(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        for material_reference in [None, [0, -0.153, 0]]:
+            with self.subTest(material_reference=material_reference):
+                expert = PhoneTask.__new__(PhoneTask)
+                names = ["r_thumb_" + str(i) for i in range(4)] + ["r_index_" + str(i) for i in range(4)]
+                arm = SimpleNamespace(
+                    arm_key="right", grip_key="right_hand", robot=SimpleNamespace(gripper_joints_name=names)
+                )
+                expert.hand = {"right_hand": np.zeros(8)}
+                expert.open_hand, expert.closed_hand = np.zeros(8), np.full(8, 0.4)
+                expert.pinch_plan = (
+                    {} if material_reference is None else {"closure_reference_local_m": material_reference}
+                )
+                expert.closure_path = None
+                expert.gate = SimpleNamespace(sample=Mock(return_value=False))
+                expert.env = SimpleNamespace(take_action_cnt=[0])
+                expert.check_held = Mock()
+                expert.telemetry = SimpleNamespace(sample=lambda: {"target": dict(fingers=[], sensor_error=None)})
+                expert.command = lambda *args: {}
+                rotation = Rotation.identity()
+                centre = np.zeros(3)
+                expert.object = lambda label: (centre.copy(), rotation)
+                actions = expert.close_pinch(arm, np.zeros(3), Rotation.identity())
+                next(actions)
+                rotation = Rotation.from_euler("x", 8, degrees=True)
+                feature = np.array([0, -0.153, 0])
+                centre = feature - rotation.apply(feature)
+                self.assertGreater(np.linalg.norm(centre), 0.01)
+                if material_reference is None:
+                    with self.assertRaisesRegex(GraspFailure, "displaced_during_close"):
+                        next(actions)
+                else:
+                    next(actions)
+                    centre += [0.011, 0, 0]
+                    with self.assertRaisesRegex(GraspFailure, "displaced_during_close"):
+                        next(actions)
+                actions.close()
 
     def test_complete_flat_prop_grip_excludes_zero_impulse_contact_manifolds(self):
         from io import StringIO
