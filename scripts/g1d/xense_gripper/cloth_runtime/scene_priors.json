@@ -87,7 +87,9 @@
         ]
       },
       "reuse_verified_approach": true,
-      "preserve_arc_start": true
+      "preserve_arc_start": true,
+      "terminal_clearance_m": 0.006,
+      "release_opening_increment": 0.04
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   },
@@ -370,7 +372,8 @@
       },
       "preserve_arc_start": true,
       "release_opening_increment": 0.04,
-      "post_capture_spread_m": 0.015
+      "post_capture_spread_m": 0.0,
+      "terminal_clearance_m": 0.006
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   },

@@ -921,3 +921,35 @@ def test_second_corner_hover_refresh_reobserves_before_rebuilding_descent():
     scope["stagger_height"] = 0.03
     with pytest.raises(ValueError, match="both hands above"):
         list(scope["refresh"](original, plan))
+
+
+def test_released_observation_preserves_default_and_physical_duration():
+    import ast
+    from pathlib import Path
+
+    import numpy as np
+    import pytest
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    action = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "actions"
+    )
+    statements = action.body[-4:-1]
+    module = ast.fix_missing_locations(ast.Module(body=statements, type_ignores=[]))
+    for scale in [1.0, 2.0, 2.5]:
+        for duration in [0.0, 6.0, 6.01]:
+            scope = dict(config={"released_observation_seconds": duration}, np=np, speed_scale=lambda: scale)
+            exec(compile(module, str(source), "exec"), scope)
+            steps = scope["observation_steps"]
+            if duration == 0:
+                assert steps == 90
+            else:
+                assert np.ceil(steps / scale) / 30 >= duration
+    for duration in [-1, np.inf, np.nan]:
+        with pytest.raises(ValueError, match="finite and nonnegative"):
+            exec(
+                compile(module, str(source), "exec"),
+                dict(config={"released_observation_seconds": duration}, np=np, speed_scale=lambda: 2.5),
+            )

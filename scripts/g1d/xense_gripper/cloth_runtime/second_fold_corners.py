@@ -583,4 +583,8 @@ def actions(env, demo):
             yield from path(clear_targets, 60, release_grip, "second_retreat")
             check_pose(clear_targets, "clear_open_separation")
         yield from release_open(env, hold, "second_clear_open", arms)
-    yield from hold(90, 1.0, "released")
+    observation_seconds = float(config.get("released_observation_seconds", 0.0))
+    if not np.isfinite(observation_seconds) or observation_seconds < 0:
+        raise ValueError("Released observation duration must be finite and nonnegative")
+    observation_steps = max(90, int(np.ceil(observation_seconds * 30 * speed_scale())))
+    yield from hold(observation_steps, 1.0, "released")
