@@ -154,3 +154,37 @@ def test_column_environment_resolves_the_native_office_binding():
     binding = scene_spec("rsr30_g1d_wuji_hand2_2_rack_column_native")
     assert binding["canonical_env_cfg"] == "g1d"
     assert binding["scene"] == "real_scene1_office"
+
+
+@pytest.mark.parametrize("local", [False, True])
+def test_folder_cartesian_entry_can_follow_only_the_measured_ik_branch(local):
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from scripts.dexhands.bench.wuji22_folder import FolderTask
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+    expert = FolderTask.__new__(FolderTask)
+    arm = SimpleNamespace(arm_key="right_arm", q=lambda: np.zeros(7), grasp_point=lambda: np.zeros(3))
+    planner = SimpleNamespace(preferred_seeds=[], previous_goal=None, goal_cache={})
+    expert.active_arm = arm
+    expert.planners = {"right_arm": planner}
+    expert.case = {
+        "folder_local_ik": local,
+        "folder_alignment_step_m": 0.005,
+        "forehand_grasp_frame": {"goals": {"grip": np.ones(7).tolist()}},
+    }
+    expert.pinch_plan = {"precurled_index": True}
+    expert.refresh_folder_guard = lambda active: None
+    expert.wait_pose = lambda *args, **kwargs: iter(())
+    seen = []
+
+    def move(self, *args, **kwargs):
+        seen.append(len(planner.preferred_seeds))
+        assert np.all(planner.previous_goal == 0)
+        yield {}
+
+    with patch.object(PhoneTask, "move", move):
+        list(expert.move(arm, np.array([0.01, 0, 0]), Rotation.identity(), np.zeros(20), 6, "align_folder_pinch"))
+    assert seen == ([0, 0] if local else [2, 2])
+    assert expert.inserting_index is True
