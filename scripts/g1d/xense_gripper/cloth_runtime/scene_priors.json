@@ -86,7 +86,8 @@
           0.7673561755
         ]
       },
-      "reuse_verified_approach": true
+      "reuse_verified_approach": true,
+      "preserve_arc_start": true
     },
     "dex1_first_corner_terminal_clearance_m": 0.006
   },
