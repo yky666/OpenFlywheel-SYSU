@@ -1,3 +1,6 @@
+## 2026-11-18 current blue-rack native and standard QA
+Folder details now read the current asset candidate for controls, revision, progress and optional17/19-dimensional standard QA. Historical4x5 cases, summary and matrix evidence remain intact. The existing rack badge and row subtitle reflect actual native/data qualification counts. Public QA downloads use the existing whitelisted qa-results endpoint with inline per-episode evidence. 58 Python tests and all JavaScript suites pass, including full script parsing and candidate-vs-history evidence isolation.
+
 ## 2026-11-18 cloth QA evidence display
 Cloth replay notes now follow recorded-action and dataset audit results. Browser startup found an extra parenthesis in the QA context row; fixed and full app.js parsing is now part of the regression suite. QA details expose optional waist/lift channels, per-episode evidence links and recorded phase-context provenance.
 Per-episode proof downloads use inline evidence in the existing public overlay because the data endpoint whitelists filenames. Incomplete phases retain their measured status.73 Python tests,17 subtests and all JavaScript suites pass. Full native replay video links, failed phase labels and separate arm/gripper deviations are included in per-episode QA details.

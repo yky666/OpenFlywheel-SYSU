@@ -211,3 +211,20 @@ const legacyEvidence=[];
 vm.runInNewContext(evidenceCode,{qa:{},el:()=>({}),body:{append:link=>legacyEvidence.push(link)},encodeURIComponent,JSON});
 assert.equal(legacyEvidence[0].href,'data/qa-results.json');
 console.log('Per-episode QA downloads use the published inline evidence and preserve legacy links');
+
+// Current blue-rack QA must use its candidate evidence, while historical cells stay frozen.
+const rackApp = fs.readFileSync(path.join(__dirname, 'roborsr_dex1/app.js'), 'utf8');
+const rackSelection = rackApp.slice(rackApp.indexOf('  const current = task(); const historical = cell();'), rackApp.indexOf('  const rackNative = rackUpdate'));
+const historicalCell = {native:true,data:true,controls:999,qaSummary:{frames:999}};
+const candidateCell = {scene:'school',native:true,data:true,controls:2629,qaSummary:{frames:2629,stateShape:[2629,17]}};
+const rackTask = {id:'folder',assetUpdate:{candidateCases:[candidateCell]}};
+const currentRackCaseContext = {task:()=>rackTask,cell:()=>historicalCell,state:{scene:'school'}};
+vm.runInNewContext(rackSelection + 'globalThis.selectedRackRecord=record;', currentRackCaseContext);
+assert.equal(currentRackCaseContext.selectedRackRecord.controls,2629);
+assert.equal(currentRackCaseContext.selectedRackRecord.qaSummary.stateShape[1],17);
+assert.equal(historicalCell.controls,999);
+candidateCell.data=false;candidateCell.qaSummary=undefined;
+vm.runInNewContext('{'+rackSelection + 'globalThis.pendingRackRecord=record;}',currentRackCaseContext);
+assert.equal(currentRackCaseContext.pendingRackRecord.data,false);
+assert.equal(currentRackCaseContext.pendingRackRecord.qaSummary,undefined);
+console.log('Current rack qualification and historical evidence isolation checks passed');
