@@ -25,6 +25,48 @@ def cap_closure_targets(proposal, frame, rotation_delta, cap_position, hand_posi
     return hand_rotation.inv().apply(points - hand_position), hand_rotation.inv().apply(normals)
 
 
+def bottle_closure_targets(colliders, proposal, bottle_position, bottle_rotation, hand_position, hand_rotation):
+    """Project each pad radially onto the actual native convex bottle wall."""
+    from scipy.spatial import ConvexHull
+
+    walls = [
+        ConvexHull(np.asarray(item["vertices_body_local"], float)).equations
+        for item in colliders
+        if item.get("native_body") == "bottle"
+    ]
+    points = hand_position + hand_rotation.apply(proposal["contact_points_hand_frame_m"])
+    local = bottle_rotation.inv().apply(points - bottle_position)
+    targets, normals = [], []
+    for point in local:
+        radius = np.linalg.norm(point[:2])
+        if not np.isfinite(point).all() or radius < 1e-8:
+            raise ValueError("Finite off-axis bottle pad target required")
+        direction = point[:2] / radius
+        exits = []
+        for planes in walls:
+            coefficient = planes[:, :2] @ direction
+            bound = -(planes[:, 2] * point[2] + planes[:, 3])
+            if np.any((np.abs(coefficient) <= 1e-10) & (bound < -1e-10)):
+                continue
+            positive, negative = coefficient > 1e-10, coefficient < -1e-10
+            if not np.any(positive):
+                continue
+            lower = max(0.0, float(np.max(bound[negative] / coefficient[negative], initial=0.0)))
+            indices = np.flatnonzero(positive)
+            distances = bound[positive] / coefficient[positive]
+            selected = int(np.argmin(distances))
+            upper = float(distances[selected])
+            if upper >= lower and upper > 0:
+                exits.append((upper, planes[indices[selected], :3]))
+        if not exits:
+            raise ValueError("Bottle pad height misses the original native collision geometry")
+        distance, outward = max(exits, key=lambda item: item[0])
+        targets.append(np.r_[direction * distance, point[2]])
+        normals.append(-outward)
+    world = bottle_position + bottle_rotation.apply(targets)
+    return hand_rotation.inv().apply(world - hand_position), hand_rotation.inv().apply(bottle_rotation.apply(normals))
+
+
 def moving_arm_sides(targets, previous, arm_keys):
     return {
         key.split("_")[0]
@@ -422,38 +464,43 @@ class ScrewTask(BimanualScrewProbe):
             )
 
     def prepare_native_closure(self, arm, label, initial_cap_rotation):
-        if label != "target" or not self.case.get("retarget_cap_at_first_contact", False):
-            return
         from scripts.dexhands.bench.contact_control import certified_contact_closure
 
-        source = self.proposals["right"]["closed"]
-        cap_position, cap_rotation = self.telemetry.bodies()["cap"]
         hand_position, hand_rotation = arm.pose()
-        delta = (
-            cap_rotation * initial_cap_rotation.inv()
-            if initial_cap_rotation is not None
-            else base.demo.Rotation.identity()
-        )
-        points, normals = cap_closure_targets(
-            source,
-            self.case["cap_grasp_frames"]["right"],
-            delta,
-            cap_position,
-            hand_position,
-            hand_rotation,
-        )
+        if label == "bottle" and self.case.get("retarget_bottle_at_contact", False):
+            side = "left"
+            source = self.proposals[side]["closed"]
+            bottle_position, bottle_rotation = self.telemetry.bodies()["bottle"]
+            points, normals = bottle_closure_targets(
+                self.env.unscrew_world["colliders"],
+                source,
+                bottle_position,
+                bottle_rotation,
+                hand_position,
+                hand_rotation,
+            )
+            report_key = "native_bottle_wall_closure"
+            inset = float(self.case.get("bottle_closure_inset_m", 0.0))
+        elif label == "target" and self.case.get("retarget_cap_at_first_contact", False):
+            side = "right"
+            source = self.proposals[side]["closed"]
+            cap_position, cap_rotation = self.telemetry.bodies()["cap"]
+            delta = (
+                cap_rotation * initial_cap_rotation.inv()
+                if initial_cap_rotation is not None
+                else base.demo.Rotation.identity()
+            )
+            points, normals = cap_closure_targets(
+                source, self.case["cap_grasp_frames"]["right"], delta, cap_position, hand_position, hand_rotation
+            )
+            report_key = "first_contact_cap_closure"
+            inset = float(self.case.get("cap_closure_inset_m", 0.0))
+        else:
+            return
         self.refresh_screw_geometry()
-        proposal = certified_contact_closure(
-            self,
-            arm,
-            source,
-            points,
-            normals,
-            "first_contact_cap_closure",
-            float(self.case.get("cap_closure_inset_m", 0.0)),
-        )
+        proposal = certified_contact_closure(self, arm, source, points, normals, report_key, inset)
         target = np.asarray(proposal["positions_rad"], float)
-        self.closed_by_side["right"] = target
+        self.closed_by_side[side] = target
         self.profile = self.profile._replace(closed=target)
 
     def grasp_command(self, arm, point, rotation, hand):

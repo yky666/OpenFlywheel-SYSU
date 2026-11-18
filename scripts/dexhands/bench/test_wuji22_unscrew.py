@@ -1110,3 +1110,75 @@ class NativeWujiScrewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_bottle_closure_projects_onto_native_outer_wall_at_each_pad_height():
+    import itertools
+
+    import numpy as np
+    import pytest
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.wuji22_unscrew import bottle_closure_targets
+
+    def box(radius, low, high):
+        return dict(
+            native_body="bottle",
+            vertices_body_local=list(itertools.product([-radius, radius], [-radius, radius], [low, high])),
+        )
+
+    colliders = [box(0.03, -0.1, 0.02), box(0.02, 0.02, 0.1)]
+    proposal = {"contact_points_hand_frame_m": [[0.025, 0, 0], [-0.025, 0, 0.05], [0, 0.025, 0.05]]}
+    identity = Rotation.identity()
+    targets, normals = bottle_closure_targets(colliders, proposal, np.zeros(3), identity, np.zeros(3), identity)
+    assert np.allclose(targets, [[0.03, 0, 0], [-0.02, 0, 0.05], [0, 0.02, 0.05]])
+    assert np.allclose(normals, [[-1, 0, 0], [1, 0, 0], [0, -1, 0]])
+    turn = Rotation.from_euler("xyz", [15, -20, 35], degrees=True)
+    offset = np.array([0.1, -0.4, 0.8])
+    moved_targets, moved_normals = bottle_closure_targets(colliders, proposal, offset, turn, offset, turn)
+    assert np.allclose(moved_targets, targets)
+    assert np.allclose(moved_normals, normals)
+    overlapping = [box(0.01, -0.1, 0.1), box(0.03, -0.1, 0.1)]
+    targets, _ = bottle_closure_targets(overlapping, proposal, np.zeros(3), identity, np.zeros(3), identity)
+    assert np.allclose(np.max(np.abs(targets[:, :2]), axis=1), 0.03)
+    with pytest.raises(ValueError, match="height misses"):
+        bottle_closure_targets(
+            colliders, {"contact_points_hand_frame_m": [[0.03, 0, 0.2]]}, np.zeros(3), identity, np.zeros(3), identity
+        )
+
+
+def test_native_left_closure_callback_uses_current_bottle_wall_fit():
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+    source = {"contact_digits": ["thumb", "index", "middle"]}
+    profile = SimpleNamespace(_replace=Mock(return_value="updated_profile"))
+    expert = SimpleNamespace(
+        case={"retarget_bottle_at_contact": True, "bottle_closure_inset_m": 0.001},
+        proposals={"left": {"closed": source}},
+        telemetry=SimpleNamespace(bodies=lambda: {"bottle": (np.zeros(3), Rotation.identity())}),
+        env=SimpleNamespace(unscrew_world={"colliders": []}),
+        refresh_screw_geometry=Mock(),
+        closed_by_side={"left": np.zeros(20), "right": np.zeros(20)},
+        profile=profile,
+    )
+    arm = SimpleNamespace(pose=lambda: (np.zeros(3), Rotation.identity()))
+    points, normals = np.zeros((3, 3)), np.ones((3, 3))
+    with (
+        patch("scripts.dexhands.bench.wuji22_unscrew.bottle_closure_targets", return_value=(points, normals)),
+        patch(
+            "scripts.dexhands.bench.contact_control.certified_contact_closure",
+            return_value={"positions_rad": np.ones(20)},
+        ) as fit,
+    ):
+        ScrewTask.prepare_native_closure(expert, arm, "bottle", None)
+    assert fit.call_args.args[2] is source
+    assert fit.call_args.args[-2:] == ("native_bottle_wall_closure", 0.001)
+    assert np.all(expert.closed_by_side["left"] == 1)
+    assert np.all(expert.closed_by_side["right"] == 0)
+    assert expert.profile == "updated_profile"
