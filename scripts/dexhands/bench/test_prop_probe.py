@@ -57,6 +57,41 @@ class PropScopeTests(unittest.TestCase):
         np.testing.assert_array_equal(expert.grasp_hand["right"], action["right_hand"])
         self.assertLess(float(np.max(action["right_hand"])), 0.4)
 
+    def test_cup_entry_reuses_the_source_certified_ordered_preshape(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+        from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+        expert = OpposedPinchPour.__new__(OpposedPinchPour)
+        arm = SimpleNamespace(arm_key="left", grip_key="left_hand")
+        orders = [["middle", "ring", "little", "thumb", "index"]]
+        expert.arms, expert.objects = [arm], ["source_cup"]
+        expert.hold, expert.hand = {"left": np.zeros(7)}, {"left_hand": np.zeros(20)}
+        expert.case_frames = {"source_cup": dict(preshape_orders=orders)}
+        expert.open_by_arm = {"left": np.full(20, 0.3)}
+        expert.rotations = [None]
+        expert.plan = Mock(return_value=(np.zeros(3), Rotation.identity(), np.zeros(3)))
+        observed = []
+
+        def ordered(instance, actual_arm, target, actual_orders, label):
+            observed.append((instance, actual_arm, target, actual_orders, label))
+            yield {"ordered": True}
+
+        with patch.object(BimanualScrewProbe, "preshape_hand", ordered):
+            actions = expert.actions()
+            next(actions)
+            self.assertEqual(next(actions), {"ordered": True})
+            actions.close()
+        self.assertEqual(len(observed), 1)
+        instance, actual_arm, target, actual_orders, label = observed[0]
+        self.assertIs(instance, expert)
+        self.assertIs(actual_arm, arm)
+        np.testing.assert_array_equal(target, expert.open_by_arm["left"])
+        self.assertEqual(actual_orders, orders)
+        self.assertEqual(label, "source_cup")
+
     def test_pose_wait_keeps_the_current_hand_until_certified_preshape(self):
         from types import SimpleNamespace
         from unittest.mock import patch

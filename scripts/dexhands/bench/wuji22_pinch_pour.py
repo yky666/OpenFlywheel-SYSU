@@ -549,17 +549,23 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.rotations[index] = rotation
             hand = self.open_by_arm[arm.arm_key]
             self.phase = "preshape_opposed_pinch_" + label
-            hand_start = self.hand[arm.grip_key].copy()
-            home_q = arm.q().copy()
-            for step in range(60):
-                self.check_held()
-                yield self.command(
-                    arm,
-                    arm.grasp_point(),
-                    arm.pose()[1],
-                    hand_start + (step + 1) / 60 * (hand - hand_start),
-                    joint_target=home_q,
-                )
+            orders = self.case_frames.get(label, {}).get("preshape_orders")
+            if orders:
+                from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+                yield from BimanualScrewProbe.preshape_hand(self, arm, hand, orders, label)
+            else:
+                hand_start = self.hand[arm.grip_key].copy()
+                home_q = arm.q().copy()
+                for step in range(60):
+                    self.check_held()
+                    yield self.command(
+                        arm,
+                        arm.grasp_point(),
+                        arm.pose()[1],
+                        hand_start + (step + 1) / 60 * (hand - hand_start),
+                        joint_target=home_q,
+                    )
             for goal, phase, frames in [
                 (approach + [0, 0, hover_height], "hover_", 120),
                 (approach, "approach_", 90),
