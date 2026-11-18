@@ -22,6 +22,9 @@ def prepare(scene, output, robot_asset="g1d_aurora_lite_ws"):
     directory = Path(__file__).parent
     profile = json.loads((directory / "scene_priors.json").read_text())[scene]
     dex1 = profile.pop("dex1_second_corner", {})
+    first_clearance = profile.pop("dex1_first_corner_terminal_clearance_m", None)
+    if robot_asset == "g1d" and first_clearance is not None:
+        profile["first_corner_terminal_clearance_m"] = float(first_clearance)
     if robot_asset == "g1d" and dex1:
         second = profile["second_corner"]
         seeds = {**second["ik_seeds"], **dex1.get("ik_seeds", {})}

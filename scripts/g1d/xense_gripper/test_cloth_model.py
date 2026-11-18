@@ -707,3 +707,86 @@ def test_two_layer_capture_requires_the_actual_retained_nodes_to_match_data_qa()
         if not expected:
             assert scope["attempt"]["reason"] == "retained_layer_area"
             assert scope["attempt"]["retained_independent_layer_counts"] == [25, 1]
+
+
+def test_second_approach_reuses_the_checked_joint_branch_in_reverse():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    tree = ast.parse(source.read_text())
+    branch = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.Call)
+        and any(isinstance(arg, ast.Constant) and arg.value == "reuse_verified_approach" for arg in node.test.args)
+    )
+    wrapper = ast.FunctionDef(
+        name="run_branch",
+        args=ast.arguments(posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]),
+        body=[branch],
+        decorator_list=[],
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[wrapper], type_ignores=[]))
+
+    import numpy as np
+
+    class Arm:
+        arm_key = "left_arm_joint_state"
+
+    arm = Arm()
+    points = [np.array([index, index + 1]) for index in range(21)]
+    calls = []
+
+    def joint_path(targets, steps, grip, phase):
+        calls.append((targets[arm], steps, grip, phase))
+        yield phase
+
+    def path(targets, steps, grip, phase):
+        yield "direct"
+
+    scope = dict(
+        config={"reuse_verified_approach": True},
+        plan={},
+        save=lambda: None,
+        approach_joints={arm: points},
+        arms=[arm],
+        joint_path=joint_path,
+        path=path,
+        approach={},
+        pre_pinch={arm: 0.18},
+    )
+    exec(compile(module, str(source), "exec"), scope)
+    assert list(scope["run_branch"]()) == ["second_approach"] * 21
+    for index, call in enumerate(calls):
+        np.testing.assert_array_equal(call[0], points[20 - index])
+        assert call[1] == (60 if index == 0 else 3)
+        assert call[2] == {arm: 0.18}
+    scope["config"] = {}
+    assert list(scope["run_branch"]()) == ["direct"]
+
+
+def test_first_fold_clearance_is_applied_only_to_the_registered_dex1_body():
+    import ast
+    from pathlib import Path
+
+    source = Path(__file__).with_name("cloth_runtime") / "prepare.py"
+    tree = ast.parse(source.read_text())
+    prepare = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "prepare")
+    index = next(
+        index
+        for index, node in enumerate(prepare.body)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.targets[0], ast.Name)
+        and node.targets[0].id == "first_clearance"
+    )
+    module = ast.fix_missing_locations(ast.Module(body=prepare.body[index : index + 2], type_ignores=[]))
+    for asset in ["g1d", "g1d_aurora_lite_ws"]:
+        profile = {"dex1_first_corner_terminal_clearance_m": 0.006}
+        exec(compile(module, str(source), "exec"), dict(profile=profile, robot_asset=asset))
+        assert "dex1_first_corner_terminal_clearance_m" not in profile
+        assert profile == ({"first_corner_terminal_clearance_m": 0.006} if asset == "g1d" else {})
+    profile = {}
+    exec(compile(module, str(source), "exec"), dict(profile=profile, robot_asset="g1d"))
+    assert profile == {}

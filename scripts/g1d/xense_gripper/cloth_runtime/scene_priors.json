@@ -85,8 +85,10 @@
           -0.5448267355,
           0.7673561755
         ]
-      }
-    }
+      },
+      "reuse_verified_approach": true
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
   },
   "g1d_school": {
     "key": "school",
@@ -160,8 +162,24 @@
     "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
     "dex1_second_corner": {
       "release_opening": 0.12,
-      "terminal_clearance_m": 0.01
-    }
+      "terminal_clearance_m": 0.003,
+      "far_material_corner_x_m": 0.13,
+      "far_edge_inset_m": 0.035,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "preserve_arc_start": true,
+      "hover_opening": 0.18,
+      "pickup_stagger_height_m": 0.03,
+      "right_wait_height_m": 0.2,
+      "right_approach_offset_m": [
+        0.04,
+        0,
+        0
+      ],
+      "post_capture_spread_m": 0.015,
+      "release_opening_increment": 0.04
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
   },
   "g1d_counter": {
     "key": "counter",
@@ -250,7 +268,8 @@
       ],
       "release_opening_increment": 0.04,
       "post_capture_spread_m": 0.015
-    }
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
   },
   "g1d_lab": {
     "key": "lab",
@@ -341,7 +360,8 @@
       },
       "preserve_arc_start": true,
       "release_opening_increment": 0.04
-    }
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
   },
   "g1d_shenzhen_lab": {
     "key": "shenzhen",
@@ -431,7 +451,9 @@
         ]
       },
       "release_opening": 0.12,
-      "clear_open_spread_m": 0.01
-    }
+      "clear_open_spread_m": 0.01,
+      "reuse_verified_approach": true
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
   }
 }

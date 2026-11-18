@@ -284,6 +284,7 @@ def actions(env, demo):
         hover_points[left] = pickup[left].copy()
         hover_points[right] = pickup[right] + [0, 0, wait_height]
     hover = {}
+    approach_joints = {}
     for a in arms:
         side = "left" if a is left else "right"
         yaw, roll = (0, 90) if a is left else (180, 0)
@@ -300,12 +301,14 @@ def actions(env, demo):
             if pe > 0.001 or re > 0.01:
                 continue
             pose_values = {name: float(data.joint_pos[0, j]) for j, name in enumerate(left.key.joint_names)}
+            pose_values.update(planned_body)
             pose_values.update(dict(zip(kin.arm_names(side), q)))
             other = "right" if side == "left" else "left"
             geometry = guard.check(pose_values, ignore_arm=other)
             if not geometry["passed"]:
                 continue
             errors = []
+            ascent = [q.copy()]
             for z in np.linspace(approach_point[2], hover_points[a][2], 21)[1:]:
                 q, pe, re = kin.solve(side, np.r_[pickup[a][:2], z], rotations[a], q)
                 pose_values.update(dict(zip(kin.arm_names(side), q)))
@@ -313,6 +316,7 @@ def actions(env, demo):
                 errors.append([pe, re])
                 if not geometry["passed"]:
                     break
+                ascent.append(q.copy())
             if (
                 len(errors) == 20
                 and geometry["passed"]
@@ -320,6 +324,7 @@ def actions(env, demo):
                 and np.max(errors, axis=0)[1] < 0.01
             ):
                 trials.append(q)
+                approach_joints[a] = ascent
                 break
         if not trials:
             raise RuntimeError(f"No table-to-hover IK branch for {side}")
@@ -368,7 +373,20 @@ def actions(env, demo):
         yield from hold(15, pre_pinch, "second_approach_settle")
         check_pose(hover_points, "left_approach")
     else:
-        yield from path(approach, 90, pre_pinch, "second_approach")
+        if config.get("reuse_verified_approach", False):
+            plan["verified_approach_joint_paths"] = {
+                a.arm_key: [row.tolist() for row in approach_joints[a]] for a in arms
+            }
+            save()
+            for index in range(20, -1, -1):
+                yield from joint_path(
+                    {a: approach_joints[a][index] for a in arms},
+                    60 if index == 20 else 3,
+                    pre_pinch,
+                    "second_approach",
+                )
+        else:
+            yield from path(approach, 90, pre_pinch, "second_approach")
         yield from hold(15, pre_pinch, "second_approach_settle")
         check_pose(approach, "approach")
     env.require_two_layers = True
