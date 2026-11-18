@@ -72,7 +72,7 @@ class GraspTelemetry:
         if getattr(self.expert, "require_loaded_contacts", False):
             from scripts.dexhands.bench.prop_probe import loaded_screw_contacts
 
-            active = loaded_screw_contacts(active)
+            active = loaded_screw_contacts(active, contacts["batches"])
         rows = {}
         for label, side, arm in zip(self.expert.objects, ["left", "right"], self.expert.arms):
             centre, rotation, _, bottom, _ = self.expert.object(label)

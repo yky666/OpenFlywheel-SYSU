@@ -68,7 +68,7 @@ class PropTelemetry:
         active = self.contacts.active
         contact_digits = finger_contacts(active, self.path, "right", self.robot_root, self.mapping)
         if getattr(self.expert, "expected_task", None) in {"g1d_put_phone_into_the_box", "g1d_folder_return"}:
-            active = loaded_screw_contacts(active)
+            active = loaded_screw_contacts(active, payload["batches"])
         digits = finger_contacts(active, self.path, "right", self.robot_root, self.mapping)
         planned_feature = self.expert.case.get("pinch_plan", {}).get("object_point_local_m", [0, 0, 0])
         if self.contact_anchor_local is None and self.expert.phase.startswith("verify_grip_"):
@@ -256,10 +256,29 @@ def screw_grasp_frame(proposal, point, side, frame, object_rotation_delta=None):
     return rotation, reference
 
 
-def loaded_screw_contacts(active):
-    """Use the original 1e-6 Ns intended-contact floor for full native gating."""
+def loaded_screw_contacts(active, batches=None):
+    """Measure current-control impulse only while the contact remains active.
+
+    Native reports arrive at physics frequency. A zero-impulse final substep
+    must not erase a loaded contact earlier in the same control interval.
+    Lost/found events reset the interval so an ended contact cannot carry load.
+    """
+    if batches is None:
+        candidates = active
+    else:
+        accumulated = {}
+        for batch in batches:
+            for row in batch["contacts"]:
+                key = tuple(sorted((row["collider0"], row["collider1"])))
+                if row["event"] == "lost":
+                    accumulated.pop(key, None)
+                    continue
+                if row["event"] == "found":
+                    accumulated[key] = []
+                accumulated.setdefault(key, []).extend(row.get("impulses", []))
+        candidates = {key: dict(row, impulses=accumulated.get(key, [])) for key, row in active.items()}
     result = {}
-    for key, row in active.items():
+    for key, row in candidates.items():
         impulses = np.asarray(row.get("impulses", []), float).reshape(-1, 3)
         if not np.isfinite(impulses).all():
             raise GraspFailure("nonfinite_native_screw_contact_impulse")
@@ -354,7 +373,7 @@ class BimanualScrewTelemetry:
             active = self.contacts.active
             contact_digits = finger_contacts(active, self.paths[label], side, self.robot_root, self.mapping)
             if self.expert.case.get("expert_variant") == "wuji22_unscrew_full_v1":
-                active = loaded_screw_contacts(active)
+                active = loaded_screw_contacts(active, payload["batches"])
             digits = finger_contacts(active, self.paths[label], side, self.robot_root, self.mapping)
             rows[label] = dict(
                 cup_centre_world=centre.tolist(),

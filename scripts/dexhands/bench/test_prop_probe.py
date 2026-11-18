@@ -209,7 +209,14 @@ class PropScopeTests(unittest.TestCase):
         from scripts.dexhands.bench.prop_probe import PropTelemetry
 
         contacts = {
-            digit: dict(actor0="/robot/r_" + digit, actor1="/phone", impulses=[[0, 0, impulse]])
+            ("/phone/collision", "/robot/r_" + digit + "/collision"): dict(
+                actor0="/robot/r_" + digit,
+                actor1="/phone",
+                collider0="/robot/r_" + digit + "/collision",
+                collider1="/phone/collision",
+                event="persists",
+                impulses=[[0, 0, impulse]],
+            )
             for digit, impulse in [("thumb", 0.002), ("index", 0.003), ("middle", 0.0)]
         }
         telemetry = PropTelemetry.__new__(PropTelemetry)
@@ -227,7 +234,9 @@ class PropScopeTests(unittest.TestCase):
             case={"pinch_plan": {}},
             object=Mock(return_value=(np.zeros(3), Rotation.identity(), np.ones(3), 0.0, 1.0)),
         )
-        telemetry.contacts = SimpleNamespace(active=contacts, sample=lambda: dict(sensor_error=None, batches=[]))
+        telemetry.contacts = SimpleNamespace(
+            active=contacts, sample=lambda: dict(sensor_error=None, batches=[dict(contacts=list(contacts.values()))])
+        )
         telemetry.path, telemetry.robot_root = "/phone", "/robot"
         telemetry.mapping = {"right": {"r_" + d: d for d in ["thumb", "index", "middle"]}}
         telemetry.step, telemetry.rows, telemetry.contact_anchor_local = None, None, None
@@ -261,7 +270,8 @@ class PropScopeTests(unittest.TestCase):
         from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
 
         active = {
-            digit: dict(
+            ("/cup/collision", "/robot/l_" + digit + "/collision"): dict(
+                event="persists",
                 actor0="/robot/l_" + digit,
                 actor1="/cup",
                 collider0="/robot/l_" + digit + "/collision",
@@ -280,7 +290,9 @@ class PropScopeTests(unittest.TestCase):
             object=lambda label: (np.array([0, 0, 0.76]), Rotation.identity(), np.ones(3), 0.715, 0.81),
         )
         telemetry.contacts = SimpleNamespace(
-            active=active, robot_paths=[], sample=lambda: dict(sensor_error=None, batches=[])
+            active=active,
+            robot_paths=[],
+            sample=lambda: dict(sensor_error=None, batches=[dict(contacts=list(active.values()))]),
         )
         telemetry.paths = {"source_cup": "/cup"}
         telemetry.robot_root = "/robot"

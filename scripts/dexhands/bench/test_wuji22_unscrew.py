@@ -867,6 +867,20 @@ class NativeWujiScrewTests(unittest.TestCase):
             "loaded": dict(impulses=[[0, 0, 0.000002]]),
         }
         self.assertEqual(set(loaded_screw_contacts(contacts)), {"loaded"})
+        pair = ("/finger", "/object")
+        zero = dict(collider0=pair[0], collider1=pair[1], impulses=[[0, 0, 0]])
+        loaded = dict(zero, event="persists", impulses=[[0.002, 0, 0]])
+        empty = dict(zero, event="persists")
+        active = {pair: zero}
+        self.assertEqual(set(loaded_screw_contacts(active, [dict(contacts=[loaded, empty])])), {pair})
+        self.assertEqual(loaded_screw_contacts(active, []), {})
+        self.assertEqual(loaded_screw_contacts({}, [dict(contacts=[loaded])]), {})
+        lost = dict(zero, event="lost")
+        found = dict(zero, event="found")
+        self.assertEqual(loaded_screw_contacts(active, [dict(contacts=[loaded, lost, found])]), {})
+        self.assertEqual(loaded_screw_contacts(active, [dict(contacts=[empty])]), {})
+        with self.assertRaises(GraspFailure):
+            loaded_screw_contacts(active, [dict(contacts=[dict(loaded, impulses=[[float("nan"), 0, 0]])])])
         with self.assertRaises(GraspFailure):
             loaded_screw_contacts({"bad": dict(impulses=[[float("nan"), 0, 0]])})
 
