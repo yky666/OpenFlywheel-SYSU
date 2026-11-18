@@ -16,6 +16,14 @@ import time
 from scripts.dexhands.bench import campaign
 
 
+def task_metadata(case):
+    return {
+        key: case.get(key)
+        for key in ("task", "runtime_task", "current_task_mode", "asset_version", "layout_role", "layout_note")
+        if case.get(key) is not None
+    }
+
+
 def read_record(path, required=False):
     """Defer a changing episode record without stopping other publications."""
     while True:
@@ -169,7 +177,14 @@ def main():
             if case is None:
                 print("VARIANT_CANONICAL_CASE_DEFERRED", directory, canonical_case_id, flush=True)
                 continue
-            if any(h.get("variant_source_directory") == directory for h in case.get("previous_attempts", [])):
+            existing = next(
+                (h for h in case.get("previous_attempts", []) if h.get("variant_source_directory") == directory), None
+            )
+            if existing is not None:
+                metadata = task_metadata(variant_case)
+                if any(existing.get(key) != value for key, value in metadata.items()):
+                    existing.update(metadata)
+                    campaign.write_json(run_directory / "manifest.json", manifest)
                 continue
             result = read_record(episode_directory / "result.json")
             if result is None:
@@ -227,6 +242,8 @@ def main():
                     runtime_task=variant_case.get("runtime_task", variant_case.get("task")),
                     current_task_mode=variant_case.get("current_task_mode"),
                     asset_version=variant_case.get("asset_version"),
+                    layout_role=variant_case.get("layout_role"),
+                    layout_note=variant_case.get("layout_note"),
                     result_updated_at=datetime.fromtimestamp(
                         (episode_directory / "result.json").stat().st_mtime, UTC
                     ).isoformat(),

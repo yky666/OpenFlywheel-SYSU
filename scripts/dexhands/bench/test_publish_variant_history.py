@@ -38,3 +38,19 @@ def test_snapshot_failure_leaves_no_visible_episode(tmp_path):
     assert list(destination.parent.iterdir()) == []
     snapshot_episode(source, destination)
     assert (source / "result.json").read_text() == (destination / "result.json").read_text()
+
+
+def test_task_metadata_preserves_fixture_disclosure_without_quality_claims():
+    from scripts.dexhands.bench.publish_variant_history import task_metadata
+
+    case = dict(
+        task="g1d_folder_return_to_rack",
+        layout_role="native_debug_fixture",
+        layout_note="Isolated fixture, shifted objects",
+        native_task_success=True,
+        standard_qa_passed=True,
+        frames=404,
+    )
+    metadata = task_metadata(case)
+    assert metadata == {key: case[key] for key in ("task", "layout_role", "layout_note")}
+    assert task_metadata({}) == {}
