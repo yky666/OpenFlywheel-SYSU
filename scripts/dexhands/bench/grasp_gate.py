@@ -18,9 +18,13 @@ class GraspGate:
         max_upright_deg=15,
         required_digits=None,
         allowed_digits=None,
+        held_contact_field="fingers",
     ):
         self.hold_frames, self.min_lift, self.max_slip = hold_frames, min_lift, max_slip
         self.max_upright_deg = max_upright_deg
+        if held_contact_field not in ("fingers", "contact_fingers"):
+            raise ValueError("Native loaded or persistent contact evidence required")
+        self.held_contact_field = held_contact_field
         self.required_digits = {label: set(digits) for label, digits in (required_digits or {}).items()}
         for digits in self.required_digits.values():
             if "thumb" not in digits or len(digits) < 2 or not digits <= {"thumb", "index", "middle", "ring", "little"}:
@@ -75,7 +79,12 @@ class GraspGate:
             raise GraspFailure("unheld_cup_tipped_" + label)
 
     def require_held(self, label, row, airborne=False):
-        if not self.contact_ok(row) or not self.required_digits.get(label, set()) <= set(row["fingers"]):
+        if self.held_contact_field == "contact_fingers" and label not in self.acquired:
+            raise GraspFailure("native_loaded_grasp_not_confirmed_" + label)
+        # Acquisition still requires consecutive positive native impulses.
+        # A persistent native contact can be unloaded while bodies are at rest.
+        contact = dict(row, fingers=row.get(self.held_contact_field, []))
+        if not self.contact_ok(contact) or not self.required_digits.get(label, set()) <= set(contact["fingers"]):
             raise GraspFailure("native_finger_contact_lost_" + label)
         if np.linalg.norm(np.asarray(row["relative"]) - self.reference[label]) > self.max_slip:
             raise GraspFailure("measured_cup_slip_" + label)

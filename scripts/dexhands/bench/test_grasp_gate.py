@@ -21,6 +21,32 @@ def row(height=0.0, fingers=None, relative=None):
 
 
 class GateTests(unittest.TestCase):
+    def test_persistent_contact_hold_requires_prior_loaded_acquisition(self):
+        gate = GraspGate(
+            hold_frames=2, held_contact_field="contact_fingers", required_digits={"target": ["thumb", "index"]}
+        )
+        passive = dict(row(fingers=[]), contact_fingers=["thumb", "index"])
+        for step in range(2):
+            self.assertFalse(gate.sample("target", step, passive, "grip"))
+        with self.assertRaisesRegex(GraspFailure, "loaded_grasp_not_confirmed"):
+            gate.require_held("target", passive)
+        loaded = dict(row(), contact_fingers=["thumb", "index"])
+        for step in range(2, 4):
+            gate.sample("target", step, loaded, "grip")
+        gate.require_held("target", passive)
+        self.assertEqual(passive["fingers"], [])
+        for invalid in [
+            dict(passive, contact_fingers=["thumb"]),
+            dict(passive, contact_fingers=[]),
+            dict(passive, sensor_error="missing native report"),
+        ]:
+            with self.assertRaisesRegex(GraspFailure, "native_finger_contact_lost"):
+                gate.require_held("target", invalid)
+        with self.assertRaisesRegex(GraspFailure, "measured_cup_slip"):
+            gate.require_held("target", dict(passive, relative=[0.02, 0, 0.065]))
+        with self.assertRaises(ValueError):
+            GraspGate(held_contact_field="unverified_contact")
+
     def test_registered_two_digit_requirement_can_allow_a_supplemental_contact(self):
         required = {"target": ["thumb", "index"]}
         allowed = {"target": ["thumb", "index", "middle"]}

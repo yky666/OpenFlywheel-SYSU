@@ -183,6 +183,10 @@ class ScrewTask(BimanualScrewProbe):
         if env.task_name != "g1d_bimanual_unscrew":
             raise ValueError("Original native screw TaskEnv required")
         super().__init__(env)
+        # Preserve loaded acquisition, then require actual contact-event
+        # continuity during stationary holds. The original screw judge retains
+        # its independent positive-impulse hand and mechanism measurements.
+        self.gate.held_contact_field = "contact_fingers"
         if self.model != "g1d_wuji_hand2_2" or self.case.get("cap_stop_after_bottle_hold"):
             raise ValueError("Complete Wuji 2.2 bilateral trajectory required")
         self.thread_position_gain = float(self.case.get("thread_position_gain", 1.5))

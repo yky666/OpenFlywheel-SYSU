@@ -620,6 +620,9 @@ class NativeWujiScrewTests(unittest.TestCase):
             )
 
             def initialize(expert, env):
+                from scripts.dexhands.bench.grasp_gate import GraspGate
+
+                expert.gate = GraspGate()
                 expert.model = "g1d_wuji_hand2_2"
                 expert.case = {"control_step_limit": "unlimited"} if unlimited else {}
                 expert.planning_reports = {}
