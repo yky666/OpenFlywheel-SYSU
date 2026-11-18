@@ -69,7 +69,7 @@ function renderCase() {
   if (record.motionPending) badges.append(badge('最新双手低肘待验', 'pending'));
   if (record.stationProposal) badges.append(badge('工位适配提案', 'pending'));
   const facts = $('#case-facts'); facts.replaceChildren();
-  const values = [[rackUpdate && !rackNative ? '历史原位控制步' : '原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? (rackUpdate ? '历史原位 QA 通过' : '标准 QA 通过') : record.qaStatus === 'running' ? '标准 QA 验证中' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
+  const values = [[rackUpdate && !rackNative ? '历史原位控制步' : '原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? (rackUpdate ? '历史原位 QA 通过' : '标准 QA 通过') : record.qaStatus === 'running' ? '标准 QA 验证中' : record.qaStatus === 'failed' ? '原生重放未通过' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
   for (const [name, value] of values) { const fact = el('div', 'case-fact', name); fact.append(el('strong', name === '证据版本' || name === '原生控制步' ? 'number' : '', value)); facts.append(fact); }
   $('#expert-update').hidden = !record.debugUpdate;
   $('#expert-update-text').textContent = record.debugUpdate || '';
@@ -83,8 +83,9 @@ function renderCase() {
     const body = el('div', 'instructions-body');
     body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各16维 · 30 Hz' + (qa.bodyChannels ? ' · 腰部与升降 state/action 各3维' : '')));
     const phases = { collect: '标准采集', loader_audit: '官方加载与原生审计', replay: '记录动作重放', export: '官方 LeRobot 导出', dataset_audit: '独立数据审计' };
-    qa.phases.forEach(p => body.append(el('p', '', (p.passed ? '✓ ' : '待验 ') + (phases[p.name] || p.name))));
-    body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
+    qa.phases.forEach(p => body.append(el('p', '', (p.passed ? '✓ ' : p.status === 'failed' ? '未通过 ' : '待验 ') + (phases[p.name] || p.name))));
+    if (qa.bodyChannels) body.append(el('p', '', '机械臂最大偏差 ' + Number(qa.maxArmStateDeviation).toExponential(3) + ' rad · 夹爪归一化状态最大偏差 ' + Number(qa.maxGripperStateDeviation).toExponential(3)));
+    else body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
     body.append(el('p', 'subtle', qa.contextNote || '所选单布局开发验收回合，不进入训练集；不代表固定布局重复验证或模型闭环成功。')));
     const link = el('a', 'text-link', qa.evidenceUrl ? '下载本回合QA证据 JSON ↓' : '下载20组QA证据 JSON ↓'); link.href = qa.evidenceUrl || 'data/qa-results.json'; link.download=qa.evidenceUrl ? 'cloth-qa-results.json' : 'roborsr-20-qa-results.json'; body.append(link);
     if (qa.replayVideo) { const replayLink = el('a', 'text-link', '查看本次原生重放完整视频 ↗'); replayLink.href = qa.replayVideo; replayLink.target = '_blank'; replayLink.rel = 'noopener'; body.append(replayLink); }
