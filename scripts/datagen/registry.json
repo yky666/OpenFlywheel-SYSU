@@ -1502,6 +1502,35 @@
       "validation": "All five standard QA phases passed. Fresh native replay consumes 1358 recorded commands with zero command, arm/body, full-joint and 58081-node trajectory differences. Maximum normalized gripper deviation is 2.98e-8. All 1358 numeric rows and 4074 decoded AV1 RGB frames are verified. Float32-representable recorded commands execute through float64 interpolation inputs with recorded phase context and fresh contact-qualified no-slip attachments. All 1358 recorded triangle frames have zero self-intersections. The full 14-link gripper inspection remains below 0.290mm point intrusion and excludes the unavailable final post-action joint row. Physics-substep and finite-thickness checks, formal physical acceptance and distribution upload remain pending.",
       "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
       "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_office_retained_continuous_body_v4",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_cloth_retained_continuous_v4",
+      "env_cfg": "dex130_cloth_g1d",
+      "episodes": 1,
+      "frames": 1380,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "4f5e585b24be096b32e5b4a4badc29f9564086d7",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "2370e8bc072f1cd16fe2a434183ed7e54f921ad2711a042c2e1a2f2f6b3e5fb0",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_retained_continuous_v4",
+        "path": "lerobot/dex1_towel_office_retained_continuous_body_v4"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes 1380 recorded commands with zero command, arm/body, full-joint and 58081-node trajectory differences. Maximum normalized gripper deviation is 2.98e-8. All 1380 numeric rows and 4140 decoded AV1 RGB frames are verified. Recorded commands execute through float32 interpolation inputs with recorded phase context and fresh contact-qualified no-slip attachments. All recorded first-fold triangle frames are clear. The full 1380-frame audit finds 25 intersecting frames around second placement and release, with proper transverse crossings confirmed in sampled critical frames. The full 14-link gripper inspection remains below 0.251mm point intrusion and excludes the unavailable final post-action joint row. Physics-substep and finite-thickness checks, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
     }
   ]
 }
