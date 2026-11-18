@@ -19,7 +19,16 @@ from scripts.dexhands.bench import campaign
 def task_metadata(case):
     return {
         key: case.get(key)
-        for key in ("task", "runtime_task", "current_task_mode", "asset_version", "layout_role", "layout_note")
+        for key in (
+            "task",
+            "runtime_task",
+            "current_task_mode",
+            "asset_version",
+            "layout_role",
+            "layout_note",
+            "action_dimension",
+            "auxiliary_action_keys",
+        )
         if case.get(key) is not None
     }
 

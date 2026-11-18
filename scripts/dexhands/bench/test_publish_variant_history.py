@@ -50,7 +50,10 @@ def test_task_metadata_preserves_fixture_disclosure_without_quality_claims():
         native_task_success=True,
         standard_qa_passed=True,
         frames=404,
+        action_dimension=55,
+        auxiliary_action_keys=["lift_joint_state"],
     )
     metadata = task_metadata(case)
-    assert metadata == {key: case[key] for key in ("task", "layout_role", "layout_note")}
+    keys = ("task", "layout_role", "layout_note", "action_dimension", "auxiliary_action_keys")
+    assert metadata == {key: case[key] for key in keys}
     assert task_metadata({}) == {}
