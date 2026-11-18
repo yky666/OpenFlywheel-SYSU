@@ -20,11 +20,15 @@ from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.pose_plan import PosePlanner
 from scripts.g1d.dexterous_prop_adapter import wrist_target
 
+NATIVE_CUP_LIFT_M = 0.105
+
 
 def grasp_motion_heights(frame):
     heights = np.asarray([frame.get("hover_m", 0.07), frame.get("lift_m", 0.12)], float)
     if not np.isfinite(heights).all() or heights[0] < 0 or heights[1] <= 0:
         raise ValueError("Finite nonnegative hover and positive lift heights required")
+    if heights[1] <= NATIVE_CUP_LIFT_M:
+        raise ValueError("Cup lift goal must exceed the existing native 105 mm whole-cup threshold")
     return heights
 
 
@@ -255,7 +259,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 phase,
                 phase[len("lift_") :],
                 self.refresh_scene_guard,
-                0.105,
+                NATIVE_CUP_LIFT_M,
             )
             return
         self.refresh_scene_guard(args[0] if args else kwargs["arm"])

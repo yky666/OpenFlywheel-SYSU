@@ -64,6 +64,11 @@ def preflight_case(case):
 
         assert scene_spec(case["env_cfg"])["scene"] == case["scene"]
     assert sum(action["arm_dim"] + action["ee_dim"]) + len(auxiliary) == case["action_dimension"]
+    if case.get("expert_variant") == "wuji22_opposed_pinch_pour_v1":
+        from scripts.dexhands.bench.wuji22_pinch_pour import grasp_motion_heights
+
+        for frame in case.get("cup_pinch_frames", {}).values():
+            grasp_motion_heights(frame)
     assert config["config_name"] == case["env_cfg"], "Layout lookup follows config_name; aliases must match"
     assert config["observation"]["collect_freq"] == 30
     assert config["observation"]["vision"]["cameras"] == ["cam_head", "cam_head_right"]

@@ -431,8 +431,8 @@ def test_cup_planning_and_execution_share_configured_heights():
     from scripts.dexhands.bench.wuji22_pinch_pour import grasp_motion_heights
 
     np.testing.assert_allclose(grasp_motion_heights({}), [0.07, 0.12])
-    np.testing.assert_allclose(grasp_motion_heights({"hover_m": 0.02, "lift_m": 0.06}), [0.02, 0.06])
-    for frame in [{"hover_m": -1}, {"lift_m": 0}, {"hover_m": float("nan")}]:
+    np.testing.assert_allclose(grasp_motion_heights({"hover_m": 0.02, "lift_m": 0.14}), [0.02, 0.14])
+    for frame in [{"hover_m": -1}, {"lift_m": 0}, {"lift_m": 0.06}, {"lift_m": 0.105}, {"hover_m": float("nan")}]:
         try:
             grasp_motion_heights(frame)
         except ValueError:
