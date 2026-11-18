@@ -35,8 +35,12 @@ class PosePlanner:
         self.preferred_seeds = []
         self.solution_filter = None
         self.goal_cache = {}
+        self.position_tolerance_m = 0.004
+        self.angle_tolerance_deg = 4.0
 
     def solve(self, point, rotation):
+        position_tolerance = getattr(self, "position_tolerance_m", 0.004)
+        angle_tolerance = getattr(self, "angle_tolerance_deg", 4.0)
         q = self.arm.q().copy()
         position, measured_rotation = self.arm.pose()
         measured = np.eye(4)
@@ -90,8 +94,8 @@ class PosePlanner:
             candidate = np.clip(candidate, self.lower, self.upper)
             candidate_error = residual(candidate)
             if (
-                np.linalg.norm(candidate_error[:3]) <= 0.004
-                and np.linalg.norm(candidate_error[3:6]) <= 0.3 * np.radians(4)
+                np.linalg.norm(candidate_error[:3]) <= position_tolerance
+                and np.linalg.norm(candidate_error[3:6]) <= 0.3 * np.radians(angle_tolerance)
                 and admissible(candidate)
             ):
                 # Revalidate the measured frame and live geometry before reuse.
@@ -105,9 +109,9 @@ class PosePlanner:
             result = least_squares(residual, start, bounds=(self.lower, self.upper), max_nfev=100)
             if best is None or np.linalg.norm(result.fun[:6]) < np.linalg.norm(best.fun[:6]):
                 best = result
-            valid_candidate = np.linalg.norm(result.fun[:3]) <= 0.004 and np.linalg.norm(
+            valid_candidate = np.linalg.norm(result.fun[:3]) <= position_tolerance and np.linalg.norm(
                 result.fun[3:6]
-            ) <= 0.3 * np.radians(4)
+            ) <= 0.3 * np.radians(angle_tolerance)
             if valid_candidate and admissible(result.x):
                 best = result
                 break
@@ -120,13 +124,18 @@ class PosePlanner:
             position_error_m=float(np.linalg.norm(error[:3])),
             angle_error_deg=float(np.degrees(np.linalg.norm(error[3:6]) / 0.3)),
             goal_rad=best.x.tolist(),
+            position_tolerance_m=position_tolerance,
+            angle_tolerance_deg=angle_tolerance,
             native_validated=False,
             calibrated_chain_frame=frame.tolist(),
             measured_seed_rad=q.tolist(),
             reused_cached_goal=reused_cached_goal,
             reused_preferred_goal=reused_preferred_goal,
         )
-        valid = self.last_report["position_error_m"] <= 0.004 and self.last_report["angle_error_deg"] <= 4
+        valid = (
+            self.last_report["position_error_m"] <= position_tolerance
+            and self.last_report["angle_error_deg"] <= angle_tolerance
+        )
         pose_valid = valid
         if valid:
             valid = bool(admissible(best.x))

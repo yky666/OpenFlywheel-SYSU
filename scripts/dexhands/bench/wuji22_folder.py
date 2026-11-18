@@ -91,7 +91,10 @@ class FolderTask(PhoneTask):
         if phase in ["approach_folder_edge", "align_folder_pinch"]:
             arm, goal, rotation, hand = args[:4]
             start = arm.grasp_point().copy()
-            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.015)))
+            step = float(self.case.get("folder_alignment_step_m", 0.015))
+            if not np.isfinite(step) or step <= 0:
+                raise ValueError("Positive finite folder alignment step required")
+            count = max(1, int(np.ceil(np.linalg.norm(goal - start) / step)))
             for index, point in enumerate(np.linspace(start, goal, count + 1)[1:]):
                 planner = self.planners[arm.arm_key]
                 # Retain the admitted grasp branches when solving intermediate

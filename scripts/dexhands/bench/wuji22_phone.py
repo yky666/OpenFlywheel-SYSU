@@ -112,6 +112,9 @@ class PhoneTask(JointSegments, PropProbe):
             self.open_hand[unused] = self.hand[self.active_arm.grip_key][unused]
             self.closed_hand[unused] = self.hand[self.active_arm.grip_key][unused]
         self.profile = self.profile._replace(preshape=self.open_hand, closed=self.closed_hand)
+        for planner in self.planners.values():
+            planner.position_tolerance_m = 0.0005
+            planner.angle_tolerance_deg = 0.5
         if self.expected_task == "g1d_put_phone_into_the_box":
             env.phone_monitor.update()
         if "shoulder_yaw_upper_rad" in self.pinch_plan:

@@ -364,3 +364,33 @@ class ArmMeshGuardTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_precise_contact_target_resolves_a_three_millimetre_preferred_pose():
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.pose_plan import PosePlanner
+
+    def fk(values):
+        pose = np.eye(4)
+        pose[0, 3] = values[0]
+        return pose
+
+    planner = PosePlanner.__new__(PosePlanner)
+    planner.arm = SimpleNamespace(
+        q=lambda: np.zeros(7), pose=lambda: (np.zeros(3), Rotation.identity()), REACH=np.zeros(3)
+    )
+    planner.chain = SimpleNamespace(fk=fk)
+    planner.lower, planner.upper = np.full(7, -3.0), np.full(7, 3.0)
+    planner.previous_goal, planner.goal_cache = None, {}
+    preferred = np.array([0.997, 0, 0, 0, 0, 0, 0])
+    planner.preferred_seeds = [preferred]
+    planner.solution_filter = None
+    assert planner.solve(np.array([1.0, 0, 0]), Rotation.identity())[0] == preferred[0]
+    planner.goal_cache.clear()
+    planner.position_tolerance_m = 0.0005
+    planner.angle_tolerance_deg = 0.5
+    result = planner.solve(np.array([1.0, 0, 0]), Rotation.identity())
+    assert abs(result[0] - 1) < 0.0005
+    assert planner.last_report["reused_preferred_goal"] is False
+    assert planner.last_report["position_tolerance_m"] == 0.0005
