@@ -137,8 +137,8 @@ class ContactClosure:
         both = set(self.balance_digits) <= set(fingers)
         self.balanced_frames = self.balanced_frames + 1 if both else 0
         self.balanced |= self.balanced_frames >= 2
-        recovery = self.recovery_step_rad if self.balanced else 0.0
         for digit, indices in self.indices.items():
+            recovery = self.recovery_step_rad if self.balanced or digit not in fingers else 0.0
             preload = self.preload_by_digit_rad.get(digit, self.preload_rad) if self.balanced else 0.0
             self.counts[digit] = self.counts[digit] + 1 if digit in fingers else 0
             if self.counts[digit] >= self.confirmation_frames and digit not in self.latched:

@@ -79,6 +79,21 @@ class ContactControlTests(unittest.TestCase):
         self.assertAlmostEqual(third[0], second[0])
         self.assertAlmostEqual(third[1] - second[1], 0.003)
 
+    def test_balanced_closure_reacquires_lost_proximity_without_pressing_the_leading_digit(self):
+        names = ["thumb", "index", "middle", "ring", "pinky"]
+        closure = ContactClosure(
+            names, confirmation_frames=1, recovery_step_rad=0.003, balance_digits=("thumb", "index")
+        )
+        requested = np.ones(5)
+        first = closure.update(requested, np.zeros(5), ["index"], measured=np.zeros(5), loaded_fingers=[])
+        held = closure.update(requested, first, ["index"], measured=np.zeros(5), loaded_fingers=[])
+        self.assertEqual(held[1], 0)
+        recovered = closure.update(requested, held, [], measured=np.zeros(5), loaded_fingers=[])
+        self.assertAlmostEqual(recovered[1], 0.003)
+        touching = closure.update(requested, recovered, ["index"], measured=np.zeros(5), loaded_fingers=[])
+        self.assertAlmostEqual(touching[1], recovered[1])
+        self.assertFalse(closure.balanced)
+
     def test_balanced_closure_does_not_preload_the_first_finger_alone(self):
         names = ["thumb", "index", "middle", "ring", "pinky"]
         closure = ContactClosure(
@@ -88,12 +103,12 @@ class ContactControlTests(unittest.TestCase):
         first = closure.update(np.ones(5), actual, ["thumb"], measured=actual)
         self.assertAlmostEqual(first[0], actual[0])
         waiting = closure.update(np.ones(5), first, [], measured=actual)
-        self.assertAlmostEqual(waiting[0], actual[0])
+        self.assertAlmostEqual(waiting[0], actual[0] + 0.003)
         both = closure.update(np.ones(5), waiting, ["thumb", "index"], measured=actual)
         self.assertFalse(closure.balanced)
         held = closure.update(np.ones(5), both, ["thumb", "index"], measured=actual)
         self.assertTrue(closure.balanced)
-        np.testing.assert_allclose(held[:2], actual[:2] + 0.005)
+        np.testing.assert_allclose(held[:2], [waiting[0] + 0.005, actual[1] + 0.005])
 
     def test_lost_loaded_contact_recovers_with_a_bounded_optional_step(self):
         names = ["thumb", "index", "middle", "ring", "pinky"]

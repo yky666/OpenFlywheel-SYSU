@@ -273,6 +273,10 @@ class PropScopeTests(unittest.TestCase):
         actual, reach = screw_grasp_frame(proposal, np.array([0, -0.42, 0.845]), "left", frame)
         np.testing.assert_allclose(actual.as_matrix(), rotation.as_matrix())
         np.testing.assert_allclose(reach, reference)
+        tilt = Rotation.from_euler("x", 8, degrees=True)
+        aligned, aligned_reach = screw_grasp_frame(proposal, np.zeros(3), "left", frame, object_rotation_delta=tilt)
+        np.testing.assert_allclose(aligned.as_matrix(), (tilt * rotation).as_matrix())
+        np.testing.assert_array_equal(aligned_reach, reference)
         self.assertGreater(np.linalg.norm(reach - proposal["pinch_midpoint_hand_frame_m"]), 0.02)
         with self.assertRaisesRegex(ValueError, "outer side"):
             screw_grasp_frame(proposal, np.zeros(3), "right", frame)

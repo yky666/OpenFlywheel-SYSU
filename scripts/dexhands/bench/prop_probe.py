@@ -223,13 +223,15 @@ def outer_palm_target(proposal, point, side, swivel_deg=0, yaw_deg=0):
     return position, rotation
 
 
-def screw_grasp_frame(proposal, point, side, frame):
+def screw_grasp_frame(proposal, point, side, frame, object_rotation_delta=None):
     """Keep cylindrical control references separate from fingertip query frames."""
     reference = np.asarray(frame.get("grasp_reference_hand_frame_m", proposal["pinch_midpoint_hand_frame_m"]), float)
     if reference.shape != (3,) or not np.isfinite(reference).all() or np.linalg.norm(reference) > 0.25:
         raise ValueError("Finite manufacturer-hand grasp reference within 250 mm required")
     if "orientation_xyzw" not in frame:
         _, rotation = outer_palm_target(proposal, point, side, frame.get("swivel_deg", 0), frame.get("yaw_deg", 0))
+        if object_rotation_delta is not None:
+            rotation = object_rotation_delta * rotation
         return rotation, reference
     quaternion = np.asarray(frame["orientation_xyzw"], float)
     if quaternion.shape != (4,) or not np.isfinite(quaternion).all() or abs(np.linalg.norm(quaternion) - 1) > 1e-5:
@@ -237,6 +239,8 @@ def screw_grasp_frame(proposal, point, side, frame):
     if side not in {"left", "right"}:
         raise ValueError("Registered left or right hand required")
     rotation = base.demo.Rotation.from_quat(quaternion)
+    if object_rotation_delta is not None:
+        rotation = object_rotation_delta * rotation
     if frame.get("forehand_required"):
         from scripts.g1d.dexterous_prop_adapter import validate_forehand_frame
 
@@ -583,6 +587,8 @@ class BimanualScrewProbe(PropProbe):
         self.phase = "plan_bimanual_outer_palm_grasps"
         yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
         body_start = self.telemetry.bodies()["bottle"][0].copy()
+        cap_relative = self.case.get("cap_grasp_frames", {}).get("right", {}).get("object_relative_grasp_frame", False)
+        initial_cap_rotation = self.telemetry.bodies()["cap"][1] if cap_relative else None
         self.bottle_start = body_start.copy()
         for side, label in [("left", "bottle"), ("right", "target")]:
             self.refresh_screw_scene_geometry()
@@ -593,8 +599,13 @@ class BimanualScrewProbe(PropProbe):
             frame = self.case.get("cap_grasp_frames", {}).get(side, {})
             if side == "left":
                 point[2] = self.table + frame.get("height_m", self.case.get("bottle_grasp_height_m", 0.11))
-            rotation, arm.REACH = screw_grasp_frame(self.proposals[side]["open"], point, side, frame)
             reference_body_rotation = self.telemetry.bodies()["bottle" if side == "left" else "cap"][1]
+            object_delta = (
+                reference_body_rotation * initial_cap_rotation.inv() if side == "right" and cap_relative else None
+            )
+            rotation, arm.REACH = screw_grasp_frame(
+                self.proposals[side]["open"], point, side, frame, object_rotation_delta=object_delta
+            )
             reference_point, reference_rotation = point.copy(), rotation
 
             def target_pose(offset):
