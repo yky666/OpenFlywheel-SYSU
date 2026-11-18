@@ -691,7 +691,12 @@ class PhonePivotTests(unittest.TestCase):
         from scripts.dexhands.bench.wuji22_phone import PhoneTask
 
         row = dict(fingers=["thumb", "index"], height=0.01)
-        gate = SimpleNamespace(acquired={"target"}, require_present=Mock(), require_held=Mock())
+        gate = SimpleNamespace(
+            acquired={"target"},
+            required_digits={"target": {"thumb", "index"}},
+            require_present=Mock(),
+            require_held=Mock(),
+        )
         expert = SimpleNamespace(
             native_safety=lambda: None,
             telemetry=SimpleNamespace(sample=lambda: {"target": row}),
@@ -700,7 +705,7 @@ class PhonePivotTests(unittest.TestCase):
             verified_lift=True,
             placement_descent=True,
         )
-        expert.grasp_digits = ("thumb", "index")
+        expert.grasp_digits = ("thumb", "index", "middle")
         PhoneTask.check_held(expert)
         gate.require_held.assert_called_once_with("target", row, airborne=False)
         gate.require_held.side_effect = GraspFailure("measured slip")

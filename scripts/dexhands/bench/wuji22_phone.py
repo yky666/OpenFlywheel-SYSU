@@ -236,7 +236,8 @@ class PhoneTask(JointSegments, PropProbe):
         if self.native_safety():
             raise GraspFailure("original_task_safety: " + self.native_safety())
         row = self.telemetry.sample()["target"]
-        if self.gate.acquired and not self.released and not set(self.grasp_digits) <= set(row["fingers"]):
+        required = self.gate.required_digits.get("target", self.grasp_digits)
+        if self.gate.acquired and not self.released and not set(required) <= set(row["fingers"]):
             raise GraspFailure("opposed_phone_contact_lost")
         if not self.released:
             if self.verified_lift and getattr(self, "placement_descent", False):
