@@ -21,6 +21,16 @@ from scripts.dexhands.bench.prop_probe import BimanualScrewProbe, PropProbe
 from scripts.g1d.dexterous_prop_adapter import wrist_target
 
 
+def phone_lift_rotation(case, fallback):
+    target = case.get("phone_lift_hand_orientation_xyzw")
+    if target is None:
+        return fallback
+    quaternion = np.asarray(target, float)
+    if quaternion.shape != (4,) or not np.isfinite(quaternion).all() or abs(np.linalg.norm(quaternion) - 1) > 1e-5:
+        raise ValueError("Finite unit phone lift orientation required")
+    return Rotation.from_quat(quaternion)
+
+
 def pivot_pose(tcp, hand_rotation, anchor, axis, angle_deg):
     axis = np.asarray(axis, float)
     if axis.shape != (3,) or not np.isfinite(axis).all() or np.linalg.norm(axis) < 1e-8:
@@ -228,15 +238,7 @@ class PhoneTask(JointSegments, PropProbe):
         reference_object, reference_hand = self.phone_lift_reference
         turn = object_rotation * reference_object.inv()
         desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * reference_hand
-        if target_rotation is not None:
-            quaternion = np.asarray(target_rotation, float)
-            if (
-                quaternion.shape != (4,)
-                or not np.isfinite(quaternion).all()
-                or abs(np.linalg.norm(quaternion) - 1) > 1e-5
-            ):
-                raise ValueError("Finite unit phone lift orientation required")
-            desired = Rotation.from_quat(quaternion)
+        desired = phone_lift_rotation(self.case, desired)
         rotation = arm.pose()[1]
         correction = desired * rotation.inv()
         angle = correction.magnitude()
@@ -466,8 +468,19 @@ class PhoneTask(JointSegments, PropProbe):
                             )
                         )
                         continue
-                    targets = [point, approach, approach + [0, 0, hover_height], point + [0, 0, lift_height]]
-                    accepted = all(self.planners[arm.arm_key].solve(p, candidate) is not None for p in targets)
+                    targets = [
+                        (point, candidate, self.open_hand),
+                        (approach, candidate, self.open_hand),
+                        (approach + [0, 0, hover_height], candidate, self.open_hand),
+                        (point + [0, 0, lift_height], phone_lift_rotation(self.case, candidate), self.closed_hand),
+                    ]
+                    accepted = True
+                    for target, target_rotation, target_hand in targets:
+                        self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = target_hand
+                        if self.planners[arm.arm_key].solve(target, target_rotation) is None:
+                            accepted = False
+                            break
+                    self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = self.open_hand
                     reports.append(
                         dict(
                             axis_sign=sign,

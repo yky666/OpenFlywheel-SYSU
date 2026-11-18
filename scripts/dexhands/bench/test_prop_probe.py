@@ -1418,3 +1418,69 @@ def test_screw_contact_height_moves_with_the_cap_axis_only():
     expert.case = {"cap_grasp_raise_m": float("nan")}
     with pytest.raises(ValueError, match="contact height"):
         expert.contact_centre("right")
+
+
+def test_phone_normal_entry_plans_the_configured_closed_hand_lift_pose():
+    from types import SimpleNamespace
+    from unittest.mock import Mock, patch
+
+    import pytest
+
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+    guard = SimpleNamespace(planning_hand_targets={})
+    calls = []
+
+    def solve(point, rotation):
+        calls.append((point.copy(), rotation, guard.planning_hand_targets["right_hand"].copy()))
+        return np.zeros(7)
+
+    planner = SimpleNamespace(solve=solve, last_report={})
+    arm = SimpleNamespace(arm_key="right_arm", grip_key="right_hand", q=lambda: np.zeros(7))
+    lift_rotation = Rotation.from_euler("x", 5, degrees=True)
+    expert = SimpleNamespace(
+        active_arm=arm,
+        hold={"right_arm": np.zeros(7)},
+        hand={"right_hand": np.zeros(20)},
+        prop_label="phone",
+        expected_task="g1d_put_phone_into_the_box",
+        object=lambda label: (np.zeros(3), Rotation.identity(), np.ones(3), 0, 1),
+        pinch_plan={
+            "axis_sign": 1,
+            "yaw_deg": 0,
+            "frame": "closed_pad",
+            "object_point_local_m": [0, 0, 0],
+            "approach_offset_m": [0.03, 0, 0.04],
+            "hover_height_m": 0.01,
+            "lift_height_m": 0.08,
+        },
+        case={
+            "hand_proposal": {},
+            "closed_proposal": {},
+            "forehand_grasp_frame": {"orientation_xyzw": [0, 0, 0, 1], "grasp_reference_hand_frame_m": [0, 0, 0]},
+            "phone_lift_hand_orientation_xyzw": lift_rotation.as_quat(),
+        },
+        open_hand=np.zeros(20),
+        closed_hand=np.ones(20),
+        table_hull={},
+        grasp_digits={"thumb", "index", "middle"},
+        hand_mesh_screen=SimpleNamespace(clear=lambda *args, **kwargs: (True, None)),
+        arm_mesh_guard=guard,
+        planners={"right_arm": planner},
+        planning_reports={},
+        check_held=Mock(side_effect=RuntimeError("stop after planning")),
+    )
+    with (
+        patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", return_value={}),
+        patch("scripts.g1d.dexterous_prop_adapter.validate_forehand_frame", return_value={}),
+    ):
+        actions = PhoneTask.grip_actions(expert)
+        next(actions)
+        with pytest.raises(RuntimeError, match="stop after planning"):
+            next(actions)
+    assert len(calls) == 4
+    assert all(rotation.magnitude() == 0 for _, rotation, _ in calls[:3])
+    assert (calls[-1][1] * lift_rotation.inv()).magnitude() < 1e-12
+    assert calls[-1][0][2] == 0.08
+    assert np.all(calls[-1][2] == 1)
+    assert all(np.all(hand == 0) for _, _, hand in calls[:3])
