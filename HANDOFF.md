@@ -1,3 +1,10 @@
+## 2026-11-18 cloth recorded-action replay and standard data QA
+Added full-command native replay and optional3D body channels through the official16D XPolicyLab converter. Three datasets pass official readback, all4240 numeric frames,12720 decoded AV1 frames and independent raw audits; source recordings retained.
+All3 exact-command replays completed, arm errors<=1.79e-5rad. Office shape passes but normalized gripper error0.03875 exceeds1e-3. Shanghai final shape fails; Counter second right grasp never captures. Full QA remains incomplete for all3.
+Fresh contact acquisition times/nodes differ; first100 cloth frames were identical in Office/Shanghai. Diagnose capture/latch state and command intent before treating these as policy-ready data. Replay retains recorded phase context and fresh contact-qualified no-slip attachments.
+724 tests,14 skipped,422 subtests and UI checks pass. Entry runs/dex1_bench_speed_20261117/{cloth_native_replay_queue.json,standard_qa}; Bench QA proof/video publisher publish_cloth_standard_qa.py.
+
+
 ## 2026-11-17 second-fold terminal clearance
 School pilot adds10mm clearance through a quintic blend over the final quarter of the second-fold arc, then uses partial opening, vertical withdrawal and full opening above the stack. Earlier arc geometry retained; other scenes await a successful School native run before prior transfer.
 718 tests,14 skipped,422 subtests and all UI suites pass. Regenerated School native-grasp arc passes180 CAD command frames with2.098mm minimum table clearance. Native shape/contact/release validation remains pending.

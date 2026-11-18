@@ -2,6 +2,84 @@
   "about": "Every generated dataset: what it is, how it was made, where it lives. One entry per release or abandoned batch; status released | superseded | incomplete. Update it in the same commit as the HANDOFF entry. location.host is an SSH alias from the maintainers' ~/.ssh/config.",
   "datasets": [
     {
+      "name": "dex1_towel_counter_body_v1",
+      "status": "incomplete",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_counter_cloth_prior2x_v6",
+      "env_cfg": "dex130_cloth_g1d_counter",
+      "episodes": 1,
+      "frames": 1538,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "9772d22992d91d137f1f88ff3cf955f9719e6be8",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "286856a257a640bcb623ba06363d76d3cf92b247dc2539d35e61e729f938008b",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_counter_cloth_prior2x_v6",
+        "path": "lerobot/dex1_towel_counter_body_v1"
+      },
+      "validation": "Official LeRobot export/readback and independent raw audit passed; every numeric frame and three AV1 streams decoded and counted. Full recorded-action replay consumed 1538 commands exactly, native_task_success=False; complete QA remains incomplete because fresh grasp/normalized gripper state diverges (max 0.02413913 > 0.001).",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations"
+    },
+    {
+      "name": "dex1_towel_shanghai_body_v1",
+      "status": "incomplete",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_lab_cloth_2p5x_v10",
+      "env_cfg": "dex130_cloth_g1d_lab",
+      "episodes": 1,
+      "frames": 1351,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "f386357499cb2daaf4d27ab2bc477d9418599e4a",
+        "dirty": true,
+        "frozen_source_manifest_sha256": "4c0251c463c012771ebd13722be251c607dc5515b8dc25b9e83009d452e70801",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_lab_cloth_2p5x_v10",
+        "path": "lerobot/dex1_towel_shanghai_body_v1"
+      },
+      "validation": "Official LeRobot export/readback and independent raw audit passed; every numeric frame and three AV1 streams decoded and counted. Full recorded-action replay consumed 1351 commands exactly, native_task_success=False; complete QA remains incomplete because fresh grasp/normalized gripper state diverges (max 0.03611774 > 0.001).",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations"
+    },
+    {
+      "name": "dex1_towel_office_body_v1",
+      "status": "incomplete",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_cloth_2p5x_v9",
+      "env_cfg": "dex130_cloth_g1d",
+      "episodes": 1,
+      "frames": 1351,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "f386357499cb2daaf4d27ab2bc477d9418599e4a",
+        "dirty": true,
+        "frozen_source_manifest_sha256": "c1c5e3d45ed152f80c2acb7f7d4ce14a07862da0766660b201334ddf74a0f891",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_2p5x_v9",
+        "path": "lerobot/dex1_towel_office_body_v1"
+      },
+      "validation": "Official LeRobot export/readback and independent raw audit passed; every numeric frame and three AV1 streams decoded and counted. Full recorded-action replay consumed 1351 commands exactly, native_task_success=True; complete QA remains incomplete because fresh grasp/normalized gripper state diverges (max 0.03874954 > 0.001).",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations"
+    },
+    {
       "name": "rsi_openwam_x5_r6_round04",
       "status": "released",
       "created": "2026-11-02",

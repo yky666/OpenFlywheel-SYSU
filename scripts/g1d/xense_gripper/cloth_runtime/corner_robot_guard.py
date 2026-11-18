@@ -10,11 +10,15 @@ from . import model
 
 
 class RobotCollisionGuard:
-    def __init__(self, kinematics, root, profile):
+    def __init__(self, kinematics, root, profile, geometry=None):
         self.kinematics = kinematics
         self.table = float(profile["table_height_m"])
         self.bounds = np.asarray(profile["table_bounds_xy_m"])
-        self.geometry = source_geometry(SimpleNamespace(asset_name=model.asset_name()), margin=0.0001)
+        self.geometry = (
+            geometry
+            if geometry is not None
+            else source_geometry(SimpleNamespace(asset_name=model.asset_name()), margin=0.0001)
+        )
         self.pairs = np.unique(np.concatenate(list(self.geometry.self_pairs.values())), axis=0)
         rotation = kinematics.ROOT[:3, :3]
         from scipy.spatial.transform import Rotation

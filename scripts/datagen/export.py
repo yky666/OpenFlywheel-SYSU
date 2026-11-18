@@ -6,8 +6,8 @@ Run in the LeRobot env (lerobot==0.4.4 and h5py), repo root; nothing is uploaded
 Takes the first --episodes accepted episodes with distinct layouts (planned object poses) of the --run batches in
 order (repeat --run for batches of other hosts or scenes), stages them as data/<name>/<task>/<env_cfg>/data/*.hdf5
 (the converter's input; one folder per env config, converted in name order), converts into <first run>/lerobot/<name>,
-then checks every episode's length, instruction, and first and last frame against its HDF5 (--shards N: N converters
-on contiguous slices in parallel, joined by LeRobot's aggregate_datasets, for thousands of episodes). Fails instead of
+then checks episode lengths, instructions, all numeric frames and decoded video counts against HDF5. --shards N runs
+N converters on contiguous slices, joined by LeRobot's aggregate_datasets for thousands of episodes. Fails instead of
 shipping fewer or unverified episodes. Run scripts/datagen/audit.py on the result next.
 """
 
@@ -24,7 +24,17 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 CONVERTER = ROOT / "XPolicyLab/scripts/transform_lerobot_v30_format.py"
 CAMERAS = {"cam_high": "cam_head", "cam_left_wrist": "cam_left_wrist", "cam_right_wrist": "cam_right_wrist"}
-SAME = ("task", "plugin", "acceptance_version", "physics_dt", "fps", "cameras", "state_keys", "expert")
+SAME = (
+    "task",
+    "plugin",
+    "acceptance_version",
+    "physics_dt",
+    "fps",
+    "cameras",
+    "state_keys",
+    "expert",
+    "body_state_keys",
+)
 
 
 def layout_key(quality):
@@ -66,6 +76,9 @@ def convert(pattern, name, episodes, output):
     # (as in server run dirs): pin both to this repo.
     converter.DATA_ROOT, converter.ENV_CFG_ROOT = ROOT / "data", ROOT / "env_cfg"
     converter.ROBOT_INFO_PATH = ROOT / "env_cfg/robot/_robot_info.json"
+    from scripts.datagen.body_export import enable_if_declared
+
+    enable_if_declared(converter, pattern)
     # LeRobot's streaming encoder drops a frame whenever its 30-frame queue stays full for 0.1 s (it only logs), which
     # shifts every later frame of that video; with few CPUs (16 on a Slurm job, 11-10) AV1 falls behind. Unbounded
     # queues never drop: an episode buffers at most its own frames.
@@ -127,7 +140,7 @@ def verify(dataset_dir, name, chosen):
     import h5py
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
-    dataset = LeRobotDataset(name, root=dataset_dir)
+    dataset = LeRobotDataset(name, root=dataset_dir, video_backend="pyav")
     frames = sum(q["frames"] for _, q in chosen)
     if (dataset.num_episodes, dataset.num_frames) != (len(chosen), frames):
         raise ValueError(f"Converted {dataset.num_episodes} episodes / {dataset.num_frames} frames, expected {frames}")
@@ -139,6 +152,9 @@ def verify(dataset_dir, name, chosen):
         with h5py.File(path, "r") as f:
             state = np.concatenate([f[f"state/{k}s"][()] for k in quality["state_keys"]], axis=1)
             action = np.concatenate([f[f"action/{k}s"][()] for k in quality["state_keys"]], axis=1)
+        rows = dataset.hf_dataset.select(range(start, end))
+        np.testing.assert_allclose(np.asarray(rows["observation.state"]), state, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(np.asarray(rows["action"]), action, rtol=0, atol=1e-6)
         for row, relative in ((start, 0), (end - 1, quality["frames"] - 1)):
             frame = dataset[row]
             assert int(frame["episode_index"]) == index and int(frame["frame_index"]) == relative
@@ -146,7 +162,46 @@ def verify(dataset_dir, name, chosen):
             np.testing.assert_allclose(frame["action"].numpy(), action[relative], atol=1e-6)
             for camera in CAMERAS:
                 assert frame[f"observation.images.{camera}"].shape[0] == 3, camera
-    return dict(status="verified", episodes=dataset.num_episodes, frames=dataset.num_frames, fps=dataset.fps)
+    body_episodes = 0
+    for index, (path, quality) in enumerate(chosen):
+        if not quality.get("body_state_keys"):
+            continue
+        from scripts.datagen.body_export import body_arrays
+
+        with h5py.File(path, "r") as handle:
+            body_state, body_action = body_arrays(handle)
+        meta = dataset.meta.episodes[index]
+        start, end = int(meta["dataset_from_index"]), int(meta["dataset_to_index"])
+        rows = dataset.hf_dataset.select(range(start, end))
+        np.testing.assert_allclose(np.asarray(rows["observation.body_state"]), body_state, rtol=0, atol=1e-6)
+        np.testing.assert_allclose(np.asarray(rows["body_action"]), body_action, rtol=0, atol=1e-6)
+        body_episodes += 1
+    import av
+
+    video_frames = {}
+    for key in dataset.meta.video_keys:
+        total = 0
+        paths = sorted((dataset_dir / "videos" / key).rglob("*.mp4"))
+        if not paths:
+            raise ValueError(f"No encoded video files for {key}")
+        for video_path in paths:
+            with av.open(str(video_path)) as container:
+                stream = container.streams.video[0]
+                if stream.codec_context.name not in {"av1", "libdav1d"} or float(stream.average_rate) != dataset.fps:
+                    raise ValueError(f"Unexpected codec or frame rate: {video_path}")
+                total += sum(1 for _ in container.decode(video=0))
+        if total != frames:
+            raise ValueError(f"Decoded {total} video frames for {key}, expected {frames}")
+        video_frames[key] = total
+    return dict(
+        status="verified",
+        episodes=dataset.num_episodes,
+        frames=dataset.num_frames,
+        fps=dataset.fps,
+        body_episodes_verified=body_episodes,
+        all_numeric_frames_verified=frames,
+        decoded_video_frames=video_frames,
+    )
 
 
 def expert_line(expert):
@@ -225,10 +280,19 @@ def main():
     verification = verify(dataset_dir, args.name, chosen)
     shutil.rmtree(staging, ignore_errors=True)
     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")
-    provenance = [dict(raw=str(path.resolve()), **quality) for path, quality in chosen]
+    provenance = [dict(quality, raw=str(path.resolve())) for path, quality in chosen]
     (dataset_dir / "collection_quality.json").write_text(json.dumps(provenance, indent=2) + "\n")
     (dataset_dir / "export_verification.json").write_text(json.dumps(verification, indent=2) + "\n")
-    (dataset_dir / "README.md").write_text(card(args.name, config, chosen, verification))
+    text = card(args.name, config, chosen, verification)
+    if verification.get("body_episodes_verified"):
+        text += (
+            "\n## Body channels\n\n"
+            "`observation.body_state` and `body_action` preserve waist yaw, waist pitch (rad) "
+            "and total column height (m), sampled before each arm action. "
+            "Policies for this dataset require these body channels. Recorded expert phases "
+            "are retained as provenance for the native grasp observer.\n"
+        )
+    (dataset_dir / "README.md").write_text(text)
     print(f"Verified {verification['episodes']} episodes / {verification['frames']} frames: {dataset_dir}")
 
 

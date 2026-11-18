@@ -34,6 +34,7 @@ def eval_one_episode(TASK_ENV, model_client):
     env.run_dest = output
     frames, phases, held, hands, joints = [], [], [], [], []
     failure, recorder, grasp, probe, tactile, contacts = None, None, None, None, None, None
+    recorded = None
     try:
         view, garment = env.grasp.view(0)
         masses = view.get_masses().detach().cpu().numpy()
@@ -115,13 +116,26 @@ def eval_one_episode(TASK_ENV, model_client):
             return observation
 
         recorder = DemoRecorder(env, output, observe())
-        for controller in (first_fold_midline.actions, second_fold_corners.actions):
+        controllers = (first_fold_midline.actions, second_fold_corners.actions)
+        if os.environ.get("CLOTH_REPLAY_SOURCE"):
+            from scripts.g1d.xense_gripper.cloth_runtime.replay import RecordedActions
+
+            recorded = RecordedActions(os.environ["CLOTH_REPLAY_SOURCE"])
+            controllers = recorded.controllers
+            env.end_on_success = False
+            env.step_lim = max(env.step_lim, recorded.count + 1)
+        for stage, controller in enumerate(controllers):
             for action in controller(env, demo):
                 abort = output / "abort.request.json"
                 if abort.exists():
                     raise RuntimeError("Aurora cloth attempt interrupted " + abort.read_text())
-                grasp.command(action, limiter.arms)
-                executed = limiter(action)
+                if recorded is None:
+                    grasp.command(action, limiter.arms)
+                    executed = limiter(action)
+                else:
+                    grasp.command({key: value.copy() for key, value in action.items()}, limiter.arms)
+                    executed = action
+                    recorded.before(env, executed)
                 guard.check(executed, compliant_closing=True)
                 recorder.before(executed)
                 if tactile is not None:
@@ -129,6 +143,8 @@ def eval_one_episode(TASK_ENV, model_client):
                 env.take_action(executed)
                 monitor.last_payload = contacts.sample()
                 recorder.after(observe())
+                if recorded is not None:
+                    recorded.after()
                 probe.record()
                 grasp.check_retention()
                 frames.append(env.grasp.nodes(0).detach().cpu().numpy().copy())
@@ -153,7 +169,7 @@ def eval_one_episode(TASK_ENV, model_client):
                     break
             if env.is_episode_end():
                 break
-            if controller is first_fold_midline.actions:
+            if stage == 0:
                 rest = env.fold_rest
                 nodes = frames[-1]
                 target = np.c_[rest[:, 0], np.abs(rest[:, 1])]
@@ -166,7 +182,9 @@ def eval_one_episode(TASK_ENV, model_client):
         failure = repr(error)
         traceback.print_exc()
     finally:
-        successful = bool(failure is None and env.end_flag[0] and env.success[0] and env.fold_hold >= 30)
+        successful = bool(
+            failure is None and (env.end_flag[0] or recorded is not None) and env.success[0] and env.fold_hold >= 30
+        )
         summary = dict(
             frames=len(frames),
             phase=env.fold_phase,
@@ -196,6 +214,8 @@ def eval_one_episode(TASK_ENV, model_client):
                 recorder.finish(summary)
             except Exception as error:
                 artifact_errors.append(repr(error))
+        if recorded is not None:
+            recorded.save(output, successful, failure)
         env.success[0], env.end_flag[0] = successful, True
         if tactile is not None:
             try:
