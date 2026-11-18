@@ -297,6 +297,23 @@ class PhoneTask(JointSegments, PropProbe):
             if balanced is not None:
                 hand = balanced.update(hand, self.hand[arm.grip_key], row["fingers"], row["sensor_error"])
             yield self.command(arm, point, rotation, hand)
+        preload_frames = self.pinch_plan.get("post_contact_preload_frames", 0)
+        if type(preload_frames) is not int or not 0 <= preload_frames <= 90:
+            raise ValueError("Post-contact preload requires zero to ninety controls")
+        if preload_frames:
+            # Keep the wrist stationary while loading the opposed pads before lift.
+            # Every control retains the acquired native contact and slip gates.
+            if "target" not in self.gate.acquired:
+                raise GraspFailure("post_contact_preload_requires_verified_grip")
+            self.phase = "preload_verified_" + self.prop_label + "_grip"
+            for _ in range(preload_frames):
+                self.check_held()
+                centre, orientation, *_ = self.object("target")
+                if np.linalg.norm(centre + orientation.apply(reference) - anchor) > 0.01:
+                    raise GraspFailure("phone_displaced_during_close")
+                previous = self.hand[arm.grip_key]
+                hand = previous + np.clip(self.closed_hand - previous, -0.001, 0.001)
+                yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         # Reconfirm after entering verify_grip so its native material-point
         # anchor is measured before lift, including after early closure stop.

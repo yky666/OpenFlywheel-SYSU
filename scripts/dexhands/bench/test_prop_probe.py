@@ -90,6 +90,67 @@ class PropScopeTests(unittest.TestCase):
         np.testing.assert_array_equal(expert.grasp_hand["right"], action["right_hand"])
         self.assertLess(float(np.max(action["right_hand"])), 0.4)
 
+    def test_flat_prop_preload_keeps_wrist_fixed_and_stops_on_contact_loss(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
+        from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+        for lost in [False, True]:
+            with self.subTest(lost=lost):
+                expert = PhoneTask.__new__(PhoneTask)
+                names = ["r_thumb_" + str(i) for i in range(4)] + ["r_index_" + str(i) for i in range(4)]
+                arm = SimpleNamespace(
+                    arm_key="right", grip_key="right_hand", robot=SimpleNamespace(gripper_joints_name=names)
+                )
+                expert.hand = {"right_hand": np.zeros(8)}
+                expert.grasp_hand = {}
+                expert.open_hand, expert.closed_hand = np.zeros(8), np.full(8, 0.4)
+                expert.profile = SimpleNamespace(closed=expert.closed_hand)
+                expert.pinch_plan = {"post_contact_preload_frames": 3}
+                expert.closure_path = None
+                expert.grasp_digits = ("thumb", "index")
+                expert.gate = GraspGate(hold_frames=2)
+                expert.env = SimpleNamespace(take_action_cnt=[0])
+                expert.object = Mock(return_value=(np.zeros(3), Rotation.identity()))
+                row = dict(
+                    fingers=["thumb", "index"], sensor_error=None, upright_deg=0.0, relative=[0, 0, 0], height=0.0
+                )
+                expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
+
+                def check():
+                    if "target" in expert.gate.acquired:
+                        expert.gate.require_held("target", row)
+
+                expert.check_held = check
+
+                def command(arm, point, rotation, hand):
+                    np.testing.assert_array_equal(point, np.zeros(3))
+                    expert.hand[arm.grip_key] = hand.copy()
+                    return hand.copy()
+
+                expert.command = command
+                motions = expert.close_pinch(arm, np.zeros(3), Rotation.identity())
+                previous = np.zeros(8)
+                preloads = 0
+                try:
+                    for action in motions:
+                        expert.env.take_action_cnt[0] += 1
+                        if expert.phase.startswith("preload_verified_"):
+                            self.assertLessEqual(float(np.max(np.abs(action - previous))), 0.00100001)
+                            preloads += 1
+                            if lost:
+                                row["fingers"] = ["thumb"]
+                        previous = action.copy()
+                except GraspFailure:
+                    self.assertTrue(lost)
+                    self.assertEqual(preloads, 1)
+                else:
+                    self.assertFalse(lost)
+                    self.assertEqual(preloads, 3)
+                    self.assertEqual(expert.gate.acquired, {"target"})
+
     def test_closure_material_reference_preserves_ten_mm_slip_guard(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -395,9 +456,14 @@ class PropScopeTests(unittest.TestCase):
 
         names = ["l_thumb_cmc_flex", "l_index_finger_mcp_flex"]
         left = SimpleNamespace(
+            key=SimpleNamespace(data=SimpleNamespace(joint_pos=np.zeros((1, 2)))),
             arm_key="left",
             grip_key="left_hand",
-            robot=SimpleNamespace(gripper_joints_name=names, hand_limits=lambda: np.array([[-1, 2], [-1, 2]])),
+            robot=SimpleNamespace(
+                gripper_joints_name=names,
+                gripper_joint_indices=[0, 1],
+                hand_limits=lambda: np.array([[-1, 2], [-1, 2]]),
+            ),
         )
         right = SimpleNamespace(arm_key="right", grip_key="right_hand")
         proposal = dict(pinch_midpoint_hand_frame_m=[0.03, -0.065, -0.12], pinch_axis_hand_frame=[-1, 0, 0])
@@ -418,11 +484,19 @@ class PropScopeTests(unittest.TestCase):
             grasp_closures={},
             telemetry=telemetry,
             table=0.715,
-            case={"cap_grasp_frames": {"left": {"allow_intended_precontact": True}}},
+            case={
+                "cap_grasp_frames": {
+                    "left": {
+                        "allow_intended_precontact": True,
+                        "closure_mode": "cylindrical_contact_latched",
+                        "stop_on_first_contact": True,
+                    }
+                }
+            },
             arm_by_side=dict(left=left, right=right),
             set_contact_scope=Mock(),
             refresh_screw_scene_geometry=Mock(),
-            align_first_contact=align,
+            align_first_contact=Mock(side_effect=align),
             proposals={"left": {"open": proposal}},
             open_by_side={"left": np.zeros(2)},
             closed_by_side={"left": np.ones(2)},
@@ -437,6 +511,7 @@ class PropScopeTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(GraspFailure, "left_body_not_stable"):
             list(BimanualScrewProbe.actions(expert))
+        self.assertEqual(expert.align_first_contact.call_count, 1)
         self.assertEqual(move.call_count, 3)
         self.assertTrue(all(call.args[0] is left for call in move.call_args_list))
 

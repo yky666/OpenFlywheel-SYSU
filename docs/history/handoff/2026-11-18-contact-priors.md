@@ -1,0 +1,13 @@
+# Wuji2.2 contact-aware priors
+
+Development is under /data0/yangkaiyuan/roborsr-20847/worktrees/wuji22-contact-priors on21231.
+
+Latest source939 native folder789 and phone973 lost opposed loaded contact during trial lift. Cap safe-preshape1238–1251 reached right alignment, but unilateral index contact increased bottle tilt and left load was lost. Full native and standardQA remain0/20.
+
+Four task expert_motion_prior.json files carry per-phase natural language, palm and five-finger roles, measurable exit conditions and recovery actions. Task-specific clips are empty and text is explicitly an engineering proposal. OakInk2 and DexCap support annotation and retargeting methodology. A DexCap bimanual reference frame at3s was inspected for generic two-hand object handling only. No contact forces were inferred from it.
+
+Opt-in stop_on_first_contact uses existing native first-contact alignment while retaining cylindrical closure. Cup candidates stop the final alignment at native contact and avoid a rigid recenter into the contacted object. Flat-prop post_contact_preload_frames retains wrist pose, limits each extra finger command increment to0.001rad, checks existing native contact/slip and10mm material displacement, then reconfirms consecutive grip before lift.
+
+CPU and native receipts are appended after execution.
+
+Validation on21231 data0 worktree completed. Focused76 passed and4 subtests. bash scripts/check.sh 939e58b6 produced627 passed,9 skipped,124 subtests, and the same3 baseline platform failures in test_split and test_asset_store. Ruff and whitespace checks passed. Four prior records passed JSON/per-hand completeness validation. GPU trials remain pending admission at this commit.

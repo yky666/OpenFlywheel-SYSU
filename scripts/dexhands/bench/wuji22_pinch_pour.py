@@ -569,25 +569,35 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                         hand_start + (step + 1) / 60 * (hand - hand_start),
                         joint_target=home_q,
                     )
+            contact_aligned = False
             for goal, phase, frames in [
                 (approach + [0, 0, hover_height], "hover_", 120),
                 (approach, "approach_", 90),
                 (point, "align_", 90),
             ]:
-                yield from self.move(arm, goal, rotation, hand, frames, phase + label)
-                yield from self.wait_pose(arm, label, goal, rotation)
+                if phase == "align_" and self.case_frames.get(label, {}).get("stop_on_first_contact", False):
+                    from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
+
+                    point, rotation = yield from BimanualScrewProbe.align_first_contact(
+                        self, arm, label, goal, rotation, hand
+                    )
+                    contact_aligned = bool(self.telemetry.sample()[label]["fingers"])
+                    self.rotations[index] = rotation
+                else:
+                    yield from self.move(arm, goal, rotation, hand, frames, phase + label)
+                    yield from self.wait_pose(arm, label, goal, rotation)
             current, current_rotation, *_ = self.object(label)
             correction = current[:2] - point[:2]
             if np.linalg.norm(correction) > 0.02:
                 raise GraspFailure("cup_displaced_before_close_" + label)
-            if self.case.get("follow_cup_pose_before_close", False):
+            if not contact_aligned and self.case.get("follow_cup_pose_before_close", False):
                 point, rotation = measured_object_grasp_pose(
                     point, rotation, reference_centre, reference_rotation, current, current_rotation
                 )
                 self.rotations[index] = rotation
                 yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_pose_" + label)
                 yield from self.wait_pose(arm, label, point, rotation)
-            elif np.linalg.norm(correction) > 0.003:
+            elif not contact_aligned and np.linalg.norm(correction) > 0.003:
                 point = np.r_[current[:2], point[2]]
                 yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
                 yield from self.wait_pose(arm, label, point, rotation)

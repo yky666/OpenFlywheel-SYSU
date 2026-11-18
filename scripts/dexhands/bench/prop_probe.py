@@ -664,7 +664,9 @@ class BimanualScrewProbe(PropProbe):
             point, rotation = target_pose(np.zeros(3))
             self.precontact_side = None
             self.set_contact_scope(side)
-            if closure_mode in {"bounded_power_wrap", "cylindrical_contact_latched"}:
+            if closure_mode in {"bounded_power_wrap", "cylindrical_contact_latched"} and not frame.get(
+                "stop_on_first_contact", False
+            ):
                 # An enveloping grasp can touch with a middle finger before the
                 # thumb arrives. Preserve the screened cylinder reference while
                 # native displacement and forbidden-contact gates stay active.
