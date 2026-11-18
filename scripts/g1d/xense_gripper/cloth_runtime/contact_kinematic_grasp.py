@@ -43,6 +43,34 @@ def largest_material_contact_patch(ids, rest, spacing):
     return ids[best]
 
 
+def sample_contact_patches(contacts, rest_y, require_layers):
+    """Keep qualified legacy boundaries and restore full contact patches after layer loss."""
+    sampled = []
+    for available in contacts:
+        ids = available[:: max(1, len(available) // 12)][:12]
+        if require_layers:
+            ids = torch.unique(
+                torch.cat(
+                    [
+                        ids,
+                        available[torch.argmin(rest_y[available])][None],
+                        available[torch.argmax(rest_y[available])][None],
+                    ]
+                )
+            )
+            for sign in [-1, 1]:
+                eligible = available[rest_y[available] * sign > 0.001]
+                if len(eligible) and not bool((rest_y[ids] * sign > 0.001).any()):
+                    ids = torch.cat([ids, eligible[:1]])
+        sampled.append(ids)
+    if require_layers:
+        retained = torch.unique(torch.cat(sampled))
+        counts = [int((rest_y[retained] * sign > 0.008).sum()) for sign in [-1, 1]]
+        if min(counts) < 4:
+            return contacts
+    return sampled
+
+
 class ContactKinematicGrasp:
     def __init__(self, env, probe, dest):
         self.env = env
@@ -258,11 +286,8 @@ class ContactKinematicGrasp:
                         continue
                 groups = []
                 used = []
-                for ids, entry, p in [(neg, low[3], low[4]), (pos, high[3], high[4])]:
-                    available = ids
-                    # Both connected finite-area layer patches have already passed
-                    # contact qualification. Preserve their actual boundary nodes.
-                    ids = available if require_layers else ids[:: max(1, len(ids) // 12)][:12]
+                sampled = sample_contact_patches([neg, pos], self.rest_y, require_layers)
+                for ids, entry, p in [(sampled[0], low[3], low[4]), (sampled[1], high[3], high[4])]:
                     if used:
                         ids = ids[~torch.isin(ids, torch.cat(used))]
                     if not len(ids):

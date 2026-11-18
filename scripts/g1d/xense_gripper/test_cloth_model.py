@@ -632,33 +632,59 @@ def test_first_fold_terminal_clearance_changes_only_the_final_quarter(monkeypatc
             arc()
 
 
-def test_two_layer_attachment_retains_the_entire_qualified_contact_patch():
+def test_contact_sampling_preserves_qualified_boundaries_and_restores_lost_layers():
     import ast
     from pathlib import Path
+    from types import SimpleNamespace
 
     import numpy as np
 
     source = Path(__file__).with_name("cloth_runtime") / "contact_kinematic_grasp.py"
     tree = ast.parse(source.read_text())
-    assignment = next(
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Assign)
-        and isinstance(node.value, ast.IfExp)
-        and isinstance(node.value.test, ast.Name)
-        and node.value.test.id == "require_layers"
+    helper = next(
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "sample_contact_patches"
     )
-    module = ast.fix_missing_locations(ast.Module(body=[assignment], type_ignores=[]))
+    scope = dict(torch=SimpleNamespace(cat=np.concatenate, unique=np.unique, argmin=np.argmin, argmax=np.argmax))
+    exec(compile(ast.Module(body=[helper], type_ignores=[]), str(source), "exec"), scope)
+    sample = scope["sample_contact_patches"]
     available = np.arange(62)
     rest_y = np.r_[np.full(58, -0.015), np.full(4, 0.015)]
-    scope = dict(available=available, ids=available, require_layers=True)
-    exec(compile(module, str(source), "exec"), scope)
-    np.testing.assert_array_equal(scope["ids"], available)
-    assert [int(np.sum(rest_y[scope["ids"]] * sign > 0.008)) for sign in [-1, 1]] == [58, 4]
-    scope.update(ids=available, require_layers=False)
-    exec(compile(module, str(source), "exec"), scope)
-    np.testing.assert_array_equal(scope["ids"], available[:: max(1, len(available) // 12)][:12])
-    assert len(scope["ids"]) == 12
+    np.testing.assert_array_equal(sample([available], rest_y, True)[0], available)
+    np.testing.assert_array_equal(sample([available], rest_y, False)[0], available[::5][:12])
+
+    # Recorded Counter contact groups retain the exact accepted 13/4 boundary.
+    negative = np.array(
+        [
+            25299,
+            25538,
+            25539,
+            25540,
+            25778,
+            25779,
+            25780,
+            25781,
+            26020,
+            26021,
+            26022,
+            26260,
+            26261,
+            26262,
+            26263,
+            26501,
+            26502,
+            26503,
+            26504,
+            26743,
+            26744,
+            26986,
+        ]
+    )
+    positive = np.array([33495, 33496, 33736, 33977])
+    rest_y = (np.arange(58081) // 241 - 120) * 0.00125
+    sampled = sample([negative, positive], rest_y, True)
+    np.testing.assert_array_equal(sampled[0], np.r_[negative[:12], negative[-1]])
+    np.testing.assert_array_equal(sampled[1], positive)
+    assert [int(np.sum(rest_y[np.concatenate(sampled)] * sign > 0.008)) for sign in [-1, 1]] == [13, 4]
 
 
 def test_two_layer_capture_requires_the_actual_retained_nodes_to_match_data_qa():
