@@ -12,7 +12,7 @@ from scipy.spatial.transform import Rotation
 
 from scripts.dexhands.bench import beans_demo as base
 from scripts.dexhands.bench.beans_feedback import FeedbackPour
-from scripts.dexhands.bench.contact_control import ClosureTrajectory
+from scripts.dexhands.bench.contact_control import ClosureTrajectory, measured_object_grasp_pose
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.hand_mesh_screen import HandMeshScreen, native_table, object_hull
 from scripts.dexhands.bench.joint_segments import JointSegments
@@ -41,12 +41,6 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
         desired_centre,
         turn * cup_rotation,
     )
-
-
-def measured_object_grasp_pose(point, hand_rotation, reference_centre, reference_rotation, centre, rotation):
-    """Retain the measured object-relative grasp after rigid object motion."""
-    turn = rotation * reference_rotation.inv()
-    return np.asarray(centre) + turn.apply(np.asarray(point) - reference_centre), turn * hand_rotation
 
 
 def upright_lift_pose(tcp, hand_rotation, centre, cup_rotation, vertical_lead):

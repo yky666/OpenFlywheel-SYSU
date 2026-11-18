@@ -3,6 +3,12 @@
 import numpy as np
 
 
+def measured_object_grasp_pose(point, hand_rotation, reference_centre, reference_rotation, centre, rotation):
+    """Retain the measured object-relative grasp after rigid object motion."""
+    turn = rotation * reference_rotation.inv()
+    return np.asarray(centre) + turn.apply(np.asarray(point) - reference_centre), turn * hand_rotation
+
+
 def grasp_feature_relative(centre, object_rotation, local_feature, hand_position, hand_rotation):
     """Track the registered material grasp point, retaining rotation about it."""
     feature = np.asarray(local_feature, dtype=float)

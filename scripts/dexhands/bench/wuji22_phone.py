@@ -9,7 +9,12 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from scripts.dexhands.bench import beans_demo as base
-from scripts.dexhands.bench.contact_control import BalancedContactClosure, ClosureTrajectory, ContactClosure
+from scripts.dexhands.bench.contact_control import (
+    BalancedContactClosure,
+    ClosureTrajectory,
+    ContactClosure,
+    measured_object_grasp_pose,
+)
 from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
 from scripts.dexhands.bench.joint_segments import JointSegments
 from scripts.dexhands.bench.prop_probe import BimanualScrewProbe, PropProbe
@@ -445,6 +450,15 @@ class PhoneTask(JointSegments, PropProbe):
         ]:
             yield from self.move(arm, goal, rotation, self.open_hand, frames, phase)
             yield from self.wait_pose(arm, "target", goal, rotation)
+        if self.pinch_plan.get("follow_object_pose_before_close", False):
+            current_centre, current_rotation, *_ = self.object("target")
+            point, rotation = measured_object_grasp_pose(
+                point, rotation, centre, object_rotation, current_centre, current_rotation
+            )
+            yield from self.move(
+                arm, point, rotation, self.open_hand, 45, "align_measured_" + self.prop_label + "_grasp"
+            )
+            yield from self.wait_pose(arm, "target", point, rotation)
         yield from self.close_pinch(arm, point, rotation)
         lift = point + [0, 0, lift_height]
         yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_" + self.prop_label)
