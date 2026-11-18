@@ -502,6 +502,13 @@ class NativeWujiScrewTests(unittest.TestCase):
         ScrewTask.maintain_grip_force(expert, "right", "target", "cap_force_target_n")
         np.testing.assert_array_equal(expert.hand["right_hand"], [0, 0.001])
         expert.env.take_action_cnt[0] += 1
+        expert.case["balance_grip_force"] = True
+        expert.case["cap_force_target_n"] = 5.0
+        ScrewTask.maintain_grip_force(expert, "right", "target", "cap_force_target_n")
+        # Both digits are below the requested force. Advancing only the weaker
+        # opposing digit avoids pushing the cap away with the stronger thumb.
+        np.testing.assert_array_equal(expert.hand["right_hand"], [0, 0.002])
+        self.assertEqual(expert.planning_reports["cap_grip_force_feedback"]["advancing_digits"], ["index"])
         ScrewTask.maintain_grip_force(expert)
         np.testing.assert_array_equal(expert.hand["left_hand"], [0, 0.002])
         expert.env.take_action_cnt[0] += 1

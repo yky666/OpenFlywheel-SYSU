@@ -379,9 +379,18 @@ class ScrewTask(BimanualScrewProbe):
                 or np.any(closed > limits[:, 1])
             ):
                 raise ValueError("Grip-force target must fit registered native finger joint bounds")
+        balance = self.case.get("balance_grip_force", False)
+        active_digits = set(self.case.get("grasp_contact_groups", {}).get(label, indices))
+        if not active_digits or not active_digits <= set(indices):
+            raise ValueError("Registered opposed digits required for grip-force balance")
+        weakest_force = min(forces[digit] for digit in active_digits)
+        advancing = []
         for digit, columns in indices.items():
+            if balance and (digit not in active_digits or forces[digit] > weakest_force):
+                continue
             if forces[digit] < target_force:
                 target[columns] += np.clip(closed[columns] - target[columns], -0.001, 0.001)
+                advancing.append(digit)
         self.grasp_hand[arm.arm_key] = target.copy()
         self.hand[arm.grip_key] = target.copy()
         setattr(self, side + "_grip_force_feedback_step", step)
@@ -390,6 +399,8 @@ class ScrewTask(BimanualScrewProbe):
             measured_force_n=forces,
             minimum_force_target_n=target_force,
             max_joint_increment_rad=0.001,
+            balanced_force_feedback=bool(balance),
+            advancing_digits=advancing,
             feedback_closed_positions_rad=closed.tolist(),
             native_substeps=len(payload["batches"]),
         )
