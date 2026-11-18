@@ -78,6 +78,61 @@ class JointSegmentsTests(unittest.TestCase):
         self.assertEqual(expert.table, expert.telemetry.table)
         self.assertEqual(expert.gate.required_digits, {"source_cup": {"thumb", "index"}})
 
+    def test_cup_stops_on_approach_contact_without_chasing_the_object(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.grasp_gate import GraspFailure
+        from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+        contact_point = np.array([0.08, 0, 0.1])
+        arm = SimpleNamespace(
+            arm_key="left_arm",
+            grip_key="left_hand",
+            q=lambda: np.zeros(7),
+            grasp_point=lambda: contact_point.copy(),
+            pose=lambda: (contact_point.copy(), Rotation.identity()),
+        )
+        row = {"fingers": []}
+        calls = []
+
+        def move(*args):
+            calls.append(args)
+            if len(calls) == 2:
+                row["fingers"] = ["thumb"]
+            yield {}
+
+        def wait_pose(*args):
+            yield from ()
+
+        expert = SimpleNamespace(
+            arms=[arm],
+            hold={},
+            objects=["source_cup"],
+            plan=lambda *args: (np.zeros(3), Rotation.identity(), np.array([0.1, 0, 0.1])),
+            object=lambda *args: (np.zeros(3), Rotation.identity(), np.ones(3), 0, 1),
+            case_frames={"source_cup": {"stop_on_first_contact": True}},
+            case={"follow_cup_pose_before_close": True},
+            rotations=[Rotation.identity()],
+            open_by_arm={"left_arm": np.zeros(8)},
+            hand={"left_hand": np.zeros(8)},
+            env=SimpleNamespace(take_action_cnt=[1]),
+            planning_reports={},
+            check_held=Mock(),
+            command=Mock(return_value={}),
+            move=move,
+            wait_pose=wait_pose,
+            telemetry=SimpleNamespace(sample=lambda: {"source_cup": row}),
+            close_pinch=Mock(side_effect=GraspFailure("pinch_boundary")),
+        )
+        with self.assertRaisesRegex(GraspFailure, "pinch_boundary"):
+            list(OpposedPinchPour.actions(expert))
+        self.assertEqual(len(calls), 2)
+        np.testing.assert_allclose(expert.close_pinch.call_args.args[2], contact_point)
+        self.assertEqual(expert.planning_reports["source_cup_first_contact"]["approach_stage"], "approach")
+
     def test_reference_arrives_without_exceeding_existing_conservative_rates(self):
         start, goal = np.zeros(7), np.array([1.5, -0.8, 0.2, -2.0, 0.4, -0.4, 0.1])
         samples = np.array([start, *[q for q, _ in segment_references(start, goal, 60)]])

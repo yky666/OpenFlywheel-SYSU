@@ -304,7 +304,7 @@ class PhoneTask(JointSegments, PropProbe):
             # Keep the wrist stationary while loading the opposed pads before lift.
             # Every control retains the acquired native contact and slip gates.
             if "target" not in self.gate.acquired:
-                raise GraspFailure("post_contact_preload_requires_verified_grip")
+                yield from self.wait_for_grasp(arm, "target", rotation, point, "grip")
             self.phase = "preload_verified_" + self.prop_label + "_grip"
             for _ in range(preload_frames):
                 self.check_held()

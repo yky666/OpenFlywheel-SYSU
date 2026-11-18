@@ -578,19 +578,23 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 (approach, "approach_", 90),
                 (point, "align_", 90),
             ]:
-                if phase == "align_" and self.case_frames.get(label, {}).get("stop_on_first_contact", False):
+                if self.case_frames.get(label, {}).get("stop_on_first_contact", False):
                     from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
 
-                    point, rotation = yield from BimanualScrewProbe.align_first_contact(
+                    contact_point, contact_rotation = yield from BimanualScrewProbe.align_first_contact(
                         self, arm, label, goal, rotation, hand
                     )
                     contact_aligned = bool(self.telemetry.sample()[label]["fingers"])
-                    self.rotations[index] = rotation
+                    if contact_aligned:
+                        point, rotation = contact_point, contact_rotation
+                        self.rotations[index] = rotation
+                        self.planning_reports[label + "_first_contact"]["approach_stage"] = phase.rstrip("_")
+                        break
                 else:
                     yield from self.move(arm, goal, rotation, hand, frames, phase + label)
                     yield from self.wait_pose(arm, label, goal, rotation)
             current, current_rotation, *_ = self.object(label)
-            correction = current[:2] - point[:2]
+            correction = current[:2] - reference_centre[:2]
             if np.linalg.norm(correction) > 0.02:
                 raise GraspFailure("cup_displaced_before_close_" + label)
             if not contact_aligned and self.case.get("follow_cup_pose_before_close", False):

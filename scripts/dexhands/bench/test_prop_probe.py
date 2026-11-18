@@ -97,8 +97,8 @@ class PropScopeTests(unittest.TestCase):
         from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
         from scripts.dexhands.bench.wuji22_phone import PhoneTask
 
-        for lost in [False, True]:
-            with self.subTest(lost=lost):
+        for initial_empty, lost in [(False, False), (False, True), (True, False)]:
+            with self.subTest(lost=lost, initial_empty=initial_empty):
                 expert = PhoneTask.__new__(PhoneTask)
                 names = ["r_thumb_" + str(i) for i in range(4)] + ["r_index_" + str(i) for i in range(4)]
                 arm = SimpleNamespace(
@@ -115,7 +115,11 @@ class PropScopeTests(unittest.TestCase):
                 expert.env = SimpleNamespace(take_action_cnt=[0])
                 expert.object = Mock(return_value=(np.zeros(3), Rotation.identity()))
                 row = dict(
-                    fingers=["thumb", "index"], sensor_error=None, upright_deg=0.0, relative=[0, 0, 0], height=0.0
+                    fingers=[] if initial_empty else ["thumb", "index"],
+                    sensor_error=None,
+                    upright_deg=0.0,
+                    relative=[0, 0, 0],
+                    height=0.0,
                 )
                 expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
 
@@ -137,6 +141,8 @@ class PropScopeTests(unittest.TestCase):
                 try:
                     for action in motions:
                         expert.env.take_action_cnt[0] += 1
+                        if initial_empty and expert.phase == "verify_grip_target":
+                            row["fingers"] = ["thumb", "index"]
                         if expert.phase.startswith("preload_verified_"):
                             self.assertLessEqual(float(np.max(np.abs(action - previous))), 0.00100001)
                             preloads += 1
