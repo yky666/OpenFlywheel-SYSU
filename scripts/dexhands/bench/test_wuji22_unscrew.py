@@ -170,6 +170,37 @@ class NativeWujiScrewTests(unittest.TestCase):
             with self.assertRaisesRegex(GraspFailure, "no_source_clear_cap_grasp_servo"):
                 ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
 
+    def test_first_contact_servo_preserves_contact_tcp_offset(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+
+        import numpy as np
+        from scipy.spatial.transform import Rotation
+
+        from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+        cap = [np.array([0.01, 0, 0]), Rotation.identity()]
+        arm = SimpleNamespace(arm_key="right_arm", ik=Mock(return_value=np.zeros(7)), q=lambda: np.zeros(7))
+        expert = SimpleNamespace(
+            case={"cap_grasp_frames": {"right": {"stop_on_first_contact": True}}},
+            cap_grasp_servo=None,
+            telemetry=SimpleNamespace(bodies=lambda: {"cap": cap}),
+            refresh_screw_geometry=Mock(),
+            arm_mesh_guard=SimpleNamespace(certify_direct=Mock(return_value=True), report={}),
+            planning_reports={},
+        )
+        trial = SimpleNamespace(hold={}, hand={}, bias={}, velocity={})
+        with patch(
+            "scripts.dexhands.bench.joint_segments.preview_motor_command",
+            return_value=({"right_arm": np.zeros(7)}, trial),
+        ):
+            ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+            np.testing.assert_allclose(arm.ik.call_args.args[0], np.zeros(3))
+            cap[0] += [0, 0.0005, 0]
+            cap[1] = Rotation.from_euler("z", 0.02)
+            ScrewTask.grasp_command(expert, arm, np.zeros(3), Rotation.identity(), np.zeros(20))
+            np.testing.assert_allclose(arm.ik.call_args.args[0], cap[0] + cap[1].apply([-0.01, 0, 0]))
+
     def test_thread_stroke_uses_live_cap_orbit_and_actual_motor_clearance(self):
         from types import SimpleNamespace
         from unittest.mock import Mock, patch

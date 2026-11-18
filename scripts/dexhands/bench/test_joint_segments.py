@@ -41,6 +41,7 @@ class JointSegmentsTests(unittest.TestCase):
         self.assertEqual(guard.scene_allowed_pairs, [])
 
     def test_cup_constructor_preserves_native_table_height_for_pour_stage(self):
+        import json
         from types import SimpleNamespace
         from unittest.mock import patch
 
@@ -48,17 +49,34 @@ class JointSegmentsTests(unittest.TestCase):
 
         def initialize(expert, env):
             expert.model = "g1d_wuji_hand2_2"
-            expert.telemetry = SimpleNamespace(table=0.715)
+            expert.telemetry = SimpleNamespace(
+                table=0.715,
+                mapping={"left": {}, "right": {}},
+                robot_root="/robot",
+                paths={"source_cup": "/source", "target_cup": "/target"},
+            )
             expert.arms = []
 
         with (
             patch.object(cup.FeedbackPour, "__init__", initialize),
-            patch.dict(cup.os.environ, {"ROBORSR_CASE_JSON": '{"cup_pinch_proposals": {}}'}),
+            patch.dict(
+                cup.os.environ,
+                {
+                    "ROBORSR_CASE_JSON": json.dumps(
+                        dict(
+                            cup_pinch_proposals={},
+                            grasp_contact_groups={"source_cup": ["thumb", "index", "middle"]},
+                            required_grasp_digits={"source_cup": ["thumb", "index"]},
+                        )
+                    ),
+                },
+            ),
             patch.object(cup, "native_table", return_value=(None, [])),
             patch("scripts.dexhands.bench.arm_mesh_guard.ArmMeshGuard"),
         ):
             expert = cup.OpposedPinchPour(SimpleNamespace())
         self.assertEqual(expert.table, expert.telemetry.table)
+        self.assertEqual(expert.gate.required_digits, {"source_cup": {"thumb", "index"}})
 
     def test_reference_arrives_without_exceeding_existing_conservative_rates(self):
         start, goal = np.zeros(7), np.array([1.5, -0.8, 0.2, -2.0, 0.4, -0.4, 0.1])

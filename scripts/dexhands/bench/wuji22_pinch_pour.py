@@ -81,7 +81,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             raise ValueError("Only Wuji2.2 is currently admitted")
         case = json.loads(os.environ["ROBORSR_CASE_JSON"])
         self.case = case
-        self.gate = GraspGate(required_digits=case.get("grasp_contact_groups"))
+        self.gate = GraspGate(
+            required_digits=case.get("required_grasp_digits", case.get("grasp_contact_groups")),
+            allowed_digits=case.get("grasp_contact_groups"),
+        )
         self.proposals = case["cup_pinch_proposals"]
         if case.get("grasp_contact_groups"):
             self.telemetry.intended_pairs = {

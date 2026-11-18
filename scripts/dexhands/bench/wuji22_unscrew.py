@@ -402,9 +402,16 @@ class ScrewTask(BimanualScrewProbe):
 
         cap_point, cap_rotation = self.telemetry.bodies()["cap"]
         if self.cap_grasp_servo is None:
-            self.cap_grasp_servo = (np.asarray(point).copy(), rotation, cap_rotation.inv() * rotation)
-        previous_point, previous_rotation, offset = self.cap_grasp_servo
-        delta = np.asarray(cap_point) - previous_point
+            frame = getattr(self, "case", {}).get("cap_grasp_frames", {}).get("right", {})
+            contact_offset = (
+                cap_rotation.inv().apply(np.asarray(point) - cap_point)
+                if frame.get("stop_on_first_contact", False)
+                else np.zeros(3)
+            )
+            self.cap_grasp_servo = (np.asarray(point).copy(), rotation, cap_rotation.inv() * rotation, contact_offset)
+        previous_point, previous_rotation, offset, contact_offset = self.cap_grasp_servo
+        desired_point = np.asarray(cap_point) + cap_rotation.apply(contact_offset)
+        delta = desired_point - previous_point
         distance = float(np.linalg.norm(delta))
         target_point = previous_point + delta * min(1.0, 0.001 / max(distance, 1e-12))
         desired_rotation = cap_rotation * offset
@@ -426,7 +433,7 @@ class ScrewTask(BimanualScrewProbe):
             raise GraspFailure("no_source_clear_cap_grasp_servo")
         for name in ["hold", "hand", "bias", "velocity"]:
             setattr(self, name, getattr(trial, name))
-        self.cap_grasp_servo = (target_point, target_rotation, offset)
+        self.cap_grasp_servo = (target_point, target_rotation, offset, contact_offset)
         return action
 
     def wait_for_grasp(self, arm, label, rotation, point, stage, frames=90):
