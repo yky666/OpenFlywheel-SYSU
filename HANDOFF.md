@@ -1,3 +1,6 @@
+## 2026-11-18 pending replay metrics
+Pending standard-QA episodes now display a pending deviation message until actual finite replay metrics exist. Added pending and completed metric regressions. This keeps counter native5/5 and standard4/5 progress readable while its approved-station exact action replays finish.
+
 ## 2026-11-18 rack QA caption and station diagnostic
 The folder-video caption previously overwrote full-standard acceptance with hardcoded pending text. It now follows actual dataset/replay qualification and distinguishes station-variant diagnostics in both the selector and player label. Four canonical scene videos and all five data gates are public. Counter physical successes at the shifted8cm station remain excluded pending registration reconciliation. Added full-QA/native-only/debug/station-variant caption regressions.
 

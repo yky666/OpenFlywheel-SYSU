@@ -86,8 +86,9 @@ function renderCase() {
     body.append(el('p', '', String(qa.frames) + ' 帧 · 三路 RGB · state/action 各' + (qa.stateShape?.[1] || 16) + '维 · 30 Hz' + (qa.bodyChannels && !qa.stateShape ? ' · 腰部与升降 state/action 各3维' : '')));
     const phases = { collect: '标准采集', loader_audit: '官方加载与原生审计', replay: '记录动作重放', export: '官方 LeRobot 导出', dataset_audit: '独立数据审计' };
     qa.phases.forEach(p => body.append(el('p', '', (p.passed ? '✓ ' : p.status === 'failed' ? '未通过 ' : '待验 ') + (phases[p.name] || p.name))));
-    if (qa.bodyChannels) body.append(el('p', '', '机械臂最大偏差 ' + Number(qa.maxArmStateDeviation).toExponential(3) + ' rad · 夹爪归一化状态最大偏差 ' + Number(qa.maxGripperStateDeviation).toExponential(3)));
-    else body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
+    if (qa.bodyChannels && Number.isFinite(qa.maxArmStateDeviation) && Number.isFinite(qa.maxGripperStateDeviation)) body.append(el('p', '', '机械臂最大偏差 ' + Number(qa.maxArmStateDeviation).toExponential(3) + ' rad · 夹爪归一化状态最大偏差 ' + Number(qa.maxGripperStateDeviation).toExponential(3)));
+    else if (Number.isFinite(qa.maxStateDeviation)) body.append(el('p', '', '重放最大状态偏差 ' + Number(qa.maxStateDeviation).toExponential(3) + '（限值 1e-3）'));
+    else body.append(el('p', 'subtle', '重放偏差待完整动作回放结束后统计。'));
     body.append(el('p', 'subtle', qa.contextNote || '所选单布局开发验收回合，不进入训练集；不代表固定布局重复验证或模型闭环成功。'));
     const link = el('a', 'text-link', qa.evidence || qa.evidenceUrl ? '下载本回合QA证据 JSON ↓' : '下载20组QA证据 JSON ↓');
     link.href = qa.evidence

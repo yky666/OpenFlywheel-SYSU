@@ -255,3 +255,15 @@ assert.equal(folderReplayContext.folderReplayNote({qualified_level:'station_vari
 assert.ok(rackApp.includes("else note.textContent = folderReplayNote(entry);"));
 assert.ok(rackApp.includes("'站位变体待验'"));
 console.log('Rack replay captions follow completed standard QA and station exclusions');
+
+const replayMetricsCode = rackApp.slice(rackApp.indexOf('    if (qa.bodyChannels && Number.isFinite'), rackApp.indexOf("    body.append(el('p', 'subtle', qa.contextNote"));
+const pendingReplayMetrics = [];
+vm.runInNewContext(replayMetricsCode,{qa:{bodyChannels:true},body:{append:x=>pendingReplayMetrics.push(x)},el:(_tag,_class,text)=>text});
+assert.equal(pendingReplayMetrics.length,1);
+assert.ok(pendingReplayMetrics[0].includes('结束后统计'));
+assert.ok(!pendingReplayMetrics[0].includes('NaN'));
+const completeReplayMetrics = [];
+vm.runInNewContext(replayMetricsCode,{qa:{bodyChannels:true,maxArmStateDeviation:1e-8,maxGripperStateDeviation:2e-8},body:{append:x=>completeReplayMetrics.push(x)},el:(_tag,_class,text)=>text});
+assert.ok(completeReplayMetrics[0].includes('1.000e-8'));
+assert.ok(completeReplayMetrics[0].includes('2.000e-8'));
+console.log('Pending action replay has no fabricated or NaN deviation metrics');
