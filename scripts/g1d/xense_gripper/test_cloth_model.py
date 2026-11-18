@@ -561,3 +561,72 @@ def test_shenzhen_separates_both_released_hands_before_full_opening():
     assert 'check_pose(clear_targets, "clear_open_separation")' in block
     prior = json.loads((directory / "scene_priors.json").read_text())["g1d_shenzhen_lab"]["dex1_second_corner"]
     assert prior["release_opening"] == 0.12 and prior["clear_open_spread_m"] == 0.01
+
+
+def test_first_fold_terminal_clearance_changes_only_the_final_quarter(monkeypatch):
+    from itertools import islice
+    from types import SimpleNamespace
+
+    import numpy as np
+    import pytest
+    from scipy.spatial.transform import Rotation
+
+    rest = np.array([[-0.14, -0.14, 0], [0.14, -0.14, 0]])
+    now = rest + [0, 0, 0.702]
+    access = SimpleNamespace(cpu=lambda: SimpleNamespace(numpy=lambda: now))
+    env = SimpleNamespace(grasp=SimpleNamespace(nodes=lambda index: access, held_nodes=lambda index: [[0], [1]]))
+
+    class Arm:
+        def __init__(self, side, index):
+            self.arm_key = side
+            self.index = index
+
+        def grasp_point(self):
+            return now[self.index].copy()
+
+        def q(self):
+            return np.zeros(7)
+
+    arms = [Arm("left", 0), Arm("right", 1)]
+    monkeypatch.setattr(
+        corner_fold_finish, "GripperEnvelope", lambda *args, **kwargs: SimpleNamespace(floor=lambda opening: 0.701)
+    )
+    configuration = {}
+    monkeypatch.setattr(corner_fold_finish, "profile", lambda: configuration)
+
+    def path(targets, count, grip, phase, offsets=None):
+        yield np.array([targets[arm] for arm in arms])
+
+    def arc():
+        return list(
+            islice(
+                corner_fold_finish.actions(
+                    env,
+                    None,
+                    arms,
+                    {arm: Rotation.identity() for arm in arms},
+                    [0, 0, 0.7],
+                    0.7,
+                    rest,
+                    path,
+                    None,
+                    0.015,
+                    None,
+                    None,
+                    None,
+                ),
+                60,
+            )
+        )
+
+    baseline = np.array(arc())
+    configuration["first_corner_terminal_clearance_m"] = 0.006
+    raised = np.array(arc())
+    np.testing.assert_array_equal(raised[:45], baseline[:45])
+    np.testing.assert_array_equal(raised[:, :, :2], baseline[:, :, :2])
+    np.testing.assert_allclose(raised[-1, :, 2] - baseline[-1, :, 2], 0.006)
+    assert np.all(np.diff((raised - baseline)[:, :, 2], axis=0) >= -1e-12)
+    for invalid in [-0.001, np.nan, np.inf]:
+        configuration["first_corner_terminal_clearance_m"] = invalid
+        with pytest.raises(ValueError, match="finite and nonnegative"):
+            arc()

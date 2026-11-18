@@ -5,6 +5,7 @@ import json
 import numpy as np
 
 from .gripper_envelope import GripperEnvelope
+from .scene_runtime import profile
 from .startup_route_guard import validate
 
 
@@ -62,9 +63,14 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
         side = "left" if arm.arm_key.startswith("left") else "right"
         envelopes[arm] = GripperEnvelope(kin, side, rotations[arm], root, table, clearance=0.0002)
 
+    terminal_clearance = float(profile().get("first_corner_terminal_clearance_m", 0.0))
+    if not np.isfinite(terminal_clearance) or terminal_clearance < 0:
+        raise ValueError("First-fold terminal clearance must be finite and nonnegative")
     arc_points = 60
     for index in range(1, arc_points + 1):
         theta = np.pi * index / arc_points
+        progress = max(0.0, (index / arc_points - 0.75) / 0.25)
+        tail_lift = terminal_clearance * progress**3 * (10 + progress * (-15 + 6 * progress))
         targets = {}
         for arm in arms:
             floor = envelopes[arm].floor(closed) + rotations[arm].apply(offsets[arm])[2]
@@ -72,7 +78,7 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
                 [
                     starts[arm][0],
                     origin[1] - radii[arm] * np.cos(theta),
-                    max(table + 0.002 + min(radii[arm], 0.10) * np.sin(theta), floor),
+                    max(table + 0.002 + min(radii[arm], 0.10) * np.sin(theta), floor) + tail_lift,
                 ]
             )
         yield from path(targets, 6, closed, "first_corner_arc", offsets)
