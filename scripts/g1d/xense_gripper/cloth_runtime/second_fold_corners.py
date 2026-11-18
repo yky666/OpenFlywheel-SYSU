@@ -509,5 +509,14 @@ def actions(env, demo):
     yield from path(retreat, 120, release_grip, "second_retreat")
     check_pose(retreat, "retreat")
     if partial_release:
+        clear_spread = float(config.get("clear_open_spread_m", 0.0))
+        if not np.isfinite(clear_spread) or clear_spread < 0:
+            raise ValueError("Clear-opening hand separation must be finite and nonnegative")
+        if clear_spread:
+            clear_targets = {a: a.grasp_point().copy() for a in arms}
+            clear_targets[left][1] -= clear_spread
+            clear_targets[right][1] += clear_spread
+            yield from path(clear_targets, 60, release_grip, "second_retreat")
+            check_pose(clear_targets, "clear_open_separation")
         yield from release_open(env, hold, "second_clear_open", arms)
     yield from hold(90, 1.0, "released")

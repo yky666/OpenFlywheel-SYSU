@@ -1,3 +1,8 @@
+## 2026-11-18 Shenzhen full-opening clearance
+The recorded Shenzhen partial-release case stops before full jaw opening because left finger2-mid intersects right finger2. Offline reconstruction reproduces it. Separating the released hands10mm outward on each side passes all24 motion samples and61 jaw-stroke samples with26.08mm minimum table clearance.
+Shenzhen Dex1 now separates both measured TCPs after vertical retreat while retaining the partial jaw openings, checks both measured poses, then opens fully. Other scenes retain a zero separation default. Full CPU/UI gate passes738 tests,14 skips,422 subtests. Native cloth shape, collision and fresh replay still require complete validation.
+Next source dex1_g1d_shenzhen_lab_cloth_clear_open_v10. Shanghai3mm/6mm terminal-clearance comparisons and Counter15mm post-capture spread are running with standard-data/fresh-replay chains. Office full1350-control replay and five data QA stages pass; all-recorded triangle self-intersection audit is supplementary and still running.
+
 ## 2026-11-18 Counter post-capture spreading
 Counter staggered pickup now acquires both second-fold layers natively,17 left/16 right nodes. The full controller stops before delivering a colliding arc at frame54, left gripper base versus right finger. Reconstructing the recorded post-grasp state reproduces the same failure.
 An optional right-corner15mm outward-Y spread after both captures passes18 production-timed Cartesian samples plus all144 arc frames, with3.775mm minimum table clearance. Counter enables this bounded CAD-checked step before deriving actual held-corner offsets. Other profiles use the zero default. Native cloth response and fresh replay remain required.

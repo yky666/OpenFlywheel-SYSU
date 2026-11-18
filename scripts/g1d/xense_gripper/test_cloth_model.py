@@ -544,3 +544,20 @@ def test_second_fold_spreads_the_acquired_far_corner_before_planning_the_arc():
         scope["config"] = {"post_capture_spread_m": invalid}
         with pytest.raises(ValueError, match="finite and nonnegative"):
             list(scope["spread"]())
+
+
+def test_shenzhen_separates_both_released_hands_before_full_opening():
+    import json
+    from pathlib import Path
+
+    directory = Path(__file__).with_name("cloth_runtime")
+    source = (directory / "second_fold_corners.py").read_text()
+    begin = source.index('clear_spread = float(config.get("clear_open_spread_m"')
+    opening = source.index('yield from release_open(env, hold, "second_clear_open"')
+    block = source[begin:opening]
+    assert "clear_targets[left][1] -= clear_spread" in block
+    assert "clear_targets[right][1] += clear_spread" in block
+    assert 'yield from path(clear_targets, 60, release_grip, "second_retreat")' in block
+    assert 'check_pose(clear_targets, "clear_open_separation")' in block
+    prior = json.loads((directory / "scene_priors.json").read_text())["g1d_shenzhen_lab"]["dex1_second_corner"]
+    assert prior["release_opening"] == 0.12 and prior["clear_open_spread_m"] == 0.01
