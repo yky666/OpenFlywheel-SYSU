@@ -254,6 +254,8 @@ def main():
                     runtime_task=variant_case.get("runtime_task", variant_case.get("task")),
                     current_task_mode=variant_case.get("current_task_mode"),
                     asset_version=variant_case.get("asset_version"),
+                    scene_version=variant_case.get("scene_version"),
+                    scene_sha256=variant_case.get("scene_sha256"),
                     layout_role=variant_case.get("layout_role"),
                     layout_note=variant_case.get("layout_note"),
                     result_updated_at=datetime.fromtimestamp(
