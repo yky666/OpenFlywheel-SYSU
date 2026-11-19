@@ -1527,6 +1527,13 @@ def test_above_cap_route_translates_at_height_before_descent():
     np.testing.assert_allclose(route[0][0], [0.08, 0, 0.1])
     np.testing.assert_allclose(route[1][0], [0, 0, 0.1])
     assert [phase for _, phase in route] == ["hover", "above"]
+    for vertical in [-0.02, 0.015]:
+        level = screw_approach_offsets(
+            "right", {"approach_mode": "above_then_lower", "hover_m": 0.1}, [0.04, 0, vertical]
+        )
+        assert level[0][0][2] == level[1][0][2]
+        assert level[0][0][2] >= 0.1
+
     legacy = screw_approach_offsets("left", {}, [-0.08, 0, 0])
     np.testing.assert_allclose(legacy[1][0], [-0.08, 0, 0])
     with pytest.raises(ValueError, match="right cap hand"):

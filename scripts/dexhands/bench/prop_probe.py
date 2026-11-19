@@ -270,7 +270,10 @@ def screw_approach_offsets(side, frame, outer_offset):
     if mode == "above_then_lower":
         if side != "right":
             raise ValueError("Above-cap approach requires the right cap hand")
-        return [(outer + [0, 0, hover], "hover"), (np.array([0.0, 0.0, hover]), "above")]
+        # Keep lateral travel level even when the original approach offset
+        # includes a vertical component. Descent begins only above the cap.
+        safe_height = hover + max(0.0, outer[2])
+        return [(np.array([outer[0], outer[1], safe_height]), "hover"), (np.array([0.0, 0.0, safe_height]), "above")]
     if mode != "outer_then_lateral":
         raise ValueError("Unknown screw approach mode")
     return [(outer + [0, 0, hover], "hover"), (outer, "approach")]
