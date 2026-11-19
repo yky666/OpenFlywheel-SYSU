@@ -9,7 +9,7 @@ from scripts.datagen.original_phone_contacts import forbidden_impulse, replay_ev
 from scripts.datagen.original_phone_monitor import HOLD, accepted_frame, as_np
 
 TASK = "g1d_put_phone_into_the_box"
-ACCEPTANCE = "original_platform_native_contacts_cavity_motion_v2"
+ACCEPTANCE = "original_platform_native_contacts_cavity_motion_v3"
 STEP_LIM = 1500
 TAIL = 90
 
@@ -201,6 +201,7 @@ def audit_contact_geometry(privileged, quality):
         phone_lift_verified=lifted,
         max_command_arm_rate_rad_s=max_arm_rate,
         command_arm_rate_limit_rad_s=command_rate_limit,
+        audit_acceptance_version=ACCEPTANCE,
         max_measured_arm_rate_rad_s=measured_rate,
         max_command_finger_rate_m_s=float(rates[:, 15].max() * 0.0445),
     )
