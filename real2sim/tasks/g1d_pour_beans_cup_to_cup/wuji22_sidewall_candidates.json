@@ -1,0 +1,1351 @@
+{
+  "schema": "roborsr.wuji22_sidewall_candidates.v1",
+  "coordinate_convention": "Contact heights are measured from cup bottom; wrist rotations in world frame, mirrored on right.",
+  "scope": "Office native debug candidates; no shared assets or success thresholds changed.",
+  "candidates": [
+    {
+      "status": "native_validation_pending",
+      "height_m": 0.075,
+      "thumb_height_above_cup_bottom_m": 0.055,
+      "tilt_axis": "y",
+      "tilt_deg": 10,
+      "hands": {
+        "left": {
+          "open": {
+            "joints": [
+              "l_thumb_cmc_flex",
+              "l_thumb_cmc_abd",
+              "l_thumb_mcp",
+              "l_thumb_ip",
+              "l_index_finger_mcp_flex",
+              "l_index_finger_mcp_abd",
+              "l_index_finger_pip",
+              "l_index_finger_dip",
+              "l_middle_finger_mcp_flex",
+              "l_middle_finger_mcp_abd",
+              "l_middle_finger_pip",
+              "l_middle_finger_dip",
+              "l_ring_finger_mcp_flex",
+              "l_ring_finger_mcp_abd",
+              "l_ring_finger_pip",
+              "l_ring_finger_dip",
+              "l_pinky_mcp_flex",
+              "l_pinky_mcp_abd",
+              "l_pinky_pip",
+              "l_pinky_dip"
+            ],
+            "positions_rad": [
+              1.2909989999998424,
+              -1.1246032422508907,
+              0.1321117105475679,
+              -0.004201707917998607,
+              0.8648259356182854,
+              0.6133890010261582,
+              0.3022740519250429,
+              0.5615252283889062,
+              0.8304415229222839,
+              0.6776677081481034,
+              0.684810092390304,
+              -0.010742386434072023,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "l_thumb_tip_sensor_frame",
+              "index": "l_index_finger_tip_sensor_frame",
+              "middle": "l_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.014096133452820434,
+              -0.08092739080403205,
+              -0.10048025458568025
+            ],
+            "pinch_axis_hand_frame": [
+              -0.26999423617514884,
+              0.5044146576254402,
+              -0.8201639870201617
+            ],
+            "query_gap_m": 0.07454840643246156,
+            "contact_points_hand_frame_m": [
+              [
+                -0.004032313426416927,
+                -0.09972904525760819,
+                -0.06990929546285667
+              ],
+              [
+                -0.013040804292073771,
+                -0.06162649012779048,
+                -0.13532516915764703
+              ],
+              [
+                -0.03527910266637411,
+                -0.06262498257312137,
+                -0.12677725825936056
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.8058627127348927,
+                -0.009843800922814642,
+                -0.5920205974516015
+              ],
+              [
+                0.059921622175557944,
+                -0.26427394164561624,
+                0.9625843770615322
+              ],
+              [
+                0.14962013810988967,
+                -0.4438748204360796,
+                0.8835094555548431
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                -0.00445718699858597,
+                -0.10113546597555508,
+                -0.07012137473981665
+              ],
+              [
+                -0.013116461136071438,
+                -0.06177772248538954,
+                -0.135408092939576
+              ],
+              [
+                -0.035339730742533194,
+                -0.06280935983551918,
+                -0.12679044980890974
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0014844239313328903,
+              0.00018833889040254775,
+              0.00019453728559731614
+            ],
+            "pad_normal_errors_deg": [
+              50.98777696247499,
+              12.08092554246291,
+              18.488052845984644
+            ],
+            "pad_mesh_sha256": {
+              "l_thumb_tip_sensor_frame": "e0b34bb387e3217b3f2dedf37c0980fb92693e0de617be613fb3e9dcb692a1db",
+              "l_index_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71",
+              "l_middle_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "closed": {
+            "joints": [
+              "l_thumb_cmc_flex",
+              "l_thumb_cmc_abd",
+              "l_thumb_mcp",
+              "l_thumb_ip",
+              "l_index_finger_mcp_flex",
+              "l_index_finger_mcp_abd",
+              "l_index_finger_pip",
+              "l_index_finger_dip",
+              "l_middle_finger_mcp_flex",
+              "l_middle_finger_mcp_abd",
+              "l_middle_finger_pip",
+              "l_middle_finger_dip",
+              "l_ring_finger_mcp_flex",
+              "l_ring_finger_mcp_abd",
+              "l_ring_finger_pip",
+              "l_ring_finger_dip",
+              "l_pinky_mcp_flex",
+              "l_pinky_mcp_abd",
+              "l_pinky_pip",
+              "l_pinky_dip"
+            ],
+            "positions_rad": [
+              1.290998997243421,
+              -1.0762772148798192,
+              0.15184403629930765,
+              0.1124674586264269,
+              0.8336524296153782,
+              0.6091262030689144,
+              0.5664522692635114,
+              0.3750252404029986,
+              0.9017799189875283,
+              0.628539123085028,
+              0.744714586418752,
+              -0.12367963937496713,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "l_thumb_tip_sensor_frame",
+              "index": "l_index_finger_tip_sensor_frame",
+              "middle": "l_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.013766127925430858,
+              -0.0805623583165462,
+              -0.1003306412142558
+            ],
+            "pinch_axis_hand_frame": [
+              -0.26392080453315764,
+              0.5109809843883643,
+              -0.8180734945761714
+            ],
+            "query_gap_m": 0.06198262408277571,
+            "contact_points_hand_frame_m": [
+              [
+                -0.00558687591792964,
+                -0.09639832945094154,
+                -0.07497747027105707
+              ],
+              [
+                -0.011355065313885089,
+                -0.06341245833779567,
+                -0.12936130581360278
+              ],
+              [
+                -0.032535694551979064,
+                -0.06604031602650608,
+                -0.12200631850130633
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.7980428059921315,
+                0.1521456205469633,
+                -0.5830775162468405
+              ],
+              [
+                0.09856074806896893,
+                -0.2286752938292518,
+                0.9685005879875292
+              ],
+              [
+                0.1047648907997192,
+                -0.4157632779118146,
+                0.9034186263276539
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                -0.005872578382271057,
+                -0.09729379078520406,
+                -0.0751699585969821
+              ],
+              [
+                -0.011380254311237514,
+                -0.06351733770756443,
+                -0.12939067449474626
+              ],
+              [
+                -0.03258570383595331,
+                -0.06622869617483436,
+                -0.12199738452701833
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0009594418455057042,
+              0.00011178858270333275,
+              0.00019510977593237286
+            ],
+            "pad_normal_errors_deg": [
+              44.22738260929073,
+              10.22333312734128,
+              21.677518576361855
+            ],
+            "pad_mesh_sha256": {
+              "l_thumb_tip_sensor_frame": "e0b34bb387e3217b3f2dedf37c0980fb92693e0de617be613fb3e9dcb692a1db",
+              "l_index_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71",
+              "l_middle_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "orientation_xyzw": [
+            0.6505263449969644,
+            -0.2647116881649349,
+            0.4291130072613865,
+            0.5679834712496922
+          ],
+          "hand_closed_gap_m": 0.07550787614703389,
+          "hand_release_gap_m": 0.0902999237932252,
+          "target_heights_m": [
+            0.055,
+            0.06682423636457593,
+            0.04732090120883317
+          ],
+          "passed": true,
+          "goals": {
+            "grip": [
+              -0.3943387687922775,
+              0.10832268537023013,
+              -0.5794340403775281,
+              0.9084638404085398,
+              0.13178941733255975,
+              -0.32553625469769615,
+              0.6470919437395847
+            ],
+            "approach": [
+              -0.41904899975416104,
+              0.4647945461103015,
+              -0.762403908680773,
+              -0.05324617576175306,
+              -0.24071324347107953,
+              0.4169199370487661,
+              0.7287039639069006
+            ],
+            "hover": [
+              -0.4436496070198255,
+              0.48820611903128175,
+              -0.730670193273374,
+              -0.1660555852929082,
+              -0.27698229655808654,
+              0.5360582693491837,
+              0.7261706385112888
+            ],
+            "lift": [
+              -0.4436496070198255,
+              0.48820611903128175,
+              -0.730670193273374,
+              -0.1660555852929082,
+              -0.27698229655808654,
+              0.5360582693491837,
+              0.7261706385112888
+            ]
+          }
+        },
+        "right": {
+          "open": {
+            "joints": [
+              "r_thumb_cmc_flex",
+              "r_thumb_cmc_abd",
+              "r_thumb_mcp",
+              "r_thumb_ip",
+              "r_index_finger_mcp_flex",
+              "r_index_finger_mcp_abd",
+              "r_index_finger_pip",
+              "r_index_finger_dip",
+              "r_middle_finger_mcp_flex",
+              "r_middle_finger_mcp_abd",
+              "r_middle_finger_pip",
+              "r_middle_finger_dip",
+              "r_ring_finger_mcp_flex",
+              "r_ring_finger_mcp_abd",
+              "r_ring_finger_pip",
+              "r_ring_finger_dip",
+              "r_pinky_mcp_flex",
+              "r_pinky_mcp_abd",
+              "r_pinky_pip",
+              "r_pinky_dip"
+            ],
+            "positions_rad": [
+              1.2909989826805772,
+              -1.1268845270436092,
+              0.1310570626587831,
+              0.007753187962693047,
+              0.864081657912288,
+              0.6137830567145028,
+              0.30360551320082735,
+              0.5614443670639869,
+              0.8313466465913767,
+              0.6722007965585387,
+              0.6802587748471065,
+              -0.00863182777679685,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "r_thumb_tip_sensor_frame",
+              "index": "r_index_finger_tip_sensor_frame",
+              "middle": "r_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.014094813244341413,
+              0.08090943446784715,
+              -0.1004754174811174
+            ],
+            "pinch_axis_hand_frame": [
+              -0.26695780229109395,
+              -0.5016310382531017,
+              -0.8228607617677637
+            ],
+            "query_gap_m": 0.07460419073944226,
+            "contact_points_hand_frame_m": [
+              [
+                -0.0041367278435878695,
+                0.09962132329717659,
+                -0.06978098686965489
+              ],
+              [
+                -0.013043725678392175,
+                0.06160097329932958,
+                -0.13531742542286365
+              ],
+              [
+                -0.03506207161179774,
+                0.06279411797770588,
+                -0.12702227076229614
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.8064247600751668,
+                0.00020230556762658526,
+                -0.5913366768687421
+              ],
+              [
+                0.06075369313058207,
+                0.26404667269455945,
+                0.9625945893313171
+              ],
+              [
+                0.14655306993642095,
+                0.4442837585161819,
+                0.8838179335196507
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                -0.004547600192873064,
+                0.10098735303181344,
+                -0.06998332179324265
+              ],
+              [
+                -0.01311883603848307,
+                0.061751434027794594,
+                -0.13539980780480732
+              ],
+              [
+                -0.035122502960219716,
+                0.06297899722564634,
+                -0.1270362838171316
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0014407611684878374,
+              0.00018726145854905263,
+              0.00019500935848556152
+            ],
+            "pad_normal_errors_deg": [
+              50.59664699892571,
+              12.034055320666381,
+              18.6422619155465
+            ],
+            "pad_mesh_sha256": {
+              "r_thumb_tip_sensor_frame": "4bb06fa7ee605b72a21f62debe43fe711e57da3fcc45c89ab2644ee476b0a4af",
+              "r_index_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6",
+              "r_middle_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "closed": {
+            "joints": [
+              "r_thumb_cmc_flex",
+              "r_thumb_cmc_abd",
+              "r_thumb_mcp",
+              "r_thumb_ip",
+              "r_index_finger_mcp_flex",
+              "r_index_finger_mcp_abd",
+              "r_index_finger_pip",
+              "r_index_finger_dip",
+              "r_middle_finger_mcp_flex",
+              "r_middle_finger_mcp_abd",
+              "r_middle_finger_pip",
+              "r_middle_finger_dip",
+              "r_ring_finger_mcp_flex",
+              "r_ring_finger_mcp_abd",
+              "r_ring_finger_pip",
+              "r_ring_finger_dip",
+              "r_pinky_mcp_flex",
+              "r_pinky_mcp_abd",
+              "r_pinky_pip",
+              "r_pinky_dip"
+            ],
+            "positions_rad": [
+              1.2909989941145987,
+              -1.078514651221466,
+              0.15119459924598086,
+              0.1241203291581276,
+              0.8329397129293211,
+              0.6095814090026961,
+              0.5678388294764871,
+              0.37449481177465477,
+              0.9023341728081118,
+              0.6232744351714045,
+              0.7400729577799855,
+              -0.12137815751393138,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "r_thumb_tip_sensor_frame",
+              "index": "r_index_finger_tip_sensor_frame",
+              "middle": "r_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.013762367194349583,
+              0.08053685288106892,
+              -0.1003242694133357
+            ],
+            "pinch_axis_hand_frame": [
+              -0.2603690543738524,
+              -0.5074180655941953,
+              -0.8214224627030301
+            ],
+            "query_gap_m": 0.06203381770649839,
+            "contact_points_hand_frame_m": [
+              [
+                -0.005686523966629118,
+                0.0962753927720961,
+                -0.07484628375766433
+              ],
+              [
+                -0.011357623594274531,
+                0.06338656767411417,
+                -0.1293531856046993
+              ],
+              [
+                -0.03231879724986556,
+                0.0662100583059693,
+                -0.12225132453331485
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.7974054061802023,
+                -0.1617713579547977,
+                -0.5813558685865723
+              ],
+              [
+                0.0992093972345985,
+                0.22874491198869304,
+                0.9684179163664995
+              ],
+              [
+                0.1020621285554165,
+                0.4165911844427745,
+                0.9033466150704854
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                -0.005962991576558149,
+                0.09714567784146243,
+                -0.0750319056504081
+              ],
+              [
+                -0.011382629213649145,
+                0.06349104924996948,
+                -0.12938238935997756
+              ],
+              [
+                -0.03236847605363983,
+                0.06639833356496153,
+                -0.12224321853524021
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0009318186134477072,
+              0.00011133076850480224,
+              0.00019488782388292012
+            ],
+            "pad_normal_errors_deg": [
+              43.880223975026574,
+              10.186025913676303,
+              21.795521857076185
+            ],
+            "pad_mesh_sha256": {
+              "r_thumb_tip_sensor_frame": "4bb06fa7ee605b72a21f62debe43fe711e57da3fcc45c89ab2644ee476b0a4af",
+              "r_index_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6",
+              "r_middle_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "orientation_xyzw": [
+            -0.26471168816493496,
+            0.6505263449969644,
+            -0.5679834712496923,
+            -0.4291130072613866
+          ],
+          "hand_closed_gap_m": 0.07545890278684897,
+          "hand_release_gap_m": 0.09026851820900442,
+          "target_heights_m": [
+            0.055,
+            0.0668357623283591,
+            0.04741736557959977
+          ],
+          "passed": true,
+          "goals": {
+            "grip": [
+              0.18692656311816216,
+              -0.12261294063735705,
+              -0.052476962066175026,
+              0.30409343779997305,
+              -0.3573065888695875,
+              -0.22355107992142662,
+              -0.5351020077264668
+            ],
+            "approach": [
+              0.28227283004259035,
+              -0.07242691032876179,
+              -0.08013365348156043,
+              -0.484445990034006,
+              -0.42819596345393307,
+              0.40113787636889064,
+              -0.22847236438233867
+            ],
+            "hover": [
+              0.25871025459763897,
+              -0.08128776035518395,
+              -0.07642831984293688,
+              -0.6056875752595551,
+              -0.45294584490050754,
+              0.536919723353444,
+              -0.17024360674229738
+            ],
+            "lift": [
+              0.25871025459763897,
+              -0.08128776035518395,
+              -0.07642831984293688,
+              -0.6056875752595551,
+              -0.45294584490050754,
+              0.536919723353444,
+              -0.17024360674229738
+            ]
+          }
+        }
+      },
+      "cpu_entry_and_arm_endpoints_passed": true,
+      "native_task_success": false,
+      "standard_qa_passed": false
+    },
+    {
+      "status": "native_validation_pending",
+      "height_m": 0.075,
+      "thumb_height_above_cup_bottom_m": 0.055,
+      "tilt_axis": "y",
+      "tilt_deg": 20,
+      "hands": {
+        "left": {
+          "open": {
+            "joints": [
+              "l_thumb_cmc_flex",
+              "l_thumb_cmc_abd",
+              "l_thumb_mcp",
+              "l_thumb_ip",
+              "l_index_finger_mcp_flex",
+              "l_index_finger_mcp_abd",
+              "l_index_finger_pip",
+              "l_index_finger_dip",
+              "l_middle_finger_mcp_flex",
+              "l_middle_finger_mcp_abd",
+              "l_middle_finger_pip",
+              "l_middle_finger_dip",
+              "l_ring_finger_mcp_flex",
+              "l_ring_finger_mcp_abd",
+              "l_ring_finger_pip",
+              "l_ring_finger_dip",
+              "l_pinky_mcp_flex",
+              "l_pinky_mcp_abd",
+              "l_pinky_pip",
+              "l_pinky_dip"
+            ],
+            "positions_rad": [
+              1.2412774996737401,
+              -1.1127201737333874,
+              0.03678438645342808,
+              0.1975213833917983,
+              0.9959080333655612,
+              0.5952581222029766,
+              0.11635432918318397,
+              0.5048242683977241,
+              1.0995522717707067,
+              0.5984363663449894,
+              0.23391493139254074,
+              0.14611781986657352,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "l_thumb_tip_sensor_frame",
+              "index": "l_index_finger_tip_sensor_frame",
+              "middle": "l_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.0119347185123772,
+              -0.08354573636591142,
+              -0.09957702122596566
+            ],
+            "pinch_axis_hand_frame": [
+              -0.37471209379855575,
+              0.4407729325680831,
+              -0.8156654146624304
+            ],
+            "query_gap_m": 0.07462597336194861,
+            "contact_points_hand_frame_m": [
+              [
+                0.0020469088527283064,
+                -0.0999922909281583,
+                -0.06914210847253502
+              ],
+              [
+                -0.015219403166974437,
+                -0.06489770378275371,
+                -0.1346833843818908
+              ],
+              [
+                -0.03661328858799097,
+                -0.06930065982457541,
+                -0.1253404835769018
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.7939180364995331,
+                0.06161733812806201,
+                -0.6048945816939825
+              ],
+              [
+                -0.07777835429591308,
+                -0.328394065201578,
+                0.9413330258433517
+              ],
+              [
+                -0.03664009012786471,
+                -0.41839786739238866,
+                0.907524505650907
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                0.0019155799113938048,
+                -0.10084408870815485,
+                -0.06924252418111153
+              ],
+              [
+                -0.015532635344321814,
+                -0.0653329583987851,
+                -0.13497600106360846
+              ],
+              [
+                -0.03694852411313361,
+                -0.06982649176885702,
+                -0.12546970699887855
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0008676923783046746,
+              0.0006108891062393062,
+              0.0006368522463900286
+            ],
+            "pad_normal_errors_deg": [
+              39.1804914185941,
+              25.436942955704755,
+              34.62675830739101
+            ],
+            "pad_mesh_sha256": {
+              "l_thumb_tip_sensor_frame": "e0b34bb387e3217b3f2dedf37c0980fb92693e0de617be613fb3e9dcb692a1db",
+              "l_index_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71",
+              "l_middle_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "closed": {
+            "joints": [
+              "l_thumb_cmc_flex",
+              "l_thumb_cmc_abd",
+              "l_thumb_mcp",
+              "l_thumb_ip",
+              "l_index_finger_mcp_flex",
+              "l_index_finger_mcp_abd",
+              "l_index_finger_pip",
+              "l_index_finger_dip",
+              "l_middle_finger_mcp_flex",
+              "l_middle_finger_mcp_abd",
+              "l_middle_finger_pip",
+              "l_middle_finger_dip",
+              "l_ring_finger_mcp_flex",
+              "l_ring_finger_mcp_abd",
+              "l_ring_finger_pip",
+              "l_ring_finger_dip",
+              "l_pinky_mcp_flex",
+              "l_pinky_mcp_abd",
+              "l_pinky_pip",
+              "l_pinky_dip"
+            ],
+            "positions_rad": [
+              1.2515615690822515,
+              -1.0638610971942293,
+              0.06276710028516856,
+              0.27721352422738543,
+              0.9905223794604181,
+              0.5765299063028354,
+              0.2667231939277158,
+              0.5326685914921204,
+              1.137909466856556,
+              0.5527439345216123,
+              0.30794625821892535,
+              0.09902567764435902,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "l_thumb_tip_sensor_frame",
+              "index": "l_index_finger_tip_sensor_frame",
+              "middle": "l_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.011716329821451897,
+              -0.08307242534248141,
+              -0.09949098153649999
+            ],
+            "pinch_axis_hand_frame": [
+              -0.37106585532464853,
+              0.44529389337327396,
+              -0.814876358435228
+            ],
+            "query_gap_m": 0.06205087523696952,
+            "contact_points_hand_frame_m": [
+              [
+                -0.00020384927472732323,
+                -0.09688786325322613,
+                -0.0742090859110898
+              ],
+              [
+                -0.013191583999587014,
+                -0.06633611619776326,
+                -0.12888435782171279
+              ],
+              [
+                -0.03326603673676593,
+                -0.07217785866571011,
+                -0.12066139650210758
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.7862424032461509,
+                0.2006372410959978,
+                -0.5844378331551644
+              ],
+              [
+                0.01586207767620983,
+                -0.1895824209693655,
+                0.9817366755659013
+              ],
+              [
+                -0.026428915710148465,
+                -0.36286404782755566,
+                0.931467227125349
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                -0.0003026386965242424,
+                -0.09743620912798287,
+                -0.07431360522705557
+              ],
+              [
+                -0.013317945524805832,
+                -0.06658844825869623,
+                -0.12899529088713338
+              ],
+              [
+                -0.03349163155590207,
+                -0.07260134482865467,
+                -0.12071575239830769
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.000566892261044075,
+              0.0003032240904577194,
+              0.00048289555400551204
+            ],
+            "pad_normal_errors_deg": [
+              33.955956104885615,
+              19.03353969901402,
+              34.703884218283704
+            ],
+            "pad_mesh_sha256": {
+              "l_thumb_tip_sensor_frame": "e0b34bb387e3217b3f2dedf37c0980fb92693e0de617be613fb3e9dcb692a1db",
+              "l_index_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71",
+              "l_middle_finger_tip_sensor_frame": "4961c77d85083321feae6fdd4134084c7ac40b438cb416f74b29a77b20f14a71"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "orientation_xyzw": [
+            0.6854505587255251,
+            -0.21420135896766354,
+            0.3707829959408682,
+            0.5888932664586901
+          ],
+          "hand_closed_gap_m": 0.07577833169376434,
+          "hand_release_gap_m": 0.09190288915249668,
+          "target_heights_m": [
+            0.055,
+            0.06682423636457593,
+            0.04732090120883317
+          ],
+          "passed": true,
+          "goals": {
+            "grip": [
+              -0.39896163127511214,
+              0.14923703219299586,
+              -0.7005457768348051,
+              0.7996202571149306,
+              0.18374821840746852,
+              -0.1501261440503321,
+              0.7493471212279323
+            ],
+            "approach": [
+              -0.3960672524704278,
+              0.400839049444512,
+              -0.7321549075446109,
+              -0.09474061105479452,
+              0.006979775652458396,
+              0.5668924199511778,
+              0.6445895058614437
+            ],
+            "hover": [
+              -0.5285168821679935,
+              0.5318759461410272,
+              -0.8478776637357628,
+              -0.19703419060449917,
+              -0.2525341911342385,
+              0.6525874338051105,
+              0.8006889129911829
+            ],
+            "lift": [
+              -0.5285168821679935,
+              0.5318759461410272,
+              -0.8478776637357628,
+              -0.19703419060449917,
+              -0.2525341911342385,
+              0.6525874338051105,
+              0.8006889129911829
+            ]
+          }
+        },
+        "right": {
+          "open": {
+            "joints": [
+              "r_thumb_cmc_flex",
+              "r_thumb_cmc_abd",
+              "r_thumb_mcp",
+              "r_thumb_ip",
+              "r_index_finger_mcp_flex",
+              "r_index_finger_mcp_abd",
+              "r_index_finger_pip",
+              "r_index_finger_dip",
+              "r_middle_finger_mcp_flex",
+              "r_middle_finger_mcp_abd",
+              "r_middle_finger_pip",
+              "r_middle_finger_dip",
+              "r_ring_finger_mcp_flex",
+              "r_ring_finger_mcp_abd",
+              "r_ring_finger_pip",
+              "r_ring_finger_dip",
+              "r_pinky_mcp_flex",
+              "r_pinky_mcp_abd",
+              "r_pinky_pip",
+              "r_pinky_dip"
+            ],
+            "positions_rad": [
+              1.2402275970511936,
+              -1.1157711158865782,
+              0.03931642518451904,
+              0.2061695675259334,
+              0.9955345587349956,
+              0.5955824860638975,
+              0.11676253025578705,
+              0.505693348126117,
+              1.0992396972080467,
+              0.594282095456548,
+              0.23069092949295122,
+              0.14584061990924221,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "r_thumb_tip_sensor_frame",
+              "index": "r_index_finger_tip_sensor_frame",
+              "middle": "r_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.011933616859072602,
+              0.08351549339069808,
+              -0.09956963016014816
+            ],
+            "pinch_axis_hand_frame": [
+              -0.37145671753507337,
+              -0.43819260464538107,
+              -0.8185396436533574
+            ],
+            "query_gap_m": 0.07467568237002635,
+            "contact_points_hand_frame_m": [
+              [
+                0.0019357750673582672,
+                0.09987665927139458,
+                -0.06900712694178184
+              ],
+              [
+                -0.015226978291127357,
+                0.06487339537653827,
+                -0.1346766062200357
+              ],
+              [
+                -0.03637903927987958,
+                0.06943525964346486,
+                -0.12558766053699333
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.7938129799008485,
+                -0.07021868196897219,
+                -0.604094603223267
+              ],
+              [
+                -0.07697812518099768,
+                0.32781451266739053,
+                0.9416007718392438
+              ],
+              [
+                -0.038866602941526225,
+                0.4213617284281781,
+                0.9060594246470836
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                0.0018064496573759856,
+                0.10070938452477092,
+                -0.06910426364263564
+              ],
+              [
+                -0.015539106215742199,
+                0.06530721633998644,
+                -0.13496820100885298
+              ],
+              [
+                -0.03671463618528037,
+                0.06996420869140635,
+                -0.1257201657770926
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0008482876563587003,
+              0.0006088119500444039,
+              0.0006402890104371285
+            ],
+            "pad_normal_errors_deg": [
+              38.83004598923334,
+              25.382587498735948,
+              34.726494926307765
+            ],
+            "pad_mesh_sha256": {
+              "r_thumb_tip_sensor_frame": "4bb06fa7ee605b72a21f62debe43fe711e57da3fcc45c89ab2644ee476b0a4af",
+              "r_index_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6",
+              "r_middle_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "closed": {
+            "joints": [
+              "r_thumb_cmc_flex",
+              "r_thumb_cmc_abd",
+              "r_thumb_mcp",
+              "r_thumb_ip",
+              "r_index_finger_mcp_flex",
+              "r_index_finger_mcp_abd",
+              "r_index_finger_pip",
+              "r_index_finger_dip",
+              "r_middle_finger_mcp_flex",
+              "r_middle_finger_mcp_abd",
+              "r_middle_finger_pip",
+              "r_middle_finger_dip",
+              "r_ring_finger_mcp_flex",
+              "r_ring_finger_mcp_abd",
+              "r_ring_finger_pip",
+              "r_ring_finger_dip",
+              "r_pinky_mcp_flex",
+              "r_pinky_mcp_abd",
+              "r_pinky_pip",
+              "r_pinky_dip"
+            ],
+            "positions_rad": [
+              1.250102390103508,
+              -1.0671582062558795,
+              0.06705893758882324,
+              0.2842265095644879,
+              0.9899735431344551,
+              0.5769104252364649,
+              0.26770187967201703,
+              0.5328816747876556,
+              1.1376904738975695,
+              0.5486108782609836,
+              0.3039470245065634,
+              0.09974899941942741,
+              0.0,
+              0.0,
+              0.3,
+              0.2,
+              0.0,
+              0.0,
+              0.3,
+              0.2
+            ],
+            "contact_digits": [
+              "thumb",
+              "index",
+              "middle"
+            ],
+            "query_links": {
+              "thumb": "r_thumb_tip_sensor_frame",
+              "index": "r_index_finger_tip_sensor_frame",
+              "middle": "r_middle_finger_tip_sensor_frame"
+            },
+            "pinch_midpoint_hand_frame_m": [
+              -0.011715024944245669,
+              0.08303977458405946,
+              -0.09948331260645896
+            ],
+            "pinch_axis_hand_frame": [
+              -0.3671673085259517,
+              -0.44210967265351114,
+              -0.818368624090644
+            ],
+            "query_gap_m": 0.06209901895111377,
+            "contact_points_hand_frame_m": [
+              [
+                -0.0003146601190544135,
+                0.09676706305435001,
+                -0.07407336825825805
+              ],
+              [
+                -0.013198673383274153,
+                0.06631125768431767,
+                -0.12887710331671567
+              ],
+              [
+                -0.03303210615559969,
+                0.07231371454322018,
+                -0.12090941059260404
+              ]
+            ],
+            "contact_normals_hand_frame": [
+              [
+                -0.7852304816023211,
+                -0.20871264010479998,
+                -0.5829683736044956
+              ],
+              [
+                0.016638277515356972,
+                0.1892116230389064,
+                0.9817953602601229
+              ],
+              [
+                -0.028497013740734083,
+                0.3656920055552572,
+                0.930299563195014
+              ]
+            ],
+            "surface_targets_hand_frame_m": [
+              [
+                -0.000411768950542062,
+                0.09730150494459894,
+                -0.07417534468857968
+              ],
+              [
+                -0.013324416396226217,
+                0.06656270619989757,
+                -0.1289874908323779
+              ],
+              [
+                -0.03325774362804883,
+                0.072739061751204,
+                -0.12096621117652175
+              ]
+            ],
+            "endpoint_errors_m": [
+              0.0005526820528539754,
+              0.0003020315627673304,
+              0.00048482865287259494
+            ],
+            "pad_normal_errors_deg": [
+              33.67364277437447,
+              18.990124414799592,
+              34.77895054992599
+            ],
+            "pad_mesh_sha256": {
+              "r_thumb_tip_sensor_frame": "4bb06fa7ee605b72a21f62debe43fe711e57da3fcc45c89ab2644ee476b0a4af",
+              "r_index_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6",
+              "r_middle_finger_tip_sensor_frame": "d5a13c52478576aa461d9739957bcf4612b359be58e449bb199a9ad01cb75cb6"
+            },
+            "in_manufacturer_joint_limits": true,
+            "query_definition": "source convex collision-mesh surface point and triangle normal",
+            "proposal_only": true,
+            "native_grasp_validated": false,
+            "collision_validated": false
+          },
+          "orientation_xyzw": [
+            -0.2142013589676636,
+            0.6854505587255251,
+            -0.5888932664586901,
+            -0.3707829959408683
+          ],
+          "hand_closed_gap_m": 0.07572222853314661,
+          "hand_release_gap_m": 0.0918562643003991,
+          "target_heights_m": [
+            0.055,
+            0.0668357623283591,
+            0.04741736557959977
+          ],
+          "passed": true,
+          "goals": {
+            "grip": [
+              0.19578124319979623,
+              -0.1520181010803773,
+              0.02470428896225306,
+              0.2379100392441815,
+              -0.47782664860653745,
+              -0.0829826268368441,
+              -0.6219425349652582
+            ],
+            "approach": [
+              0.27626986981727153,
+              -0.10746722337212561,
+              -0.00434045653743755,
+              -0.5024691273639706,
+              -0.5962289350596386,
+              0.46752386927153633,
+              -0.24061681188981926
+            ],
+            "hover": [
+              0.25033866821688194,
+              -0.1146882266745607,
+              0.0024754821592658767,
+              -0.6156665233305308,
+              -0.6365805492698569,
+              0.5885065761093272,
+              -0.16033864637432932
+            ],
+            "lift": [
+              0.25033866821688194,
+              -0.1146882266745607,
+              0.0024754821592658767,
+              -0.6156665233305308,
+              -0.6365805492698569,
+              0.5885065761093272,
+              -0.16033864637432932
+            ]
+          }
+        }
+      },
+      "cpu_entry_and_arm_endpoints_passed": true,
+      "native_task_success": false,
+      "standard_qa_passed": false
+    }
+  ]
+}
