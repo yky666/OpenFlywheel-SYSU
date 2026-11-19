@@ -127,6 +127,28 @@ class OriginalPhoneAuditTest(unittest.TestCase):
         data, quality = fixture()
         self.assertEqual(audit(data, quality)["hold_frames"], 30)
 
+    def test_accelerated_command_rate_uses_recorded_profile(self):
+        data, quality = fixture()
+        data["motor_targets"][:, 8] = np.arange(1, quality["frames"] + 1) * 1.5 / 30
+        with self.assertRaises(AssertionError):
+            audit(data, quality)
+        data["native_motion_trace_json"] = np.frombuffer(
+            json.dumps({"requested_physical_speed_scale": 2.5}).encode(), dtype=np.uint8
+        )
+        self.assertEqual(audit(data, quality)["hold_frames"], 30)
+        data["motor_targets"][:, 8] = np.arange(1, quality["frames"] + 1) * 2.1 / 30
+        with self.assertRaises(AssertionError):
+            audit(data, quality)
+
+    def test_accelerated_command_rate_rejects_invalid_recorded_profile(self):
+        for scale in (0.5, 3.0, float("nan")):
+            data, quality = fixture()
+            data["native_motion_trace_json"] = np.frombuffer(
+                json.dumps({"requested_physical_speed_scale": scale}).encode(), dtype=np.uint8
+            )
+            with self.assertRaisesRegex(AssertionError, "Invalid recorded physical speed scale"):
+                audit(data, quality)
+
     def test_near_centre_but_outside_geometry_rejected(self):
         data, quality = fixture()
         data["phone_pose"][1:, 1] += 0.015

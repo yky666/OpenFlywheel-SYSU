@@ -151,7 +151,14 @@ def audit_contact_geometry(privileged, quality):
     np.testing.assert_allclose(motors[:, :8], np.broadcast_to(motor0[:8], (n, 8)), rtol=0, atol=1e-6)
     rates = np.abs(np.diff(np.vstack([motor0, motors]), axis=0)) / np.diff(times)[:, None]
     max_arm_rate = float(rates[:, 8:15].max())
-    assert max_arm_rate <= 0.80001, max_arm_rate
+    command_rate_limit = 0.8
+    if "native_motion_trace_json" in privileged:
+        from scripts.datagen.native_motion_audit import recorded_motion_limits
+
+        motion_trace = json.loads(np.asarray(privileged["native_motion_trace_json"], dtype=np.uint8).tobytes())
+        recorded_motion_limits(motion_trace)  # Validate the recorded speed profile, independently of process settings.
+        command_rate_limit *= float(motion_trace.get("requested_physical_speed_scale", 1.0))
+    assert max_arm_rate <= command_rate_limit + 1e-5, max_arm_rate
     assert np.all((motors[:, [7, 15]] >= 0) & (motors[:, [7, 15]] <= 1))
     measured = np.vstack([np.asarray(initial["right_arm_joints"]), privileged["right_arm_joints"]])
     measured_rate = float((np.abs(np.diff(measured, axis=0)) / np.diff(times)[:, None]).max())
@@ -193,6 +200,7 @@ def audit_contact_geometry(privileged, quality):
         native_callbacks=counter,
         phone_lift_verified=lifted,
         max_command_arm_rate_rad_s=max_arm_rate,
+        command_arm_rate_limit_rad_s=command_rate_limit,
         max_measured_arm_rate_rad_s=measured_rate,
         max_command_finger_rate_m_s=float(rates[:, 15].max() * 0.0445),
     )
