@@ -19,12 +19,16 @@ class GraspGate:
         required_digits=None,
         allowed_digits=None,
         held_contact_field="fingers",
+        allow_finger_load_transfer=False,
     ):
         self.hold_frames, self.min_lift, self.max_slip = hold_frames, min_lift, max_slip
         self.max_upright_deg = max_upright_deg
         if held_contact_field not in ("fingers", "contact_fingers"):
             raise ValueError("Native loaded or persistent contact evidence required")
         self.held_contact_field = held_contact_field
+        self.allow_finger_load_transfer = allow_finger_load_transfer
+        if allow_finger_load_transfer and held_contact_field != "contact_fingers":
+            raise ValueError("Load transfer requires native persistent contact evidence")
         self.required_digits = {label: set(digits) for label, digits in (required_digits or {}).items()}
         for digits in self.required_digits.values():
             if "thumb" not in digits or len(digits) < 2 or not digits <= {"thumb", "index", "middle", "ring", "little"}:
@@ -43,6 +47,15 @@ class GraspGate:
     def contact_ok(row):
         return not row.get("sensor_error") and "thumb" in row["fingers"] and len(row["fingers"]) >= 2
 
+    def held_contact_ok(self, label, row):
+        required = self.required_digits.get(label, set())
+        contact = dict(row, fingers=row.get(self.held_contact_field, []))
+        valid = self.contact_ok(contact) and required <= set(contact["fingers"])
+        if self.allow_finger_load_transfer:
+            loaded = set(row["fingers"])
+            valid &= "thumb" in loaded and bool((required - {"thumb"}) & loaded)
+        return valid
+
     def sample(self, label, step, row, stage):
         key = (label, stage)
         if self.last_step.get(key) == step:
@@ -54,6 +67,10 @@ class GraspGate:
             and (self.max_upright_deg is None or row["upright_deg"] <= self.max_upright_deg)
         )
         if stage == "lift":
+            if self.allow_finger_load_transfer:
+                valid = self.held_contact_ok(label, row) and (
+                    self.max_upright_deg is None or row["upright_deg"] <= self.max_upright_deg
+                )
             valid &= label in self.acquired and row["height"] >= self.min_lift
         history = self.history.setdefault(key, deque(maxlen=self.hold_frames))
         if not valid:
@@ -83,8 +100,7 @@ class GraspGate:
             raise GraspFailure("native_loaded_grasp_not_confirmed_" + label)
         # Acquisition still requires consecutive positive native impulses.
         # A persistent native contact can be unloaded while bodies are at rest.
-        contact = dict(row, fingers=row.get(self.held_contact_field, []))
-        if not self.contact_ok(contact) or not self.required_digits.get(label, set()) <= set(contact["fingers"]):
+        if not self.held_contact_ok(label, row):
             raise GraspFailure("native_finger_contact_lost_" + label)
         if np.linalg.norm(np.asarray(row["relative"]) - self.reference[label]) > self.max_slip:
             raise GraspFailure("measured_cup_slip_" + label)

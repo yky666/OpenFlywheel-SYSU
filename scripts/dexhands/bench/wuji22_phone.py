@@ -97,6 +97,8 @@ class PhoneTask(JointSegments, PropProbe):
             max_upright_deg=None,
             required_digits=self.case.get("required_grasp_digits", self.case.get("grasp_contact_groups")),
             allowed_digits=self.case.get("grasp_contact_groups"),
+            held_contact_field="contact_fingers" if self.case.get("allow_finger_load_transfer", False) else "fingers",
+            allow_finger_load_transfer=self.case.get("allow_finger_load_transfer", False),
         )
         if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
@@ -288,7 +290,12 @@ class PhoneTask(JointSegments, PropProbe):
             raise GraspFailure("original_task_safety: " + self.native_safety())
         row = self.telemetry.sample()["target"]
         required = self.gate.required_digits.get("target", self.grasp_digits)
-        if self.gate.acquired and not self.released and not set(required) <= set(row["fingers"]):
+        if (
+            self.gate.acquired
+            and not self.released
+            and not getattr(self.gate, "allow_finger_load_transfer", False)
+            and not set(required) <= set(row["fingers"])
+        ):
             raise GraspFailure("opposed_phone_contact_lost")
         if not self.released:
             if self.verified_lift and getattr(self, "placement_descent", False):
@@ -410,7 +417,9 @@ class PhoneTask(JointSegments, PropProbe):
             if self.expected_task.endswith("box")
             else [self.prop_label, self.support_label]
         )
-        obstacles = [self.table_hull] + [object_hull(self, label) for label in labels]
+        obstacles = [self.table_hull]
+        for label in labels:
+            obstacles.extend(object_hull(self, label, separate=True))
         for sign in [self.pinch_plan["axis_sign"]] if self.pinch_plan else [-1, 1]:
             for angle in (
                 [self.pinch_plan["yaw_deg"]]

@@ -1432,6 +1432,7 @@ def test_phone_normal_entry_plans_the_configured_closed_hand_lift_pose():
 
     guard = SimpleNamespace(planning_hand_targets={})
     calls = []
+    clearance_obstacles = []
 
     def solve(point, rotation):
         calls.append((point.copy(), rotation, guard.planning_hand_targets["right_hand"].copy()))
@@ -1466,14 +1467,19 @@ def test_phone_normal_entry_plans_the_configured_closed_hand_lift_pose():
         closed_hand=np.ones(20),
         table_hull={},
         grasp_digits={"thumb", "index", "middle"},
-        hand_mesh_screen=SimpleNamespace(clear=lambda *args, **kwargs: (True, None)),
+        hand_mesh_screen=SimpleNamespace(
+            clear=lambda *args, **kwargs: (clearance_obstacles.append(args[3]) or True, None)
+        ),
         arm_mesh_guard=guard,
         planners={"right_arm": planner},
         planning_reports={},
         check_held=Mock(side_effect=RuntimeError("stop after planning")),
     )
     with (
-        patch("scripts.dexhands.bench.hand_mesh_screen.object_hull", return_value={}),
+        patch(
+            "scripts.dexhands.bench.hand_mesh_screen.object_hull",
+            side_effect=lambda expert, label, *, separate: [{"name": label, "part": 0}, {"name": label, "part": 1}],
+        ),
         patch("scripts.g1d.dexterous_prop_adapter.validate_forehand_frame", return_value={}),
     ):
         actions = PhoneTask.grip_actions(expert)
@@ -1486,6 +1492,10 @@ def test_phone_normal_entry_plans_the_configured_closed_hand_lift_pose():
     assert calls[-1][0][2] == 0.08
     assert np.all(calls[-1][2] == 1)
     assert all(np.all(hand == 0) for _, _, hand in calls[:3])
+
+    assert clearance_obstacles
+    assert all(len(obstacles) == 7 for obstacles in clearance_obstacles)
+    assert all(sum(hull.get("name") == "cradle" for hull in obstacles) == 2 for obstacles in clearance_obstacles)
 
 
 def test_cup_outward_shoulder_bound_is_optional_and_stays_inside_native_limits():

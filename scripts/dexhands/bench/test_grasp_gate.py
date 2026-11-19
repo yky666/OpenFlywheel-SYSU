@@ -47,6 +47,36 @@ class GateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             GraspGate(held_contact_field="unverified_contact")
 
+    def test_opt_in_carry_load_transfer_preserves_contact_opposition_and_slip(self):
+        gate = GraspGate(
+            hold_frames=2,
+            required_digits={"target": ["thumb", "index", "middle"]},
+            held_contact_field="contact_fingers",
+            allow_finger_load_transfer=True,
+        )
+        loaded = dict(row(fingers=["thumb", "index", "middle"]), contact_fingers=["thumb", "index", "middle"])
+        transferred = dict(loaded, fingers=["thumb", "middle"], height=0.06)
+        self.assertFalse(gate.sample("target", 0, transferred, "grip"))
+        self.assertFalse(gate.sample("target", 1, loaded, "grip"))
+        self.assertTrue(gate.sample("target", 2, loaded, "grip"))
+        gate.require_held("target", transferred)
+        self.assertFalse(gate.sample("target", 3, transferred, "lift"))
+        self.assertTrue(gate.sample("target", 4, transferred, "lift"))
+        for invalid in [
+            dict(transferred, fingers=["thumb"]),
+            dict(transferred, fingers=["index", "middle"]),
+            dict(transferred, contact_fingers=["thumb", "middle"]),
+            dict(transferred, sensor_error="missing report"),
+        ]:
+            with self.assertRaisesRegex(GraspFailure, "native_finger_contact_lost"):
+                gate.require_held("target", invalid)
+            self.assertFalse(gate.sample("target", 5, invalid, "lift"))
+            gate.last_step.clear()
+        with self.assertRaisesRegex(GraspFailure, "measured_cup_slip"):
+            gate.require_held("target", dict(transferred, relative=[0.02, 0, 0.065]))
+        with self.assertRaisesRegex(GraspFailure, "measured_lift_lost"):
+            gate.require_held("target", dict(transferred, height=0.01), airborne=True)
+
     def test_registered_two_digit_requirement_can_allow_a_supplemental_contact(self):
         required = {"target": ["thumb", "index"]}
         allowed = {"target": ["thumb", "index", "middle"]}
