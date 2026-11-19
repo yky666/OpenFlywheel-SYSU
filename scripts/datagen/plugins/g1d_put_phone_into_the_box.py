@@ -11,7 +11,9 @@ from scripts.datagen.original_phone_monitor import HOLD, accepted_frame, as_np
 TASK = "g1d_put_phone_into_the_box"
 ACCEPTANCE = "original_platform_native_contacts_cavity_motion_v3"
 STEP_LIM = 1500
-TAIL = 90
+# Observe delayed settling after the unchanged expert trajectory. Acceptance still
+# requires30 consecutive real contact/cavity samples; successful episodes stop early.
+TAIL = 180
 
 
 class Episode:
