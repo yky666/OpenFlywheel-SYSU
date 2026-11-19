@@ -1705,6 +1705,68 @@
       "validation": "All five standard data-QA phases pass. Full fresh native replay consumes1579 recorded controls with zero command, arm/body, full-joint and58081-node material differences; normalized gripper error is at most2.99e-8. All1579 numeric rows and4737 decoded AV1 frames are verified. Complete source/fresh52.667s videos include180 released observation frames, and official three-camera QC is published and hash verified. Final material error28.445mm and30 independently recomputed consecutive valid released states pass. Both actual grasp patches rise less than0.001mm. All1579 recorded frames have zero triangle intersections. Full14-link hand inspection peaks at0.224566mm point intrusion and excludes the unavailable final post-action joint row. Native replay retains recorded phase context and contact-qualified no-slip attachments. Physics substeps, finite thickness, formal physical acceptance and distribution upload remain pending.",
       "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
       "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_phone_2p5x_v7_standard_qa_v3",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "office",
+      "env_cfg": "g1d",
+      "episodes": 1,
+      "frames": 393,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "original_platform_native_contacts_cavity_motion_v3",
+      "source_acceptance": "original_platform_native_contacts_cavity_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "8fe6cc969ffa1452fc3cfdc5e96beab6dede80dfdc80829f1647624e511939a1",
+        "audit_commit": "4147c7b03421977ae1b2b0ef829920947d3a443e",
+        "auditor_sha256": "e64fe975f182953ea330030ee08917a909259bb3a9f6d03d478b30cb64914318"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_phone_2p5x_v7",
+        "path": "lerobot/dex1_g1d_phone_2p5x_v7_standard_qa_v3"
+      },
+      "validation": "All five standard data-QA phases pass for 393 recorded controls. Fresh replay consumes all controls, with zero arm-state deviation and normalized gripper deviation below2.99e-8. Three RGB streams and all16D numeric rows are decoded/compared by the official loader. Independent native contact, cavity, geometry, velocity and acceleration checks pass; phone rests inside the box, no robot contact,30 final stable frames. Source recordings and sourcev2 quality remain unchanged. Derivedv3 sidecar records original acceptance and quality SHA256; the source-bound frozen auditor validates the recorded2.5 speed profile. Original fixed0.8rad/s rejection remains preserved. Complete source video is public at native30Hz. Distribution upload and learned-policy evaluation are pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are demonstration scenes.",
+      "source_hdf5_sha256": "4d99abde57eade913281a6725e8f1ec51ea35ef48b3c39628940e25b01884170",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_shenzhen_lab_phone_2p5x_v6_standard_qa_v3",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "shenzhen-lab",
+      "env_cfg": "g1d_shenzhen_lab",
+      "episodes": 1,
+      "frames": 431,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "original_platform_native_contacts_cavity_motion_v3",
+      "source_acceptance": "original_platform_native_contacts_cavity_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "51220c7725b2e89529357e8faecc7c6b470794efb7cd54aa7a85645bf7fdfc3e",
+        "audit_commit": "4147c7b03421977ae1b2b0ef829920947d3a443e",
+        "auditor_sha256": "e64fe975f182953ea330030ee08917a909259bb3a9f6d03d478b30cb64914318"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_shenzhen_lab_phone_2p5x_v6",
+        "path": "lerobot/dex1_g1d_shenzhen_lab_phone_2p5x_v6_standard_qa_v3"
+      },
+      "validation": "All five standard data-QA phases pass for 431 recorded controls. Fresh replay consumes all controls, with zero arm-state deviation and normalized gripper deviation below2.99e-8. Three RGB streams and all16D numeric rows are decoded/compared by the official loader. Independent native contact, cavity, geometry, velocity and acceleration checks pass; phone rests inside the box, no robot contact,30 final stable frames. Source recordings and sourcev2 quality remain unchanged. Derivedv3 sidecar records original acceptance and quality SHA256; the source-bound frozen auditor validates the recorded2.5 speed profile. Original fixed0.8rad/s rejection remains preserved. Complete source video is public at native30Hz. Distribution upload and learned-policy evaluation are pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are demonstration scenes.",
+      "source_hdf5_sha256": "a9be1888aa58f986945f512fc8893e643cd1db7ed6d36581686317ff6f3beb8f",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
     }
   ]
 }
