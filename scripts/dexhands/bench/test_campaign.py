@@ -130,3 +130,8 @@ class PublisherRecovery(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_school_layout_generation_uses_current_published_room():
+    assert campaign.room_category("real_scene4_school") == "real_scene4_roborsr_current"
+    assert campaign.room_category("real_scene1_office") == "real_scene1"

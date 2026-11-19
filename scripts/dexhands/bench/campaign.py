@@ -38,6 +38,8 @@ def write_json(path, value):
 
 
 def room_category(scene_id):
+    if scene_id == "real_scene4_school":
+        return "real_scene4_roborsr_current"
     return "_".join(scene_id.split("_")[:2])
 
 
@@ -79,6 +81,13 @@ def preflight_case(case):
     )
     room = ROOT / "Assets/Room" / layout["Room"]["default"]
     assert room.is_dir() and list(room.glob("*.usd")), "Missing room USD: " + str(room)
+    if case.get("scene") == "real_scene4_school":
+        binding = json.loads((ROOT / "real2sim/scenes/real_scene4_school/model_binding.json").read_text())
+        assert layout["Room"]["default"] == room_category(case["scene"]), "School layout still binds an earlier room"
+        usd = room / (room.name + ".usd")
+        assert hashlib.sha256(usd.read_bytes()).hexdigest() == binding["sha256"], (
+            "School room differs from published binding"
+        )
     policy = ast.parse((ROOT / "scripts/dexhands/bench/beans_demo.py").read_text())
     entry = next(node for node in policy.body if isinstance(node, ast.FunctionDef) and node.name == "eval_one_episode")
     assert "TASK_ENV" in [arg.arg for arg in entry.args.args], "TaskEnv policy keyword mismatch"

@@ -1,34 +1,92 @@
 {
- "frame": "Z-up, meters; origin on the floor under the tabletop centre; +X along the table; +Y away from the robot",
- "table": {
-  "top_z": 0.7628,
-  "length": 1.0645,
-  "width": 0.596,
-  "front_y": -0.298,
-  "thick": 0.0157,
-  "rectangle_fit_residual_m": 0.015
- },
- "robot": {
-  "root_xy": [
-   -0.0828,
-   -0.4879
+  "frame": "Z-up, meters; origin on the floor under the tabletop centre; +X along the table; +Y away from the robot",
+  "table": {
+    "top_z": 0.7628,
+    "length": 1.0645,
+    "width": 0.596,
+    "front_y": -0.298,
+    "thick": 0.0157,
+    "rectangle_fit_residual_m": 0.015
+  },
+  "robot": {
+    "root_xy": [
+      -0.0828,
+      -0.4879
+    ],
+    "heading_deg": 91.63,
+    "table_edge_from_root": 0.1899,
+    "torso_yaw": 0.06698
+  },
+  "layers": {
+    "scene": "scene.usda",
+    "room_source": "../real_scene4.usd"
+  },
+  "source_model": {
+    "sha256": "37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877",
+    "mesh_count": 97,
+    "table_bounds_m": [
+      [
+        -0.5322643518447876,
+        -0.29802244901657104,
+        0.7470947504043579
+      ],
+      [
+        0.5322643518447876,
+        0.29802244901657104,
+        0.7628421783447266
+      ]
+    ]
+  },
+  "green_panels": [
+    "/Scene/Background/Furniture/Screen/Panel0/Cloth",
+    "/Scene/Background/Furniture/Screen/Panel1/Cloth",
+    "/Scene/Background/Furniture/Screen/Panel2/Cloth",
+    "/Scene/Background/Furniture/Screen/Panel3/Cloth"
   ],
-  "heading_deg": 91.63,
-  "table_edge_from_root": 0.1899,
-  "torso_yaw": 0.06698
- },
- "backdrop": {
-  "centre": [
-   -0.071,
-   0.353,
-   1.2856
-  ],
-  "yaw_deg": 5.47
- },
- "layers": {
-  "scene": "scene.usda",
-  "background": "background.usda",
-  "table": "table.usda",
-  "lights": "lights.usda"
- }
+  "ceiling_lights": [
+    {
+      "path": "/Scene/Lights/CeilingPanel_0",
+      "position_m": [
+        -1.0,
+        -1.0,
+        2.78
+      ],
+      "width_m": 1.2000000476837158,
+      "height_m": 0.6000000238418579,
+      "intensity": 24000.0
+    },
+    {
+      "path": "/Scene/Lights/CeilingPanel_1",
+      "position_m": [
+        1.0,
+        -1.0,
+        2.78
+      ],
+      "width_m": 1.2000000476837158,
+      "height_m": 0.6000000238418579,
+      "intensity": 24000.0
+    },
+    {
+      "path": "/Scene/Lights/CeilingPanel_2",
+      "position_m": [
+        -1.0,
+        1.0,
+        2.78
+      ],
+      "width_m": 1.2000000476837158,
+      "height_m": 0.6000000238418579,
+      "intensity": 24000.0
+    },
+    {
+      "path": "/Scene/Lights/CeilingPanel_3",
+      "position_m": [
+        1.0,
+        1.0,
+        2.78
+      ],
+      "width_m": 1.2000000476837158,
+      "height_m": 0.6000000238418579,
+      "intensity": 24000.0
+    }
+  ]
 }

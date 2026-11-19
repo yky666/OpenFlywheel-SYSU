@@ -1415,6 +1415,8 @@ def test_screw_contact_height_moves_with_the_cap_axis_only():
     assert np.allclose(expert.contact_centre("left"), centre)
     expert.case = {}
     assert np.allclose(expert.contact_centre("right"), centre)
+    expert.case = {"cap_grasp_raise_m": 0.004, "cap_grasp_offset_m": [0.01, -0.002, 0]}
+    assert np.allclose(expert.contact_centre("right"), centre + rotation.apply([0.01, -0.002, 0.004]))
     expert.case = {"cap_grasp_raise_m": float("nan")}
     with pytest.raises(ValueError, match="contact height"):
         expert.contact_centre("right")
@@ -1504,3 +1506,52 @@ def test_cup_outward_shoulder_bound_is_optional_and_stays_inside_native_limits()
         else:
             raise AssertionError("Invalid shoulder planning bound accepted")
     assert planner.upper[1] == -0.1
+
+
+def test_above_cap_route_translates_at_height_before_descent():
+    import pytest
+
+    from scripts.dexhands.bench.prop_probe import screw_approach_offsets
+
+    route = screw_approach_offsets("right", {"approach_mode": "above_then_lower", "hover_m": 0.1}, [0.08, 0, 0])
+    np.testing.assert_allclose(route[0][0], [0.08, 0, 0.1])
+    np.testing.assert_allclose(route[1][0], [0, 0, 0.1])
+    assert [phase for _, phase in route] == ["hover", "above"]
+    legacy = screw_approach_offsets("left", {}, [-0.08, 0, 0])
+    np.testing.assert_allclose(legacy[1][0], [-0.08, 0, 0])
+    with pytest.raises(ValueError, match="right cap hand"):
+        screw_approach_offsets("left", {"approach_mode": "above_then_lower"}, [-0.08, 0, 0])
+    with pytest.raises(ValueError, match="Unknown"):
+        screw_approach_offsets("right", {"approach_mode": "unknown"}, [0.08, 0, 0])
+
+
+def test_tracked_closure_follows_small_motion_and_retains_slip_guard():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import pytest
+
+    from scripts.dexhands.bench.grasp_gate import GraspFailure
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+    expert = PhoneTask.__new__(PhoneTask)
+    names = ["r_thumb_" + str(i) for i in range(4)] + ["r_index_" + str(i) for i in range(4)]
+    arm = SimpleNamespace(arm_key="right", grip_key="right_hand", robot=SimpleNamespace(gripper_joints_name=names))
+    expert.hand = {"right_hand": np.zeros(8)}
+    expert.open_hand, expert.closed_hand = np.zeros(8), np.full(8, 0.4)
+    expert.pinch_plan = {"follow_object_pose_during_close": True}
+    expert.closure_path = None
+    expert.env = SimpleNamespace(take_action_cnt=[0])
+    expert.gate = SimpleNamespace(sample=Mock(return_value=False))
+    expert.check_held = Mock()
+    expert.telemetry = SimpleNamespace(sample=lambda: {"target": dict(fingers=[], sensor_error=None)})
+    centre = np.zeros(3)
+    expert.object = lambda label: (centre.copy(), Rotation.identity())
+    expert.command = lambda arm, point, rotation, hand: point.copy()
+    actions = expert.close_pinch(arm, np.zeros(3), Rotation.identity())
+    np.testing.assert_allclose(next(actions), [0, 0, 0])
+    centre[1] = 0.005
+    np.testing.assert_allclose(next(actions), [0, 0.005, 0])
+    centre[1] = 0.011
+    with pytest.raises(GraspFailure, match="displaced_during_close"):
+        next(actions)

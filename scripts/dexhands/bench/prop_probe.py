@@ -260,6 +260,22 @@ def screw_grasp_frame(proposal, point, side, frame, object_rotation_delta=None):
     return rotation, reference
 
 
+def screw_approach_offsets(side, frame, outer_offset):
+    """Reach above the cap before descending toward its sidewall grip."""
+    outer = np.asarray(outer_offset, float)
+    hover = float(frame.get("hover_m", 0.08))
+    if outer.shape != (3,) or not np.isfinite(outer).all() or not np.isfinite(hover) or hover <= 0:
+        raise ValueError("Finite outer offset and positive screw hover required")
+    mode = frame.get("approach_mode", "outer_then_lateral")
+    if mode == "above_then_lower":
+        if side != "right":
+            raise ValueError("Above-cap approach requires the right cap hand")
+        return [(outer + [0, 0, hover], "hover"), (np.array([0.0, 0.0, hover]), "above")]
+    if mode != "outer_then_lateral":
+        raise ValueError("Unknown screw approach mode")
+    return [(outer + [0, 0, hover], "hover"), (outer, "approach")]
+
+
 def loaded_screw_contacts(active, batches=None):
     """Measure current-control impulse only while the contact remains active.
 
@@ -612,9 +628,10 @@ class BimanualScrewProbe(PropProbe):
         body = "bottle" if side == "left" else "cap"
         point, rotation = self.telemetry.bodies()[body]
         height = float(self.case.get("cap_grasp_raise_m", 0.0)) if side == "right" else 0.0
-        if not np.isfinite(height):
-            raise ValueError("Finite cap contact height required")
-        return np.asarray(point) + rotation.apply([0, 0, height])
+        offset = np.asarray(self.case.get("cap_grasp_offset_m", [0, 0, 0]) if side == "right" else [0, 0, 0], float)
+        if not np.isfinite(height) or offset.shape != (3,) or not np.isfinite(offset).all():
+            raise ValueError("Finite cap contact height and three-axis offset required")
+        return np.asarray(point) + rotation.apply(offset + [0, 0, height])
 
     def actions(self):
         self.phase = "plan_bimanual_outer_palm_grasps"
@@ -675,6 +692,14 @@ class BimanualScrewProbe(PropProbe):
                 current_hand = self.hand[arm.grip_key].copy()
                 yield from self.move(arm, clearance, empty_rotation, current_hand, 60, "empty_clearance_" + label)
                 yield from self.wait_pose(arm, label, clearance, empty_rotation)
+            if frame.get("preshape_after_hover", False):
+                hover_offset, _ = screw_approach_offsets(side, frame, approach - point)[0]
+                destination, target_rotation = target_pose(hover_offset)
+                current_hand = self.hand[arm.grip_key].copy()
+                yield from self.move(
+                    arm, destination, target_rotation, current_hand, 90, "hover_before_preshape_" + label
+                )
+                yield from self.wait_pose(arm, label, destination, target_rotation)
             self.phase = "preshape_before_approach_" + label
             if frame.get("preshape_orders"):
                 yield from self.preshape_hand(arm, open_hand, frame["preshape_orders"], label)
@@ -688,10 +713,7 @@ class BimanualScrewProbe(PropProbe):
             self.arm_mesh_guard.planning_hand_targets[arm.grip_key] = open_hand
             if frame.get("allow_intended_precontact", False):
                 self.set_contact_scope(side)
-            for offset, phase in [
-                (approach - point + [0, 0, frame.get("hover_m", 0.08)], "hover"),
-                (approach - point, "approach"),
-            ]:
+            for offset, phase in screw_approach_offsets(side, frame, approach - point):
                 destination, target_rotation = target_pose(offset)
                 yield from self.move(arm, destination, target_rotation, open_hand, 90, phase + "_" + label)
                 yield from self.wait_pose(arm, label, destination, target_rotation)

@@ -6,28 +6,13 @@
     upAxis = "Z"
 )
 
-def Xform "World"
+def Xform "World" (
+    prepend references = @../real_scene4.usd@
+)
 {
     def PhysicsScene "PhysicsScene"
     {
         vector3f physics:gravityDirection = (0, 0, -1)
-    }
-
-    def "Background" (
-        prepend references = @./background.usda@
-    )
-    {
-    }
-
-    def "Table" (
-        prepend references = @./table.usda@
-    )
-    {
-    }
-
-    def "Lights" (
-        prepend references = @./lights.usda@
-    )
-    {
+        float physics:gravityMagnitude = 9.81
     }
 }

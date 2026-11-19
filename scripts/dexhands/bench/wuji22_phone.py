@@ -321,9 +321,16 @@ class PhoneTask(JointSegments, PropProbe):
             raise ValueError("Finite local closure reference required")
         centre, orientation, *_ = self.object("target")
         anchor = centre + orientation.apply(reference)
+        closure_centre, closure_rotation = centre.copy(), orientation
+        closure_point, closure_hand_rotation = np.asarray(point).copy(), rotation
+        follow = self.pinch_plan.get("follow_object_pose_during_close", False)
         for index in range(90):
             centre, orientation, *_ = self.object("target")
             measured_reference = centre + orientation.apply(reference)
+            if follow:
+                point, rotation = measured_object_grasp_pose(
+                    closure_point, closure_hand_rotation, closure_centre, closure_rotation, centre, orientation
+                )
             if np.linalg.norm(measured_reference - anchor) > 0.01:
                 raise GraspFailure("phone_displaced_during_close")
             self.check_held()
@@ -360,6 +367,10 @@ class PhoneTask(JointSegments, PropProbe):
             for _ in range(preload_frames):
                 self.check_held()
                 centre, orientation, *_ = self.object("target")
+                if follow:
+                    point, rotation = measured_object_grasp_pose(
+                        closure_point, closure_hand_rotation, closure_centre, closure_rotation, centre, orientation
+                    )
                 if np.linalg.norm(centre + orientation.apply(reference) - anchor) > 0.01:
                     raise GraspFailure("phone_displaced_during_close")
                 previous = self.hand[arm.grip_key]
@@ -544,6 +555,8 @@ class PhoneTask(JointSegments, PropProbe):
             )
             yield from self.wait_pose(arm, "target", point, rotation)
         yield from self.close_pinch(arm, point, rotation)
+        if self.pinch_plan.get("follow_object_pose_during_close", False):
+            point, rotation = arm.grasp_point().copy(), arm.pose()[1]
         lift = point + [0, 0, lift_height]
         yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_" + self.prop_label)
         yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
