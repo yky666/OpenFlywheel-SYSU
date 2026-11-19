@@ -162,6 +162,7 @@ const remoteLiveSection = html.slice(html.indexOf('  const trials=(candidate?.na
 const selectedRemoteCase = 'g1d_wuji_hand2_2__g1d__g1d_folder_return';
 const liveMessages = [];
 const remoteLiveContext = {
+  motionPhaseLabel:context.motionPhaseLabel,
   row:{id:selectedRemoteCase,status:'execution_failed'},
   candidate:{native_candidate_runs:[
     {host:'20847',gpu:3,canonical_case_id:selectedRemoteCase,status:'waiting_free_gpu',process_verified:false},
@@ -293,7 +294,7 @@ assert.ok(completeReplayMetrics[0].includes('2.000e-8'));
 console.log('Pending action replay has no fabricated or NaN deviation metrics');
 
 const episodeDescriptionCode = html.slice(html.indexOf('function episodeDescription('), html.indexOf('function showEpisode('));
-const blueRackContext = {nativeCapPostureSummary:()=>''};
+const blueRackContext = {nativeCapPostureSummary:()=>'',motionPhaseLabel:context.motionPhaseLabel};
 vm.runInNewContext(episodeDescriptionCode, blueRackContext);
 const blueRackDescription = blueRackContext.episodeDescription({frames:1,current_task_mode:'blue_three_slot_rack_middle_slot',error:'entry unreachable'},'');
 assert.ok(blueRackDescription.includes('蓝色三槽资料架'));
@@ -305,7 +306,8 @@ console.log('Wuji blue rack captions retain exact task mode and failure evidence
 
 assert.ok(blueRackContext.episodeDescription({frames:404,layout_role:'native_debug_fixture',layout_note:'isolated object positions'},'').includes('布局适配调试 · isolated object positions'));
 
-const recordingCaptionCode=html.slice(html.indexOf('  const lift = replay.auxiliary_action_keys'),html.indexOf("  el('focused-explanation').textContent = replayStageSummary(replay);"));
+const recordingCaptionStart=html.indexOf('  const lift = replay.auxiliary_action_keys');
+const recordingCaptionCode=html.slice(recordingCaptionStart,html.indexOf("  el('focused-explanation').textContent =",recordingCaptionStart));
 for (const replay of [{action_dimension:55,auxiliary_action_keys:['lift_joint_state']},{action_dimension:54}]) {
   const target={};
   vm.runInNewContext(recordingCaptionCode,{replay,el:()=>target});
@@ -342,3 +344,10 @@ const nativeFormatText=nativeFormatContext.nativeFormatSummary([{dimension:54,fr
 assert.ok(nativeFormatText.includes('54 维 908 帧')&&nativeFormatText.includes('55 维 2071 帧'));
 assert.ok(nativeFormatText.includes('完整标准 QA 按上方各项实际结果展示'));
 console.log('Native format diagnostics remain distinct from complete-task QA outcomes');
+
+assert.equal(context.historyEpisode({scene_version:'published_four_panel_37b6e776',scene_sha256:'new'}, previous).scene_sha256, null);
+assert.equal(context.historyEpisode({scene_version:'new'}, previous).scene_version, null);
+assert.equal(context.motionPhaseLabel('above_target'), '平移到瓶盖上方');
+assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_version:'legacy_school_room'}).includes('旧版'));
+assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_sha256:'37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877'}).includes('当前四片绿幕'));
+assert.ok(context.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:2619,last_phase:'lip_pour_30.0',error:'measured_cup_slip_source_cup'}).includes('30.0°'));

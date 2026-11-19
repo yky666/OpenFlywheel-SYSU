@@ -49,6 +49,8 @@ function historyEpisode(row, previous) {
     recording_integrity_passed: previous.recording_integrity_passed,
     native_cap_grasp_quality: previous.native_cap_grasp_quality,
     last_phase: previous.last_phase || '历史回合',
+    scene_version: previous.scene_version || null,
+    scene_sha256: previous.scene_sha256 || null,
     validation_scope: previous.validation_scope || row.validation_scope,
     media: [{camera: 'cam_head'}, {camera: 'cam_head_right'}],
     _attempt: selectedRevision,
@@ -58,10 +60,32 @@ function historyEpisode(row, previous) {
 function movementReplay(replays) {
   return replays.find(replay => replay.frames >= 30);
 }
+function motionPhaseLabel(phase) {
+  const labels = [
+    ['hover_before_preshape', '先到安全悬停位'], ['above_target', '平移到瓶盖上方'],
+    ['verify_grip', '确认持续承载抓持'], ['ordered_preshape', '调整手指预成形'],
+    ['preshape', '调整手指预成形'], ['plan', '规划与碰撞检查'],
+    ['close', '闭合手指并建立接触'], ['preload', '加载并确认抓稳'],
+    ['verify_pose', '确认手部到位'], ['lift', '试抬与抬升'],
+    ['lip_pour', '双杯保持并倾倒'], ['counterclockwise', '逆时针旋拧'],
+    ['separate_native', '提起并分离瓶盖'], ['align', '对准操作位置'],
+    ['approach', '接近物体'], ['hover', '移动到物体上方'], ['empty_clearance', '调整进近空间']
+  ];
+  return labels.find(([prefix]) => (phase || '').startsWith(prefix))?.[1] || '轨迹执行';
+}
+function sceneReplaySummary(row) {
+  if (row.scene !== 'real_scene4_school') return '';
+  if (row.scene_sha256 === '37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877') return '本回合使用平台当前四片绿幕重建模型。';
+  if (row.scene_version === 'legacy_school_room') return '本回合使用旧版绿幕场景；新版重建复验见运行进度。';
+  if (row.scene_version === 'platform_preview_mesh_recovered_v1') return '本回合使用平台预览恢复的绿幕模型。';
+  return '该历史回合未记录场景版本，当前发布模型正在重新复验。';
+}
 function replayStageSummary(row) {
   if (row.frames <= 1) return '规划检查阶段停止，录像仅有初始画面，尚未执行抓取。';
   const error = row.error || '';
   const phase = row.last_phase || '';
+  if (row.task === 'g1d_pour_beans_cup_to_cup' && phase.startsWith('lip_pour_') && error.includes('measured_cup_slip_source_cup')) return '双杯已完成抓持和整杯抬升，倾倒到 '+phase.split('_').pop()+'° 时源杯发生滑移，后续动作停止。';
+  if (error.includes('no_source_clear_hand_preshape_bottle')) return '左手预成形未通过手部间隙检查，本回合尚未进入稳瓶和拧盖。';
   if (row.task === 'g1d_pour_beans_cup_to_cup' && phase.startsWith('lip_pour_') && error.includes('segment_endpoint_unreachable')) return '双杯已通过抓持与整杯抬升检查，当前倾倒段的末端姿态未通过可达性或网格间隙检查。';
   if (row.task === 'g1d_bimanual_unscrew' && error.includes('segment_endpoint_unreachable_align_target')) return '左手已通过本回合抓稳检查，右手抓盖末端位置未通过可达性或网格间隙检查。';
   if (row.task === 'g1d_folder_return_to_rack' && error.includes('native_grasp_not_confirmed_grip_target')) return '已执行进近与闭指，资料夹的持续承载抓持尚未确认。';
@@ -120,7 +144,7 @@ function nativeCapPostureSummary(row) {
   ].filter(Boolean).join(' · ');
 }
 function episodeDescription(row, scope) {
-  const parts = [scope, (row.frames || 0) + ' 控制步', row.last_phase || row.status, nativeCapPostureSummary(row)];
+  const parts = [scope, (row.frames || 0) + ' 控制步', motionPhaseLabel(row.last_phase), nativeCapPostureSummary(row)];
   if (row.error) {
     if (row.error.includes('native_grasp_not_confirmed_grip_bottle')) parts.push('左手持续承载接触尚未确认，右手保持等待');
     if (row.error.includes('bottle_tipped')) parts.push('瓶身倾角触发原生 15° 限值');
@@ -372,7 +396,7 @@ function renderFocused() {
   for (const trial of trials.filter(trial => trial.process_verified || trial.status?.startsWith('waiting')).slice(0,4)) {
     const location = (trial.host ? trial.host+' · ' : '')+'GPU '+trial.gpu;
     const message = trial.process_verified
-      ? '正在复验 · '+(trial.live_frames||trial.frames||0)+' 控制步 · '+(trial.last_phase||'初始化')
+      ? '正在复验 · '+(trial.live_frames||trial.frames||0)+' 控制步 · '+motionPhaseLabel(trial.last_phase)
       : '等待空闲 GPU';
     el('focused-live').append(node('div',location+' · '+message));
   }
@@ -420,7 +444,7 @@ function playFocusedReplay() {
   });
   const lift = replay.auxiliary_action_keys?.includes('lift_joint_state');
   el('focused-recording').textContent = 'Wuji2.2 · '+(replay.action_dimension || 54)+' 维状态与动作 · 30 Hz · 双头部 RGB。'+(lift?'升降柱以米记录，其余关节以弧度记录。':'')+'页面播放速度独立于仿真控制速率。';
-  el('focused-explanation').textContent = replayStageSummary(replay);
+  el('focused-explanation').textContent = [replayStageSummary(replay), sceneReplaySummary(replay)].filter(Boolean).join(' ');
   const exportFormatSummary = nativeFormatSummary(candidate?.native_format_compatibility);
   el('focused-format').textContent = exportFormatSummary;
   el('focused-format').hidden = !exportFormatSummary;
