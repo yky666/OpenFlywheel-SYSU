@@ -191,3 +191,11 @@ School base layouts used preview-recovered room, but special seed5902 bound lega
 Source gate732passed,9skipped,127subtests. Same3 pre-existing platformbaseline failures. Current task instructions untouched. New source contact candidates and native variants remain engineering proposals until full physical success.
 
 Per-history scene version/hash now retained by publisher. Historical school replay metadata must come from its own variant contract; canonical current expected binding must never be inherited by old replay. New source94ad5aa and its1.8MB LFS scene37b6e776 pushed successfully. Six new physics jobs across20847/21197 scheduled, latestcap lower-loaded-hand proposal retained for further native admission.
+
+## 2026-11-19 continued physical contact fixes
+
+Cap loaded-lower three variants all trulyheld left thumb/index/middle, <0.1degree tilt, but angularvelocity0.8rad/s failed native stationary gate. Left normalforces thumb7.56,index4.43,middle2.98N. Existing digitpreload25/25/60mrad replaced in three isolated variants by equal0/2.5/5mrad and existing balanced2N motor-force target. Same original physical limits and mechanism.
+
+New phonecentre candidates blocked by actualcradle. Fit middle to indexsidewall opposite thumb. Same isolatedcradle rotated90degrees tofree centreedge approach, hardwarebounds and source body/preshape paths passed. Excluded originalnominal layout admission. Folder measured-object tracking still no confirmed opposition, so restore original native-grip prior and add60 bounded preloadingcontrols, fixed/follow ablation.
+
+Updated schoolmodel realIsaac loaded/rendered current97meshes, source37b6e776; native firstframeverified currentcurtains. Task sourcecup endpoint blocked torso/leftshoulderyaw. Office and school calibrated chainframes share Z=.845m but schooltable is47.8mm higher. New isolated school station preset raises originalLZ_it by47.8mm, holds itfixed and retains same54 arm/finger command dimensions. Envconfig provides reproducible fixed bodypreset. Initial base and robotassets unchanged; physical task verification remains pending.

@@ -1,0 +1,18 @@
+robots:
+- coupled: true
+  default_root_pos:
+  - 0.0
+  - -0.79
+  - 0.1115
+  default_root_rot:
+  - 0.697
+  - 0
+  - 0
+  - 0.7171
+  init_joint_pos:
+    LZ_it_Joint: 0.0478
+    LZ_mt_Joint: 0.0
+    torso_Joint: 0.25
+  need_planner: false
+  robot_name: g1d_wuji_hand2_2
+  robot_type: arm
