@@ -50,8 +50,8 @@ def choose(kin, root, values, initial, goals, names, table, steps=120):
         reports.append(report)
         if report["passed"]:
             return stages, reports
-    if model.asset_name() == "g1d":
-        # A direct joint chord can sweep Dex1 fingers through the torso.
+    if model.asset_name() in {"g1d", "g1d_aurora_lite_ws"}:
+        # Direct chords can sweep fingers or flange cameras through the torso/head.
         # Try outward shoulder postures, certifying every leg at full density.
         for roll in (0.45, 0.8, 1.1):
             detour = {side: np.array(joints, copy=True) for side, joints in initial.items()}

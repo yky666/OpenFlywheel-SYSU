@@ -2,6 +2,8 @@
 
 import inspect
 
+import pytest
+
 from scripts.g1d.xense_gripper.cloth_runtime import corner_fold_finish, model
 
 
@@ -27,12 +29,13 @@ def test_first_fold_releases_before_lifting_the_material():
     assert source.index('"first_release"') < source.index('"first_release_lift"')
 
 
-def test_dex1_startup_certifies_abduction_detour_after_direct_chords_fail(monkeypatch):
+@pytest.mark.parametrize("asset", ["g1d", "g1d_aurora_lite_ws"])
+def test_registered_startup_certifies_abduction_detour_after_direct_chords_fail(monkeypatch, asset):
     import numpy as np
 
     from scripts.g1d.xense_gripper.cloth_runtime import startup_route_guard
 
-    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
+    monkeypatch.setenv("CLOTH_ROBOT_ASSET", asset)
     calls = []
 
     def validate(kin, root, values, stages, table, steps):
