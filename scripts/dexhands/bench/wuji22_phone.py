@@ -258,7 +258,11 @@ class PhoneTask(JointSegments, PropProbe):
         turn = object_rotation * reference_object.inv()
         # The fixed hint seeds the grasp/lift IK branch. Object following must
         # rotate that reference, rather than being overwritten by it each frame.
-        desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * phone_lift_rotation(self.case, reference_hand)
+        preserve_grasp = self.case.get("phone_lift_preserve_measured_orientation", False)
+        if type(preserve_grasp) is not bool:
+            raise ValueError("Measured grasp-orientation selection must be boolean")
+        reference = reference_hand if preserve_grasp else phone_lift_rotation(self.case, reference_hand)
+        desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * reference
         rotation = arm.pose()[1]
         correction = desired * rotation.inv()
         angle = correction.magnitude()

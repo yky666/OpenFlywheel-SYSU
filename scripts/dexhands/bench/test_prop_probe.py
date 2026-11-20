@@ -1637,3 +1637,26 @@ class CupMeasuredPoseTests(unittest.TestCase):
         np.testing.assert_allclose(point, tcp)
         self.assertLess((rotation * hand.inv()).magnitude(), 1e-12)
         self.assertEqual(errors["position_error_m"], 0)
+
+
+def test_phone_can_keep_loaded_grasp_orientation_while_retaining_ik_hint():
+    from types import SimpleNamespace
+
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask, phone_lift_rotation
+
+    identity = Rotation.identity()
+    hint = Rotation.from_euler("y", 17.5, degrees=True)
+    expert = PhoneTask.__new__(PhoneTask)
+    expert.case = dict(
+        phone_lift_follow_gain=1.0,
+        phone_lift_hand_orientation_xyzw=hint.as_quat().tolist(),
+        phone_lift_preserve_measured_orientation=True,
+    )
+    expert.phone_lift_reference = (identity, identity)
+    expert.object = lambda _: (np.zeros(3), identity)
+    expert.telemetry = SimpleNamespace(sample=lambda: {"target": {"grasp_feature_local_m": [0, 0, 0]}})
+    arm = SimpleNamespace(pose=lambda: (np.zeros(3), identity), grasp_point=lambda: np.zeros(3))
+    point, orientation = expert.lift_pose_target(arm, np.array([0.0, 0.0, 0.01]), identity)
+    np.testing.assert_allclose(point, [0, 0, 0.01])
+    assert orientation.magnitude() < 1e-12
+    assert (phone_lift_rotation(expert.case, identity) * hint.inv()).magnitude() < 1e-12

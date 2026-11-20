@@ -1,3 +1,5 @@
+## 2026-11-20 Phone loaded orientation correction
+Phone reachable-follow_v1 first lift is step638. Fixed reachable IK hint differs17.4677deg from actual loaded r_mount orientation reconstructed from recorded joint states. New phone_lift_preserve_measured_orientation keeps the recorded grip frame, while normal preflight still plans the configured hint. Opt-in; native loaded contact, lift, slip and collision/rate gates unchanged. Focused58tests/5subtests.
 ## 2026-11-20 Measured cup rotation and feedback continuation
 Native source cup rotated17.3295deg relative to the hand during exactwall_v1 pour, while centroid drift3.445mm and thumb contact persisted; receiver rotation drift0.00643deg. Audit at master/contact-prior-wave-20261118/cup_rotation_slip_audit_20261120.json. Original native false. New compound pour opt-in measured_pose_feedback corrects cup-centred motor targets by at most3deg/3mm each waypoint and periodically during hold; native contacts, lift/slip/mesh/rates and original particle reward unchanged. Inset1mm and three-digit opposed closure candidates follow this source revision.
 Previous checkpoint:
