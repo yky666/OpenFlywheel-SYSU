@@ -11,7 +11,8 @@
 <section id="aurora-workspace" class="workspace" role="tabpanel" aria-labelledby="aurora-tab" hidden>
 <aside class="tasknav"><h2>任务</h2><div id="aurora-tasks"></div></aside>
 <div class="content"><div id="aurora-scenes" class="scene-row" role="group" aria-label="千觉示教场景"></div>
-<div class="case-heading"><div><h1 id="aurora-title">手机入盒</h1><p class="muted" id="aurora-subtitle">G1-D · 极光 Lite · V7 一体法兰</p></div><span id="aurora-verdict" class="outcome">视频加载中</span></div>
+<div class="case-heading"><div><h1 id="aurora-title">手机入盒</h1><p class="muted" id="aurora-subtitle">G1-D · 极光 Lite · V7 一体法兰</p>
+<p id="aurora-continuation" class="footnote" aria-live="polite"></p></div><span id="aurora-verdict" class="outcome">视频加载中</span></div>
 <div class="replay-tools"><div id="aurora-cameras" class="scene-row" role="group" aria-label="千觉回放视角" style="margin:0"></div><button id="aurora-touch-toggle" aria-expanded="false" hidden>查看触觉</button></div>
 <div class="video-shell"><p id="aurora-view-label">原生仿真回放</p><video id="aurora-video" controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;aspect-ratio:4/3;background:#112c32" aria-label="千觉专家示教视频"></video></div>
 <div id="aurora-empty" hidden>该组合的视频尚未生成。</div>
@@ -225,6 +226,17 @@ function selectAuroraCase(task, scene) {
   const url=new URL(location.href); url.searchParams.set('model','aurora'); url.searchParams.set('scene',scene);
   url.searchParams.set('task',task); history.replaceState(null,'',url);
 }
+function auroraContinuationText(data,row) {
+  const jobs=data?.continuation?.jobs || [];
+  if (!jobs.length) return '';
+  const active=jobs.filter(job=>['starting','running'].includes(job.status)).length;
+  const queued=jobs.filter(job=>job.status==='queued').length;
+  const ended=jobs.length-active-queued;
+  const selected=jobs.find(job=>job.id===row?.id);
+  const labels={queued:'排队',starting:'初始化',running:'运行中',native_finished:'原生回合已结束',launch_failed:'入口未通过',failed_without_outcome:'回合停止，结果待核对'};
+  const local=selected?' 当前组合：'+(labels[selected.status] || '待核对')+'。':'';
+  return '五任务 × 五场景复验：运行 '+active+'，已结束 '+ended+'，排队 '+queued+'。'+local;
+}
 function renderAurora() {
   el('aurora-tasks').replaceChildren();
   for (const [key,label] of auroraTaskCards) {
@@ -237,6 +249,7 @@ function renderAurora() {
     button.onclick=()=>selectAuroraCase(auroraTask,scene[1]); el('aurora-scenes').append(button);
   }
   const row=auroraCase();
+  el('aurora-continuation').textContent=auroraContinuationText(auroraData,row);
   el('aurora-title').textContent=auroraTaskCards.find(task=>task[0]===auroraTask)[1];
   el('aurora-subtitle').textContent='G1-D · 极光 Lite · V7 一体法兰 · '+(row?.scene_name || '');
   const cameras=auroraRgb(row);

@@ -354,3 +354,8 @@ assert.ok(context.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:26
 
 assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:3428,last_phase:'final_hold',native_task_success:false}).includes('倾倒和回正'));
 assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_folder_return_to_rack',frames:2700,last_phase:'lift_verified_folder_feedback',error:'timeout'}).includes('达到任务时限'));
+
+const continuationContext={};
+vm.runInNewContext(html.slice(html.indexOf('function auroraContinuationText('),html.indexOf('function renderAurora(')),continuationContext);
+assert.equal(continuationContext.auroraContinuationText({},null),'');
+assert.ok(continuationContext.auroraContinuationText({continuation:{jobs:[{id:'one',status:'running'},{id:'two',status:'queued'},{id:'three',status:'native_finished'}]}},{id:'one'}).includes('运行 1，已结束 1，排队 1'));
