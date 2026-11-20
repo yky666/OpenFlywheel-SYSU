@@ -71,7 +71,7 @@ function renderCase() {
   if (record.motionPending) badges.append(badge('最新双手低肘待验', 'pending'));
   if (record.stationProposal) badges.append(badge('工位适配提案', 'pending'));
   const facts = $('#case-facts'); facts.replaceChildren();
-  const evidenceSource = record.qaSummary?.evidence?.source_binding?.source_manifest_sha256 || record.qualifiedSourceRevision || record.sourceRevision;
+  const evidenceSource = record.qaSummary?.evidence?.source_binding?.source_manifest_sha256 || record.qaSummary?.evidence?.sourceRevision || record.qualifiedSourceRevision || record.sourceRevision;
   const values = [['原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? '标准 QA 通过' : record.qaStatus === 'running' ? '标准 QA 验证中' : record.qaStatus === 'failed' ? '原生重放未通过' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', evidenceSource ? evidenceSource.slice(0, 8) : '待冻结']];
   for (const [name, value] of values) { const fact = el('div', 'case-fact', name); fact.append(el('strong', name === '证据版本' || name === '原生控制步' ? 'number' : '', value)); facts.append(fact); }
   $('#expert-update').hidden = !record.debugUpdate;
@@ -148,6 +148,26 @@ function qualifiedSourceWitness(record) {
 }
 
 function currentExpertQaPassed(record, media) {
+  const proof = record.qaSummary?.evidence;
+  if (record.task === 'folder' && proof?.taskId === 'g1d_folder_return_to_rack') {
+    const phases = record.qaSummary?.phases || [];
+    return Boolean(record.native && record.data && record.replayVerified &&
+      proof.taskSuccess && proof.collectedAccepted && proof.replayAccepted && proof.datasetQualified &&
+      proof.qualificationLevel === 'full_standard_qa' &&
+      /^[a-f0-9]{40}$/.test(proof.sourceRevision || '') &&
+      /^[a-f0-9]{64}$/.test(proof.rawHdf5Sha256 || '') &&
+      record.controls === proof.frames && proof.replayFrames === proof.frames &&
+      phases.length === 5 && ['collect', 'loader_audit', 'replay', 'export', 'dataset_audit'].every(name =>
+        phases.some(phase => phase.name === name && phase.passed === true)) &&
+      media.some(clip => clip.task === record.task && clip.scene === record.scene && !clip.historicalReplay &&
+        clip.assetVersion === 'blue_rack_252x257x275' && clip.source_run === proof.sourceRun &&
+        clip.source_commit === proof.sourceRevision && clip.control_steps === proof.frames &&
+        clip.frame_count === proof.frames + 1 && clip.dataset === proof.dataset &&
+        (!clip.raw_hdf5_sha256 || clip.raw_hdf5_sha256 === proof.rawHdf5Sha256) &&
+        clip.qualified_level === 'full_standard_qa' && clip.native_full_task_success &&
+        clip.independent_audit_passed && clip.complete_episode_preserved &&
+        clip.dataset_qualified && clip.standard_dataset_qualified && clip.recorded_action_replay_verified));
+  }
   const binding = record.dataSourceBinding;
   if (!record.data || !record.replayVerified || record.qaStatus !== 'passed' || !qualifiedSourceWitness(record) || !binding ||
       !record.qualifiedTrialId || binding.trial_id !== record.qualifiedTrialId ||
@@ -203,7 +223,7 @@ function renderVideo() {
   const variants = $('#replay-variant'); variants.replaceChildren();
   $('#verified-replay').textContent = verified?.assetVersion === 'blue_rack_252x257x275' ? '当前入架通过回合' : state.task === 'folder' && task().assetUpdate ? '历史原位通过回合' : '已通过回合';
   if (!entry) { const option = el('option', '', '当前蓝色三槽入架版本 · 录像待完成'); option.value = ''; option.selected = true; variants.append(option); }
-  entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'station_variant_diagnostic' ? '站位变体待验' : item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
+  entries.forEach((item, index) => { const labels = { 'latest failed trial': '最近失败回合', 'historical v20': '历史调试 v20', 'historical failed trial': '历史失败回合', 'historical stability failure': '历史稳定性失败', 'latest native pass': '新原生成功回合' }; const label = labels[item.clip_label] || item.clip_label || item.source_commit?.slice(0, 8) || `回合 ${index + 1}`; const option = el('option', '', `${item.qualified_level === 'station_variant_diagnostic' ? '站位变体待验' : item.qualified_level === 'debug_failed' ? '失败调试' : item.qualified_level === 'diagnostic' ? '诊断未通过' : item.qualified_level === 'full_standard_qa' ? '标准 QA' : '原生成功'} · ${label} · ${item.frame_count} 帧`); option.value = item.video; option.selected = item === entry; variants.append(option); });
   variants.disabled = entries.length < 2;
   state.activeMedia = entry || null;
   const placement = entry?.completed_placement_sequence && entry.phase_ranges?.find((range) => range.phase === 'lower_to_home');
@@ -240,9 +260,9 @@ function renderVideo() {
   if (entry?.third_person_video) third.href = entry.third_person_video;
   if (state.task === 'towel' && ready) note.textContent = towelReplayNote(entry);
   if (entry && acceleratedReplay([entry])) {
-    note.textContent = `原生整任务与独立运动审计通过。完整回合 ${Number(entry.duration_seconds).toFixed(2)} s，相对同任务同场景历史完整回合实际提速 ${Number(entry.physical_speedup).toFixed(2)}×，相机按 30 fps 原速记录，动作重放验收待完成。`;
+    note.textContent = `原生整任务与独立运动审计通过。完整回合 ${Number(entry.duration_seconds).toFixed(2)} s，相对同任务同场景历史完整回合实际提速 ${Number(entry.physical_speedup).toFixed(2)}×，相机按 30 fps 原速记录，${currentExpertQaPassed(cell(), [entry]) ? '完整标准 QA 与记录动作重放已通过。' : '动作重放验收待完成。'}`;
     if (state.task === 'towel') note.textContent += '夹持采用双侧实际接触判定后的原生无滑移约束。';
-    if (state.scene === 'school') notice.textContent = '当前回放使用平台四片折叠绿幕、管架与桌架重建。本回合原生验收与独立运动审计通过，动作重放验收待完成。';
+    if (state.scene === 'school') notice.textContent = '当前回放使用平台四片折叠绿幕、管架与桌架重建。本回合原生验收与独立运动审计通过，' + (currentExpertQaPassed(cell(), [entry]) ? '完整标准 QA 与记录动作重放已通过。' : '动作重放验收待完成。');
   }
   updatePlaying(); updateCamera();
 }
@@ -322,7 +342,7 @@ async function initialize() {
   const acceleratedCount = data.cases.filter((item) =>
     acceleratedReplay(state.media.filter((clip) => clip.task === item.task && clip.scene === item.scene))
   ).length;
-  const latestExperts = state.latestExpertCases || [];
+  const latestExperts = [...new Map([...(state.latestExpertCases || []), ...(data.tasks?.find(item => item.id === 'folder')?.assetUpdate?.candidateCases || [])].map(item => [`${item.task}/${item.scene}`, item])).values()];
   const latestNativeCount = latestExperts.filter(item => item.native).length;
   const latestQaCount = latestExperts.filter(item => currentExpertQaPassed(item, state.media)).length;
   const retainedQaCount = Math.max(0, data.cases.filter(item => item.data).length - latestQaCount);

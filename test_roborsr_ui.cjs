@@ -388,3 +388,18 @@ testSnapshot.cases[0]=frozenCase;
 validateContext.validate(testSnapshot);
 assert.throws(()=>validateContext.validate({...testSnapshot,cases:testSnapshot.cases.map((item,i)=>i?item:{...frozenCase,dataSourceBinding:{trial_id:'current',source_hdf5_sha256:'d'.repeat(64)}})}),/QA witness is incomplete/);
 console.log('Complete frozen-source QA witnesses load without inventing Git revisions; mismatched witnesses stay rejected');
+
+const rackProof = {taskId:'g1d_folder_return_to_rack',sourceRun:'counter_vertical_native_bi',sourceRevision:'e'.repeat(40),rawHdf5Sha256:'f'.repeat(64),frames:2661,replayFrames:2661,taskSuccess:true,collectedAccepted:true,replayAccepted:true,datasetQualified:true,qualificationLevel:'full_standard_qa',dataset:'datasets/rack'};
+const rackCase = {task:'folder',scene:'counter',native:true,data:true,replayVerified:true,controls:2661,qaSummary:{evidence:rackProof,phases:['collect','loader_audit','replay','export','dataset_audit'].map(name=>({name,passed:true}))}};
+const rackClip = {...currentRack,task:'folder',scene:'counter',source_run:rackProof.sourceRun,source_commit:rackProof.sourceRevision,control_steps:2661,frame_count:2662,dataset:rackProof.dataset,qualified_level:'full_standard_qa',dataset_qualified:true,standard_dataset_qualified:true,recorded_action_replay_verified:true};
+assert.ok(latestQaContext.currentExpertQaPassed(rackCase,[rackClip]));
+for (const patch of [{source_run:'old'},{source_commit:'a'.repeat(40)},{control_steps:2660},{dataset:'datasets/old'},{historicalReplay:true},{recorded_action_replay_verified:false},{raw_hdf5_sha256:'b'.repeat(64)}]) assert.ok(!latestQaContext.currentExpertQaPassed(rackCase,[{...rackClip,...patch}]));
+assert.ok(!latestQaContext.currentExpertQaPassed({...rackCase,qaSummary:{...rackCase.qaSummary,phases:rackCase.qaSummary.phases.slice(1)}},[rackClip]));
+progressContext.data.tasks=[{id:'folder',assetUpdate:{candidateCases:[rackCase,rackCase]}}];
+progressContext.state.latestExpertCases=[rackCase];
+progressContext.state.media=[rackClip];
+progressContext.currentExpertQaPassed=latestQaContext.currentExpertQaPassed;
+vm.runInNewContext('{'+acceleratedProgress+'}',progressContext);
+assert.ok(progressNode.textContent.includes('完整 QA 1 / 3'));
+assert.ok(progressNode.textContent.includes('原生 1 / 3'));
+console.log('Current rack QA counts exact completed insertion evidence once and rejects stale variants');
