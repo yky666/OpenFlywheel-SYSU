@@ -410,3 +410,15 @@ vm.runInNewContext('{'+acceleratedProgress+'}',progressContext);
 assert.ok(progressNode.textContent.includes('完整 QA 1 / 3'));
 assert.ok(progressNode.textContent.includes('原生 1 / 3'));
 console.log('Current rack QA counts exact completed insertion evidence once and rejects stale variants');
+
+// Optional multimodal fields never invent missing measurements or replace task QA.
+const padHelpers=html.slice(html.indexOf('function auroraPadSummary('),html.indexOf('function drawAuroraDepth('));
+const padContext={};vm.runInNewContext(padHelpers,padContext);
+assert.equal(padContext.auroraPadSummary(null),'形变数据待同步');
+assert.equal(padContext.auroraPadSummary({}),'本帧触觉字段待同步');
+assert.ok(!padContext.auroraPadSummary({max_depth_mm:NaN}).includes('NaN'));
+const fullPad=padContext.auroraPadSummary({max_depth_mm:.04,contact_area_percent:2,image_difference_rms:3,optical_change_fraction:.02,resultant_force_w_n:[1,-2,3]});
+assert.ok(fullPad.includes('RMS 3.00'));assert.ok(fullPad.includes('光学变化 2.0%'));assert.ok(fullPad.includes('[1.00, -2.00, 3.00] N'));
+assert.ok(!padContext.auroraPadSummary({resultant_force_w_n:[1,null,3]}).includes('合力'));
+assert.ok(html.includes('V4 独立记录'));assert.ok(html.includes('aurora_four_pad_multimodal_v4.mp4'));
+console.log('Aurora optional multimodal field checks passed');

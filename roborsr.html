@@ -22,6 +22,10 @@
 <button id="aurora-contact-peak" hidden>定位接触峰值</button>
 <div id="aurora-grip-data" class="stats" aria-live="off"></div>
 <div id="aurora-touch" class="videos"></div>
+<details class="technical" id="aurora-multimodal-example"><summary>查看四路多模态接触示例 · V4 独立记录</summary>
+<p>同一段仿真记录的 RGB、差分、压入深度、接触面积和 PhysX 三轴合力。此示例保留 V4 模型，用于核对触觉字段；当前任务及其 QA 结果仍按上方所选回合显示。</p>
+<video controls preload="none" style="width:100%;max-width:1280px" src="/roborsr/dex1/media/aurora_four_pad_multimodal_v4.mp4"></video>
+<p>真机 SDK 接口已找到。历史六分量数组尚未验证标定；模拟光学变化不等同于滑移概率，PhysX 合力不等同于已标定六维力矩。</p></details>
 </div></section>
 <details class="secondary" id="diagnostics" hidden><summary>运行详情、历史版本与实现恢复记录</summary><p id="updated" class="muted">正在读取服务器进度</p><p id="error" role="status"></p>
 
@@ -547,6 +551,18 @@ function renderAuroraTelemetry() {
     panel.append(stat);
   }
 }
+function auroraPadSummary(pad) {
+  if (!pad) return '形变数据待同步';
+  const values=[];
+  if (Number.isFinite(pad.max_depth_mm)) values.push('最大压入 '+pad.max_depth_mm.toFixed(3)+' mm');
+  if (Number.isFinite(pad.contact_area_percent)) values.push('接触面积 '+pad.contact_area_percent.toFixed(1)+'%');
+  if (Number.isFinite(pad.image_difference_rms)) values.push('图像差分 RMS '+pad.image_difference_rms.toFixed(2));
+  if (Number.isFinite(pad.optical_change_fraction)) values.push('光学变化 '+(pad.optical_change_fraction*100).toFixed(1)+'%');
+  if (Array.isArray(pad.resultant_force_w_n) && pad.resultant_force_w_n.length===3 && pad.resultant_force_w_n.every(Number.isFinite)) {
+    values.push('世界坐标合力 xyz ['+pad.resultant_force_w_n.map(v=>v.toFixed(2)).join(', ')+'] N');
+  }
+  return values.join(' · ') || '本帧触觉字段待同步';
+}
 function drawAuroraDepth(sample) {
   for(const arm of ['left','right']) for(const side of ['positive','negative']) {
     const pad=sample.pads?.[arm+'_'+side];
@@ -558,7 +574,7 @@ function drawAuroraDepth(sample) {
       context.fillRect((cell%20)*5,Math.floor(cell/20)*5,5,5);
     }
     const reading=el('depth-reading-'+arm+'-'+side);
-    if(reading) reading.textContent=pad?'最大压入 '+pad.max_depth_mm.toFixed(3)+' mm · 接触面积 '+pad.contact_area_percent.toFixed(1)+'%':'形变数据待同步';
+    if(reading) reading.textContent=auroraPadSummary(pad);
   }
 }
 el('aurora-contact-peak').onclick=()=>{

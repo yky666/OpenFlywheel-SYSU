@@ -1,3 +1,7 @@
+## 2026-11-20 Optional multimodal tactile preview
+Aurora retains its layout, selected task evidence and historical records. Optional pad summaries show source-provided RGB RMS/optical change and world-frame3D force; missing values remain absent. A separately labeled V4 contact demonstration exposes all four RGB/difference/depth streams and force histories. True hardware6D calibration remains unverified. All JavaScript suites and58 Web Python tests pass. User approved source6a5d27b; preserved newest main changes before merge. Deployment/browser verification follows.
+
+
 2026-11-20 Aurora debug histories use independently bound outcomes and native RGB, selectable beside retained accepted/current clips. Public history routing now permits whitelisted Aurora case/date/camera only. Blue-rack runtime and cloth QA/tactile dispatch are being validated in separate model branch; no partial evidence grants full QA.
 ## 2026-11-20 Count current rack experts and remove stale QA captions
 Current expert coverage includes all five new blue-rack insertion episodes, bound to each exact source run/revision, dataset, frame count, completed five-phase evidence and complete qualified video. Current metadata yields14/25 current QA passes, separately from9/25 measured2x videos and retained older episodes. The counter default already selects the user-referenced vertical56304 success; all five scene defaults keep their own complete successful rack replay.
