@@ -1,0 +1,81 @@
+{
+  "schema": "g1d.rack_motion.v1",
+  "grasp_yaw_deg": [
+    30
+  ],
+  "grasp_lateral_offsets_m": [
+    0
+  ],
+  "upright_yaw_deg": 180,
+  "pre_release_clearance_m": 0.009,
+  "front_lip_clearance_m": 0.012,
+  "turn_raise_m": 0.15,
+  "turn_outboard_inset_m": 0.07,
+  "source": "Dex1 accepted g1d_lab_supported_final_ac; pose and joint-waypoint prior only. Aurora registered geometry, native contacts and complete task must pass independently.",
+  "pressure_steps": 120,
+  "preload_m": 0.002,
+  "transport_strategy": "joint",
+  "lift_assist_m": 0.25,
+  "slot_x_offset_m": -0.02,
+  "joint_search_seed": 20261122,
+  "place_endpoint_seed": [
+    -0.035388518978431344,
+    -0.35023433462525383,
+    0.014454027392219154,
+    -0.5703147942153602,
+    1.0452228276666895,
+    -1.1767556419026481,
+    -0.8883425395836823
+  ],
+  "withdraw_offset_m": [
+    0,
+    0,
+    0.14
+  ],
+  "grasp_edge_insets_m": [
+    0
+  ],
+  "placement_lift_m": 0.079,
+  "freeze_carry_pressure": true,
+  "transport_joint_waypoints": [],
+  "grasp_vertical_offset_m": 0,
+  "lift_clearance_steps": 240,
+  "entry_joint_waypoints": [],
+  "column_raise_steps": 100,
+  "pre_column_offset_m": [
+    0,
+    0,
+    0.03
+  ],
+  "column_lower_steps": 280,
+  "column_raise_height_m": 0.38,
+  "slot_y_offset_m": -0.001,
+  "release_column_clearance_m": 0,
+  "entry_lift_m": 0.1232590765377958,
+  "grasp_affordance": "metal_clip_depth",
+  "grasp_jaw_roll_flips_deg": [
+    0
+  ],
+  "grasp_endpoint_seed": [
+    -0.9015385864046327,
+    -0.16393932594431235,
+    -1.5252606026335787,
+    1.0901625886996102,
+    0.869166468717063,
+    0.7555092989323184,
+    -1.0829485580317224
+  ],
+  "entry_waist_joint_state": [
+    0.09706735197087739,
+    0.27117152873432426
+  ],
+  "direct_column_liftoff": true,
+  "coordinated_slot": true,
+  "coordinated_slot_steps": 300,
+  "grasp_engage_depth_m": 0.0143,
+  "post_turn_alignment": true,
+  "coordinated_alignment_steps": 40,
+  "supported_clip_peel": true,
+  "coordinated_pre_raise_steps": 125,
+  "supported_slot_release": true
+}
