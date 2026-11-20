@@ -49,6 +49,21 @@ class CandidateIsolation(unittest.TestCase):
 
 
 class RevisionHistory(unittest.TestCase):
+    def test_aurora_history_video_range(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_aurora_lite_ws__g1d__g1d_folder_return"
+            stamp = "20261120T010203Z"
+            directory = root / "history" / case / stamp
+            directory.mkdir(parents=True)
+            (directory / "cam_head.mp4").write_bytes(b"native-failure")
+            with patch.object(roborsr, "AURORA_ROOT", root):
+                handler = Handler("/roborsr/media?attempt=aurora&case=" + case + "&camera=cam_head&history=" + stamp)
+                handler.headers["Range"] = "bytes=0-5"
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response[0], 206)
+                self.assertEqual(handler.wfile.getvalue(), b"native")
+
     def test_history_video_range_and_traversal(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -276,7 +291,7 @@ class AuroraIsolation(unittest.TestCase):
                 roborsr.route(third)
                 self.assertEqual(third.response[0], 206)
                 self.assertEqual(third.wfile.getvalue(), b"native")
-                for bad_path in [path.replace("attempt=aurora", "attempt=baseline"), path + "&history=20261116T000000Z", path.replace("tactile_left_positive", "../../private")]:
+                for bad_path in [path.replace("attempt=aurora", "attempt=baseline"), path + "&history=invalid", path.replace("tactile_left_positive", "../../private")]:
                     bad = Handler(bad_path)
                     roborsr.route(bad)
                     self.assertEqual(bad.response[0], 400)

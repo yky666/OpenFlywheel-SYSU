@@ -388,3 +388,11 @@ testSnapshot.cases[0]=frozenCase;
 validateContext.validate(testSnapshot);
 assert.throws(()=>validateContext.validate({...testSnapshot,cases:testSnapshot.cases.map((item,i)=>i?item:{...frozenCase,dataSourceBinding:{trial_id:'current',source_hdf5_sha256:'d'.repeat(64)}})}),/QA witness is incomplete/);
 console.log('Complete frozen-source QA witnesses load without inventing Git revisions; mismatched witnesses stay rejected');
+
+const selectedAurora=auroraContext.auroraData.cases[0];
+selectedAurora.native_task_success=true;selectedAurora.standard_qa_passed=true;
+selectedAurora.previous_attempts=[{history:'20261120T010000Z',frames:85,native_task_success:false,standard_qa_passed:false,media:[{camera:'cam_head'}]}];
+vm.runInNewContext("auroraReplay='20261120T010000Z'",auroraContext);
+assert.equal(auroraContext.auroraCase().native_task_success,false);
+assert.equal(auroraContext.auroraCase().standard_qa_passed,false);
+assert.equal(auroraContext.auroraCase()._history,'20261120T010000Z');

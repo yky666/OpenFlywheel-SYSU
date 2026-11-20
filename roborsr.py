@@ -204,7 +204,7 @@ def route(handler):
             return True
         history = query.get("history", [""])[0]
         if history:
-            if attempt != "grasp-v4" or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", history):
+            if attempt not in {"grasp-v4", "aurora"} or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", history):
                 handler.send_json({"error": "历史回放编号无效"}, 400)
                 return True
             target = root / "history" / case_id / history / (camera + ".mp4")

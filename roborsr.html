@@ -13,7 +13,7 @@
 <div class="content"><div id="aurora-scenes" class="scene-row" role="group" aria-label="千觉示教场景"></div>
 <div class="case-heading"><div><h1 id="aurora-title">手机入盒</h1><p class="muted" id="aurora-subtitle">G1-D · 极光 Lite · V7 一体法兰</p>
 <p id="aurora-continuation" class="footnote" aria-live="polite"></p></div><span id="aurora-verdict" class="outcome">视频加载中</span></div>
-<div class="replay-tools"><div id="aurora-cameras" class="scene-row" role="group" aria-label="千觉回放视角" style="margin:0"></div><button id="aurora-touch-toggle" aria-expanded="false" hidden>查看触觉</button></div>
+<div class="replay-tools"><label>回放版本 <select id="aurora-replay"></select></label><div id="aurora-cameras" class="scene-row" role="group" aria-label="千觉回放视角" style="margin:0"></div><button id="aurora-touch-toggle" aria-expanded="false" hidden>查看触觉</button></div>
 <div class="video-shell"><p id="aurora-view-label">原生仿真回放</p><video id="aurora-video" controls playsinline preload="metadata" style="display:block;width:100%;max-height:65vh;aspect-ratio:4/3;background:#112c32" aria-label="千觉专家示教视频"></video></div>
 <div id="aurora-empty" hidden>该组合的视频尚未生成。</div>
 <p id="aurora-caption" class="footnote"></p>
@@ -207,18 +207,22 @@ const auroraTaskCards = [
 const cameraNames = {cam_third:'第三视角',cam_head:'头部左目',cam_head_right:'头部右目',
   tactile_left_positive:'左爪 · 正侧触觉',tactile_left_negative:'左爪 · 负侧触觉',
   tactile_right_positive:'右爪 · 正侧触觉',tactile_right_negative:'右爪 · 负侧触觉'};
+let auroraReplay='current';
 function auroraCase() {
-  return auroraData?.cases.find(row => row.task === auroraTask && row.env_cfg === auroraScene);
+  const base=auroraData?.cases.find(row => row.task === auroraTask && row.env_cfg === auroraScene);
+  const selected=typeof auroraReplay==='undefined'?'current':auroraReplay;
+  const previous=base?.previous_attempts?.find(row=>row.history===selected);
+  return previous?{...base,...previous,qa_stages:previous.qa_stages || null,tactile_validated:previous.tactile_validated===true,_history:previous.history}:base;
 }
 function auroraRgb(row) {
   const available = new Set((row?.media || []).map(media => media.camera));
   return ['cam_third','cam_head','cam_head_right'].filter(camera => available.has(camera));
 }
 function auroraMediaUrl(row, camera) {
-  return '/roborsr/media?attempt=aurora&case='+encodeURIComponent(row.id)+'&camera='+encodeURIComponent(camera)+'&v='+encodeURIComponent(row.attempt || 'current');
+  return '/roborsr/media?attempt=aurora&case='+encodeURIComponent(row.id)+'&camera='+encodeURIComponent(camera)+'&v='+encodeURIComponent(row.attempt || 'current')+(row._history?'&history='+encodeURIComponent(row._history):'');
 }
 function selectAuroraCase(task, scene) {
-  auroraTask=task; auroraScene=scene; auroraLoaded='';
+  auroraTask=task; auroraScene=scene; auroraLoaded=''; auroraReplay='current';
   el('aurora-touch').hidden=false;
   el('aurora-touch-toggle').setAttribute('aria-expanded','true');
   el('aurora-touch-toggle').textContent='收起触觉';
@@ -248,6 +252,14 @@ function renderAurora() {
     const button=node('button',scene[2]); button.setAttribute('aria-selected',String(scene[1]===auroraScene));
     button.onclick=()=>selectAuroraCase(auroraTask,scene[1]); el('aurora-scenes').append(button);
   }
+  const canonical=auroraData?.cases.find(row=>row.task===auroraTask && row.env_cfg===auroraScene);
+  const histories=[...(canonical?.previous_attempts || [])].reverse();
+  if (!histories.some(row=>row.history===auroraReplay)) auroraReplay='current';
+  el('aurora-replay').replaceChildren();
+  for (const item of [{history:'current',label:'已选回放'},...histories.map(row=>({...row,label:(row.native_task_success?'原生成功':'失败调试')+' · '+row.frames+' 控制步 · '+row.history}))]) {
+    const option=node('option',item.label); option.value=item.history; el('aurora-replay').append(option);
+  }
+  el('aurora-replay').value=auroraReplay;
   const row=auroraCase();
   el('aurora-continuation').textContent=auroraContinuationText(auroraData,row);
   el('aurora-title').textContent=auroraTaskCards.find(task=>task[0]===auroraTask)[1];
@@ -307,6 +319,7 @@ async function refreshAurora() {
     auroraData=await response.json(); renderAurora();
   } catch (error) {el('aurora-caption').textContent=error.message;}
 }
+el('aurora-replay').onchange=()=>{auroraReplay=el('aurora-replay').value;auroraLoaded='';renderAurora();};
 el('refresh').onclick=()=>{refresh();refreshAurora();};
 refresh();refreshAurora();setInterval(()=>{refresh();refreshAurora();},30000);
 
