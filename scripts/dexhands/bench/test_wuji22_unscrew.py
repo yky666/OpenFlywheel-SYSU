@@ -1182,3 +1182,27 @@ def test_native_left_closure_callback_uses_current_bottle_wall_fit():
     assert np.all(expert.closed_by_side["left"] == 1)
     assert np.all(expert.closed_by_side["right"] == 0)
     assert expert.profile == "updated_profile"
+
+
+def test_cap_wall_projection_uses_same_assembly_cap_only():
+    import itertools
+
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.wuji22_unscrew import bottle_closure_targets
+
+    colliders = [
+        dict(
+            native_body=body,
+            vertices_body_local=list(itertools.product([-radius, radius], [-radius, radius], [-0.01, 0.01])),
+        )
+        for body, radius in [("bottle", 0.04), ("cap", 0.015)]
+    ]
+    proposal = {"contact_points_hand_frame_m": [[0.025, 0, 0], [-0.025, 0, 0]]}
+    identity = Rotation.identity()
+    points, normals = bottle_closure_targets(
+        colliders, proposal, np.zeros(3), identity, np.zeros(3), identity, body_label="cap"
+    )
+    np.testing.assert_allclose(points, [[0.015, 0, 0], [-0.015, 0, 0]])
+    np.testing.assert_allclose(normals, [[-1, 0, 0], [1, 0, 0]])

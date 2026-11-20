@@ -1572,3 +1572,18 @@ def test_tracked_closure_follows_small_motion_and_retains_slip_guard():
     centre[1] = 0.011
     with pytest.raises(GraspFailure, match="displaced_during_close"):
         next(actions)
+
+
+def test_prop_timing_scales_reference_frames_without_changing_goal():
+    from unittest.mock import patch
+
+    from scripts.dexhands.bench.joint_segments import JointSegments
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+    expert = PhoneTask.__new__(PhoneTask)
+    expert.expected_task = "g1d_folder_return_to_rack"
+    expert.prop_motion_time_scale = 0.5
+    goal, rotation, hand = object(), object(), object()
+    with patch.object(JointSegments, "move", return_value=iter(["action"])) as move:
+        assert list(expert.move("arm", goal, rotation, hand, 120, "transfer")) == ["action"]
+    assert move.call_args.args == ("arm", goal, rotation, hand, 60, "transfer")

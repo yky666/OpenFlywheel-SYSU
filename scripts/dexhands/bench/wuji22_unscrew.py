@@ -25,14 +25,16 @@ def cap_closure_targets(proposal, frame, rotation_delta, cap_position, hand_posi
     return hand_rotation.inv().apply(points - hand_position), hand_rotation.inv().apply(normals)
 
 
-def bottle_closure_targets(colliders, proposal, bottle_position, bottle_rotation, hand_position, hand_rotation):
+def bottle_closure_targets(
+    colliders, proposal, bottle_position, bottle_rotation, hand_position, hand_rotation, *, body_label="bottle"
+):
     """Project each pad radially onto the actual native convex bottle wall."""
     from scipy.spatial import ConvexHull
 
     walls = [
         ConvexHull(np.asarray(item["vertices_body_local"], float)).equations
         for item in colliders
-        if item.get("native_body") == "bottle"
+        if item.get("native_body") == body_label
     ]
     points = hand_position + hand_rotation.apply(proposal["contact_points_hand_frame_m"])
     local = bottle_rotation.inv().apply(points - bottle_position)
@@ -490,9 +492,20 @@ class ScrewTask(BimanualScrewProbe):
                 if initial_cap_rotation is not None
                 else base.demo.Rotation.identity()
             )
-            points, normals = cap_closure_targets(
-                source, self.case["cap_grasp_frames"]["right"], delta, cap_position, hand_position, hand_rotation
-            )
+            if self.case.get("retarget_cap_native_wall", False):
+                points, normals = bottle_closure_targets(
+                    self.env.unscrew_world["colliders"],
+                    source,
+                    cap_position,
+                    cap_rotation,
+                    hand_position,
+                    hand_rotation,
+                    body_label="cap",
+                )
+            else:
+                points, normals = cap_closure_targets(
+                    source, self.case["cap_grasp_frames"]["right"], delta, cap_position, hand_position, hand_rotation
+                )
             report_key = "first_contact_cap_closure"
             inset = float(self.case.get("cap_closure_inset_m", 0.0))
         else:

@@ -250,6 +250,12 @@ def eval_one_episode(TASK_ENV, model_client):
                 error = repr(exception)
         native_success = bool(env.task_success[0]) and error is None and expert.grasp_validated
         dimension = sum(len(rows[0]) for rows in states.values()) if timestamps else 0
+        cup_hold = getattr(env, "cup_hold", None)
+        cup_hold_summary = (
+            None
+            if cup_hold is None
+            else {key: getattr(cup_hold, key, None) for key in ["seen_airborne", "failed", "last_valid", "assignment"]}
+        )
         result = {
             "task": env.task_name,
             "embodiment": expert.model,
@@ -261,6 +267,7 @@ def eval_one_episode(TASK_ENV, model_client):
             "collection_qualified": False,
             "error": error,
             "last_phase": expert.phase,
+            "native_cup_hold": cup_hold_summary,
             "grasp_gate_passed": bool(expert.grasp_validated and error is None),
             "guarded_expert": "native_grasp_v4_replanned_pose",
             "source_commit": json.loads(os.environ["ROBORSR_CASE_JSON"]).get("source_commit"),

@@ -102,6 +102,18 @@ class PhoneTask(JointSegments, PropProbe):
         )
         if self.model != "g1d_wuji_hand2_2" or env.task_name != self.expected_task:
             raise ValueError("Only the original phone task with Wuji2.2 is admitted")
+        self.command_velocity_limit = float(self.case.get("prop_arm_velocity_limit", 0.4))
+        self.command_acceleration_limit = float(self.case.get("prop_arm_acceleration_limit", 0.6))
+        self.prop_motion_time_scale = float(self.case.get("prop_motion_time_scale", 1.0))
+        if (
+            not np.isfinite(
+                [self.command_velocity_limit, self.command_acceleration_limit, self.prop_motion_time_scale]
+            ).all()
+            or not 0 < self.command_velocity_limit <= 1.2
+            or not 0 < self.command_acceleration_limit <= 4
+            or not 0 < self.prop_motion_time_scale <= 1
+        ):
+            raise ValueError("Prop timing must fit native 1.2rad/s and4rad/s2 bounds")
         self.released = self.verified_lift = False
         self.pinch_plan = self.case.get("pinch_plan", {})
         if "goal" in self.pinch_plan:
@@ -225,6 +237,11 @@ class PhoneTask(JointSegments, PropProbe):
                     arm, point, hand, phase, "target", self.refresh_phone_guard, self.gate.min_lift + 0.01
                 )
                 return
+        scale = getattr(self, "prop_motion_time_scale", 1.0)
+        if len(args) > 4:
+            args = (*args[:4], max(1, int(np.ceil(args[4] * scale))), *args[5:])
+        elif "frames" in kwargs:
+            kwargs["frames"] = max(1, int(np.ceil(kwargs["frames"] * scale)))
         yield from super().move(*args, **kwargs)
 
     def lift_pose_target(self, arm, requested, initial_orientation):
