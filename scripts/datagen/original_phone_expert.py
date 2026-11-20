@@ -418,7 +418,9 @@ class Expert:
                 lift_hand = Rotation.from_euler("x", 10, degrees=True) * hand
                 yield from self.move(lift_origin + [0, 0, 0.07], lift_hand, 60, "lift")
             else:
-                lift_height = 0.07 if canonical == "g1d_counter" else 0.06
+                # Shanghai's settled bilateral grasp can sag just below the
+                # unchanged 5cm lift gate; reserve10mm physical lift margin.
+                lift_height = 0.07 if canonical in {"g1d_counter", "g1d_lab"} else 0.06
                 yield from self.move(lift_origin + [0, 0, lift_height], hand, 120, "lift")
         else:
             yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
