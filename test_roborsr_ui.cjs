@@ -351,3 +351,6 @@ assert.equal(context.motionPhaseLabel('above_target'), '平移到瓶盖上方');
 assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_version:'legacy_school_room'}).includes('旧版'));
 assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_sha256:'37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877'}).includes('当前四片绿幕'));
 assert.ok(context.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:2619,last_phase:'lip_pour_30.0',error:'measured_cup_slip_source_cup'}).includes('30.0°'));
+
+assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:3428,last_phase:'final_hold',native_task_success:false}).includes('倾倒和回正'));
+assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_folder_return_to_rack',frames:2700,last_phase:'lift_verified_folder_feedback',error:'timeout'}).includes('达到任务时限'));
