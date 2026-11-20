@@ -367,3 +367,5 @@ assert.ok(scopeNode.textContent.includes('原生 2 / 3'));
 assert.ok(scopeNode.textContent.includes('完整 QA 1 / 3'));
 assert.ok(scopeNode.textContent.includes('2 个组合沿用旧 QA'));
 console.log('Current expert QA counts require exact source binding and distinguish retained older episodes');
+assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:3428,last_phase:'final_hold',native_task_success:false}).includes('倾倒和回正'));
+assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_folder_return_to_rack',frames:2700,last_phase:'lift_verified_folder_feedback',error:'timeout'}).includes('达到任务时限'));

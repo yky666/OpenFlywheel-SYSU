@@ -84,6 +84,9 @@ function replayStageSummary(row) {
   if (row.frames <= 1) return '规划检查阶段停止，录像仅有初始画面，尚未执行抓取。';
   const error = row.error || '';
   const phase = row.last_phase || '';
+  if (row.task === 'g1d_pour_beans_cup_to_cup' && phase === 'final_hold' && row.native_task_success === false) return '已执行双杯抬升、倾倒和回正；原生豆子转移与接触验收尚未通过。';
+  if (row.task === 'g1d_folder_return_to_rack' && phase.startsWith('lift_verified_folder') && error.includes('timeout')) return '已建立资料夹夹持并试抬；本回合在抬升阶段达到任务时限，尚未执行入架放置。';
+
   if (row.task === 'g1d_pour_beans_cup_to_cup' && phase.startsWith('lip_pour_') && error.includes('measured_cup_slip_source_cup')) return '双杯已完成抓持和整杯抬升，倾倒到 '+phase.split('_').pop()+'° 时源杯发生滑移，后续动作停止。';
   if (error.includes('no_source_clear_hand_preshape_bottle')) return '左手预成形未通过手部间隙检查，本回合尚未进入稳瓶和拧盖。';
   if (row.task === 'g1d_pour_beans_cup_to_cup' && phase.startsWith('lip_pour_') && error.includes('segment_endpoint_unreachable')) return '双杯已通过抓持与整杯抬升检查，当前倾倒段的末端姿态未通过可达性或网格间隙检查。';
