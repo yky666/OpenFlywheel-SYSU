@@ -21,7 +21,10 @@ class RawTelemetry:
         self.last = step
         frame = self.measure()
         self.judge.update(frame, step)
-        if not self.env.rsr_contacts.seen:
+        # No target contact exists during the free-space approach. Later stages
+        # still require native sensor reporting and measured bilateral grasp.
+        waiting_for_first_contact = self.judge.stage == 0
+        if not self.env.rsr_contacts.seen and not waiting_for_first_contact:
             self.judge.fail("contact_sensor_unverified")
         self.frames.append(dict(step=step, metrics=frame, judgement=self.judge.result()))
         with self.stream.open("a") as stream:
@@ -69,7 +72,7 @@ class ScrewTelemetry(RawTelemetry):
         origin = demo.as_np(self.env.scene_manager.env_origins[0])
         link_poses = {}
         for i, name in enumerate(key.body_names):
-            if "dex1" in name:
+            if "dex1" in name or "_aurora_" in name:
                 v = demo.as_np(key.data.body_link_pose_w[0, i]).copy()
                 v[:3] -= origin
                 link_poses[name] = v.tolist()

@@ -255,6 +255,11 @@ class Arm:
         self.cols = list(robot.arm_joint_indices)
         self.origin = as_np(env.scene_manager.env_origins[0])
         self.arm_key, self.grip_key = rm.process_name(robot.arm_name), rm.process_name(robot.gripper_name)
+        if getattr(robot, "asset_name", "g1d") == "g1d_aurora_lite_ws":
+            from env.robot_manager.aurora_contract import registered_tcp_offset
+            from scripts.g1d.unscrew_runtime.robot import registered_urdf
+
+            self.REACH = registered_tcp_offset(registered_urdf(robot), self.arm_key.split("_")[0])
 
     def q(self):
         return as_np(self.key.data.joint_pos[0, self.cols])
@@ -293,7 +298,7 @@ def flat_turn(rot, out):
     return out * float(inward)
 
 
-def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0.0):
+def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0.0, opening=None):
     """Side grasp around the body of the (handleless, tapered) cup by the arm on side `out` (+-1 in x): fingers
     `pitch` deg down, turned CUP_YAW (+ `turn`) inward, pads closing across the body below the rim; the mouth stays
     free.
@@ -312,7 +317,8 @@ def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0
     up = min(grip_up, hi[2] - lo[2])
     grip = np.r_[axis[:2], pos[2] + lo[2] + up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
-    return grip, hand, rim, radius, pad_open(2 * (foot + (radius - foot) * up / (hi[2] - lo[2])))
+    width = 2 * (foot + (radius - foot) * up / (hi[2] - lo[2]))
+    return grip, hand, rim, radius, (opening or pad_open)(width)
 
 
 def plus_grip(profile, scale):
@@ -346,7 +352,7 @@ def plus_tilt(profile, tall=False):
     return need, PLUS_PITCHES[-1], PLUS_ROLL_MAX
 
 
-def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
+def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0, opening=None):
     """cup_grasp of a cup by its profile (scripts/objects/cup_profile.py, at `scale`): pads `grip_up` above its
     underside on the body axis, opened to the widest body (handle left out) they pass sliding in along the pitched
     fingers. Same returns."""
@@ -357,7 +363,7 @@ def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
     grip = np.r_[axis[:2], pos[2] + bottom + grip_up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
     width = plus_pad_width(profile, scale, grip_up, pitch)
-    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), pad_open(width)
+    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), (opening or pad_open)(width)
 
 
 def plus_pad_width(profile, scale, grip_up, pitch):
@@ -529,6 +535,11 @@ def cup_to_cup_actions(
     carry_speed=CUP_SPEED,
     arrive_above=0.0,
     profiles=None,
+    arm_factory=None,
+    opening=None,
+    grasp_pitches=None,
+    waypoint_factory=None,
+    action_hook=None,
 ):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
@@ -542,11 +553,12 @@ def cup_to_cup_actions(
     the cup's root, its centre at axes[label]."""
     pour_share = C2C_POUR if pour_share is None else pour_share
     rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
+    grasp_pitches = {**C2C_PITCH, **(grasp_pitches or {})}
     lm = env.scene_manager.layout_manager
     fluid = lm.get_scene_object(0, lm.get_instance_name(0, "beans"))
     src0 = as_np(lm.get_instance_pose(0, label="source_cup")[0])
     side = np.sign(src0[0])  # the source cup's side; the target is on the other one
-    arms = [Arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
+    arms = [(arm_factory or Arm)(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
     src_arm = min(arms, key=lambda a: abs(a.grasp_point()[0] - src0[0]))
     tgt_arm = next(a for a in arms if a is not src_arm)
     heights, kinds, turns, axes, pitches = {}, {}, {}, {}, {}
@@ -574,13 +586,15 @@ def cup_to_cup_actions(
     if profiles:
         lift = float(np.clip(PLUS_MOUTH - heights["target_cup"], *PLUS_LIFT)) if lift is None else lift
         grasps = [
-            profile_grasp(lm, out, label, *profiles[label], heights[label + "_grip"], pitches[label])
+            profile_grasp(lm, out, label, *profiles[label], heights[label + "_grip"], pitches[label], opening=opening)
             for label, out in (("source_cup", side), ("target_cup", -side))
         ]
     else:
         lift = C2C_LIFT[kinds["target_cup"]] if lift is None else lift
         grasps = [
-            cup_grasp(lm, out, label, heights[label + "_grip"], C2C_PITCH[kinds[label]], turns[label])
+            cup_grasp(
+                lm, out, label, heights[label + "_grip"], grasp_pitches[kinds[label]], turns[label], opening=opening
+            )
             for label, out in (("source_cup", side), ("target_cup", -side))
         ]
     (s_grip, s_hand, s_rim, s_r, s_open), (t_grip, t_hand, t_rim, t_r, t_open) = grasps
@@ -667,6 +681,8 @@ def cup_to_cup_actions(
 
     def act(src_target, tgt_target):
         nonlocal step
+        if action_hook is not None:
+            action_hook(src_target, tgt_target)
         if step % 10 == 0:
             tilt = np.degrees(np.arccos(cup("source_cup")[1].apply([0, 0, 1])[2]))
             print(
@@ -691,8 +707,9 @@ def cup_to_cup_actions(
         f" target {as_np(lm.get_instance_pose(0, label='target_cup')[0]).round(3)} with {tgt_arm.arm_key}"
         f" grip {t_grip.round(3)} open {t_open:.2f} turn {turns['target_cup']:.0f}"
     )
-    s_path = list(waypoints(src_arm.grasp_point(), src_arm.pose()[1], keys[0]))
-    t_path = list(waypoints(tgt_arm.grasp_point(), tgt_arm.pose()[1], keys[1]))
+    make_path = waypoint_factory or waypoints
+    s_path = list(make_path(src_arm.grasp_point(), src_arm.pose()[1], keys[0]))
+    t_path = list(make_path(tgt_arm.grasp_point(), tgt_arm.pose()[1], keys[1]))
     for s, t in itertools.zip_longest(s_path, t_path):
         yield act(s or s_path[-1], t or t_path[-1])
 
@@ -812,7 +829,7 @@ def cup_to_cup_actions(
             (down, hand, opening, PLACE_OPEN),
             (back, hand, opening, carry(down, back)),
         ]
-        paths.append(list(waypoints(now, arm.pose()[1], keys)))
+        paths.append(list(make_path(now, arm.pose()[1], keys)))
     for s, t in itertools.zip_longest(*paths):
         yield act(s or paths[0][-1], t or paths[1][-1])
 

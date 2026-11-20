@@ -4,6 +4,7 @@ Full arm, idle arm, carried geometry, actual tracking and source-bound judging.
 """
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -11,7 +12,12 @@ from scipy.spatial.transform import Rotation
 
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
-from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+from scripts.g1d.unscrew_runtime.robot import (
+    force_grasp_opening,
+    grasp_closing_steps,
+    planned_finger_positions,
+    source_geometry,
+)
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner
 from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
@@ -26,6 +32,15 @@ class Finished(Exception):
 
 
 class DesktopFolder:
+    goal_label = "folder_home"
+    planning_velocity = 0.6
+    planning_acceleration = 2.0
+    pressure_steps = 60
+    lift_clearance_steps = 100
+    control_step_budget = 2700
+    adaptive_carry_pressure = True
+    lift_offset = (0.03, 0, 0.030)
+
     def __init__(self, env, out):
         self.env = env
         self.out = out
@@ -40,7 +55,7 @@ class DesktopFolder:
         self.key = self.arm.key
         self.root = self.key.body_names.index("AGV_link")
         self.torso = self.key.body_names.index("torso_link")
-        self.g = RobotGeometry(ROOT / "Assets/Robots/g1d/g1d_dex1.urdf")
+        self.g = source_geometry(self.arm.robot)
         self.jaw_parent, self.jaw_axis_parent = joint_closing_axis(self.g.urdf)
         parent_pose = demo.as_np(self.key.data.body_link_pose_w[0, self.key.body_names.index(self.jaw_parent)])
         self.jaw_axis_hand = self.arm.pose()[1].inv().apply(demo.from_wxyz(parent_pose[3:]).apply(self.jaw_axis_parent))
@@ -49,6 +64,9 @@ class DesktopFolder:
         self.actions = []
         self.plans = []
         self.phase = "reset"
+        self.tracking_tolerance_m = float(os.environ.get("DEX1_DYNAMIC_TRACKING_M", "0.002"))
+        if not np.isfinite(self.tracking_tolerance_m) or not 0.002 <= self.tracking_tolerance_m <= 0.004:
+            raise ValueError("Invalid dynamic TCP tracking tolerance")
         self.prev_velocity = np.zeros(7)
         self.carry_reference = None
         self.centre_corrections = 0
@@ -58,13 +76,17 @@ class DesktopFolder:
             a.arm_key: demo.as_np(self.key.data.soft_joint_pos_limits[0, a.cols]).reshape(-1, 2)
             for a in self.robot.arms
         }
-        self.guard = TabletopMotionGuard(home, limits, (self.arm.arm_key,), self.base())
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.guard = TabletopMotionGuard(
+            home, limits, (self.arm.arm_key,), self.base(), speed_scale=speed_scale(self.arm.robot.asset_name)
+        )
         ref = dict(zip(self.reset["joint_names"], self.reset["measured"]))
         if [self.key.joint_names[i] for i in self.arm.cols] != self.names:
             raise ValueError("Native motor order differs")
         if max(abs(float(self.key.data.joint_pos[0, i]) - ref[n]) for i, n in enumerate(self.key.joint_names)) > 0.002:
             raise ValueError("Different native robot reset")
-        for label in ("folder", "folder_home"):
+        for label in ("folder", self.goal_label):
             p = self.t.pose(label)
             old = np.array(self.reference["objects"][label])
             angle = (demo.from_wxyz(p[3:]) * demo.from_wxyz(old[3:]).inv()).magnitude()
@@ -103,7 +125,7 @@ class DesktopFolder:
                     joint_names=self.key.joint_names,
                     soft_joint_pos_limits=demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist(),
                     joint_positions=demo.as_np(self.key.data.joint_pos[0]).tolist(),
-                    objects={label: self.t.pose(label).tolist() for label in ("folder", "folder_home")},
+                    objects={label: self.t.pose(label).tolist() for label in ("folder", self.goal_label)},
                 ),
                 indent=2,
             )
@@ -155,8 +177,11 @@ class DesktopFolder:
         return result
 
     def carried(self, support=False):
-        anchor = self.g.poses(self.joints(), self.base())["right_dex1_base_link"]
-        hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
+        if getattr(self.arm.robot, "asset_name", "g1d") == "g1d_aurora_lite_ws":
+            hp, hr = self.arm.pose()
+        else:
+            anchor = self.g.poses(self.joints(), self.base())[self.arm.robot.ee_link_name]
+            hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
         items = self.obstacles()
         result = []
         for item in items:
@@ -164,7 +189,7 @@ class DesktopFolder:
                 continue
             body = dict(
                 name=item["name"],
-                anchor_link="right_dex1_base_link",
+                anchor_link=self.arm.robot.ee_link_name,
                 vertices_local=hr.inv().apply(item["vertices"] - hp).tolist(),
             )
             if support:
@@ -186,28 +211,25 @@ class DesktopFolder:
         q = self.joints()
         q.update(zip(self.names, map(float, target)))
         r = self.arm.robot
-        scale = r.gripper_scale
-        val = (
-            grip * (scale[1] - scale[0]) + scale[0]
-            if r.gripper_move["sign"] == 1
-            else -grip * (scale[1] - scale[0]) + scale[1]
-        )
-        q.update(
-            zip(
-                [self.key.joint_names[i] for i in r.gripper_joint_indices],
-                [val, val * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]],
-            )
-        )
+        fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
+        positions = planned_finger_positions(r, fingers, grip, compliant=True)
+        q.update(zip([self.key.joint_names[i] for i in r.gripper_joint_indices], positions))
         return q
 
     def emit(self, target, grip, phase, certified=False, allowed=(), carry=False):
         self.phase = phase
-        if len(self.frames) >= 2700:
+        if len(self.frames) >= self.control_step_budget:
             raise RuntimeError("controller_step_budget")
-        prior_grip = grip
-        if carry and phase not in ("lower_to_home", "low_release_dwell"):
-            # Preserve the source 2 mm preload as the thin folder settles in
-            # the jaws. Native Dex1 lag coupling still limits the actual lead.
+        # A ramp proposal can exceed the available finger-to-finger clearance.
+        # Its fallback must retain the last delivered target.
+        prior_grip = self.robot.grip[self.arm.grip_key][0] if phase == "rack_transport_pressure" else grip
+        if (
+            carry
+            and self.adaptive_carry_pressure
+            and phase not in ("lower_to_home", "low_release_dwell", "rack_transport_pressure")
+        ):
+            # Propose the source preload as the folder settles. Aurora's
+            # registered sensor clearance bounds the delivered jaw lead below.
             r = self.arm.robot
             fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
             grip = preload_opening(
@@ -232,6 +254,19 @@ class DesktopFolder:
             # Adaptive squeezing changes the lower finger's swept geometry.
             certified = False
             allowed = self.allowed
+        bounded = force_grasp_opening(
+            self.arm.robot,
+            demo.as_np(self.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)]),
+            grip,
+        )
+        if abs(bounded - grip) > 1e-12:
+            certified = False
+        grip = bounded
+        prior_grip = force_grasp_opening(
+            self.arm.robot,
+            demo.as_np(self.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)]),
+            prior_grip,
+        )
         if not certified:
             ok, why = self.g.certify_segment(
                 self.joints(),
@@ -274,11 +309,17 @@ class DesktopFolder:
         self.env.take_action(action)
         self.env.get_obs()
         metrics = self.t.measure()
+        actual_joints = dict(zip(self.key.joint_names, demo.as_np(self.key.data.joint_pos[0])))
+        clear, reason = self.g.grasp_sensor_clear(
+            actual_joints, self.base(), "right", self.obstacles(), self.allowed, ()
+        )
+        if not clear:
+            raise RuntimeError("native_actual_sensor_geometry_rejected:" + str(reason))
         body = demo.as_np(self.key.data.body_link_pose_w[0, self.torso])
         br = demo.from_wxyz(body[3:])
         chain = self.planner_chain()
         fk = chain.fk(target)
-        tcp = body[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0])
+        tcp = body[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ self.arm.REACH)
         rr = br * Rotation.from_matrix(fk[:3, :3])
         tracking = float(np.linalg.norm(self.arm.grasp_point() - tcp))
         angle = float((self.arm.pose()[1] * rr.inv()).magnitude() * 180 / np.pi)
@@ -310,6 +351,7 @@ class DesktopFolder:
             jaw_folder_parallel_deg=self.jaw_alignment(),
             geometry_certificate="precomputed_phase" if certified else "online_segment",
         )
+        row["dynamic_tracking_tolerance_m"] = self.tracking_tolerance_m
         self.frames.append(row)
         self.actions.append({k: np.asarray(v).tolist() for k, v in action.items()})
         row["native_link_poses"] = {
@@ -343,9 +385,9 @@ class DesktopFolder:
             and row["jaw_folder_parallel_deg"] > 2
         ):
             raise RuntimeError("measured_jaws_not_parallel_to_folder")
-        if tracking > 0.002 or angle > 2:
+        if tracking > self.tracking_tolerance_m or angle > 2:
             raise RuntimeError("native_tracking_error")
-        if np.max(np.abs(v)) > 1.2 or np.max(np.abs(acc)) > 4.001:
+        if np.max(np.abs(v)) > self.guard.velocity or np.max(np.abs(acc)) > self.guard.acceleration + 0.001:
             raise RuntimeError("native_joint_rate_violation")
         if self.t.judge.success:
             raise Finished()
@@ -366,10 +408,13 @@ class DesktopFolder:
         if not hasattr(self, "chain"):
             from scripts.g1d.unscrew_runtime.kinematics import Chain
 
-            self.chain = Chain(self.g.urdf, "torso_link", "right_dex1_base_link", self.names)
+            self.chain = Chain(self.g.urdf, "torso_link", self.arm.robot.ee_link_name, self.names)
         return self.chain
 
     def hold(self, count, phase, carry=False):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        count = controls(count, self.arm.robot)
         for _ in range(count):
             self.emit(
                 self.robot.hold[self.arm.arm_key],
@@ -387,9 +432,11 @@ class DesktopFolder:
             "right",
             self.obstacles(exclude=("folder",) if carry else ()),
             carried=self.carried(support) if carry else (),
+            tool_link=self.arm.robot.ee_link_name,
+            tcp_reach=float(self.arm.REACH[0]),
             wrist_caps=None,
-            velocity=0.6,
-            acceleration=2.0,
+            velocity=self.planning_velocity,
+            acceleration=self.planning_acceleration,
             native_limits=dict(
                 zip(self.key.joint_names, demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())
             ),
@@ -427,6 +474,7 @@ class DesktopFolder:
             rotation.inv() * self.arm.pose()[1],
             bounds[:, 0],
             bounds[:, 1],
+            pad=float(self.arm.REACH[0]),
             restarts=False,
         )
         target = old + np.clip(candidate - old, -0.001, 0.001)
@@ -491,6 +539,8 @@ class DesktopFolder:
             raise RuntimeError("native_pinch_not_stable_before_lift")
 
     def run(self):
+        from scripts.g1d.xense_gripper.timing import controls
+
         for target in self.prefix["motor"]:
             self.emit(target, self.opening, "approach", certified=True)
         self.hold(25, "hover_settle")
@@ -498,7 +548,7 @@ class DesktopFolder:
             self.emit(target, self.opening, "descent", certified=True)
         self.hold(10, "pregrasp_settle")
         self.align_before_close()
-        for u in np.linspace(0, 1, 150):
+        for u in np.linspace(0, 1, grasp_closing_steps(self.arm.robot, 150)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(self.robot.hold[self.arm.arm_key], float(self.opening * (1 - s)), "close", allowed=self.allowed)
             if self.t.measure()["folder"]["held"]:
@@ -512,7 +562,7 @@ class DesktopFolder:
         closing = preload_opening(
             fingers, start, r.gripper_scale, r.gripper_move["sign"], r.gripper_move["mimic"], preload=self.preload
         )
-        for u in np.linspace(0, 1, 60):
+        for u in np.linspace(0, 1, controls(self.pressure_steps, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(
                 self.robot.hold[self.arm.arm_key],
@@ -534,7 +584,7 @@ class DesktopFolder:
         # outboard while raising. The full payload remains collision checked.
         start = self.arm.grasp_point().copy()
         hand = self.arm.pose()[1]
-        self.move(start + [0, 0, 0.030], hand, 100, "lift_clearance", carry=True, support=True)
+        self.move(start + [0, 0, 0.030], hand, self.lift_clearance_steps, "lift_clearance", carry=True, support=True)
         if self.t.measure()["folder"]["lift_m"] < 0.006:
             # A real edge pinch can peel the front before the rear leaves its
             # original support. Level the carried folder while raising the grip;
@@ -553,7 +603,7 @@ class DesktopFolder:
         if self.t.measure()["folder"]["lift_m"] < 0.006:
             raise RuntimeError("real_folder_clearance_not_established")
         self.move(
-            self.arm.grasp_point() + [0.03, 0, 0.030],
+            self.arm.grasp_point() + self.lift_offset,
             self.arm.pose()[1],
             130,
             "lift",
@@ -569,6 +619,9 @@ class DesktopFolder:
             self.move(start + [0, 0, min(0.012, raise_m)], hand, 50, "lift_transport_clearance", carry=True)
             if raise_m > 0.012:
                 self.move(start + [0, 0, raise_m], hand, 130, "lift_transport", carry=True)
+        self.transfer_to_goal()
+
+    def transfer_to_goal(self):
         p = self.t.pose("folder")
         home = self.t.pose("folder_home")
         desired = demo.from_wxyz(home[3:])

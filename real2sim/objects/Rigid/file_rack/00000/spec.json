@@ -1,0 +1,17 @@
+{
+  "id": "Rigid/file_rack/00000",
+  "twin": true,
+  "asset_origin": "physical_object",
+  "name": "三联蓝色资料架 252×257×275 mm",
+  "name_en": "Blue three-slot file organizer 252x257x275 mm",
+  "material": "蓝色注塑塑料，具体材质待测",
+  "color": "经典蓝",
+  "mass_g": 400,
+  "static_friction": 0.5,
+  "dimensions_mm": "宽度252，深度257，高度275",
+  "features": "3个并排开放资料槽；4块高背曲线侧板/隔板；矩形镂空孔；短前挡板；3块白色标签位。正面为-Y，竖直为+Z。",
+  "requirements": "外尺寸按用户产品图。板厚、槽净宽、前挡板高、质量及摩擦均为估计，标记来源。保留槽内空腔，碰撞体不得封堵入架通道。关联资料夹归位入架模式。",
+  "notes": "2026-11-16 用户更换实物。252×257×275 mm为图片标注。400 g与0.5摩擦系数为仿真初值，未经实测。",
+  "updated_by": "杨开元",
+  "updated_at": "2026-11-16 15:43:57"
+}

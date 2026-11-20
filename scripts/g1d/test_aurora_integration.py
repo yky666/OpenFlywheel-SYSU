@@ -66,7 +66,9 @@ class AuroraIntegrationTests(unittest.TestCase):
             path = ROOT / "env/robot_manager" / subdirectory / f"{BODY}.py"
             ast.parse(path.read_text())
         registration = ROOT / "real2sim/embodiments" / BODY / "registration.json"
-        self.assertEqual(json.loads(registration.read_text())["embodiment"], BODY)
+        record = json.loads(registration.read_text())
+        self.assertEqual(record["urdf"], f"real2sim/robot/{BODY}/{BODY}.urdf")
+        self.assertEqual(record["urdf_sha256"], hashlib.sha256((MODEL / f"{BODY}.urdf").read_bytes()).hexdigest())
 
 
 if __name__ == "__main__":

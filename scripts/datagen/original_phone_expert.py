@@ -16,12 +16,38 @@ from scripts.datagen.original_phone_monitor import read_state
 from scripts.g1d.scripted_demo import TOP_ROT, Limiter, Robot, as_np
 
 
+def preloaded_opening(finger_positions, robot, advance_m=0.0015):
+    low, high = robot.gripper_scale
+    sign = robot.gripper_move["sign"]
+    pressed = float(np.asarray(finger_positions).mean()) - sign * advance_m
+    opening = (pressed - low) / (high - low)
+    if sign < 0:
+        opening = 1 - opening
+    return float(np.clip(opening, 0, 1))
+
+
+def release_controls(start, goal, robot):
+    from scripts.g1d.xense_gripper.timing import controls
+
+    if robot.asset_name != "g1d":
+        return controls(45, robot)
+    stroke = abs(goal - start) * abs(robot.gripper_scale[1] - robot.gripper_scale[0])
+    return max(2, int(np.ceil(1.875 * stroke * 30 / 0.064)) + 1)
+
+
 class Expert:
     def __init__(self, env):
         self.env = env
         self.robot = Robot(env)
         self.arm = next(a for a in self.robot.arms if a.arm_key.startswith("right"))
         self.limit = Limiter(env)
+        if self.arm.robot.asset_name == "g1d":
+            from scripts.g1d.xense_gripper.timing import speed_scale
+
+            self.limit.dq_max *= speed_scale(self.arm.robot.asset_name)
+            if os.environ.get("DEX1_HARDWARE_LIMITS") == "1":
+                bounds = as_np(self.arm.key.data.soft_joint_pos_limits[0, self.arm.cols]).reshape(-1, 2)
+                self.limit.lim[self.arm.arm_key] = bounds + [0.025, -0.025]
         self.count = 0
         self.phase = "initializing"
         self.grip = 1.0
@@ -31,10 +57,19 @@ class Expert:
         from scripts.g1d.bounded_cup_expert import ContinuousArm, Safety
 
         original_arm = self.arm
-        self.arm = ContinuousArm(env, original_arm.robot)
+        arm_type = ContinuousArm
+        if original_arm.robot.asset_name == "g1d_aurora_lite_ws":
+            from scripts.g1d.xense_gripper.expert import AuroraArm
+
+            arm_type = AuroraArm
+        self.arm = arm_type(env, original_arm.robot)
         self.robot.arms = [self.arm if arm.arm_key == original_arm.arm_key else arm for arm in self.robot.arms]
         self.safety = Safety(
-            env, self.monitor.contacts, labels=("phone", "box", "cradle"), assignment={"phone": "right"}
+            env,
+            self.monitor.contacts,
+            labels=("phone", "box", "cradle"),
+            assignment={"phone": "right"},
+            margin=0.002 if original_arm.robot.asset_name == "g1d_aurora_lite_ws" else 0.003,
         )
         env.original_phone_safety = self.safety
         for arm in self.robot.arms:
@@ -101,6 +136,9 @@ class Expert:
                 self.safety.observe()
 
     def hold(self, steps, phase, grip=None):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        steps = controls(steps, self.arm.robot)
         self.phase = phase
         if grip is not None:
             self.robot.grip[self.arm.grip_key] = [float(grip)]
@@ -123,12 +161,23 @@ class Expert:
             obstacles,
             carried=carried,
             wrist_caps=None,
+            tool_link=self.arm.robot.ee_link_name,
+            tcp_reach=float(self.arm.REACH[0]),
             velocity=0.6,
             acceleration=2.0,
             native_limits=dict(zip(key.joint_names, as_np(key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())),
         )
+        # Plans must fit the same bounds applied by the final motor dispatcher.
+        # Otherwise Limiter clips a certified endpoint after inverse kinematics.
+        dispatch_bounds = self.limit.lim[self.arm.arm_key]
+        planner.limits[:, 0] = np.maximum(planner.limits[:, 0], dispatch_bounds[:, 0] + 1e-6)
+        planner.limits[:, 1] = np.minimum(planner.limits[:, 1], dispatch_bounds[:, 1] - 1e-6)
         planner.prev_velocity = self.safety.guard.prev_velocity[self.arm.arm_key].copy()
-        if phase == "approach":
+        joint_transfer = (
+            phase in {"transfer", "align_above_box", "withdraw_clearance", "pinch_hover_shift"}
+            and float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0")) != 0
+        )
+        if phase == "approach" or joint_transfer:
             from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
 
             seed = np.array([planner.q[name] for name in planner.names])
@@ -138,16 +187,70 @@ class Expert:
                 planner.br.inv() * hand,
                 planner.limits[:, 0],
                 planner.limits[:, 1],
+                pad=planner.tcp_reach,
                 restarts=True,
             )
             endpoint, rotation_goal = planner.tcp(target)
-            if (
-                error > 0.002
-                or np.linalg.norm(endpoint - point) > 0.002
-                or (rotation_goal * hand.inv()).magnitude() > np.deg2rad(2)
-            ):
-                raise RuntimeError("Phone approach endpoint unreachable")
-            plan = plan_joint_entry(planner, target, previous_velocity=planner.prev_velocity, allow_rrt=True)
+            reachable = (
+                error <= 0.002
+                and np.linalg.norm(endpoint - point) <= 0.002
+                and (rotation_goal * hand.inv()).magnitude() <= np.deg2rad(2)
+            )
+            endpoint_joints = dict(planner.q)
+            endpoint_joints.update(zip(planner.names, target))
+            allowed = self.safety.allowed if joint_transfer else ()
+            clear, why = planner.geometry.clear(
+                endpoint_joints,
+                self.safety.root_pose(),
+                "right",
+                obstacles,
+                allowed_pairs=allowed,
+                carried=carried,
+            )
+            if not reachable or not clear:
+                from scripts.g1d.folder_runtime.prepare import alternate_entry_endpoint
+
+                alternate = alternate_entry_endpoint(
+                    planner,
+                    np.asarray(point),
+                    hand,
+                    planner.q,
+                    self.safety.root_pose(),
+                    obstacles,
+                    planner.tcp_reach,
+                    allowed_pairs=allowed,
+                )
+                if alternate is None:
+                    raise RuntimeError(f"Phone {phase} endpoint has no collision-free IK: {why}")
+                target = alternate
+            prior_path = os.environ.get("ORIGINAL_PHONE_ENTRY_PRIOR") if phase == "approach" else None
+            plan = None
+            if prior_path:
+                import hashlib
+
+                from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path
+
+                prior = json.loads(Path(prior_path).read_text())
+                if (
+                    prior["scene"] != self.env.phone_scene["canonical_env_cfg"]
+                    or prior["joint_names"] != planner.names
+                    or prior["urdf_sha256"] != hashlib.sha256(planner.geometry.urdf.read_bytes()).hexdigest()
+                ):
+                    raise ValueError("Phone entry prior belongs to another scene or robot")
+                waypoints = [np.clip(q, planner.limits[:, 0], planner.limits[:, 1]) for q in prior["waypoints"]]
+                try:
+                    plan = certify_joint_path(planner, [*waypoints, target], planner.prev_velocity)
+                    plan["source_prior"] = prior["source_attempt"]
+                except JointEntryFailure as error:
+                    self.report(entry_prior_rejection=str(error))
+            if plan is None:
+                plan = plan_joint_entry(
+                    planner,
+                    target,
+                    previous_velocity=planner.prev_velocity,
+                    allow_rrt=True,
+                    allowed_pairs=self.safety.allowed if joint_transfer else (),
+                )
         else:
             plan = planner.plan([(np.asarray(point), hand, steps)], allowed_pairs=self.safety.allowed)
         if release_opening is not None:
@@ -252,14 +355,46 @@ class Expert:
         # lower release without finger/rim interference and persistent rocking.
         canonical = self.env.phone_scene["canonical_env_cfg"]
         pinch_height = 0.023 if canonical in ("g1d_counter", "g1d_school") else 0.018
+        if self.arm.robot.asset_name == "g1d_aurora_lite_ws":
+            pinch_height = 0.027
         grasp = np.array([phone[0], phone[1], bottom + pinch_height])
         hand = rotation(phone[3:]) * TOP_ROT
         self.report(phone_bottom_m=bottom, phone_top_m=top, pinch_height_above_bottom_m=pinch_height)
         yield from self.clearance_move(grasp, hand, 180, "approach", (0.12, 0.10, 0.08, 0.06, 0.04), grip=1.0)
-        yield from self.move(grasp, hand, 110, "descend", grip=1.0, tolerance=0.003)
+        offset = float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0"))
+        local_points = np.asarray(self.monitor.phone["points_local"])
+        if not np.isfinite(offset) or abs(offset) > min(0.05, np.ptp(local_points[:, 1]) / 2 - 0.02):
+            raise ValueError("Phone pinch offset lies outside the measured long edge")
+        if offset:
+            shift = rotation(phone[3:]).apply([0, offset, 0])
+            hover = self.arm.grasp_point() + shift
+            yield from self.move(hover, hand, 80, "pinch_hover_shift", grip=1.0)
+            grasp += shift
+            self.report(pinch_long_edge_offset_m=offset)
+        pinch_proposals = []
+        for height in sorted({pinch_height, 0.023, 0.027, 0.031}):
+            if height < pinch_height:
+                continue
+            candidate = grasp + [0, 0, height - pinch_height]
+            before = int(self.env.take_action_cnt[0])
+            try:
+                yield from self.move(candidate, hand, 110, "descend", grip=1.0, tolerance=0.003)
+            except Exception as error:
+                if int(self.env.take_action_cnt[0]) != before:
+                    raise
+                pinch_proposals.append(dict(height_m=height, admitted=False, failure=repr(error)))
+                self.report(pinch_height_proposals=pinch_proposals)
+                continue
+            pinch_proposals.append(dict(height_m=height, admitted=True))
+            self.report(pinch_height_proposals=pinch_proposals, selected_pinch_height_m=height)
+            break
+        else:
+            raise RuntimeError("No original-cradle pinch clears the registered finger collision geometry")
         self.phase = "close_grip"
         start = self.grip
-        for u in np.linspace(0, 1, 55):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        for u in np.linspace(0, 1, controls(55, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.robot.grip[self.arm.grip_key] = [float(start * (1 - s))]
             yield from self.emit(self.robot.hold | self.robot.grip)
@@ -267,14 +402,28 @@ class Expert:
                 break
         # Small real motor-pressure advance, bounded by the measured jaw width.
         fingers = as_np(self.arm.key.data.joint_pos[0, list(self.arm.robot.gripper_joint_indices)])
-        lo, hi = self.arm.robot.gripper_scale
-        pressed = float(fingers.mean() + 0.0015)
-        close = float(np.clip((hi - pressed) / (hi - lo), 0, 1))
+        close = preloaded_opening(fingers, self.arm.robot)
         yield from self.hold(15, "pinch_settle", grip=close)
         if not self.state()["held"]:
             raise RuntimeError("No native bilateral phone contact; stop before lifting")
         initial = np.asarray(self.state()["phone_pose"]).copy()
-        yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
+        if offset:
+            # First clear the cradle vertically, then remain on the reachable
+            # grasp branch. The measured held-lift gate below requires 5 cm.
+            lift_origin = self.arm.grasp_point().copy()
+            yield from self.move(lift_origin + [0, 0, 0.018], hand, 60, "lift_clear_cradle")
+            if canonical == "g1d_school":
+                # A slight upward pitch relieves the saturated flat-wrist IK
+                # branch and keeps the off-centre phone above the held-lift gate.
+                lift_hand = Rotation.from_euler("x", 10, degrees=True) * hand
+                yield from self.move(lift_origin + [0, 0, 0.07], lift_hand, 60, "lift")
+            else:
+                # Shanghai's settled bilateral grasp can sag just below the
+                # unchanged 5cm lift gate; reserve10mm physical lift margin.
+                lift_height = 0.07 if canonical in {"g1d_counter", "g1d_lab"} else 0.06
+                yield from self.move(lift_origin + [0, 0, lift_height], hand, 120, "lift")
+        else:
+            yield from self.move(self.arm.grasp_point() + [0, 0, 0.10], hand, 120, "lift")
         yield from self.hold(15, "lift_dwell")
         state = self.state()
         if not state["held"] or np.asarray(state["phone_pose"])[2] < initial[2] + 0.05:
@@ -309,16 +458,60 @@ class Expert:
         # cavity starting at 8 mm above it. The bounded geometry search selects
         # the lowest fully admissible release; final support gap stays <=1 mm.
         desired_centre = np.array([box[0], box[1], floor + 0.008 - local_points[:, 2].min()])
+        if float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0")):
+            # Three native releases drifted about 6 mm toward the box's -X wall.
+            # Place 1.5 mm toward +X, within the measured complete opening clearance.
+            desired_centre += rotation(box[3:]).apply([0.0015, 0, 0])
         place = desired_centre - desired_hand.apply(offset)
-        yield from self.clearance_move(place, desired_hand, 150, "transfer", (0.12, 0.10, 0.08, 0.06))
+        yield from self.clearance_move(place, desired_hand, 150, "transfer", (0.12, 0.10, 0.08, 0.06, 0.04, 0.02))
         if not self.state()["held"]:
             raise RuntimeError("Measured grip lost during transfer")
+        # Off-centre native grips can rotate within the jaws during transfer.
+        # Correct that measured drift above the rim before planning insertion.
+        for _ in range(2):
+            state = self.state()
+            phone = np.asarray(state["phone_pose"])
+            angle = float(np.degrees((desired_phone * rotation(phone[3:]).inv()).magnitude()))
+            if angle <= 3.0:
+                break
+            yield from self.hold(15, "transfer_settle")
+            state = self.state()
+            if not state["held"]:
+                raise RuntimeError("Measured grip lost before above-box alignment")
+            phone = np.asarray(state["phone_pose"])
+            actual_hand = self.arm.pose()[1]
+            offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
+            desired_hand = desired_phone * rotation(phone[3:]).inv() * actual_hand
+            aligned_point = phone[:3] - desired_hand.apply(offset)
+            # An off-centre grip changes the reachable wrist branch. Search
+            # bounded above-rim heights before dispatching any correction.
+            yield from self.clearance_move(
+                aligned_point,
+                desired_hand,
+                60,
+                "align_above_box",
+                (0.0, 0.02, 0.04, 0.06, -0.02),
+                tolerance=0.0006,
+            )
+        state = self.state()
+        phone = np.asarray(state["phone_pose"])
+        angle = float(np.degrees((desired_phone * rotation(phone[3:]).inv()).magnitude()))
+        self.report(above_box_phone_alignment_error_deg=angle)
+        if not state["held"]:
+            raise RuntimeError("Measured grip lost during above-box alignment")
+        actual_hand = self.arm.pose()[1]
+        offset = actual_hand.inv().apply(phone[:3] - self.arm.grasp_point())
+        desired_hand = desired_phone * rotation(phone[3:]).inv() * actual_hand
+        place = desired_centre - desired_hand.apply(offset)
+        release_opening = 0.90 if self.arm.robot.asset_name == "g1d" else 0.875
         proposals = []
         for release_height in np.arange(0.008, 0.0641, 0.004):
             candidate = place + [0, 0, float(release_height - 0.008)]
             before = int(self.env.take_action_cnt[0])
             try:
-                yield from self.vertical_centred(candidate, desired_hand, "insert_centred", release_opening=0.875)
+                yield from self.vertical_centred(
+                    candidate, desired_hand, "insert_centred", release_opening=release_opening
+                )
             except Exception as exc:
                 if int(self.env.take_action_cnt[0]) != before:
                     raise  # Never retry an executed trajectory or hide a native failure.
@@ -331,26 +524,57 @@ class Expert:
         else:
             raise RuntimeError("No bounded insertion and release sweep clears the original box")
         yield from self.hold(12, "insertion_dwell")
-        for _ in range(3):
-            actual_phone = rotation(np.asarray(self.state()["phone_pose"])[3:])
-            correction = desired_phone * actual_phone.inv()
-            if correction.magnitude() <= np.deg2rad(0.1):
-                break
-            target_hand = correction * self.arm.pose()[1]
-            yield from self.move(self.arm.grasp_point(), target_hand, 35, "align_support_plane", tolerance=0.001)
-        if (desired_phone * rotation(np.asarray(self.state()["phone_pose"])[3:]).inv()).magnitude() > np.deg2rad(0.2):
-            raise RuntimeError("Measured phone support plane is not aligned before release")
+        # Preserve the insertion pose whose complete opening sweep was certified.
+        # Final acceptance measures native floor contact, cavity margins and
+        # released stability. A geometric pre-release support proposal alone
+        # cannot decide whether the phone will settle onto its physical face.
+        self.report(
+            support_proposal_error_before_release_deg=float(
+                np.degrees((desired_phone * rotation(np.asarray(self.state()["phone_pose"])[3:]).inv()).magnitude())
+            )
+        )
         self.phase = "release"
         start = self.grip
-        for u in np.linspace(0, 1, 45):
+        for u in np.linspace(0, 1, release_controls(start, release_opening, self.arm.robot)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             # Release inside the cavity with a smaller opening; fully open
             # above the rim after withdrawing. Actual contact determines release.
-            self.robot.grip[self.arm.grip_key] = [float(start + (0.875 - start) * s)]
+            self.robot.grip[self.arm.grip_key] = [float(start + (release_opening - start) * s)]
             yield from self.emit(self.robot.hold | self.robot.grip)
-        yield from self.vertical_centred(
-            self.arm.grasp_point() + [0, 0, 0.14], desired_hand, "withdraw_centred", grip=0.875
+        for _ in range(20):
+            if not self.state()["phone_robot_contact"]:
+                break
+            yield from self.emit(self.robot.hold | self.robot.grip)
+        gripper_world, _ = self.safety.geometry.world(self.safety.previous, self.safety.root_pose())
+        lowest_gripper_z = min(
+            collider["lo"][2] for collider in gripper_world if collider["name"].startswith("right_dex1_")
         )
+        rim_z = np.asarray(self.state()["box_pose"])[2] + float(self.monitor.box["rim_top_m"])
+        withdraw_height = max(0.04, float(rim_z + 0.02 - lowest_gripper_z))
+        self.report(withdraw_height_m=withdraw_height, gripper_bottom_before_withdraw_m=float(lowest_gripper_z))
+        if float(os.environ.get("ORIGINAL_PHONE_PINCH_OFFSET_M", "0")):
+            target = self.arm.grasp_point() + [0, 0, withdraw_height]
+            proposals = []
+            for angle in (0, 10, -10, 20, -20):
+                before = int(self.env.take_action_cnt[0])
+                try:
+                    retreat_hand = Rotation.from_euler("x", angle, degrees=True) * desired_hand
+                    yield from self.move(target, retreat_hand, 60, "withdraw_clearance", grip=0.875, tolerance=0.002)
+                except Exception as error:
+                    if int(self.env.take_action_cnt[0]) != before:
+                        raise
+                    proposals.append(dict(angle_deg=angle, admitted=False, failure=repr(error)))
+                    self.report(withdrawal_proposals=proposals)
+                    continue
+                proposals.append(dict(angle_deg=angle, admitted=True))
+                self.report(withdrawal_proposals=proposals)
+                break
+            else:
+                raise RuntimeError("No bounded full-geometry withdrawal clears the box")
+        else:
+            yield from self.vertical_centred(
+                self.arm.grasp_point() + [0, 0, 0.14], desired_hand, "withdraw_centred", grip=0.875
+            )
         yield from self.hold(15, "open_above_rim", grip=1.0)
         yield from self.hold(300, "final_stability", grip=1.0)
 

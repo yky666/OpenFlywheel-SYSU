@@ -29,7 +29,7 @@ def load_profile(identity="synthetic_a4_hard_v2"):
     f = directory / "GEOMETRY.json"
     obj = directory / "object.usdz"
     for p in (f, obj):
-        p.resolve().relative_to(assets.resolve())
+        p.resolve().relative_to(directory.resolve())
     if sha(f) != cfg["geometry_sha256"] or sha(obj) != cfg["object_sha256"]:
         raise ValueError("Folder asset/geometry differs from profile")
     data = json.loads(f.read_text())
@@ -98,8 +98,14 @@ def reconstruct(raw, profile=None):
         and np.all(np.abs(local[:, :2]) <= [0.1275, 0.17])
     )
     links = [pair[0].split("/")[-1] for pair in raw["active_gripper_contacts"]]
-    held = all(any(n.startswith("right_dex1_finger_link_" + str(i)) for n in links) for i in (1, 2))
+    prefixes = raw.get("parallel_finger_prefixes", ("right_dex1_finger_link_1", "right_dex1_finger_link_2"))
+    held = all(any(name.startswith(prefix) for name in links) for prefix in prefixes)
     released_hand = all(x < -0.009 for x in raw["finger_positions"]) if "dexterous_finger_groups" not in raw else False
+    if "measured_gripper_openings" in raw:
+        openings = np.asarray(raw["measured_gripper_openings"], float)
+        if openings.shape != (2,) or not np.isfinite(openings).all():
+            raise ValueError("Missing measured parallel-gripper release state")
+        released_hand = bool(np.all(openings >= 0.9))
     if "dexterous_finger_groups" in raw:
         digits = {raw["dexterous_finger_groups"].get(pair[0]) for pair in raw["active_gripper_contacts"]}
         held = {"thumb", "index"} <= digits
@@ -158,7 +164,9 @@ def reconstruct(raw, profile=None):
             base_moved=bool(np.linalg.norm(base[:3] - initial_base[:3]) > 0.001 or angle > 0.001),
             idle_arm_moved=any(np.max(np.abs(x)) > 0.035 for x in idle),
             motion_limit_violation=bool(
-                raw["motion_limit_latched"] or np.max(np.abs(velocity)) > 1.2 or np.max(np.abs(acceleration)) > 4.001
+                raw["motion_limit_latched"]
+                or np.max(np.abs(velocity)) > raw.get("motion_rate_limits", {}).get("velocity", 1.2)
+                or np.max(np.abs(acceleration)) > raw.get("motion_rate_limits", {}).get("acceleration", 4.0) + 0.001
             ),
             robot_collision=bool(raw["max_forbidden_impulse"] > 0.2),
             object_dropped=bool(world[:, 2].min() < raw["table_top_m"] - 0.05),

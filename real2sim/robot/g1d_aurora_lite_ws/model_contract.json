@@ -21,16 +21,18 @@
   "tcp_basis": "midpoint of CAD silicone-pad axial bounds; not measured tool calibration",
   "wrist_mount": {
     "xyz_m": [
-      0.0415,
-      0.0,
-      0.0
+      0.07500000000000001,
+      0,
+      0
     ],
     "native_cad_rpy_rad": [
       1.5707963267948966,
       0.0,
       1.5707963267948966
     ],
-    "status": "proposed geometry placement; Dex1 wrist interface origin reused; Aurora-to-G1-D flange/adapter not mechanically verified"
+    "status": "V7 CAD seating-plane assembly; hardware metrology pending",
+    "wrist_seating_plane_x_m": 0.0415,
+    "v7_proximal_seating_plane_z_m": 0.0255
   },
   "tactile": {
     "sensors": 4,
@@ -316,7 +318,7 @@
         },
         {
           "path": "33/2",
-          "name": "传感器后盖-2"
+          "name": "\u4f20\u611f\u5668\u540e\u76d6-2"
         }
       ],
       "volume_mm3": 12798.0006461923,
@@ -532,7 +534,7 @@
         },
         {
           "path": "55/2",
-          "name": "传感器后盖-1"
+          "name": "\u4f20\u611f\u5668\u540e\u76d6-1"
         }
       ],
       "volume_mm3": 12797.580391824382,
@@ -590,5 +592,109 @@
     "default_case": "10",
     "wide_case": "09",
     "real_hardware_calibrated": false
-  }
+  },
+  "model_version": "20261116.v7-camera-up",
+  "v7_mount": {
+    "hardware_revision_confirmed_by_user": true,
+    "parts": {
+      "integrated_flange_camera_body": {
+        "source_sha256": "42b8e5465b04ad639dbc72f9e8ab3870d6fa33d3e5987f987f595ce1e5575ff3",
+        "bounds_m": [
+          [
+            -0.0339998893737793,
+            -0.034,
+            -0.04025619125366211
+          ],
+          [
+            0.0339999885559082,
+            0.12529271697998048,
+            0.016
+          ]
+        ],
+        "volume_m3": 5.5967519884693646e-05,
+        "estimated_density_kg_m3": 1270,
+        "estimated_mass_kg": 0.07107875025356093,
+        "collision_hulls": 96,
+        "source_watertight": true,
+        "topology_repair": null,
+        "collision_requested_threshold_m": 0.0008,
+        "output_watertight": true,
+        "collision_vertex_samples": 5687,
+        "max_absolute_surface_distance_m": 0.0037781857546274763,
+        "visual_watertight": true
+      },
+      "camera_housing_cover": {
+        "source_sha256": "b7bf488d357c7d4681e58fe850a9ebebfcc6ecd3fde1cbef9b5275552df05161",
+        "bounds_m": [
+          [
+            -0.02125,
+            0.08999224853515625,
+            -0.04843648529052735
+          ],
+          [
+            0.02125,
+            0.1197094955444336,
+            -0.025152231216430666
+          ]
+        ],
+        "volume_m3": 3.836712487477294e-06,
+        "estimated_density_kg_m3": 1270,
+        "estimated_mass_kg": 0.004872624859096163,
+        "collision_hulls": 96,
+        "source_watertight": true,
+        "topology_repair": null,
+        "collision_requested_threshold_m": 0.0008,
+        "output_watertight": true,
+        "collision_vertex_samples": 4596,
+        "max_absolute_surface_distance_m": 0.0012579329446574354,
+        "visual_watertight": true
+      },
+      "inspire_wrist_adapter": {
+        "source_sha256": "1d1df42d565cd0231ff221e751fc7d55bb53fa70905c239c0c9ee1c2112f54a2",
+        "bounds_m": [
+          [
+            -0.018989999771118163,
+            -0.02347825050354004,
+            0.005
+          ],
+          [
+            0.018989999771118163,
+            0.023478187561035157,
+            0.025500000000000002
+          ]
+        ],
+        "volume_m3": 7.764595160924393e-06,
+        "estimated_density_kg_m3": 2700,
+        "estimated_mass_kg": 0.02096440693449586,
+        "collision_hulls": 96,
+        "source_watertight": false,
+        "topology_repair": {
+          "duplicate_or_degenerate_faces_removed": 6,
+          "planar_triangles_added": 113,
+          "repaired_plane_z_mm": 14.5,
+          "sliver_vertices_collapsed": 2,
+          "maximum_vertex_adjustment_mm": 0.015065404200212424,
+          "watertight": true
+        },
+        "collision_requested_threshold_m": 0.0008,
+        "output_watertight": true,
+        "collision_vertex_samples": 7782,
+        "max_absolute_surface_distance_m": 0.002429518879598004,
+        "visual_watertight": true
+      }
+    },
+    "source_urdf_sha256": "29aea4127cdeaa26e6f85c6ca10d589098ad3f147b641297f8721f7e8a81b889",
+    "camera_optical_calibration": "pending",
+    "additional_mass_basis": "PETG 1270 and aluminium 2700 kg/m3 estimates; hardware mass unmeasured",
+    "inspire_source_brep_valid": false,
+    "camera_mount_frame_is_optical_frame": false,
+    "cad_tcp_shift_from_previous_wrist_m": [
+      0.03350000000000001,
+      0,
+      0
+    ],
+    "tool_clocking_roll_from_previous_deg": 180,
+    "camera_electronics_mass_included": false
+  },
+  "estimated_single_tool_assembly_mass_kg": 0.7119157820471529
 }

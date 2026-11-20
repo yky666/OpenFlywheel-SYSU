@@ -4,7 +4,11 @@ URDFs built by scripts/g1d/build_asset.py. Tabletop (robot g1d, official Standar
 g1d_mobile, Flagship): the chassis on virtual planar joints.
 """
 
+from dataclasses import replace
 import json
+import os
+from pathlib import Path
+import re
 
 from env.global_configs import ROBOTS_PATH
 from env.robot_manager.robot_spec import ActuatorGroup, RobotSpec
@@ -85,7 +89,31 @@ def actuators(mobile=False):
         velocity_limit_sim=0.064,
         damping=100,
     )
-    return groups
+    return hardware_actuators(groups) if os.environ.get("DEX1_HARDWARE_LIMITS") == "1" else groups
+
+
+def hardware_actuators(groups):
+    """Apply manufacturer arm/waist/lift effort limits to an explicit Dex1 candidate."""
+    limits = json.loads(Path(__file__).with_name("g1d_hardware_limits.json").read_text())["joints"]
+    result = {}
+    for name, group in groups.items():
+        matches = [joint for joint in limits if any(re.fullmatch(pattern, joint) for pattern in group.joint_names_expr)]
+        if not matches:
+            result[name] = group
+            continue
+        for joint in matches:
+            velocity = min(group.velocity_limit_sim, limits[joint]["velocity"])
+            if name == "lift":
+                # PhysX's implicit-drive speed clamp has small numerical overshoot.
+                # Keep the simulated limit below the published column ceiling.
+                velocity *= 0.99
+            result[name + "_" + joint] = replace(
+                group,
+                joint_names_expr=[re.escape(joint)],
+                effort_limit_sim=limits[joint]["effort"],
+                velocity_limit_sim=velocity,
+            )
+    return result
 
 
 def init_joint_pos(mobile=False):

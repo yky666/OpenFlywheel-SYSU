@@ -40,6 +40,33 @@ class AuroraCampaignTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 progress(run)
 
+    def test_selected_attempt_binds_its_executed_model_revision(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary)
+            first = progress(run)["cases"][0]
+            case = run / "cases" / first["id"]
+            attempt = case / "attempts" / "v7_mount"
+            (attempt / "recording").mkdir(parents=True)
+            (attempt / "source_asset").mkdir()
+            (case / "evidence.json").write_text(json.dumps(dict(id=first["id"], attempt="v7_mount")))
+            source = b"frozen V7 model"
+            snapshot = attempt / "source_asset/g1d_aurora_lite_ws.urdf"
+            snapshot.write_bytes(source)
+            (attempt / "recording/scene_schema.json").write_text(
+                json.dumps(
+                    dict(
+                        model_version="20261116.v7-camera",
+                        urdf_sha256=hashlib.sha256(source).hexdigest(),
+                    )
+                )
+            )
+            row = progress(run)["cases"][0]
+            self.assertEqual(row["model_version"], "20261116.v7-camera")
+            self.assertTrue(row["model_source_verified"])
+            snapshot.write_bytes(b"different model")
+            with self.assertRaisesRegex(ValueError, "frozen URDF"):
+                progress(run)
+
     def test_all_tasks_and_scenes_are_expert_training_candidates(self):
         with tempfile.TemporaryDirectory() as temporary:
             data = progress(Path(temporary))

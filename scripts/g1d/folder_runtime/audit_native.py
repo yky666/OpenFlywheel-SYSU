@@ -17,19 +17,23 @@ def encode(value):
 
 
 def audit(expert):
-    from env.global_configs import ASSETS_PATH
+    from types import SimpleNamespace
+
     from scripts.datagen.plugins.g1d_folder_return import audit as check
     from scripts.g1d.folder_runtime.shape import load_profile
+    from scripts.g1d.unscrew_runtime.robot import registered_urdf
 
     expert = Path(expert)
     report = json.loads((expert / "expert_result.json").read_text())
     frames = json.loads((expert / "expert_frames.json").read_text())
-    urdf = Path(ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf"
+    asset_name = report.get("robot_asset_name", "g1d")
+    urdf = registered_urdf(SimpleNamespace(asset_name=asset_name))
     payload = dict(
         frames=frames,
         world=json.loads((expert / "input_world.json").read_text()),
         reset=json.loads((expert / "reference_reset.json").read_text()),
-        profile=load_profile(),
+        profile=load_profile(report.get("geometry_profile_id", "synthetic_a4_hard_v2")),
+        robot_asset_name=asset_name,
         robot_urdf_sha256=hashlib.sha256(urdf.read_bytes()).hexdigest(),
     )
     result = check(

@@ -87,7 +87,7 @@ class ContactReports:
             self.pairs = {}
             for i, path in enumerate(self.view.sensor_paths):
                 impulse = float(np.linalg.norm(pair[i]))
-                intentional = "dex1" in path or "finger" in path
+                intentional = "dex1" in path or "finger" in path or ("_aurora_" in path and path.endswith("_gel_link"))
                 hand_contact = intentional
                 if self.hand_groups is not None:
                     intentional = self.hand_groups.get(path) in {"thumb", "index"}

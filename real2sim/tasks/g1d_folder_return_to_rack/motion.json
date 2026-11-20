@@ -1,0 +1,19 @@
+{
+  "schema": "g1d.rack_motion.v1",
+  "grasp_yaw_deg": [
+    30,
+    45,
+    15
+  ],
+  "grasp_lateral_offsets_m": [
+    0.05,
+    0.025,
+    0.075
+  ],
+  "upright_yaw_deg": 180,
+  "pre_release_clearance_m": 0.009,
+  "front_lip_clearance_m": 0.012,
+  "turn_raise_m": 0.2,
+  "turn_outboard_inset_m": 0.07,
+  "source": "joint_grasp_place_search.json and selected_joint_proposal.json; independently recertify each native reset"
+}

@@ -26,6 +26,8 @@ def forbidden_impulse(batches, identity, baseline_active):
             intended = False
             for robot, other in ((a, b), (b, a)):
                 finger = robot.split("/")[-1].startswith(("right_dex1_finger_link_1", "right_dex1_finger_link_2"))
+                if "finger_prefixes" in identity:
+                    finger = robot.split("/")[-1] in identity["finger_prefixes"]
                 if "finger_groups" in identity:
                     finger = identity["finger_groups"].get(robot) in {"thumb", "index"}
                 intended |= robot in robots and finger and other == identity["phone_path"]
@@ -69,7 +71,7 @@ def replay_events(active, batches, previous_id=0):
     return active, callback_id
 
 
-def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path, finger_groups=None):
+def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path, finger_groups=None, finger_prefixes=None):
     phone_box = False
     phone_robot = False
     box_robot = False
@@ -85,7 +87,13 @@ def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path, fing
         if phone_path in pair:
             for path in pair.intersection(robot_paths):
                 for index in (1, 2):
-                    if path.split("/")[-1].startswith("right_dex1_finger_link_" + str(index)):
+                    leaf = path.split("/")[-1]
+                    matched = (
+                        leaf == finger_prefixes[index - 1]
+                        if finger_prefixes
+                        else leaf.startswith("right_dex1_finger_link_" + str(index))
+                    )
+                    if matched:
                         right_fingers.add(index)
     if finger_groups is not None:
         digits = {
@@ -108,7 +116,7 @@ def contact_metrics(active, phone_path, box_path, robot_paths, cradle_path, fing
 
 
 class NativeContacts:
-    def __init__(self, env, phone_path, box_path, cradle_path):
+    def __init__(self, env, phone_path, box_path, cradle_path, allow_particle_actors=False):
         import carb
         from omni.physx import get_physx_simulation_interface
         from pxr import PhysxSchema, Usd, UsdPhysics
@@ -130,9 +138,12 @@ class NativeContacts:
             raise RuntimeError("No robot collision-body coverage for native contacts")
         for path in [phone_path, box_path, *self.robot_paths]:
             prim = self.stage.GetPrimAtPath(path)
-            if not prim or not prim.HasAPI(UsdPhysics.RigidBodyAPI):
+            if not prim:
                 raise RuntimeError("Contact actor is missing: " + path)
-            PhysxSchema.PhysxContactReportAPI.Apply(prim).CreateThresholdAttr().Set(0)
+            if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+                PhysxSchema.PhysxContactReportAPI.Apply(prim).CreateThresholdAttr().Set(0)
+            elif not allow_particle_actors or not any("ParticleCloth" in schema for schema in prim.GetAppliedSchemas()):
+                raise RuntimeError("Contact actor is neither rigid nor the declared native particle cloth: " + path)
         self.pending, self.active = [], {}
         self.counter = self.applied_counter = 0
         self.error = None

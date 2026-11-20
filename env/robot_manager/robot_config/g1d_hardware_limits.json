@@ -1,0 +1,118 @@
+{
+  "source_url": "https://github.com/unitreerobotics/unitree_ros/blob/master/robots/g1_d_description/g1_d.urdf",
+  "source_sha256": "d1b084bfdf7cd616bee81aa7233605b89da4e82dcbcdcac0e79805b86164ee3d",
+  "retrieved": "2026-11-17",
+  "scope": "manufacturer URDF arm, waist and lift limits; acceleration remains a planner setting; Dex1 force calibration is separate",
+  "joints": {
+    "LZ_mt_Joint": {
+      "lower": 0.0,
+      "upper": 0.21,
+      "effort": 500.0,
+      "velocity": 0.05
+    },
+    "LZ_it_Joint": {
+      "lower": 0.0,
+      "upper": 0.21,
+      "effort": 500.0,
+      "velocity": 0.05
+    },
+    "Yaw_Joint": {
+      "lower": -0.04363,
+      "upper": 2.3562,
+      "effort": 80.0,
+      "velocity": 5.0
+    },
+    "torso_Joint": {
+      "lower": -2.7053,
+      "upper": 2.7053,
+      "effort": 30.0,
+      "velocity": 5.0
+    },
+    "left_shoulder_pitch_joint": {
+      "lower": -3.0892,
+      "upper": 2.6704,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "left_shoulder_roll_joint": {
+      "lower": -1.5882,
+      "upper": 2.2515,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "left_shoulder_yaw_joint": {
+      "lower": -2.618,
+      "upper": 2.618,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "left_elbow_joint": {
+      "lower": -1.0472,
+      "upper": 2.0944,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "left_wrist_roll_joint": {
+      "effort": 25.0,
+      "velocity": 37.0,
+      "lower": -1.972222054,
+      "upper": 1.972222054
+    },
+    "left_wrist_pitch_joint": {
+      "effort": 5.0,
+      "velocity": 22.0,
+      "lower": -1.614429558,
+      "upper": 1.614429558
+    },
+    "left_wrist_yaw_joint": {
+      "effort": 5.0,
+      "velocity": 22.0,
+      "lower": -1.614429558,
+      "upper": 1.614429558
+    },
+    "right_shoulder_pitch_joint": {
+      "lower": -3.0892,
+      "upper": 2.6704,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "right_shoulder_roll_joint": {
+      "lower": -2.2515,
+      "upper": 1.5882,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "right_shoulder_yaw_joint": {
+      "lower": -2.618,
+      "upper": 2.618,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "right_elbow_joint": {
+      "lower": -1.0472,
+      "upper": 2.0944,
+      "effort": 25.0,
+      "velocity": 37.0
+    },
+    "right_wrist_roll_joint": {
+      "effort": 25.0,
+      "velocity": 37.0,
+      "lower": -1.972222054,
+      "upper": 1.972222054
+    },
+    "right_wrist_pitch_joint": {
+      "effort": 5.0,
+      "velocity": 22.0,
+      "lower": -1.614429558,
+      "upper": 1.614429558
+    },
+    "right_wrist_yaw_joint": {
+      "effort": 5.0,
+      "velocity": 22.0,
+      "lower": -1.614429558,
+      "upper": 1.614429558
+    }
+  },
+  "source_git_blob": "2634b5c1c815890819626f037a8c128a47cc0121",
+  "source_normalization": "UTF-8 with LF line endings for the recorded SHA256; source_git_blob identifies upstream bytes"
+}

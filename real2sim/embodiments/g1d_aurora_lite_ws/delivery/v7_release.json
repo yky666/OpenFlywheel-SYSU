@@ -1,0 +1,14 @@
+{
+  "model_version": "20261116.v7-camera-up",
+  "asset_library_release": 2,
+  "submission": "20261116-140855-7d3811",
+  "urdf_sha256": "7c3c5673d09d3d5748939e7ee61629ea185d2604975381061b2ec5a781d32196",
+  "bench_url": "/roborsr",
+  "source_mount": "user-confirmed V7 integrated flange and camera bracket",
+  "camera_up_clocking_deg": 180,
+  "hardware_calibration_validated": false,
+  "native_office_cup_frames": 1263,
+  "formal_accepted_episodes": 0,
+  "tactile_source": "one-way simulation FEM",
+  "other_tasks": "phone native adapter under validation; unscrew, folder and Aurora towel executors pending"
+}

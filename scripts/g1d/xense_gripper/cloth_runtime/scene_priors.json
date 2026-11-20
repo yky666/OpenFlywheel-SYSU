@@ -1,0 +1,481 @@
+{
+  "g1d": {
+    "key": "office",
+    "scene": "real_scene1_office",
+    "table_height_m": 0.715,
+    "table_bounds_xy_m": [
+      -0.593,
+      0.593,
+      -0.6,
+      -0.010000000000000009
+    ],
+    "towel_center_m": [
+      0.0,
+      -0.4139999999999999,
+      0.716
+    ],
+    "root_pos": [
+      0.0,
+      -0.73,
+      0.1115
+    ],
+    "root_rot_wxyz": [
+      0.707,
+      0,
+      0,
+      0.707
+    ],
+    "initial_joint_pos": {
+      "LZ_mt_Joint": 0.0175,
+      "LZ_it_Joint": 0.0175
+    },
+    "body_lift_m": 0.03499999999999992,
+    "waist_pitch_rad": 0.3,
+    "second_corner": {
+      "body_pitch_rad": 0.55,
+      "tool_pitch_deg": 70,
+      "moving_edge": 1,
+      "material_corner_x_m": 0.1475,
+      "arc_height_m": 0.1,
+      "left_tool_pitch_deg": 90,
+      "far_material_corner_x_m": 0.1375,
+      "torso_yaw_amplitude_rad": 0.3,
+      "torso_yaw_bias_rad": 0.0,
+      "ik_seeds": {
+        "left": [
+          -1.6133038997650146,
+          -0.06205694377422333,
+          -1.8704913854599,
+          0.21290603280067444,
+          0.23534134030342102,
+          0.6145604848861694,
+          -1.215219497680664
+        ],
+        "right": [
+          -1.30903160572052,
+          -0.7307478785514832,
+          1.3085688352584839,
+          0.2934682369232178,
+          0.2708616852760315,
+          0.237376868724823,
+          0.7782425284385681
+        ]
+      },
+      "minimum_node_height_m": 0.008,
+      "waist_pitch_arc_delta_rad": -0.05
+    },
+    "env_cfg": "aurora30_cloth_g1d",
+    "asset_identity": "Garment/microfiber_towel/00000",
+    "robot_identity": "g1d_aurora_lite_ws",
+    "source_expert_profile_sha256": "4661fd414fa122fe63a23c4185615388f5315d29076e3c06f4f0cb977751696e",
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
+    "dex1_second_corner": {
+      "tool_pitch_deg": 35,
+      "right_tool_yaw_deg": 150,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "far_material_corner_x_m": 0.1425,
+      "ik_seeds": {
+        "right": [
+          -0.7211696754,
+          -0.5978311883,
+          0.7718466615,
+          0.7800087955,
+          0.420321612,
+          -0.5448267355,
+          0.7673561755
+        ]
+      },
+      "reuse_verified_approach": true,
+      "preserve_arc_start": true,
+      "terminal_clearance_m": 0.006,
+      "release_opening_increment": 0.04
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
+  },
+  "g1d_school": {
+    "key": "school",
+    "scene": "real_scene4_school",
+    "table_height_m": 0.7628,
+    "table_bounds_xy_m": [
+      -0.44945,
+      0.61505,
+      -0.6,
+      -0.0040000000000000036
+    ],
+    "towel_center_m": [
+      0.0,
+      -0.43999999999999995,
+      0.7638
+    ],
+    "root_pos": [
+      0.0,
+      -0.79,
+      0.1115
+    ],
+    "root_rot_wxyz": [
+      0.697,
+      0,
+      0,
+      0.7171
+    ],
+    "initial_joint_pos": {
+      "LZ_mt_Joint": 0.0,
+      "LZ_it_Joint": 0.0
+    },
+    "body_lift_m": 0.08279999999999998,
+    "waist_pitch_rad": 0.35,
+    "second_corner": {
+      "body_pitch_rad": 0.55,
+      "tool_pitch_deg": 70,
+      "moving_edge": 1,
+      "material_corner_x_m": 0.1475,
+      "arc_height_m": 0.1,
+      "left_tool_pitch_deg": 90,
+      "torso_yaw_amplitude_rad": 0.3,
+      "torso_yaw_bias_rad": 0.0,
+      "far_material_corner_x_m": 0.1375,
+      "ik_seeds": {
+        "left": [
+          -1.7319414615631104,
+          -0.07356242835521698,
+          -1.9234168529510498,
+          0.42719244956970215,
+          0.06627613306045532,
+          0.360439658164978,
+          -1.120162844657898
+        ],
+        "right": [
+          -1.3629961013793945,
+          -0.6214742660522461,
+          1.2631901502609253,
+          0.64534592628479,
+          0.25613704323768616,
+          0.0495176687836647,
+          0.8922432065010071
+        ]
+      },
+      "minimum_node_height_m": 0.008,
+      "waist_pitch_arc_delta_rad": 0.0
+    },
+    "env_cfg": "aurora30_cloth_g1d_school",
+    "asset_identity": "Garment/microfiber_towel/00000",
+    "robot_identity": "g1d_aurora_lite_ws",
+    "source_expert_profile_sha256": "9bf32a358c3ae8283fb4bdf9f9664b045fe2ce12f4c2813f15278388f01768ae",
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
+    "dex1_second_corner": {
+      "release_opening": 0.12,
+      "terminal_clearance_m": 0.006,
+      "far_material_corner_x_m": 0.1475,
+      "far_edge_inset_m": 0.01,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "preserve_arc_start": true,
+      "hover_opening": 0.18,
+      "pickup_stagger_height_m": 0.0,
+      "right_wait_height_m": 0.2,
+      "right_approach_offset_m": [
+        0.04,
+        0,
+        0
+      ],
+      "post_capture_spread_m": 0.0,
+      "release_opening_increment": 0.04,
+      "right_tool_yaw_deg": 180,
+      "tool_pitch_deg": 80,
+      "reuse_verified_approach": true,
+      "refresh_pickup_at_hover": true,
+      "waist_pitch_arc_delta_rad": -0.05
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.0
+  },
+  "g1d_counter": {
+    "key": "counter",
+    "scene": "real_scene2_counter",
+    "table_height_m": 0.833,
+    "table_bounds_xy_m": [
+      -1.5659999999999998,
+      0.866,
+      -0.5995,
+      -0.04049999999999998
+    ],
+    "towel_center_m": [
+      0.0,
+      -0.4395,
+      0.834
+    ],
+    "root_pos": [
+      0.0,
+      -0.8,
+      0.1115
+    ],
+    "root_rot_wxyz": [
+      0.707,
+      0,
+      0,
+      0.707
+    ],
+    "initial_joint_pos": {
+      "LZ_mt_Joint": 0.0765,
+      "LZ_it_Joint": 0.0765
+    },
+    "body_lift_m": 0.1529999999999999,
+    "waist_pitch_rad": 0.4,
+    "second_corner": {
+      "body_pitch_rad": 0.55,
+      "tool_pitch_deg": 70,
+      "moving_edge": 1,
+      "material_corner_x_m": 0.1475,
+      "arc_height_m": 0.1,
+      "left_tool_pitch_deg": 90,
+      "far_material_corner_x_m": 0.1375,
+      "torso_yaw_amplitude_rad": 0.3,
+      "torso_yaw_bias_rad": 0.0,
+      "ik_seeds": {
+        "left": [
+          -1.7417901754379272,
+          0.01931213028728962,
+          -1.9155558347702026,
+          0.3379255533218384,
+          0.07431011646986008,
+          0.38502439856529236,
+          -1.1108825206756592
+        ],
+        "right": [
+          -1.4208534955978394,
+          -0.5073237419128418,
+          1.2674643993377686,
+          0.7973123788833618,
+          0.24498853087425232,
+          0.00810401514172554,
+          0.9297260046005249
+        ]
+      },
+      "minimum_node_height_m": 0.008,
+      "waist_pitch_arc_delta_rad": 0.0
+    },
+    "env_cfg": "aurora30_cloth_g1d_counter",
+    "asset_identity": "Garment/microfiber_towel/00000",
+    "robot_identity": "g1d_aurora_lite_ws",
+    "source_expert_profile_sha256": "af2afeac281729b4f09bcafa1aaa5ebf7a43cbc0010827d92afce5a989640077",
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
+    "dex1_second_corner": {
+      "release_opening": 0.12,
+      "far_material_corner_x_m": 0.1475,
+      "far_edge_inset_m": 0.01,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "preserve_arc_start": true,
+      "hover_opening": 0.18,
+      "pickup_stagger_height_m": 0.0,
+      "right_wait_height_m": 0.2,
+      "right_approach_offset_m": [
+        0.04,
+        0,
+        0
+      ],
+      "release_opening_increment": 0.04,
+      "post_capture_spread_m": 0.0,
+      "tool_pitch_deg": 80,
+      "right_tool_yaw_deg": 180,
+      "reuse_verified_approach": true,
+      "terminal_clearance_m": 0.006
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
+  },
+  "g1d_lab": {
+    "key": "lab",
+    "scene": "real_scene3_lab",
+    "table_height_m": 0.749,
+    "table_bounds_xy_m": [
+      -0.685,
+      0.685,
+      -0.6005,
+      0.08650000000000002
+    ],
+    "towel_center_m": [
+      0.0,
+      -0.4139999999999999,
+      0.75
+    ],
+    "root_pos": [
+      0.0,
+      -0.73,
+      0.1115
+    ],
+    "root_rot_wxyz": [
+      0.707,
+      0,
+      0,
+      0.707
+    ],
+    "initial_joint_pos": {
+      "LZ_mt_Joint": 0.0345,
+      "LZ_it_Joint": 0.0345
+    },
+    "body_lift_m": 0.06899999999999995,
+    "waist_pitch_rad": 0.3,
+    "second_corner": {
+      "body_pitch_rad": 0.55,
+      "tool_pitch_deg": 70,
+      "moving_edge": 1,
+      "material_corner_x_m": 0.1475,
+      "arc_height_m": 0.1,
+      "left_tool_pitch_deg": 90,
+      "far_material_corner_x_m": 0.1375,
+      "torso_yaw_amplitude_rad": 0.3,
+      "torso_yaw_bias_rad": 0.0,
+      "ik_seeds": {
+        "left": [
+          -1.572556972503662,
+          -0.031114637851715088,
+          -1.8186622858047485,
+          0.2238488793373108,
+          0.32286930084228516,
+          0.5707117915153503,
+          -1.2671083211898804
+        ],
+        "right": [
+          -1.3003361225128174,
+          -0.7095085382461548,
+          1.2715333700180054,
+          0.3354246914386749,
+          0.24012064933776855,
+          0.22140322625637054,
+          0.8118301033973694
+        ]
+      },
+      "minimum_node_height_m": 0.008,
+      "waist_pitch_arc_delta_rad": -0.05
+    },
+    "env_cfg": "aurora30_cloth_g1d_lab",
+    "asset_identity": "Garment/microfiber_towel/00000",
+    "robot_identity": "g1d_aurora_lite_ws",
+    "source_expert_profile_sha256": "af30bb0b2effc409ff0917e3ff06304467bdcafeba38f9079523e5227d023798",
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
+    "dex1_second_corner": {
+      "tool_pitch_deg": 35,
+      "right_tool_yaw_deg": 150,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "far_material_corner_x_m": 0.1425,
+      "ik_seeds": {
+        "right": [
+          -0.7211696754,
+          -0.5978311883,
+          0.7718466615,
+          0.7800087955,
+          0.420321612,
+          -0.5448267355,
+          0.7673561755
+        ]
+      },
+      "preserve_arc_start": true,
+      "release_opening_increment": 0.04,
+      "post_capture_spread_m": 0.0,
+      "terminal_clearance_m": 0.006
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
+  },
+  "g1d_shenzhen_lab": {
+    "key": "shenzhen",
+    "scene": "real_scene5_shenzhen_lab",
+    "table_height_m": 0.75,
+    "table_bounds_xy_m": [
+      -0.6,
+      0.6,
+      -0.6,
+      0.0
+    ],
+    "towel_center_m": [
+      0.0,
+      -0.4139999999999999,
+      0.751
+    ],
+    "root_pos": [
+      0.0,
+      -0.73,
+      0.1115
+    ],
+    "root_rot_wxyz": [
+      0.707,
+      0,
+      0,
+      0.707
+    ],
+    "initial_joint_pos": {
+      "LZ_mt_Joint": 0.035,
+      "LZ_it_Joint": 0.035
+    },
+    "body_lift_m": 0.06999999999999995,
+    "waist_pitch_rad": 0.3,
+    "second_corner": {
+      "body_pitch_rad": 0.55,
+      "tool_pitch_deg": 70,
+      "left_tool_pitch_deg": 90,
+      "moving_edge": 1,
+      "material_corner_x_m": 0.1475,
+      "far_material_corner_x_m": 0.1375,
+      "arc_height_m": 0.1,
+      "torso_yaw_amplitude_rad": 0.3,
+      "torso_yaw_bias_rad": 0.0,
+      "ik_seeds": {
+        "left": [
+          -1.6467360258102417,
+          -0.08357306569814682,
+          -1.8928515911102295,
+          0.25029829144477844,
+          0.17174607515335083,
+          0.5935844779014587,
+          -1.1794304847717285
+        ],
+        "right": [
+          -1.2892495393753052,
+          -0.7484715580940247,
+          1.2917606830596924,
+          0.2874160408973694,
+          0.2548247277736664,
+          0.22323933243751526,
+          0.786590039730072
+        ]
+      },
+      "minimum_node_height_m": 0.008,
+      "waist_pitch_arc_delta_rad": -0.05
+    },
+    "env_cfg": "aurora30_cloth_g1d_shenzhen_lab",
+    "asset_identity": "Garment/microfiber_towel/00000",
+    "robot_identity": "g1d_aurora_lite_ws",
+    "source_expert_profile_sha256": "e06812e46ebdc2717bd0f190229c2f4c43d455e8ea8795fa60d3c2aecf9ea9ea",
+    "native_grasp_model": "bilateral contact-qualified no-slip native attachments",
+    "dex1_second_corner": {
+      "tool_pitch_deg": 35,
+      "right_tool_yaw_deg": 150,
+      "right_table_clearance_m": 0.0005,
+      "minimum_patch_span_m": 0.003,
+      "far_material_corner_x_m": 0.1425,
+      "ik_seeds": {
+        "right": [
+          -0.7211696754,
+          -0.5978311883,
+          0.7718466615,
+          0.7800087955,
+          0.420321612,
+          -0.5448267355,
+          0.7673561755
+        ]
+      },
+      "release_opening": 0.12,
+      "clear_open_spread_m": 0.01,
+      "reuse_verified_approach": true,
+      "preserve_arc_start": true,
+      "post_capture_spread_m": 0.015,
+      "terminal_spread_recovery_m": 0.008,
+      "retain_full_layer_patches": [
+        "right"
+      ],
+      "terminal_clearance_m": 0.02,
+      "released_observation_seconds": 6.0
+    },
+    "dex1_first_corner_terminal_clearance_m": 0.006
+  }
+}

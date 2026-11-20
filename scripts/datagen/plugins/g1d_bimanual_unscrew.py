@@ -22,16 +22,15 @@ def audit(privileged, quality):
     if len(frames) != quality["frames"] or not frames:
         raise AssertionError("Missing native control frames")
     import hashlib
-    from pathlib import Path
+    from types import SimpleNamespace
 
-    from env.global_configs import ASSETS_PATH
-    from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+    from scripts.g1d.unscrew_runtime.robot import source_geometry
     from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
 
-    urdf = Path(ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf"
+    geometry = source_geometry(SimpleNamespace(asset_name=trace.get("robot_asset_name", "g1d")))
+    urdf = geometry.urdf
     if hashlib.sha256(urdf.read_bytes()).hexdigest() != trace["robot_urdf_sha256"]:
         raise AssertionError("Source robot geometry binding changed")
-    geometry = RobotGeometry(urdf)
     room = RoomClearance(geometry, trace["room_colliders"])
     judge = Judge(task_spec())
     for expected, frame in enumerate(frames):

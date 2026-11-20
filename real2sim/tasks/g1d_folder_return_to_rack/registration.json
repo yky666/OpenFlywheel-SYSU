@@ -1,0 +1,163 @@
+{
+  "task": "g1d_folder_return_to_rack",
+  "name": "资料夹归位（三联资料架入架）",
+  "name_en": "Return Folder to Three-slot File Rack",
+  "definition": "右手以真实接触抓持资料夹，完整抬离初始支撑面至少30毫米并保持15个控制帧；转为竖直姿态，经前上方开口将资料夹插入蓝色三联资料架的中间槽；底边落在架内底板上，松手并撤离至少30毫米，保持稳定30帧。资料夹允许高出275毫米背板。",
+  "instructions": {
+    "count": 5,
+    "languages": [
+      "zh",
+      "en"
+    ]
+  },
+  "success": "30 Hz控制。抬离>=30 mm且连续15帧有有效抓持接触；资料夹完整八角点在指定中槽XY净空内，边界净距>=1 mm；底部距架内底板<=4 mm且有真实支撑接触；竖直误差<=5度；松手后手爪距离>=30 mm，线速<0.02 m/s、角速<0.15 rad/s连续30帧；资料架倾角<=5度。沿用底盘固定、非任务臂、碰撞与动作限值审计，任何违规判失败。",
+  "hand": "right",
+  "horizon_s": 90,
+  "owner": {
+    "username": "liuxiaofan",
+    "name": "刘小凡"
+  },
+  "objects": [
+    {
+      "label": "folder",
+      "count": 1
+    },
+    {
+      "label": "folder_home",
+      "candidates": [
+        "Geometry/rsr_folder_home/00000"
+      ],
+      "count": 1
+    }
+  ],
+  "object_hints": [
+    {
+      "label": "folder",
+      "candidates": [
+        "Rigid/rsr_a4_folder/00000"
+      ],
+      "count": 1
+    },
+    {
+      "label": "file_rack",
+      "candidates": [
+        "Rigid/file_rack/00000"
+      ],
+      "count": 1
+    }
+  ],
+  "distractors": {
+    "count": [
+      0,
+      0
+    ]
+  },
+  "scenes": {
+    "train": [
+      {
+        "scene": "real_scene1_office",
+        "env_cfg": [
+          "g1d",
+          "g1d_aurora_lite_ws",
+          "g1d_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene2_counter",
+        "env_cfg": [
+          "g1d_counter",
+          "g1d_counter_mobile"
+        ]
+      },
+      {
+        "scene": "real_scene5_shenzhen_lab",
+        "env_cfg": [
+          "g1d_shenzhen_lab"
+        ]
+      },
+      {
+        "scene": "real_scene3_lab",
+        "env_cfg": [
+          "g1d_lab"
+        ]
+      },
+      {
+        "scene": "real_scene4_school",
+        "env_cfg": [
+          "g1d_school",
+          "g1d_pick_bucket"
+        ]
+      }
+    ]
+  },
+  "generalization": {
+    "spatial": {
+      "max": 0
+    },
+    "scene": {
+      "max": 0
+    },
+    "object": {
+      "max": 0
+    },
+    "camera": {
+      "max": 0
+    },
+    "language": {
+      "max": 0
+    }
+  },
+  "grades": {
+    "G0": 50
+  },
+  "diagnostic": 3,
+  "extra_generalization": "当前仅L0原位模式有部分证据；每个任务场景开发3布局、正式50布局×3次均为计划，未完成。",
+  "expert": "scripts/datagen/plugins/g1d_folder_return_to_rack.py",
+  "requirements": "固定底盘；保留G1-D/Dex1名义模型与原任务物理。记录头部、左腕、右腕三路RGB和16维双臂/夹爪状态动作；时间戳及动作语义明确。成功、数据合格和模型闭环效果分别记录；不得放宽接触/碰撞限值或复制轨迹凑数。\n2026-10-30用户最新范围：四任务均适配深圳办公室(real_scene1_office/g1d)、深圳茶水间(real_scene2_counter/g1d_counter)、深圳实验室(real_scene5_shenzhen_lab/g1d_shenzhen_lab)、上海实验室(real_scene3_lab/g1d_lab)、绿幕实验室(real_scene4_school/g1d_school)五个原平台场景。按各场景原模型、桌高、固定底盘站位和当前登记资产重新求解专家轨迹，不用旧Benchmark桌面配置替代。每个任务×场景分别完成原生完整执行、三路RGB、独立几何/接触/运动审计和录制动作回放；未通过的组合不得计为正确轨迹。任务成功、数据合格、模型闭环结果分别记录。此项为开发适配和逐组合验证，批量采集保持关闭。\n2026-10-30??????????? rsr_a4_folder ???????? folder ???????????????/?????????????????????? benchmark ????????????\n极光 Lite 多场景专家示教 2026-11-16。增加完整登记本体 g1d_aurora_lite_ws。五场景全部为专家示教/train。极光版本按实际头部双目RGB、16维双臂和开度状态动作、腰/升降辅助动作，以及四路G1-WS仿真触觉记录。状态、动作和触觉按动作前帧号及仿真时间关联。任务操作与数值成功条件沿用当前定义，各版本独立完成原生运行和验收。\n2026-11-16入架模式新增Rigid/file_rack/00000。资料架底板接桌面，按400 g估计质量的独立自由刚体参与动力学，记录真实姿态与接触；目标为从正面观察的中间槽（零基slot=1），禁止整体凸包封堵槽位。目标文件坐标和碰撞几何必须读取同版metadata.json。各场景按原桌高与机器人站位求解。\n2026-11-17 Dex1_1当前入架设置使用252×257×275 mm蓝色三槽资料架，中间槽slot=1。保留16维双臂/夹爪记录，原生G1-D升降辅助另记lift_joint_state米制状态动作；固定底盘。历史原位回放独立保存。",
+  "notes": "2026-11-16 按用户新资料架照片新增入架版本，关联g1d_folder_return。外尺寸252×257×275 mm；中槽净宽80.67 mm和板厚2.5 mm为估计。沿用235×320×16 mm资料夹估计模型，入架时厚度沿架X、235 mm边沿架Y、320 mm边竖直。原位模式历史成功不计入本模式。当前为建模和几何验收，原生接触专家及数采尚未通过。\n2026-11-16已接入原生任务、动作桥接、三路RGB采集和独立几何/接触审计；GPU1单回合调试中。顶沿抓持需向上翻转，经前上方开口进入中槽；原生成功、回放与数据验收依实际运行单独登记。\n2026-11-17 已通过真实双指抓持与约314 mm离桌抬升，携物转向的隔板避障规划调试中；整任务、独立QA和回放尚待完成。",
+  "locked": true,
+  "lock_history": [
+    {
+      "action": "lock",
+      "by": "杨开元",
+      "at": 1794815490.3616004,
+      "note": "登记"
+    },
+    {
+      "action": "unlock",
+      "by": "杨开元",
+      "at": 1794830499.9430149,
+      "note": "用户要求接入原生专家并按新尺寸修正入架动作。抓持边转向上，经前上方开口进入中槽；资料架按独立自由刚体参与原生动力学。"
+    },
+    {
+      "action": "edit",
+      "by": "杨开元",
+      "at": 1794830499.983427
+    },
+    {
+      "action": "lock",
+      "by": "杨开元",
+      "at": 1794830500.0266726,
+      "note": "按用户要求接入原生入架专家，尺寸与中槽目标保持登记值，批量采集关闭。"
+    },
+    {
+      "action": "unlock",
+      "by": "杨开元",
+      "at": 1794845318.57419,
+      "note": "按用户要求将Dex1_1资料夹任务当前设置对齐新蓝色三槽资料架，修正目标物体角色并记录升降辅助通道。"
+    },
+    {
+      "action": "edit",
+      "by": "杨开元",
+      "at": 1794845318.599569
+    },
+    {
+      "action": "lock",
+      "by": "杨开元",
+      "at": 1794845318.6216295,
+      "note": "蓝色三槽资料架中槽设置已更新，原生专家继续调试，历史原位证据保留。"
+    }
+  ],
+  "updated_by": "杨开元",
+  "updated_at": "2026-11-17 00:08:38"
+}

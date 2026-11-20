@@ -48,6 +48,12 @@ def verified_recording_frames(recording):
         raise ValueError("A sampled motor action was not executed")
     if [frame["frame_id"] for frame in frames] != list(range(count)):
         raise ValueError("Recording frame IDs are not contiguous")
+    from scripts.g1d.xense_gripper.particle_recording import load_particles
+
+    for frame in frames:
+        for state in frame.get("objects", {}).values():
+            if "particle_centres_file" in state:
+                load_particles(recording, state)
     return frames
 
 

@@ -68,7 +68,7 @@ class ContactReports:
             self.pairs = {}
             for i, path in enumerate(self.view.sensor_paths):
                 impulse = float(np.linalg.norm(pair[i]))
-                intentional = "dex1" in path or "finger" in path
+                intentional = "dex1" in path or "finger" in path or ("_aurora_" in path and path.endswith("_gel_link"))
                 if intentional and impulse > 1e-6:
                     self.pairs[(path, self.phone_path)] = impulse
                 if "Wheel" not in path:
@@ -140,7 +140,7 @@ class KeyContacts(ContactReports):
                 raise ValueError("Nonfinite contact tensor")
             self.pairs = {}
             for i, path in enumerate(self.view.sensor_paths):
-                intended = "dex1" in path or "finger" in path
+                intended = "dex1" in path or "finger" in path or ("_aurora_" in path and path.endswith("_gel_link"))
                 if intended:
                     for j, target_path in enumerate(self.target_view.sensor_paths):
                         impulse = float(np.linalg.norm(pair[i, j]))

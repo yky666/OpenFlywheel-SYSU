@@ -84,6 +84,7 @@ class TiledCaptureManager:
         if "colorize_depth" in config:
             self.colorize_depth = config["colorize_depth"]
             config.pop("colorize_depth")
+        config.pop("capture_every_render", None)
         if "default_frequency" in config:
             config.pop("default_frequency")
 

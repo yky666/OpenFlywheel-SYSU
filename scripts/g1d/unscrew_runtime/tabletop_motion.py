@@ -27,8 +27,13 @@ class TabletopMotionGuard:
     base_translation: float = 0.001
     base_rotation: float = 0.001
     margin: float = 0.025
+    speed_scale: float = 1.0
 
     def __post_init__(self):
+        if not np.isfinite(self.speed_scale) or not 1 <= self.speed_scale <= 2.5:
+            raise MotionViolation("invalid_speed_scale")
+        self.velocity *= self.speed_scale
+        self.acceleration *= self.speed_scale**2
         self.home = {k: np.asarray(v, dtype=float).copy() for k, v in self.initial_arms.items()}
         self.prev = {k: v.copy() for k, v in self.home.items()}
         self.prev_velocity = {k: np.zeros_like(v) for k, v in self.home.items()}

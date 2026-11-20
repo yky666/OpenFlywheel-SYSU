@@ -35,6 +35,43 @@ def object_matrix(pose_wxyz):
     return t
 
 
+def mesh_surface_distance(vertices, triangles, xx, yy):
+    """Intersect the pad's orthographic rays with supplied collision triangles."""
+    points = np.asarray(vertices, dtype=float)
+    faces = np.asarray(triangles)
+    if points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
+        raise ValueError("Invalid collision mesh vertices")
+    if faces.ndim != 2 or faces.shape[1] != 3 or not np.issubdtype(faces.dtype, np.integer):
+        raise ValueError("Invalid collision mesh triangle indices")
+    if faces.size and (faces.min() < 0 or faces.max() >= len(points)):
+        raise ValueError("Collision mesh triangle index out of bounds")
+    triangles = points[faces]
+    lower, upper = triangles.min(axis=1), triangles.max(axis=1)
+    visible = (
+        (lower[:, 0] <= xx.max())
+        & (upper[:, 0] >= xx.min())
+        & (lower[:, 1] <= yy.max())
+        & (upper[:, 1] >= yy.min())
+        & (lower[:, 2] <= 0.005)
+        & (upper[:, 2] >= -0.004)
+    )
+    nearest = np.full(xx.shape, np.inf)
+    for a, b, c in triangles[visible]:
+        denominator = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(denominator) < 1e-18:
+            continue
+        start_x, end_x = np.searchsorted(xx[0], [min(a[0], b[0], c[0]), max(a[0], b[0], c[0])], side="left")
+        start_y, end_y = np.searchsorted(yy[:, 0], [min(a[1], b[1], c[1]), max(a[1], b[1], c[1])], side="left")
+        region = np.s_[start_y : min(end_y + 1, len(yy)), start_x : min(end_x + 1, xx.shape[1])]
+        x, y = xx[region], yy[region]
+        u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / denominator
+        v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / denominator
+        distance = u * a[2] + v * b[2] + (1 - u - v) * c[2] + 0.004
+        hit = (u >= -1e-10) & (v >= -1e-10) & (u + v <= 1 + 1e-10) & (distance >= 0) & (distance <= 0.009)
+        nearest[region] = np.minimum(nearest[region], np.where(hit, distance, np.inf))
+    return nearest
+
+
 def depth_from_scene(pad_world, objects, geometry, *, include_clearance=False):
     """Return (H,W) float32 mm; zero=no intrusion, negative=inside gel.
 
@@ -82,6 +119,13 @@ def depth_from_scene(pad_world, objects, geometry, *, include_clearance=False):
                 nearest = np.minimum(nearest, np.where(valid, entry, np.inf))
             continue
         t = object_matrix(state["pose_wxyz"])
+        if geo["kind"] == "triangle_mesh":
+            vertices = np.asarray(geo["vertices_local_m"], dtype=float)
+            world = vertices @ t[:3, :3].T + t[:3, 3]
+            local = (world - pad[:3, 3]) @ pad[:3, :3]
+            hits = mesh_surface_distance(local, geo["triangles"], xx, yy)
+            nearest = np.minimum(nearest, hits.reshape(-1))
+            continue
         o = (world_origins - t[:3, 3]) @ t[:3, :3]
         d = world_dir @ t[:3, :3]
         if geo["kind"] == "sphere":

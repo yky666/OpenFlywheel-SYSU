@@ -26,15 +26,20 @@ class HandPadGeometry(HandPinchGeometry):
         for digit in ["thumb", "index"]:
             name = prefix + ("thumb" if digit == "thumb" else "index_finger") + "_tip_sensor_frame"
             mesh = urdf.parent / links[name].find("collision/geometry/mesh").get("filename")
-            vertices = np.asarray(trimesh.load(mesh, force="mesh").vertices, float)
-            self.pad_offsets.append(
+            collision = trimesh.load(mesh, force="mesh").convex_hull
+            vertices = np.asarray(collision.vertices, float)
+            reference = np.array(
                 [
                     (vertices[:, 0].min() + vertices[:, 0].max()) / 2,
                     sign * (sign * vertices[:, 1]).max(),
                     (vertices[:, 2].min() + vertices[:, 2].max()) / 2,
                 ]
             )
-            self.pad_normals.append([0, sign, 0])
+            # A bounding-box face centre can lie outside a curved pad. Use a
+            # real collision-surface witness and its outward triangle normal.
+            points, _, triangles = trimesh.proximity.closest_point_naive(collision, reference.reshape(1, 3))
+            self.pad_offsets.append(points[0].tolist())
+            self.pad_normals.append(collision.face_normals[triangles[0]].tolist())
             self.pad_mesh_sha256[name] = hashlib.sha256(mesh.read_bytes()).hexdigest()
             self.tips[digit] = name
             names = [self.joints[i] for i in self.indices[digit]]
@@ -93,7 +98,7 @@ class HandPadGeometry(HandPinchGeometry):
             pad_normal_errors_deg=errors.tolist(),
             midpoint_error_m=float(np.linalg.norm(points.mean(0) - midpoint)),
             pad_mesh_sha256=self.pad_mesh_sha256,
-            query_definition="source pad mesh supporting plane and longitudinal bounding-box midpoint",
+            query_definition="source convex collision-mesh surface point and triangle normal",
             in_manufacturer_joint_limits=bool(((q >= self.lower) & (q <= self.upper)).all()),
             proposal_only=True,
             native_grasp_validated=False,

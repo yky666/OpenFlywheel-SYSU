@@ -1,0 +1,7 @@
+Rigid:
+- category: [{name: rsr_a4_folder, index: [0]}]
+  common: {xlim: [0.09, 0.11], ylim: [-0.45, -0.43], rotate_rand: false}
+  select_mode: {nums: 1, mode: unique, label: [folder]}
+- category: [{name: file_rack, index: [0]}]
+  common: {xlim: [0.37, 0.39], ylim: [-0.35, -0.33], rotate_rand: false}
+  select_mode: {nums: 1, mode: unique, label: [file_rack]}
