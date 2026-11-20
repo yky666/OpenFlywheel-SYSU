@@ -1610,3 +1610,30 @@ def test_phone_follow_rotates_fixed_reachable_lift_reference():
         expert.lift_pose_target(arm, np.array([0.0, 0.0, 0.01]), identity)
     desired = Rotation.from_rotvec(pivot.call_args.args[3])
     assert np.degrees((desired * (turn * hint).inv()).magnitude()) < 1e-8
+
+
+class CupMeasuredPoseTests(unittest.TestCase):
+    def test_feedback_moves_about_measured_cup_centre_with_bounded_steps(self):
+        from scripts.dexhands.bench.wuji22_pinch_pour import bounded_cup_pose_target
+
+        centre = np.array([0.1, 0.2, 0.8])
+        tcp = centre + [0.04, 0, 0]
+        goal = Rotation.from_euler("y", 17, degrees=True)
+        point, rotation, errors = bounded_cup_pose_target(
+            centre, Rotation.identity(), tcp, Rotation.identity(), centre + [0, 0, 0.02], goal
+        )
+        self.assertAlmostEqual(np.degrees(rotation.magnitude()), 3)
+        np.testing.assert_allclose(point - rotation.apply(tcp - centre), centre + [0, 0, 0.003])
+        self.assertAlmostEqual(errors["rotation_error_deg"], 17)
+
+    def test_feedback_preserves_a_correct_measured_pose(self):
+        from scripts.dexhands.bench.wuji22_pinch_pour import bounded_cup_pose_target
+
+        centre = np.array([0, 0, 0.8])
+        cup = Rotation.from_euler("y", 95, degrees=True)
+        hand = Rotation.from_euler("xyz", [0.2, 0.3, 0.4])
+        tcp = centre + [0.02, -0.03, 0.04]
+        point, rotation, errors = bounded_cup_pose_target(centre, cup, tcp, hand, centre, cup)
+        np.testing.assert_allclose(point, tcp)
+        self.assertLess((rotation * hand.inv()).magnitude(), 1e-12)
+        self.assertEqual(errors["position_error_m"], 0)

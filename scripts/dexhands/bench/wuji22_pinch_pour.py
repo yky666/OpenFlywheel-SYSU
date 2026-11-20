@@ -57,6 +57,24 @@ def compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, goal_lip, 
     )
 
 
+def bounded_cup_pose_target(centre, cup_rotation, tcp, hand_rotation, goal_centre, goal_rotation):
+    """Correct the measured cup pose through motor motion about its current centre."""
+    centre, tcp, goal_centre = (np.asarray(value, float) for value in (centre, tcp, goal_centre))
+    if any(value.shape != (3,) or not np.isfinite(value).all() for value in (centre, tcp, goal_centre)):
+        raise ValueError("Finite measured cup/hand/goal positions required")
+    translation = goal_centre - centre
+    distance = float(np.linalg.norm(translation))
+    correction = goal_rotation * cup_rotation.inv()
+    angle = float(correction.magnitude())
+    turn = Rotation.from_rotvec(correction.as_rotvec() * min(1.0, np.radians(3) / max(angle, 1e-12)))
+    translation *= min(1.0, 0.003 / max(distance, 1e-12))
+    return (
+        centre + translation + turn.apply(tcp - centre),
+        turn * hand_rotation,
+        dict(position_error_m=distance, rotation_error_deg=float(np.degrees(angle))),
+    )
+
+
 def upright_lift_pose(tcp, hand_rotation, centre, cup_rotation, vertical_lead):
     turn, _ = Rotation.align_vectors(np.array([[0.0, 0.0, 1.0]]), cup_rotation.apply([[0, 0, 1]]))
     angle = turn.magnitude()
@@ -465,6 +483,25 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield self.command(arm, point, rotation, hand)
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
 
+    def settle_measured_cup_pose(self, arm, goal_centre, goal_rotation):
+        """Require actual cup alignment before advancing the next pour waypoint."""
+        for attempt in range(24):
+            self.gate.require_pour(self.telemetry.sample())
+            centre, rotation, *_ = self.object("source_cup")
+            point, hand_rotation = arm.grasp_point().copy(), arm.pose()[1]
+            target, target_rotation, errors = bounded_cup_pose_target(
+                centre, rotation, point, hand_rotation, goal_centre, goal_rotation
+            )
+            self.planning_reports.setdefault("measured_cup_pose_feedback", []).append(dict(attempt=attempt, **errors))
+            if errors["position_error_m"] <= 0.003 and errors["rotation_error_deg"] <= 3:
+                return point, hand_rotation
+            self.planners[arm.arm_key].preferred_seeds = [arm.q().copy()]
+            yield from self.move(
+                arm, target, target_rotation, self.grasp_hand[arm.arm_key], 8, "pour_measured_pose_feedback"
+            )
+            yield from self.wait_pose(arm, "source_cup", target, target_rotation)
+        raise GraspFailure("measured_cup_pose_not_converged")
+
     def low_lip_pour(self):
         source, receiver = self.arms
         profile = self.pour_alignment
@@ -514,28 +551,33 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         def pose(index):
             outside = max(outside_end, outside_start - (outside_start - outside_end) * angles[index] / 45)
             lip = np.r_[target[:2] - outward[:2] * outside, top + clearances[index]]
-            return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])[
-                :2
-            ]
+            return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])
 
+        feedback = self.pour_alignment.get("measured_pose_feedback", False)
         for index in range(len(angles)):
-            point, rotation = pose(index)
+            point, rotation, desired_centre, desired_rotation = pose(index)
             if "source_goals" in profile:
                 self.planners[source.arm_key].preferred_seeds = [np.asarray(profile["source_goals"][index], float)]
             yield from self.move(
                 source, point, rotation, self.grasp_hand[source.arm_key], 30, "lip_pour_" + str(angles[index])
             )
             yield from self.wait_pose(source, "source_cup", point, rotation)
+            if feedback:
+                point, rotation = yield from self.settle_measured_cup_pose(source, desired_centre, desired_rotation)
         self.phase = "pour_hold"
-        for _ in range(90):
+        for hold_index in range(90):
+            if feedback and hold_index % 10 == 0:
+                point, rotation = yield from self.settle_measured_cup_pose(source, desired_centre, desired_rotation)
             self.gate.require_pour(self.telemetry.sample())
             yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
         for index in reversed(range(len(angles) - 1)):
-            point, rotation = pose(index)
+            point, rotation, desired_centre, desired_rotation = pose(index)
             yield from self.move(
                 source, point, rotation, self.grasp_hand[source.arm_key], 30, "return_upright_" + str(angles[index])
             )
             yield from self.wait_pose(source, "source_cup", point, rotation)
+            if feedback:
+                point, rotation = yield from self.settle_measured_cup_pose(source, desired_centre, desired_rotation)
         self.phase = "final_hold"
         for _ in range(30):
             self.gate.require_pour(self.telemetry.sample())
