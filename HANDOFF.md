@@ -1,3 +1,7 @@
+## 2026-11-20 Current expert QA coverage
+Bench now separates this campaign native/full-QA counts from retained historical QA episodes and measured full-video2x coverage. A current QA pass requires its exact trial ID, source HDF5 SHA256, all five actual phases and the matching qualified replay clip. Older accepted clips remain available. The script URL is versioned to refresh cached clients.
+Full Web Python and all JavaScript checks pass, including stale/missing source binding, incomplete phases and mixed historical/current coverage regressions. Public case data and complete verified replay-video links update through official r2s publication. Immutable Web deployment and browser validation follow.
+
 2026-11-19 RoboRSR replay shows readable motion phases, source-cup30degree slip and leftpreshape stops. Historical scene metadata no longer inherits current canonical binding; selected school replay displays its own published/legacy/unknown version. Native/standardQA0/20. Current scene37b6e776 source and new expert reruns in simulation branch94ad5aa. Existing Dex1 and other page content preserved. Tests test_*.cjs required, userlevel r2s-web deployment.
 ## 2026-11-19 native export compatibility evidence
 Wuji replay footer reads published measured format diagnostics. Native54/908 and55/2071 full failed recordings passed official LeRobot export/load, all joint rows, named channels and complete encoded camera frame counts. Their physical/native/full-QA outcomes remain false and the footer follows per-episode full QA independently.

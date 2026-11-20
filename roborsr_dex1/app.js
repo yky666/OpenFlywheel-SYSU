@@ -130,6 +130,17 @@ function towelReplayNote(entry) {
   return `完整原生两折回合，30 fps 原速。${result}夹持采用双侧实际接触判定后的原生无滑移约束。`;
 }
 
+function currentExpertQaPassed(record, media) {
+  const binding = record.dataSourceBinding;
+  if (!record.data || !record.replayVerified || record.qaStatus !== 'passed' || !binding ||
+      !record.qualifiedTrialId || binding.trial_id !== record.qualifiedTrialId ||
+      !/^[a-f0-9]{64}$/.test(binding.source_hdf5_sha256 || '') ||
+      record.qaSummary?.phases?.length !== 5 || !record.qaSummary.phases.every(phase => phase.passed)) return false;
+  return media.some(clip => clip.task === record.task && clip.scene === record.scene &&
+    clip.trial_id === binding.trial_id && clip.source_hdf5_sha256 === binding.source_hdf5_sha256 &&
+    clip.qualified_level === 'full_standard_qa' && clip.dataset_qualified && clip.recorded_action_replay_verified);
+}
+
 function acceleratedReplay(entries) {
   return entries.find((item) =>
     item.preferredReplay &&
@@ -250,6 +261,7 @@ function validate(data) {
 }
 
 async function initialize() {
+  state.latestExpertCases = [];
   const [dataResponse, mediaResponse] = await Promise.all([fetch('data/benchmark.json?v=15', { cache: 'no-store' }), fetch('data/media.json?v=15', { cache: 'no-store' }).catch(() => null)]);
   if (!dataResponse.ok) throw new Error('Snapshot unavailable'); const data = await dataResponse.json(); validate(data);
   if (mediaResponse?.ok) state.media = normalizeMedia(await mediaResponse.json());
@@ -267,6 +279,7 @@ async function initialize() {
     const extra = await acceleratedResponse.json();
     if (!Array.isArray(extra.media) || !Array.isArray(extra.cases)) throw new Error('Invalid accelerated replay overlay');
     const clips = normalizeMedia(extra.media);
+    state.latestExpertCases = extra.cases;
     for (const update of extra.cases) {
       const target = data.cases.find((item) => item.task === update.task && item.scene === update.scene);
       const evidence = clips.find((item) => item.task === update.task && item.scene === update.scene && item.native_full_task_success && item.independent_audit_passed && item.complete_episode_preserved);
@@ -292,7 +305,11 @@ async function initialize() {
   const acceleratedCount = data.cases.filter((item) =>
     acceleratedReplay(state.media.filter((clip) => clip.task === item.task && clip.scene === item.scene))
   ).length;
-  $('#accelerated-progress').textContent = `≥2× 完整专家 ${acceleratedCount} / ${data.cases.length}。验收统计涵盖已有冻结回合。`;
+  const latestExperts = state.latestExpertCases || [];
+  const latestNativeCount = latestExperts.filter(item => item.native).length;
+  const latestQaCount = latestExperts.filter(item => currentExpertQaPassed(item, state.media)).length;
+  const retainedQaCount = Math.max(0, data.cases.filter(item => item.data).length - latestQaCount);
+  $('#accelerated-progress').textContent = `本轮专家：原生 ${latestNativeCount} / ${data.cases.length} · 完整 QA ${latestQaCount} / ${data.cases.length}。${retainedQaCount} 个组合沿用旧 QA 回合。完整视频实测 ≥2× ${acceleratedCount} / ${data.cases.length}。`;
   $('#native-count').textContent = data.summary.native; $('#data-count').textContent = data.summary.data; $('#native-meter').style.width = `${data.summary.native / data.cases.length * 100}%`; $('#data-meter').style.width = `${data.summary.data / data.cases.length * 100}%`;
   $('#protocol-native').textContent = `${data.summary.native} / ${data.cases.length} 已有原生验收回合`; $('#protocol-data').textContent = `${data.summary.data} / ${data.cases.length} 标准 QA 通过`;
   const date = new Date(data.updatedAt); $('#snapshot-time').textContent = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(date) + ' CST'; $('#snapshot-time').dateTime = data.updatedAt;

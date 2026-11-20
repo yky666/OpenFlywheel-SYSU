@@ -133,6 +133,7 @@ const progressContext = {
   state:{media:[{...accelerated,task:'beans',scene:'office'},{...accelerated,task:'beans',scene:'office'},
     {...accelerated,task:'cap',scene:'office',native_full_task_success:false}]},
   acceleratedReplay:acceleratedContext.acceleratedReplay,
+  currentExpertQaPassed:()=>false,
   $:()=>progressNode
 };
 vm.runInNewContext(acceleratedProgress, progressContext);
@@ -351,3 +352,18 @@ assert.equal(context.motionPhaseLabel('above_target'), '平移到瓶盖上方');
 assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_version:'legacy_school_room'}).includes('旧版'));
 assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_sha256:'37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877'}).includes('当前四片绿幕'));
 assert.ok(context.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:2619,last_phase:'lip_pour_30.0',error:'measured_cup_slip_source_cup'}).includes('30.0°'));
+
+const latestQaHelper = dex1App.slice(dex1App.indexOf('function currentExpertQaPassed('), dex1App.indexOf('function acceleratedReplay('));
+const latestQaContext = {}; vm.runInNewContext(latestQaHelper, latestQaContext);
+const qualifiedCase = {task:'beans',scene:'office',native:true,data:true,replayVerified:true,qaStatus:'passed',qualifiedTrialId:'current',dataSourceBinding:{trial_id:'current',source_hdf5_sha256:'a'.repeat(64)},qaSummary:{phases:Array.from({length:5},()=>({passed:true}))}};
+const qualifiedClip = {task:'beans',scene:'office',trial_id:'current',source_hdf5_sha256:'a'.repeat(64),qualified_level:'full_standard_qa',dataset_qualified:true,recorded_action_replay_verified:true};
+assert.ok(latestQaContext.currentExpertQaPassed(qualifiedCase,[qualifiedClip]));
+for (const change of [{trial_id:'old'},{source_hdf5_sha256:'other'},{dataset_qualified:false},{recorded_action_replay_verified:false},{scene:'school'}]) assert.ok(!latestQaContext.currentExpertQaPassed(qualifiedCase,[{...qualifiedClip,...change}]));
+assert.ok(!latestQaContext.currentExpertQaPassed({...qualifiedCase,qaSummary:{phases:[{passed:true}]}},[qualifiedClip]));
+const scopeNode = {};
+const scopeContext = {data:{cases:[{task:'beans',scene:'office',data:true},{task:'beans',scene:'school',data:true},{task:'cap',scene:'office',data:true}]},state:{latestExpertCases:[qualifiedCase,{task:'beans',scene:'school',native:true,data:false}],media:[qualifiedClip]},acceleratedReplay:()=>null,currentExpertQaPassed:latestQaContext.currentExpertQaPassed,$:()=>scopeNode};
+vm.runInNewContext(acceleratedProgress,scopeContext);
+assert.ok(scopeNode.textContent.includes('原生 2 / 3'));
+assert.ok(scopeNode.textContent.includes('完整 QA 1 / 3'));
+assert.ok(scopeNode.textContent.includes('2 个组合沿用旧 QA'));
+console.log('Current expert QA counts require exact source binding and distinguish retained older episodes');
