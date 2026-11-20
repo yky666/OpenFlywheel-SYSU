@@ -16,6 +16,14 @@ from .timing import controls, speed_scale
 ROOT = Path(os.environ["AURORA_CLOTH_PLAN_DIR"])
 
 
+def place_hold_steps(config):
+    """Keep the existing dwell, with an optional minimum measured in simulation seconds."""
+    seconds = float(config.get("minimum_place_hold_seconds", 0.0))
+    if not np.isfinite(seconds) or not 0 <= seconds <= 5:
+        raise ValueError("Placement hold must be finite and between0 and5 seconds")
+    return max(60, int(np.ceil(seconds * 30 * speed_scale())))
+
+
 def actions(env, demo):
     import datetime
     import hashlib
@@ -549,7 +557,7 @@ def actions(env, demo):
     env.fold_phase = "second_corner_arc"
     yield from validate_commands(commands_for(frames, closed), "second_corner_arc")
     body["waist_joint_state"] = [frames[-1]["torso_Joint"], frames[-1]["Yaw_Joint"]]
-    yield from hold(60, closed, "second_place")
+    yield from hold(place_hold_steps(config), closed, "second_place")
     # Both closing axes lie in the tabletop plane at these tool orientations.
     # Detach both measured corner grasps before clearing the stack vertically.
     for a in arms:

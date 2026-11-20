@@ -651,6 +651,17 @@ def test_first_fold_terminal_clearance_changes_only_the_final_quarter(monkeypatc
         with pytest.raises(ValueError, match="finite and nonnegative"):
             arc()
 
+    configuration.clear()
+    configuration["first_corner_arc_height_m"] = 0.14
+    lifted = np.array(arc())
+    np.testing.assert_array_equal(lifted[:, :, :2], baseline[:, :, :2])
+    np.testing.assert_allclose(lifted[-1], baseline[-1], atol=1e-15)
+    np.testing.assert_allclose(lifted[29, :, 2] - baseline[29, :, 2], 0.04)
+    for invalid in [0, -0.01, 0.21, np.nan, np.inf]:
+        configuration["first_corner_arc_height_m"] = invalid
+        with pytest.raises(ValueError, match="arc height"):
+            arc()
+
 
 def test_contact_sampling_preserves_qualified_boundaries_and_restores_lost_layers():
     import ast
@@ -1151,3 +1162,31 @@ def test_release_retreat_lift_preserves_the_table_clearance_floor():
     for lift in [-0.01, np.nan, np.inf]:
         with pytest.raises(ValueError, match="finite and nonnegative"):
             exec(compile(module, str(source), "exec"), dict(config={"minimum_retreat_lift_m": lift}, np=np))
+
+
+def test_second_place_minimum_dwell_retains_physical_duration_when_sped_up():
+    import ast
+    from pathlib import Path
+
+    import numpy as np
+    import pytest
+
+    source = Path(__file__).with_name("cloth_runtime") / "second_fold_corners.py"
+    function = next(
+        node
+        for node in ast.parse(source.read_text()).body
+        if isinstance(node, ast.FunctionDef) and node.name == "place_hold_steps"
+    )
+    module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
+    for scale in [1.0, 2.0, 2.5]:
+        scope = dict(np=np, speed_scale=lambda: scale)
+        exec(compile(module, str(source), "exec"), scope)
+        steps = scope["place_hold_steps"]
+        assert steps({}) == 60
+        assert steps({"minimum_place_hold_seconds": 0}) == 60
+        for seconds in [1.1, 2.0, 5.0]:
+            actual_seconds = np.ceil(steps({"minimum_place_hold_seconds": seconds}) / scale) / 30
+            assert actual_seconds >= seconds
+        for invalid in [-1, 5.1, np.nan, np.inf]:
+            with pytest.raises(ValueError, match="Placement hold"):
+                steps({"minimum_place_hold_seconds": invalid})

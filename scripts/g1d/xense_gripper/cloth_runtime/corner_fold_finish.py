@@ -63,6 +63,9 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
         side = "left" if arm.arm_key.startswith("left") else "right"
         envelopes[arm] = GripperEnvelope(kin, side, rotations[arm], root, table, clearance=0.0002)
 
+    arc_height = float(profile().get("first_corner_arc_height_m", 0.10))
+    if not np.isfinite(arc_height) or not 0 < arc_height <= 0.20:
+        raise ValueError("First-fold arc height must be finite and within0–0.20m")
     terminal_clearance = float(profile().get("first_corner_terminal_clearance_m", 0.0))
     if not np.isfinite(terminal_clearance) or terminal_clearance < 0:
         raise ValueError("First-fold terminal clearance must be finite and nonnegative")
@@ -78,7 +81,7 @@ def actions(env, demo, arms, rotations, origin, table, rest, path, joints, close
                 [
                     starts[arm][0],
                     origin[1] - radii[arm] * np.cos(theta),
-                    max(table + 0.002 + min(radii[arm], 0.10) * np.sin(theta), floor) + tail_lift,
+                    max(table + 0.002 + min(radii[arm], arc_height) * np.sin(theta), floor) + tail_lift,
                 ]
             )
         yield from path(targets, 6, closed, "first_corner_arc", offsets)
