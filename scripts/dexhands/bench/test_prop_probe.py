@@ -1587,3 +1587,26 @@ def test_prop_timing_scales_reference_frames_without_changing_goal():
     with patch.object(JointSegments, "move", return_value=iter(["action"])) as move:
         assert list(expert.move("arm", goal, rotation, hand, 120, "transfer")) == ["action"]
     assert move.call_args.args == ("arm", goal, rotation, hand, 60, "transfer")
+
+
+def test_phone_follow_rotates_fixed_reachable_lift_reference():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.wuji22_phone import PhoneTask
+
+    identity = Rotation.identity()
+    turn = Rotation.from_euler("y", 20, degrees=True)
+    hint = Rotation.from_euler("y", 10, degrees=True)
+    expert = PhoneTask.__new__(PhoneTask)
+    expert.case = {"phone_lift_follow_gain": 1.0, "phone_lift_hand_orientation_xyzw": hint.as_quat().tolist()}
+    expert.phone_lift_reference = (identity, identity)
+    expert.object = lambda _: (np.zeros(3), turn)
+    expert.telemetry = SimpleNamespace(sample=lambda: {"target": {"grasp_feature_local_m": [0, 0, 0]}})
+    arm = SimpleNamespace(pose=lambda: (np.zeros(3), identity), grasp_point=lambda: np.zeros(3))
+    with patch("scripts.dexhands.bench.wuji22_phone.pivot_pose", return_value=(np.zeros(3), identity)) as pivot:
+        expert.lift_pose_target(arm, np.array([0.0, 0.0, 0.01]), identity)
+    desired = Rotation.from_rotvec(pivot.call_args.args[3])
+    assert np.degrees((desired * (turn * hint).inv()).magnitude()) < 1e-8

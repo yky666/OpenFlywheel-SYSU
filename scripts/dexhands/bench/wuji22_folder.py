@@ -58,6 +58,9 @@ class FolderTask(PhoneTask):
             max_upright_deg=None,
             required_digits=self.case.get("required_grasp_digits", self.case.get("grasp_contact_groups")),
             allowed_digits=self.case.get("grasp_contact_groups"),
+            held_contact_field=(
+                "contact_fingers" if self.case.get("allow_persistent_folder_hold", False) else "fingers"
+            ),
         )
         # Redistribute orientation through shoulder/elbow before wrist meshes
         # approach each other. This is stricter than the nominal joint range.

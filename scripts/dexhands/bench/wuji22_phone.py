@@ -256,8 +256,9 @@ class PhoneTask(JointSegments, PropProbe):
             self.phone_lift_reference = (object_rotation, arm.pose()[1])
         reference_object, reference_hand = self.phone_lift_reference
         turn = object_rotation * reference_object.inv()
-        desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * reference_hand
-        desired = phone_lift_rotation(self.case, desired)
+        # The fixed hint seeds the grasp/lift IK branch. Object following must
+        # rotate that reference, rather than being overwritten by it each frame.
+        desired = Rotation.from_rotvec(turn.as_rotvec() * gain) * phone_lift_rotation(self.case, reference_hand)
         rotation = arm.pose()[1]
         correction = desired * rotation.inv()
         angle = correction.magnitude()
@@ -310,7 +311,7 @@ class PhoneTask(JointSegments, PropProbe):
         if (
             self.gate.acquired
             and not self.released
-            and not getattr(self.gate, "allow_finger_load_transfer", False)
+            and getattr(self.gate, "held_contact_field", "fingers") == "fingers"
             and not set(required) <= set(row["fingers"])
         ):
             raise GraspFailure("opposed_phone_contact_lost")
