@@ -1767,6 +1767,62 @@
       "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are demonstration scenes.",
       "source_hdf5_sha256": "a9be1888aa58f986945f512fc8893e643cd1db7ed6d36581686317ff6f3beb8f",
       "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_cup_2p5x_v2_standard_qa",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-20",
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "office",
+      "env_cfg": "g1d_beans_collect",
+      "episodes": 1,
+      "frames": 422,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "native_bimanual_particles_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "8aac781f68d58605ca591993d280da9c159ad43fb58db724cfc79b8b90dcf9db"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cup_2p5x_v2",
+        "path": "lerobot/dex1_g1d_cup_2p5x_v2_standard_qa"
+      },
+      "validation": "All five standard data-QA phases pass. Complete logged-action native replay consumes422 controls and passes its native task, contact/particle and30-frame stable criteria; maximum recorded state deviation3.43322754e-05 is below0.001. Official conversion verifies every numeric row and all three decoded AV1 streams. Source HDF5 and frozen manifest are SHA256 bound; full native/source and fresh replay videos are published. Dataset distribution and learned-policy evaluation remain pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are used for demonstrations.",
+      "source_hdf5_sha256": "e315211f6ab6d472b62a5f97aaa8d3182ce990ac37c9a6ffd542f4e3c6d61ec2",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_school_cup_2p5x_v4_standard_qa",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-20",
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "school",
+      "env_cfg": "g1d_school_beans_collect",
+      "episodes": 1,
+      "frames": 467,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "native_bimanual_particles_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "355d18fec3dd4ff92ef1f6d613d3a1e0e34f06c783c03a0b601ecb1846ac0e06"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_school_cup_2p5x_v4",
+        "path": "lerobot/dex1_g1d_school_cup_2p5x_v4_standard_qa"
+      },
+      "validation": "All five standard data-QA phases pass. Complete logged-action native replay consumes467 controls and passes its native task, contact/particle and30-frame stable criteria; maximum recorded state deviation0.000133188086 is below0.001. Official conversion verifies every numeric row and all three decoded AV1 streams. Source HDF5 and frozen manifest are SHA256 bound; full native/source and fresh replay videos are published. Dataset distribution and learned-policy evaluation remain pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are used for demonstrations.",
+      "source_hdf5_sha256": "13d16f6c98c8fb0370129ed794bf502102e33f2623843de4ea9afab5382efa49",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
     }
   ]
 }
