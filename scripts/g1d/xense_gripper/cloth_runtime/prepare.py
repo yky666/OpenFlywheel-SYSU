@@ -45,7 +45,14 @@ def prepare(scene, output, robot_asset="g1d_aurora_lite_ws"):
             tips.append(float(mounted[:, 0].max() - model.tcp()))
             pad_points[side].extend(mounted.tolist())
     if robot_asset == "g1d_aurora_lite_ws":
-        profile["first_tool_pitch_deg"] = 70
+        startup = json.loads((directory / "aurora_startup.json").read_text())
+        seeds = startup["first_start_ik_seeds"]
+        if set(seeds) != {"left", "right"} or any(
+            np.asarray(value).shape != (7,) or not np.isfinite(value).all() for value in seeds.values()
+        ):
+            raise ValueError("Registered Aurora startup requires finite seven-joint seeds")
+        profile["first_tool_pitch_deg"] = startup["first_tool_pitch_deg"]
+        profile["first_start_ik_seeds"] = seeds
     profile["robot_asset"] = robot_asset
     profile["robot_identity"] = robot_asset
     profile["finger_tip_offset_m"] = min(tips)

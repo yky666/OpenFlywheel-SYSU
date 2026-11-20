@@ -92,6 +92,9 @@ def actions(env, demo):
         side = "left" if a.arm_key.startswith("left") else "right"
         yaw = 0 if side == "left" else 180
         seed = next(d["joints"][0] for d in workspace if d["side"] == side and d["pitch"] == 0.3 and d["yaw"] == yaw)
+        seed = np.asarray(profile().get("first_start_ik_seeds", {}).get(side, seed), float)
+        if seed.shape != (7,) or not np.isfinite(seed).all():
+            raise ValueError("Finite seven-joint first-fold startup seed required")
         goals[a] = solve(a, [origin[0] + (-0.14 if side == "left" else 0.14), origin[1] - 0.14, table + 0.085], seed)
     from .startup_route_guard import choose
 
