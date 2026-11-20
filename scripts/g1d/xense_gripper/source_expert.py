@@ -24,7 +24,7 @@ def native_body_sources(obj, labels):
 
 
 def eval_one_episode(TASK_ENV, model_client):
-    if TASK_ENV.task_name not in {"g1d_folder_return", "g1d_bimanual_unscrew"}:
+    if TASK_ENV.task_name not in {"g1d_folder_return", "g1d_folder_return_to_rack", "g1d_bimanual_unscrew"}:
         raise ValueError("The source Aurora executor requires its registered folder or screw task")
     output = Path(os.environ["AURORA_EPISODE_DIR"])
     recorder = contacts = iterator = None
@@ -32,14 +32,25 @@ def eval_one_episode(TASK_ENV, model_client):
     count, completed, failure, rgb_error = 0, False, None, None
     try:
         lm = TASK_ENV.scene_manager.layout_manager
-        if TASK_ENV.task_name == "g1d_folder_return":
-            from scripts.g1d.folder_runtime.expert import Episode
+        if TASK_ENV.task_name in {"g1d_folder_return", "g1d_folder_return_to_rack"}:
+            if TASK_ENV.task_name == "g1d_folder_return_to_rack":
+                from scripts.g1d.rack_native import Episode
+            else:
+                from scripts.g1d.folder_runtime.expert import Episode
 
             TASK_ENV.ensure_folder_measurements()
             folder = lm.get_scene_object(0, lm.get_instance_name(0, "folder"))
-            labels, object_sources = ("folder",), None
+            labels = ("folder", "file_rack") if TASK_ENV.task_name == "g1d_folder_return_to_rack" else ("folder",)
+            object_sources = None
             first = second = folder.usd_prim_path
-            instruction = "Pick up the folder with the right gripper, return it to its marked home and release it."
+            instruction = (
+                (
+                    "Pick up the folder with the right gripper, place it in the middle slot "
+                    "of the blue three-slot rack and release it."
+                )
+                if TASK_ENV.task_name == "g1d_folder_return_to_rack"
+                else "Pick up the folder with the right gripper, return it to its marked home and release it."
+            )
         else:
             from scripts.g1d.unscrew_runtime.expert import Episode
 
@@ -80,7 +91,7 @@ def eval_one_episode(TASK_ENV, model_client):
             abort = output / "abort.request.json"
             if abort.exists():
                 raise RuntimeError("Aurora source-task attempt interrupted " + abort.read_text())
-            guard.check(action | body, compliant_closing=True)
+            guard.check(body | action, compliant_closing=True)
             recorder.sample(action, episode.controller.phase)
             TASK_ENV.take_action(action)
             count += 1

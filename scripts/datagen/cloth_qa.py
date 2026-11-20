@@ -30,6 +30,23 @@ def encoded(value):
     return np.frombuffer(json.dumps(value).encode(), dtype=np.uint8)
 
 
+def source_binding(source, profile):
+    """Resolve the actual frozen robot; keep Dex1 and Aurora names explicit."""
+    source = Path(source)
+    asset = profile.get("robot_asset", "g1d")
+    filenames = {"g1d": "g1d_dex1.urdf", "g1d_aurora_lite_ws": "g1d_aurora_lite_ws.urdf"}
+    if asset not in filenames:
+        raise ValueError("Unsupported recorded cloth robot")
+    candidates = [
+        (source / name, source / name / "Assets/Robots" / asset / filenames[asset])
+        for name in ("runtime", "frozen_runtime")
+    ]
+    existing = [(root, urdf) for root, urdf in candidates if urdf.is_file()]
+    if len(existing) != 1:
+        raise ValueError("Exactly one frozen source robot is required")
+    return asset, *existing[0]
+
+
 def audit(privileged, quality):
     import h5py
 
@@ -99,7 +116,8 @@ def audit(privileged, quality):
         from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
         from scripts.g1d.xense_gripper.cloth_runtime.corner_robot_guard import RobotCollisionGuard
 
-        urdf = Path(quality["source_case"]) / "runtime/Assets/Robots/g1d/g1d_dex1.urdf"
+        asset, _, urdf = source_binding(quality["source_case"], profile)
+        assert asset == quality["robot_asset_name"]
         assert digest(urdf) == quality["robot_urdf_sha256"]
         root = np.eye(4)
         q = profile["root_rot_wxyz"]
@@ -141,6 +159,7 @@ def stage(source, run):
     original = json.loads((source / "episode_000000.json").read_text())
     layout = json.loads((source / "layout.json").read_text())
     profile = json.loads((source / "scene_profile.json").read_text())
+    asset, runtime, urdf = source_binding(source, profile)
     physics = json.loads((source / "cloth_physics.json").read_text())
     raw = run / "raw/seed56100/episode_000000.hdf5"
     raw.parent.mkdir(parents=True, exist_ok=False)
@@ -152,7 +171,7 @@ def stage(source, run):
     with np.load(source / "trace.npz") as trace:
         nodes, phases, held = trace["trajectory"], trace["phase"], trace["held"]
     split = int(np.flatnonzero(np.char.startswith(phases, "second_"))[0])
-    rest = np.load(source / "runtime/Assets/Object/Real2Sim/Garment/microfiber_towel/00000/mesh.npz")["points"]
+    rest = np.load(runtime / "Assets/Object/Real2Sim/Garment/microfiber_towel/00000/mesh.npz")["points"]
     with h5py.File(raw, "a") as handle:
         names = json.loads(handle["additional_info/full_joint_names"][()].decode())
         states = handle["privileged/full_joint_states"][()]
@@ -206,7 +225,7 @@ def stage(source, run):
         instruction=instruction,
         env_cfg=receipt["runtime_station"],
         config_name=receipt["runtime_station"],
-        cameras=list(CAMERAS),
+        cameras=original.get("cameras", list(CAMERAS)),
         body_state_keys=BODY_KEYS,
         executed_action_dtype=execution_dtype(source).name,
         full_joint_names=names,
@@ -220,8 +239,8 @@ def stage(source, run):
         source_case=str(source),
         source_raw_sha256=digest(source / "episode_000000.hdf5"),
         particle_mass_sum_kg=physics["particle_mass_sum_kg"],
-        robot_asset_name="g1d",
-        robot_urdf_sha256=digest(source / "runtime/Assets/Robots/g1d/g1d_dex1.urdf"),
+        robot_asset_name=asset,
+        robot_urdf_sha256=digest(urdf),
     )
     raw.with_suffix(".json").write_text(json.dumps(quality, indent=2) + "\n")
     (run / "collection_config.json").write_text(json.dumps(dict(revision=quality["revision"]), indent=2) + "\n")

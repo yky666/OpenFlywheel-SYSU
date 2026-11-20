@@ -167,11 +167,24 @@ class RackTelemetry(FolderTelemetry):
         )
         if self.rack_contact.sensor_count != 1:
             raise RuntimeError("Native folder/rack pair sensor missing")
-        self.rack_geometry = RobotGeometry(ROOT / "Assets/Robots/g1d/g1d_dex1.urdf")
+        from scripts.g1d.unscrew_runtime.robot import registered_urdf
+
+        robot = self.robot.arms[0].robot
+        path = registered_urdf(robot)
+        contract = None
+        prefix = "right_dex1_"
+        if robot.asset_name == "g1d_aurora_lite_ws":
+            from env.robot_manager.aurora_contract import planning_collision_contract
+
+            contract = planning_collision_contract(path)
+            prefix = "right_aurora_"
+        self.rack_geometry = RobotGeometry(path, margin=0, physics_contract=contract)
         grouped = {}
         for name, _, points, _ in self.rack_geometry.colliders:
-            if name.startswith("right_dex1_"):
+            if name.startswith(prefix):
                 grouped.setdefault(name, []).append(points)
+        if not grouped:
+            raise RuntimeError("Registered rack hand collision geometry missing")
         self.hand_points = {self.key.body_names.index(name): np.concatenate(parts) for name, parts in grouped.items()}
 
     def pose(self, label):

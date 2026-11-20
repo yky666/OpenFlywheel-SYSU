@@ -1,0 +1,45 @@
+{
+  "blue_rack": {
+    "runtime_task": "g1d_folder_return_to_rack",
+    "scenes": 5,
+    "registered_model_geometry": true,
+    "native_success_not_established": true
+  },
+  "cloth_qa": {
+    "model": "g1d_aurora_lite_ws",
+    "camera_names_preserved": true,
+    "full_pipeline_passed": false,
+    "dispatch_root": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120"
+  },
+  "tests": {
+    "focused_passed": 439,
+    "focused_subtests": 397,
+    "full_passed": 781,
+    "full_subtests": 422,
+    "full_skipped": 14,
+    "full_failed": [
+      "test_member_gpu disabled namespace",
+      "test_member_gpu permitted cards",
+      "test_member_sim real namespace"
+    ],
+    "failure_cause": "21231 lacks 21197 shared-development runtime paths"
+  },
+  "runtime_tools": {
+    "audit_cloth_case.py": "fba3e60f24a8bc4d950ed5987522d4e19be3c95d032b4ae624fed8a68ff40fae",
+    "postprocess_cloth.py": "b57524c4ace86b3341dfe967be48d7184d7bb8f0b930ff6c3c86281d24a53d97",
+    "render_case_touch.py": "cb6fa308b6058b50f818f864a3899a35be55db43bc56d4149516da933a0eab38",
+    "tactile_supervisor.py": "e798b2f0d6f4fb2d64401ceb965dbd18ffe645fb247d6c71ba5e037da8f71ebc",
+    "publish_native_media.py": "9c1339cf876c5dc54a224cc4e47a1929f0182926f800ea47ac907aa7bacc0ec9",
+    "publish_selected_case.py": "03624c8eb128b2c3aa81ece1f7e934c3b07c5e906fe6a0702b42712fd08dc7d6",
+    "controller.py": "927164252005367c7bfb7efc0f4393fc7516ec13ab9e86af5ed965f70163aa67",
+    "start_tactile.py": "c1a9f061ecd22f7a0716a638e341d27aba0b1a452331733c21b3634cdf29d8f8",
+    "start_case.py": "a6b6794b8d8b315801240a733c11b61333e7b33a2d4a89c87740ec27a4bf62a3",
+    "inspect_recorded_cloth_penetration.py": "51c901f47c37f7447b0f4ef3116130b3a920709882fec98fb48449a94e943a7a",
+    "run_cloth_raw_audit.py": "9839f075f3ab983b7386db50d40004a98c8413c8681fd93d45af4b381c17382a",
+    "complete_case_publication.py": "1c383443078e50ac9490d138cd134ac1938aab1f3e764ecb52fa450394f07f76",
+    "audit_case_contacts.py": "74f509b213bcb4d0e0f2938514020d8f17bc82c20fd6e8bd8951d7ef8407b1a0",
+    "publish_progress.py": "e8261b04d1e0a30eec5cd76d9c06a6c8371b797a981c4a4f7cd7a6c8cba64b14",
+    "cloth_qa_supervisor.py": "97eb45527f01d1bdd3dac23f8199caa16bda45ee0de289079ab5b9dcd32ff3a1"
+  },
+  "cloth_asset_binding_sha256": "5dfae3f31f4451b2808cd7b187aba23baf8ad678945921a2a47c406d8ce38c7c"
+}

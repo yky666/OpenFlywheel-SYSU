@@ -230,3 +230,25 @@ def test_staging_preserves_recorded_execution_type_and_source(tmp_path, monkeypa
     assert cloth_qa.digest(raw) == before
     with h5py.File(result["raw"], "r") as handle:
         assert handle["additional_info/executed_action_dtype"][()].decode() == "float64"
+
+
+def test_cloth_source_binding_uses_actual_aurora_frozen_model(tmp_path):
+    from scripts.datagen.cloth_qa import source_binding
+    from scripts.datagen.export import camera_mapping
+
+    urdf = tmp_path / "frozen_runtime/Assets/Robots/g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
+    urdf.parent.mkdir(parents=True)
+    urdf.write_text("<robot/>")
+    asset, runtime, resolved = source_binding(tmp_path, {"robot_asset": "g1d_aurora_lite_ws"})
+    assert asset == "g1d_aurora_lite_ws" and resolved == urdf
+    assert runtime == tmp_path / "frozen_runtime"
+    assert camera_mapping(["cam_head", "cam_head_right", "cam_third"]) == {
+        "cam_head": "cam_head",
+        "cam_head_right": "cam_head_right",
+        "cam_third": "cam_third",
+    }
+    assert camera_mapping(["cam_head", "cam_left_wrist", "cam_right_wrist"])["cam_high"] == "cam_head"
+    with pytest.raises(ValueError, match="frozen source robot"):
+        source_binding(tmp_path, {"robot_asset": "g1d"})
+    with pytest.raises(ValueError, match="unique native camera"):
+        camera_mapping(["cam_head", "cam_head"])

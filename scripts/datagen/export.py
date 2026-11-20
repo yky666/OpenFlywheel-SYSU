@@ -24,6 +24,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 CONVERTER = ROOT / "XPolicyLab/scripts/transform_lerobot_v30_format.py"
 CAMERAS = {"cam_high": "cam_head", "cam_left_wrist": "cam_left_wrist", "cam_right_wrist": "cam_right_wrist"}
+DEFAULT_CAMERAS = dict(CAMERAS)
 SAME = (
     "task",
     "plugin",
@@ -67,12 +68,28 @@ def select(raws, count):
     return sorted(chosen, key=lambda c: c[1]["env_cfg"])
 
 
-def convert(pattern, name, episodes, output):
+def camera_mapping(cameras):
+    if set(cameras) == set(DEFAULT_CAMERAS.values()):
+        return dict(DEFAULT_CAMERAS)
+    import re
+
+    if (
+        not cameras
+        or len(set(cameras)) != len(cameras)
+        or any(not isinstance(camera, str) or not re.fullmatch(r"cam_[a-z0-9_]+", camera) for camera in cameras)
+    ):
+        raise ValueError("Explicit unique native camera names required")
+    return {camera: camera for camera in cameras}
+
+
+def convert(pattern, name, episodes, output, cameras=None):
     """Run the official converter on data/<pattern>, writing <output>/<name>."""
     os.environ["HF_LEROBOT_HOME"] = str(output)  # read by lerobot at import
     spec = importlib.util.spec_from_file_location("transform_lerobot_v30_format", CONVERTER)
     converter = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(converter)
+    if cameras is not None:
+        converter.CAMERA_CANDIDATES = {key: [("vision", source, "colors")] for key, source in cameras.items()}
     # It roots data/ and env_cfg/ at its own resolved path, which is another checkout when XPolicyLab is a symlink
     # (as in server run dirs): pin both to this repo.
     converter.DATA_ROOT, converter.ENV_CFG_ROOT = ROOT / "data", ROOT / "env_cfg"
@@ -112,7 +129,7 @@ def shard_slices(count, shards):
     return [(i, min(i + size, count)) for i in range(0, count, size)]
 
 
-def convert_shards(name, task, chosen, output, shards, workers):
+def convert_shards(name, task, chosen, output, shards, workers, cameras=None):
     """The converter on contiguous slices of `chosen`, `workers` at a time, joined into <output>/<name> by LeRobot's
     aggregate_datasets (as rsi_release.convert). The converter's encoder queues are unbounded, so a converter's memory
     grows with its slice (5056 episodes in 48 slices on 96 cores passed 400 GB): keep slices short."""
@@ -124,7 +141,7 @@ def convert_shards(name, task, chosen, output, shards, workers):
     for k, (start, end) in enumerate(shard_slices(len(chosen), shards)):
         names.append(f"{name}_shard{k:03d}")
         stage(ROOT / "data" / names[-1], task, chosen[start:end])
-        jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work))
+        jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work, cameras))
     # Not multiprocessing.Pool: its daemonic workers cannot start LeRobot's image writer processes.
     spawn = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(min(workers, len(jobs)), mp_context=spawn, max_tasks_per_child=1) as pool:
@@ -272,12 +289,24 @@ def main():
         parser.error("the runs were collected with different code revisions")
     config = configs[0] if len(configs) == 1 else dict(revision=configs[0].get("revision"), runs=configs)
     chosen = select([run / "raw" for run in args.run], args.episodes)
+    global CAMERAS
+    CAMERAS = camera_mapping(chosen[0][1]["cameras"])
+    if set(CAMERAS) != {"cam_high", "cam_left_wrist", "cam_right_wrist"}:
+        import h5py
+
+        for path, quality in chosen:
+            with h5py.File(path, "r") as handle:
+                for source in CAMERAS.values():
+                    key = f"vision/{source}/colors"
+                    if key not in handle or len(handle[key]) != quality["frames"]:
+                        raise ValueError("Missing or incomplete declared native camera " + source)
+
     task = chosen[0][1]["task"]
     if args.shards == 1:
         stage(staging, task, chosen)
-        convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
+        convert(f"{args.name}.{task}.*", args.name, args.episodes, output, CAMERAS)
     else:
-        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards)
+        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards, CAMERAS)
     verification = verify(dataset_dir, args.name, chosen)
     shutil.rmtree(staging, ignore_errors=True)
     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")

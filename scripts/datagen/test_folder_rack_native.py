@@ -705,3 +705,32 @@ def test_rack_seats_lower_before_release_then_withdraws():
     assert events[1] == ("rack_pre_release_dwell", 60)
     assert events[-2][0] == "rack_column_withdraw" and not events[-2][2]
     assert actions[-1]["phase"] == "rack_final_stability"
+
+
+def test_rack_telemetry_uses_registered_aurora_hand_geometry():
+    from scripts.g1d import rack_native
+    from scripts.g1d.folder_runtime.telemetry import FolderTelemetry
+
+    robot = SimpleNamespace(asset_name="g1d_aurora_lite_ws")
+    points = np.array([[0.0, 0.0, 0.0]])
+    rack = SimpleNamespace(usd_prim_path="/rack")
+    lm = SimpleNamespace(get_instance_name=lambda *args: "file_rack", get_scene_object=lambda *args: rack)
+    env = SimpleNamespace(scene_manager=SimpleNamespace(layout_manager=lm))
+
+    def base_init(self, *args, **kwargs):
+        self.robot = SimpleNamespace(arms=[SimpleNamespace(robot=robot)])
+        self.key = SimpleNamespace(body_names=["right_aurora_positive_gel_link"])
+        view = SimpleNamespace(create_rigid_contact_view=lambda *args, **kwargs: SimpleNamespace(sensor_count=1))
+        self.contact = SimpleNamespace(source=SimpleNamespace(sim_view=view, phone_path="/folder"))
+
+    geometry = SimpleNamespace(colliders=[("right_aurora_positive_gel_link", None, points, None)])
+    with (
+        patch.object(FolderTelemetry, "__init__", base_init),
+        patch.object(rack_native, "rack_binding", return_value={}),
+        patch("scripts.g1d.unscrew_runtime.robot.registered_urdf", return_value="registered.urdf"),
+        patch("env.robot_manager.aurora_contract.planning_collision_contract", return_value={"registered": True}),
+        patch.object(rack_native, "RobotGeometry", return_value=geometry) as build,
+    ):
+        telemetry = RackTelemetry(env, 0.75)
+    build.assert_called_once_with("registered.urdf", margin=0, physics_contract={"registered": True})
+    np.testing.assert_array_equal(telemetry.hand_points[0], points)
