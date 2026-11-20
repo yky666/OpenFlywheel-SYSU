@@ -1,3 +1,7 @@
+## 2026-11-20 Frozen source QA evidence compatibility
+Complete audited runs without a Git revision no longer fail the entire Bench snapshot. Frozen-source admission requires exact trial/frame/HDF5 binding, a valid64hex source-manifest SHA, five passed phases, verified dataset status and positive checked-file count. Git-backed historical witnesses remain supported. Source facts show the actual frozen-code fingerprint.
+Regression coverage includes a full25-case snapshot, complete frozen proof, mismatched IDs/hashes/frame counts, missing provenance and unqualified data. Current runtime metadata validates at24 selected passes and9 current-expert passes. Cache version and historical banner now match the current expert campaign.
+
 ## 2026-11-20 Current expert QA coverage
 Bench now separates this campaign native/full-QA counts from retained historical QA episodes and measured full-video2x coverage. A current QA pass requires its exact trial ID, source HDF5 SHA256, all five actual phases and the matching qualified replay clip. Older accepted clips remain available. The script URL is versioned to refresh cached clients.
 Full Web Python and all JavaScript checks pass, including stale/missing source binding, incomplete phases and mixed historical/current coverage regressions. Public case data and complete verified replay-video links update through official r2s publication. Immutable Web deployment and browser validation follow.

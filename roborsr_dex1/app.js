@@ -71,7 +71,8 @@ function renderCase() {
   if (record.motionPending) badges.append(badge('最新双手低肘待验', 'pending'));
   if (record.stationProposal) badges.append(badge('工位适配提案', 'pending'));
   const facts = $('#case-facts'); facts.replaceChildren();
-  const values = [['原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? '标准 QA 通过' : record.qaStatus === 'running' ? '标准 QA 验证中' : record.qaStatus === 'failed' ? '原生重放未通过' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', record.sourceRevision ? record.sourceRevision.slice(0, 8) : '待冻结']];
+  const evidenceSource = record.qaSummary?.evidence?.source_binding?.source_manifest_sha256 || record.qualifiedSourceRevision || record.sourceRevision;
+  const values = [['原生控制步', record.controls ? String(record.controls) : '尚未整任务验收'], ['数据验收', record.data ? '标准 QA 通过' : record.qaStatus === 'running' ? '标准 QA 验证中' : record.qaStatus === 'failed' ? '原生重放未通过' : '待完整验收'], ['当前复验', rackNative ? '蓝色三槽中槽 / 原生通过' : rackUpdate ? '蓝色三槽中槽 / 专家调试中' : latestLabel(record.latestStatus)], ['证据版本', evidenceSource ? evidenceSource.slice(0, 8) : '待冻结']];
   for (const [name, value] of values) { const fact = el('div', 'case-fact', name); fact.append(el('strong', name === '证据版本' || name === '原生控制步' ? 'number' : '', value)); facts.append(fact); }
   $('#expert-update').hidden = !record.debugUpdate;
   $('#expert-update-text').textContent = record.debugUpdate || '';
@@ -130,9 +131,25 @@ function towelReplayNote(entry) {
   return `完整原生两折回合，30 fps 原速。${result}夹持采用双侧实际接触判定后的原生无滑移约束。`;
 }
 
+function qualifiedSourceWitness(record) {
+  if (/^[a-f0-9]{40}$/.test(record.qualifiedSourceRevision || '')) return true;
+  const proof = record.qaSummary?.evidence;
+  const frozen = proof?.source_binding;
+  const binding = record.dataSourceBinding;
+  return Boolean(frozen && binding && proof.full_standard_qa_passed === true &&
+    /^[a-f0-9]{64}$/.test(frozen.source_manifest_sha256 || '') &&
+    /^[a-f0-9]{64}$/.test(frozen.source_hdf5_sha256 || '') &&
+    frozen.source_hdf5_sha256 === binding.source_hdf5_sha256 &&
+    frozen.case === record.qualifiedTrialId && proof.trial_id === record.qualifiedTrialId &&
+    binding.trial_id === record.qualifiedTrialId && frozen.frames === record.qualifiedFrames &&
+    Number.isInteger(proof.checksum_files_verified) && proof.checksum_files_verified > 0 &&
+    proof.standard_data_validation?.status === 'validated' &&
+    record.qaSummary.phases?.length === 5 && record.qaSummary.phases.every(phase => phase.passed));
+}
+
 function currentExpertQaPassed(record, media) {
   const binding = record.dataSourceBinding;
-  if (!record.data || !record.replayVerified || record.qaStatus !== 'passed' || !binding ||
+  if (!record.data || !record.replayVerified || record.qaStatus !== 'passed' || !qualifiedSourceWitness(record) || !binding ||
       !record.qualifiedTrialId || binding.trial_id !== record.qualifiedTrialId ||
       !/^[a-f0-9]{64}$/.test(binding.source_hdf5_sha256 || '') ||
       record.qaSummary?.phases?.length !== 5 || !record.qaSummary.phases.every(phase => phase.passed)) return false;
@@ -256,7 +273,7 @@ function validate(data) {
   if (data.benchmarkAllowed !== false || ![4, 5].includes(data.tasks.length) || data.scenes.length !== 5 || data.cases.length !== data.tasks.length * data.scenes.length) throw new Error('Invalid benchmark admission or coverage snapshot');
   const pairs = new Set(data.cases.map((x) => `${x.task}:${x.scene}`)); if (pairs.size !== data.cases.length) throw new Error('Duplicate task-scene pairs');
   if (data.cases.some((x) => x.data && !x.native)) throw new Error('Data status lacks native evidence');
-  if (data.cases.some((x) => x.data && (!x.replayVerified || !x.qualifiedFrames || !/^[a-f0-9]{40}$/.test(x.qualifiedSourceRevision || '')))) throw new Error('QA witness is incomplete');
+  if (data.cases.some((x) => x.data && (!x.replayVerified || !x.qualifiedFrames || !qualifiedSourceWitness(x)))) throw new Error('QA witness is incomplete');
   if (data.cases.filter((x) => x.native).length !== data.summary.native || data.cases.filter((x) => x.data).length !== data.summary.data) throw new Error('Snapshot counts disagree');
 }
 
