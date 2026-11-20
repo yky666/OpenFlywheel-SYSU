@@ -352,6 +352,7 @@ async function initialize() {
   const date = new Date(data.updatedAt); $('#snapshot-time').textContent = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(date) + ' CST'; $('#snapshot-time').dateTime = data.updatedAt;
   $('#footer-revision').textContent = `SOURCE ${data.sourceRevision.slice(0, 8)} · ${data.checks}`;
   readLocation(); renderNavigation(); renderCase(); renderMatrix();
+  window.parent.postMessage({type:'roborsr-dex1-current-summary', summary:{total:data.cases.length,native:data.cases.filter(item=>item.native).length,data:data.cases.filter(item=>item.data).length}},window.location.origin);
 }
 
 $('#play-button').addEventListener('click', toggleVideo); $('#large-play').addEventListener('click', toggleVideo); video.addEventListener('click', toggleVideo); video.addEventListener('play', updatePlaying); video.addEventListener('pause', updatePlaying); video.addEventListener('ended', updatePlaying);

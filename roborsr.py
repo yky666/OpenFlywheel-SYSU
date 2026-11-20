@@ -190,6 +190,21 @@ def route(handler):
         if attempt == "aurora":
             cameras.add("cam_third")
             cameras |= {f"tactile_{arm}_{pad}" for arm in ("left", "right") for pad in ("positive", "negative")}
+        if attempt == "aurora" and camera == "tactile_multimodal":
+            version = query.get("v", [""])[0]
+            if not re.fullmatch(r"[a-z0-9_]+", case_id) or not re.fullmatch(r"[a-z0-9_]{1,180}", version):
+                handler.send_json({"error": "触觉回合参数无效"}, 400)
+                return True
+            try:
+                index = json.loads((root / "multimodal/index.json").read_text())
+            except (OSError, ValueError):
+                index = []
+            entry = next((item for item in index if item.get("case") == case_id and item.get("attempt") == version and item.get("source_bound") is True), None)
+            if entry is None:
+                handler.send_json({"error": "本回合多模态触觉尚未发布"}, 404)
+                return True
+            send_media(handler, root / "multimodal" / case_id / version / "tactile_multimodal.mp4", root=root)
+            return True
         valid = (
             len(parts) == 3
             and parts[0] in models
@@ -217,5 +232,10 @@ def route(handler):
     except (OSError, ValueError):
         handler.send_json({"error": "运行进度尚未同步，请稍后刷新"}, 503)
         return True
+    if url.path == "/api/roborsr/aurora":
+        try:
+            data["tactile_multimodal"] = json.loads((root / "multimodal/index.json").read_text())
+        except (OSError, ValueError):
+            data["tactile_multimodal"] = []
     handler.send_json(data)
     return True

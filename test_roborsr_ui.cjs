@@ -420,5 +420,20 @@ assert.ok(!padContext.auroraPadSummary({max_depth_mm:NaN}).includes('NaN'));
 const fullPad=padContext.auroraPadSummary({max_depth_mm:.04,contact_area_percent:2,image_difference_rms:3,optical_change_fraction:.02,resultant_force_w_n:[1,-2,3]});
 assert.ok(fullPad.includes('RMS 3.00'));assert.ok(fullPad.includes('光学变化 2.0%'));assert.ok(fullPad.includes('[1.00, -2.00, 3.00] N'));
 assert.ok(!padContext.auroraPadSummary({resultant_force_w_n:[1,null,3]}).includes('合力'));
-assert.ok(html.includes('V4 独立记录'));assert.ok(html.includes('aurora_four_pad_multimodal_v4.mp4'));
+assert.ok(html.includes('V4 历史独立记录'));assert.ok(html.includes('aurora_four_pad_multimodal_v4.mp4'));
 console.log('Aurora optional multimodal field checks passed');
+
+// Current counts come only from the validated, fully merged child snapshot.
+assert.ok(!html.includes('历史冻结验收'));
+assert.ok(html.includes("event.origin!==location.origin || event.source!==frame.contentWindow"));
+assert.ok(html.includes("event.data?.type!=='roborsr-dex1-current-summary'"));
+assert.ok(!html.includes("fetch('/roborsr/dex1/data/qa-results.json'"));
+assert.ok(html.indexOf('id="aurora-multimodal-example"')>html.indexOf('id="diagnostics"'));
+const multimodalContext={};
+vm.runInNewContext(html.slice(html.indexOf('function matchedAuroraMultimodal('),html.indexOf("let auroraMultimodalKey=")),multimodalContext);
+const mmRow={id:'case1',attempt:'attempt1',frames:50};
+const mmEntry={case:'case1',attempt:'attempt1',frames:50,fps:30,source_bound:true,source_frames_sha256:'a'.repeat(64)};
+assert.equal(multimodalContext.matchedAuroraMultimodal({tactile_multimodal:[mmEntry]},mmRow),mmEntry);
+for(const patch of [{attempt:'other'},{case:'other'},{frames:49},{source_bound:false},{source_frames_sha256:'invalid'},{fps:10}]) assert.equal(multimodalContext.matchedAuroraMultimodal({tactile_multimodal:[{...mmEntry,...patch}]},mmRow),null);
+assert.equal(multimodalContext.matchedAuroraMultimodal({},mmRow),null);
+console.log('Current full-snapshot counts and exact task/scene/attempt/frame tactile binding checks passed');
