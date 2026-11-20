@@ -44,6 +44,8 @@ def prepare(scene, output, robot_asset="g1d_aurora_lite_ws"):
             mounted = vertices @ transform[:3, :3].T + transform[:3, 3]
             tips.append(float(mounted[:, 0].max() - model.tcp()))
             pad_points[side].extend(mounted.tolist())
+    if robot_asset == "g1d_aurora_lite_ws":
+        profile["first_tool_pitch_deg"] = 70
     profile["robot_asset"] = robot_asset
     profile["robot_identity"] = robot_asset
     profile["finger_tip_offset_m"] = min(tips)

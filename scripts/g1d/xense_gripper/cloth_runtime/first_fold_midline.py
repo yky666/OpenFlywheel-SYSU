@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from .scene_runtime import body_lift, body_pitch
+from .scene_runtime import body_lift, body_pitch, profile
 
 ROOT = Path(os.environ["AURORA_CLOTH_PLAN_DIR"])
 
@@ -43,9 +43,12 @@ def actions(env, demo):
     for a in arms:
         for n, c in zip(kin.arm_names("left" if a.arm_key.startswith("left") else "right"), a.cols):
             kin.joints[n]["limit"] = demo.as_np(data.soft_joint_pos_limits[0, c]).tolist()
+    tool_pitch = float(profile().get("first_tool_pitch_deg", 80))
+    if not np.isfinite(tool_pitch) or not 45 <= tool_pitch <= 90:
+        raise ValueError("First-fold tool pitch must be within the bounded forehand range")
     rotations = {
         a: Rotation.from_euler("z", 0 if a.arm_key.startswith("left") else 180, degrees=True)
-        * Rotation.from_euler("y", 80, degrees=True)
+        * Rotation.from_euler("y", tool_pitch, degrees=True)
         for a in arms
     }
     workspace = json.loads((ROOT / "midline_workspace.json").read_text())
@@ -59,6 +62,14 @@ def actions(env, demo):
     def solve(a, point, seed, continuous=False):
         side = "left" if a.arm_key.startswith("left") else "right"
         q, error, angle = kin.solve(side, point, rotations[a], seed, continuity_weight=0.001 if continuous else 0.0)
+        if not continuous and (error > 0.003 or angle > 0.04):
+            # Old seed banks belong to a different TCP. Search only the initial
+            # endpoint; swept startup routing still certifies the chosen branch.
+            for alternate in (a.q(), np.array([0, 0, 0, -1, 0, 0, 0], float)):
+                candidate = kin.solve(side, point, rotations[a], alternate)
+                if candidate[1] <= 0.003 and candidate[2] <= 0.04:
+                    q, error, angle = candidate
+                    break
         if error > 0.003 or angle > 0.04:
             raise RuntimeError(f"midline IK unreachable {side}: {error}m {angle}rad")
         return q
