@@ -133,6 +133,7 @@ const progressContext = {
   state:{media:[{...accelerated,task:'beans',scene:'office'},{...accelerated,task:'beans',scene:'office'},
     {...accelerated,task:'cap',scene:'office',native_full_task_success:false}]},
   acceleratedReplay:acceleratedContext.acceleratedReplay,
+  currentExpertQaPassed:()=>false,
   $:()=>progressNode
 };
 vm.runInNewContext(acceleratedProgress, progressContext);
@@ -352,6 +353,20 @@ assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_version:'
 assert.ok(context.sceneReplaySummary({scene:'real_scene4_school',scene_sha256:'37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877'}).includes('当前四片绿幕'));
 assert.ok(context.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:2619,last_phase:'lip_pour_30.0',error:'measured_cup_slip_source_cup'}).includes('30.0°'));
 
+const latestQaHelper = dex1App.slice(dex1App.indexOf('function qualifiedSourceWitness('), dex1App.indexOf('function acceleratedReplay('));
+const latestQaContext = {}; vm.runInNewContext(latestQaHelper, latestQaContext);
+const qualifiedCase = {qualifiedFrames:30,qualifiedSourceRevision:'b'.repeat(40),task:'beans',scene:'office',native:true,data:true,replayVerified:true,qaStatus:'passed',qualifiedTrialId:'current',dataSourceBinding:{trial_id:'current',source_hdf5_sha256:'a'.repeat(64)},qaSummary:{phases:Array.from({length:5},()=>({passed:true}))}};
+const qualifiedClip = {task:'beans',scene:'office',trial_id:'current',source_hdf5_sha256:'a'.repeat(64),qualified_level:'full_standard_qa',dataset_qualified:true,recorded_action_replay_verified:true};
+assert.ok(latestQaContext.currentExpertQaPassed(qualifiedCase,[qualifiedClip]));
+for (const change of [{trial_id:'old'},{source_hdf5_sha256:'other'},{dataset_qualified:false},{recorded_action_replay_verified:false},{scene:'school'}]) assert.ok(!latestQaContext.currentExpertQaPassed(qualifiedCase,[{...qualifiedClip,...change}]));
+assert.ok(!latestQaContext.currentExpertQaPassed({...qualifiedCase,qaSummary:{phases:[{passed:true}]}},[qualifiedClip]));
+const scopeNode = {};
+const scopeContext = {data:{cases:[{task:'beans',scene:'office',data:true},{task:'beans',scene:'school',data:true},{task:'cap',scene:'office',data:true}]},state:{latestExpertCases:[qualifiedCase,{task:'beans',scene:'school',native:true,data:false}],media:[qualifiedClip]},acceleratedReplay:()=>null,currentExpertQaPassed:latestQaContext.currentExpertQaPassed,$:()=>scopeNode};
+vm.runInNewContext(acceleratedProgress,scopeContext);
+assert.ok(scopeNode.textContent.includes('原生 2 / 3'));
+assert.ok(scopeNode.textContent.includes('完整 QA 1 / 3'));
+assert.ok(scopeNode.textContent.includes('2 个组合沿用旧 QA'));
+console.log('Current expert QA counts require exact source binding and distinguish retained older episodes');
 assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_pour_beans_cup_to_cup',frames:3428,last_phase:'final_hold',native_task_success:false}).includes('倾倒和回正'));
 assert.ok(stageSummaryContext.replayStageSummary({task:'g1d_folder_return_to_rack',frames:2700,last_phase:'lift_verified_folder_feedback',error:'timeout'}).includes('达到任务时限'));
 
@@ -359,3 +374,17 @@ const continuationContext={};
 vm.runInNewContext(html.slice(html.indexOf('function auroraContinuationText('),html.indexOf('function renderAurora(')),continuationContext);
 assert.equal(continuationContext.auroraContinuationText({},null),'');
 assert.ok(continuationContext.auroraContinuationText({continuation:{jobs:[{id:'one',status:'running'},{id:'two',status:'queued'},{id:'three',status:'native_finished'}]}},{id:'one'}).includes('运行 1，已结束 1，排队 1'));
+const frozenProof = {trial_id:'current',full_standard_qa_passed:true,checksum_files_verified:12,source_binding:{case:'current',frames:30,source_manifest_sha256:'c'.repeat(64),source_hdf5_sha256:'a'.repeat(64)},standard_data_validation:{status:'validated'}};
+const frozenCase = {...qualifiedCase,qualifiedSourceRevision:null,qaSummary:{...qualifiedCase.qaSummary,evidence:frozenProof}};
+assert.ok(latestQaContext.qualifiedSourceWitness(frozenCase));
+assert.ok(latestQaContext.currentExpertQaPassed(frozenCase,[qualifiedClip]));
+for (const patch of [{case:'old'},{frames:31},{source_manifest_sha256:null},{source_hdf5_sha256:'d'.repeat(64)}]) assert.ok(!latestQaContext.qualifiedSourceWitness({...frozenCase,qaSummary:{...frozenCase.qaSummary,evidence:{...frozenProof,source_binding:{...frozenProof.source_binding,...patch}}}}));
+assert.ok(!latestQaContext.qualifiedSourceWitness({...frozenCase,qaSummary:{...frozenCase.qaSummary,evidence:{...frozenProof,full_standard_qa_passed:false}}}));
+assert.ok(!latestQaContext.qualifiedSourceWitness({...frozenCase,qaSummary:{...frozenCase.qaSummary,evidence:{...frozenProof,checksum_files_verified:0}}}));
+const snapshotValidation = dex1App.slice(dex1App.indexOf('function validate(data)'),dex1App.indexOf('async function initialize()'));
+const validateContext = {qualifiedSourceWitness:latestQaContext.qualifiedSourceWitness};vm.runInNewContext(snapshotValidation,validateContext);
+const testSnapshot = {benchmarkAllowed:false,tasks:Array.from({length:5},()=>({})),scenes:Array.from({length:5},()=>({})),cases:Array.from({length:25},(_,i)=>({...qualifiedCase,task:'task'+Math.floor(i/5),scene:'scene'+i%5})),summary:{native:25,data:25}};
+testSnapshot.cases[0]=frozenCase;
+validateContext.validate(testSnapshot);
+assert.throws(()=>validateContext.validate({...testSnapshot,cases:testSnapshot.cases.map((item,i)=>i?item:{...frozenCase,dataSourceBinding:{trial_id:'current',source_hdf5_sha256:'d'.repeat(64)}})}),/QA witness is incomplete/);
+console.log('Complete frozen-source QA witnesses load without inventing Git revisions; mismatched witnesses stay rejected');

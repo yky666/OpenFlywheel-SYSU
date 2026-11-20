@@ -1,4 +1,12 @@
 2026-11-20 Aurora continuation panel reads25-case progress independently of selected historical native/QA video; source/model unchanged. Two migrated-source cup trials starting on21197, matrix staged at master/aurora-continuation-20261120. All five UI test files passed on21197.
+## 2026-11-20 Frozen source QA evidence compatibility
+Complete audited runs without a Git revision no longer fail the entire Bench snapshot. Frozen-source admission requires exact trial/frame/HDF5 binding, a valid64hex source-manifest SHA, five passed phases, verified dataset status and positive checked-file count. Git-backed historical witnesses remain supported. Source facts show the actual frozen-code fingerprint.
+Regression coverage includes a full25-case snapshot, complete frozen proof, mismatched IDs/hashes/frame counts, missing provenance and unqualified data. Current runtime metadata validates at24 selected passes and9 current-expert passes. Cache version and historical banner now match the current expert campaign.
+
+## 2026-11-20 Current expert QA coverage
+Bench now separates this campaign native/full-QA counts from retained historical QA episodes and measured full-video2x coverage. A current QA pass requires its exact trial ID, source HDF5 SHA256, all five actual phases and the matching qualified replay clip. Older accepted clips remain available. The script URL is versioned to refresh cached clients.
+Full Web Python and all JavaScript checks pass, including stale/missing source binding, incomplete phases and mixed historical/current coverage regressions. Public case data and complete verified replay-video links update through official r2s publication. Immutable Web deployment and browser validation follow.
+
 2026-11-20 Replay summaries now distinguish completed cup tilt/return with failed native transfer from folder pickup timing out during feedbacklift before rack insertion. Selected episode outcomes stay unchanged. All five test_*.cjs passed on21197; userlevel r2s-web deployment follows.
 2026-11-19 RoboRSR replay shows readable motion phases, source-cup30degree slip and leftpreshape stops. Historical scene metadata no longer inherits current canonical binding; selected school replay displays its own published/legacy/unknown version. Native/standardQA0/20. Current scene37b6e776 source and new expert reruns in simulation branch94ad5aa. Existing Dex1 and other page content preserved. Tests test_*.cjs required, userlevel r2s-web deployment.
 ## 2026-11-19 native export compatibility evidence
