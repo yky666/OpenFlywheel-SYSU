@@ -1,0 +1,38 @@
+[
+  {
+    "task": "g1d_handover_anything",
+    "version": "v1",
+    "source_count": 24,
+    "commit": "6f5ba4784195ac0b37a8e22e55e4995c95a9ea0f"
+  },
+  {
+    "task": "g1d_open_anything",
+    "version": "v1",
+    "source_count": 23,
+    "commit": "6f5ba4784195ac0b37a8e22e55e4995c95a9ea0f"
+  },
+  {
+    "task": "g1d_place_anything",
+    "version": "v1",
+    "source_count": 23,
+    "commit": "6f5ba4784195ac0b37a8e22e55e4995c95a9ea0f"
+  },
+  {
+    "task": "g1d_put_anything_in",
+    "version": "v1",
+    "source_count": 24,
+    "commit": "6f5ba4784195ac0b37a8e22e55e4995c95a9ea0f"
+  },
+  {
+    "task": "g1d_sort_anything",
+    "version": "v1",
+    "source_count": 30,
+    "commit": "6f5ba4784195ac0b37a8e22e55e4995c95a9ea0f"
+  },
+  {
+    "task": "g1d_pour_beans_real520",
+    "version": "v1",
+    "source_count": 23,
+    "commit": "6f5ba4784195ac0b37a8e22e55e4995c95a9ea0f"
+  }
+]

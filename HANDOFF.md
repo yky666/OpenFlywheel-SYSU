@@ -1,5 +1,5 @@
 ## 2026-11-21 OpenFlywheel additive integration candidate
-Pinned public4955995b onto main6fb6cea7 plus preserved Aurora b62b54f0; 90 new paths, six tasks, object/layout/expert tools and additive names. Wuji1f714825 stays separate after aborted24-conflict merge. No shared assets or active GPU/Web runtimes replaced.
+Pinned public4955995b onto main6fb6cea7 plus preserved Aurora b62b54f0; 90 new paths, six tasks, object/layout/expert tools and additive names. Wuji1f714825 stays separate after aborted24-conflict merge. Six candidate expert versions pin source6f5ba478; no physical-success claim. No shared assets or active GPU/Web runtimes replaced.
 Audited4479 shared object instances/20Room directories/30worktrees; saved18 inert runtime sources and five dirty-worktree patches. Full CPU gate872pass/422subtests/14skip/5fail(two missing-index, three host-only sandbox); inventory/lint pass. Public pull-client gap remains; no new task benchmark admission. Details docs/integrations/openflywheel/20261121/README.md and validation.json.
 
 ## 2026-11-21 Aurora native continuation with Dex1 priors

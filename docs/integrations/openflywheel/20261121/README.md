@@ -32,6 +32,10 @@ The public snapshot supplies one school reconstruction source and 16 object spec
 | Public audit/export/collector delta | Public audit changes the `check_episode` return contract; local cloth/standard QA still consumes the existing dictionary contract | Retain the working local pipeline; port public reporting changes separately with compatibility tests. Imported motion helpers are not automatically enabled |
 | Web integration | Public repository has no current school Web backend | Integrate through the current platform API and Web branch; source import does not enable UI collection/evaluation by itself |
 
+## Candidate expert entry points
+
+Six base plugins are registered as source-pinned candidate versions; `candidate_experts.json` records their versions and fingerprint sizes. Use `python scripts/datagen/experts.py list --task TASK` to inspect them. These versions pin integration commit `6f5ba478` and carry no native/QA acceptance claim. Existing expert histories remain unchanged.
+
 ## Reproduce the audit
 
 ```bash
