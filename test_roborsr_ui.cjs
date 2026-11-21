@@ -389,6 +389,13 @@ validateContext.validate(testSnapshot);
 assert.throws(()=>validateContext.validate({...testSnapshot,cases:testSnapshot.cases.map((item,i)=>i?item:{...frozenCase,dataSourceBinding:{trial_id:'current',source_hdf5_sha256:'d'.repeat(64)}})}),/QA witness is incomplete/);
 console.log('Complete frozen-source QA witnesses load without inventing Git revisions; mismatched witnesses stay rejected');
 
+const selectedAurora=auroraContext.auroraData.cases[0];
+selectedAurora.native_task_success=true;selectedAurora.standard_qa_passed=true;
+selectedAurora.previous_attempts=[{history:'20261120T010000Z',frames:85,native_task_success:false,standard_qa_passed:false,media:[{camera:'cam_head'}]}];
+vm.runInNewContext("auroraReplay='20261120T010000Z'",auroraContext);
+assert.equal(auroraContext.auroraCase().native_task_success,false);
+assert.equal(auroraContext.auroraCase().standard_qa_passed,false);
+assert.equal(auroraContext.auroraCase()._history,'20261120T010000Z');
 const rackProof = {taskId:'g1d_folder_return_to_rack',sourceRun:'counter_vertical_native_bi',sourceRevision:'e'.repeat(40),rawHdf5Sha256:'f'.repeat(64),frames:2661,replayFrames:2661,taskSuccess:true,collectedAccepted:true,replayAccepted:true,datasetQualified:true,qualificationLevel:'full_standard_qa',dataset:'datasets/rack'};
 const rackCase = {task:'folder',scene:'counter',native:true,data:true,replayVerified:true,controls:2661,qaSummary:{evidence:rackProof,phases:['collect','loader_audit','replay','export','dataset_audit'].map(name=>({name,passed:true}))}};
 const rackClip = {...currentRack,task:'folder',scene:'counter',source_run:rackProof.sourceRun,source_commit:rackProof.sourceRevision,control_steps:2661,frame_count:2662,dataset:rackProof.dataset,qualified_level:'full_standard_qa',dataset_qualified:true,standard_dataset_qualified:true,recorded_action_replay_verified:true};
@@ -403,3 +410,30 @@ vm.runInNewContext('{'+acceleratedProgress+'}',progressContext);
 assert.ok(progressNode.textContent.includes('完整 QA 1 / 3'));
 assert.ok(progressNode.textContent.includes('原生 1 / 3'));
 console.log('Current rack QA counts exact completed insertion evidence once and rejects stale variants');
+
+// Optional multimodal fields never invent missing measurements or replace task QA.
+const padHelpers=html.slice(html.indexOf('function auroraPadSummary('),html.indexOf('function drawAuroraDepth('));
+const padContext={};vm.runInNewContext(padHelpers,padContext);
+assert.equal(padContext.auroraPadSummary(null),'形变数据待同步');
+assert.equal(padContext.auroraPadSummary({}),'本帧触觉字段待同步');
+assert.ok(!padContext.auroraPadSummary({max_depth_mm:NaN}).includes('NaN'));
+const fullPad=padContext.auroraPadSummary({max_depth_mm:.04,contact_area_percent:2,image_difference_rms:3,optical_change_fraction:.02,resultant_force_w_n:[1,-2,3]});
+assert.ok(fullPad.includes('RMS 3.00'));assert.ok(fullPad.includes('光学变化 2.0%'));assert.ok(fullPad.includes('[1.00, -2.00, 3.00] N'));
+assert.ok(!padContext.auroraPadSummary({resultant_force_w_n:[1,null,3]}).includes('合力'));
+assert.ok(html.includes('V4 历史独立记录'));assert.ok(html.includes('aurora_four_pad_multimodal_v4.mp4'));
+console.log('Aurora optional multimodal field checks passed');
+
+// Current counts come only from the validated, fully merged child snapshot.
+assert.ok(!html.includes('历史冻结验收'));
+assert.ok(html.includes("event.origin!==location.origin || event.source!==frame.contentWindow"));
+assert.ok(html.includes("event.data?.type!=='roborsr-dex1-current-summary'"));
+assert.ok(!html.includes("fetch('/roborsr/dex1/data/qa-results.json'"));
+assert.ok(html.indexOf('id="aurora-multimodal-example"')>html.indexOf('id="diagnostics"'));
+const multimodalContext={};
+vm.runInNewContext(html.slice(html.indexOf('function matchedAuroraMultimodal('),html.indexOf("let auroraMultimodalKey=")),multimodalContext);
+const mmRow={id:'case1',attempt:'attempt1',frames:50};
+const mmEntry={case:'case1',attempt:'attempt1',frames:50,fps:30,source_bound:true,source_frames_sha256:'a'.repeat(64)};
+assert.equal(multimodalContext.matchedAuroraMultimodal({tactile_multimodal:[mmEntry]},mmRow),mmEntry);
+for(const patch of [{attempt:'other'},{case:'other'},{frames:49},{source_bound:false},{source_frames_sha256:'invalid'},{fps:10}]) assert.equal(multimodalContext.matchedAuroraMultimodal({tactile_multimodal:[{...mmEntry,...patch}]},mmRow),null);
+assert.equal(multimodalContext.matchedAuroraMultimodal({},mmRow),null);
+console.log('Current full-snapshot counts and exact task/scene/attempt/frame tactile binding checks passed');

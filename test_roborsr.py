@@ -10,6 +10,32 @@ from unittest.mock import patch
 import roborsr
 
 
+class BoundMultimodal(unittest.TestCase):
+    def test_attempt_bound_video_and_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)
+            case='g1d_aurora_lite_ws__g1d__g1d_put_phone_into_the_box'
+            target=root/'multimodal'/case/'attempt_a'
+            target.mkdir(parents=True)
+            (target/'tactile_multimodal.mp4').write_bytes(b'bound-video')
+            record=dict(case=case,attempt='attempt_a',source_bound=True,frames=50)
+            (root/'multimodal/index.json').write_text(json.dumps([record]))
+            (root/'progress.json').write_text(json.dumps(dict(cases=[])))
+            with patch.object(roborsr,'AURORA_ROOT',root):
+                handler=Handler('/roborsr/media?attempt=aurora&case='+case+'&camera=tactile_multimodal&v=attempt_a')
+                handler.headers={'Range':'bytes=0-4'}
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response[0],206)
+                self.assertEqual(handler.wfile.getvalue(),b'bound')
+                for version,code in [('attempt_b',404),('../../secrets',400)]:
+                    bad=Handler('/roborsr/media?attempt=aurora&case='+case+'&camera=tactile_multimodal&v='+version)
+                    roborsr.route(bad)
+                    self.assertEqual(bad.response[0],code)
+                snapshot=Handler('/api/roborsr/aurora')
+                roborsr.route(snapshot)
+                self.assertEqual(snapshot.response[1]['tactile_multimodal'],[record])
+
+
 class CandidateIsolation(unittest.TestCase):
     def test_candidate_media_does_not_read_baseline_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -49,6 +75,21 @@ class CandidateIsolation(unittest.TestCase):
 
 
 class RevisionHistory(unittest.TestCase):
+    def test_aurora_history_video_range(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            case = "g1d_aurora_lite_ws__g1d__g1d_folder_return"
+            stamp = "20261120T010203Z"
+            directory = root / "history" / case / stamp
+            directory.mkdir(parents=True)
+            (directory / "cam_head.mp4").write_bytes(b"native-failure")
+            with patch.object(roborsr, "AURORA_ROOT", root):
+                handler = Handler("/roborsr/media?attempt=aurora&case=" + case + "&camera=cam_head&history=" + stamp)
+                handler.headers["Range"] = "bytes=0-5"
+                self.assertTrue(roborsr.route(handler))
+                self.assertEqual(handler.response[0], 206)
+                self.assertEqual(handler.wfile.getvalue(), b"native")
+
     def test_history_video_range_and_traversal(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -264,7 +305,7 @@ class AuroraIsolation(unittest.TestCase):
             with patch.object(roborsr, "AURORA_ROOT", root):
                 status = Handler("/api/roborsr/aurora")
                 self.assertTrue(roborsr.route(status))
-                self.assertEqual(status.response, (200, {"embodiment": "g1d_aurora_lite_ws"}))
+                self.assertEqual(status.response, (200, {"embodiment": "g1d_aurora_lite_ws", "tactile_multimodal": []}))
                 path = "/roborsr/media?attempt=aurora&case=" + case + "&camera=tactile_left_positive"
                 media = Handler(path)
                 media.headers["Range"] = "bytes=0-3"
@@ -276,7 +317,7 @@ class AuroraIsolation(unittest.TestCase):
                 roborsr.route(third)
                 self.assertEqual(third.response[0], 206)
                 self.assertEqual(third.wfile.getvalue(), b"native")
-                for bad_path in [path.replace("attempt=aurora", "attempt=baseline"), path + "&history=20261116T000000Z", path.replace("tactile_left_positive", "../../private")]:
+                for bad_path in [path.replace("attempt=aurora", "attempt=baseline"), path + "&history=invalid", path.replace("tactile_left_positive", "../../private")]:
                     bad = Handler(bad_path)
                     roborsr.route(bad)
                     self.assertEqual(bad.response[0], 400)

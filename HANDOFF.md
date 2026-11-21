@@ -1,3 +1,14 @@
+## 2026-11-21 Portable CPU member-sandbox checks
+GPU namespace argument tests now use temporary public dependency directories and real descriptors. The installed-runtime integration test requires the actual trusted sandbox; it still runs on21197 and skips only when that installation is absent. Production namespace/auth/device checks unchanged. OpenFlywheel integration pins this Web revision after validation.
+
+## 2026-11-20 Current Bench summary and episode-bound tactile
+Dex1 header receives the validated complete five-task child snapshot with same-origin/source checks, replacing frozen20/20. Historical V4 fixture moved into technical history. Aurora multimodal videos are immutable per case/attempt, require exact source/frame binding, and synchronize to expert master playback; missing outputs remain absent.60 Web Python tests and all five JS suites pass; old histories retained.
+
+## 2026-11-20 Optional multimodal tactile preview
+Aurora retains its layout, selected task evidence and historical records. Optional pad summaries show source-provided RGB RMS/optical change and world-frame3D force; missing values remain absent. A separately labeled V4 contact demonstration exposes all four RGB/difference/depth streams and force histories. True hardware6D calibration remains unverified. All JavaScript suites and58 Web Python tests pass. User approved source6a5d27b; merged latest main changes and deployed immutable c5be429 to the fixed school URL. All JS suites and59 Web tests pass; production browser played the complete15.4s1280x540 preview. Existing histories/layout preserved.
+
+
+2026-11-20 Aurora debug histories use independently bound outcomes and native RGB, selectable beside retained accepted/current clips. Public history routing now permits whitelisted Aurora case/date/camera only. Blue-rack runtime and cloth QA/tactile dispatch are being validated in separate model branch; no partial evidence grants full QA.
 ## 2026-11-20 Count current rack experts and remove stale QA captions
 Current expert coverage includes all five new blue-rack insertion episodes, bound to each exact source run/revision, dataset, frame count, completed five-phase evidence and complete qualified video. Current metadata yields14/25 current QA passes, separately from9/25 measured2x videos and retained older episodes. The counter default already selects the user-referenced vertical56304 success; all five scene defaults keep their own complete successful rack replay.
 Fixed evidence revision display to use the selected current QA witness, removed stale replay-pending captions on qualified accelerated episodes, and labelled unsuccessful partial diagnostics explicitly. All73 Web tests/17subtests and five JavaScript suites pass; exact rack identity, historical/mismatched media and duplicate progress regressions pass. Public reload/playback verification follows immutable deployment.
