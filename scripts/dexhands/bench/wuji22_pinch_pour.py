@@ -485,6 +485,15 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def settle_measured_cup_pose(self, arm, goal_centre, goal_rotation):
         """Require actual cup alignment before advancing the next pour waypoint."""
+        planner = self.planners[arm.arm_key]
+        previous = (planner.position_tolerance_m, planner.angle_tolerance_deg)
+        planner.position_tolerance_m, planner.angle_tolerance_deg = 0.0005, 0.5
+        try:
+            return (yield from self._settle_measured_cup_pose(arm, goal_centre, goal_rotation))
+        finally:
+            planner.position_tolerance_m, planner.angle_tolerance_deg = previous
+
+    def _settle_measured_cup_pose(self, arm, goal_centre, goal_rotation):
         for attempt in range(24):
             self.gate.require_pour(self.telemetry.sample())
             centre, rotation, *_ = self.object("source_cup")
@@ -495,7 +504,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.planning_reports.setdefault("measured_cup_pose_feedback", []).append(dict(attempt=attempt, **errors))
             if errors["position_error_m"] <= 0.003 and errors["rotation_error_deg"] <= 3:
                 return point, hand_rotation
-            self.planners[arm.arm_key].preferred_seeds = [arm.q().copy()]
+            planner = self.planners[arm.arm_key]
+            planner.preferred_seeds = []
+            planner.previous_goal = arm.q().copy()
+            planner.goal_cache.clear()
             yield from self.move(
                 arm, target, target_rotation, self.grasp_hand[arm.arm_key], 8, "pour_measured_pose_feedback"
             )

@@ -1,3 +1,5 @@
+## 2026-11-21 Cup feedback deadband repair
+Measured correction requested[-.080734,-.333116,.912135] but solver accepted unchanged measured seed with2.957mm/1.291deg residual inside4mm/4deg. Mesh sweep displacement0. New correction-stage IK0.5mm/0.5deg and fresh solve; outer contacts/slip/native thresholds unchanged. Regression proves restoration on native interruption.
 ## 2026-11-20 Phone loaded orientation correction
 Phone reachable-follow_v1 first lift is step638. Fixed reachable IK hint differs17.4677deg from actual loaded r_mount orientation reconstructed from recorded joint states. New phone_lift_preserve_measured_orientation keeps the recorded grip frame, while normal preflight still plans the configured hint. Opt-in; native loaded contact, lift, slip and collision/rate gates unchanged. Focused58tests/5subtests.
 ## 2026-11-20 Measured cup rotation and feedback continuation

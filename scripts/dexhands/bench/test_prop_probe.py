@@ -1660,3 +1660,29 @@ def test_phone_can_keep_loaded_grasp_orientation_while_retaining_ik_hint():
     np.testing.assert_allclose(point, [0, 0, 0.01])
     assert orientation.magnitude() < 1e-12
     assert (phone_lift_rotation(expert.case, identity) * hint.inv()).magnitude() < 1e-12
+
+
+def test_cup_feedback_ik_is_tighter_than_its_small_correction_and_restores_limits():
+    from types import SimpleNamespace
+
+    import pytest
+
+    from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
+
+    expert = OpposedPinchPour.__new__(OpposedPinchPour)
+    planner = SimpleNamespace(position_tolerance_m=0.004, angle_tolerance_deg=4)
+    arm = SimpleNamespace(arm_key="left")
+    expert.planners = {"left": planner}
+
+    def correction(*args):
+        assert planner.position_tolerance_m == 0.0005
+        assert planner.angle_tolerance_deg == 0.5
+        yield {"motor": "corrected"}
+        raise RuntimeError("native stop")
+
+    expert._settle_measured_cup_pose = correction
+    actions = expert.settle_measured_cup_pose(arm, None, None)
+    assert next(actions) == {"motor": "corrected"}
+    with pytest.raises(RuntimeError, match="native stop"):
+        next(actions)
+    assert (planner.position_tolerance_m, planner.angle_tolerance_deg) == (0.004, 4)
