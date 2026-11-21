@@ -34,3 +34,9 @@ Two20847 cup attempts were interrupted by ENOSPC, not judged as physical failure
 ## Rollback
 
 Keep the previous immutable platform release and shared-library release6. Code deployment uses the existing user-owned `migration-tools/r2s` and `r2s-web` release procedures. Scene publication creates state backups; partial pulls keep replaced local files. Revert code and restore the prior reviewed asset release together if a scene rollback is necessary. Current Wuji/Aurora isolated runtimes remain pinned and are not overwritten by platform deployment.
+
+## Deployment receipt
+
+PR21 merged and deployed as `f16cc984bf19a9dbc0b2bb26ca81ffbd3f8e1015`, with school Web `c38a65d82fb7dff25e6f088ff4c4b050c09c0c45` from merged PRs22/23. Source files are present in the immutable running release; the rescan lists93 tasks. Public HTTPS Bench and both Wuji/Aurora progress endpoints return200; the latest20-control school-cap failure video returns206 video/mp4. Shared release7 is visible in the public snapshot. The temporary write key used for publication was revoked. Native success and full QA remain separate from these deployment checks.
+
+The imported REAL_* motion constants are the existing expert controller envelope; this integration does not establish measured human-demonstration or hardware maximum speeds.

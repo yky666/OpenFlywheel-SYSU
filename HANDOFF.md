@@ -1,5 +1,5 @@
 ## 2026-11-21 OpenFlywheel compatibility and current-school rollout
-Reconstructed layout/source index and HTTP/read-only-SSH partial pull client; preserve dictionary QA callers and add motion reports/strict rejection with stale-certificate invalidation. Shared school release7/default/version alias/source37b6e776 unified through submit/review/sync/publish. Web PRs22/23 merged, pinnedc38a65d; primary integration PR21 pending final gate/merge/deploy.
+Reconstructed layout/source index and HTTP/read-only-SSH partial pull client; preserve dictionary QA callers and add motion reports/strict rejection with stale-certificate invalidation. Shared school release7/default/version alias/source37b6e776 unified through submit/review/sync/publish. Web PRs22/23 merged, pinnedc38a65d; primary integration PR21 merged and deployed asf16cc984 through the existing immutable release procedure.
 Final CPU gate884pass/422subtests/15skip; Web75pass/17subtests/all JS suites and actual member sandbox6pass on21197. Latest stale-certificate/multi-joint unit regressions pass; proof in rollout_validation.json. Six Wuji candidates use writable20847 scratch after ENOSPC; Aurora school-cap support alias fixed with unchanged collision criteria. Details docs/integrations/openflywheel/20261121/FOLLOWUP.md.
 
 ## 2026-11-21 OpenFlywheel additive integration candidate

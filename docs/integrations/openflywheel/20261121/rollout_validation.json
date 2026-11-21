@@ -1,6 +1,6 @@
 {
   "date": "2026-11-21",
-  "source_stage": "ready_to_merge_and_deploy",
+  "source_stage": "merged_and_deployed",
   "full_cpu_gate": {
     "command": "bash scripts/check.sh",
     "passed": 884,
@@ -53,6 +53,24 @@
     "existing_contact_motion_limits_preserved": true
   },
   "primary_code_deployment": {
-    "pending_merge": true
-  }
+    "pending_merge": false,
+    "deployed": true,
+    "merge_pr": 21,
+    "main_sha": "f16cc984bf19a9dbc0b2bb26ca81ffbd3f8e1015",
+    "school_web_sha": "c38a65d82fb7dff25e6f088ff4c4b050c09c0c45",
+    "procedure": "migration-tools/r2s deploy",
+    "origin_http_verified": true,
+    "public_https_verified": true,
+    "task_inventory_count": 93
+  },
+  "public_checks": {
+    "bench_http": 200,
+    "wuji_json_http": 200,
+    "aurora_json_http": 200,
+    "shared_scene_release": 7,
+    "aurora_school_cap_failure_video_http": 206,
+    "video_content_type": "video/mp4",
+    "playback_scope": "HTTP partial-content verified; desktop browser connection unavailable"
+  },
+  "temporary_publication_key_revoked": true
 }
