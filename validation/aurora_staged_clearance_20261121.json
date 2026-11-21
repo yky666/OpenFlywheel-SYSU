@@ -1,0 +1,18 @@
+{
+  "cpu_gate": {
+    "passed": 788,
+    "subtests_passed": 422,
+    "skipped": 15,
+    "failed": 0
+  },
+  "option": "AURORA_STAGED_IDLE_ARM_CLEARANCE=1",
+  "scope": "registered g1d_aurora_lite_ws only; defaults preserved",
+  "prior": "existing certified Dex1 idle-right-arm clearance",
+  "unchanged": [
+    "joint limits",
+    "room and self collision margins",
+    "native contact criteria",
+    "30Hz control"
+  ],
+  "native_task_success": null
+}

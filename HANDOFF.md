@@ -1,3 +1,6 @@
+## 2026-11-21 Opt-in Aurora idle-arm clearance prior
+Current-school cap now passes wheel/floor support but the first left entry still meets right Aurora base geometry. Reuse the existing fully certified Dex1 idle-right-arm clearance stage only for registered Aurora when AURORA_STAGED_IDLE_ARM_CLEARANCE=1; retain default behavior for all other runs and record the option in the native recorder. All motor, room and self-contact certificates remain required. CPU gate788passed/422subtests/15skip; fresh native school-cap trial pending, no broader admission.
+
 ## 2026-11-21 Current school room support identity
 The school cap trial was stopped by two wheel/floor clearance-margin hits with actual_solid_overlap=false. The registered real_scene4_roborsr_current alias was absent from original_floor_path; recognize that exact school alias so the existing intentional wheel support rule applies. No margins, contact limits or support depth changed. All123 xense adapter tests pass; rerun school cap natively with independent QA and RGB.
 

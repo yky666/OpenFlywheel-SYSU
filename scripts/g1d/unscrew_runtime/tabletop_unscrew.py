@@ -548,7 +548,10 @@ class DesktopScrew:
         from scripts.g1d.xense_gripper.timing import speed_scale
 
         arm = self.arms["right"]
-        if arm.robot.asset_name != "g1d" or speed_scale(arm.robot.asset_name) == 1:
+        aurora_staged = (
+            arm.robot.asset_name == "g1d_aurora_lite_ws" and os.environ.get("AURORA_STAGED_IDLE_ARM_CLEARANCE") == "1"
+        )
+        if not aurora_staged and (arm.robot.asset_name != "g1d" or speed_scale(arm.robot.asset_name) == 1):
             return
         planner = TabletopPlanner(
             self.g,

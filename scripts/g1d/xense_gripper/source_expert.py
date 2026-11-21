@@ -72,6 +72,7 @@ def eval_one_episode(TASK_ENV, model_client):
             instruction=instruction,
             expert_parameters=dict(
                 source="registered source expert",
+                staged_idle_arm_clearance=os.environ.get("AURORA_STAGED_IDLE_ARM_CLEARANCE") == "1",
                 original_control_budget_frames=int(TASK_ENV.step_lim),
                 control_budget_frames=int(TASK_ENV.step_lim),
             ),
