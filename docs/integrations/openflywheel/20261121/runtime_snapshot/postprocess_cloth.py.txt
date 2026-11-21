@@ -1,0 +1,55 @@
+"""Resume native cloth audit/replay/export without granting partial QA passes."""
+from pathlib import Path
+import fcntl,hashlib,json,os,subprocess,sys,time,traceback
+R=Path('/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120')
+W=R.parent/'worktrees/aurora-lite-continuation';B=Path.home()/'BanzhiFlywheel-data'
+source=Path(sys.argv[1]).resolve();lock=(source/'standard_qa.lock').open('a+');fcntl.flock(lock,fcntl.LOCK_EX)
+py=B/'envs/RoboDojo/bin/python';qa=B/'envs/cloth-qa/bin/python'
+env=dict(os.environ,PYTHONPATH=str(W),HF_HUB_OFFLINE='1',OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+report=dict(passed=False,source=str(source),stages={},qa_tools_sha256={str(p.relative_to(W)):hashlib.sha256(p.read_bytes()).hexdigest() for p in [W/'scripts/datagen/cloth_qa.py',W/'scripts/datagen/export.py']})
+def read(p):return json.loads(p.read_text())
+def save():
+ p=source/'standard_qa_result.pending';p.write_text(json.dumps(report,indent=2));p.replace(source/'standard_qa_result.json')
+def execute(args,interpreter=py):subprocess.run([str(interpreter),*map(str,args)],cwd=W,env=env,check=True)
+def audit(case):
+ execute([R/'audit_cloth_case.py',case]);execute([R/'inspect_recorded_cloth_penetration.py',case])
+ independent=read(case/'independent_cloth_audit.json');penetration=read(case/'recorded_penetration_inspection.json')
+ return independent['passed'] and penetration['maximum_fingertip_penetration_m']<=.001 and penetration['maximum_recorded_table_penetration_m']<=.001
+try:
+ outcome=read(source/'native_outcome.json');report['stages']['native_complete_task']=bool(outcome['native_task_success'])
+ if not outcome['native_task_success']:
+  report.update(failed_phase='source_native',outcome=outcome);save();raise SystemExit(0)
+ report['stages']['independent_contact_geometry']=bool(audit(source));save()
+ if not report['stages']['independent_contact_geometry']:raise RuntimeError('Original material/contact audit failed')
+ run=source/'standard_qa';raw=run/'raw/seed56100/episode_000000.hdf5'
+ if not raw.exists():execute(['-m','scripts.datagen.cloth_qa','--source',source,'--run',run],qa)
+ execute([R/'run_cloth_raw_audit.py',run],qa);report['stages']['recording']=True
+ name='aurora_cloth_'+hashlib.sha256(str(source).encode()).hexdigest()[:12]
+ dataset=run/'lerobot'/name
+ if not (dataset/'meta/info.json').exists():execute(['scripts/datagen/export.py','--run',run,'--episodes','1','--name',name],qa)
+ execute(['-m','scripts.datagen.audit','--dataset',dataset],qa)
+ report['stages']['standard_dataset_export']=True;report['dataset']=str(dataset);save()
+ receipt=read(source/'launch.json');scene=receipt['runtime_station'].removeprefix('aurora30_cloth_')
+ attempt=source.name+'_replay_v1';identifier=source.parent.parent.name;replay=R/'cases'/identifier/'attempts'/attempt
+ while not (replay/'launch.json').exists():
+  replay_env=dict(env,CLOTH_REPLAY_SOURCE=str(source),AURORA_SPEED_SCALE=str(receipt['requested_physical_speed_scale']))
+  p=subprocess.run(['python3',str(R/'start_case.py'),attempt,scene,'g1d_fold_towel_twice'],env=replay_env,capture_output=True,text=True)
+  if p.returncode and 'Waiting for' not in p.stderr:raise RuntimeError(p.stderr)
+  if p.returncode:report['pending_phase']='native_replay_capacity';save();time.sleep(30)
+ report['replay']=str(replay);report['pending_phase']='native_action_replay';save()
+ pid=read(replay/'launch.json')['pid']
+ while True:
+  try:alive=Path('/proc',str(pid),'stat').read_text().split()[2]!='Z'
+  except OSError:alive=False
+  if not alive:break
+  time.sleep(20)
+ replay_result=read(replay/'recorded_action_replay.json')
+ report['stages']['native_action_replay']=bool(replay_result['passed'] and replay_result['replayed_frames']==replay_result['expected_frames'] and read(replay/'native_outcome.json')['native_task_success'] and audit(replay))
+ touch=source/'tactile/report.json';validated=False
+ if touch.exists():
+  t=read(touch);validated=bool(t['status']=='completed' and t['all_outputs_finite'] and t['frames']==outcome['frames'] and t['source_frames_sha256']==hashlib.sha256((source/'recording/frames.jsonl').read_bytes()).hexdigest())
+ report['tactile_validated']=validated;report['passed']=bool(all(report['stages'].values()) and validated)
+ report['pending_phase']=None if report['passed'] else 'tactile' if not validated else 'failed_native_replay'
+ save()
+except Exception as e:
+ report.update(passed=False,error=repr(e));save();traceback.print_exc();raise

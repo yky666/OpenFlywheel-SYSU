@@ -1,0 +1,33 @@
+"""Recompute cloth completion, recorded grasp evidence and measured robot geometry."""
+from pathlib import Path
+import os,sys,json,hashlib,xml.etree.ElementTree as ET
+import numpy as np,h5py
+b=Path.home()/'BanzhiFlywheel-data';a=b/'runs/dex1_bench_speed_20261117';c=Path(sys.argv[1]).resolve();runtime=c/'frozen_runtime'
+os.environ.update(CLOTH_ROBOT_ASSET='g1d_aurora_lite_ws',TWOFOLD_SCENE_PROFILE=str(c/'scene_profile.json'),AURORA_CLOTH_PLAN_DIR=str(c/'plan'))
+sys.path.insert(0,str(runtime))
+from scripts.g1d.xense_gripper.cloth_runtime import scan_workspace as kin,model
+from scripts.g1d.xense_gripper.cloth_runtime.corner_robot_guard import RobotCollisionGuard
+from scripts.objects.towel_twofold import measure
+profile=json.loads((c/'scene_profile.json').read_text());summary=json.loads((c/'summary.json').read_text());outcome=json.loads((c/'native_outcome.json').read_text())
+z=np.load(c/'trace.npz');rest=np.load(runtime/'Assets/Object/Real2Sim/Garment/microfiber_towel/00000/mesh.npz')['points'];trajectory=z['trajectory'];phases=z['phase'];metrics,shape=measure(rest,trajectory[-1],summary['metrics']['fold_target_signs'])
+first=int(np.flatnonzero(np.char.startswith(phases,'second_'))[0])-1;target=np.c_[rest[:,0],np.abs(rest[:,1])];shift=np.median(trajectory[first,:,:2]-target,axis=0);first_error=float(np.quantile(np.linalg.norm(trajectory[first,:,:2]-shift-target,axis=1),.95));first_ratio=float(np.ptp(trajectory[first,:,1])/np.ptp(rest[:,1]))
+with h5py.File(c/'episode_000000.hdf5') as h:
+ names=json.loads(h['additional_info/full_joint_names'][()].decode());values=h['privileged/full_joint_states'][:];hz=float(h['additional_info/frequency'][()]);aux=[h['privileged/aux_action_'+key].shape[0]==len(values) for key in ['waist_joint_state','lift_joint_state']]
+ camera_counts={key:len(h['vision/'+key+'/colors']) for key in h['vision']}
+assert hz==30
+limits={e.attrib['name']:e.find('limit').attrib for e in ET.parse(model.urdf()).getroot().findall('joint') if e.find('limit') is not None}
+arm_indices=[i for i,name in enumerate(names) if name in kin.arm_names('left')+kin.arm_names('right')];position_ok=all(np.min(values[:,i])>=float(limits[names[i]]['lower'])-1e-3 and np.max(values[:,i])<=float(limits[names[i]]['upper'])+1e-3 for i in arm_indices);velocity=np.diff(values[:,arm_indices],axis=0)*hz;velocity_ok=all(np.max(abs(velocity[:,k]))<=float(limits[names[i]]['velocity']) for k,i in enumerate(arm_indices))
+events=json.loads((c/'kinematic_events.json').read_text());captures=[e for e in events if e['event']=='capture'];releases=[e for e in events if e['event']=='release'];second_captures=sorted(captures,key=lambda e:e['tick'])[-2:];contact_ok=len(captures)==4 and len(releases)==4 and all(min(e['both_pad_contact_counts'])>=2 and max(e['contact_signed_distance_m'])<=.0011 and e['mass_preserved'] and e['acquisition_displacement_m']==0 for e in captures) and all(min(e['independent_layer_counts'])>=4 for e in second_captures)
+print(json.dumps(dict(shape=shape,metrics=metrics,first_error=first_error,contact=contact_ok,positions=position_ok,velocities=velocity_ok)),flush=True)
+guard=RobotCollisionGuard(kin,c/'plan',profile);minimum=float('inf');geometry_failures=[]
+for index,row in enumerate(values):
+ result=guard.check(dict(zip(names,map(float,row))))
+ if not result['passed']:geometry_failures.append(dict(result,frame=index))
+ else:minimum=min(minimum,result['minimum_table_clearance_m'])
+ if index%200==0:print('geometry_frame',index,'failures',len(geometry_failures),flush=True)
+terminal_window=len(phases)>=30 and bool(np.all(phases[-30:]=="released")) and bool(np.all(z["held"][-30:]==0))
+if terminal_window:
+ terminal_window=all(measure(rest,nodes,summary["metrics"]["fold_target_signs"])[1] for nodes in trajectory[-30:])
+checks=dict(terminal_released_window=terminal_window,native_completed=outcome['native_task_success'] and outcome['controller_completed'] and not outcome['controller_error'],aligned_frames=len(values)==len(trajectory)==outcome['frames'] and all(count==len(values) for count in camera_counts.values()) and all(aux),two_fold_shape=shape,first_fold=first_error<.035 and .3<first_ratio<.7,released=bool(np.all(z['held'][-30:]==0)),contact_qualified=contact_ok,hardware_joint_positions=position_ok,hardware_joint_velocities=velocity_ok,recorded_robot_geometry=not geometry_failures,masses_positive=bool(np.min(np.load(c/'final_masses.npy'))>0))
+report=dict(passed=all(checks.values()),scope='Recorded control-frame robot geometry, material folds and stored native grasp evidence. Physics-substep cloth self-intersection and recorded-action replay remain pending.',checks=checks,metrics=metrics,frames=len(values),duration_seconds=len(values)/hz,grasp_model=summary['grasp_model'],geometry_failures=geometry_failures[:20],minimum_tool_height_above_table_m=minimum,peak_control_frame_arm_velocity_rad_s=float(np.max(abs(velocity))),peak_control_frame_arm_acceleration_rad_s2=float(np.max(abs(np.diff(velocity,axis=0)*hz))))
+(c/'independent_cloth_audit.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)

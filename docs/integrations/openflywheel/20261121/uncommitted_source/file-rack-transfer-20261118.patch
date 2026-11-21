@@ -1,0 +1,13 @@
+diff --git a/env_cfg/sim/g1d_sim_config.yml b/env_cfg/sim/g1d_sim_config.yml
+index 0fcc6661..cdd1d8ff 100644
+--- a/env_cfg/sim/g1d_sim_config.yml
++++ b/env_cfg/sim/g1d_sim_config.yml
+@@ -4,3 +4,8 @@ render_interval: 10
+ scene:
+   num_envs: 10
+   env_spacing: 7
++
++# Single-environment native resource probe. Solver, contacts and actuator settings are unchanged.
++physx:
++  gpu_max_rigid_contact_count: 2097152
++  gpu_found_lost_aggregate_pairs_capacity: 1048576

@@ -1,0 +1,42 @@
+[
+  {
+    "worktree": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/repo",
+    "base_commit": "b3d41b30c29cfa54470b8bccce30d225191d211e",
+    "file": "repo.patch",
+    "sha256": "5c5ac87a6f9b91c8dfaeb0496ba1ef4c3792111b1357ea514eed0e42d82fed0f",
+    "bytes": 2452,
+    "automatic_apply": false
+  },
+  {
+    "worktree": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/worktrees/aurora-dex-priors-20261120",
+    "base_commit": "f9a0df3755263fc509bbaa253bed745fa2f71f72",
+    "file": "aurora-dex-priors-20261120.patch",
+    "sha256": "18bfa0d5a572ada948debf22d378c03237817e396d6ea71c4fafe56193ba61ce",
+    "bytes": 37152,
+    "automatic_apply": false
+  },
+  {
+    "worktree": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/worktrees/file-rack-clip-20261118",
+    "base_commit": "17786daf6901f33861e78eb56dbe4bffbe6de8ce",
+    "file": "file-rack-clip-20261118.patch",
+    "sha256": "c9e3f14a35d2626e07ca8a89979cb1f6c439713e21d1e2318e127cbf7ca013e5",
+    "bytes": 25517,
+    "automatic_apply": false
+  },
+  {
+    "worktree": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/worktrees/file-rack-coordinated-20261118",
+    "base_commit": "cacf4af0f34dc08fbb31801bc51ef45ae1f405ce",
+    "file": "file-rack-coordinated-20261118.patch",
+    "sha256": "91f674e44f3406f9097e8b35c725b9a4e890174dec4d0c61c6f4530b1f417f91",
+    "bytes": 462,
+    "automatic_apply": false
+  },
+  {
+    "worktree": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/worktrees/file-rack-transfer-20261118",
+    "base_commit": "03862e91d796e39535020e7fe9b0d93571fd2ea0",
+    "file": "file-rack-transfer-20261118.patch",
+    "sha256": "91f674e44f3406f9097e8b35c725b9a4e890174dec4d0c61c6f4530b1f417f91",
+    "bytes": 462,
+    "automatic_apply": false
+  }
+]

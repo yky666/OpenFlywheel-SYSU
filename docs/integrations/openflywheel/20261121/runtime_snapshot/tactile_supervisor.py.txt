@@ -1,0 +1,27 @@
+from pathlib import Path
+import fcntl,json,os,subprocess,time,traceback
+R=Path('/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120')
+lock=(R/'tactile_supervisor.lock').open('a+');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+def alive(pid):
+ try:return Path('/proc',str(pid),'stat').read_text().split()[2]!='Z'
+ except (OSError,IndexError):return False
+while not (R/'stop-tactile').exists():
+ try:
+  for outcome in sorted(R.glob('cases/*/attempts/*/native_outcome.json')):
+   case=outcome.parent
+   if not (case/'recording/recording_complete.json').exists() or (case/'tactile/report.json').exists():continue
+   previous=case/'tactile_launch.json'
+   if previous.exists():
+    receipt=json.loads(previous.read_text())
+    if alive(receipt['pid']):
+     while alive(receipt['pid']):time.sleep(20)
+     continue
+    if (case/'tactile').exists():continue
+   proc=subprocess.run(['python3',str(R/'start_tactile.py'),str(case)],capture_output=True,text=True)
+   if proc.returncode:
+    (case/'tactile_launch_error.txt').write_text(proc.stdout+proc.stderr);continue
+   receipt=json.loads(proc.stdout.strip().splitlines()[-1]);previous.write_text(json.dumps(receipt,indent=2))
+   print('TACTILE_STARTED',case.name,receipt,flush=True)
+   while alive(receipt['pid']):time.sleep(20)
+ except Exception:traceback.print_exc()
+ time.sleep(20)

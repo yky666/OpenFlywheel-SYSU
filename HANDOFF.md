@@ -1,3 +1,7 @@
+## 2026-11-21 OpenFlywheel additive integration candidate
+Pinned public4955995b onto main6fb6cea7 plus preserved Aurora b62b54f0; 90 new paths, six tasks, object/layout/expert tools and additive names. Wuji1f714825 stays separate after aborted24-conflict merge. No shared assets or active GPU/Web runtimes replaced.
+Audited4479 shared object instances/20Room directories/30worktrees; saved18 inert runtime sources and five dirty-worktree patches. Full CPU gate872pass/422subtests/14skip/5fail(two missing-index, three host-only sandbox); inventory/lint pass. Public pull-client gap remains; no new task benchmark admission. Details docs/integrations/openflywheel/20261121/README.md and validation.json.
+
 ## 2026-11-21 Aurora native continuation with Dex1 priors
 All25 latest trials finished without complete native success/fullQA. Counter blue-rack reaches1349controls/lift_dwell but registered sensor housing touches folder; all5cloth cases reach540controls/two-pad acquisition failure after startup collision repair. Keep native geometry/contact/effort criteria unchanged.
 V6 reruns5blue-rack cases with Dex1 per-scene pose/column priors but shallower edge and0.25mm preload; remove recorded column/prefix directives.5phone cases use conservative planning0.3rad/s/0.8rad/s2 below existing0.6/2bounds; native safety limits unchanged.21197 GPUs0/2 plus spare3 continue, exact source manifests recorded; no shared-model edits.

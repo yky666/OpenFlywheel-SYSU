@@ -111,6 +111,14 @@ class TaskEnvCommon:
         self.camera_manager.reset()
         self.capture_manager.reset()
 
+    def sync_granular_visuals(self):
+        """Have the renderer draw the granular grains (GranularObject.sync_fabric_visuals); call once the reset is
+        done, after any step that reloads or re-poses the scene."""
+        for env_objs in getattr(self.scene_manager, "_fluid_objects", []):
+            for obj in env_objs.values():
+                if hasattr(obj, "sync_fabric_visuals"):
+                    obj.sync_fabric_visuals()
+
     def layout_entries(self, key):
         """Per env, its layout's top-level `key` entry, or None."""
         saved = getattr(self.scene_manager.layout_manager, "saved_layouts", None) or [None] * self.num_envs

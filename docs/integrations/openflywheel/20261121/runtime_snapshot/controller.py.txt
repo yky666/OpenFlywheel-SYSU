@@ -1,0 +1,63 @@
+from pathlib import Path
+import concurrent.futures,fcntl,json,os,subprocess,threading,time
+R=Path('/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120')
+OLD=Path.home()/'BanzhiFlywheel-data/runs/aurora_bench_20261116'
+lock=(R/'controller.lock').open('a+');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+jobs=json.loads((R/'progress.json').read_text())['jobs'];mutex=threading.Lock()
+def save():
+ p=R/'progress.tmp';p.write_text(json.dumps(dict(schema='roborsr.aurora_continuation.v1',updated_unix=time.time(),jobs=jobs),ensure_ascii=False,indent=2));p.replace(R/'progress.json')
+def alive(pid):
+ try:return Path('/proc',str(pid),'stat').read_text().split()[2]!='Z'
+ except (OSError,IndexError):return False
+def worker(gpu):
+ while True:
+  with mutex:
+   active=next((x for x in jobs if x['status']=='running' and x.get('gpu')==gpu),None)
+   pending=sorted([x for x in jobs if x['status']=='queued' and (gpu!=3 or x['task'] in {'g1d_fold_towel_twice','g1d_put_phone_into_the_box'})],key=lambda x:(x.get('priority',2),x['scene']!='g1d'))
+   if active is None and not pending:return
+  if active is None:
+   line=subprocess.check_output(['nvidia-smi','--id='+str(gpu),'--query-gpu=memory.free,utilization.gpu','--format=csv,noheader,nounits'],text=True).strip()
+   free,util=map(int,line.split(','))
+   if free<7168 or util>=100:time.sleep(20);continue
+   with mutex:
+    pending=sorted([x for x in jobs if x['status']=='queued' and (gpu!=3 or x['task'] in {'g1d_fold_towel_twice','g1d_put_phone_into_the_box'})],key=lambda x:(x.get('priority',2),x['scene']!='g1d'))
+    if not pending:continue
+    job=pending[0];job.update(status='starting',gpu=gpu);save()
+   env=dict(os.environ,AURORA_PHYSICAL_GPU=str(gpu),AURORA_SPEED_SCALE='1')
+   out=R/'cases'/job['id']/'attempts'/job['attempt']
+   logpath=R/(job['attempt']+'.launcher.log')
+   with logpath.open('w') as log:code=subprocess.run(['python3',str(R/'start_case.py'),job['attempt'],job['scene'],job['task']],stdout=log,stderr=subprocess.STDOUT,env=env).returncode
+   if code or not (out/'launch.json').exists():
+    with mutex:
+     if 'Waiting for' in logpath.read_text():job.update(status='queued',error=None)
+     else:job.update(status='launch_failed',error='Launcher returned '+str(code))
+     save()
+    time.sleep(20);continue
+   receipt=json.loads((out/'launch.json').read_text());pid=receipt['pid']
+   logical=OLD/'cases'/job['id']/'attempts'/job['attempt'];logical.parent.mkdir(parents=True,exist_ok=True)
+   if not logical.exists():logical.symlink_to(out,target_is_directory=True)
+   with mutex:job.update(status='running',pid=pid,started_unix=time.time());save()
+  else:
+   job=active;pid=job['pid'];out=R/'cases'/job['id']/'attempts'/job['attempt']
+  while alive(pid):
+   snapshot={}
+   record=out/'recording/frames.jsonl'
+   if record.exists():
+    try:
+     with record.open('rb') as stream:
+      stream.seek(max(0,record.stat().st_size-262144));lines=stream.read().splitlines()
+     for line in reversed(lines):
+      try:
+       row=json.loads(line);snapshot=dict(live_frames=int(row['frame_id'])+1,last_phase=row['phase']);break
+      except (ValueError,KeyError):continue
+    except OSError:pass
+   with mutex:job.update(heartbeat_unix=time.time(),**snapshot);save()
+   time.sleep(15)
+  outcome=out/'native_outcome.json'
+  with mutex:
+   if outcome.exists():
+    d=json.loads(outcome.read_text());job.update(status='native_finished',frames=d.get('frames',0),native_task_success=d.get('native_task_success',False),standard_qa_passed=False,error=d.get('controller_error'),postprocess_status='pending')
+   else:job.update(status='failed_without_outcome',error='Inspect native.log; no physical result')
+   save()
+with mutex:save()
+with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(worker,[0,2,3]))

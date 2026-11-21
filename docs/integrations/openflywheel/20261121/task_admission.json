@@ -1,0 +1,59 @@
+{
+  "source": "OpenFlywheel 4955995b",
+  "tasks": [
+    {
+      "task": "g1d_handover_anything",
+      "config": "task/RoboDojo/config/g1d_handover_anything.yml",
+      "implementation": "task/RoboDojo/tasks/g1d_handover_anything.py",
+      "collection_plugin": "scripts.datagen.plugins.g1d_handover_anything",
+      "native_status": "not_validated",
+      "standard_qa_status": "not_validated",
+      "formal_benchmark_admission": false
+    },
+    {
+      "task": "g1d_open_anything",
+      "config": "task/RoboDojo/config/g1d_open_anything.yml",
+      "implementation": "task/RoboDojo/tasks/g1d_open_anything.py",
+      "collection_plugin": "scripts.datagen.plugins.g1d_open_anything",
+      "native_status": "not_validated",
+      "standard_qa_status": "not_validated",
+      "formal_benchmark_admission": false
+    },
+    {
+      "task": "g1d_place_anything",
+      "config": "task/RoboDojo/config/g1d_place_anything.yml",
+      "implementation": "task/RoboDojo/tasks/g1d_place_anything.py",
+      "collection_plugin": "scripts.datagen.plugins.g1d_place_anything",
+      "native_status": "not_validated",
+      "standard_qa_status": "not_validated",
+      "formal_benchmark_admission": false
+    },
+    {
+      "task": "g1d_put_anything_in",
+      "config": "task/RoboDojo/config/g1d_put_anything_in.yml",
+      "implementation": "task/RoboDojo/tasks/g1d_put_anything_in.py",
+      "collection_plugin": "scripts.datagen.plugins.g1d_put_anything_in",
+      "native_status": "not_validated",
+      "standard_qa_status": "not_validated",
+      "formal_benchmark_admission": false
+    },
+    {
+      "task": "g1d_sort_anything",
+      "config": "task/RoboDojo/config/g1d_sort_anything.yml",
+      "implementation": "task/RoboDojo/tasks/g1d_sort_anything.py",
+      "collection_plugin": "scripts.datagen.plugins.g1d_sort_anything",
+      "native_status": "not_validated",
+      "standard_qa_status": "not_validated",
+      "formal_benchmark_admission": false
+    },
+    {
+      "task": "g1d_pour_beans_real520",
+      "config": "task/RoboDojo/config/g1d_pour_beans_real520.yml",
+      "implementation": "task/RoboDojo/tasks/g1d_pour_beans_real520.py",
+      "collection_plugin": "scripts.datagen.plugins.g1d_pour_beans_real520",
+      "native_status": "not_validated",
+      "standard_qa_status": "not_validated",
+      "formal_benchmark_admission": false
+    }
+  ]
+}

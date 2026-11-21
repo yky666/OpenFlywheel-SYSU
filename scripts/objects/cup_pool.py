@@ -4,6 +4,9 @@ it is a training cup or one kept for evaluation only.
 
     build  profiles from a cup check run (metrics.json, cavity/<n>.npz) and the cups' metadata.json:
            python scripts/objects/cup_pool.py build --run <check run dir> --assets Assets
+    refine-3d  refine existing profiles in cups.json from the cups' 3D USD meshes (recovers inward cavity bellies,
+               outward bulges, corner radii and recessed inner floors):
+               python scripts/objects/cup_pool.py refine-3d --assets Assets
     split  the evaluation cups: whole families (unseen shapes) plus a share of every other family, ~SHARE in all, of
            the cups the expert can pour (--feasible: a JSON list of cup ids; default all):
            python scripts/objects/cup_pool.py split [--feasible feasible.json]
@@ -75,6 +78,55 @@ def entry(cup_id, record, npz, meta, names=None):
     }
 
 
+def _mesh_triangles(folder):
+    """(points (V, 3), triangles (F, 3)) in the cup root frame from `folder/object.usd*`, or (None, None)."""
+    try:
+        from pxr import Usd, UsdGeom
+    except ImportError:
+        return None, None
+    usds = [folder / n for n in ("object.usdz", "object.usd") if (folder / n).is_file()]
+    if not usds:
+        usds = sorted(p for p in folder.iterdir() if p.suffix in (".usd", ".usda")) if folder.is_dir() else []
+    if not usds:
+        return None, None
+    stage = Usd.Stage.Open(str(usds[0]))
+    if not stage:
+        return None, None
+    cache = UsdGeom.XformCache()
+    vis_v, vis_t, vis_off = [], [], 0
+    col_v, col_t, col_off = [], [], 0
+    for prim in stage.Traverse(Usd.TraverseInstanceProxies()):
+        if not prim.IsA(UsdGeom.Mesh) or UsdGeom.Imageable(prim).ComputePurpose() == UsdGeom.Tokens.guide:
+            continue
+        mesh = UsdGeom.Mesh(prim)
+        pts = np.asarray(mesh.GetPointsAttr().Get() or [], dtype=float)
+        counts = mesh.GetFaceVertexCountsAttr().Get()
+        indices = mesh.GetFaceVertexIndicesAttr().Get()
+        if not len(pts) or not counts or not indices:
+            continue
+        counts_np, idx_np = np.asarray(counts, int), np.asarray(indices, int)
+        starts = np.r_[0, np.cumsum(counts_np)[:-1]]
+        tris = np.asarray(
+            [(idx_np[s], idx_np[s + k], idx_np[s + k + 1]) for s, c in zip(starts, counts_np) for k in range(1, c - 1)],
+            dtype=int,
+        ).reshape(-1, 3)
+        tf = np.asarray(cache.GetLocalToWorldTransform(prim), dtype=float)
+        world = pts @ tf[:3, :3] + tf[3, :3]
+        if "/collision/" in str(prim.GetPath()):
+            col_v.append(world)
+            col_t.append(tris + col_off)
+            col_off += len(world)
+        else:
+            vis_v.append(world)
+            vis_t.append(tris + vis_off)
+            vis_off += len(world)
+    if vis_v:
+        return np.concatenate(vis_v), np.concatenate(vis_t)
+    if col_v:
+        return np.concatenate(col_v), np.concatenate(col_t)
+    return None, None
+
+
 def build(args):
     run = Path(args.run)
     metrics = json.loads((run / "metrics.json").read_text())["cups"]
@@ -86,12 +138,38 @@ def build(args):
         meta = json.loads((folder / "metadata.json").read_text())
         desc = folder / "description.json"
         names = json.loads(desc.read_text(encoding="utf-8")).get("names") if desc.is_file() else None
-        cups[cup_id] = entry(cup_id, record, np.load(run / "cavity" / f"{n:03d}.npz"), meta, names)
+        item = entry(cup_id, record, np.load(run / "cavity" / f"{n:03d}.npz"), meta, names)
+        pts, tris = _mesh_triangles(folder)
+        if pts is not None:
+            prof = cup_profile.refine_from_mesh(item["cavity"], pts, tris)
+            item["cavity"] = prof
+            item["capacity"] = round(cup_profile.capacity(prof))
+            item["volume_ml"] = round(cup_profile.volume(prof) * 1e6)
+            item["loads"] = item["loads"] and prof["z"][0] - prof["bottom"] >= FLOOR_MIN
+        cups[cup_id] = item
     old = json.loads(POOL.read_text()) if POOL.is_file() else {}
     POOL.parent.mkdir(parents=True, exist_ok=True)
     pool = {"source": str(args.run), "cups": cups, "split": old.get("split")}
     POOL.write_text(json.dumps(pool, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{len(cups)} cups -> {POOL.relative_to(ROOT)}")
+
+
+def refine_3d(args):
+    pool = json.loads(POOL.read_text(encoding="utf-8"))
+    refined = 0
+    for cup_id, item in sorted(pool["cups"].items()):
+        folder = Path(args.assets) / "Object" / cup_id
+        pts, tris = _mesh_triangles(folder)
+        if pts is None:
+            continue
+        prof = cup_profile.refine_from_mesh(item["cavity"], pts, tris)
+        item["cavity"] = prof
+        item["capacity"] = round(cup_profile.capacity(prof))
+        item["volume_ml"] = round(cup_profile.volume(prof) * 1e6)
+        item["loads"] = bool(item["loads"]) and prof["z"][0] - prof["bottom"] >= FLOOR_MIN
+        refined += 1
+    POOL.write_text(json.dumps(pool, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"refined {refined}/{len(pool['cups'])} cups -> {POOL.relative_to(ROOT)}")
 
 
 def choose_eval(cups, held_families=HELD_FAMILIES, share=SHARE, seed=SPLIT_SEED):
@@ -142,10 +220,12 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("--run", required=True)
     b.add_argument("--assets", default=str(ROOT / "Assets"))
+    r = sub.add_parser("refine-3d")
+    r.add_argument("--assets", default=str(ROOT / "Assets"))
     s = sub.add_parser("split")
     s.add_argument("--feasible")
     args = parser.parse_args()
-    {"build": build, "split": split}[args.cmd](args)
+    {"build": build, "refine-3d": refine_3d, "split": split}[args.cmd](args)
 
 
 if __name__ == "__main__":

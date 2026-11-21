@@ -1,0 +1,72 @@
+from pathlib import Path
+import argparse
+import gzip
+import json
+from collections import defaultdict
+
+import numpy as np
+import sys
+sys.path.insert(0, str(Path.home() / "BanzhiFlywheel-data/worktrees/aurora-bench-tactile-20261116"))
+from scripts.g1d.xense_gripper.native_recording import unintended_room_contacts
+
+parser = argparse.ArgumentParser()
+parser.add_argument('case', type=Path)
+parser.add_argument('--partial', action='store_true')
+args = parser.parse_args()
+case = args.case.resolve()
+schema = json.loads((case/'recording/scene_schema.json').read_text())
+names = set(schema.get('body_names', []))
+room_pairs = defaultdict(lambda: dict(peak_ns=0., frames=set()))
+pairs = defaultdict(lambda: dict(peak_ns=0., frames=set()))
+unintended = defaultdict(lambda: dict(peak_ns=0., frames=set()))
+task_actors = set(schema.get('native_actor_filters',{}).values())
+with (case/'recording/frames.jsonl').open() as stream:
+    first = json.loads(stream.readline())
+initial = {name:value for name,value in zip(first['joint_names'], first['joint_pos_m_or_rad']) if any(word in name for word in ['shoulder','elbow','wrist','Yaw_Joint'])}
+sidecar = case/'recording'/schema.get('contact_sidecar', 'missing.gz')
+if sidecar.exists():
+    stream = gzip.open(sidecar, 'rt')
+    records = (json.loads(line) for line in stream)
+else:
+    stream = (case/'recording/frames.jsonl').open()
+    records = (dict(frame_id=row['frame_id'], report=row.get('native_contact_report')) for row in (json.loads(line) for line in stream))
+def readable_records():
+    try:
+        yield from records
+    except EOFError:
+        if not args.partial:
+            raise
+
+for record in readable_records():
+    for contact in unintended_room_contacts(record.get('report'), names):
+        pair = (contact['robot_link'], contact['room_actor'])
+        value = room_pairs[pair]
+        value['peak_ns'] = max(value['peak_ns'], contact['impulse_ns'])
+        value['frames'].add(record['frame_id'])
+    for batch in (record.get('report') or {}).get('batches', []):
+        for contact in batch['contacts']:
+            a,b = contact['actor0'],contact['actor1']
+            robot = [actor.split('/')[-1] in names for actor in (a,b)]
+            destination = pairs
+            if not all(robot):
+                forbidden = any(robot[index] and (a,b)[1-index] in task_actors and '_gel_link' not in (a,b)[index] for index in (0,1))
+                if not forbidden:
+                    continue
+                destination = unintended
+            if not any(robot):
+                continue
+            impulse = sum(float(np.linalg.norm(value)) for value in contact['impulses'])
+            if impulse <= 0:
+                continue
+            pair = tuple(sorted([a.split('/')[-1],b.split('/')[-1]]))
+            row = destination[pair]
+            row['peak_ns'] = max(row['peak_ns'],impulse)
+            row['frames'].add(record['frame_id'])
+stream.close()
+rows = [dict(pair=pair,peak_impulse_ns=value['peak_ns'],frames=len(value['frames']),first_frame=min(value['frames']),last_frame=max(value['frames'])) for pair,value in pairs.items()]
+rows.sort(key=lambda row:row['peak_impulse_ns'],reverse=True)
+report = dict(initial_joints=initial, self_pairs=rows, partial=args.partial)
+report['unintended_room_pairs'] = [dict(pair=pair, peak_impulse_ns=value['peak_ns'], frames=len(value['frames']), first_frame=min(value['frames']), last_frame=max(value['frames'])) for pair,value in room_pairs.items()]
+report['unintended_task_pairs'] = sorted([dict(pair=pair,peak_impulse_ns=value['peak_ns'],frames=len(value['frames']),first_frame=min(value['frames']),last_frame=max(value['frames'])) for pair,value in unintended.items()],key=lambda row:row['peak_impulse_ns'],reverse=True)
+(case/('native_contact_audit_partial.json' if args.partial else 'native_contact_audit.json')).write_text(json.dumps(report,indent=2))
+print(json.dumps(report))

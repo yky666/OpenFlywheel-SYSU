@@ -9,7 +9,7 @@ import re
 from typing import Any, List, Literal
 
 import numpy as np
-from omegaconf import DictConfig, OmegaConf, open_dict
+from omegaconf import DictConfig, ListConfig, OmegaConf, open_dict
 from shapely.geometry import box
 import torch
 import transforms3d as t3d
@@ -23,6 +23,26 @@ from utils.transformer import *
 from utils.transformer import _get_link_matrix_from_usd
 
 OBJECT_CONFIG_TYPES = ("Rigid", "Dynamic", "Geometry", "Articulation", "Garment", "Fluid")
+CUP_POOL_PATH = Path(ROOT_DIR) / "real2sim/tasks/g1d_pour_beans_plus/cups.json"
+_CUP_CAVITIES_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _plain(value):
+    """OmegaConf containers as plain dicts and lists, for comparing layout entries."""
+    if isinstance(value, DictConfig | ListConfig):
+        return OmegaConf.to_container(value, resolve=True)
+    return value
+
+
+def _cup_cavities() -> dict[str, dict[str, Any]]:
+    global _CUP_CAVITIES_CACHE
+    if _CUP_CAVITIES_CACHE is None:
+        if CUP_POOL_PATH.is_file():
+            pool = json.loads(CUP_POOL_PATH.read_text(encoding="utf-8")).get("cups", {})
+            _CUP_CAVITIES_CACHE = {cid.split("/", 1)[1]: v["cavity"] for cid, v in pool.items() if "cavity" in v}
+        else:
+            _CUP_CAVITIES_CACHE = {}
+    return _CUP_CAVITIES_CACHE
 
 
 @dataclass
@@ -152,6 +172,41 @@ class LayoutManager:
         env_config = deepcopy(self.saved_layouts[env_idx])
         if env_config is None:
             return None
+        cavities = _cup_cavities()
+        source_cavity = layout_source_cavity = None
+        for cat, inst_list in env_config.get("Rigid", {}).items():
+            for inst in inst_list:
+                cat_idx = inst.get("category_idx")
+                if inst.get("label") == "source_cup" and "cavity" in inst:
+                    layout_source_cavity = deepcopy(inst["cavity"])
+                if "cavity" in inst and cat_idx is not None:
+                    sec = "Clutter" if inst.get("type") == "cluttered" else "Rigid"
+                    latest = cavities.get(f"{sec}/{cat}/{cat_idx:05d}")
+                    if latest is not None:
+                        if isinstance(inst, DictConfig):
+                            with open_dict(inst):
+                                inst["cavity"] = deepcopy(latest)
+                        else:
+                            inst["cavity"] = deepcopy(latest)
+                if inst.get("label") == "source_cup" and "cavity" in inst:
+                    source_cavity = inst["cavity"]
+        if source_cavity is not None:
+            for inst_list in env_config.get("Fluid", {}).values():
+                for inst in inst_list:
+                    phys = inst.get("physics")
+                    # only a pack cavity the layout took from its source cup follows the cup's refreshed profile;
+                    # one a layout set on purpose (pour_beans_real520_sz@v2: the measuring cup's corners kept, 2800
+                    # grains) stays, or pack_fill drops grains (1731 of them, 2026-11-18)
+                    if (
+                        isinstance(phys, ABCMapping)
+                        and "cavity" in phys
+                        and _plain(phys["cavity"]) == _plain(layout_source_cavity)
+                    ):
+                        if isinstance(phys, DictConfig):
+                            with open_dict(phys):
+                                phys["cavity"] = deepcopy(source_cavity)
+                        else:
+                            phys["cavity"] = deepcopy(source_cavity)
         self.clear_layout_state([env_idx])
         for key, value in env_config.items():
             if key in ["Rigid", "Dynamic", "Geometry", "Articulation", "Garment", "Fluid"]:

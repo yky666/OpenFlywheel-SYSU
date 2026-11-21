@@ -1,0 +1,75 @@
+[
+  {
+    "id": "RoboDojo/Geometry/rsr_folder_home/00000",
+    "geometry_files": [
+      "object.usd"
+    ],
+    "metadata": true,
+    "description": true,
+    "source_folder": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Object/RoboDojo/Geometry/rsr_folder_home/00000",
+    "geometry_bytes": 689,
+    "source_files_in_main": [],
+    "source_files_in_openflywheel": []
+  },
+  {
+    "id": "RoboDojo/Geometry/rsr_phone_cradle/00000",
+    "geometry_files": [
+      "object.usd"
+    ],
+    "metadata": true,
+    "description": true,
+    "source_folder": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Object/RoboDojo/Geometry/rsr_phone_cradle/00000",
+    "geometry_bytes": 1712,
+    "source_files_in_main": [],
+    "source_files_in_openflywheel": []
+  },
+  {
+    "id": "RoboDojo/Geometry/rsr_phone_box/00000",
+    "geometry_files": [
+      "object.usd"
+    ],
+    "metadata": true,
+    "description": true,
+    "source_folder": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Object/RoboDojo/Geometry/rsr_phone_box/00000",
+    "geometry_bytes": 3848,
+    "source_files_in_main": [],
+    "source_files_in_openflywheel": []
+  },
+  {
+    "id": "RoboDojo/Rigid/rsr_a4_folder/00000",
+    "geometry_files": [
+      "object.usdz"
+    ],
+    "metadata": true,
+    "description": true,
+    "source_folder": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Object/RoboDojo/Rigid/rsr_a4_folder/00000",
+    "geometry_bytes": 91536,
+    "source_files_in_main": [],
+    "source_files_in_openflywheel": []
+  },
+  {
+    "id": "Real2Sim/Geometry/rsr_target_mat/00000",
+    "geometry_files": [
+      "object.usd"
+    ],
+    "metadata": true,
+    "description": true,
+    "source_folder": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Object/Real2Sim/Geometry/rsr_target_mat/00000",
+    "geometry_bytes": 1001,
+    "source_files_in_main": [],
+    "source_files_in_openflywheel": []
+  },
+  {
+    "id": "Real2Sim/Rigid/file_rack/00000",
+    "geometry_files": [
+      "object.usdz",
+      "object.usda"
+    ],
+    "metadata": true,
+    "description": true,
+    "source_folder": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Object/Real2Sim/Rigid/file_rack/00000",
+    "geometry_bytes": 964726,
+    "source_files_in_main": [],
+    "source_files_in_openflywheel": []
+  }
+]

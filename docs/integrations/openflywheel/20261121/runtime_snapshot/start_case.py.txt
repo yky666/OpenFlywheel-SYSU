@@ -1,0 +1,326 @@
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+import re
+import sys
+import fcntl
+import shutil
+
+base = Path.home() / "BanzhiFlywheel-data"
+root = Path("/21231_data0/yangkaiyuan/roborsr-20847/worktrees/aurora-lite-continuation")
+run = Path("/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120")
+scene = sys.argv[2] if len(sys.argv) > 2 else "g1d"
+if scene not in ("g1d", "g1d_counter", "g1d_lab", "g1d_shenzhen_lab", "g1d_school"):
+    raise ValueError("Unknown registered scene")
+task = sys.argv[3] if len(sys.argv) > 3 else "g1d_pour_beans_cup_to_cup"
+runtime_task = "g1d_folder_return_to_rack" if task == "g1d_folder_return" else task
+policies = {
+    "g1d_pour_beans_cup_to_cup": "scripts.g1d.xense_gripper.expert",
+    "g1d_put_phone_into_the_box": "scripts.g1d.xense_gripper.phone_expert",
+    "g1d_folder_return": "scripts.g1d.xense_gripper.source_expert",
+    "g1d_bimanual_unscrew": "scripts.g1d.xense_gripper.source_expert",
+    "g1d_fold_towel_twice": "scripts.g1d.xense_gripper.cloth_expert",
+}
+if task not in policies:
+    raise ValueError("This task has no executable Aurora adapter yet")
+prefix = "aurora30_cloth_" if task == "g1d_fold_towel_twice" else "aurora30_"
+case_id = f"g1d_aurora_lite_ws__{scene}__{task}"
+
+# Resolve every registered layout asset before reserving GPU capacity.
+layout_file = root / "Assets/Eval_Layout/RoboDojo" / (prefix + scene) / "3400" / (runtime_task + "_0.json")
+layout_preflight = json.loads(layout_file.read_text())
+for section, categories in layout_preflight.items():
+    if section not in {"Rigid", "Dynamic", "Geometry", "Articulation", "Garment", "Fluid"}:
+        continue
+    for category, instances in categories.items():
+        for instance in instances:
+            relative = f"{section}/{category}/{int(instance['category_idx']):05d}"
+            asset = next((root / "Assets/Object" / library / relative for library in ("Real2Sim", "Blocks", "FMB", "RoboDojo") if (root / "Assets/Object" / library / relative).exists()), None)
+            if asset is None or not (asset / "metadata.json").is_file():
+                raise FileNotFoundError("Registered layout asset is incomplete: " + relative)
+            metadata = json.loads((asset / "metadata.json").read_text())
+            if not metadata.get("geometry") or not any((asset / filename).is_file() for filename in ("object.usdz", "object.usd")):
+                raise ValueError("Registered layout geometry is incomplete: " + relative)
+
+lock = (run / "native_launch.lock").open("a")
+fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+source_lock = (run / "native_source.lock").open("a")
+fcntl.flock(source_lock, fcntl.LOCK_EX)
+trial = sys.argv[1] if len(sys.argv) > 1 else None
+if trial and not re.fullmatch("[a-z0-9_]+", trial):
+    raise ValueError("Invalid attempt name")
+out = run / "cases" / case_id
+if trial:
+    out = out / "attempts" / trial
+if out.exists():
+    raise FileExistsError("Preserve the prior attempt before retrying " + str(out))
+cards = subprocess.check_output(
+    ["nvidia-smi", "--query-gpu=index,memory.free", "--format=csv,noheader,nounits"],
+    text=True,
+)
+free = {int(line.split(",")[0]): int(line.split(",")[1]) for line in cards.splitlines()}
+used_lines = subprocess.check_output(
+    [
+        "nvidia-smi",
+        "--query-compute-apps=pid,used_memory",
+        "--format=csv,noheader,nounits",
+    ],
+    text=True,
+)
+used = {}
+for row in used_lines.splitlines():
+    pid, memory = row.split(",")
+    if memory.strip().isdigit():
+        used[int(pid)] = used.get(int(pid), 0) + int(memory)
+for receipt_root in [run / "cases", base / "runs/dex1_bench_speed_20261117/cases"]:
+    for receipt_path in receipt_root.rglob("launch.json"):
+        receipt = json.loads(receipt_path.read_text())
+        pid = receipt["pid"]
+        proc = Path("/proc") / str(pid)
+        try:
+            expected = receipt.get("source", receipt.get("cwd", root))
+            if proc.stat().st_uid != os.getuid() or proc.joinpath("cwd").resolve() != Path(expected).resolve():
+                continue
+            physical_gpu = receipt.get("gpu", receipt.get("physical_gpu"))
+            free[physical_gpu] -= max(0, 7168 - used.get(pid, 0))
+        except (FileNotFoundError, PermissionError):
+            continue
+
+gpu = (
+    int(os.environ["AURORA_PHYSICAL_GPU"])
+    if "AURORA_PHYSICAL_GPU" in os.environ
+    else max((0, 1, 2, 3), key=lambda value: free[value])
+)
+if gpu not in (0, 1, 2, 3):
+    raise ValueError("Unknown physical GPU")
+if free[gpu] < 7168:
+    raise RuntimeError(
+        "Waiting for 7 GiB free on GPU 0–3; observed office/school runs peak below 6 GiB"
+    )
+if os.environ.get("AURORA_LOCAL_STORAGE") == "1":
+    if not trial:
+        raise ValueError("Local native storage requires an explicit attempt ID")
+    physical = Path.home() / "BanzhiFlywheel-local-cache/aurora_bench_20261116/native_cases" / case_id / "attempts" / trial
+    physical.mkdir(parents=True, exist_ok=False)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.symlink_to(physical, target_is_directory=True)
+else:
+    out.mkdir(parents=True)
+attempts = run / "archived_attempts" / case_id
+attempt = 1 + (len(list(attempts.iterdir())) if attempts.exists() else 0)
+run_id = trial or ("aurora_office_cup_v" + str(attempt))
+profiles_path = run / "expert_profiles.json"
+profiles = json.loads(profiles_path.read_text()) if profiles_path.exists() else {}
+profile = dict(profiles.get(scene, {}))
+speed_scale = float(os.environ.get("AURORA_SPEED_SCALE", "2"))
+if not 1 <= speed_scale <= 2.5:
+    raise ValueError("Aurora physical speed scale must be between 1 and 2.5")
+profile["requested_physical_speed_scale"] = speed_scale
+if os.environ.get("CLOTH_REPLAY_SOURCE"):
+    root = Path(os.environ["CLOTH_REPLAY_SOURCE"]) / "frozen_runtime"
+profile["recording_fps"] = 30
+frozen = out / "frozen_runtime"
+frozen.mkdir()
+copy_directories = {"env", "env_cfg", "scripts", "task", "utils", "src"}
+for item in root.iterdir():
+    if item.name.startswith("."):
+        continue
+    destination = frozen / item.name
+    if item.name in copy_directories:
+        shutil.copytree(item, destination, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    else:
+        destination.symlink_to(item.resolve(), target_is_directory=item.is_dir())
+runtime_manifest = {}
+for directory in copy_directories:
+    for source in (frozen / directory).rglob("*"):
+        if source.is_file():
+            runtime_manifest[str(source.relative_to(frozen))] = hashlib.sha256(source.read_bytes()).hexdigest()
+(out / "runtime_manifest.json").write_text(json.dumps(runtime_manifest, indent=2))
+if task == "g1d_put_phone_into_the_box":
+    profile["control_budget_frames"] = 1500
+    profile["source"] = "original_phone_expert with registered Aurora TCP, native gel contacts and jaw-direction mapping"
+if task == "g1d_folder_return":
+    profile["control_budget_frames"] = 3000
+    profile["source"] = "source folder expert with registered tool and native contact judgement"
+if task == "g1d_bimanual_unscrew":
+    profile["control_budget_frames"] = 5400
+    profile["source"] = "source screw expert with registered tool, gel roles and measured native mechanism"
+command = [
+    str(base / "envs/RoboDojo/bin/python"),
+    "-u",
+    "-m",
+    policies[task],
+    "--env_cfg_type",
+    prefix + scene,
+    "--task_name",
+    runtime_task,
+    "--seed",
+    "3400",
+    "--layout_ids",
+    "0",
+    "--allow_train_layouts",
+    "--device",
+    "cuda:0",
+    "--device_id",
+    "0",
+    "--num_envs",
+    "1",
+    "--experience",
+    str(base / "migration-tools/isaacsim51_pick_bucket.kit"),
+]
+environment = dict(
+    os.environ,
+    CUDA_VISIBLE_DEVICES=str(gpu),
+    PYTHONPATH=str(frozen) + ":" + str(frozen / "XPolicyLab"),
+    AURORA_SPEED_SCALE=str(speed_scale),
+    OMNI_KIT_ACCEPT_EULA="YES",
+    PYTHONUNBUFFERED="1",
+    OPENBLAS_NUM_THREADS="1",
+    OMP_NUM_THREADS="1",
+    MKL_NUM_THREADS="1",
+    TMPDIR=str(run / "tmp"),
+    EVAL_NUM="1",
+    ROBODOJO_RUN_ID=run_id,
+    AURORA_EPISODE_DIR=str(out),
+    AURORA_PHYSICAL_GPU=str(gpu),
+    AURORA_MAX_FRAMES=str(max(1500, profile.get("control_budget_frames", 2400))),
+)
+if task == "g1d_put_phone_into_the_box":
+    prior = run / "phone_entry_priors" / (scene + ".json")
+    if prior.exists():
+        environment["ORIGINAL_PHONE_ENTRY_PRIOR"] = str(prior)
+        (out / "entry_prior.json").write_bytes(prior.read_bytes())
+if task == "g1d_folder_return":
+    prior = run / "rack_motion_priors" / (scene + ".json")
+    if prior.exists():
+        saved = out / "rack_motion.json"
+        saved.write_bytes(prior.read_bytes())
+        environment["RACK_MOTION_PROFILE"] = str(saved)
+        profile["rack_motion_profile_sha256"] = hashlib.sha256(saved.read_bytes()).hexdigest()
+if task == "g1d_put_phone_into_the_box":
+    environment["AURORA_PHONE_PLANNING_VELOCITY"] = "0.3"
+    environment["AURORA_PHONE_PLANNING_ACCELERATION"] = "0.8"
+    profile["phone_planning_velocity_rad_s"] = 0.3
+    profile["phone_planning_acceleration_rad_s2"] = 0.8
+environment["AURORA_CUP_GRASP_PITCH_DEG"] = str(profile.get("cup_grasp_pitch_deg", 35))
+environment["AURORA_CLOSURE_STEP_M"] = os.environ.get(
+    "AURORA_CLOSURE_STEP_M", str(profile.get("closure_step_m", 0.001))
+)
+environment["AURORA_CONTROL_BUDGET"] = str(profile.get("control_budget_frames", 600))
+(out / "expert_profile.json").write_text(json.dumps(profile, indent=2))
+sources = [
+    "env/robot_manager/tactile_geometry.py",
+    "env/camera_manager/camera_manager.py",
+    "scripts/g1d/scripted_demo.py",
+    "scripts/g1d/cup_hold.py",
+    "scripts/g1d/xense_gripper/expert.py",
+    "scripts/g1d/xense_gripper/native_recording.py",
+    f"env_cfg/{prefix}{scene}.yml",
+    f"env_cfg/robot/{prefix}{scene}.yml",
+    "env_cfg/camera/aurora30_native.yml",
+    "env_cfg/robot/_robot_info.json",
+]
+snapshot = out / "source"
+sources.extend(
+    [
+        "env/robot_manager/aurora_contract.py",
+        "env/robot_manager/robot_config/g1d_aurora_lite_ws.py",
+    ]
+)
+sources.append("scripts/g1d/bounded_cup_expert.py")
+sources.extend([
+    "scripts/g1d/unscrew_runtime/tabletop_geometry.py",
+    "scripts/g1d/unscrew_runtime/dex_sweep.py",
+    "scripts/g1d/unscrew_runtime/robot.py",
+    "scripts/g1d/unscrew_runtime/tabletop_joint_entry.py",
+])
+if task == "g1d_put_phone_into_the_box":
+    sources.extend([
+        "scripts/g1d/xense_gripper/phone_expert.py",
+        "scripts/datagen/original_phone_expert.py",
+        "scripts/datagen/original_phone_monitor.py",
+        "scripts/datagen/original_phone_contacts.py",
+        "scripts/g1d/unscrew_runtime/tabletop_planner.py",
+        "scripts/g1d/five_scene_tasks.py",
+    ])
+if task == "g1d_folder_return":
+    sources.extend(["scripts/g1d/rack_native.py", "scripts/g1d/folder_rack.py"])
+    sources.append("scripts/g1d/folder_runtime/grasp_prior.json")
+    sources.extend(str(p.relative_to(root)) for p in (root / "scripts/g1d/folder_runtime").glob("*.py"))
+    sources.extend(["scripts/g1d/xense_gripper/folder_expert.py", "scripts/g1d/unscrew_runtime/robot.py", "scripts/g1d/unscrew_runtime/tabletop_planner.py", "scripts/g1d/unscrew_runtime/tabletop_room_clearance.py"])
+if task == "g1d_fold_towel_twice":
+    sources.append("scripts/g1d/xense_gripper/cloth_expert.py")
+    sources.extend(str(p.relative_to(root)) for p in (root / "scripts/g1d/xense_gripper/cloth_runtime").glob("*.py"))
+sources.append("task/RoboDojo/tasks/" + runtime_task + ".py")
+if task in {"g1d_folder_return", "g1d_bimanual_unscrew"}:
+    sources.extend(str(p.relative_to(root)) for p in (root / "scripts/g1d/unscrew_runtime").glob("*.py"))
+    sources.append("scripts/g1d/xense_gripper/source_expert.py")
+snapshot.mkdir()
+manifest = {}
+for name in sources:
+    content = (root / name).read_bytes()
+    destination = snapshot / name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(content)
+    manifest[name] = hashlib.sha256(content).hexdigest()
+(out / "source_manifest.json").write_text(json.dumps(manifest, indent=2))
+asset = (root / "Assets/Robots/g1d_aurora_lite_ws").resolve()
+model_files = ["g1d_aurora_lite_ws.urdf", "model_contract.json", "physics_contract.json", "sha256.json"]
+model_snapshot = out / "source_asset"
+model_snapshot.mkdir()
+for filename in model_files:
+    (model_snapshot / filename).write_bytes((asset / filename).read_bytes())
+layout = root / "Assets/Eval_Layout/RoboDojo" / (prefix + scene) / "3400" / (runtime_task + "_0.json")
+(out / "source_layout.json").write_bytes(layout.read_bytes())
+(out / "layout.json").write_bytes(layout.read_bytes())
+(out / "asset_binding.json").write_text(json.dumps(dict(
+    layout_sha256=hashlib.sha256(layout.read_bytes()).hexdigest(),
+    source_directory=str(asset), model_version=json.loads((asset / "model_contract.json").read_text()).get("model_version"),
+    files={filename: hashlib.sha256((asset / filename).read_bytes()).hexdigest() for filename in model_files},
+), indent=2))
+with (out / "native.log").open("w") as log:
+    process = subprocess.Popen(
+        command,
+        cwd=frozen,
+        env=environment,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+(out / "launch.json").write_text(
+    json.dumps(
+        dict(
+            pid=process.pid,
+            physical_gpu=gpu,
+            run_id=run_id,
+            argv=command,
+            cwd=str(frozen),
+            requested_physical_speed_scale=speed_scale,
+            recording_fps=30,
+            runtime_task=runtime_task,
+            runtime_station=prefix+scene,
+            source_manifest_sha256=hashlib.sha256((out / "source_manifest.json").read_bytes()).hexdigest(),
+            source_revision={"frozen_source_manifest_sha256": hashlib.sha256((out / "source_manifest.json").read_bytes()).hexdigest()},
+            layout_sha256=hashlib.sha256(layout.read_bytes()).hexdigest(),
+            cpu_math_threads=1,
+        ),
+        indent=2,
+    )
+)
+(out / "evidence.json").write_text(
+    json.dumps(
+        dict(
+            id=case_id,
+            status="starting_job",
+            frames=0,
+            native_task_success=None,
+            native_physics_validated=None,
+            standard_qa_passed=None,
+            media=[],
+        ),
+        indent=2,
+    )
+)
+print(json.dumps(dict(pid=process.pid, physical_gpu=gpu, case=case_id)))

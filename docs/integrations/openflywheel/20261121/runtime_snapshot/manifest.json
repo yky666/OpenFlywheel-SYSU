@@ -1,0 +1,149 @@
+{
+  "scope": "Recovery snapshot only. Paths bind isolated runtime, not production entry points. No vendor runtime or credentials included.",
+  "files": [
+    {
+      "file": "audit_case_contacts.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/audit_case_contacts.py",
+      "sha256": "74f509b213bcb4d0e0f2938514020d8f17bc82c20fd6e8bd8951d7ef8407b1a0",
+      "bytes": 3897,
+      "runnable_from_repository": false,
+      "recovery_file": "audit_case_contacts.py.txt"
+    },
+    {
+      "file": "audit_cloth_case.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/audit_cloth_case.py",
+      "sha256": "fba3e60f24a8bc4d950ed5987522d4e19be3c95d032b4ae624fed8a68ff40fae",
+      "bytes": 5095,
+      "runnable_from_repository": false,
+      "recovery_file": "audit_cloth_case.py.txt"
+    },
+    {
+      "file": "cloth_qa_supervisor.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/cloth_qa_supervisor.py",
+      "sha256": "97eb45527f01d1bdd3dac23f8199caa16bda45ee0de289079ab5b9dcd32ff3a1",
+      "bytes": 1241,
+      "runnable_from_repository": false,
+      "recovery_file": "cloth_qa_supervisor.py.txt"
+    },
+    {
+      "file": "complete_case_publication.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/complete_case_publication.py",
+      "sha256": "1c383443078e50ac9490d138cd134ac1938aab1f3e764ecb52fa450394f07f76",
+      "bytes": 1278,
+      "runnable_from_repository": false,
+      "recovery_file": "complete_case_publication.py.txt"
+    },
+    {
+      "file": "controller.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/controller.py",
+      "sha256": "5e1d298833ce89ddd3d814491d40b234b6679e295093bb2fa8830be9c2f952d3",
+      "bytes": 3809,
+      "runnable_from_repository": false,
+      "recovery_file": "controller.py.txt"
+    },
+    {
+      "file": "inspect_recorded_cloth_penetration.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/inspect_recorded_cloth_penetration.py",
+      "sha256": "51c901f47c37f7447b0f4ef3116130b3a920709882fec98fb48449a94e943a7a",
+      "bytes": 2143,
+      "runnable_from_repository": false,
+      "recovery_file": "inspect_recorded_cloth_penetration.py.txt"
+    },
+    {
+      "file": "postprocess_cloth.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/postprocess_cloth.py",
+      "sha256": "b57524c4ace86b3341dfe967be48d7184d7bb8f0b930ff6c3c86281d24a53d97",
+      "bytes": 4462,
+      "runnable_from_repository": false,
+      "recovery_file": "postprocess_cloth.py.txt"
+    },
+    {
+      "file": "publish_native_media.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/publish_native_media.py",
+      "sha256": "771e89c1ba5acdfc92ab687b495baa857146d4b9599c9f9a101064c774573f3f",
+      "bytes": 5776,
+      "runnable_from_repository": false,
+      "recovery_file": "publish_native_media.py.txt"
+    },
+    {
+      "file": "publish_progress.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/publish_progress.py",
+      "sha256": "3f9cc95105ce40ffd7b3d801238f13d7643058e1041fa50330bdfd14404afdeb",
+      "bytes": 2390,
+      "runnable_from_repository": false,
+      "recovery_file": "publish_progress.py.txt"
+    },
+    {
+      "file": "publish_selected_case.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/publish_selected_case.py",
+      "sha256": "03624c8eb128b2c3aa81ece1f7e934c3b07c5e906fe6a0702b42712fd08dc7d6",
+      "bytes": 9073,
+      "runnable_from_repository": false,
+      "recovery_file": "publish_selected_case.py.txt"
+    },
+    {
+      "file": "render_case_touch.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/render_case_touch.py",
+      "sha256": "cb6fa308b6058b50f818f864a3899a35be55db43bc56d4149516da933a0eab38",
+      "bytes": 2563,
+      "runnable_from_repository": false,
+      "recovery_file": "render_case_touch.py.txt"
+    },
+    {
+      "file": "run_cloth_raw_audit.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/run_cloth_raw_audit.py",
+      "sha256": "9839f075f3ab983b7386db50d40004a98c8413c8681fd93d45af4b381c17382a",
+      "bytes": 389,
+      "runnable_from_repository": false,
+      "recovery_file": "run_cloth_raw_audit.py.txt"
+    },
+    {
+      "file": "screen_towel_pad_angles.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/screen_towel_pad_angles.py",
+      "sha256": "4ca5df447102809deaa01ed4e2316e1c88fba715aa4ac6b9a2971aa959c6d86b",
+      "bytes": 2048,
+      "runnable_from_repository": false,
+      "recovery_file": "screen_towel_pad_angles.py.txt"
+    },
+    {
+      "file": "screen_towel_pad_full_20261121.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/screen_towel_pad_full_20261121.py",
+      "sha256": "e49b5e27af8458bcc1440a98c907649a681593a8706e40aefce1c51cda15660e",
+      "bytes": 2088,
+      "runnable_from_repository": false,
+      "recovery_file": "screen_towel_pad_full_20261121.py.txt"
+    },
+    {
+      "file": "search_towel_forehand.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/search_towel_forehand.py",
+      "sha256": "2a8fd06b32aa3ebc28634fcb2f6681e5fc7b45da7f90e3babf1dd7d4ac0cdc39",
+      "bytes": 2927,
+      "runnable_from_repository": false,
+      "recovery_file": "search_towel_forehand.py.txt"
+    },
+    {
+      "file": "start_case.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/start_case.py",
+      "sha256": "8d2c6eae2bf6fb5043d5226a3e89a56c3d346d045c098c24254ed34f6cc698f4",
+      "bytes": 14341,
+      "runnable_from_repository": false,
+      "recovery_file": "start_case.py.txt"
+    },
+    {
+      "file": "start_tactile.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/start_tactile.py",
+      "sha256": "c1a9f061ecd22f7a0716a638e341d27aba0b1a452331733c21b3634cdf29d8f8",
+      "bytes": 2483,
+      "runnable_from_repository": false,
+      "recovery_file": "start_tactile.py.txt"
+    },
+    {
+      "file": "tactile_supervisor.py",
+      "source": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/tactile_supervisor.py",
+      "sha256": "e798b2f0d6f4fb2d64401ceb965dbd18ffe645fb247d6c71ba5e037da8f71ebc",
+      "bytes": 1345,
+      "runnable_from_repository": false,
+      "recovery_file": "tactile_supervisor.py.txt"
+    }
+  ]
+}
