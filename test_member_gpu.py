@@ -3,6 +3,7 @@ from pathlib import Path
 import unittest
 import io
 import json
+import tempfile
 from contextlib import nullcontext
 from unittest.mock import patch
 
@@ -12,6 +13,18 @@ spec.loader.exec_module(runtime)
 
 
 class MemberGPUTests(unittest.TestCase):
+    def setUp(self):
+        # Argument construction is a unit test; use real descriptors in a tiny
+        # public-root fixture rather than depending on a production installation.
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        for name in ['IsaacLab', 'curobo']:
+            (root / 'third_party' / name).mkdir(parents=True)
+        workspace = patch.object(runtime, 'WORKSPACE', root)
+        workspace.start()
+        self.addCleanup(workspace.stop)
+
     def test_inventory_does_not_filter_busy_cards_or_reserve_them(self):
         with patch.object(runtime.subprocess, 'check_output', return_value='0, GPU-aaa\n1, GPU-bbb\n') as query:
             rows = runtime.gpu_inventory()

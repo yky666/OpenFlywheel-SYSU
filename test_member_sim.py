@@ -13,6 +13,12 @@ spec.loader.exec_module(runtime)
 
 
 class MemberSimulationTests(unittest.TestCase):
+    @unittest.skipUnless(
+        (runtime.BASE / 'envs/RoboDojo/bin/python').exists()
+        and (runtime.INSTALL / 'bwrap').exists()
+        and runtime.WORKSPACE.is_dir(),
+        'Requires the installed trusted member sandbox; exercised on 21197',
+    )
     def test_real_namespace_imports_version_and_writable_kit_state(self):
         # Environment path is installed by the trusted runtime, not guessed from a package hierarchy.
         sim = runtime.BASE / 'envs/RoboDojo/lib/python3.11/site-packages/isaacsim'

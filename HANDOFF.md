@@ -1,3 +1,6 @@
+## 2026-11-21 Portable CPU member-sandbox checks
+GPU namespace argument tests now use temporary public dependency directories and real descriptors. The installed-runtime integration test requires the actual trusted sandbox; it still runs on21197 and skips only when that installation is absent. Production namespace/auth/device checks unchanged. OpenFlywheel integration pins this Web revision after validation.
+
 ## 2026-11-20 Current Bench summary and episode-bound tactile
 Dex1 header receives the validated complete five-task child snapshot with same-origin/source checks, replacing frozen20/20. Historical V4 fixture moved into technical history. Aurora multimodal videos are immutable per case/attempt, require exact source/frame binding, and synchronize to expert master playback; missing outputs remain absent.60 Web Python tests and all five JS suites pass; old histories retained.
 
