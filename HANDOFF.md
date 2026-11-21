@@ -1,3 +1,6 @@
+## 2026-11-21 Current school room support identity
+The school cap trial was stopped by two wheel/floor clearance-margin hits with actual_solid_overlap=false. The registered real_scene4_roborsr_current alias was absent from original_floor_path; recognize that exact school alias so the existing intentional wheel support rule applies. No margins, contact limits or support depth changed. All123 xense adapter tests pass; rerun school cap natively with independent QA and RGB.
+
 ## 2026-11-21 Aurora native continuation with Dex1 priors
 All25 latest trials finished without complete native success/fullQA. Counter blue-rack reaches1349controls/lift_dwell but registered sensor housing touches folder; all5cloth cases reach540controls/two-pad acquisition failure after startup collision repair. Keep native geometry/contact/effort criteria unchanged.
 V6 reruns5blue-rack cases with Dex1 per-scene pose/column priors but shallower edge and0.25mm preload; remove recorded column/prefix directives.5phone cases use conservative planning0.3rad/s/0.8rad/s2 below existing0.6/2bounds; native safety limits unchanged.21197 GPUs0/2 plus spare3 continue, exact source manifests recorded; no shared-model edits.
