@@ -1,3 +1,6 @@
+## 2026-11-21 Shared school release and infrastructure progress
+RoboRSR renders the source-provided shared scene release instead of a permanently frozen shared-library warning, while keeping per-task native/QA admission separate. Resource failures have an explicit unjudged label. Existing historical scene snapshots retain their old warning when no publication receipt is present. Native video qualification remains unchanged.
+
 ## 2026-11-21 Portable CPU member-sandbox checks
 GPU namespace argument tests now use temporary public dependency directories and real descriptors. The installed-runtime integration test requires the actual trusted sandbox; it still runs on21197 and skips only when that installation is absent. Production namespace/auth/device checks unchanged. OpenFlywheel integration pins this Web revision after validation.
 
