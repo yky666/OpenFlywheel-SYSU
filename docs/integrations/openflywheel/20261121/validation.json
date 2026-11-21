@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-21",
+  "status": "draft_integration_not_admitted",
+  "checks": {
+    "bash scripts/check.sh": {
+      "passed": 872,
+      "failed": 5,
+      "skipped": 14,
+      "subtests_passed": 422,
+      "seconds": 98.62,
+      "exit_code": 1,
+      "failures": [
+        {
+          "tests": [
+            "test_v2_index_rows",
+            "test_v2_index_sources_of_the_pool"
+          ],
+          "cause": "OpenFlywheel public snapshot lacks scripts/datagen/pick_anything_v2_index.py; not synthesized"
+        },
+        {
+          "tests": [
+            "test_disabled_gpu_namespace_still_hides_devices",
+            "test_namespace_exposes_all_permitted_cards",
+            "test_real_namespace_imports_version_and_writable_kit_state"
+          ],
+          "cause": "21231 does not have the Web member sandbox workspace at /home/yangkaiyuan/BanzhiFlywheel-data/shared-development/BanzhiFlywheel; these host-specific tests also fail in the preserved Aurora baseline"
+        }
+      ]
+    },
+    "task_inventory --format json --check": {
+      "exit_code": 0
+    },
+    "new object and inventory tools": {
+      "passed": 27,
+      "skipped": 3
+    },
+    "fmb canonical table and source inventory": {
+      "passed": 8
+    },
+    "expert version registry tests": {
+      "passed": 4
+    },
+    "ruff and git diff --check": {
+      "exit_code": 0
+    }
+  },
+  "native_gpu_validation": {
+    "run_for_this_integration": false,
+    "new_tasks_admitted": false
+  },
+  "deployment": {
+    "shared_assets_modified": false,
+    "active_gpu_runtimes_replaced": false,
+    "web_deployed": false
+  },
+  "check_environment": {
+    "host": "21231",
+    "verified_lfs_files_materialized": 366,
+    "existing_web_source": "transfer/repo-bounded-anchor/BanzhiFlywheelWeb"
+  }
+}

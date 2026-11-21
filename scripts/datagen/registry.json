@@ -2,6 +2,113 @@
   "about": "Every generated dataset: what it is, how it was made, where it lives. One entry per release or abandoned batch; status released | superseded | incomplete. Update it in the same commit as the HANDOFF entry. location.host is an SSH alias from the maintainers' ~/.ssh/config.",
   "datasets": [
     {
+      "name": "dex1_towel_office_float32_body_v1",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_cloth_float32_v1",
+      "env_cfg": "dex130_cloth_g1d",
+      "episodes": 1,
+      "frames": 1350,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "d53130b3097cc18d889457c7026fea8c782b9416",
+        "dirty": true,
+        "frozen_source_manifest_sha256": "6c8a21e3f3de01a8a22331da627c6fb43552ab200a1bbf97899950a182d8ea81",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_float32_v1",
+        "path": "lerobot/dex1_towel_office_float32_body_v1"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumed1350 recorded commands with native task success. Arm/body and material-node trajectories match exactly, normalized gripper error2.98e-8. All1350 numeric rows and4050 AV1 camera frames verified. Actual execution inputfloat32, recorded phase context and fresh contact-qualified no-slip attachments are explicit. Recorded fingertip/table penetration is zero and all14 registered gripper links stay below0.272mm point intrusion. Supplementary triangle audit across all1350 recorded frames finds30 frames with non-neighbor intersections, including29 first-fold placement/release frames and1 second-approach frame. Formal physical acceptance is incomplete. Physics-substep checks and dataset distribution upload remain pending.",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_counter_body_v1",
+      "status": "incomplete",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_counter_cloth_prior2x_v6",
+      "env_cfg": "dex130_cloth_g1d_counter",
+      "episodes": 1,
+      "frames": 1538,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "9772d22992d91d137f1f88ff3cf955f9719e6be8",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "286856a257a640bcb623ba06363d76d3cf92b247dc2539d35e61e729f938008b",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_counter_cloth_prior2x_v6",
+        "path": "lerobot/dex1_towel_counter_body_v1"
+      },
+      "validation": "Official LeRobot export/readback and independent raw audit passed; every numeric frame and three AV1 streams decoded and counted. Full recorded-action replay consumed 1538 commands exactly, native_task_success=False; complete QA remains incomplete because fresh grasp/normalized gripper state diverges (max 0.02413913 > 0.001).",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations"
+    },
+    {
+      "name": "dex1_towel_shanghai_body_v1",
+      "status": "incomplete",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_lab_cloth_2p5x_v10",
+      "env_cfg": "dex130_cloth_g1d_lab",
+      "episodes": 1,
+      "frames": 1351,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "f386357499cb2daaf4d27ab2bc477d9418599e4a",
+        "dirty": true,
+        "frozen_source_manifest_sha256": "4c0251c463c012771ebd13722be251c607dc5515b8dc25b9e83009d452e70801",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_lab_cloth_2p5x_v10",
+        "path": "lerobot/dex1_towel_shanghai_body_v1"
+      },
+      "validation": "Official LeRobot export/readback and independent raw audit passed; every numeric frame and three AV1 streams decoded and counted. Full recorded-action replay consumed 1351 commands exactly, native_task_success=False; complete QA remains incomplete because fresh grasp/normalized gripper state diverges (max 0.03611774 > 0.001).",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations"
+    },
+    {
+      "name": "dex1_towel_office_body_v1",
+      "status": "incomplete",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_cloth_2p5x_v9",
+      "env_cfg": "dex130_cloth_g1d",
+      "episodes": 1,
+      "frames": 1351,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit 3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "f386357499cb2daaf4d27ab2bc477d9418599e4a",
+        "dirty": true,
+        "frozen_source_manifest_sha256": "c1c5e3d45ed152f80c2acb7f7d4ce14a07862da0766660b201334ddf74a0f891",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_2p5x_v9",
+        "path": "lerobot/dex1_towel_office_body_v1"
+      },
+      "validation": "Official LeRobot export/readback and independent raw audit passed; every numeric frame and three AV1 streams decoded and counted. Full recorded-action replay consumed 1351 commands exactly, native_task_success=True; complete QA remains incomplete because fresh grasp/normalized gripper state diverges (max 0.03874954 > 0.001).",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations"
+    },
+    {
       "name": "rsi_openwam_x5_r6_round04",
       "status": "released",
       "created": "2026-11-02",
@@ -1337,6 +1444,385 @@
       "published": "https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo",
       "validation": "episodes and frames counted per task from meta/episodes of RoboDojo_lerobot_v30_video on 2026-11-03 (3500 / 1856102 in total, as meta/info.json)",
       "notes": "Official RoboDojo training data, read-only, registered so the platform dataset robodojo@v1 can list it."
+    },
+    {
+      "name": "dex1_towel_counter_spread15_body_v3",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_counter_cloth_spread15_v3",
+      "env_cfg": "dex130_cloth_g1d_counter",
+      "episodes": 1,
+      "frames": 1370,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "dc8a42261f4d2d686a612dc6d7a64912ddece042",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "d1c841e38b3440062461970320e8aee05304da03d26d9ec79c23275f0a90ce21",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_counter_cloth_spread15_v3",
+        "path": "lerobot/dex1_towel_counter_spread15_body_v3"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes1370 recorded commands with zero command, arm/body, full-joint and58081-node trajectory differences. Maximum normalized gripper deviation2.98e-8. All1370 numeric rows and4110 AV1 RGB frames verified. Actual execution uses recorded float32-representable values with float64 interpolation inputs and recorded phase context for fresh contact-qualified no-slip attachments. Full14-link gripper inspection stays below0.346mm recorded point intrusion. All1370 recorded triangle frames contain29 intersecting frames around first placement/release, with no recorded second-fold surface crossings. Formal physical acceptance, physics-substep checks and distribution upload remain pending.",
+      "layouts": "one frozen expert-demonstration layout, seed56100 layout0; all scenes used for demonstrations",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_shanghai_retained_first6_tail6_body_v10",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-18",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_lab_cloth_retained_first6_tail6_v10",
+      "env_cfg": "dex130_cloth_g1d_lab",
+      "episodes": 1,
+      "frames": 1358,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "3ef2a8181e01ed544751e40f500a5eb49a5addd7",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "fc3f96968e99c60ba5604aba85829609ffb77cc04daabf0183a59a370e56c303",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_lab_cloth_retained_first6_tail6_v10",
+        "path": "lerobot/dex1_towel_shanghai_retained_first6_tail6_body_v10"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes 1358 recorded commands with zero command, arm/body, full-joint and 58081-node trajectory differences. Maximum normalized gripper deviation is 2.98e-8. All 1358 numeric rows and 4074 decoded AV1 RGB frames are verified. Float32-representable recorded commands execute through float64 interpolation inputs with recorded phase context and fresh contact-qualified no-slip attachments. All 1358 recorded triangle frames have zero self-intersections. The full 14-link gripper inspection remains below 0.290mm point intrusion and excludes the unavailable final post-action joint row. Physics-substep and finite-thickness checks, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_office_retained_continuous_body_v4",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_cloth_retained_continuous_v4",
+      "env_cfg": "dex130_cloth_g1d",
+      "episodes": 1,
+      "frames": 1380,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "4f5e585b24be096b32e5b4a4badc29f9564086d7",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "2370e8bc072f1cd16fe2a434183ed7e54f921ad2711a042c2e1a2f2f6b3e5fb0",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_retained_continuous_v4",
+        "path": "lerobot/dex1_towel_office_retained_continuous_body_v4"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes 1380 recorded commands with zero command, arm/body, full-joint and 58081-node trajectory differences. Maximum normalized gripper deviation is 2.98e-8. All 1380 numeric rows and 4140 decoded AV1 RGB frames are verified. Recorded commands execute through float32 interpolation inputs with recorded phase context and fresh contact-qualified no-slip attachments. All recorded first-fold triangle frames are clear. The full 1380-frame audit finds 25 intersecting frames around second placement and release, with proper transverse crossings confirmed in sampled critical frames. The full 14-link gripper inspection remains below 0.251mm point intrusion and excludes the unavailable final post-action joint row. Physics-substep and finite-thickness checks, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_office_boundary_release_clear6_body_v6",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_cloth_boundary_release_clear6_v6",
+      "env_cfg": "dex130_cloth_g1d",
+      "episodes": 1,
+      "frames": 1386,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "a6ba046e831c9344f921318edacda27ade673a8f",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "6cf112cd2fe4a80aadd7e0ebb29c14d10afa08652b4aafc763899d59e94797f6",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cloth_boundary_release_clear6_v6",
+        "path": "lerobot/dex1_towel_office_boundary_release_clear6_body_v6"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes 1386 recorded commands with zero command, arm/body, full-joint and58081-node trajectory differences. Maximum normalized gripper deviation is2.98e-8. All 1386 numeric rows and 4158 decoded AV1 RGB frames are verified. Full complete source and fresh-replay videos and official three-camera QC are published and hash verified. Recorded triangle inspection covers all 1386 frames and detects 0 intersecting frames. Full14-link gripper inspection peaks at 0.250056mm point intrusion and excludes the unavailable final post-action joint row. Replay preserves recorded phase context and fresh actual-pad-contact-qualified no-slip attachments. Physics-substep and finite-thickness inspection, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_counter_qualified_boundary_body_v7",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_counter_cloth_qualified_boundary_v7",
+      "env_cfg": "dex130_cloth_g1d_counter",
+      "episodes": 1,
+      "frames": 1370,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "a6ba046e831c9344f921318edacda27ade673a8f",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "9e0fd6f0e9bed95ff0353d44392ee8c2d39cd288ab6ab8c4cb53afbf35698336",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_counter_cloth_qualified_boundary_v7",
+        "path": "lerobot/dex1_towel_counter_qualified_boundary_body_v7"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes 1370 recorded commands with zero command, arm/body, full-joint and58081-node trajectory differences. Maximum normalized gripper deviation is2.98e-8. All 1370 numeric rows and 4110 decoded AV1 RGB frames are verified. Full complete source and fresh-replay videos and official three-camera QC are published and hash verified. Recorded triangle inspection covers all 1370 frames and detects 29 intersecting frames. Full14-link gripper inspection peaks at 0.345575mm point intrusion and excludes the unavailable final post-action joint row. Replay preserves recorded phase context and fresh actual-pad-contact-qualified no-slip attachments. Physics-substep and finite-thickness inspection, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_counter_outer_tail6_body_v10",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_counter_cloth_outer_tail6_v10",
+      "env_cfg": "dex130_cloth_g1d_counter",
+      "episodes": 1,
+      "frames": 1314,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "56967a895216ca5b9cee8c4f46f5ee614cb97471",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "c67b756b01334436c865b2bd7a2bd6a92f7b60aa097800fa7c70bcce556d891f",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_counter_cloth_outer_tail6_v10",
+        "path": "lerobot/dex1_towel_counter_outer_tail6_body_v10"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes1314 recorded controls. Command, arm/body, full-joint and58081-node material differences are zero, with normalized gripper deviation at most2.99e-8. All1314 numeric rows and3942 AV1 RGB frames are verified. Complete source/fresh videos and official three-camera QC are published and hash verified. Recorded triangle inspection detects0 intersecting frames. Full14-link hand inspection peaks at0.214407mm point intrusion and excludes the unavailable final post-action joint row. Replay preserves phase context and fresh actual-pad-contact-qualified no-slip attachments. A complete native continuation records180 released frames but independent final error34.573mm fails. The cached runtime success was stale, and independent data QA rejects this continuation. Release/stability repair continues. Physics-substep and finite-thickness inspection, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_shenzhen_full_right_recover8_body_v17",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_shenzhen_lab_cloth_full_right_recover8_v17",
+      "env_cfg": "dex130_cloth_g1d_shenzhen_lab",
+      "episodes": 1,
+      "frames": 1429,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "56967a895216ca5b9cee8c4f46f5ee614cb97471",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "bacd50a8af23905e0bf902894c34fda901beaecabd309c898645678bc71140b4",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_shenzhen_lab_cloth_full_right_recover8_v17",
+        "path": "lerobot/dex1_towel_shenzhen_full_right_recover8_body_v17"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes1429 recorded controls. Command, arm/body, full-joint and58081-node material differences are zero, with normalized gripper deviation at most2.99e-8. All1429 numeric rows and4287 AV1 RGB frames are verified. Complete source/fresh videos and official three-camera QC are published and hash verified. Recorded triangle inspection detects9 intersecting frames. Full14-link hand inspection peaks at0.224566mm point intrusion and excludes the unavailable final post-action joint row. Replay preserves phase context and fresh actual-pad-contact-qualified no-slip attachments. The left second-grasp patch rises13.078mm during retreat. A diagnostic-only continuation exceeds30mm after5s. These require release/stability repair. Physics-substep and finite-thickness inspection, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_school_preserved_first_bodyclear_tail6_v23",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_school_cloth_preserved_first_bodyclear_tail6_v23",
+      "env_cfg": "dex130_cloth_g1d_school",
+      "episodes": 1,
+      "frames": 1309,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "51a940392a9779bb2597f35f427b29722337a697",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "2b0191706ac59657e7622d76674ebcf572025494b82df6bcf5f77c44c5209879",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_school_cloth_preserved_first_bodyclear_tail6_v23",
+        "path": "lerobot/dex1_towel_school_preserved_first_bodyclear_tail6_v23"
+      },
+      "validation": "All five standard QA phases passed. Fresh native replay consumes1309 recorded controls. Command, arm/body, full-joint and58081-node material differences are zero, with normalized gripper deviation at most2.99e-8. All1309 numeric rows and3927 AV1 RGB frames are verified. Complete source/fresh videos and official three-camera QC are published and hash verified. Recorded triangle inspection detects29 intersecting frames. Full14-link hand inspection peaks at0.324629mm point intrusion and excludes the unavailable final post-action joint row. Replay preserves phase context and fresh actual-pad-contact-qualified no-slip attachments. Second-fold native grasps retain61/13 nodes. Left actual-grasp release rise is0.635mm. Intersections occur in27 first-fold frames and2 later approach frames. Physics-substep and finite-thickness inspection, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_towel_shenzhen_clear20_full_settle6_v22",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_fold_towel_twice",
+      "scene": "dex1_g1d_shenzhen_lab_cloth_clear20_full_settle6_v22",
+      "env_cfg": "dex130_cloth_g1d_shenzhen_lab",
+      "episodes": 1,
+      "frames": 1579,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms plus explicit3D body state/action",
+      "acceptance": "cloth_four_layers_body_channels_v1",
+      "code": {
+        "commit": "96a7c71508de3b06799be589bce9634765db9d88",
+        "dirty": false,
+        "frozen_source_manifest_sha256": "c5c0114f8c797cd7dd3e5ee52183610fbb04d3a3c58b4875c3df42f1be0dbe93",
+        "runtime_overrides": true
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_shenzhen_lab_cloth_clear20_full_settle6_v22",
+        "path": "lerobot/dex1_towel_shenzhen_clear20_full_settle6_v22"
+      },
+      "validation": "All five standard data-QA phases pass. Full fresh native replay consumes1579 recorded controls with zero command, arm/body, full-joint and58081-node material differences; normalized gripper error is at most2.99e-8. All1579 numeric rows and4737 decoded AV1 frames are verified. Complete source/fresh52.667s videos include180 released observation frames, and official three-camera QC is published and hash verified. Final material error28.445mm and30 independently recomputed consecutive valid released states pass. Both actual grasp patches rise less than0.001mm. All1579 recorded frames have zero triangle intersections. Full14-link hand inspection peaks at0.224566mm point intrusion and excludes the unavailable final post-action joint row. Native replay retains recorded phase context and contact-qualified no-slip attachments. Physics substeps, finite thickness, formal physical acceptance and distribution upload remain pending.",
+      "layouts": "One frozen expert-demonstration layout with seed56100 layout0. All scenes are used for demonstrations.",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_phone_2p5x_v7_standard_qa_v3",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "office",
+      "env_cfg": "g1d",
+      "episodes": 1,
+      "frames": 393,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "original_platform_native_contacts_cavity_motion_v3",
+      "source_acceptance": "original_platform_native_contacts_cavity_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "8fe6cc969ffa1452fc3cfdc5e96beab6dede80dfdc80829f1647624e511939a1",
+        "audit_commit": "4147c7b03421977ae1b2b0ef829920947d3a443e",
+        "auditor_sha256": "e64fe975f182953ea330030ee08917a909259bb3a9f6d03d478b30cb64914318"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_phone_2p5x_v7",
+        "path": "lerobot/dex1_g1d_phone_2p5x_v7_standard_qa_v3"
+      },
+      "validation": "All five standard data-QA phases pass for 393 recorded controls. Fresh replay consumes all controls, with zero arm-state deviation and normalized gripper deviation below2.99e-8. Three RGB streams and all16D numeric rows are decoded/compared by the official loader. Independent native contact, cavity, geometry, velocity and acceleration checks pass; phone rests inside the box, no robot contact,30 final stable frames. Source recordings and sourcev2 quality remain unchanged. Derivedv3 sidecar records original acceptance and quality SHA256; the source-bound frozen auditor validates the recorded2.5 speed profile. Original fixed0.8rad/s rejection remains preserved. Complete source video is public at native30Hz. Distribution upload and learned-policy evaluation are pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are demonstration scenes.",
+      "source_hdf5_sha256": "4d99abde57eade913281a6725e8f1ec51ea35ef48b3c39628940e25b01884170",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_shenzhen_lab_phone_2p5x_v6_standard_qa_v3",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-19",
+      "task": "g1d_put_phone_into_the_box",
+      "scene": "shenzhen-lab",
+      "env_cfg": "g1d_shenzhen_lab",
+      "episodes": 1,
+      "frames": 431,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "original_platform_native_contacts_cavity_motion_v3",
+      "source_acceptance": "original_platform_native_contacts_cavity_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "51220c7725b2e89529357e8faecc7c6b470794efb7cd54aa7a85645bf7fdfc3e",
+        "audit_commit": "4147c7b03421977ae1b2b0ef829920947d3a443e",
+        "auditor_sha256": "e64fe975f182953ea330030ee08917a909259bb3a9f6d03d478b30cb64914318"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_shenzhen_lab_phone_2p5x_v6",
+        "path": "lerobot/dex1_g1d_shenzhen_lab_phone_2p5x_v6_standard_qa_v3"
+      },
+      "validation": "All five standard data-QA phases pass for 431 recorded controls. Fresh replay consumes all controls, with zero arm-state deviation and normalized gripper deviation below2.99e-8. Three RGB streams and all16D numeric rows are decoded/compared by the official loader. Independent native contact, cavity, geometry, velocity and acceleration checks pass; phone rests inside the box, no robot contact,30 final stable frames. Source recordings and sourcev2 quality remain unchanged. Derivedv3 sidecar records original acceptance and quality SHA256; the source-bound frozen auditor validates the recorded2.5 speed profile. Original fixed0.8rad/s rejection remains preserved. Complete source video is public at native30Hz. Distribution upload and learned-policy evaluation are pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are demonstration scenes.",
+      "source_hdf5_sha256": "a9be1888aa58f986945f512fc8893e643cd1db7ed6d36581686317ff6f3beb8f",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_cup_2p5x_v2_standard_qa",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-20",
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "office",
+      "env_cfg": "g1d_beans_collect",
+      "episodes": 1,
+      "frames": 422,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "native_bimanual_particles_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "8aac781f68d58605ca591993d280da9c159ad43fb58db724cfc79b8b90dcf9db"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_cup_2p5x_v2",
+        "path": "lerobot/dex1_g1d_cup_2p5x_v2_standard_qa"
+      },
+      "validation": "All five standard data-QA phases pass. Complete logged-action native replay consumes422 controls and passes its native task, contact/particle and30-frame stable criteria; maximum recorded state deviation3.43322754e-05 is below0.001. Official conversion verifies every numeric row and all three decoded AV1 streams. Source HDF5 and frozen manifest are SHA256 bound; full native/source and fresh replay videos are published. Dataset distribution and learned-policy evaluation remain pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are used for demonstrations.",
+      "source_hdf5_sha256": "e315211f6ab6d472b62a5f97aaa8d3182ce990ac37c9a6ffd542f4e3c6d61ec2",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
+    },
+    {
+      "name": "dex1_g1d_school_cup_2p5x_v4_standard_qa",
+      "status": "incomplete",
+      "qa_status": "passed",
+      "publication_status": "local_validated",
+      "created": "2026-11-20",
+      "task": "g1d_pour_beans_cup_to_cup",
+      "scene": "school",
+      "env_cfg": "g1d_school_beans_collect",
+      "episodes": 1,
+      "frames": 467,
+      "fps": 30,
+      "format": "LeRobot v3.0 official XPolicyLab converter, AV1, 16D arms and grippers",
+      "acceptance": "native_bimanual_particles_motion_v2",
+      "code": {
+        "commit": null,
+        "frozen_source_manifest_sha256": "355d18fec3dd4ff92ef1f6d613d3a1e0e34f06c783c03a0b601ecb1846ac0e06"
+      },
+      "location": {
+        "host": "21197",
+        "run": "/home/yangkaiyuan/BanzhiFlywheel-data/runs/dex1_bench_speed_20261117/standard_qa/dex1_g1d_school_cup_2p5x_v4",
+        "path": "lerobot/dex1_g1d_school_cup_2p5x_v4_standard_qa"
+      },
+      "validation": "All five standard data-QA phases pass. Complete logged-action native replay consumes467 controls and passes its native task, contact/particle and30-frame stable criteria; maximum recorded state deviation0.000133188086 is below0.001. Official conversion verifies every numeric row and all three decoded AV1 streams. Source HDF5 and frozen manifest are SHA256 bound; full native/source and fresh replay videos are published. Dataset distribution and learned-policy evaluation remain pending.",
+      "layouts": "One frozen seed56100 layout0 expert-demonstration episode. All scenes are used for demonstrations.",
+      "source_hdf5_sha256": "13d16f6c98c8fb0370129ed794bf502102e33f2623843de4ea9afab5382efa49",
+      "evidence": "https://banzhi-school-21197.kaiyuanyang666.workers.dev/roborsr/dex1/data/accelerated.json"
     }
   ]
 }

@@ -1,0 +1,710 @@
+diff --git a/scripts/datagen/cloth_qa.py b/scripts/datagen/cloth_qa.py
+index 8881614f..45b5359d 100644
+--- a/scripts/datagen/cloth_qa.py
++++ b/scripts/datagen/cloth_qa.py
+@@ -30,6 +30,23 @@ def encoded(value):
+     return np.frombuffer(json.dumps(value).encode(), dtype=np.uint8)
+ 
+ 
++def source_binding(source, profile):
++    """Resolve the actual frozen robot; keep Dex1 and Aurora names explicit."""
++    source = Path(source)
++    asset = profile.get("robot_asset", "g1d")
++    filenames = {"g1d": "g1d_dex1.urdf", "g1d_aurora_lite_ws": "g1d_aurora_lite_ws.urdf"}
++    if asset not in filenames:
++        raise ValueError("Unsupported recorded cloth robot")
++    candidates = [
++        (source / name, source / name / "Assets/Robots" / asset / filenames[asset])
++        for name in ("runtime", "frozen_runtime")
++    ]
++    existing = [(root, urdf) for root, urdf in candidates if urdf.is_file()]
++    if len(existing) != 1:
++        raise ValueError("Exactly one frozen source robot is required")
++    return asset, *existing[0]
++
++
+ def audit(privileged, quality):
+     import h5py
+ 
+@@ -99,7 +116,8 @@ def audit(privileged, quality):
+         from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+         from scripts.g1d.xense_gripper.cloth_runtime.corner_robot_guard import RobotCollisionGuard
+ 
+-        urdf = Path(quality["source_case"]) / "runtime/Assets/Robots/g1d/g1d_dex1.urdf"
++        asset, _, urdf = source_binding(quality["source_case"], profile)
++        assert asset == quality["robot_asset_name"]
+         assert digest(urdf) == quality["robot_urdf_sha256"]
+         root = np.eye(4)
+         q = profile["root_rot_wxyz"]
+@@ -141,6 +159,7 @@ def stage(source, run):
+     original = json.loads((source / "episode_000000.json").read_text())
+     layout = json.loads((source / "layout.json").read_text())
+     profile = json.loads((source / "scene_profile.json").read_text())
++    asset, runtime, urdf = source_binding(source, profile)
+     physics = json.loads((source / "cloth_physics.json").read_text())
+     raw = run / "raw/seed56100/episode_000000.hdf5"
+     raw.parent.mkdir(parents=True, exist_ok=False)
+@@ -152,7 +171,7 @@ def stage(source, run):
+     with np.load(source / "trace.npz") as trace:
+         nodes, phases, held = trace["trajectory"], trace["phase"], trace["held"]
+     split = int(np.flatnonzero(np.char.startswith(phases, "second_"))[0])
+-    rest = np.load(source / "runtime/Assets/Object/Real2Sim/Garment/microfiber_towel/00000/mesh.npz")["points"]
++    rest = np.load(runtime / "Assets/Object/Real2Sim/Garment/microfiber_towel/00000/mesh.npz")["points"]
+     with h5py.File(raw, "a") as handle:
+         names = json.loads(handle["additional_info/full_joint_names"][()].decode())
+         states = handle["privileged/full_joint_states"][()]
+@@ -206,7 +225,7 @@ def stage(source, run):
+         instruction=instruction,
+         env_cfg=receipt["runtime_station"],
+         config_name=receipt["runtime_station"],
+-        cameras=list(CAMERAS),
++        cameras=original.get("cameras", list(CAMERAS)),
+         body_state_keys=BODY_KEYS,
+         executed_action_dtype=execution_dtype(source).name,
+         full_joint_names=names,
+@@ -220,8 +239,8 @@ def stage(source, run):
+         source_case=str(source),
+         source_raw_sha256=digest(source / "episode_000000.hdf5"),
+         particle_mass_sum_kg=physics["particle_mass_sum_kg"],
+-        robot_asset_name="g1d",
+-        robot_urdf_sha256=digest(source / "runtime/Assets/Robots/g1d/g1d_dex1.urdf"),
++        robot_asset_name=asset,
++        robot_urdf_sha256=digest(urdf),
+     )
+     raw.with_suffix(".json").write_text(json.dumps(quality, indent=2) + "\n")
+     (run / "collection_config.json").write_text(json.dumps(dict(revision=quality["revision"]), indent=2) + "\n")
+diff --git a/scripts/datagen/export.py b/scripts/datagen/export.py
+index 8ea44ffc..81cb82c0 100644
+--- a/scripts/datagen/export.py
++++ b/scripts/datagen/export.py
+@@ -24,6 +24,7 @@ import numpy as np
+ ROOT = Path(__file__).resolve().parents[2]
+ CONVERTER = ROOT / "XPolicyLab/scripts/transform_lerobot_v30_format.py"
+ CAMERAS = {"cam_high": "cam_head", "cam_left_wrist": "cam_left_wrist", "cam_right_wrist": "cam_right_wrist"}
++DEFAULT_CAMERAS = dict(CAMERAS)
+ SAME = (
+     "task",
+     "plugin",
+@@ -67,12 +68,28 @@ def select(raws, count):
+     return sorted(chosen, key=lambda c: c[1]["env_cfg"])
+ 
+ 
+-def convert(pattern, name, episodes, output):
++def camera_mapping(cameras):
++    if set(cameras) == set(DEFAULT_CAMERAS.values()):
++        return dict(DEFAULT_CAMERAS)
++    import re
++
++    if (
++        not cameras
++        or len(set(cameras)) != len(cameras)
++        or any(not isinstance(camera, str) or not re.fullmatch(r"cam_[a-z0-9_]+", camera) for camera in cameras)
++    ):
++        raise ValueError("Explicit unique native camera names required")
++    return {camera: camera for camera in cameras}
++
++
++def convert(pattern, name, episodes, output, cameras=None):
+     """Run the official converter on data/<pattern>, writing <output>/<name>."""
+     os.environ["HF_LEROBOT_HOME"] = str(output)  # read by lerobot at import
+     spec = importlib.util.spec_from_file_location("transform_lerobot_v30_format", CONVERTER)
+     converter = importlib.util.module_from_spec(spec)
+     spec.loader.exec_module(converter)
++    if cameras is not None:
++        converter.CAMERA_CANDIDATES = {key: [("vision", source, "colors")] for key, source in cameras.items()}
+     # It roots data/ and env_cfg/ at its own resolved path, which is another checkout when XPolicyLab is a symlink
+     # (as in server run dirs): pin both to this repo.
+     converter.DATA_ROOT, converter.ENV_CFG_ROOT = ROOT / "data", ROOT / "env_cfg"
+@@ -112,7 +129,7 @@ def shard_slices(count, shards):
+     return [(i, min(i + size, count)) for i in range(0, count, size)]
+ 
+ 
+-def convert_shards(name, task, chosen, output, shards, workers):
++def convert_shards(name, task, chosen, output, shards, workers, cameras=None):
+     """The converter on contiguous slices of `chosen`, `workers` at a time, joined into <output>/<name> by LeRobot's
+     aggregate_datasets (as rsi_release.convert). The converter's encoder queues are unbounded, so a converter's memory
+     grows with its slice (5056 episodes in 48 slices on 96 cores passed 400 GB): keep slices short."""
+@@ -124,7 +141,7 @@ def convert_shards(name, task, chosen, output, shards, workers):
+     for k, (start, end) in enumerate(shard_slices(len(chosen), shards)):
+         names.append(f"{name}_shard{k:03d}")
+         stage(ROOT / "data" / names[-1], task, chosen[start:end])
+-        jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work))
++        jobs.append((f"{names[-1]}.{task}.*", names[-1], end - start, work, cameras))
+     # Not multiprocessing.Pool: its daemonic workers cannot start LeRobot's image writer processes.
+     spawn = multiprocessing.get_context("spawn")
+     with ProcessPoolExecutor(min(workers, len(jobs)), mp_context=spawn, max_tasks_per_child=1) as pool:
+@@ -272,12 +289,24 @@ def main():
+         parser.error("the runs were collected with different code revisions")
+     config = configs[0] if len(configs) == 1 else dict(revision=configs[0].get("revision"), runs=configs)
+     chosen = select([run / "raw" for run in args.run], args.episodes)
++    global CAMERAS
++    CAMERAS = camera_mapping(chosen[0][1]["cameras"])
++    if set(CAMERAS) != {"cam_high", "cam_left_wrist", "cam_right_wrist"}:
++        import h5py
++
++        for path, quality in chosen:
++            with h5py.File(path, "r") as handle:
++                for source in CAMERAS.values():
++                    key = f"vision/{source}/colors"
++                    if key not in handle or len(handle[key]) != quality["frames"]:
++                        raise ValueError("Missing or incomplete declared native camera " + source)
++
+     task = chosen[0][1]["task"]
+     if args.shards == 1:
+         stage(staging, task, chosen)
+-        convert(f"{args.name}.{task}.*", args.name, args.episodes, output)
++        convert(f"{args.name}.{task}.*", args.name, args.episodes, output, CAMERAS)
+     else:
+-        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards)
++        convert_shards(args.name, task, chosen, output, args.shards, args.workers or args.shards, CAMERAS)
+     verification = verify(dataset_dir, args.name, chosen)
+     shutil.rmtree(staging, ignore_errors=True)
+     (dataset_dir / "collection_config.json").write_text(json.dumps(config, indent=2) + "\n")
+diff --git a/scripts/datagen/original_phone_expert.py b/scripts/datagen/original_phone_expert.py
+index b319af36..eb0c4902 100644
+--- a/scripts/datagen/original_phone_expert.py
++++ b/scripts/datagen/original_phone_expert.py
+@@ -169,6 +169,10 @@ class Expert:
+         )
+         # Plans must fit the same bounds applied by the final motor dispatcher.
+         # Otherwise Limiter clips a certified endpoint after inverse kinematics.
++        # Certify the path at the dispatcher's actual per-control speed cap.
++        # A faster Aurora plan would otherwise be saturated by Limiter and
++        # acquire a discontinuous braking segment before the unchanged guard.
++        planner.velocity = min(planner.velocity, self.limit.dq_max * planner.hz * (1 - 1e-6))
+         dispatch_bounds = self.limit.lim[self.arm.arm_key]
+         planner.limits[:, 0] = np.maximum(planner.limits[:, 0], dispatch_bounds[:, 0] + 1e-6)
+         planner.limits[:, 1] = np.minimum(planner.limits[:, 1], dispatch_bounds[:, 1] - 1e-6)
+diff --git a/scripts/datagen/test_cloth_qa.py b/scripts/datagen/test_cloth_qa.py
+index 692b03aa..d065f802 100644
+--- a/scripts/datagen/test_cloth_qa.py
++++ b/scripts/datagen/test_cloth_qa.py
+@@ -230,3 +230,25 @@ def test_staging_preserves_recorded_execution_type_and_source(tmp_path, monkeypa
+     assert cloth_qa.digest(raw) == before
+     with h5py.File(result["raw"], "r") as handle:
+         assert handle["additional_info/executed_action_dtype"][()].decode() == "float64"
++
++
++def test_cloth_source_binding_uses_actual_aurora_frozen_model(tmp_path):
++    from scripts.datagen.cloth_qa import source_binding
++    from scripts.datagen.export import camera_mapping
++
++    urdf = tmp_path / "frozen_runtime/Assets/Robots/g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
++    urdf.parent.mkdir(parents=True)
++    urdf.write_text("<robot/>")
++    asset, runtime, resolved = source_binding(tmp_path, {"robot_asset": "g1d_aurora_lite_ws"})
++    assert asset == "g1d_aurora_lite_ws" and resolved == urdf
++    assert runtime == tmp_path / "frozen_runtime"
++    assert camera_mapping(["cam_head", "cam_head_right", "cam_third"]) == {
++        "cam_head": "cam_head",
++        "cam_head_right": "cam_head_right",
++        "cam_third": "cam_third",
++    }
++    assert camera_mapping(["cam_head", "cam_left_wrist", "cam_right_wrist"])["cam_high"] == "cam_head"
++    with pytest.raises(ValueError, match="frozen source robot"):
++        source_binding(tmp_path, {"robot_asset": "g1d"})
++    with pytest.raises(ValueError, match="unique native camera"):
++        camera_mapping(["cam_head", "cam_head"])
+diff --git a/scripts/datagen/test_folder_rack_native.py b/scripts/datagen/test_folder_rack_native.py
+index 3eafb2b5..0c057677 100644
+--- a/scripts/datagen/test_folder_rack_native.py
++++ b/scripts/datagen/test_folder_rack_native.py
+@@ -705,3 +705,32 @@ def test_rack_seats_lower_before_release_then_withdraws():
+     assert events[1] == ("rack_pre_release_dwell", 60)
+     assert events[-2][0] == "rack_column_withdraw" and not events[-2][2]
+     assert actions[-1]["phase"] == "rack_final_stability"
++
++
++def test_rack_telemetry_uses_registered_aurora_hand_geometry():
++    from scripts.g1d import rack_native
++    from scripts.g1d.folder_runtime.telemetry import FolderTelemetry
++
++    robot = SimpleNamespace(asset_name="g1d_aurora_lite_ws")
++    points = np.array([[0.0, 0.0, 0.0]])
++    rack = SimpleNamespace(usd_prim_path="/rack")
++    lm = SimpleNamespace(get_instance_name=lambda *args: "file_rack", get_scene_object=lambda *args: rack)
++    env = SimpleNamespace(scene_manager=SimpleNamespace(layout_manager=lm))
++
++    def base_init(self, *args, **kwargs):
++        self.robot = SimpleNamespace(arms=[SimpleNamespace(robot=robot)])
++        self.key = SimpleNamespace(body_names=["right_aurora_positive_gel_link"])
++        view = SimpleNamespace(create_rigid_contact_view=lambda *args, **kwargs: SimpleNamespace(sensor_count=1))
++        self.contact = SimpleNamespace(source=SimpleNamespace(sim_view=view, phone_path="/folder"))
++
++    geometry = SimpleNamespace(colliders=[("right_aurora_positive_gel_link", None, points, None)])
++    with (
++        patch.object(FolderTelemetry, "__init__", base_init),
++        patch.object(rack_native, "rack_binding", return_value={}),
++        patch("scripts.g1d.unscrew_runtime.robot.registered_urdf", return_value="registered.urdf"),
++        patch("env.robot_manager.aurora_contract.planning_collision_contract", return_value={"registered": True}),
++        patch.object(rack_native, "RobotGeometry", return_value=geometry) as build,
++    ):
++        telemetry = RackTelemetry(env, 0.75)
++    build.assert_called_once_with("registered.urdf", margin=0, physics_contract={"registered": True})
++    np.testing.assert_array_equal(telemetry.hand_points[0], points)
+diff --git a/scripts/datagen/test_phone_clearance.py b/scripts/datagen/test_phone_clearance.py
+index d276f46b..d81df00a 100644
+--- a/scripts/datagen/test_phone_clearance.py
++++ b/scripts/datagen/test_phone_clearance.py
+@@ -84,7 +84,7 @@ def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypa
+     allowed = [("right_finger", "phone")]
+     expert = Expert.__new__(Expert)
+     expert.arm, expert.grip = arm, 0.5
+-    expert.limit = SimpleNamespace(lim={"right": bounds})
++    expert.limit = SimpleNamespace(lim={"right": bounds}, dq_max=0.8 / 30)
+     expert.safety = SimpleNamespace(
+         geometry=SimpleNamespace(clear=lambda *args, **kwargs: (True, None)),
+         previous=dict(zip(names, [0.0] * 7)),
+@@ -101,6 +101,8 @@ def test_offset_phone_transfer_certifies_carried_payload_in_joint_space(monkeypa
+ 
+     expert.emit = emit
+     planner = SimpleNamespace(
++        velocity=0.6,
++        hz=30,
+         limits=bounds.copy(),
+         names=names,
+         q=expert.safety.previous,
+diff --git a/scripts/g1d/rack_native.py b/scripts/g1d/rack_native.py
+index 29312fd4..0834a861 100644
+--- a/scripts/g1d/rack_native.py
++++ b/scripts/g1d/rack_native.py
+@@ -167,11 +167,24 @@ class RackTelemetry(FolderTelemetry):
+         )
+         if self.rack_contact.sensor_count != 1:
+             raise RuntimeError("Native folder/rack pair sensor missing")
+-        self.rack_geometry = RobotGeometry(ROOT / "Assets/Robots/g1d/g1d_dex1.urdf")
++        from scripts.g1d.unscrew_runtime.robot import registered_urdf
++
++        robot = self.robot.arms[0].robot
++        path = registered_urdf(robot)
++        contract = None
++        prefix = "right_dex1_"
++        if robot.asset_name == "g1d_aurora_lite_ws":
++            from env.robot_manager.aurora_contract import planning_collision_contract
++
++            contract = planning_collision_contract(path)
++            prefix = "right_aurora_"
++        self.rack_geometry = RobotGeometry(path, margin=0, physics_contract=contract)
+         grouped = {}
+         for name, _, points, _ in self.rack_geometry.colliders:
+-            if name.startswith("right_dex1_"):
++            if name.startswith(prefix):
+                 grouped.setdefault(name, []).append(points)
++        if not grouped:
++            raise RuntimeError("Registered rack hand collision geometry missing")
+         self.hand_points = {self.key.body_names.index(name): np.concatenate(parts) for name, parts in grouped.items()}
+ 
+     def pose(self, label):
+diff --git a/scripts/g1d/xense_gripper/cloth_runtime/first_fold_midline.py b/scripts/g1d/xense_gripper/cloth_runtime/first_fold_midline.py
+index b69e6071..c78f125f 100644
+--- a/scripts/g1d/xense_gripper/cloth_runtime/first_fold_midline.py
++++ b/scripts/g1d/xense_gripper/cloth_runtime/first_fold_midline.py
+@@ -9,7 +9,7 @@ from pathlib import Path
+ import numpy as np
+ from scipy.spatial.transform import Rotation
+ 
+-from .scene_runtime import body_lift, body_pitch
++from .scene_runtime import body_lift, body_pitch, profile
+ 
+ ROOT = Path(os.environ["AURORA_CLOTH_PLAN_DIR"])
+ 
+@@ -43,9 +43,12 @@ def actions(env, demo):
+     for a in arms:
+         for n, c in zip(kin.arm_names("left" if a.arm_key.startswith("left") else "right"), a.cols):
+             kin.joints[n]["limit"] = demo.as_np(data.soft_joint_pos_limits[0, c]).tolist()
++    tool_pitch = float(profile().get("first_tool_pitch_deg", 80))
++    if not np.isfinite(tool_pitch) or not 45 <= tool_pitch <= 90:
++        raise ValueError("First-fold tool pitch must be within the bounded forehand range")
+     rotations = {
+         a: Rotation.from_euler("z", 0 if a.arm_key.startswith("left") else 180, degrees=True)
+-        * Rotation.from_euler("y", 80, degrees=True)
++        * Rotation.from_euler("y", tool_pitch, degrees=True)
+         for a in arms
+     }
+     workspace = json.loads((ROOT / "midline_workspace.json").read_text())
+@@ -59,6 +62,14 @@ def actions(env, demo):
+     def solve(a, point, seed, continuous=False):
+         side = "left" if a.arm_key.startswith("left") else "right"
+         q, error, angle = kin.solve(side, point, rotations[a], seed, continuity_weight=0.001 if continuous else 0.0)
++        if not continuous and (error > 0.003 or angle > 0.04):
++            # Old seed banks belong to a different TCP. Search only the initial
++            # endpoint; swept startup routing still certifies the chosen branch.
++            for alternate in (a.q(), np.array([0, 0, 0, -1, 0, 0, 0], float)):
++                candidate = kin.solve(side, point, rotations[a], alternate)
++                if candidate[1] <= 0.003 and candidate[2] <= 0.04:
++                    q, error, angle = candidate
++                    break
+         if error > 0.003 or angle > 0.04:
+             raise RuntimeError(f"midline IK unreachable {side}: {error}m {angle}rad")
+         return q
+@@ -81,6 +92,9 @@ def actions(env, demo):
+         side = "left" if a.arm_key.startswith("left") else "right"
+         yaw = 0 if side == "left" else 180
+         seed = next(d["joints"][0] for d in workspace if d["side"] == side and d["pitch"] == 0.3 and d["yaw"] == yaw)
++        seed = np.asarray(profile().get("first_start_ik_seeds", {}).get(side, seed), float)
++        if seed.shape != (7,) or not np.isfinite(seed).all():
++            raise ValueError("Finite seven-joint first-fold startup seed required")
+         goals[a] = solve(a, [origin[0] + (-0.14 if side == "left" else 0.14), origin[1] - 0.14, table + 0.085], seed)
+     from .startup_route_guard import choose
+ 
+diff --git a/scripts/g1d/xense_gripper/cloth_runtime/prepare.py b/scripts/g1d/xense_gripper/cloth_runtime/prepare.py
+index 0a6bd3d0..75e7d273 100644
+--- a/scripts/g1d/xense_gripper/cloth_runtime/prepare.py
++++ b/scripts/g1d/xense_gripper/cloth_runtime/prepare.py
+@@ -44,6 +44,15 @@ def prepare(scene, output, robot_asset="g1d_aurora_lite_ws"):
+             mounted = vertices @ transform[:3, :3].T + transform[:3, 3]
+             tips.append(float(mounted[:, 0].max() - model.tcp()))
+             pad_points[side].extend(mounted.tolist())
++    if robot_asset == "g1d_aurora_lite_ws":
++        startup = json.loads((directory / "aurora_startup.json").read_text())
++        seeds = startup["first_start_ik_seeds"]
++        if set(seeds) != {"left", "right"} or any(
++            np.asarray(value).shape != (7,) or not np.isfinite(value).all() for value in seeds.values()
++        ):
++            raise ValueError("Registered Aurora startup requires finite seven-joint seeds")
++        profile["first_tool_pitch_deg"] = startup["first_tool_pitch_deg"]
++        profile["first_start_ik_seeds"] = seeds
+     profile["robot_asset"] = robot_asset
+     profile["robot_identity"] = robot_asset
+     profile["finger_tip_offset_m"] = min(tips)
+diff --git a/scripts/g1d/xense_gripper/cloth_runtime/startup_route_guard.py b/scripts/g1d/xense_gripper/cloth_runtime/startup_route_guard.py
+index b0d32bc0..50df613d 100644
+--- a/scripts/g1d/xense_gripper/cloth_runtime/startup_route_guard.py
++++ b/scripts/g1d/xense_gripper/cloth_runtime/startup_route_guard.py
+@@ -50,8 +50,8 @@ def choose(kin, root, values, initial, goals, names, table, steps=120):
+         reports.append(report)
+         if report["passed"]:
+             return stages, reports
+-    if model.asset_name() == "g1d":
+-        # A direct joint chord can sweep Dex1 fingers through the torso.
++    if model.asset_name() in {"g1d", "g1d_aurora_lite_ws"}:
++        # Direct chords can sweep fingers or flange cameras through the torso/head.
+         # Try outward shoulder postures, certifying every leg at full density.
+         for roll in (0.45, 0.8, 1.1):
+             detour = {side: np.array(joints, copy=True) for side, joints in initial.items()}
+diff --git a/scripts/g1d/xense_gripper/enrich_tactile.py b/scripts/g1d/xense_gripper/enrich_tactile.py
+index bb10a522..3ce39562 100644
+--- a/scripts/g1d/xense_gripper/enrich_tactile.py
++++ b/scripts/g1d/xense_gripper/enrich_tactile.py
+@@ -13,7 +13,7 @@ from env.robot_manager.tactile_features import feature_metadata, simulation_feat
+ from scripts.g1d.xense_gripper.tactile_dataset import verified_recording_frames
+ 
+ 
+-def enrich(recording, tactile, output):
++def enrich(recording, tactile, output, *, write_packets=True, context=None):
+     frames = verified_recording_frames(recording)
+     digest = hashlib.sha256((recording / "frames.jsonl").read_bytes()).hexdigest()
+     report = json.loads((tactile / "report.json").read_text())
+@@ -25,7 +25,8 @@ def enrich(recording, tactile, output):
+         raise ValueError("Tactile recording/source receipt mismatch")
+     bridge = XenseTactileBridge(tactile)
+     output.mkdir(parents=True, exist_ok=False)
+-    (output / "packets").mkdir()
++    if write_packets:
++        (output / "packets").mkdir()
+     reference = None
+     samples = []
+     source_packets = {}
+@@ -36,8 +37,9 @@ def enrich(recording, tactile, output):
+         added = simulation_features(packet, reference)
+         name = f"{frame['frame_id']:05d}.npz"
+         source_packets[name] = hashlib.sha256((tactile / "packets" / name).read_bytes()).hexdigest()
+-        with (output / "packets" / name).open("xb") as stream:
+-            np.savez_compressed(stream, **{**packet, **added})
++        if write_packets:
++            with (output / "packets" / name).open("xb") as stream:
++                np.savez_compressed(stream, **{**packet, **added})
+         pads = {}
+         for i, channel in enumerate(CHANNELS):
+             depth = added["indentation_mm"][i]
+@@ -59,7 +61,9 @@ def enrich(recording, tactile, output):
+         enrichment_source=str(tactile),
+         source_packet_sha256=source_packets,
+         physics_modified=False,
+-        historical_model_revision="V4 contact fixture; not current V7 task acceptance",
++        recording_context=context or {},
++        source_tactile_directory=str(tactile.resolve()),
++        enriched_packets_retained=write_packets,
+     )
+     # Completion is written last, after every aligned frame was verified and enriched.
+     (output / "telemetry.json").write_text(
+@@ -71,6 +75,8 @@ def enrich(recording, tactile, output):
+                 channels=CHANNELS,
+                 source_frames_sha256=digest,
+                 contract=feature_metadata(),
++                recording_context=context or {},
++                source_tactile_directory=str(tactile.resolve()),
+                 samples=samples,
+             )
+         )
+diff --git a/scripts/g1d/xense_gripper/render_tactile_features.py b/scripts/g1d/xense_gripper/render_tactile_features.py
+index 195b2888..451bafaa 100644
+--- a/scripts/g1d/xense_gripper/render_tactile_features.py
++++ b/scripts/g1d/xense_gripper/render_tactile_features.py
+@@ -8,6 +8,9 @@ import subprocess
+ import cv2
+ import numpy as np
+ 
++from env.robot_manager.tactile_bridge import XenseTactileBridge
++from env.robot_manager.tactile_features import simulation_features
++
+ 
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+@@ -18,6 +21,11 @@ def main():
+     channels = data["channels"]
+     samples = data["samples"]
+     fps = round(1 / (samples[1]["time_s"] - samples[0]["time_s"]))
++    context = data.get("recording_context", {})
++    bridge = (
++        None if (args.directory / "packets").exists() else XenseTactileBridge(Path(data["source_tactile_directory"]))
++    )
++    reference = None
+     maximum = max(1e-6, max(p["max_depth_mm"] for s in samples for p in s["pads"].values()))
+     force_scale = max(1, max(abs(x) for s in samples for p in s["pads"].values() for x in p["resultant_force_w_n"]))
+     command = [
+@@ -39,6 +47,8 @@ def main():
+         "-an",
+         "-c:v",
+         "libx264",
++        "-threads",
++        "1",
+         "-crf",
+         "20",
+         "-pix_fmt",
+@@ -55,59 +65,65 @@ def main():
+     try:
+         for frame, sample in enumerate(samples):
+             canvas = np.full((540, 1280, 3), (32, 43, 38), np.uint8)
+-            text(canvas, "SIMULATION | V4 CONTACT FIXTURE | NOT HARDWARE / NOT CURRENT V7 BENCH QA", 15, 24, 0.60)
++            text(canvas, "SIMULATION | " + context.get("case", "SOURCE-BOUND FEM") + " | NOT HARDWARE", 15, 24, 0.60)
+             text(
+                 canvas,
+                 f"t={sample['time_s']:.2f}s  frame={frame}/{len(samples) - 1} | RGB / difference / depth",
+                 15,
+                 48,
+             )
+-            with np.load(args.directory / "packets" / f"{frame:05d}.npz", allow_pickle=False) as packet:
+-                for i, channel in enumerate(channels):
+-                    x = 320 * i + 8
+-                    text(canvas, channel, x, 78, 0.57)
+-                    rgb = packet["fem_rgb"][i][..., ::-1]
+-                    diff = np.abs(packet["image_delta_rgb_i16"][i]).mean(axis=-1)
+-                    diff = cv2.applyColorMap(np.clip(diff * 4, 0, 255).astype(np.uint8), cv2.COLORMAP_TURBO)
+-                    depth = cv2.applyColorMap(
+-                        np.clip(packet["indentation_mm"][i] / maximum * 255, 0, 255).astype(np.uint8),
+-                        cv2.COLORMAP_TURBO,
+-                    )
+-                    for j, image in enumerate((rgb, diff, depth)):
+-                        canvas[95:270, x + 102 * j : x + 102 * j + 100] = cv2.resize(image, (100, 175))
+-                    pad = sample["pads"][channel]
+-                    text(
+-                        canvas,
+-                        f"RMS {pad['image_difference_rms']:.2f} | change {pad['optical_change_fraction'] * 100:.1f}%",
+-                        x,
+-                        294,
+-                    )
+-                    text(
+-                        canvas,
+-                        f"Depth {pad['max_depth_mm']:.4f} mm | contact {pad['contact_area_percent']:.2f}%",
+-                        x,
+-                        318,
+-                    )
+-                    force = pad["resultant_force_w_n"]
+-                    text(canvas, "PhysX resultant WORLD [N]", x, 348)
+-                    text(canvas, "xyz: " + ", ".join(f"{v:.3f}" for v in force), x, 370)
+-                    colors = [(90, 180, 245), (160, 215, 100), (225, 140, 180)]
+-                    for axis in range(3):
+-                        points = np.array(
++            if bridge is None:
++                with np.load(args.directory / "packets" / f"{frame:05d}.npz", allow_pickle=False) as source:
++                    packet = dict(source)
++            else:
++                packet = bridge.observation(sample["frame_id"], sample["time_s"])
++                if reference is None:
++                    reference = {key: packet[key].copy() for key in ("fem_rgb", "fem_marker")}
++                packet = {**packet, **simulation_features(packet, reference)}
++            for i, channel in enumerate(channels):
++                x = 320 * i + 8
++                text(canvas, channel, x, 78, 0.57)
++                rgb = packet["fem_rgb"][i][..., ::-1]
++                diff = np.abs(packet["image_delta_rgb_i16"][i]).mean(axis=-1)
++                diff = cv2.applyColorMap(np.clip(diff * 4, 0, 255).astype(np.uint8), cv2.COLORMAP_TURBO)
++                depth = cv2.applyColorMap(
++                    np.clip(packet["indentation_mm"][i] / maximum * 255, 0, 255).astype(np.uint8),
++                    cv2.COLORMAP_TURBO,
++                )
++                for j, image in enumerate((rgb, diff, depth)):
++                    canvas[95:270, x + 102 * j : x + 102 * j + 100] = cv2.resize(image, (100, 175))
++                pad = sample["pads"][channel]
++                text(
++                    canvas,
++                    f"RMS {pad['image_difference_rms']:.2f} | change {pad['optical_change_fraction'] * 100:.1f}%",
++                    x,
++                    294,
++                )
++                text(
++                    canvas,
++                    f"Depth {pad['max_depth_mm']:.4f} mm | contact {pad['contact_area_percent']:.2f}%",
++                    x,
++                    318,
++                )
++                force = pad["resultant_force_w_n"]
++                text(canvas, "PhysX resultant WORLD [N]", x, 348)
++                text(canvas, "xyz: " + ", ".join(f"{v:.3f}" for v in force), x, 370)
++                colors = [(90, 180, 245), (160, 215, 100), (225, 140, 180)]
++                for axis in range(3):
++                    points = np.array(
++                        [
+                             [
+-                                [
+-                                    x + int(k * 300 / max(1, len(samples) - 1)),
+-                                    430
+-                                    - int(samples[k]["pads"][channel]["resultant_force_w_n"][axis] / force_scale * 42),
+-                                ]
+-                                for k in range(frame + 1)
+-                            ],
+-                            np.int32,
+-                        )
+-                        if len(points) > 1:
+-                            cv2.polylines(canvas, [points], False, colors[axis], 1, cv2.LINE_AA)
+-                    cv2.line(canvas, (x, 430), (x + 300, 430), (90, 100, 90), 1)
+-                    text(canvas, "x / y / z force history; shared SI scale", x, 487, 0.41)
++                                x + int(k * 300 / max(1, len(samples) - 1)),
++                                430 - int(samples[k]["pads"][channel]["resultant_force_w_n"][axis] / force_scale * 42),
++                            ]
++                            for k in range(frame + 1)
++                        ],
++                        np.int32,
++                    )
++                    if len(points) > 1:
++                        cv2.polylines(canvas, [points], False, colors[axis], 1, cv2.LINE_AA)
++                cv2.line(canvas, (x, 430), (x + 300, 430), (90, 100, 90), 1)
++                text(canvas, "x / y / z force history; shared SI scale", x, 487, 0.41)
+             text(
+                 canvas,
+                 f"Fixed depth 0..{maximum:.4f}mm across all frames/pads. Optical change is not calibrated slip.",
+diff --git a/scripts/g1d/xense_gripper/source_expert.py b/scripts/g1d/xense_gripper/source_expert.py
+index b9f5ae3e..752df5fb 100644
+--- a/scripts/g1d/xense_gripper/source_expert.py
++++ b/scripts/g1d/xense_gripper/source_expert.py
+@@ -24,7 +24,7 @@ def native_body_sources(obj, labels):
+ 
+ 
+ def eval_one_episode(TASK_ENV, model_client):
+-    if TASK_ENV.task_name not in {"g1d_folder_return", "g1d_bimanual_unscrew"}:
++    if TASK_ENV.task_name not in {"g1d_folder_return", "g1d_folder_return_to_rack", "g1d_bimanual_unscrew"}:
+         raise ValueError("The source Aurora executor requires its registered folder or screw task")
+     output = Path(os.environ["AURORA_EPISODE_DIR"])
+     recorder = contacts = iterator = None
+@@ -32,14 +32,25 @@ def eval_one_episode(TASK_ENV, model_client):
+     count, completed, failure, rgb_error = 0, False, None, None
+     try:
+         lm = TASK_ENV.scene_manager.layout_manager
+-        if TASK_ENV.task_name == "g1d_folder_return":
+-            from scripts.g1d.folder_runtime.expert import Episode
++        if TASK_ENV.task_name in {"g1d_folder_return", "g1d_folder_return_to_rack"}:
++            if TASK_ENV.task_name == "g1d_folder_return_to_rack":
++                from scripts.g1d.rack_native import Episode
++            else:
++                from scripts.g1d.folder_runtime.expert import Episode
+ 
+             TASK_ENV.ensure_folder_measurements()
+             folder = lm.get_scene_object(0, lm.get_instance_name(0, "folder"))
+-            labels, object_sources = ("folder",), None
++            labels = ("folder", "file_rack") if TASK_ENV.task_name == "g1d_folder_return_to_rack" else ("folder",)
++            object_sources = None
+             first = second = folder.usd_prim_path
+-            instruction = "Pick up the folder with the right gripper, return it to its marked home and release it."
++            instruction = (
++                (
++                    "Pick up the folder with the right gripper, place it in the middle slot "
++                    "of the blue three-slot rack and release it."
++                )
++                if TASK_ENV.task_name == "g1d_folder_return_to_rack"
++                else "Pick up the folder with the right gripper, return it to its marked home and release it."
++            )
+         else:
+             from scripts.g1d.unscrew_runtime.expert import Episode
+ 
+@@ -80,7 +91,7 @@ def eval_one_episode(TASK_ENV, model_client):
+             abort = output / "abort.request.json"
+             if abort.exists():
+                 raise RuntimeError("Aurora source-task attempt interrupted " + abort.read_text())
+-            guard.check(action | body, compliant_closing=True)
++            guard.check(body | action, compliant_closing=True)
+             recorder.sample(action, episode.controller.phase)
+             TASK_ENV.take_action(action)
+             count += 1
+diff --git a/scripts/g1d/xense_gripper/test_cloth_model.py b/scripts/g1d/xense_gripper/test_cloth_model.py
+index 35a9b1db..2b57742c 100644
+--- a/scripts/g1d/xense_gripper/test_cloth_model.py
++++ b/scripts/g1d/xense_gripper/test_cloth_model.py
+@@ -2,6 +2,8 @@
+ 
+ import inspect
+ 
++import pytest
++
+ from scripts.g1d.xense_gripper.cloth_runtime import corner_fold_finish, model
+ 
+ 
+@@ -27,12 +29,13 @@ def test_first_fold_releases_before_lifting_the_material():
+     assert source.index('"first_release"') < source.index('"first_release_lift"')
+ 
+ 
+-def test_dex1_startup_certifies_abduction_detour_after_direct_chords_fail(monkeypatch):
++@pytest.mark.parametrize("asset", ["g1d", "g1d_aurora_lite_ws"])
++def test_registered_startup_certifies_abduction_detour_after_direct_chords_fail(monkeypatch, asset):
+     import numpy as np
+ 
+     from scripts.g1d.xense_gripper.cloth_runtime import startup_route_guard
+ 
+-    monkeypatch.setenv("CLOTH_ROBOT_ASSET", "g1d")
++    monkeypatch.setenv("CLOTH_ROBOT_ASSET", asset)
+     calls = []
+ 
+     def validate(kin, root, values, stages, table, steps):
+diff --git a/scripts/g1d/xense_gripper/test_phone_adapter.py b/scripts/g1d/xense_gripper/test_phone_adapter.py
+index 48fb34b4..856e08e5 100644
+--- a/scripts/g1d/xense_gripper/test_phone_adapter.py
++++ b/scripts/g1d/xense_gripper/test_phone_adapter.py
+@@ -400,3 +400,38 @@ def test_requested_speed_profile_leaves_dex_and_success_sampling_unchanged(monke
+     assert controls(60, aurora) == 30
+     assert controls(1, aurora) == 1
+     assert motion_limits(aurora) == dict(speed_scale=2.0, velocity=2.4, acceleration=16.0)
++
++
++def test_phone_dispatch_speed_cap_avoids_saturation_braking_acceleration():
++    from scripts.g1d.unscrew_runtime.tabletop_joint_entry import certify_joint_path
++
++    class Geometry:
++        def certify_segment(self, *args, **kwargs):
++            return True, dict(samples=1)
++
++    planner = SimpleNamespace(
++        q={"joint": 0.0},
++        names=["joint"],
++        hz=30,
++        speed_scale=2.0,
++        velocity=1.2,
++        acceleration=8.0,
++        limits=np.array([[-2.0, 2.0]]),
++        geometry=Geometry(),
++        base=[],
++        side="right",
++        obstacles=[],
++        carried=[],
++        sigma_min=lambda q: 0.1,
++    )
++    path = np.asarray(certify_joint_path(planner, [[1.5]])["motor"]).ravel()
++    previous = 0.0
++    dispatched = []
++    for target in path:
++        previous += float(np.clip(target - previous, -0.8 / 30, 0.8 / 30))
++        dispatched.append(previous)
++    assert np.abs(np.diff(np.diff(np.r_[0.0, dispatched])) * 30**2).max() > planner.acceleration
++    planner.velocity = min(planner.velocity, 0.8 * (1 - 1e-6))
++    path = np.asarray(certify_joint_path(planner, [[1.5]])["motor"]).ravel()
++    assert np.abs(np.diff(np.r_[0.0, path]) * 30).max() < 0.8
++    assert np.abs(np.diff(np.diff(np.r_[0.0, path])) * 30**2).max() < 8

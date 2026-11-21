@@ -1,0 +1,70 @@
+"""Run the private vendor FEM worker against one completed native recording."""
+
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+
+base = Path.home() / "BanzhiFlywheel-data"
+root = Path("/21231_data0/yangkaiyuan/roborsr-20847/worktrees/aurora-lite-continuation")
+case = Path(sys.argv[1]).resolve()
+native_cache = (Path.home() / "BanzhiFlywheel-local-cache/aurora_bench_20261116/native_cases").resolve()
+legacy_cases = (Path.home() / "BanzhiFlywheel-data/runs/aurora_bench_20261116/cases").resolve()
+current_cases = Path("/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/cases")
+relative_case = case.relative_to(current_cases)
+
+recording = case / "recording"
+follow = "--follow" in sys.argv[2:]
+if follow:
+    if not (recording / "scene_schema.json").exists():
+        raise FileNotFoundError("Native recorder has not initialized")
+else:
+    receipt = json.loads((recording / "recording_complete.json").read_text())
+    if receipt["frames"] < 2:
+        raise ValueError("Recording is incomplete")
+output = case / "tactile"
+if output.exists() or output.is_symlink():
+    raise FileExistsError(output)
+cache_root = Path("/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120/tactile_cache")
+physical_output = cache_root / relative_case
+physical_output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+if physical_output.exists():
+    raise FileExistsError(physical_output)
+output.symlink_to(physical_output, target_is_directory=True)
+runtime = base / "private-vendor/xense/runtime_cp310"
+environment = dict(
+    os.environ,
+    CUDA_VISIBLE_DEVICES="3",
+    PYTHONPATH=str(runtime) + ":" + str(root),
+    LD_LIBRARY_PATH=str(
+        base / "private-vendor/xense/qt-libs/root/usr/lib/x86_64-linux-gnu"
+    ),
+    QT_QPA_PLATFORM="xcb",
+    TMPDIR=str(base / "runs/aurora_bench_20261116/tmp"),
+)
+command = [
+    "xvfb-run",
+    "-a",
+    "-s",
+    "-screen 0 1280x1024x24 +extension GLX",
+    str(base / "envs/aurora-tactile/bin/python"),
+    "-u",
+    str(root / "scripts/g1d/xense_gripper/tactile_worker.py"),
+    "--recording",
+    str(recording),
+    "--out",
+    str(physical_output),
+]
+if follow:
+    command.append("--follow")
+with (case / "tactile.log").open("w") as log:
+    process = subprocess.Popen(
+        command,
+        cwd=root,
+        env=environment,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+print(json.dumps(dict(pid=process.pid, case=str(case))))

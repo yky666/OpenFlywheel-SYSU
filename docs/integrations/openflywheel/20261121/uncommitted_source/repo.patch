@@ -1,0 +1,58 @@
+diff --git a/scripts/internal/verify_install.sh b/scripts/internal/verify_install.sh
+index e983f799..ccb36d06 100755
+--- a/scripts/internal/verify_install.sh
++++ b/scripts/internal/verify_install.sh
+@@ -24,7 +24,7 @@ Options:
+   --env-cfg NAME        env_cfg stem to validate (default: arx_x5)
+   --task NAME           Task name to validate (default: stack_bowls)
+   --ckpt NAME           Optional checkpoint directory under policy checkpoints
+-  --sim-env NAME        Simulator conda env for Isaac imports (default: RoboDojo)
++  --sim-env NAME        Simulator conda env, or active venv fallback (default: RoboDojo)
+   --policy-env NAME     Optional policy conda env to check
+   --summary PATH        Write JSON summary to PATH
+   --skip-isaac          Skip isaacsim/isaaclab import check
+@@ -198,6 +198,11 @@ else
+   record "FAIL" "python import" "cannot import env.global_configs"
+ fi
+ 
++active_sim_python=""
++if [[ "${VIRTUAL_ENV:-}" == */"${sim_env}" && -x "${VIRTUAL_ENV:-}/bin/python" ]]; then
++  active_sim_python="${VIRTUAL_ENV}/bin/python"
++fi
++
+ if [[ "${skip_conda}" == "true" ]]; then
+   record "WARN" "conda envs" "skipped by --skip-conda"
+ elif command -v conda >/dev/null 2>&1; then
+@@ -216,6 +221,15 @@ elif command -v conda >/dev/null 2>&1; then
+   else
+     record "FAIL" "policy conda env" "${policy_env} not found"
+   fi
++elif [[ -n "${active_sim_python}" ]]; then
++  record "PASS" "sim virtual environment" "${active_sim_python}"
++  if [[ -z "${policy_env}" ]]; then
++    record "WARN" "policy conda env" "skipped; pass --policy-env to validate"
++  elif [[ "${policy_env}" == "uv" || "${policy_env}" == */* ]]; then
++    record "WARN" "policy conda env" "policy env is path/uv; conda check skipped"
++  else
++    record "FAIL" "policy conda env" "conda unavailable; cannot check ${policy_env}"
++  fi
+ else
+   record "FAIL" "conda" "conda command not found"
+ fi
+@@ -231,6 +245,16 @@ PY
+   else
+     record "FAIL" "Isaac imports" "isaacsim/isaaclab import failed in ${sim_env}"
+   fi
++elif [[ -n "${active_sim_python}" ]]; then
++  if "${active_sim_python}" - <<'PYTHON'
++import isaacsim  # noqa: F401
++import isaaclab  # noqa: F401
++PYTHON
++  then
++    record "PASS" "Isaac imports" "isaacsim and isaaclab import in ${active_sim_python}"
++  else
++    record "FAIL" "Isaac imports" "isaacsim/isaaclab import failed in ${active_sim_python}"
++  fi
+ else
+   record "FAIL" "Isaac imports" "conda unavailable; cannot check ${sim_env}"
+ fi

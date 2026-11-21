@@ -1,0 +1,37 @@
+{
+  "schema": "roborsr.scene_source.v2",
+  "scene": "real_scene4_school",
+  "asset": "Room/real_scene4/real_scene4.usd",
+  "sha256": "37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877",
+  "source_glb_sha256": "c6ead955158c1aa8a04ba311271ee48f4a3f4502c45d66e13d5d0d71ecb1527a",
+  "source_room": "real_scene4_preview_recovered",
+  "panels": 4,
+  "mesh_count": 97,
+  "ceiling_light_paths": [
+    "/Scene/Lights/CeilingPanel_0",
+    "/Scene/Lights/CeilingPanel_1",
+    "/Scene/Lights/CeilingPanel_2",
+    "/Scene/Lights/CeilingPanel_3"
+  ],
+  "table_bounds_m": [
+    [
+      -0.5322643518447876,
+      -0.29802244901657104,
+      0.7470947504043579
+    ],
+    [
+      0.5322643518447876,
+      0.29802244901657104,
+      0.7628421783447266
+    ]
+  ],
+  "native_verified": true,
+  "native_run": "g1d_school_latest_c",
+  "independent_audit_passed": true,
+  "recorded_action_replay_verified": true,
+  "benchmark_asset": "Room/real_scene4_roborsr_current/real_scene4_roborsr_current.usd",
+  "benchmark_source": "published platform source snapshot, isolated versioned room alias",
+  "default_asset": "Room/real_scene4/real_scene4.usd",
+  "source_snapshot": "source_snapshot/current.usd",
+  "validation_scope": "Existing scene geometry validation only; does not certify Wuji/Aurora task success"
+}

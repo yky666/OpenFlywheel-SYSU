@@ -47,8 +47,15 @@ CAPTURE_KEYS = (
     "enable_tiled",
     "colorize_depth",
     "default_frequency",
+    "capture_every_render",
     "annotator",
 )
+
+
+def pop_capture_frequency(config):
+    """Consume capture scheduling keys before iterating named cameras."""
+    frequency = config.pop("default_frequency", None)
+    return None if config.pop("capture_every_render", False) else frequency
 
 
 def split_camera_config(init_config):

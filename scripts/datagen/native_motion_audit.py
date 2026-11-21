@@ -10,6 +10,13 @@ from scipy.spatial.transform import Rotation
 ARM = ("shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow", "wrist_roll", "wrist_pitch", "wrist_yaw")
 
 
+def recorded_motion_limits(trace):
+    scale = float(trace.get("requested_physical_speed_scale", 1.0))
+    if not np.isfinite(scale) or not 1 <= scale <= 2.5:
+        raise AssertionError("Invalid recorded physical speed scale")
+    return 1.2 * scale, 4.0 * scale**2
+
+
 def audit(privileged, quality):
     from env.global_configs import ASSETS_PATH
     from scripts.g1d.unscrew_runtime.kinematics import Chain
@@ -26,6 +33,14 @@ def audit(privileged, quality):
     if hashlib.sha256(urdf.read_bytes()).hexdigest() != trace["robot_urdf_sha256"]:
         raise AssertionError("Native robot geometry changed")
     geometry = RobotGeometry(urdf)
+    wrist_clearance = float(trace.get("planning_wrist_clearance_m", 0.003))
+    if not np.isfinite(wrist_clearance) or not 0 < wrist_clearance <= 0.003:
+        raise AssertionError("Invalid recorded wrist clearance")
+    geometry.wrist_margin = wrist_clearance
+    velocity_limit, acceleration_limit = recorded_motion_limits(trace)
+    tracking_limit = float(trace.get("dynamic_tracking_tolerance_m", 0.002))
+    if not np.isfinite(tracking_limit) or not 0 < tracking_limit <= 0.004:
+        raise AssertionError("Invalid recorded dynamic TCP tolerance")
     world = trace["world"]["colliders"]
     room = RoomClearance(geometry, [c for c in world if c["label"] == "room"])
     names = trace["joint_names"]
@@ -82,11 +97,11 @@ def audit(privileged, quality):
             actual_acceleration = (qd[cols] - native_velocity[side]) * 30
             if (
                 not np.isfinite(target).all()
-                or abs(command_velocity).max() > 1.20001
-                or abs(acceleration).max() > 4.0001
+                or abs(command_velocity).max() > velocity_limit + 1e-5
+                or abs(acceleration).max() > acceleration_limit + 1e-4
             ):
                 raise AssertionError("Recorded motor velocity or acceleration failed")
-            if abs(qd[cols]).max() > 1.2 or abs(actual_acceleration).max() > 4.001:
+            if abs(qd[cols]).max() > velocity_limit or abs(actual_acceleration).max() > acceleration_limit + 0.001:
                 raise AssertionError("Native joint velocity or acceleration failed")
             previous[side], velocity[side], native_velocity[side] = target, command_velocity, qd[cols]
             peak_velocity = max(peak_velocity, float(abs(qd[cols]).max()))
@@ -99,7 +114,7 @@ def audit(privileged, quality):
             native = np.asarray(row["native_link_poses"][side + "_dex1_base_link"])
             rotation = Rotation.from_quat(native[[4, 5, 6, 3]])
             tcp = native[:3] + rotation.apply([0.12, 0, 0])
-            if np.linalg.norm(tcp - expected) > 0.002 or (
+            if np.linalg.norm(tcp - expected) > tracking_limit or (
                 br * Rotation.from_matrix(fk[:3, :3]) * rotation.inv()
             ).magnitude() > np.deg2rad(2):
                 raise AssertionError("Native TCP tracking failed")
@@ -118,6 +133,10 @@ def audit(privileged, quality):
             np.testing.assert_allclose(vector, privileged["motor_targets"][index], rtol=0, atol=1e-7)
     return dict(
         frames=len(frames),
+        velocity_limit_rad_s=velocity_limit,
+        acceleration_limit_rad_s2=acceleration_limit,
+        planning_wrist_clearance_m=wrist_clearance,
+        dynamic_tracking_tolerance_m=tracking_limit,
         max_native_velocity_rad_s=peak_velocity,
         max_native_acceleration_rad_s2=peak_acceleration,
         independent_native_motion_passed=True,

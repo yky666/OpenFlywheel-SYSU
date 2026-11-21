@@ -1,5 +1,6 @@
 """Bounded, continuous-branch desktop arm plans; no simulator writes."""
 
+import os
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -66,6 +67,8 @@ class TabletopPlanner:
         carried=(),
         wrist_caps=(1.2, 1.1),
         native_limits=None,
+        tool_link=None,
+        tcp_reach=0.12,
     ):
         self.carried = list(carried)
         self.geometry = geometry
@@ -74,8 +77,11 @@ class TabletopPlanner:
         self.side = side
         self.obstacles = list(obstacles)
         self.hz = hz
-        self.velocity = velocity
-        self.acceleration = acceleration
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.speed_scale = speed_scale(geometry.urdf.stem)
+        self.velocity = velocity * self.speed_scale
+        self.acceleration = acceleration * self.speed_scale**2
         self.names = [
             side + "_" + n + "_joint"
             for n in (
@@ -88,18 +94,27 @@ class TabletopPlanner:
                 "wrist_yaw",
             )
         ]
-        self.chain = Chain(geometry.urdf, "torso_link", side + "_dex1_base_link", self.names)
+        self.tcp_reach = float(tcp_reach)
+        if not np.isfinite(self.tcp_reach) or self.tcp_reach <= 0:
+            raise ValueError("Invalid tool TCP reach")
+        self.chain = Chain(geometry.urdf, "torso_link", tool_link or side + "_dex1_base_link", self.names)
         root = ET.parse(geometry.urdf).getroot()
         defs = {j.get("name"): j for j in root.findall("joint")}
+        registered_velocity = min(
+            float(defs[name].find("limit").get("velocity", str(self.velocity))) for name in self.names
+        )
+        self.velocity = min(self.velocity, registered_velocity)
         self.limits = joint_bounds(
             [[float(defs[n].find("limit").get(k)) for k in ("lower", "upper")] for n in self.names],
             self.names,
             native_limits,
         )
-        if side == "left":
-            self.limits[1, 0] = max(self.limits[1, 0], 0.15)
-        else:
-            self.limits[1, 1] = min(self.limits[1, 1], -0.15)
+        hardware_bounds = geometry.urdf.stem == "g1d_dex1" and os.environ.get("DEX1_HARDWARE_LIMITS") == "1"
+        if not hardware_bounds:
+            if side == "left":
+                self.limits[1, 0] = max(self.limits[1, 0], 0.15)
+            else:
+                self.limits[1, 1] = min(self.limits[1, 1], -0.15)
         # Optional task heuristics narrow the URDF bounds; None still keeps the
         # complete URDF joint margin, dynamics, singularity and geometry checks.
         if wrist_caps is not None:
@@ -113,7 +128,7 @@ class TabletopPlanner:
 
     def tcp(self, q):
         fk = self.chain.fk(q)
-        return self.bp + self.br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0]), self.br * Rotation.from_matrix(
+        return self.bp + self.br.apply(fk[:3, 3] + fk[:3, :3] @ [self.tcp_reach, 0, 0]), self.br * Rotation.from_matrix(
             fk[:3, :3]
         )
 
@@ -140,7 +155,7 @@ class TabletopPlanner:
             point = np.asarray(point, float)
             p0, r0 = self.tcp(q)
             start = q.copy()
-            n = max(2, int(count))
+            n = max(2, int(np.ceil(count / getattr(self, "speed_scale", 1.0))))
             planned = None
             if orbit is not None:
                 pend, rend = axial_orbit(p0, r0, **orbit, progress=1.0)
@@ -175,7 +190,13 @@ class TabletopPlanner:
                         unreached = dict(kind="empty_dynamic_joint_bounds", leg=leg, tick=tick)
                         break
                     target, error = self.chain.solve(
-                        seed, self.br.inv().apply(p - self.bp), self.br.inv() * r, lower, upper, restarts=False
+                        seed,
+                        self.br.inv().apply(p - self.bp),
+                        self.br.inv() * r,
+                        lower,
+                        upper,
+                        pad=self.tcp_reach,
+                        restarts=False,
                     )
 
                     actual, actual_r = self.tcp(target)
@@ -198,6 +219,10 @@ class TabletopPlanner:
                     print("[tabletop planner]", unreached, "retry samples", n, flush=True)
                     n = int(np.ceil(n * 1.5))
                     continue
+                # Include the next stationary command in the certified rate
+                # envelope. IK endpoint tolerance can leave a nonzero terminal
+                # joint velocity even with a smooth Cartesian time law.
+                candidate.append(candidate[-1].copy())
                 values = np.vstack([start, candidate])
                 vel = np.diff(values, axis=0) * self.hz
                 acc = np.diff(np.vstack([prev_v, vel]), axis=0) * self.hz

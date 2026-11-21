@@ -8,7 +8,7 @@ import transforms3d as t3d
 
 from env.reward_manager import block_checks
 from env.reward_manager.pattern_match import pattern_built
-from scripts.objects import cup_profile, measuring_cup_shape, round_cup_shape
+from scripts.objects import cup_profile, handover_anything, measuring_cup_shape, place_anything, round_cup_shape
 from utils.transformer import *
 
 if TYPE_CHECKING:
@@ -1526,22 +1526,37 @@ class Func_Parser:
     def is_pick_bucket_complete(self, args):
         return float(self.env.pick_bucket_complete(args["env_idx"]))
 
+    def _gripper_opening(self, robot, env_idx):
+        """`robot`'s gripper 0 closed .. 1 open, as obs_manager._measured_grippers (G1-D's Dex1-1 closes on positive
+        q, sign -1); a dexterous hand's hand_openness."""
+        open_val = self.robot_manager.get_end_effector_real_val(robot=robot, env_idx_list=[env_idx])[env_idx]
+        if hasattr(robot, "hand_openness"):  # dexterous hand: radian joints, no scalar aperture
+            return robot.hand_openness(open_val)
+        open_val = np.mean(open_val) if isinstance(open_val, list | np.ndarray) else open_val
+        lo, hi = robot.gripper_scale
+        return (open_val - lo) / (hi - lo) if robot.gripper_move["sign"] == 1 else (hi - open_val) / (hi - lo)
+
     def is_all_gripper_open(self, args):
         env_idx = args["env_idx"]
         open_threshold = args["open_threshold"]
         for robot in self.robot_manager.robot_list:
+            if robot.type == "target" and self._gripper_opening(robot, env_idx) < open_threshold:
+                return 0.0
+        return 1.0
+
+    def is_held_by_both(self, args):
+        """Every target arm holds something (scripts/objects/handover_anything.py held: both finger pads pressing,
+        the jaw not shut) while object `label`'s centre is `air` above where it started."""
+        env_idx = args["env_idx"]
+        inst_name = self.layout_manager.get_instance_name(label=args["label"], env_idx=env_idx)
+        pos, _ = self.layout_manager.get_instance_pose(inst_name=inst_name, env_idx=env_idx)
+        if pos[2] - self.pre_state[env_idx][inst_name]["pose"][2] <= args["air"]:
+            return 0.0
+        for robot in self.robot_manager.robot_list:
             if robot.type != "target":
                 continue
-            open_val = self.robot_manager.get_end_effector_real_val(robot=robot, env_idx_list=[env_idx])[env_idx]
-            if hasattr(robot, "hand_openness"):  # dexterous hand: radian joints, no scalar aperture
-                if robot.hand_openness(open_val) < open_threshold:
-                    return 0.0
-                continue
-            open_val = np.mean(open_val) if isinstance(open_val, list | np.ndarray) else open_val
-            lo, hi = robot.gripper_scale
-            # 0 closed .. 1 open, as obs_manager._measured_grippers: G1-D's Dex1-1 closes on positive q (sign -1)
-            val = (open_val - lo) / (hi - lo) if robot.gripper_move["sign"] == 1 else (hi - open_val) / (hi - lo)
-            if val < open_threshold:
+            forces = self.robot_manager.get_gripper_force(robot, [env_idx])
+            if forces is None or not handover_anything.held(self._gripper_opening(robot, env_idx), forces[env_idx]):
                 return 0.0
         return 1.0
 
@@ -1749,6 +1764,13 @@ class Func_Parser:
             if xy_dis < threshold:
                 return 1.0
         return 0.0
+
+    def is_joint_opened(self, args):
+        env_idx = args["env_idx"]
+        inst_name = self.layout_manager.get_instance_name(label=args["label"], env_idx=env_idx)
+        inst = self.layout_manager.get_scene_object(inst_name=inst_name, env_idx=env_idx)
+        position = inst.get_joint_info(args["joint"])["position"]
+        return 1.0 if args["sign"] * (position - args["closed"]) >= args["goal"] else 0.0
 
     def is_joint_position_below_ratio(self, args):
         env_idx = args["env_idx"]
@@ -2004,6 +2026,28 @@ class Func_Parser:
         pos, _ = self._block_pose(args["env_idx"], args["label"])
         return float(np.linalg.norm(pos[:2] - np.asarray(args["xy"], dtype=float)) < args["tol"])
 
+    def is_placed_in_receptacle(self, args):
+        """Object `label` on the support / in the container `receptacle` (its layout entry's "receptacle" geometry,
+        scripts/objects/place_anything.py placed; a support: `label` within X_TILT of orientation `x_quat0`) and the
+        receptacle upright (place_anything.Y_TILT)."""
+        env_idx, lm = args["env_idx"], self.layout_manager
+
+        def get(label):
+            inst = lm.get_instance_name(label=label, env_idx=env_idx)
+            pos, quat = lm.get_instance_pose(inst_name=inst, env_idx=env_idx)
+            pos, quat = np.asarray(pos, dtype=float).reshape(-1)[:3], np.asarray(quat, dtype=float).reshape(-1)[:4]
+            return lm.get_scene_object(inst_name=inst, env_idx=env_idx), pos.tolist(), quat.tolist()
+
+        x, x_pos, x_quat = get(args["label"])
+        y, y_pos, y_quat = get(args["receptacle"])
+        geom = y.instance_config.get("receptacle")
+        if not geom:
+            return 0.0
+        scale = float(np.asarray(getattr(y, "scale", (1.0, 1.0, 1.0)), dtype=float).reshape(-1)[0])
+        size = x.instance_config["physics"]["size"]
+        ok = place_anything.placed(geom["kind"], geom, scale, x_pos, x_quat, size, y_pos, y_quat, args.get("x_quat0"))
+        return float(ok and place_anything.tilt_deg(y_quat) <= place_anything.Y_TILT)
+
     def is_fluid_fill_in_range(self, args):
         """Fluid `label_A` fills round cup `label_B` (its layout entry's "cavity", round_cup_shape) to a share of the
         cup's capacity within `fill`, with at most `spill_max` of what left measuring cup `label_C` outside both."""
@@ -2063,6 +2107,12 @@ class Func_Parser:
         pos, quat = np.asarray(pos, dtype=float).reshape(-1)[:3], np.asarray(quat, dtype=float).reshape(-1)[:4]
         scale = float(np.asarray(getattr(cup, "scale", (1.0, 1.0, 1.0)), dtype=float).reshape(-1)[0])
         inside = cup_profile.in_cavity(points, pos, quat, profile, scale)
+        # a layout's Generalization.pour.target_fill: a fill of the target cup's own capacity (of the beans when fewer)
+        pour = ((lm.saved_layouts[env_idx] or {}).get("Generalization") or {}).get("pour") or {}
+        if pour.get("target_fill") is not None:
+            cap = cup_profile.capacity(profile, scale, getattr(fluid, "grain", None))
+            need = cup_profile.fill_need(float(pour["target_fill"]), cap, len(points))
+            return 1.0 if need > 0 and inside.sum() >= need else 0.0
         return 1.0 if inside.mean() >= args["share"] else 0.0
 
     def is_A_functional_point_close_to_B_functional_point(self, args):

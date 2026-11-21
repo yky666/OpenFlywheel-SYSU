@@ -1,0 +1,38 @@
+import sys
+sys.path.insert(0,"/data0/yangkaiyuan/roborsr-20847/worktrees/aurora-lite-continuation")
+from pathlib import Path
+import os,json,numpy as np
+from scipy.spatial.transform import Rotation
+R=Path('/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120')
+case=next(R.glob('cases/*__g1d_lab__*fold_towel_twice/attempts/*asset_v2'));plan=case/'plan'
+os.environ.update(CLOTH_ROBOT_ASSET='g1d_aurora_lite_ws',TWOFOLD_SCENE_PROFILE=str(plan/'scene_profile.json'),AURORA_CLOTH_PLAN_DIR=str(plan))
+from scripts.g1d.xense_gripper.cloth_runtime import scan_workspace as kin
+from scripts.g1d.xense_gripper.cloth_runtime.corner_robot_guard import RobotCollisionGuard
+from scripts.g1d.xense_gripper.cloth_runtime.startup_route_guard import choose
+p=json.loads((plan/'scene_profile.json').read_text())
+with (case/'recording/frames.jsonl').open() as stream:
+ for line in stream:row=json.loads(line)
+kin.DEFAULT.update(dict(zip(row['joint_names'],row['joint_pos_m_or_rad'])))
+initial={s:np.array([kin.DEFAULT[n] for n in kin.arm_names(s)]) for s in ['left','right']}
+guard=RobotCollisionGuard(kin,plan,p);candidates={s:[] for s in initial};reject=[]
+for tilt in [55,60,65,70]:
+ for side,dx,yaw in [('left',-.14,0),('right',.14,180)]:
+  point=np.array(p['towel_center_m'])+[dx,-.14,.084];rot=Rotation.from_euler('z',yaw,degrees=True)*Rotation.from_euler('y',tilt,degrees=True)
+  seeds=[initial[side],np.array([0,0,0,-1,0,0,0]),np.array([0,.8 if side=='left' else -.8,0,-.8,0,0,0]),np.array([-1,1 if side=='left' else -1,-1 if side=='left' else 1,-.7,0,0,0])]
+  for seed in seeds:
+   q,e,ang=kin.solve(side,point,rot,seed)
+   if e>.003 or ang>.04:continue
+   state=dict(kin.DEFAULT,**dict(zip(kin.arm_names(side),q)));proof=guard.validate([state],table_clearance=.005)
+   if proof['passed']:candidates[side].append(dict(tilt=tilt,q=q.tolist(),proof=proof,score=float(np.linalg.norm(q-initial[side]))))
+   else:reject.append(dict(tilt=tilt,side=side,reason=proof))
+(R/'towel_startup_pose_candidates.json').write_text(json.dumps(dict(candidates=candidates,rejections=reject,native_validated=False),indent=2));print('CANDIDATES',{s:len(v) for s,v in candidates.items()},flush=True)
+for tilt in [55,60,65,70]:
+ pairs={s:sorted([x for x in v if x['tilt']==tilt],key=lambda x:x['score'])[:2] for s,v in candidates.items()}
+ for left in pairs['left']:
+  for right in pairs['right']:
+   goals={'left':np.array(left['q']),'right':np.array(right['q'])}
+   try:stages,reports=choose(kin,plan,dict(kin.DEFAULT),initial,goals,kin.arm_names,p['table_height_m'])
+   except RuntimeError:continue
+   proof=dict(passed=True,tilt=tilt,goals={s:q.tolist() for s,q in goals.items()},stages=[{s:q.tolist() for s,q in stage.items()} for stage in stages],reports=reports,native_validated=False)
+   (R/'towel_startup_pose_route.json').write_text(json.dumps(proof,indent=2));print(json.dumps(proof));raise SystemExit
+print('NO_CERTIFIED_ROUTE',flush=True)

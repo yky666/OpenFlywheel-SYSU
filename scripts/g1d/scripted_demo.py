@@ -13,6 +13,13 @@ under policy name "scripted_demo".
     g1d_pour_beans_measuring_cups  the same with the 500 ml (source) and 400 ml measuring cups
     g1d_general_pickup        top-down grasp across the target's narrow side, lift 15 cm
     g1d_pick_anything         the same for the named object among others, at the grip yaw of its spot, lift 13 cm
+    g1d_place_anything        g1d_pick_anything's grasp, carried onto the named support's face and let go
+    g1d_put_anything_in       the same into the named container, let go with the fingertips just above its top
+    g1d_handover_anything     the hand on the named object's side takes it off-centre from the top and holds it level
+                              in front of the chest, the other hand takes the other end from the top, the first lets
+                              go and backs off, the second sets it on the named support on its side
+    g1d_open_anything         the named door / drawer / lid: the handle taken from the front, the hand then following
+                              the part's own arc or slide until it is open, held there
     g1d_stack_blocks          stack the two outer blocks on the middle one, each with the arm on its side; arms back
     g1d_build_block_pattern   the card's block pattern (scripts/objects/block_patterns.py) about its build space,
                               bottom-up: each block picked top-down by the arm on its side, turned to its place with the
@@ -28,9 +35,11 @@ Usage (sim env, repo root):
 """
 
 import itertools
+import os
 from pathlib import Path
 import runpy
 import sys
+import zlib
 
 import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
@@ -43,9 +52,13 @@ from scripts.objects import (
     block_atomic,  # noqa: E402
     block_patterns,  # noqa: E402
     block_sorting,  # noqa: E402
+    cup_handle,  # noqa: E402
     cup_profile,  # noqa: E402
+    handover_anything,  # noqa: E402
     measuring_cup_shape as cup_shape,  # noqa: E402
+    open_anything,  # noqa: E402
     pick_anything,  # noqa: E402
+    place_anything,  # noqa: E402
     plastic_mug_shape as mug_shape,  # noqa: E402
     round_cup_shape,  # noqa: E402
 )
@@ -140,6 +153,24 @@ HALF_MEET, HALF_LIFT, HALF_RIM_DOWN = (0.033, 0.407), 0.12, {"plastic_cup": 0.03
 # leave per action
 PLUS_RIM_DOWN, PLUS_RIM_MIN, PLUS_PAD, PLUS_SLOPE = (0.4, 0.25), 0.02, 0.02, 10
 PLUS_PITCH, PLUS_TALL = (CUP_PITCH, 20), 0.14
+# Front of dex1_model_base_link in dex1_base_link (m: x, |y|, z): the palm (body_collision_36) and wrist-camera shell
+# (housing_collision_00). Pitched down, they sit ~4 cm behind PAD_REACH and hit a wide or deep-grasped cup's near rim
+# before the pads close; keep the grip clear of them, backing off at most PLUS_PAD_AHEAD (pads end 24.8 mm ahead).
+PLUS_PALM = np.vstack(
+    [
+        np.c_[np.full(15, 0.0738), np.full(15, 0.014), np.linspace(-0.0335, 0.0335, 15)],
+        np.c_[np.full(9, 0.0760), np.full(9, 0.007), np.linspace(0.0440, 0.0767, 9)],
+    ]
+)
+PLUS_PAD_AHEAD, PLUS_PALM_CLEAR = 0.010, 0.002
+# A cup whose grasp entry has mode "handle" (and its handle, scripts/objects/cup_handle.py) is held by the handle as
+# the jug is: fingers forward through the hole, HANDLE_PITCH deg down, the handle pointing out along the closing axis
+# (the mouth tips away from it), the inner finger centred between the bar and the body, HANDLE_CLEAR at most either
+# side of it. Level fingers at the cups' places ask the wrist pitch past its limit (URDF reach probe 2026-11-05: the
+# grasp point 1.7-4 cm short, the cups pushed off; 0 from 10 deg down). The hole holds the tilted finger, its height
+# plus the drop over the bar's width, with HANDLE_FIT to spare (m) each way at the cup's scale. Grasp exam 2026-11-05:
+# 32% of the handle grasps held (the pads turn about the curved bar), so no grasps.json entry uses it
+HANDLE_PITCH, HANDLE_CLEAR, HANDLE_FIT = 10, 0.0125, 0.001
 PLUS_MOUTH, PLUS_LIFT, PLUS_STALL, PLUS_SURGE = 0.215, (0.05, 0.12), 60, 0.015
 # The source cup's tilt from its cavity: a bean at any height leaves once the wall from there to the rim slopes down,
 # tilt > 90 deg - the least wall flare over >= PLUS_CHORD of height + atan(grain friction 0.3, the "min" combine of
@@ -156,11 +187,6 @@ PLUS_PITCHES, PLUS_ROLL_NEED, PLUS_ROLL_SPARE, PLUS_ROLL_MAX = (25, 20), 160.0, 
 # PLUS_SLOW_RATE of C2C_TILT_RATE
 PLUS_SURGE_MOUTH, PLUS_SURGE_GRAINS, PLUS_WEAK = 0.045, (1.5, 12.0), 0.25
 PLUS_SLOW, PLUS_SLOW_RATE = np.deg2rad(95), 0.5
-# A surge rolls the cup back C2C_TILT_RATE times how many surges leave per action, at most PLUS_SURGE_BACK times, and
-# drops the lip to PLUS_CLEAR_MIN over the rim: a heap that slides at once (rigid beans, 32 GPU partitions,
-# 2026-11-10: 5 -> 45 grains an action in 4 actions at a steady 99 deg) outran a back-off of one rate and flew over
-# the far rim
-PLUS_SURGE_BACK = 4.0
 # Spills (privileged: a grain out of both cavities, PLUS_SPILL_DROP under the target rim, off its mouth): each new one
 # rolls the cup back PLUS_SPILL_BACK and holds the tilt PLUS_SPILL_CALM actions, lowers the lip PLUS_SPILL_LOWER (to
 # PLUS_CLEAR_MIN over the rim) and moves the lip target PLUS_AIM_GAIN of the spill's offset along the pour back toward
@@ -177,11 +203,84 @@ PLUS_SPILL_LOWER, PLUS_CLEAR_MIN, PLUS_AIM_GAIN, PLUS_AIM_STEP, PLUS_AIM = 0.003
 # jolts the cup PLUS_SHAKE along the pour and back, PLUS_SHAKE_ACTS actions, up to PLUS_SHAKES times (office
 # feasibility 2026-11-04: beans left in the source 1.6 -> 0.7 an episode)
 PLUS_SHAKES, PLUS_SHAKE, PLUS_SHAKE_ACTS = 3, 0.008, 12
+# The pour starts from how the source sits in the hand as measured then (crept a few degrees on the way, the arm
+# ~4 mm under its command): its first command stepped the hand 11 mm in one action (p90 21 mm, in every grasp-exam
+# episode; 10-20 m/s^2 just as the roll starts, where most source slips began; 2026-11-06). That step from the carry's
+# last command is eased out (smoothstep) over PLUS_HANDOVER actions, the lip feedback held meanwhile
+PLUS_HANDOVER = 20
+# Arm.ik's one damped least-squares step from the measured joints moved a joint up to 80 deg in one action (the held
+# source arm's steps are 5.9 deg at p99). Capped joint by joint at PLUS_JOINT_STEP (V3a exam, 2026-11-06), 80 of 344
+# episodes still rode the cap and held the source in 57% (76% without): lifting from a grasp near a singular pose (a
+# 6 cm lift swung the elbow 60 deg; the elbow alone clipped, the hand's path bent and tipped the cup), the carry
+# across, and a joint at its limit, whose column dropped out of the solve and back every action (the arm chattered
+# +-6 deg to the end, beans thrown out). The plus task scales the whole joint step down to PLUS_JOINT_STEP (rad),
+# weighs a joint down to PLUS_LIMIT_FLOOR within PLUS_LIMIT_ZONE (rad) of a limit instead (plus_dls), and damps up to
+# PLUS_DAMP_MAX once the weighted Jacobian's smallest singular value is under PLUS_SINGULAR (~2% of the frames)
+PLUS_JOINT_STEP = np.deg2rad(6.0)
+PLUS_LIMIT_ZONE, PLUS_LIMIT_FLOOR = np.deg2rad(10.0), 0.05
+PLUS_SINGULAR, PLUS_DAMP_MAX = 0.04, 0.06
+# Of the source cups V3b dropped or slipped (A/B, 2026-11-07), 20 of 34 had started turning in the hand before any tilt
+# (12 within 26 actions of lifting off: the 6 cm lift took 12 actions, 2 m/s2 at its ends), the held ones turned 0.5
+# deg median and the failed 6 deg by the pour; most others turned where the roll jumped: 2 deg an action from rest, the
+# spill feedback's 2 deg back in one action, the end shake's +-8 mm square wave (14-28 m/s2). The plus task lifts the
+# first C2C_RAISE over at least PLUS_LIFT_ACTS actions, eases its moves with zero acceleration at both ends (quintic),
+# changes the roll rate by at most PLUS_ROLL_ACCEL (rad per action, per action) and shakes in a sine of
+# PLUS_SHAKE_PERIOD actions under a half-sine envelope
+PLUS_LIFT_ACTS, PLUS_ROLL_ACCEL, PLUS_SHAKE_PERIOD = 30, np.deg2rad(0.4), 6
+# The beans thrown off the source mouth were the main loss of 16 of the 37 V3b pours under 95% (confirmation exam,
+# 2026-11-07), the hand at 4-7 m/s2 as they left, and V3c's too: every spill moved the lip target PLUS_AIM_STEP along
+# the pour and PLUS_SPILL_LOWER down in one action, and the spills, seen some actions late, fell on both sides of the
+# mouth, so the lip swung +-2 cm a few actions apart. The plus task moves the lip target once a spell (a spill after
+# PLUS_SPILL_CALM actions without one) and eases the lip to it, its rate changing by at most PLUS_LIP_ACCEL (m per
+# action, per action), up to PLUS_LIP_RATE
+PLUS_LIP_ACCEL, PLUS_LIP_RATE = 0.0003, 0.001
+# The plus task's spill feedback acts on predicted spills: a bean out of both cups above the target rim plane, falling
+# from where it is at its velocity over the last action (PLUS_ACTION_DT s, an action per recorded frame) under
+# gravity, lands on that plane past the inner mouth radius plus PLUS_PREDICT_PAD (m; a grain radius in: it hits the
+# rim). Recorded V3c / V3d pours (96, 2026-11-09): the beans lost over the source mouth crossed the rim plane beside
+# the mouth (43%) or short of its near rim (36%) more than past its far rim (21%), the more the wider the source mouth
+# than the target's (lost 0.5% of the beans at radius ratio < 0.8, 8.3% over 1.5); one new predicted bean fired in all
+# 30 pours that lost >= 2%, 6 actions (median) before the first spilled bean reached the spill test, before all but
+# 1 of their 947 lost beans had left the source, and in 18 of the 43 pours that lost none
+PLUS_ACTION_DT, PLUS_PREDICT_PAD, GRAVITY = 1 / 30, -0.003, 9.81
+# Only beans falling faster than PLUS_PREDICT_FALL (m/s; a free fall reaches 0.33 in an action, a bean the tilting cup
+# carries ~0.05) count: V4 (gen exam 2801, 2026-11-09) took beans resting on the source rim, landing short of the near
+# rim at no speed, for a spill every few actions and held a 321-bean pour under 90 deg until the step limit. Falling:
+# fired in 12 of the 43 clean pours, 1 action each (10.5 unfalling), still in all 30 lossy ones, 4 actions ahead. A
+# falling bean due within PLUS_PREDICT_WARN (m) of that radius holds the tilt: in 1.2% of the clean pours' actions,
+# 16.6% of the lossy ones'
+PLUS_PREDICT_FALL, PLUS_PREDICT_WARN = 0.1, 0.005
+# The stream coming: the beans in the source that, moving on at their velocity in its frame over the last action for
+# PLUS_FORECAST actions, are out of its cavity, per action. The pre-tilt ends, and the tilt only goes on, while it is
+# weak too: a heap sliding to the lip shows in it before it leaves (V3d / V4b / V4c gen pours, 324, 2026-11-10: over
+# the weak level a median 7 actions before a slug over the target mouth's surge set in, 3 or more in 92% of the 507
+# slugs; the measured flow 2, 49%); the two hold the tilt in 36% / 40% of the actions of the pours losing < 1%
+PLUS_FORECAST = 6
+# The predictions above cost time: a wide source over a narrow target sends a bean near the rim every few actions, and
+# each held the tilt (V4c, hard exam 2802, 2026-11-10: 5 of 53 pours at the step limit, 67 predicted spells in one
+# that lost 5 beans). Once the pour falls behind its pace (under PLUS_PACE x the share of the actions left at its
+# start, counted from PLUS_PACE_ONSET of the beans gone and PLUS_PACE_GRACE actions on), only seen spills hold the
+# tilt, as before them. Replayed on the V4c logs: behind in none of 108 gen pours, in the 5 hard ones (at 9-43% poured).
+# Beans out of both cups as the pour starts (a full cup leaks in the carry) neither count as poured nor hold the tilt,
+# and neither do beans leaving the source through its wall, more than PLUS_WALL (m, cup at scale 1) under its spill
+# level: holding the tilt for them only keeps the heap on the wall longer (V4e, gen 2801 layout 15: rolled back at
+# 32-56 deg for 4 such beans, poured 1051 frames, 39 of the 48 lost beans went through the wall; V3d 656, 17 lost)
+PLUS_PACE, PLUS_PACE_ONSET, PLUS_PACE_GRACE, PLUS_WALL = 1.2, 0.02, 30, 0.01
+# A spell of spills (each within PLUS_SPILL_CALM of the last) rolls the cup back at most PLUS_SPILL_DEPTH below where it
+# began: a bean a step, seen or predicted, otherwise walks the tilt down into a slow sheet over the whole lip that a
+# narrow mouth misses beside. Gen / hard exams 2801 / 2802 (V3d, V4e, V4g together, 2026-11-10): pours whose longest
+# run of rollbacks (each within 2 actions) was <= 2 put >= 95% in 372 of 376 times, 3-5 in 29 of 30, >= 6 in 10 of 17;
+# hard 2802 layout 9 (plastic cup into a flute): V4e rolled back 2 at a time, poured at 105-112 deg, lost none; V4g
+# rolled back 9 in a row (108 to 90 deg), dribbled at 80-92 deg and lost 30 beans beside the mouth
+PLUS_SPILL_DEPTH = np.deg2rad(6.0)
 PLACE_CLEAR = 0.006  # m above the cup's start grip height when it is let go
 PLACE_OPEN, PLACE_BACK = 20, 0.06  # actions to open the gripper; m to back off (along the slide-in) and rise
 # g1d_pour_beans_plus: the poured cup first rises clear of the target's mouth (E probe 2026-11-04: turned 15 deg in the
-# hand, it swept the full target cup over on the way back)
-PLACE_RISE = 0.04
+# hand, it swept the full target cup over on the way back), opens fully (PLUS_PLACE_OPEN actions: Dex1-1 at 0.064 m/s
+# needs ~22 actions for the full 44.5 mm stroke so the pads clear a cup that rotated in the grip), and backs off
+# straight along the approach before rising; when `place` is on, reserve actions to unwind, set both cups down and hold
+# HOLD=30 frames before STEP_LIM
+PLACE_RISE, PLUS_PLACE_OPEN, PLUS_PLACE_ACTS = 0.04, 38, 265
 LIP_GAIN, LIP_SLACK = 0.2, 0.04  # per action, share of the lip error fed back; bound on the correction
 DAMPING = 0.05
 GRASP_ROT = Rotation.from_euler("z", 90, degrees=True)  # fingers forward (+y), wrist camera up: the G1-D zero pose
@@ -235,18 +334,37 @@ def from_wxyz(q):
     return Rotation.from_quat([q[1], q[2], q[3], q[0]])
 
 
-def waypoints(p, rot, keys):
-    """Smoothstep-interpolated (grasp point, hand rotation, gripper) per action through `keys`."""
+def waypoints(p, rot, keys, quintic=False):
+    """Smoothstep-interpolated (grasp point, hand rotation, gripper) per action through `keys`; `quintic`: smootherstep,
+    no acceleration jump where a move starts or stops."""
     for p1, rot1, grip, n in keys:
         slerp = Slerp([0, 1], Rotation.concatenate([rot, rot1]))
         for i in range(1, n + 1):
-            s = (i / n) ** 2 * (3 - 2 * i / n)
+            t = i / n
+            s = t**3 * (10 - 15 * t + 6 * t * t) if quintic else t * t * (3 - 2 * t)
             yield p + (p1 - p) * s, slerp(s), grip
         p, rot = p1, rot1
 
 
+def plus_ease(state, target, accel=PLUS_ROLL_ACCEL, top=RETURN_RATE):
+    """The command toward `target` with its rate changing by at most `accel` an action and braking in time, up to
+    `top` an action (defaults: the roll, rad); `state` is [command, rate], updated. Braking from a rate v covers about
+    v^2 / 2 accel + v / 2 in whole actions."""
+    err = target - state[0]
+    want = np.sign(err) * min(abs(err), np.sqrt(accel * accel / 4 + 2 * accel * abs(err)) - accel / 2, top)
+    state[1] = float(np.clip(want, state[1] - accel, state[1] + accel))
+    state[0] += state[1]
+    return state[0]
+
+
 class Arm:
     REACH = np.array([PAD_REACH, 0.0, 0.0])  # ee link -> grasp point, ee link frame
+    # joint posture ik() pulls the arm's redundancy toward, REST_GAIN of the way per step, in the null space of the
+    # hand's pose (None: no pull). g1d_open_anything sets the start posture: without it the redundancy drifted over
+    # the long approach, and sliding onto the handle threw the arm in 11 of 26 tries and broke PhysX in 41 of 66
+    # episodes (screen13; with it 6 of 50, screen11). With a posture set, one step also aims at most STEP_MAX (m, rad)
+    # toward the target: a hand far behind its waypoint swung the arm 0.4 m back and forth (screen14)
+    rest, REST_GAIN, STEP_MAX = None, 0.1, (0.03, 0.2)
 
     def __init__(self, env, robot):
         rm = env.robot_manager
@@ -255,6 +373,11 @@ class Arm:
         self.cols = list(robot.arm_joint_indices)
         self.origin = as_np(env.scene_manager.env_origins[0])
         self.arm_key, self.grip_key = rm.process_name(robot.arm_name), rm.process_name(robot.gripper_name)
+        if getattr(robot, "asset_name", "g1d") == "g1d_aurora_lite_ws":
+            from env.robot_manager.aurora_contract import registered_tcp_offset
+            from scripts.g1d.unscrew_runtime.robot import registered_urdf
+
+            self.REACH = registered_tcp_offset(registered_urdf(robot), self.arm_key.split("_")[0])
 
     def q(self):
         return as_np(self.key.data.joint_pos[0, self.cols])
@@ -270,17 +393,74 @@ class Arm:
         pos, rot = self.pose()
         return pos + rot.apply(self.REACH)
 
-    def ik(self, point, rot_t):
+    def at_limits(self, margin=0.03):
+        """Indices of the arm joints within `margin` rad of a soft limit."""
+        lim = as_np(self.key.data.soft_joint_pos_limits[0, self.cols]).reshape(-1, 2)
+        q = self.q()
+        return [i for i in range(len(q)) if q[i] - lim[i, 0] < margin or lim[i, 1] - q[i] < margin]
+
+    def ik(self, point, rot_t, smooth=False):
+        """Joint targets one damped least-squares step from the measured joints toward the grasp point and hand
+        rotation; `smooth`: by plus_dls (no column switched off at a limit)."""
         pos, rot = self.pose()
         r = rot.apply(self.REACH)
         err = np.r_[point - (pos + r), 0.3 * (rot_t * rot.inv()).as_rotvec()]
+        if self.rest is not None:
+            for part, most in zip((err[:3], err[3:]), (self.STEP_MAX[0], 0.3 * self.STEP_MAX[1])):
+                part *= min(1.0, most / max(np.linalg.norm(part), 1e-9))
         jac = as_np(link_jacobians(self.key)[0, self.body - 1][:, self.cols]).reshape(6, -1)
         jac = np.r_[jac[:3] - np.cross(r, jac[3:].T).T, 0.3 * jac[3:]]
         q = self.q()
         lim = as_np(self.key.data.soft_joint_pos_limits[0, self.cols]).reshape(-1, 2) + [0.025, -0.025]
+        if smooth:
+            return np.clip(q + plus_dls(jac, err, q, lim), lim[:, 0], lim[:, 1])
         dq = jac.T @ np.linalg.solve(jac @ jac.T + 0.02**2 * np.eye(6), err)
         jac[:, (q + dq <= lim[:, 0]) & (dq < 0) | (q + dq >= lim[:, 1]) & (dq > 0)] = 0.0
-        return np.clip(q + jac.T @ np.linalg.solve(jac @ jac.T + 0.02**2 * np.eye(6), err), lim[:, 0], lim[:, 1])
+        pinv = jac.T @ np.linalg.inv(jac @ jac.T + 0.02**2 * np.eye(6))
+        step = pinv @ err
+        if self.rest is not None:
+            step += (np.eye(len(q)) - pinv @ jac) @ (self.REST_GAIN * (self.rest - q))
+        return np.clip(q + step, lim[:, 0], lim[:, 1])
+
+
+def plus_landing(pts, vel, mouth):
+    """Where beans at `pts` (m) moving at `vel` (m/s) cross the horizontal plane through `mouth` under gravity, as
+    horizontal offsets from `mouth` (beans under the plane taken as on it)."""
+    drop = np.maximum(pts[:, 2] - mouth[2], 0.0)
+    fall = (vel[:, 2] + np.sqrt(vel[:, 2] ** 2 + 2 * GRAVITY * drop)) / GRAVITY
+    return pts[:, :2] + vel[:, :2] * fall[:, None] - mouth[:2]
+
+
+def plus_due(local, last, actions, cavity, scale):
+    """Per bean (cup frame at scale 1: at `local` now, at `last` `actions` actions before): in the cavity now and out
+    of it near or past the spill level (not jittering through the floor or lower wall) PLUS_FORECAST actions on."""
+    ahead = local + (local - last) * PLUS_FORECAST / actions
+    pose = np.zeros(3), (1.0, 0.0, 0.0, 0.0)
+    return (
+        cup_profile.in_cavity(local * scale, *pose, cavity, scale)
+        & ~cup_profile.in_cavity(ahead * scale, *pose, cavity, scale)
+        & (ahead[:, 2] >= cavity["z"][-1] - PLUS_WALL)
+    )
+
+
+def plus_dls(jac, err, q, lim):
+    """Joint step of the weighted damped least squares: each joint's column weighed by its room to the nearer limit
+    (1 beyond PLUS_LIMIT_ZONE, down to PLUS_LIMIT_FLOOR), a function of the joints alone so the solve does not switch
+    between actions; the damping 0.02 grows to PLUS_DAMP_MAX as the weighted Jacobian nears a singular pose."""
+    room = np.minimum(q - lim[:, 0], lim[:, 1] - q)
+    w = np.clip(room / PLUS_LIMIT_ZONE, PLUS_LIMIT_FLOOR, 1.0)
+    jw = jac * w
+    low = np.linalg.svd(jw, compute_uv=False)[-1]
+    damp = np.hypot(0.02, PLUS_DAMP_MAX * np.sqrt(max(0.0, 1.0 - (low / PLUS_SINGULAR) ** 2)))
+    return w * (jw.T @ np.linalg.solve(jw @ jw.T + damp**2 * np.eye(len(err)), err))
+
+
+def plus_joint_step(q, last):
+    """Joint command `q` scaled back toward the `last` one so that no joint moves more than PLUS_JOINT_STEP, all
+    joints by the same share (the hand keeps its direction, only slower)."""
+    step = q - last
+    most = float(np.abs(step).max())
+    return q if most <= PLUS_JOINT_STEP else last + step * (PLUS_JOINT_STEP / most)
 
 
 def flat_turn(rot, out):
@@ -293,7 +473,7 @@ def flat_turn(rot, out):
     return out * float(inward)
 
 
-def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0.0):
+def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0.0, opening=None):
     """Side grasp around the body of the (handleless, tapered) cup by the arm on side `out` (+-1 in x): fingers
     `pitch` deg down, turned CUP_YAW (+ `turn`) inward, pads closing across the body below the rim; the mouth stays
     free.
@@ -312,52 +492,121 @@ def cup_grasp(lm, out, label="cup", grip_up=CUP_GRIP_UP, pitch=CUP_PITCH, turn=0
     up = min(grip_up, hi[2] - lo[2])
     grip = np.r_[axis[:2], pos[2] + lo[2] + up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
-    return grip, hand, rim, radius, pad_open(2 * (foot + (radius - foot) * up / (hi[2] - lo[2])))
+    width = 2 * (foot + (radius - foot) * up / (hi[2] - lo[2]))
+    return grip, hand, rim, radius, (opening or pad_open)(width)
 
 
-def plus_grip(profile, scale):
+def plus_palm_push(profile, scale, grip_up, pitch):
+    """How far (m, >= 0) the Dex1-1 palm or wrist-camera shell reaches past a cup's near wall when PAD_REACH sits on
+    its axis `grip_up` above its underside with the fingers `pitch` deg below horizontal."""
+    p = np.radians(pitch)
+    dx, y, dz = PLUS_PALM[:, 0] - PAD_REACH, PLUS_PALM[:, 1], PLUS_PALM[:, 2]
+    fwd = dx * np.cos(p) + dz * np.sin(p)
+    zw = profile["bottom"] * scale + grip_up - dx * np.sin(p) + dz * np.cos(p)
+    in_z = (zw >= profile["bottom"] * scale) & (zw <= profile["top"] * scale)
+    if not in_z.any():
+        return 0.0
+    rad = np.array([cup_profile.body_radius(profile, zi, scale) for zi in zw[in_z]])
+    m = y[in_z] < rad
+    if not m.any():
+        return 0.0
+    return float(max(0.0, (fwd[in_z][m] + np.sqrt(rad[m] ** 2 - y[in_z][m] ** 2)).max()))
+
+
+def plus_grip(profile, scale, rim_down=None, pitch=None):
     """g1d_pour_beans_plus: (pads above the cup's underside, fingers' pitch in deg) for a cup by its profile: where
-    its wall is within PLUS_SLOPE of vertical (the pads squeeze a cone out of the grip), nearest PLUS_RIM_DOWN, at
-    least PLUS_RIM_MIN under the rim; the least sloped height when it is a cone throughout."""
+    its wall is within PLUS_SLOPE of vertical (the pads squeeze a cone out of the grip) and the palm / wrist camera
+    stays within PLUS_PAD_AHEAD of clearing the rim, nearest PLUS_RIM_DOWN, at least PLUS_RIM_MIN under the rim; the
+    least sloped height when it is a cone throughout. A cup's grasp entry (real2sim/tasks/g1d_pour_beans_plus/
+    grasps.json) may replace the share under the rim (`rim_down`, down to the lowest share left free) and the pitch."""
     bottom, top = profile["bottom"] * scale, profile["top"] * scale
     height = top - bottom
+    pitch = PLUS_PITCH[height > PLUS_TALL] if pitch is None else pitch
     share, low = PLUS_RIM_DOWN
+    if rim_down is not None:
+        share, low = rim_down, min(low, 1.0 - rim_down)
     z = np.linspace(bottom + low * height, top - PLUS_RIM_MIN, 40)
     span = np.r_[-1, 1] * PLUS_PAD / 2
     radius = np.array([[cup_profile.body_radius(profile, zi + d, scale) for d in span] for zi in z])
     slope = np.abs(radius[:, 1] - radius[:, 0]) / PLUS_PAD
+    push = np.array([plus_palm_push(profile, scale, zi - bottom, pitch) for zi in z])
     want = top - share * height
-    ok = slope <= np.tan(np.radians(PLUS_SLOPE))
-    pick = z[ok][np.argmin(np.abs(z[ok] - want))] if ok.any() else z[np.argmin(slope)]
-    return float(pick - bottom), PLUS_PITCH[height > PLUS_TALL]
+    ok, clear = slope <= np.tan(np.radians(PLUS_SLOPE)), push <= PLUS_PAD_AHEAD
+    both = ok & clear
+    if both.any():
+        pick = z[both][np.argmin(np.abs(z[both] - want))]
+    elif ok.any():
+        pick = z[ok][np.argmin(push[ok])]
+    elif clear.any():
+        pick = z[clear][np.argmin(slope[clear])]
+    else:
+        pick = z[np.argmin(slope)]
+    return float(pick - bottom), pitch
 
 
-def plus_tilt(profile, tall=False):
-    """g1d_pour_beans_plus source cup: (tilt it needs, fingers' pitch, most roll), deg, from its cavity (PLUS_CHORD)."""
+def plus_tilt(profile, tall=False, pitch=None):
+    """g1d_pour_beans_plus source cup: (tilt it needs, fingers' pitch, most roll), deg, from its cavity (PLUS_CHORD);
+    `pitch` (a grasp entry's) instead of the steepest of PLUS_PITCHES that gets there."""
     z, r = np.asarray(profile["z"])[1:], np.asarray(profile["r"])[1:]  # the floor sample reads the fillet
     dz, dr = z[None, :] - z[:, None], r[None, :] - r[:, None]
     flare = np.degrees(np.arctan2(dr, dz))[dz >= PLUS_CHORD].min() if (dz >= PLUS_CHORD).any() else 0.0
     need = float(np.clip(90.0 - flare + np.degrees(np.arctan(0.3)) + PLUS_TILT_MARGIN, *PLUS_NEED))
-    for pitch in [p for p in PLUS_PITCHES if not tall or p <= PLUS_PITCH[1]]:
+    pitches = [p for p in PLUS_PITCHES if not tall or p <= PLUS_PITCH[1]] if pitch is None else [pitch]
+    for pitch in pitches:
         p = np.radians(pitch)
         cos_roll = (np.cos(np.radians(need)) - np.sin(p) ** 2) / np.cos(p) ** 2
         if cos_roll >= -1 and (roll := np.degrees(np.arccos(cos_roll))) <= PLUS_ROLL_NEED:
             return need, pitch, min(roll + PLUS_ROLL_SPARE, PLUS_ROLL_MAX)
-    return need, PLUS_PITCHES[-1], PLUS_ROLL_MAX
+    return need, pitches[-1], PLUS_ROLL_MAX
 
 
-def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0):
+def profile_grasp(lm, out, label, profile, scale, grip_up, pitch, turn=0.0, opening=None):
     """cup_grasp of a cup by its profile (scripts/objects/cup_profile.py, at `scale`): pads `grip_up` above its
-    underside on the body axis, opened to the widest body (handle left out) they pass sliding in along the pitched
-    fingers. Same returns."""
+    underside on the body axis (backed off up to PLUS_PAD_AHEAD when the palm or wrist camera would touch the near
+    wall), opened to the widest body (handle left out) they pass sliding in along the pitched fingers. Same returns."""
     pos, quat = lm.get_instance_pose(0, label=label)
     pos, rot = as_np(pos), from_wxyz(as_np(quat))
     axis = pos + rot.apply(np.r_[np.asarray(profile["axis"]) * scale, 0.0])
     bottom, top = profile["bottom"] * scale, profile["top"] * scale
-    grip = np.r_[axis[:2], pos[2] + bottom + grip_up]
     hand = Rotation.from_euler("xz", [-pitch, out * CUP_YAW + turn], degrees=True) * GRASP_ROT
+    push = plus_palm_push(profile, scale, grip_up, pitch)
+    backoff = min(push + PLUS_PALM_CLEAR, PLUS_PAD_AHEAD) if push > PLUS_PALM_CLEAR else 0.0
+    fwd = hand.apply([1.0, 0.0, 0.0])[:2]
+    grip = np.r_[axis[:2] - backoff * fwd / np.linalg.norm(fwd), pos[2] + bottom + grip_up]
     width = plus_pad_width(profile, scale, grip_up, pitch)
-    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), pad_open(width)
+    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), (opening or pad_open)(width)
+
+
+def handle_point(profile, scale, handle):
+    """The handle grasp point (the bar's centre at the hole's height) in the cup's root frame at `scale`."""
+    yaw = np.radians(handle["yaw"])
+    mid = (handle["bar"][0] + handle["bar"][1]) / 2
+    return np.r_[(np.asarray(profile["axis"]) + mid * np.r_[np.cos(yaw), np.sin(yaw)]) * scale, handle["z"] * scale]
+
+
+def handle_fits(handle, scale):
+    """The inner finger, HANDLE_PITCH down, fits the hole at `scale` (HANDLE_FIT spare each way)."""
+    p = np.radians(HANDLE_PITCH)
+    tall = cup_handle.FINGER[1] / np.cos(p) + handle["width"] * scale * np.tan(p)
+    across, high = np.asarray(handle["room"]) * scale
+    return bool(across >= cup_handle.FINGER[0] + 2 * HANDLE_FIT and high >= tall + 2 * HANDLE_FIT)
+
+
+def handle_grasp(lm, out, label, profile, scale, handle):
+    """profile_grasp by the cup's handle (HANDLE_PITCH): the grasp point at handle_point, the hand turned with the
+    handle so that it points out along the closing axis (to side `out`), the pads open across the bar with the inner
+    finger centred in the room between the bar and the body. Same returns."""
+    pos, quat = lm.get_instance_pose(0, label=label)
+    pos, rot = as_np(pos), from_wxyz(as_np(quat))
+    grip = pos + rot.apply(handle_point(profile, scale, handle))
+    yaw = np.radians(handle["yaw"])
+    along = rot.apply([np.cos(yaw), np.sin(yaw), 0.0])
+    turn = np.degrees(np.arctan2(along[1], along[0])) - (0.0 if out > 0 else 180.0)
+    hand = Rotation.from_euler("xz", [-HANDLE_PITCH, (turn + 180) % 360 - 180], degrees=True) * GRASP_ROT
+    clear = float(np.clip((handle["room"][0] * scale - cup_handle.FINGER[0]) / 2, 0.0, HANDLE_CLEAR))
+    opening = ((handle["bar"][1] - handle["bar"][0]) * scale + 2 * clear - PAD_CLOSED) / PAD_TRAVEL
+    top = profile["top"] * scale
+    return grip, hand, pos[2] + top, cup_profile.body_radius(profile, top, scale), float(np.clip(opening, 0.0, 1.0))
 
 
 def plus_pad_width(profile, scale, grip_up, pitch):
@@ -529,6 +778,12 @@ def cup_to_cup_actions(
     carry_speed=CUP_SPEED,
     arrive_above=0.0,
     profiles=None,
+    arm_factory=None,
+    opening=None,
+    grasp_pitches=None,
+    waypoint_factory=None,
+    action_hook=None,
+    grips=None,
 ):
     """Each arm side-grasps the cup on its side and lifts it; the target cup is held up in front of the chest and the
     source cup rolls about its rim lip over the target's mouth until `pour_share` (default C2C_POUR) of the beans have
@@ -539,27 +794,48 @@ def cup_to_cup_actions(
     action) the cups' carry speed; `arrive_above` (m): the source cup comes in this far above its pour start and then
     goes straight down to it. `profiles` ({label: (cup profile, scale)}, scripts/objects/cup_profile.py) takes each
     cup's grip, pitch, lift and cavity from its profile instead of its kind (cups of any shape); the cup frame is then
-    the cup's root, its centre at axes[label]."""
+    the cup's root, its centre at axes[label]. `grips` ({label: {rim_down, pitch}}, with `profiles`) replaces a
+    cup's grip height share and pitch (plus_grip, plus_tilt); {mode: "handle", handle} holds it by the handle
+    (handle_grasp), a target with its axis at the meet point."""
     pour_share = C2C_POUR if pour_share is None else pour_share
     rim_down = {**C2C_RIM_DOWN, **(rim_down or {})}
+    grasp_pitches = {**C2C_PITCH, **(grasp_pitches or {})}
     lm = env.scene_manager.layout_manager
     fluid = lm.get_scene_object(0, lm.get_instance_name(0, "beans"))
     src0 = as_np(lm.get_instance_pose(0, label="source_cup")[0])
+    tgt0 = as_np(lm.get_instance_pose(0, label="target_cup")[0])
+    start_pos = {"source_cup": src0, "target_cup": tgt0}
     side = np.sign(src0[0])  # the source cup's side; the target is on the other one
-    arms = [Arm(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
+    arms = [(arm_factory or Arm)(env, r) for r in env.robot_manager.robot_list if r.type == "target"]
     src_arm = min(arms, key=lambda a: abs(a.grasp_point()[0] - src0[0]))
     tgt_arm = next(a for a in arms if a is not src_arm)
     heights, kinds, turns, axes, pitches = {}, {}, {}, {}, {}
+    grips = {label: (grips or {}).get(label) or {} for label in ("source_cup", "target_cup")}
+    handles = {label: g["handle"] for label, g in grips.items() if g.get("mode") == "handle"}
+    if profiles:
+        s_cav, s_sc = profiles["source_cup"]
+        need, s_pitch, most = plus_tilt(
+            s_cav,
+            (s_cav["top"] - s_cav["bottom"]) * s_sc > PLUS_TALL,
+            HANDLE_PITCH if "source_cup" in handles else grips["source_cup"].get("pitch"),
+        )
+        print(f"[scripted_demo] source needs {need:.0f} deg of tilt: pitch {s_pitch}, roll to {most:.0f}")
+        most = np.radians(most)
     for label, out in (("source_cup", side), ("target_cup", -side)) if profiles else ():
         cavity, scale = profiles[label]
         heights[label] = (cavity["top"] - cavity["bottom"]) * scale
-        heights[label + "_grip"], pitches[label] = plus_grip(cavity, scale)
-        kinds[label], turns[label] = None, 0.0
+        if label in handles:
+            heights[label + "_grip"] = handle_point(cavity, scale, handles[label])[2] - cavity["bottom"] * scale
+            pitches[label] = HANDLE_PITCH
+        else:
+            want_pitch = s_pitch if label == "source_cup" else grips[label].get("pitch")
+            heights[label + "_grip"], pitches[label] = plus_grip(
+                cavity, scale, grips[label].get("rim_down"), want_pitch
+            )
+        rot = from_wxyz(as_np(lm.get_instance_pose(0, label=label)[1]))
+        kinds[label] = None
+        turns[label] = flat_turn(rot, out) if lm.get_instance_name(0, label).startswith("measuring_cup") else 0.0
         axes[label] = np.r_[np.asarray(cavity["axis"]) * scale, (cavity["bottom"] + cavity["top"]) / 2 * scale]
-    if profiles:
-        need, pitches["source_cup"], most = plus_tilt(profiles["source_cup"][0], heights["source_cup"] > PLUS_TALL)
-        print(f"[scripted_demo] source needs {need:.0f} deg of tilt: pitch {pitches['source_cup']}, roll to {most:.0f}")
-        most = np.radians(most)
     for label, out in (("source_cup", side), ("target_cup", -side)) if not profiles else ():
         name = lm.get_instance_name(0, label)
         bbox = lm.get_instance_bbox_vertices(name, 0)
@@ -574,13 +850,26 @@ def cup_to_cup_actions(
     if profiles:
         lift = float(np.clip(PLUS_MOUTH - heights["target_cup"], *PLUS_LIFT)) if lift is None else lift
         grasps = [
-            profile_grasp(lm, out, label, *profiles[label], heights[label + "_grip"], pitches[label])
+            handle_grasp(lm, out, label, *profiles[label], handles[label])
+            if label in handles
+            else profile_grasp(
+                lm,
+                out,
+                label,
+                *profiles[label],
+                heights[label + "_grip"],
+                pitches[label],
+                turns[label],
+                opening=opening,
+            )
             for label, out in (("source_cup", side), ("target_cup", -side))
         ]
     else:
         lift = C2C_LIFT[kinds["target_cup"]] if lift is None else lift
         grasps = [
-            cup_grasp(lm, out, label, heights[label + "_grip"], C2C_PITCH[kinds[label]], turns[label])
+            cup_grasp(
+                lm, out, label, heights[label + "_grip"], grasp_pitches[kinds[label]], turns[label], opening=opening
+            )
             for label, out in (("source_cup", side), ("target_cup", -side))
         ]
     (s_grip, s_hand, s_rim, s_r, s_open), (t_grip, t_hand, t_rim, t_r, t_open) = grasps
@@ -598,19 +887,28 @@ def cup_to_cup_actions(
     else:
         root = src_arm.root()
         t_air = np.array([root[0] - side * meet[0], root[1] + meet[1], t_grip[2] + lift])
+    if profiles or "target_cup" in handles:  # the target's axis goes there, not a handle or backed-off grip
+        t_pos, t_quat = lm.get_instance_pose(0, label="target_cup")
+        t_axis = as_np(t_pos) + from_wxyz(as_np(t_quat)).apply(np.r_[axes["target_cup"][:2], 0.0])
+        t_air[:2] += (t_grip - t_axis)[:2]
     # source cup frame (origin at the bbox centre): its rim point that tips lowest, its bbox corners; the grasp point
     # and hand rotation in it, as planned until measured in mid-air (the cup sits lower or turned in the soft grip)
     lip_c = centre + np.r_[s_r * pour_dir[:2], height / 2]
-    corners_c = centre + np.array(list(itertools.product((-s_r, s_r), (-s_r, s_r), (-height / 2, height / 2))))
+    b_r = max(profiles["source_cup"][0]["body"]["r"]) * profiles["source_cup"][1] if profiles else s_r
+    corners_c = centre + np.array(list(itertools.product((-b_r, b_r), (-b_r, b_r), (-height / 2, height / 2))))
     cup_rot, grasp_c, hand_rot = Rotation.identity(), centre + np.array([0.0, 0.0, up - height / 2]), s_hand
+    if profiles or "source_cup" in handles:
+        grasp_c = s_grip - src0
     aim, clear = 0.0, LIP_CLEAR  # lip target moved along the pour, height over the rim (the spill feedback)
+    eased = [[aim, 0.0], [clear, 0.0]]  # the plus task's aim and clear as commanded (plus_ease), [value, rate] each
 
     def pour(theta, mouth, rim):
         """Source grasp point and hand rotation rolling the cup about its lip over the target mouth; the lip target."""
         tilt = Rotation.from_rotvec(-side * theta * roll_axis)
         rot = tilt * cup_rot
         low = rot.apply(corners_c - lip_c)[:, 2].min()
-        lip = np.r_[mouth - (t_r - LIP_IN - aim) * pour_dir[:2], rim + max(clear, BODY_CLEAR - low)]
+        a, c = (eased[0][0], eased[1][0]) if profiles else (aim, clear)
+        lip = np.r_[mouth - (t_r - LIP_IN - a) * pour_dir[:2], rim + max(c, BODY_CLEAR - low)]
         return lip + rot.apply(grasp_c - lip_c), tilt * hand_rot, lip
 
     def carry(a, b):
@@ -632,7 +930,7 @@ def cup_to_cup_actions(
                 (approach, hand, opening, 30),
                 (grip, hand, opening, 40),  # slide in
                 (grip, hand, 0, 15),  # close
-                (raised, hand, 0, carry(grip, raised)),  # straight up first
+                (raised, hand, 0, max(carry(grip, raised), PLUS_LIFT_ACTS if profiles else 0)),  # straight up first
                 (high, hand, 0, carry(raised, high)),
                 (over, hand, 0, carry(high, over)),
                 *([(air, hand, 0, carry(over, air))] if arrive_above else []),
@@ -664,9 +962,19 @@ def cup_to_cup_actions(
 
     check = env.pour_check()
     step = 0
+    last = {}  # each arm's last joint command
+
+    def joints(arm, target):
+        q = arm.ik(*target[:2], smooth=bool(profiles))
+        if profiles and arm.arm_key in last:
+            q = plus_joint_step(q, last[arm.arm_key])
+        last[arm.arm_key] = q
+        return q
 
     def act(src_target, tgt_target):
         nonlocal step
+        if action_hook is not None:
+            action_hook(src_target, tgt_target)
         if step % 10 == 0:
             tilt = np.degrees(np.arccos(cup("source_cup")[1].apply([0, 0, 1])[2]))
             print(
@@ -679,9 +987,9 @@ def cup_to_cup_actions(
             )
         step += 1
         return {
-            src_arm.arm_key: src_arm.ik(*src_target[:2]),
+            src_arm.arm_key: joints(src_arm, src_target),
             src_arm.grip_key: [float(src_target[2])],
-            tgt_arm.arm_key: tgt_arm.ik(*tgt_target[:2]),
+            tgt_arm.arm_key: joints(tgt_arm, tgt_target),
             tgt_arm.grip_key: [float(tgt_target[2])],
         }
 
@@ -691,22 +999,46 @@ def cup_to_cup_actions(
         f" target {as_np(lm.get_instance_pose(0, label='target_cup')[0]).round(3)} with {tgt_arm.arm_key}"
         f" grip {t_grip.round(3)} open {t_open:.2f} turn {turns['target_cup']:.0f}"
     )
-    s_path = list(waypoints(src_arm.grasp_point(), src_arm.pose()[1], keys[0]))
-    t_path = list(waypoints(tgt_arm.grasp_point(), tgt_arm.pose()[1], keys[1]))
-    for s, t in itertools.zip_longest(s_path, t_path):
-        yield act(s or s_path[-1], t or t_path[-1])
+    make_path = waypoint_factory or (lambda point, rotation, keys: waypoints(point, rotation, keys, bool(profiles)))
+    s_path = list(make_path(src_arm.grasp_point(), src_arm.pose()[1], keys[0]))
+    t_path = list(make_path(tgt_arm.grasp_point(), tgt_arm.pose()[1], keys[1]))
+    pickup_q = {}
+    lift_done = sum(n for *_, n in keys[0][:5]), sum(n for *_, n in keys[1][:5])
+    for idx_p, (s, t) in enumerate(itertools.zip_longest(s_path, t_path), 1):
+        cmd = act(s or s_path[-1], t or t_path[-1])
+        if idx_p == lift_done[0]:
+            pickup_q[src_arm.arm_key] = src_arm.q()
+        if idx_p == lift_done[1]:
+            pickup_q[tgt_arm.arm_key] = tgt_arm.q()
+        yield cmd
 
     hold = (t_air, t_hand, 0)
     fix = np.zeros(3)  # the cup keeps slipping a little: steer the actual lip over the actual target mouth
+    handover = None  # the carry's last command less the pour's first at no roll (position, rotation vector), actions
+    roll = [0.0, 0.0]  # the roll commanded and its rate (plus_ease)
 
     def steer(theta, jolt=0.0):
-        nonlocal fix
+        nonlocal fix, handover
+        if profiles:
+            theta = plus_ease(roll, theta)
+            for state, target in zip(eased, (aim, clear)):
+                plus_ease(state, target, PLUS_LIP_ACCEL, PLUS_LIP_RATE)
         t_pos, t_rot = cup("target_cup")
         mouth = t_pos + t_rot.apply(axes["target_cup"] + [0.0, 0.0, t_height / 2])  # on the cup axis, not the bbox
         hand, hand_rot, lip_target = pour(theta, mouth[:2], mouth[2])
-        s_pos, s_rot = cup("source_cup")
-        fix = np.clip(fix + LIP_GAIN * (lip_target - s_pos - s_rot.apply(lip_c)), -LIP_SLACK, LIP_SLACK)
-        return act((hand + fix + jolt * np.r_[pour_dir[:2], 0.0], hand_rot, 0), hold)
+        if handover is None:
+            handover = [np.zeros(3), np.zeros(3), PLUS_HANDOVER]
+            if profiles:
+                zero, zero_rot = pour(0.0, mouth[:2], mouth[2])[:2]
+                handover = [s_air[0] - zero, (s_hand * zero_rot.inv()).as_rotvec(), 0]
+        u = handover[2] / PLUS_HANDOVER
+        ease = 1.0 - u * u * (3 - 2 * u)
+        handover[2] = min(handover[2] + 1, PLUS_HANDOVER)
+        if not ease:
+            s_pos, s_rot = cup("source_cup")
+            fix = np.clip(fix + LIP_GAIN * (lip_target - s_pos - s_rot.apply(lip_c)), -LIP_SLACK, LIP_SLACK)
+        hand = hand + fix + ease * handover[0] + jolt * np.r_[pour_dir[:2], 0.0]
+        return act((hand, Rotation.from_rotvec(ease * handover[1]) * hand_rot, 0), hold)
 
     s_air = (s_path[-1][0], s_hand, 0)
     for _ in range(C2C_SETTLE):
@@ -723,11 +1055,14 @@ def cup_to_cup_actions(
     )
     most = most if profiles else C2C_TILT
     returning = int(np.ceil(most / RETURN_RATE)) + STEP_MARGIN
+    returning += int(2 * RETURN_RATE / PLUS_ROLL_ACCEL) + 1 if profiles else 0
+    returning += PLUS_PLACE_ACTS if place and profiles else 0
     total = len(inside("source_cup"))
     if profiles:  # the stream the target mouth takes, in grains per action
         grain = getattr(fluid, "grain", None) or cup_profile.PBD_GRAIN
         t_cavity, t_scale = profiles["target_cup"]
-        sections = (2 * t_cavity["r"][-1] * t_scale / (6 * grain["volume"] / np.pi) ** (1 / 3)) ** 2
+        t_in = t_cavity["r"][-1] * t_scale
+        sections = (2 * t_in / (6 * grain["volume"] / np.pi) ** (1 / 3)) ** 2
         surge_grains = float(np.clip(PLUS_SURGE_MOUTH * sections, *PLUS_SURGE_GRAINS))
         flow, surge = PLUS_WEAK * surge_grains / total, surge_grains / total
         print(f"[scripted_demo] target mouth takes {surge_grains:.1f} grains an action")
@@ -744,8 +1079,58 @@ def cup_to_cup_actions(
         out = ~inside("source_cup") & ~inside("target_cup") & (pts[:, 2] < mouth[2] - PLUS_SPILL_DROP)
         return out & (np.hypot(off[:, 0], off[:, 1]) > t_r), off @ pour_dir[:2]
 
+    seen = [None, -1, None]  # bean positions at the last prediction, its step, its result
+
+    def predicted():
+        """Per falling bean: predicted to land off the target mouth (PLUS_PREDICT_PAD), or within PLUS_PREDICT_WARN of
+        that; its landing's offset along the pour from the mouth centre. Once a step."""
+        last, at, result = seen
+        if step == at:
+            return result
+        pts = beans()
+        vel = np.zeros_like(pts) if last is None else (pts - last) / ((step - at) * PLUS_ACTION_DT)
+        t_pos, t_rot = cup("target_cup")
+        mouth = t_pos + t_rot.apply(axes["target_cup"] + [0.0, 0.0, t_height / 2])
+        free = ~inside("source_cup") & ~inside("target_cup") & (pts[:, 2] > mouth[2]) & (vel[:, 2] < -PLUS_PREDICT_FALL)
+        off = plus_landing(pts, vel, mouth)
+        reach = np.hypot(off[:, 0], off[:, 1]) - t_in - PLUS_PREDICT_PAD
+        seen[:] = pts, step, (free & (reach > 0), free & (reach > -PLUS_PREDICT_WARN), off @ pour_dir[:2])
+        return seen[2]
+
+    went = [None, -1, 0.0]  # bean positions in the source frame (scale 1) at the last forecast, its step, its result
+
+    def coming():
+        """Share of the beans an action due to leave the source in the next PLUS_FORECAST actions. Once a step."""
+        last, at, result = went
+        if step == at:
+            return result
+        pos, rot = cup("source_cup")
+        local = cup_profile.local_points(beans(), pos, np.roll(rot.as_quat(), 1), profiles["source_cup"][1])
+        if last is not None:
+            result = float(plus_due(local, last, step - at, *profiles["source_cup"]).sum()) / PLUS_FORECAST / total
+        went[:] = local, step, result
+        return result
+
     theta, prev, best, stall, shakes = 0.0, 0.0, 0.0, 0, 0
-    leaked = 1 - inside("source_cup").mean()
+    leaked = gone = 1 - inside("source_cup").mean()  # gone: out of the source before the pour
+    flagged = np.zeros(total, bool)  # beans predicted (or seen) off the target mouth (the plus task)
+    if profiles:  # stray: out of both cups before the pour (a carry leak) or since through the source wall
+        stray = ~inside("source_cup") & ~inside("target_cup")
+        flagged |= stray
+        was_in = [inside("source_cup")]
+
+    def leak():
+        """Mark the beans that left the source through its wall since the last call stray."""
+        now_in = inside("source_cup")
+        out = was_in[0] & ~now_in
+        was_in[0] = now_in
+        if out.any():
+            pos, rot = cup("source_cup")
+            s_cavity, s_scale = profiles["source_cup"]
+            local = cup_profile.local_points(beans()[out], pos, np.roll(rot.as_quat(), 1), s_scale)
+            stray[np.flatnonzero(out)[local[:, 2] < s_cavity["z"][-1] - PLUS_WALL]] = True
+
+    edge, due, held = False, 0.0, [0, 0]  # a falling bean due near the target rim; coming(); actions held for each
     while theta < C2C_DRY:
         theta = min(theta + dry_rate, C2C_DRY)
         yield steer(theta)
@@ -755,78 +1140,196 @@ def cup_to_cup_actions(
         s_pos, s_rot = cup("source_cup")
         if beans()[:, 2].max() > (s_pos + s_rot.apply(lip_c))[2] - PLUS_LIP_NEAR:  # a full cup runs early
             break
+        leak()
+        miss, due = predicted()[0] & ~stray, coming()
         if theta < PLUS_SPILL_FROM:
-            leaked = prev
-        elif prev - leaked > flow:
+            leaked, flagged = prev, flagged | miss
+        elif max(prev - leaked, due) > flow or (miss & ~flagged).any():
             break
     lowest = theta
-    spilled, calm = (fallen()[0] if profiles else None), 0
-    while (now := 1 - inside("source_cup").mean()) < pour_share and step < env.step_lim - returning:
+    spilled, calm = (fallen()[0] | stray if profiles else None), 0
+    onset, late, end = None, False, env.step_lim - returning  # the step PLUS_PACE_ONSET had gone; behind the pace
+    if profiles:
+        flagged |= spilled
+    while (now := 1 - inside("source_cup").mean()) < pour_share and step < end:
         if profiles:
-            new = (fell := fallen())[0] & ~spilled
+            onset = step if onset is None and now - gone >= PLUS_PACE_ONSET else onset
+            if not late and onset is not None:
+                late = now - gone < PLUS_PACE * (pour_share - gone) * (step - onset - PLUS_PACE_GRACE) / (end - onset)
+                if late:
+                    print(f"[scripted_demo] {step:3d} poured {now - gone:.0%}, behind the pace: only seen spills count")
+            leak()
+            new = (fell := fallen())[0] & ~spilled & ~stray
             spilled |= new
-        if profiles and new.any() and theta >= PLUS_SPILL_FROM:
-            theta, calm = max(theta - PLUS_SPILL_BACK, lowest), PLUS_SPILL_CALM
-            clear = max(clear - PLUS_SPILL_LOWER, PLUS_CLEAR_MIN)
-            step_aim = np.clip(PLUS_AIM_GAIN * fell[1][new].mean(), -PLUS_AIM_STEP, PLUS_AIM_STEP)
-            aim = float(np.clip(aim - step_aim, *PLUS_AIM))
+            miss, near, along = predicted()
+            miss, near = miss & ~stray, near & ~stray
+            ahead = new if late else (miss | new) & ~flagged  # predicted, or spilled unpredicted
+            flagged |= miss | new
+            edge, due = (False, 0.0) if late else (bool(near.any()), coming())
+        if profiles and ahead.any() and theta >= PLUS_SPILL_FROM:
+            off = float(np.where(miss, along, fell[1])[ahead].mean())
+            if not calm:  # a new spell
+                clear = max(clear - PLUS_SPILL_LOWER, PLUS_CLEAR_MIN)
+                aim = float(np.clip(aim - np.clip(PLUS_AIM_GAIN * off, -PLUS_AIM_STEP, PLUS_AIM_STEP), *PLUS_AIM))
+                floor = theta - PLUS_SPILL_DEPTH
+            theta, calm = max(theta - PLUS_SPILL_BACK, floor, lowest), PLUS_SPILL_CALM
             print(
-                f"[scripted_demo] {step:3d} {new.sum()} spilled {fell[1][new].mean():+.3f} along the pour:"
-                f" tilt back to {np.degrees(theta):.0f}, lip {aim:+.3f} in, {clear:.3f} over the rim"
+                f"[scripted_demo] {step:3d} {ahead.sum()} off the mouth ({(ahead & miss).sum()} predicted)"
+                f" {off:+.3f} along the pour: tilt back to {np.degrees(theta):.0f}, lip {aim:+.3f} in,"
+                f" {clear:.3f} over the rim"
             )
         rate = C2C_TILT_RATE * (PLUS_SLOW_RATE if profiles and theta > PLUS_SLOW else 1.0)
         if calm:
             calm -= 1
-        elif now - prev < flow:  # tilt further only while the stream is weak
+        elif max(now - prev, due) < flow and not edge:  # only while the stream (and the one coming) is weak, clear
             theta = min(theta + rate, most)
         elif profiles and now - prev > surge:  # and back while it surges: a slug splashes off the target mouth
-            theta = max(theta - C2C_TILT_RATE * min((now - prev) / surge, PLUS_SURGE_BACK), lowest)
-            clear = PLUS_CLEAR_MIN
+            theta = max(theta - rate, lowest)
+        elif edge:
+            held[1] += 1
+        elif due >= flow > now - prev:
+            held[0] += 1
         prev = now
         best, stall = (now, 0) if now > best or theta < most else (best, stall + 1)
         if profiles and stall > PLUS_STALL:
             if shakes == PLUS_SHAKES:
                 break
             shakes, stall = shakes + 1, 0
-            for k in range(PLUS_SHAKE_ACTS):
-                yield steer(theta, PLUS_SHAKE if k % 4 < 2 else -PLUS_SHAKE)
+            for k in range(1, PLUS_SHAKE_ACTS + 1):
+                wave = np.sin(2 * np.pi * k / PLUS_SHAKE_PERIOD) * np.sin(np.pi * k / (PLUS_SHAKE_ACTS + 1))
+                yield steer(theta, PLUS_SHAKE * wave)
         yield steer(theta)
+    if profiles:
+        print(
+            f"[scripted_demo] {step:3d} poured {now:.0%}: tilt held {held[0]} actions for the stream coming,"
+            f" {held[1]} for beans due near the rim"
+        )
     while theta > 0:
         theta = max(theta - RETURN_RATE, 0.0)
         yield steer(theta)
+    for _ in range(int(2 * RETURN_RATE / PLUS_ROLL_ACCEL) + 1 if profiles else 0):  # plus_ease catching up
+        if not roll[0]:
+            break
+        yield steer(0.0)
     for _ in range(STEP_MARGIN):
         yield steer(0.0)
     if not place:
         return
+    if profiles:
+        # Rise clear of the target mouth first, then unwind each arm in joint space back to its healthy post-lift
+        # configuration (where source_cup is already over its own desk spot above the target rim) before Cartesian
+        # descent: otherwise after a 110-155 deg pour roll differential IK gets trapped in an elbow-up branch (g1d/1)
+        s_now = src_arm.grasp_point()
+        s_up = s_now + [0.0, 0.0, PLACE_RISE]
+        for pt, rt, gp in waypoints(s_now, src_arm.pose()[1], [(s_up, s_hand, 0, carry(s_now, s_up))], True):
+            yield act((pt, rt, gp), hold)
+        q_starts = {src_arm.arm_key: src_arm.q(), tgt_arm.arm_key: tgt_arm.q()}
+        unwind_steps = max(
+            15,
+            *(
+                int(np.ceil(np.abs(pickup_q.get(a.arm_key, q_starts[a.arm_key]) - q_starts[a.arm_key]).max() / 0.04))
+                for a in (src_arm, tgt_arm)
+            ),
+        )
+        for i in range(1, unwind_steps + 1):
+            u = i / unwind_steps
+            s_u = u**3 * (10 - 15 * u + 6 * u * u)
+            cmd = {}
+            for a in (src_arm, tgt_arm):
+                q0 = q_starts[a.arm_key]
+                q1 = pickup_q.get(a.arm_key, q0)
+                q = plus_joint_step(q0 + (q1 - q0) * s_u, last.get(a.arm_key, q0))
+                last[a.arm_key] = q
+                cmd[a.arm_key] = q
+                cmd[a.grip_key] = [0.0]
+            step += 1
+            yield cmd
     paths = []
-    for arm, grip, hand, opening in ((src_arm, s_grip, s_hand, s_open), (tgt_arm, t_grip, t_hand, t_open)):
+    for label, arm, grip, hand, opening in (
+        ("source_cup", src_arm, s_grip, s_hand, s_open),
+        ("target_cup", tgt_arm, t_grip, t_hand, t_open),
+    ):
         now = arm.grasp_point()
-        up = now + [0.0, 0.0, PLACE_RISE if arm is src_arm and profiles else 0.0]
-        over = np.r_[grip[:2], max(up[2], grip[2] + C2C_RAISE)]  # back over its place at the carry height, then down
-        down = grip + [0.0, 0.0, PLACE_CLEAR]
-        back = down - hand.apply([PLACE_BACK, 0.0, 0.0]) + [0.0, 0.0, PLACE_BACK]
-        keys = [
-            (up, hand, 0, carry(now, up)),
-            (over, hand, 0, carry(up, over)),
-            (down, hand, 0, carry(over, down) + 10),
-            (down, hand, opening, PLACE_OPEN),
-            (back, hand, opening, carry(down, back)),
-        ]
-        paths.append(list(waypoints(now, arm.pose()[1], keys)))
+        if waypoint_factory is not None:
+            up = now + [0.0, 0.0, PLACE_RISE if arm is src_arm and profiles else 0.0]
+            over = np.r_[grip[:2], max(up[2], grip[2] + C2C_RAISE)]  # Return above its place before descending.
+            down = grip + [0.0, 0.0, PLACE_CLEAR]
+            back = down - hand.apply([PLACE_BACK, 0.0, 0.0]) + [0.0, 0.0, PLACE_BACK]
+            keys = [
+                (up, hand, 0, carry(now, up)),
+                (over, hand, 0, carry(up, over)),
+                (down, hand, 0, carry(over, down) + 10),
+                (down, hand, opening, PLACE_OPEN),
+                (back, hand, opening, carry(down, back)),
+            ]
+            paths.append(list(make_path(now, arm.pose()[1], keys)))
+        else:
+            if profiles:
+                c_pos, c_rot = cup(label)
+                c_up = c_rot.apply([0.0, 0.0, 1.0])
+                arm_rot = arm.pose()[1]
+                # Keep fingers pitched at least15deg down while levelling minor in-hand tilt.
+                # Shallower table-height descent exceeded the elbow/wrist soft limits in the URDF probe.
+                place_hand = Rotation.from_rotvec(np.cross(c_up, [0.0, 0.0, 1.0])) * arm_rot
+                fwd = place_hand.apply([1.0, 0.0, 0.0])
+                cur_pitch = float(np.degrees(np.arcsin(np.clip(-fwd[2], -1.0, 1.0))))
+                min_pitch = min(pitches[label], 15.0)
+                if cur_pitch < min_pitch:
+                    horiz = np.cross([0.0, 0.0, 1.0], fwd)
+                    horiz /= max(np.linalg.norm(horiz), 1e-9)
+                    place_hand = Rotation.from_rotvec(np.radians(min_pitch - cur_pitch) * horiz) * place_hand
+                grip_offset = (place_hand * arm_rot.inv()).apply(now - c_pos)
+                cup_down = start_pos[label] + [0.0, 0.0, PLACE_CLEAR]
+                down = cup_down + grip_offset
+                over = np.r_[down[:2], max(now[2], down[2] + C2C_RAISE)]
+                rel_open = 1.0
+                retreat_dir = np.r_[place_hand.apply([1.0, 0.0, 0.0])[:2], 0.0]
+                retreat_dir /= max(np.linalg.norm(retreat_dir), 1e-9)
+                retreat = down - (PLACE_BACK + 0.03) * retreat_dir
+                keys = [
+                    (over, place_hand, 0, carry(now, over)),
+                    (down, place_hand, 0, carry(over, down) + 15),
+                    (down, place_hand, rel_open, PLUS_PLACE_OPEN),
+                    (retreat, place_hand, rel_open, carry(down, retreat)),
+                    (retreat + [0.0, 0.0, PLACE_BACK], place_hand, rel_open, 15),
+                ]
+            else:
+                up = now + [0.0, 0.0, 0.0]
+                over = np.r_[grip[:2], max(up[2], grip[2] + C2C_RAISE)]  # Return above its place before descending.
+                down = grip + [0.0, 0.0, PLACE_CLEAR]
+                back = down - hand.apply([PLACE_BACK, 0.0, 0.0]) + [0.0, 0.0, PLACE_BACK]
+                keys = [
+                    (up, hand, 0, carry(now, up)),
+                    (over, hand, 0, carry(up, over)),
+                    (down, hand, 0, carry(over, down) + 10),
+                    (down, hand, opening, PLACE_OPEN),
+                    (back, hand, opening, carry(down, back)),
+                ]
+            paths.append(list(waypoints(now, arm.pose()[1], keys, bool(profiles))))
     for s, t in itertools.zip_longest(*paths):
         yield act(s or paths[0][-1], t or paths[1][-1])
 
 
-def plus_actions(env):
+def role_grip(grasp, role):
+    """A cup's grasp entry (real2sim/tasks/g1d_pour_beans_plus/grasps.json, a layout entry's "grasp") for `role`
+    ("source" or "target"): its keys, with the role's own over them."""
+    grasp = dict(grasp or {})
+    merged = {**grasp, **dict(grasp.get(role) or {})}
+    return {k: v for k, v in merged.items() if k not in ("source", "target", "note")}
+
+
+def plus_actions(env, place=True):
     """g1d_pour_beans_plus: the cup-to-cup pour of all the beans between cups of any shape, by their layout "cavity"
-    profiles; both cups put back on the desk."""
+    profiles and "grasp" entries; both cups put back on the desk (without `place`: the script ends with both held
+    after the pour)."""
     lm = env.scene_manager.layout_manager
-    profiles = {}
+    profiles, grips = {}, {}
     for label in ("source_cup", "target_cup"):
         cup = lm.get_scene_object(0, lm.get_instance_name(0, label))
         scale = float(np.asarray(getattr(cup, "scale", (1.0, 1.0, 1.0)), float).reshape(-1)[0])
         profiles[label] = (cup.instance_config["cavity"], scale)
-    return cup_to_cup_actions(env, pour_share=1.0, place=True, profiles=profiles)
+        grips[label] = role_grip(cup.instance_config.get("grasp"), label.split("_")[0])
+    return cup_to_cup_actions(env, pour_share=1.0, place=place, profiles=profiles, grips=grips)
 
 
 def half_cup_actions(env):
@@ -1415,7 +1918,7 @@ def pick_named_actions(env):
 
 PICK_ANYTHING_LIFT = 0.13  # m above the grasp
 # m of a tall object above the grip point: at Robot's 3 cm the knuckles behind the 60 deg pads pressed 10 cm pegs and
-# bottles over on the way down (5090-2, 11-11)
+# bottles over on the way down (<gpu-server>, 11-11)
 PICK_ANYTHING_DEPTH = 0.012
 
 
@@ -1428,16 +1931,827 @@ class TopGripRobot(Robot):
         return max(top - PICK_ANYTHING_DEPTH, bottom + FINGER_TIPS + TABLE_CLEAR)
 
 
-def pick_anything_actions(env):
+def pick_anything_actions(env, robot_class=None):
     """g1d_pick_anything: top grasp across the target's narrow side, PICK_ANYTHING_DEPTH below its top, at the grip
     yaw of its spot (the layouts turn it so, scripts/objects/pick_anything.py), waiting at each key for the
-    rate-limited arm; lifted and held there."""
-    robot = TopGripRobot(env)
+    rate-limited arm; lifted and held there. `robot_class`: TopGripRobot (expert v3) or GraspRobot (v4)."""
+    robot = (robot_class or TopGripRobot)(env)
     robot.settle = PATTERN_SETTLE
     centre = robot.object("target")[0]
     prefer = dict.fromkeys(robot.home, np.radians(pick_anything.grip_yaw(centre[0], centre[1])))
     arm, hand, _, _, _, close_cmd = yield from robot.pick("target", lift=PICK_ANYTHING_LIFT, close=True, prefer=prefer)
     yield from robot.move(arm, [(arm.grasp_point(), hand, close_cmd, PICK_HOLD)])
+
+
+def urdf_chain(urdf, ee_link, arm, values):
+    """The URDF's joints from the first of `arm` (joint names) to `ee_link`: (origin 4x4, axis or None, index in `arm`
+    or the joint's fixed value from `values`)."""
+    import xml.etree.ElementTree as ET
+
+    joints = ET.parse(urdf).getroot().findall("joint")
+    parent = {j.find("child").get("link"): j for j in joints}
+    chain, link = [], ee_link
+    while link in parent:
+        chain.insert(0, parent[link])
+        link = parent[link].find("parent").get("link")
+    chain = chain[next(i for i, j in enumerate(chain) if j.get("name") in arm) :]
+
+    def vec(text):
+        return np.array([float(v) for v in text.split()]) if text else np.zeros(3)
+
+    out = []
+    for j in chain:
+        o, t = j.find("origin"), np.eye(4)
+        if o is not None:
+            t[:3, :3] = Rotation.from_euler("xyz", vec(o.get("rpy"))).as_matrix()
+            t[:3, 3] = vec(o.get("xyz"))
+        name = j.get("name")
+        axis = None if j.get("type") == "fixed" else vec(j.find("axis").get("xyz"))
+        out.append((t, axis, arm.index(name) if name in arm else float(values.get(name, 0.0))))
+    return out
+
+
+class Reach:
+    """Offline IK on an arm's URDF chain (first arm joint to the ee link), its root put where the sim has it when made:
+    whether a hand pose is reachable within the Limiter's joint range before the arm is sent there (the sim's step IK,
+    Arm.ik, still drives it). Plans only, never commands: a full solve can land on another arm configuration, and
+    commanding it whipped the arm (docs/open-anything.md)."""
+
+    def __init__(self, arm):
+        names = list(arm.key.joint_names)
+        values = dict(zip(names, as_np(arm.key.data.joint_pos[0])))
+        self.chain = urdf_chain(arm.robot.urdf_path, arm.robot.ee_link_name, [names[c] for c in arm.cols], values)
+        self.lim = as_np(arm.key.data.soft_joint_pos_limits[0, arm.cols]).reshape(-1, 2) + [
+            REAL_JOINT_MARGIN,
+            -REAL_JOINT_MARGIN,
+        ]
+        self.reach = arm.REACH
+        pos, rot = arm.pose()
+        now = np.eye(4)
+        now[:3, :3], now[:3, 3] = rot.as_matrix(), pos
+        self.base = now @ np.linalg.inv(self.fk(arm.q()))
+
+    def fk(self, q, axes=None):
+        """ee link pose (4x4) in the chain's root frame at arm joints `q`; with a list `axes`, each arm joint's (point,
+        axis) in that frame appended to it."""
+        t = np.eye(4)
+        for origin, axis, v in self.chain:
+            t = t @ origin
+            if axis is not None:
+                angle = q[v] if isinstance(v, int) else v
+                k = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+                m = np.eye(4)
+                m[:3, :3] += np.sin(angle) * k + (1 - np.cos(angle)) * k @ k
+                if axes is not None and isinstance(v, int):
+                    axes.append((t[:3, 3].copy(), t[:3, :3] @ axis))
+                t = t @ m
+        return t
+
+    def solve(self, point, rot_t, seed, iters=200):
+        """(joints, m, deg): the arm joints nearest `seed` putting the grasp point at `point` with the hand at `rot_t`
+        (damped least squares within the joint range), and how far that misses."""
+        target, q = rot_t.as_matrix(), np.clip(np.asarray(seed, dtype=float), *self.lim.T)
+        for _ in range(iters):
+            axes = []
+            t = self.base @ self.fk(q, axes)
+            grip = t[:3, 3] + t[:3, :3] @ self.reach
+            rv = Rotation.from_matrix(target @ t[:3, :3].T).as_rotvec()
+            e = np.r_[point - grip, 0.3 * rv]
+            if np.linalg.norm(e[:3]) < 2e-4 and np.linalg.norm(rv) < 2e-3:
+                break
+            jac = np.zeros((6, len(q)))
+            for i, (o, a) in enumerate(axes):
+                o, a = self.base[:3, :3] @ o + self.base[:3, 3], self.base[:3, :3] @ a
+                jac[:3, i], jac[3:, i] = np.cross(a, grip - o), 0.3 * a
+            dq = jac.T @ np.linalg.solve(jac @ jac.T + 0.01**2 * np.eye(6), e)
+            q = np.clip(q + np.clip(dq, -0.2, 0.2), *self.lim.T)
+        return q, float(np.linalg.norm(e[:3])), float(np.degrees(np.linalg.norm(rv)))
+
+
+def jaw_opening(env, arm):
+    """`arm`'s gripper opening, 0 shut .. 1 open (func_parser._gripper_opening's measure)."""
+    robot = arm.robot
+    val = float(np.mean(env.robot_manager.get_end_effector_real_val(robot=robot, env_idx_list=[0])[0]))
+    lo, hi = robot.gripper_scale
+    return (val - lo) / (hi - lo) if robot.gripper_move["sign"] == 1 else (hi - val) / (hi - lo)
+
+
+# Pick anything expert v4 (GraspRobot.pick, docs/pick-expert-v4.md): the first try is v3's grasp, untouched (a single-
+# seed URDF solve from the start pose missed grasps the sim's step IK reaches along its path, A/B interim 11-19); the
+# others must reach their hover and grip within GRASP_TOL on the URDF: the wrist turned half round, the jaw across the
+# other side of a squarish object, the fingers tilted GRASP_PITCHES, a slender object (GRASP_SLENDER) taken GRASP_DEEP
+# of its height up with the fingers at GRASP_DEEP_PITCH, the other hand within GRASP_MIDLINE of the midline. Each try
+# comes down past its hover (a waypoint, as v3's) and checks the grasp point ended beside the target as it lies now and
+# not above the grip (GRIP_MISS), shuts, gives up a jaw shut on nothing (GRASP_EMPTY), and lifts as v3 does: a target
+# that rose less than TEST_RISE is set down, let go, and the next try plans from where it lies. The first try comes down
+# and lifts exactly as v3; later ones slow down for the last GRASP_SLOW. GRASP_TRIES tries at most, none once the target
+# is off the desk (GRASP_GONE); a hand that misses goes back up to its hover first. The last try closes wherever the
+# hand got to and lifts whatever it holds, as v3 does
+GRASP_TRIES = 3
+GRASP_TOL = (0.008, 12.0)  # m, deg
+GRASP_PITCHES = (60.0, 45.0, 75.0)  # deg the fingers point below level; 60 is TOP_ROT's
+GRASP_DEEP, GRASP_DEEP_PITCH, GRASP_DEEP_MIN = 0.45, 40.0, 0.07  # of the height from the bottom; deg; m tall at least
+GRASP_SLENDER = 2.0  # height / narrow side from which an object is taken deep too (first with deep_first)
+GRASP_GONE = 0.05  # m the target's centre fell below where it started: knocked off the desk
+GRASP_SQUARE = 1.35  # longer / shorter horizontal side up to which the jaw may close across either
+GRASP_SLOW = (0.04, 24)  # m above the grip the descent slows down; actions for that last stretch
+GRASP_MIDLINE = 0.06  # m: within this of the midline the other hand is a candidate too
+# m, about the 99th percentile of v3's accepted grasps (300 sampled, 11-19): GRIP_MISS the grasp point beside the target
+# (2.4 cm) and above its grip (3.4 cm) at the close; tighter limits gave up grasps v3 makes (A/B interims, 11-19). The
+# hover is only a waypoint: v3 went on down from hovers more than 5 cm off and grasped (a tall object's hover is high).
+# GRASP_MOVED: a grasp is tried again once the target lies this far from where it was tried
+GRIP_MISS, GRASP_MOVED = (0.025, 0.035), 0.03
+GRASP_EMPTY = 0.04  # jaw opening below which it holds nothing (pool objects are >= 15 mm: ~0.1)
+# m: the target risen less than TEST_RISE once lifted as v3 lifts was not held (place_anything_actions' PLACE_LIFTED);
+# it is set down TEST_LIFT above the grip and let go. A 3 cm test lift first let go targets v3 lifts (they lag, A/B)
+TEST_LIFT, TEST_RISE = 0.03, 0.03
+JAW_MAX = PAD_CLOSED + PAD_TRAVEL - GRASP_CLEAR  # widest side the open jaw comes down over with GRASP_CLEAR to spare
+
+
+class GraspRobot(TopGripRobot):
+    """TopGripRobot whose pick() checks and retries (pick anything expert v4); same arguments and result.
+    `deep_first`: a slender object (GRASP_SLENDER) is first taken deep, not by v3's top grasp (an object carried
+    somewhere: held by its top it swings and slips, docs/pick-expert-v4.md). `first_try_grip_check`: the first try also
+    gives up a grasp point ending GRIP_MISS off (later tries always do)."""
+
+    deep_first = False
+    first_try_grip_check = True
+
+    def __init__(self, env):
+        super().__init__(env)
+        self.reach = {a.arm_key: Reach(a) for a in self.arms}
+        self.log = env.grasp_attempts = []  # this episode's tries, for the plugin's sidecar
+
+    def candidates(self, label, across, prefer, period, arm):
+        """Grasps of `label` as it lies now, v3's first: [(arm, hand, grip point, width, name)]."""
+        centre, rot, ext, bottom, top = self.object(label)
+        axes = rot.as_matrix()
+        up = int(np.argmax(np.abs(axes[2])))
+        sides = [a for a in range(3) if a != up]
+        narrow = across if across is not None else min(sides, key=lambda a: ext[a])
+        other = next(a for a in sides if a != narrow)
+        yaw0 = np.arctan2(axes[1, narrow], axes[0, narrow])
+        first = arm or self.arm_for(centre[0])
+        arms = [first] + [a for a in self.arms if a is not first and arm is None and abs(centre[0]) < GRASP_MIDLINE]
+        grip = np.r_[centre[:2], self.grip_z(bottom, top)]
+        deep = np.r_[centre[:2], max(bottom + GRASP_DEEP * (top - bottom), bottom + FINGER_TIPS + TABLE_CLEAR)]
+        square = ext[other] <= JAW_MAX and ext[other] <= GRASP_SQUARE * ext[narrow] and period != 0
+        out = []
+        for a in arms:
+            yaw = (yaw0 + np.pi / 2) % np.pi - np.pi / 2  # Robot.pick's choice, per arm
+            if prefer is None:
+                if abs(yaw) > np.deg2rad(60):
+                    if (a.arm_key.startswith("right") and yaw > 0) or (a.arm_key.startswith("left") and yaw < 0):
+                        yaw += -np.pi if yaw > 0 else np.pi
+            else:
+                want = prefer[a.arm_key]
+                yaw = want if not period else yaw + period * round((want - yaw) / period)
+
+            def hand(turn, pitch):
+                return Rotation.from_euler("z", yaw + turn) * Rotation.from_euler("x", -pitch, degrees=True) * GRASP_ROT
+
+            own = "" if a is first else "other hand, "
+            top_pitch = GRASP_PITCHES[0]
+            v3 = (a, hand(0.0, top_pitch), grip, ext[narrow], own + "v3" if not own else "other hand")
+            if top - bottom >= max(GRASP_DEEP_MIN, GRASP_SLENDER * ext[narrow]):
+                deep_grasp = (a, hand(0.0, GRASP_DEEP_PITCH), deep, ext[narrow], own + "deep")
+                out += [deep_grasp, v3] if self.deep_first else [v3, deep_grasp]
+            else:
+                out.append(v3)
+            for pitch in GRASP_PITCHES:
+                tag = "" if pitch == top_pitch else f", {pitch:.0f} deg"
+                if pitch != top_pitch:
+                    out.append((a, hand(0.0, pitch), grip, ext[narrow], f"{own}tilted{tag}"))
+                out.append((a, hand(np.pi, pitch), grip, ext[narrow], f"{own}wrist turned{tag}"))
+                if square:
+                    out += [(a, hand(t, pitch), grip, ext[other], f"{own}other side {s}{tag}") for t, s in
+                            ((np.pi / 2, "+"), (-np.pi / 2, "-"))]  # fmt: skip
+        return out
+
+    def miss(self, cand, lift):
+        """(m, deg) the URDF misses the candidate's hover or grip by at worst, from where its arm is now."""
+        a, hand, grip, _, _ = cand
+        reach = self.reach[a.arm_key]
+        q, *hover_off = reach.solve(grip + [0, 0, lift], hand, a.q())
+        _, *grip_off = reach.solve(grip, hand, q)
+        return max(hover_off[0], grip_off[0]), max(hover_off[1], grip_off[1])
+
+    def choose(self, cands, lift):
+        """v3's grasp whenever it is left, else the first within GRASP_TOL, else the nearest miss."""
+        misses = []
+        for c in cands:
+            if c[4] == "v3":
+                return c, None
+            m = self.miss(c, lift)
+            if m[0] <= GRASP_TOL[0] and m[1] <= GRASP_TOL[1]:
+                return c, m
+            misses.append((m, c))
+        m, c = min(misses, key=lambda mc: mc[0][0])
+        return c, m
+
+    def pick(self, label, lift=LIFT, close=False, across=None, prefer=None, period=np.pi, arm=None):
+        tried = {}  # grasp name (the other hand's are prefixed) -> where the target was when it was tried
+        first = self.object(label)[0]
+        for attempt in range(GRASP_TRIES):
+            centre, _, _, bottom, _ = self.object(label)
+            if attempt and centre[2] < first[2] - GRASP_GONE:
+                print(f"[scripted_demo] {label} knocked off the desk ({centre.round(3)}): no more tries")
+                break
+            cands = self.candidates(label, across, prefer, period, arm)
+            # a grasp is tried again only once the target lies elsewhere (a miss pushed it)
+            fresh = [c for c in cands if np.linalg.norm(tried.get(c[4], centre + 1.0) - centre) > GRASP_MOVED]
+            cand, urdf_miss = self.choose(fresh or cands[:1], lift)
+            a, hand, grip, width, name = cand
+            tried[name] = centre
+            open_cmd = self.opening(width)
+            hover = grip + [0, 0, lift]
+            entry = dict(label=label, attempt=attempt, grasp=name, arm=a.arm_key)
+            if urdf_miss is not None:
+                entry["urdf_miss"] = [round(urdf_miss[0], 3), round(urdf_miss[1], 1)]
+            self.log.append(entry)
+            print(
+                f"[scripted_demo] grasp try {attempt}: {label} by {a.arm_key} ({name}) at {grip.round(3)}"
+                f" width {width:.3f} open {open_cmd:.2f}, URDF misses it by {entry.get('urdf_miss', '-')}"
+            )
+            last = attempt == GRASP_TRIES - 1
+            yield from self.move(a, [(hover, hand, open_cmd, 54 if attempt == 0 else 40)])
+            slow, slow_n = GRASP_SLOW
+            down = [(grip, hand, open_cmd, self.DESCEND)]  # the first try comes down as v3 does
+            if attempt:
+                down = [(grip + [0, 0, slow], hand, open_cmd, self.DESCEND - slow_n), (grip, hand, open_cmd, slow_n)]
+            yield from self.move(a, down)
+            point = a.grasp_point()
+            aside = np.linalg.norm(point[:2] - self.object(label)[0][:2])  # the target as it lies now: pushed or not
+            above = point[2] - grip[2]
+            checked = attempt or self.first_try_grip_check
+            if not last and checked and (aside > GRIP_MISS[0] or above > GRIP_MISS[1]):
+                entry["result"] = f"grip missed ({aside * 1000:.0f} mm beside the target, {above * 1000:.0f} mm high)"
+                yield from self.move(a, [(hover, hand, open_cmd, 30)])
+                continue
+            yield from self.move(a, [(grip, hand, self.closing(width), 18)])
+            jaw = jaw_opening(self.env, a)
+            if jaw < GRASP_EMPTY:
+                entry["result"] = f"shut on nothing ({jaw:.2f})"
+                yield from self.move(a, [(grip, hand, open_cmd, 10), (hover, hand, open_cmd, 30)])
+                continue
+            close_cmd = self.closing(width) if close else self.holding(a, width)
+            before = self.object(label)[0]
+            yield from self.move(a, [(hover, hand, close_cmd, 30)])  # v3's lift
+            rose = self.object(label)[0][2] - before[2]
+            if not last and rose < TEST_RISE:
+                entry["result"] = f"did not rise ({rose * 1000:.0f} mm, jaw {jaw:.2f})"
+                low = np.r_[a.grasp_point()[:2], grip[2] + TEST_LIFT]  # set down what it may hold, then let go
+                yield from self.move(
+                    a, [(low, hand, close_cmd, 20), (low, hand, open_cmd, 10), (hover, hand, open_cmd, 24)]
+                )
+                continue
+            centre = self.object(label)[0]
+            entry["result"] = "held" if rose >= TEST_RISE else f"last try lifted anyway ({rose * 1000:.0f} mm)"
+            print(f"[scripted_demo] grasp try {attempt}: lifted {label} to {centre.round(3)}, jaw {jaw:.2f}")
+            offset = a.pose()[1].inv().apply(centre - a.grasp_point())
+            return a, hand, offset, grip[2] - bottom, open_cmd, close_cmd
+        print(f"[scripted_demo] {label}: no grasp held in {GRASP_TRIES} tries")
+        offset = a.pose()[1].inv().apply(self.object(label)[0] - a.grasp_point())
+        return a, hand, offset, grip[2] - bottom, open_cmd, self.closing(width)
+
+
+PICK_REGRASPS = 1  # times pick_anything_v4_actions grasps again a target that fell out during the hold
+
+
+def pick_anything_v4_actions(env, robot_class=None):
+    """g1d_pick_anything with expert v4: pick_anything_actions' grasp and hold on GraspRobot (or `robot_class`, a
+    subclass of it). The episode ends once the target has been held up for the acceptance's frames; a script still
+    running after the hold dropped it (or moved a distractor): a dropped target is grasped once more (PICK_REGRASPS)."""
+    robot = (robot_class or GraspRobot)(env)
+    robot.settle = PATTERN_SETTLE
+    start = robot.object("target")[0]
+    for _ in range(1 + PICK_REGRASPS):
+        centre = robot.object("target")[0]
+        prefer = dict.fromkeys(robot.home, np.radians(pick_anything.grip_yaw(centre[0], centre[1])))
+        arm, hand, _, _, _, close_cmd = yield from robot.pick(
+            "target", lift=PICK_ANYTHING_LIFT, close=True, prefer=prefer
+        )
+        yield from robot.move(arm, [(arm.grasp_point(), hand, close_cmd, PICK_HOLD)])
+        if robot.object("target")[0][2] - start[2] >= PLACE_LIFTED:
+            return
+        print("[scripted_demo] target fell during the hold: grasping again")
+        yield from robot.move(arm, [(arm.grasp_point(), hand, 1.0, 12)])
+
+
+class CarryGraspRobot(GraspRobot):
+    deep_first = True
+
+
+def place_anything_v4_actions(env):
+    """g1d_place_anything / g1d_put_anything_in with pick anything expert v4's grasp, slender objects deep first
+    (CarryGraspRobot)."""
+    return place_anything_actions(env, CarryGraspRobot)
+
+
+# g1d_place_anything / g1d_put_anything_in: X's bottom clears the receptacle's top by PLACE_CARRY on the way over,
+# carried at PLACE_SPEED at most (held by pick anything's grasp PICK_ANYTHING_DEPTH below its top, a tall object
+# swung and slipped when carried 30-40 cm in 48 actions); over the spot the hand waits up to PLACE_SETTLE actions for X
+# to stop swinging, then gives up if X sits more than PLACE_SLIPPED off where it sat in the hand once lifted, else
+# moves by where X is (at most PLACE_FIX). The open fingertips stay PLACE_DROP above a container's top as X is let go;
+# actions held once the hand is back up: PLACE_HOLD (at 30, 4 of 12 accepted pilot episodes failed on replay, X still
+# rocking within the acceptance's last HOLD frames). X risen less than PLACE_LIFTED by the grasp was missed: the script
+# ends there (carrying nothing ran out the episode)
+PLACE_CARRY, PLACE_SPEED, PLACE_SETTLE, PLACE_SLIPPED, PLACE_FIX = 0.04, 0.15, 30, 0.04, 0.03
+PLACE_DROP, PLACE_HOLD, PLACE_LIFTED = 0.01, 60, 0.03
+
+
+def place_anything_actions(env, robot_class=None):
+    """g1d_place_anything, g1d_put_anything_in: pick_anything_actions' grasp, then X carried over the spot of the
+    receptacle's region nearest where it lay (place_anything.spot_toward, at X's yaw in the hand: the hand on X's side
+    reaches less far across), lowered onto a support's face, or until the open fingertips are PLACE_DROP above a
+    container's top (X then drops in), let go with the jaw fully open and the hand backed off upward. `robot_class`:
+    TopGripRobot (place v3's grasp) or GraspRobot (pick anything expert v4's)."""
+    robot = (robot_class or TopGripRobot)(env)
+    robot.settle = PATTERN_SETTLE
+    start = robot.object("target")[0]
+    prefer = dict.fromkeys(robot.home, np.radians(pick_anything.grip_yaw(start[0], start[1])))
+    arm, hand, offset, grip_height, _, close_cmd = yield from robot.pick(
+        "target", lift=PICK_ANYTHING_LIFT, close=True, prefer=prefer
+    )
+    if robot.object("target")[0][2] - start[2] < PLACE_LIFTED:
+        print("[scripted_demo] target not lifted: missed, giving up")
+        return
+    geom = layout_entry(env, place_anything.LABEL)["receptacle"]
+    size = layout_entry(env, "target")["physics"]["size"]
+    y_pos, y_quat = (as_np(v) for v in robot.lm.get_instance_pose(0, label=place_anything.LABEL))
+    y_rot = from_wxyz(y_quat)
+    _, x_rot, _, x_bottom, _ = robot.object("target")
+    rel = yaw_of(x_rot.as_matrix()) - yaw_of(y_rot.as_matrix())
+    toward = y_rot.inv().apply(start - y_pos)[:2]
+    spot = place_anything.spot_toward(geom, size, rel, toward)
+    xy = (y_pos + y_rot.apply([spot[0], spot[1], 0.0]))[:2]
+    face = y_pos[2] + y_rot.apply([0.0, 0.0, geom["floor"]])[2]
+    top = y_pos[2] + y_rot.apply([0.0, 0.0, geom["top"]])[2]
+    surface = face
+    if geom["kind"] == "container":
+        surface = max(face, top + PLACE_DROP + FINGER_TIPS - grip_height)
+    hover = max(HOVER, top + PLACE_CARRY - surface, x_bottom - surface - PLACE_GAP)
+    point = np.r_[xy - hand.apply(offset)[:2], surface + grip_height + PLACE_GAP]
+    above = point + [0.0, 0.0, hover]
+    carry = max(48, int(np.ceil(np.linalg.norm(above - arm.grasp_point()) / PLACE_SPEED * 30)))
+    print(
+        f"[scripted_demo] {geom['kind']} {geom['id']}: spot {np.round(spot, 3)} (yaw {np.degrees(rel):.0f} deg off),"
+        f" X bottom to {surface:.3f} (face {face:.3f}, top {top:.3f}), hover {hover:.3f}, carry {carry}"
+    )
+    yield from robot.move(arm, [(above, hand, close_cmd, carry)])
+    robot.settle, before = None, robot.object("target")[0]
+    for _ in range(PLACE_SETTLE):
+        yield from robot.move(arm, [(above, hand, close_cmd, 1)])
+        now = robot.object("target")[0]
+        if np.linalg.norm(now - before) * 30 < SETTLED_SPEED:
+            break
+        before = now
+    robot.settle = PATTERN_SETTLE
+    held = arm.grasp_point() + arm.pose()[1].apply(offset)
+    slipped = float(np.linalg.norm(now - held))
+    if slipped > PLACE_SLIPPED:
+        print(f"[scripted_demo] target {slipped * 1000:.0f} mm off where it sat in the hand: slipped, giving up")
+        return
+    fix = xy - now[:2]
+    fix *= min(1.0, PLACE_FIX / max(float(np.linalg.norm(fix)), 1e-9))
+    print(
+        f"[scripted_demo] target {np.linalg.norm(xy - now[:2]) * 1000:.0f} mm off over the spot, moved {fix.round(3)}"
+    )
+    keys = [
+        (point, hand, close_cmd, 30),
+        (point, hand, TURNED_RELEASE, 12),  # release
+        (point + [0, 0, hover], hand, TURNED_RELEASE, 24),
+    ]
+    yield from robot.move(arm, [(p + [*fix, 0.0], r, g, n) for p, r, g, n in keys])
+    yield from robot.move(arm, [(arm.grasp_point(), arm.pose()[1], TURNED_RELEASE, PLACE_HOLD)])
+    end = robot.object("target")[0]
+    print(f"[scripted_demo] target at {end.round(3)}, receptacle at {robot.object(place_anything.LABEL)[0].round(3)}")
+
+
+SETTLED_SPEED = 0.01  # m/s X counts as no longer swinging in the hand
+
+
+# g1d_handover_anything: the giver (the hand on X's side) takes X from the top handover_anything.shift off its centre,
+# away from where its fingers point, lifts it HO_LIFT, then carries it level to the handover: X's centre within HO_X
+# of the midline, HO_Y out, the grips HO_GRIP above the desk (drawn per layout; X's bottom at least HO_AIR up), its
+# fingers turned to point at the taker. Once X has stopped swinging (PLACE_SETTLE, SETTLED_SPEED) the taker takes
+# the other end from the top, its fingers pointing back, HO_DEPTH under X's top (at most half its height): from
+# HO_HOVER above and HO_OUT further out, down onto it, shut. Holding (both pads press, handover_anything.held), it
+# waits HO_WAIT, the giver opens fully, waits HO_WAIT, rises HO_RISE and parks HO_PARK (out, back, up) in the
+# background while the taker carries X onto the support as g1d_place_anything does. A taker that closed on nothing
+# opens, backs off and tries again up to HO_TRIES times. Both carries turn the wrist at most HO_TURN: an off-centre X
+# swung out of the pads when turned ~90 deg in 2 s (screen 11-19). Held off its centre X sags about the jaw's closing
+# axis; over the support the taker turns its hand that way to bring X's long side level (at most HO_LEVEL) before
+# setting it down: X set down 10-30 deg off level toppled or slid off (screen 11-19)
+HO_LIFT, HO_GRIP, HO_X, HO_Y, HO_AIR = 0.10, (0.17, 0.23), 0.02, (-0.46, -0.38), 0.06
+HO_HOVER, HO_OUT, HO_DEPTH, HO_TRIES, HO_WAIT, HO_RISE = 0.06, 0.03, 0.025, 2, 10, 0.06
+HO_PARK = np.array([0.10, -0.05, 0.12])  # m: x outward on the giver's side
+HO_TURN, HO_LEVEL, HO_LEVEL_MIN = np.radians(30.0), np.radians(25.0), np.radians(3.0)  # rad/s, rad, rad
+
+
+def turn_actions(a, b):
+    """Actions for a hand turning from rotation `a` to `b` at HO_TURN (30 a second)."""
+    return int(np.ceil((b * a.inv()).magnitude() / HO_TURN * 30))
+
+
+def settle_in(robot, arm, at, hand):
+    """Hold `arm` at (`at`, `hand`), closed, until the held target stops swinging (SETTLED_SPEED, at most
+    PLACE_SETTLE actions); returns where the target is then."""
+    robot.settle, before = None, robot.object("target")[0]
+    now = before
+    for _ in range(PLACE_SETTLE):
+        yield from robot.move(arm, [(at, hand, 0.0, 1)])
+        now = robot.object("target")[0]
+        if np.linalg.norm(now - before) * 30 < SETTLED_SPEED:
+            break
+        before = now
+    robot.settle = PATTERN_SETTLE
+    return now
+
+
+def leveled(hand, long_axis):
+    """`hand` turned about its jaw's horizontal closing axis so that X's `long_axis` (world) is level, by at most
+    HO_LEVEL (None when it is within HO_LEVEL_MIN already)."""
+    fingers = hand.apply([1.0, 0.0, 0.0])
+    closing = np.cross([fingers[0], fingers[1], 0.0], [0.0, 0.0, 1.0])
+    closing /= np.linalg.norm(closing)
+    off = np.arcsin(np.clip(long_axis[2] / np.linalg.norm(long_axis), -1.0, 1.0))
+    if abs(off) < HO_LEVEL_MIN:
+        return None
+    turns = [Rotation.from_rotvec(closing * s * min(abs(off), HO_LEVEL)) for s in (1.0, -1.0)]
+    return min(turns, key=lambda r: abs(r.apply(long_axis)[2])) * hand
+
+
+def jaw_state(env, arm):
+    """(opening 0 closed .. 1 open, finger pad forces N) of `arm`'s gripper (func_parser._gripper_opening)."""
+    rm, robot = env.robot_manager, arm.robot
+    val = float(np.mean(rm.get_end_effector_real_val(robot=robot, env_idx_list=[0])[0]))
+    lo, hi = robot.gripper_scale
+    opening = (val - lo) / (hi - lo) if robot.gripper_move["sign"] == 1 else (hi - val) / (hi - lo)
+    forces = rm.get_gripper_force(robot, [0])
+    return opening, np.zeros(2) if forces is None else np.asarray(forces[0], dtype=float)
+
+
+def top_hand(fingers):
+    """TOP_ROT turned so the fingers point along horizontal `fingers`."""
+    return Rotation.from_euler("z", np.arctan2(-fingers[0], fingers[1])) * TOP_ROT
+
+
+def handover_anything_actions(env):
+    """g1d_handover_anything: the giver's off-centre top grasp, the level carry to the handover in front of the chest,
+    the taker's top grasp on the other end, the giver letting go and backing off, the taker setting X on the support
+    (place_anything_actions' placing)."""
+    robot = TopGripRobot(env)
+    robot.settle = PATTERN_SETTLE
+    entry = layout_entry(env, "target")
+    rng = np.random.default_rng(zlib.crc32(repr(entry["default_pos"]).encode()))
+    start, rot0, ext, bottom0, top0 = robot.object("target")
+    side = 1.0 if start[0] > 0 else -1.0
+    giver = robot.arm_for(start[0])
+    taker = next(a for a in robot.arms if a is not giver)
+    toward = np.array([-side, 0.0, 0.0])  # giver -> taker
+    shift = handover_anything.shift(entry["physics"]["size"])
+    axes = rot0.as_matrix()
+    up = int(np.argmax(np.abs(axes[2])))
+    narrow = min((a for a in range(3) if a != up), key=lambda a: ext[a])
+    long_ax = 3 - up - narrow
+    # the giver: pick anything's grasp, shifted along the long side away from the fingertips
+    yaw = np.arctan2(axes[1, narrow], axes[0, narrow])
+    want = np.radians(pick_anything.grip_yaw(start[0], start[1]))
+    hand = Rotation.from_euler("z", yaw + np.pi * round((want - yaw) / np.pi)) * TOP_ROT
+    fingers = hand.apply([1.0, 0.0, 0.0])[:2]
+    fingers /= np.linalg.norm(fingers)
+    grip = np.r_[start[:2] - shift * fingers, robot.grip_z(bottom0, top0)]
+    open_cmd = robot.opening(ext[narrow])
+    print(
+        f"[scripted_demo] handover: {giver.arm_key} takes target at {start.round(3)} size {ext.round(3)}"
+        f" {shift * 1000:.0f} mm off centre, {taker.arm_key} takes over"
+    )
+    yield from robot.move(
+        giver,
+        [
+            (grip + [0, 0, PICK_ANYTHING_LIFT], hand, open_cmd, 54),
+            (grip, hand, open_cmd, robot.DESCEND),
+            (grip, hand, 0.0, 18),
+            (grip + [0, 0, HO_LIFT], hand, 0.0, 30),
+        ],
+    )
+    centre = robot.object("target")[0]
+    if centre[2] - start[2] < PLACE_LIFTED:
+        print("[scripted_demo] target not lifted: missed, giving up")
+        return
+    offset = giver.pose()[1].inv().apply(centre - giver.grasp_point())
+    # the handover
+    g = max(rng.uniform(*HO_GRIP), grip[2] - bottom0 + HO_AIR)
+    meet = np.array([rng.uniform(-HO_X, HO_X), rng.uniform(*HO_Y)])
+    hand_h = top_hand(toward)
+    grip_h = np.r_[meet - hand_h.apply(offset)[:2], bottom0 + g]
+    carry = max(60, int(np.ceil(np.linalg.norm(grip_h - giver.grasp_point()) / PLACE_SPEED * 30)))
+    carry = max(carry, turn_actions(hand, hand_h))
+    print(f"[scripted_demo] handover at {meet.round(3)}, grips {g:.3f} above the desk, carry {carry}")
+    yield from robot.move(
+        giver, [(np.r_[giver.grasp_point()[:2], grip_h[2]], hand, 0.0, 30), (grip_h, hand_h, 0.0, carry)]
+    )
+    now = yield from settle_in(robot, giver, grip_h, hand_h)
+    slipped = float(np.linalg.norm(now - giver.grasp_point() - giver.pose()[1].apply(offset)))
+    if slipped > PLACE_SLIPPED:
+        print(f"[scripted_demo] target {slipped * 1000:.0f} mm off where it sat in the giver: slipped, giving up")
+        return
+    # the taker: the other end from the top, fingers pointing back at the giver
+    for attempt in range(HO_TRIES):
+        centre, rot, ext_now, _, _ = robot.object("target")
+        m = rot.as_matrix()
+        u = m[:, long_ax] * np.sign(m[:, long_ax] @ toward)
+        upv = m[:, up] * np.sign(m[2, up])
+        point = centre + shift * u + upv * (ext_now[up] / 2 - min(ext_now[up] / 2, HO_DEPTH))
+        out = np.r_[u[:2] / np.linalg.norm(u[:2]), 0.0]
+        hand_t = top_hand(-out[:2])
+        open_t = robot.opening(ext_now[narrow])
+        print(f"[scripted_demo] taker try {attempt}: grip {point.round(3)}")
+        yield from robot.move(
+            taker,
+            [
+                (point + [0, 0, HO_HOVER] + HO_OUT * out, hand_t, open_t, 75),
+                (point, hand_t, open_t, 45),
+                (point, hand_t, 0.0, 18),
+            ],
+        )
+        yield from robot.move(taker, [(point, hand_t, 0.0, 6)])
+        opening, forces = jaw_state(env, taker)
+        print(f"[scripted_demo] taker jaw {opening:.2f}, pads {forces.round(1)} N")
+        if handover_anything.held(opening, forces):
+            break
+        yield from robot.move(
+            taker, [(point, hand_t, open_t, 12), (point + [0, 0, HO_HOVER] + HO_OUT * out, hand_t, open_t, 30)]
+        )
+    else:
+        print("[scripted_demo] taker never held the target: giving up")
+        return
+    # the giver lets go and backs off
+    yield from robot.move(taker, [(point, hand_t, 0.0, HO_WAIT)])
+    yield from robot.move(giver, [(grip_h, hand_h, TURNED_RELEASE, 15)])
+    yield from robot.move(taker, [(point, hand_t, 0.0, HO_WAIT)])
+    yield from robot.move(giver, [(grip_h + [0, 0, HO_RISE], hand_h, TURNED_RELEASE, 20)])
+    robot.send_aside(giver, grip_h + HO_PARK * [side, 1.0, 1.0], 45)
+    # the taker sets X on the support (place_anything_actions)
+    geom = layout_entry(env, place_anything.LABEL)["receptacle"]
+    size = entry["physics"]["size"]
+    y_pos, y_quat = (as_np(v) for v in robot.lm.get_instance_pose(0, label=place_anything.LABEL))
+    y_rot = from_wxyz(y_quat)
+    centre, x_rot, _, x_bottom, _ = robot.object("target")
+    hand_now = taker.pose()[1]
+    hand_p = Rotation.from_euler("z", np.radians(pick_anything.grip_yaw(y_pos[0], y_pos[1]))) * TOP_ROT
+    turn = Rotation.from_euler("z", yaw_of(hand_p.as_matrix()) - yaw_of(hand_now.as_matrix()))
+    rel = yaw_of((turn * x_rot).as_matrix()) - yaw_of(y_rot.as_matrix())
+    spot = place_anything.spot_toward(geom, size, rel, geom["region"]["center"])
+    xy = (y_pos + y_rot.apply([spot[0], spot[1], 0.0]))[:2]
+    face = y_pos[2] + y_rot.apply([0.0, 0.0, geom["floor"]])[2]
+    top = y_pos[2] + y_rot.apply([0.0, 0.0, geom["top"]])[2]
+    offset = hand_now.inv().apply(centre - taker.grasp_point())
+    grip_height = taker.grasp_point()[2] - x_bottom
+    hover = max(HOVER, top + PLACE_CARRY - face, x_bottom - face - PLACE_GAP)
+    point = np.r_[xy - hand_p.apply(offset)[:2], face + grip_height + PLACE_GAP]
+    above = point + [0.0, 0.0, hover]
+    carry = max(48, int(np.ceil(np.linalg.norm(above - taker.grasp_point()) / PLACE_SPEED * 30)))
+    carry = max(carry, turn_actions(hand_now, hand_p))
+    print(
+        f"[scripted_demo] support {geom['id']}: spot {np.round(spot, 3)} (yaw {np.degrees(rel):.0f} deg off),"
+        f" carry {carry}"
+    )
+    yield from robot.move(taker, [(above, hand_p, 0.0, carry)])
+    now = yield from settle_in(robot, taker, above, hand_p)
+    # level X's long side (it sags about the closing axis), then measure it again for the set-down
+    _, x_rot, _, _, _ = robot.object("target")
+    level = leveled(hand_p, x_rot.as_matrix()[:, long_ax])
+    if level is not None:
+        print(f"[scripted_demo] leveling X: hand turned {np.degrees((level * hand_p.inv()).magnitude()):.0f} deg")
+        yield from robot.move(taker, [(above, level, 0.0, max(20, turn_actions(hand_p, level)))])
+        now = yield from settle_in(robot, taker, above, level)
+        hand_p = level
+        centre, _, _, x_bottom, _ = robot.object("target")
+        offset = hand_p.inv().apply(centre - taker.grasp_point())
+        grip_height = taker.grasp_point()[2] - x_bottom
+        point = np.r_[xy - hand_p.apply(offset)[:2], face + grip_height + PLACE_GAP]
+    slipped = float(np.linalg.norm(now - taker.grasp_point() - taker.pose()[1].apply(offset)))
+    if slipped > PLACE_SLIPPED:
+        print(f"[scripted_demo] target {slipped * 1000:.0f} mm off where it sat in the taker: slipped, giving up")
+        yield from robot.finish()
+        return
+    fix = xy - now[:2]
+    fix *= min(1.0, PLACE_FIX / max(float(np.linalg.norm(fix)), 1e-9))
+    keys = [
+        (point, hand_p, 0.0, 30),
+        (point, hand_p, TURNED_RELEASE, 12),  # release
+        (point + [0, 0, hover], hand_p, TURNED_RELEASE, 24),
+    ]
+    yield from robot.move(taker, [(p + [*fix, 0.0], r, gr, n) for p, r, gr, n in keys])
+    yield from robot.finish()
+    yield from robot.move(taker, [(taker.grasp_point(), taker.pose()[1], TURNED_RELEASE, PLACE_HOLD)])
+    end = robot.object("target")[0]
+    print(f"[scripted_demo] target at {end.round(3)}, support at {robot.object(place_anything.LABEL)[0].round(3)}")
+
+
+# g1d_open_anything: the open pads wait OPEN_APPROACH in front of the handle, close on it, then the hand follows the
+# part's own motion (an arc about the hinge, a line along the slide) OPEN_LEAD steps of OPEN_RATE ahead of where the
+# joint is, until it is OPEN_OVER x the goal open, and holds it there OPEN_HOLD actions. It does not let go: the
+# libraries' joint drives pull a released door or drawer back toward closed, and a lid falls back
+OPEN_APPROACH, OPEN_HOLD = 0.10, 60
+# the arm must hold the hand within OPEN_REACH m and OPEN_TURN deg of the pose in front of the handle once it settled
+# there, and then slide onto the grip within OPEN_MISS (else it backs out, the jaw still open), else the next pose is
+# tried (the fingers OPEN_STEEPER deg further down; the hand turned half about the fingers sent the IK 0.3 m astray,
+# screen9, and the other arm reaching across while the first went home broke PhysX in 136 episodes, screen11), else
+# it gives up: Jacobian IK that could not get there drove the arm into the cabinet and broke PhysX (screen8: 83 of 303)
+OPEN_REACH, OPEN_TURN = 0.015, 8.0
+# level fingers low in front of the chest need the wrist bent past its range (the hands start at z 1.23; screen11
+# reached 50 of 195 approach poses)
+OPEN_STEEPER = 25.0
+# (m, actions) the hand waits at each pose of the approach: two tries must leave the 600 actions room to open
+OPEN_SETTLE = (0.005, 25)
+# m: an edge thinner than this leaves the pads about shut on it, so "closed on nothing" is not told by the gap
+EDGE_THIN = 0.008
+# the fingertips stop TIP_CLEAR short of the face a handle stands out of (the pads then hold only a short handle's
+# front); a grip that closed more than OPEN_MISS off the handle, or with the pads less than OPEN_HELD of the handle's
+# width apart (on nothing), is given up, not pulled: an arm pressing on a fixed cabinet threw the robot over
+TIP_CLEAR, OPEN_MISS, OPEN_HELD = 0.002, 0.04, 0.5
+# deg the fingers point down from level, about the horizontal across the part: level fingers at a handle 20-30 cm above
+# the desk left the arm 2-5 cm short (screen 11-18)
+OPEN_PITCH = 25.0
+# deg the fingers lean in toward the face when they come along it (hook, edge): the palm, ~5 cm thick about the
+# finger line, then clears the face while the fingertips reach behind the bar or the panel
+ALONG_TILT = 25.0
+OPEN_RATE = {"revolute": np.radians(0.8), "prismatic": 0.003}  # per action
+OPEN_LEAD, OPEN_OVER = 4, open_anything.OPEN_OVER  # the layouts keep the robot clear of the part this far open
+OPEN_STALL = 45  # actions without the joint gaining a fifth of OPEN_RATE each: the grip slipped
+OPEN_MOST = 360  # actions of following
+
+
+class OpenPart:
+    """The part to open of the layout's object (scripts/objects/open_anything.py "open"): its geometry in the
+    object's frame, the object's pose (fixed base) and the joint's value in the sim."""
+
+    def __init__(self, env):
+        self.lm = lm = env.scene_manager.layout_manager
+        self.inst = lm.get_scene_object(0, lm.get_instance_name(0, "target"))
+        self.part = env.target_part(0)
+        self.refresh()
+        p = self.part
+        self.pivot, self.axis = np.asarray(p["pivot"]), np.asarray(p["axis"])
+
+    def refresh(self):
+        """Read the object's pose again (a push can move even a fixed base a little)."""
+        pos, quat = self.lm.get_instance_pose(0, label="target")
+        self.pos, self.rot = as_np(pos), from_wxyz(as_np(quat))
+
+    def q(self):
+        return float(self.inst.get_joint_info(self.part["joint"])["position"])
+
+    def opening(self, q=None):
+        return self.part["sign"] * ((self.q() if q is None else q) - self.part["closed"])
+
+    def joint_rot(self, dq):
+        """Object-frame rotation of the part at dq past its authored pose (identity for a drawer)."""
+        return Rotation.from_rotvec(self.axis * dq) if self.part["type"] == "revolute" else Rotation.identity()
+
+    def to_env(self, local, q):
+        """A point of the part, given in the object frame at its authored (closed) pose, at joint value q."""
+        dq = q - self.part["closed"]
+        if self.part["type"] == "revolute":
+            local = self.pivot + self.joint_rot(dq).apply(np.asarray(local) - self.pivot)
+        else:
+            local = np.asarray(local) + self.axis * dq
+        return self.pos + self.rot.apply(local)
+
+    def to_part(self, point, q):
+        """Inverse of to_env: an env point on the part at q, in the object frame at the authored pose."""
+        local = self.rot.inv().apply(np.asarray(point) - self.pos)
+        dq = q - self.part["closed"]
+        if self.part["type"] == "revolute":
+            return self.pivot + self.joint_rot(dq).inv().apply(local - self.pivot)
+        return local - self.axis * dq
+
+    def turn(self, q_from, q_to):
+        """Env-frame rotation the part makes from q_from to q_to."""
+        return self.rot * self.joint_rot(q_to - q_from) * self.rot.inv()
+
+
+def open_hand(part, arm, more=0.0):
+    """Hand rotation for the part's method (open_anything.METHODS): fingers along its `approach` (into the face for a
+    pinch, OPEN_PITCH down when the jaw closes sideways; along the face for a hook or an edge, leaning ALONG_TILT in
+    toward it), the jaw closing along `close`, the wrist camera up (or, when that is level, turned out to the arm's
+    side); `more` deg further down."""
+    p = part.part
+    front = part.rot.apply(np.asarray(p["front"]))
+    x = part.rot.apply(np.asarray(p.get("approach") or -np.asarray(p["front"])))
+    if p.get("method", "pinch") != "pinch":
+        x = np.cos(np.radians(ALONG_TILT)) * x - np.sin(np.radians(ALONG_TILT)) * front
+    x /= np.linalg.norm(x)
+    y = part.rot.apply(np.asarray(p["close"]))
+    y = y - (y @ x) * x
+    y /= np.linalg.norm(y)
+    z = np.cross(x, y)
+    out = np.sign(arm.root()[0] - part.pos[0]) or 1.0
+    if z[2] < -1e-3 or (abs(z[2]) <= 1e-3 and z[0] * out < 0):
+        y, z = -y, -z
+    hand = Rotation.from_matrix(np.c_[x, y, z])
+    # a lying bar keeps level fingers unless asked: tilted, the pads would slide off it up or down
+    pitch = more + (OPEN_PITCH if p.get("method", "pinch") == "pinch" and abs(y[2]) < 0.5 else 0.0)
+    side = np.cross(x, [0.0, 0.0, 1.0])
+    if pitch and np.linalg.norm(side) > 0.3:
+        hand = Rotation.from_rotvec(-np.radians(pitch) * side / np.linalg.norm(side)) * hand
+    return hand
+
+
+def open_anything_actions(env):
+    """g1d_open_anything: the arm on the handle's side (where it is half way to the goal) comes in front of the
+    handle with the jaw open, slides onto it and closes; then each action aims the hand where the part takes the
+    grip OPEN_LEAD steps further open (the grip's place on the part as it closed, so the arc or line is the part's
+    own) until the part is OPEN_OVER x its goal open or stalls; held there."""
+    robot = Robot(env)
+    robot.settle = PATTERN_SETTLE
+    part = OpenPart(env)
+    p = part.part
+    q0 = part.q()
+    goal_q = p["closed"] + p["sign"] * p["goal"]
+    method = p.get("method", "pinch")
+    back = max(FINGER_TIPS + TIP_CLEAR - p["depth"] / 2, 0.0) if method == "pinch" else 0.0
+    grip_local = np.asarray(p["grasp"]) + back * np.asarray(p["front"])
+    grasp = part.to_env(grip_local, q0)
+    arm = robot.arm_for((grasp[0] + part.to_env(grip_local, goal_q)[0]) / 2)
+    open_cmd = 0.0 if method == "hook" else pad_open(p["width"])  # a hook goes in with the fingers together
+    print(
+        f"[scripted_demo] open {p['id']} {p['joint']} ({p['role']}, {p['type']}) by {method}, goal {p['goal']:.3f},"
+        f" at {part.opening(q0):.3f}, grip {grasp.round(3)} width {p['width']:.3f} with {arm.arm_key}"
+    )
+    start = robot.home[arm.arm_key][0]
+    arm.rest = robot.home_q[arm.arm_key]
+    robot.settle = OPEN_SETTLE
+    for hand in (open_hand(part, arm), open_hand(part, arm, OPEN_STEEPER)):
+        fingers_in = hand.apply([1.0, 0.0, 0.0])
+        before = grasp - fingers_in * OPEN_APPROACH
+        # the hand turns on the way, half way there, then goes in front of the grip
+        yield from robot.move(arm, [((start + before) / 2, hand, open_cmd, 30), (before, hand, open_cmd, 30)])
+        off = float(np.linalg.norm(arm.grasp_point() - before))
+        turn = float(np.degrees((hand * arm.pose()[1].inv()).magnitude()))
+        print(
+            f"[scripted_demo] in front of the grip: {off * 1000:.0f} mm, {turn:.0f} deg off"
+            f" (at {arm.grasp_point().round(3)}, from {start.round(3)}; joints at a limit {arm.at_limits()})"
+        )
+        if off > OPEN_REACH or turn > OPEN_TURN:
+            continue
+        yield from robot.move(arm, [(grasp, hand, open_cmd, 40)])
+        slid = float(np.linalg.norm(arm.grasp_point() - grasp))
+        print(f"[scripted_demo] slid onto the grip: {slid * 1000:.0f} mm off")
+        if slid <= OPEN_MISS:
+            break
+        yield from robot.move(arm, [(before, hand, open_cmd, 30)])
+    else:
+        print("[scripted_demo] cannot reach the grip, giving up")
+        for _ in range(10):  # stand still: an expert with no actions is an error, not a failed episode
+            yield dict(robot.hold) | robot.grip
+        return
+    part.refresh()
+    grasp = part.to_env(grip_local, part.q())
+    if np.linalg.norm(arm.grasp_point() - grasp) > OPEN_MISS:  # the part or the object moved under the jaw
+        yield from robot.move(
+            arm, [(arm.grasp_point() - hand.apply([1.0, 0.0, 0.0]) * OPEN_APPROACH, hand, open_cmd, 30)]
+        )
+        print("[scripted_demo] the grip moved away, backed out")
+        return
+    robot.settle = PATTERN_SETTLE
+    yield from robot.move(arm, [(grasp, hand, 0.0, 15)])
+    q_grip = part.q()
+    on_part = part.to_part(arm.grasp_point(), q_grip)
+    held = arm.pose()[1]
+    miss = float(np.linalg.norm(arm.grasp_point() - grasp))
+    fingers = as_np(arm.key.data.joint_pos[0, list(arm.robot.gripper_joint_indices)])
+    gap = PAD_CLOSED + PAD_TRAVEL * float(np.clip((0.023 - fingers.mean()) / 0.0445, 0.0, 1.0))
+    print(
+        f"[scripted_demo] closed {miss * 1000:.0f} mm off the grip, pads {gap * 1000:.0f} mm apart,"
+        f" part at {part.opening(q_grip):.3f}"
+    )
+    empty = gap - PAD_CLOSED < max(OPEN_HELD * (p["width"] - 0.01 - PAD_CLOSED), 0.002)
+    if miss > OPEN_MISS or (empty and method != "hook" and p["width"] >= EDGE_THIN):
+        print("[scripted_demo] missed the handle, giving up")
+        return
+    rate = OPEN_RATE[p["type"]]
+    end = p["closed"] + p["sign"] * min(p["goal"] * OPEN_OVER, p["travel"])
+    best, since = part.opening(), 0
+    for _ in range(OPEN_MOST):
+        q = part.q()
+        if part.opening(q) >= part.opening(end) - 1e-4 or since >= OPEN_STALL:
+            break
+        q_t = q + p["sign"] * rate * OPEN_LEAD
+        q_t = min(q_t, end) if p["sign"] > 0 else max(q_t, end)
+        yield robot._command(arm, part.to_env(on_part, q_t), part.turn(q_grip, q_t) * held, 0.0)
+        if part.opening() > best + rate / 5:
+            best, since = part.opening(), 0
+        else:
+            since += 1
+    q = part.q()
+    point, rot = part.to_env(on_part, q), part.turn(q_grip, q) * held
+    print(f"[scripted_demo] opened to {part.opening(q):.3f} (goal {p['goal']:.3f}){' stalled' if since else ''}")
+    robot.settle = None
+    yield from robot.move(arm, [(point, rot, 0.0, OPEN_HOLD)])
 
 
 def put_in_tray_actions(env):
@@ -1497,6 +2811,9 @@ LIMITED = {
     "g1d_sort_blocks_by_shape",
     "g1d_pour_beans_plus",
     "g1d_pick_anything",
+    *place_anything.TASKS.values(),
+    handover_anything.TASK,
+    "g1d_open_anything",
     *block_atomic.TASKS,
 }
 
@@ -1509,6 +2826,10 @@ DEMOS = {
     "g1d_pour_beans_half_cup_rigid": half_cup_actions,
     "g1d_general_pickup": pickup_actions,
     "g1d_pick_anything": pick_anything_actions,
+    "g1d_place_anything": place_anything_actions,
+    "g1d_put_anything_in": place_anything_actions,
+    "g1d_handover_anything": handover_anything_actions,
+    "g1d_open_anything": open_anything_actions,
     "g1d_stack_blocks": stack_actions,
     "g1d_deliver_cup_to_lounge": deliver_cup_actions,
     "g1d_pour_water_deliver_to_lounge": pour_deliver_actions,
@@ -1589,7 +2910,9 @@ def eval_one_episode(TASK_ENV, model_client):
 
 
 def main(extra_kit_args="", policy_module="scripts.g1d.scripted_demo"):
-    """Run src/eval_client/main.py in-process with `policy_module`'s eval_one_episode as the policy (no server)."""
+    """Run src/eval_client/main.py in-process with `policy_module`'s eval_one_episode as the policy (no server).
+    ROBODOJO_KIT_ARGS adds Kit arguments (the isaaclab_newton environment's extsDeprecated folder)."""
+    extra_kit_args = f"{extra_kit_args} {os.environ.get('ROBODOJO_KIT_ARGS', '')}".strip()
     args = sys.argv[1:]
     defaults = {"--task_name": "g1d_pour_water_into_cup", "--seed": "0", "--device_id": "0"}
     args += [x for k, v in defaults.items() if k not in args for x in (k, v)]

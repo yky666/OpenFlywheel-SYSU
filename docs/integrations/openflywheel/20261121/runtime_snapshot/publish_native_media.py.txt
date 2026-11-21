@@ -1,0 +1,75 @@
+from pathlib import Path
+from datetime import datetime,timezone
+import cv2,fcntl,hashlib,json,os,shutil,subprocess,time,traceback,sys
+import h5py,numpy as np
+R=Path('/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120');B=Path.home()/'BanzhiFlywheel-data';W=R.parent/'worktrees/aurora-lite-continuation'
+sys.path.insert(0,str(W));from scripts.g1d.xense_gripper.native_recording import native_rgb_files
+lock=(R/'native_media.lock').open('a+');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+stage=R/'native_media_publish';stage.mkdir(exist_ok=True)
+def publish():
+ env=dict(os.environ,R2S_HOME=str(B/'platform'),R2S_DATA=str(B/'platform'),PATH=str(B/'envs/RoboDojo/bin')+':/usr/bin:/bin')
+ subprocess.run(['bash',str(B/'platform/current/src/real2sim_platform/ops.sh'),'publish',str(stage),'output/roborsr_aurora'],env=env,check=True)
+def cloth_rgb_files(case, count):
+ source=case/'episode_000000.hdf5';out=case/'rendered_native_rgb';out.mkdir(exist_ok=True);files={}
+ with h5py.File(source,'r') as data:
+  for camera in ('cam_head','cam_head_right','cam_third'):
+   rows=data['vision/'+camera+'/colors']
+   if len(rows)!=count:raise ValueError('Cloth native RGB/action count mismatch')
+   target=out/(camera+'.mp4')
+   if not target.exists():
+    first=cv2.imdecode(np.frombuffer(bytes(rows[0]),dtype=np.uint8),cv2.IMREAD_COLOR)
+    if first is None:raise ValueError('Invalid native cloth JPEG')
+    height,width=first.shape[:2];temporary=out/(camera+'.pending.mp4')
+    process=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-video_size',str(width)+'x'+str(height),'-framerate','30','-i','pipe:0','-an','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p',str(temporary)],stdin=subprocess.PIPE)
+    try:
+     for row in rows:
+      frame=cv2.imdecode(np.frombuffer(bytes(row),dtype=np.uint8),cv2.IMREAD_COLOR)
+      if frame is None or frame.shape!=first.shape:raise ValueError('Invalid native cloth RGB shape')
+      process.stdin.write(frame.tobytes())
+    finally:process.stdin.close()
+    if process.wait()!=0:raise RuntimeError('Native cloth video encode failed')
+    temporary.replace(target)
+   files[camera]=target
+ return files
+while not (R/'stop-native-media').exists():
+ try:
+  index={};changed=False
+  for p in sorted(R.glob('cases/*/attempts/*/native_outcome.json')):
+   case=p.parent
+   if case.name.endswith('_replay_v1'):continue
+   outcome=json.loads(p.read_text());launch=json.loads((case/'launch.json').read_text());identifier=case.parent.parent.name
+   model,scene,canonical_task=identifier.split('__');runtime_task=launch.get('runtime_task',canonical_task)
+   station=launch.get('runtime_station',('aurora30_cloth_' if runtime_task=='g1d_fold_towel_twice' else 'aurora30_')+scene)
+   raw=case/'frozen_runtime/eval_result/RoboDojo'/runtime_task/'scripted_demo'/station/'3400_scripted'/launch['run_id']
+   try:files=native_rgb_files(raw,outcome['native_task_success'])
+   except FileNotFoundError:
+    if runtime_task=='g1d_fold_towel_twice' and (case/'episode_000000.hdf5').exists() and outcome.get('frames',0)>0:files=cloth_rgb_files(case,int(outcome['frames']))
+    else:continue
+   stamp=datetime.fromtimestamp(p.stat().st_mtime,timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+   target=stage/'history'/identifier/stamp;target.mkdir(parents=True,exist_ok=True);media=[];counts={}
+   for camera,src in files.items():
+    dst=target/(camera+'.mp4')
+    if not dst.exists():
+     reader=cv2.VideoCapture(str(src));count=0
+     while reader.read()[0]:count+=1
+     fps=reader.get(cv2.CAP_PROP_FPS);reader.release()
+     if count<1 or abs(fps-30)>1e-4:continue
+     shutil.copyfile(src,dst);(target/(camera+'.json')).write_text(json.dumps(dict(frames=count,fps=fps)));changed=True
+    count=json.loads((target/(camera+'.json')).read_text())['frames'];counts[camera]=count;media.append(dict(camera=camera))
+   if not media:continue
+   qa=json.loads((case/'standard_qa_result.json').read_text()) if (case/'standard_qa_result.json').exists() else {}
+   record=case/'recording/frames.jsonl';phase='native_recording'
+   if record.exists():
+    with record.open('rb') as stream:
+     stream.seek(max(0,record.stat().st_size-200000));lines=stream.read().splitlines()
+    if lines:
+     try:phase=json.loads(lines[-1]).get('phase',phase)
+     except ValueError:pass
+   entry=dict(attempt=case.name,history=stamp,frames=outcome.get('frames',0),native_task_success=bool(outcome['native_task_success']),native_physics_validated=None,standard_qa_passed=bool(qa.get('passed',False)),media=media,media_frames=counts,tactile_validated=False,tactile_frames=0,last_phase=phase,error=outcome.get('controller_error'),runtime_task=runtime_task,current_task_mode='blue_three_slot_rack_middle_slot' if runtime_task=='g1d_folder_return_to_rack' else None,qa_stages=qa.get('stages',{}),scene_version='published_four_panel_37b6e776' if scene=='g1d_school' else 'registered_scene',model_source_verified=(case/'source_asset/g1d_aurora_lite_ws.urdf').is_file() and (case/'recording/scene_schema.json').is_file() and hashlib.sha256((case/'source_asset/g1d_aurora_lite_ws.urdf').read_bytes()).hexdigest()==json.loads((case/'recording/scene_schema.json').read_text()).get('urdf_sha256'))
+   index.setdefault(identifier,[]).append(entry)
+   result_file=target/'result.json';encoded=json.dumps(entry,indent=2)
+   if not result_file.exists() or result_file.read_text()!=encoded:result_file.write_text(encoded);changed=True
+  tmp=R/'native_history_index.pending';tmp.write_text(json.dumps(index,ensure_ascii=False,indent=2));tmp.replace(R/'native_history_index.json')
+  if changed:publish();print('NATIVE_RGB_HISTORY_PUBLISHED',sum(map(len,index.values())),flush=True)
+ except Exception:traceback.print_exc()
+ time.sleep(45)

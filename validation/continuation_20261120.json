@@ -1,0 +1,230 @@
+{
+  "blue_rack": {
+    "runtime_task": "g1d_folder_return_to_rack",
+    "scenes": 5,
+    "registered_model_geometry": true,
+    "native_success_not_established": true,
+    "per_scene_parent_priors": [
+      {
+        "scene": "g1d",
+        "parent_source_run": "office_axial_release_ad",
+        "parent_source_revision": "1ddb7b910bed99aa870265ae343b45395d3be729",
+        "parent_frames": 2656,
+        "parent_raw_sha256": "72d223c117f9bbb0b8608740fe954639662e4b1cbcaa698912ac6ef1d9677c42",
+        "profile_sha256": "117c3ccf071bfbc1a432cf93502dec7ba0e006bfb094de59204484ec0e631a41",
+        "aurora_physics_validated": false
+      },
+      {
+        "scene": "g1d_counter",
+        "parent_source_run": "counter_vertical_native_bi",
+        "parent_source_revision": "4d69b198a1390125d1fe980ca27b79e1af342e77",
+        "parent_frames": 2661,
+        "parent_raw_sha256": "394972adad7ad0bb25a336cedeb13ac9a08da8b8d4ee0b330bfca735df78279f",
+        "profile_sha256": "0cdd09d65ba95a3b96ebefde47b693bc56b6e8575a39ea4940be3f6f5e66f9d3",
+        "aurora_physics_validated": false
+      },
+      {
+        "scene": "g1d_shenzhen_lab",
+        "parent_source_run": "shenzhen_supported_final_ac",
+        "parent_source_revision": "3419f5fc4102bf2ad044db4120ae280bb53cf346",
+        "parent_frames": 2673,
+        "parent_raw_sha256": "776f87acd1d29a322b0e2490712a23486ebc236af6d3ee458b4edfb3a91c92ed",
+        "profile_sha256": "a762d2d1d1de7246f2f5d737d6b56ec6b9ded0292c2b5b3d2415b1efbbbb874b",
+        "aurora_physics_validated": false
+      },
+      {
+        "scene": "g1d_lab",
+        "parent_source_run": "g1d_lab_supported_final_ac",
+        "parent_source_revision": "3419f5fc4102bf2ad044db4120ae280bb53cf346",
+        "parent_frames": 2675,
+        "parent_raw_sha256": "96161cfcf7f2f99fee24023582e47f23b0151198cd327161e8caa4f521d6b8e3",
+        "profile_sha256": "76b5fcce3a82e33d0353822d9bc530a900cf126e430782e19e5456c53a0a0673",
+        "aurora_physics_validated": false
+      },
+      {
+        "scene": "g1d_school",
+        "parent_source_run": "g1d_school_latest_c",
+        "parent_source_revision": "17786daf6901f33861e78eb56dbe4bffbe6de8ce",
+        "parent_frames": 2629,
+        "parent_raw_sha256": "11b3294321e23e10a41f91091633c0c840a0fc4ef0e48d86f7e482f8206ba5a2",
+        "profile_sha256": "ed55652a8663c4312c931d13a7032e5d88884b06d9db3457450c0e835c397927",
+        "aurora_physics_validated": false
+      }
+    ],
+    "saved_action_prefixes_removed": true,
+    "fresh_registered_geometry_required": true
+  },
+  "cloth_qa": {
+    "model": "g1d_aurora_lite_ws",
+    "camera_names_preserved": true,
+    "full_pipeline_passed": false,
+    "dispatch_root": "/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120"
+  },
+  "tests": {
+    "focused_passed": 439,
+    "focused_subtests": 397,
+    "full_passed": 782,
+    "full_subtests": 422,
+    "full_skipped": 14,
+    "full_failed": [
+      "test_member_gpu disabled namespace",
+      "test_member_gpu permitted cards",
+      "test_member_sim real namespace"
+    ],
+    "failure_cause": "21231 lacks 21197 shared-development runtime paths"
+  },
+  "runtime_tools": {
+    "audit_cloth_case.py": "fba3e60f24a8bc4d950ed5987522d4e19be3c95d032b4ae624fed8a68ff40fae",
+    "search_towel_forehand.py": "2a8fd06b32aa3ebc28634fcb2f6681e5fc7b45da7f90e3babf1dd7d4ac0cdc39",
+    "postprocess_cloth.py": "b57524c4ace86b3341dfe967be48d7184d7bb8f0b930ff6c3c86281d24a53d97",
+    "render_case_touch.py": "cb6fa308b6058b50f818f864a3899a35be55db43bc56d4149516da933a0eab38",
+    "tactile_supervisor.py": "e798b2f0d6f4fb2d64401ceb965dbd18ffe645fb247d6c71ba5e037da8f71ebc",
+    "publish_native_media.py": "771e89c1ba5acdfc92ab687b495baa857146d4b9599c9f9a101064c774573f3f",
+    "publish_selected_case.py": "03624c8eb128b2c3aa81ece1f7e934c3b07c5e906fe6a0702b42712fd08dc7d6",
+    "controller.py": "f9b01785eb3e189f66f9aa66e5a244570d856a7c6950332166e2ceff243c2c5b",
+    "start_tactile.py": "c1a9f061ecd22f7a0716a638e341d27aba0b1a452331733c21b3634cdf29d8f8",
+    "start_case.py": "51a9a7c80cdec6f2c5f2934ad03f42c95a2e5f5e5ca47d9618b9d9a3867937ca",
+    "inspect_recorded_cloth_penetration.py": "51c901f47c37f7447b0f4ef3116130b3a920709882fec98fb48449a94e943a7a",
+    "run_cloth_raw_audit.py": "9839f075f3ab983b7386db50d40004a98c8413c8681fd93d45af4b381c17382a",
+    "complete_case_publication.py": "1c383443078e50ac9490d138cd134ac1938aab1f3e764ecb52fa450394f07f76",
+    "audit_case_contacts.py": "74f509b213bcb4d0e0f2938514020d8f17bc82c20fd6e8bd8951d7ef8407b1a0",
+    "publish_progress.py": "8e41dcf8fe2741f5087cd4cd780737ee4f216521054ac0ce5ffb75eb4ba7e1e2",
+    "cloth_qa_supervisor.py": "97eb45527f01d1bdd3dac23f8199caa16bda45ee0de289079ab5b9dcd32ff3a1"
+  },
+  "cloth_asset_binding_sha256": "5dfae3f31f4451b2808cd7b187aba23baf8ad678945921a2a47c406d8ce38c7c",
+  "first_fold_approach": {
+    "first_tool_pitch_deg": 55,
+    "first_start_ik_seeds": {
+      "left": [
+        1.0505350818573571,
+        1.2423792019105018,
+        0.15801663774223143,
+        -0.5537604680352666,
+        0.06143361853790369,
+        -0.3045473347297011,
+        -0.6285149804951714
+      ],
+      "right": [
+        1.0423339935662164,
+        -1.2144233291999982,
+        -0.16715639716446523,
+        -0.5523674471991958,
+        -0.06834944560730863,
+        -0.30758807689421885,
+        0.6580993228718109
+      ]
+    },
+    "source_robot": "g1d_aurora_lite_ws",
+    "source_urdf_sha256": "7c3c5673d09d3d5748939e7ee61629ea185d2604975381061b2ec5a781d32196",
+    "cpu_startup_path": [
+      {
+        "passed": true,
+        "sampled_frames": 242,
+        "minimum_table_clearance_m": 0.06478378870491441,
+        "pair_buffer_m": 0.001,
+        "order": [
+          "left",
+          "right"
+        ]
+      }
+    ],
+    "native_validated": false,
+    "cpu_route_proof": {
+      "passed": true,
+      "tilt": 55,
+      "goals": {
+        "left": [
+          1.0505350818573571,
+          1.2423792019105018,
+          0.15801663774223143,
+          -0.5537604680352666,
+          0.06143361853790369,
+          -0.3045473347297011,
+          -0.6285149804951714
+        ],
+        "right": [
+          1.0423339935662164,
+          -1.2144233291999982,
+          -0.16715639716446523,
+          -0.5523674471991958,
+          -0.06834944560730863,
+          -0.30758807689421885,
+          0.6580993228718109
+        ]
+      },
+      "stages": [
+        {
+          "left": [
+            1.0505350818573571,
+            1.2423792019105018,
+            0.15801663774223143,
+            -0.5537604680352666,
+            0.06143361853790369,
+            -0.3045473347297011,
+            -0.6285149804951714
+          ],
+          "right": [
+            -6.7068876887788065e-06,
+            -1.4793464231388498e-07,
+            3.04158191966053e-08,
+            -0.9971855878829956,
+            -5.031140837274961e-09,
+            3.5868756640411448e-06,
+            -1.8728712802840164e-08
+          ]
+        },
+        {
+          "left": [
+            1.0505350818573571,
+            1.2423792019105018,
+            0.15801663774223143,
+            -0.5537604680352666,
+            0.06143361853790369,
+            -0.3045473347297011,
+            -0.6285149804951714
+          ],
+          "right": [
+            1.0423339935662164,
+            -1.2144233291999982,
+            -0.16715639716446523,
+            -0.5523674471991958,
+            -0.06834944560730863,
+            -0.30758807689421885,
+            0.6580993228718109
+          ]
+        }
+      ],
+      "reports": [
+        {
+          "passed": true,
+          "sampled_frames": 242,
+          "minimum_table_clearance_m": 0.06478378870491441,
+          "pair_buffer_m": 0.001,
+          "order": [
+            "left",
+            "right"
+          ]
+        }
+      ],
+      "native_validated": false
+    }
+  },
+  "startup_route": {
+    "aurora_uses_existing_outward_detour": true,
+    "tests_passed": 32,
+    "recorded_bank_seed_route_passed": false,
+    "native_success": false
+  },
+  "published_media": {
+    "aurora_native_history_episodes": 10,
+    "cloth_cameras": 3,
+    "cloth_hdf5_exact_frame_render": true,
+    "public_range_status": 206
+  },
+  "asset_overlay": {
+    "relative_links_repaired": 3,
+    "objects_resolved_on_21197": 65,
+    "missing": 0,
+    "shared_assets_changed": false
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "colliders": 685,
+  "checks": [
+    {
+      "scene": "g1d",
+      "opening_m": 0.0425,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d",
+      "opening_m": 0.0425,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d",
+      "opening_m": 0.085,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d",
+      "opening_m": 0.085,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_counter",
+      "opening_m": 0.0425,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_counter",
+      "opening_m": 0.0425,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_counter",
+      "opening_m": 0.085,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_counter",
+      "opening_m": 0.085,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_lab",
+      "opening_m": 0.0425,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_lab",
+      "opening_m": 0.0425,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_lab",
+      "opening_m": 0.085,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_lab",
+      "opening_m": 0.085,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_shenzhen_lab",
+      "opening_m": 0.0425,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_shenzhen_lab",
+      "opening_m": 0.0425,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_shenzhen_lab",
+      "opening_m": 0.085,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_shenzhen_lab",
+      "opening_m": 0.085,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_school",
+      "opening_m": 0.0425,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_school",
+      "opening_m": 0.0425,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_school",
+      "opening_m": 0.085,
+      "active_side": "left",
+      "clear": true,
+      "reason": null
+    },
+    {
+      "scene": "g1d_school",
+      "opening_m": 0.085,
+      "active_side": "right",
+      "clear": true,
+      "reason": null
+    }
+  ],
+  "passed": true
+}

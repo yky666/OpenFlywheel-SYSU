@@ -6,7 +6,9 @@ checked with expanded convex halfspaces, not only bounding boxes. This is a
 planning gate; native contact telemetry remains the final safety authority.
 """
 
+from itertools import groupby
 import json
+import os
 from pathlib import Path
 import warnings
 import xml.etree.ElementTree as ET
@@ -35,10 +37,36 @@ def face_planes(equations):
     return eq[np.sort(indices)]
 
 
+def support_contact_allowed(body, support, current_pose=None):
+    """Evaluate the original support bounds in its moving body's reference frame."""
+    if not support:
+        return False
+    vertices = body["vertices"]
+    if current_pose is not None and "reference_pose_wxyz" in support:
+        reference = np.asarray(support["reference_pose_wxyz"], float)
+        current = np.asarray(current_pose, float)
+        initial_rotation = Rotation.from_quat(np.r_[reference[4:], reference[3]])
+        current_rotation = Rotation.from_quat(np.r_[current[4:], current[3]])
+        vertices = initial_rotation.apply(current_rotation.inv().apply(vertices - current[:3])) + reference[:3]
+    return bool(
+        support["initial_bottom_z"] - 0.0005 <= vertices[:, 2].min() <= support["until_bottom_z"]
+        and np.linalg.norm(vertices.mean(0)[:2] - support["initial_center_xy"]) <= 0.002
+    )
+
+
 class RobotGeometry:
     def __init__(self, urdf, margin=0.003, physics_contract=None):
         self.urdf = Path(urdf)
         self.margin = float(margin)
+        self.wrist_margin = self.margin
+        if self.urdf.stem == "g1d_dex1":
+            requested = float(os.environ.get("DEX1_WRIST_CLEARANCE_M", str(self.margin)))
+            if not np.isfinite(requested) or requested <= 0:
+                raise GeometryViolation("Invalid registered wrist clearance")
+            self.wrist_margin = min(self.margin, requested)
+        self.wrist_pairs = {
+            frozenset((side + "_wrist_roll_link", side + "_wrist_yaw_link")) for side in ("left", "right")
+        }
         self.root = ET.parse(urdf).getroot()
         self.parents = {j.find("child").get("link"): j for j in self.root.findall("joint")}
         contract = (
@@ -46,6 +74,17 @@ class RobotGeometry:
             if physics_contract is not None
             else json.loads((self.urdf.parent / "physics_contract.json").read_text())
         )
+        self.grasp_sensor_margin = min(self.margin, float(contract.get("grasp_sensor_margin_m", self.margin)))
+        if not np.isfinite(self.grasp_sensor_margin) or not 0 <= self.grasp_sensor_margin <= self.margin:
+            raise GeometryViolation("Invalid grasp sensor clearance")
+        links = {link.get("name") for link in self.root.findall("link")}
+        self.grasp_sensor_gels = {
+            name: name.replace("_sensor_link", "_gel_link")
+            for name in links
+            if "_aurora_" in name
+            and name.endswith("_sensor_link")
+            and name.replace("_sensor_link", "_gel_link") in links
+        }
         self.filtered = {frozenset((a, b)) for a, bs in contract["filtered_pairs"].items() for b in bs}
         self.fixed = {}
         self.colliders = []
@@ -187,19 +226,39 @@ class RobotGeometry:
         v = v[h.vertices]
         return dict(name=name, vertices=v, lo=v.min(0), hi=v.max(0), eq=face_planes(h.equations))
 
-    def world(self, joints, base_pose):
+    def world(self, joints, base_pose, only_names=None):
         poses = self.poses(joints, base_pose)
         result = []
-        for name, index, v, eq in self.colliders:
+        cache = getattr(self, "_world_cache", {})
+        for name, colliders in groupby(self.colliders, key=lambda collider: collider[0]):
+            if only_names is not None and name not in only_names:
+                continue
             t = poses[name]
+            previous = cache.get(name)
+            if previous is not None and np.array_equal(previous[0], t):
+                result.extend(previous[1])
+                continue
             r = t[:3, :3]
             p = t[:3, 3]
-            w = v @ r.T + p
-            n = eq[:, :3] @ r.T
-            result.append(
-                dict(name=name, index=index, vertices=w, lo=w.min(0), hi=w.max(0), eq=np.c_[n, eq[:, 3] - n @ p])
-            )
+            transformed = []
+            for _, index, v, eq in colliders:
+                w = v @ r.T + p
+                n = eq[:, :3] @ r.T
+                transformed.append(
+                    dict(name=name, index=index, vertices=w, lo=w.min(0), hi=w.max(0), eq=np.c_[n, eq[:, 3] - n @ p])
+                )
+            # Exact transform equality only. Keep one pose per link so moving
+            # trajectories cannot grow the cache with every sampled state.
+            cache[name] = (t.copy(), transformed)
+            result.extend(transformed)
+        self._world_cache = cache
         return result, poses
+
+    def scene_pair_margin(self, robot_name, object_name, allowed):
+        gel = getattr(self, "grasp_sensor_gels", {}).get(robot_name)
+        if gel is not None and frozenset((gel, object_name)) in allowed:
+            return self.grasp_sensor_margin
+        return self.margin
 
     def clear(self, joints, base_pose, active_side, obstacles=(), allowed_pairs=(), carried=()):
         if active_side not in ("left", "right"):
@@ -214,8 +273,9 @@ class RobotGeometry:
         )
         for i, j in pairs[possible]:
             a, b = world[i], world[j]
-            if self.overlap(a, b, self.margin):
-                return False, dict(kind="robot_self_clearance", a=a["name"], b=b["name"], margin_m=self.margin)
+            margin = self.wrist_margin if frozenset((a["name"], b["name"])) in self.wrist_pairs else self.margin
+            if self.overlap(a, b, margin):
+                return False, dict(kind="robot_self_clearance", a=a["name"], b=b["name"], margin_m=margin)
         if len(obstacles):
             oi = self.active_indices[active_side]
             elo = np.asarray([c["lo"] for c in obstacles])
@@ -227,8 +287,9 @@ class RobotGeometry:
                 a, b = world[oi[ai]], obstacles[bi]
                 if frozenset((a["name"], b["name"])) in allowed:
                     continue
-                if self.overlap(a, b, self.margin):
-                    return False, dict(kind="scene_clearance", a=a["name"], b=b["name"], margin_m=self.margin)
+                margin = self.scene_pair_margin(a["name"], b["name"], allowed)
+                if self.overlap(a, b, margin):
+                    return False, dict(kind="scene_clearance", a=a["name"], b=b["name"], margin_m=margin)
         for body in carried:
             anchor = poses[body["anchor_link"]]
             local = body.get("_local_hull")
@@ -243,20 +304,17 @@ class RobotGeometry:
             for robot in world:
                 if frozenset((robot["name"], body["name"])) in allowed:
                     continue
-                if self.overlap(robot, item, self.margin):
+                margin = self.scene_pair_margin(robot["name"], body["name"], allowed)
+                if self.overlap(robot, item, margin):
                     return False, dict(
-                        kind="carried_object_robot_clearance", a=body["name"], b=robot["name"], margin_m=self.margin
+                        kind="carried_object_robot_clearance", a=body["name"], b=robot["name"], margin_m=margin
                     )
             for obstacle in obstacles:
                 label = obstacle.get("label", obstacle["name"].split("/")[0])
                 support = body.get("support_contacts", {}).get(
                     obstacle["name"], body.get("support_contacts", {}).get(label)
                 )
-                if (
-                    support is not None
-                    and support["initial_bottom_z"] - 0.0005 <= item["lo"][2] <= support["until_bottom_z"]
-                    and np.linalg.norm(v.mean(0)[:2] - np.asarray(support["initial_center_xy"])) <= 0.002
-                ):
+                if support_contact_allowed(item, support):
                     continue
                 if self.overlap(item, obstacle, self.margin):
                     return False, dict(
@@ -264,8 +322,62 @@ class RobotGeometry:
                     )
         return True, None
 
+    def sweep_margin(self, joints, base_pose, obstacles, allowed, carried, travel):
+        sensors = getattr(self, "grasp_sensor_gels", {})
+        fine_margin = getattr(self, "grasp_sensor_margin", self.margin)
+        if not allowed or not sensors or fine_margin >= self.margin:
+            return self.margin
+        world, poses = self.world(joints, base_pose)
+        targets = [(item, travel) for item in obstacles]
+        for body in carried:
+            anchor = poses[body["anchor_link"]]
+            vertices = np.asarray(body["vertices_local"]) @ anchor[:3, :3].T + anchor[:3, 3]
+            targets.append((dict(name=body["name"], lo=vertices.min(0), hi=vertices.max(0)), 2 * travel))
+        for robot in world:
+            gel = sensors.get(robot["name"])
+            if gel is None:
+                continue
+            for target, displacement in targets:
+                if frozenset((gel, target["name"])) not in allowed:
+                    continue
+                # A separated initial AABB, enlarged by the complete relative
+                # displacement bound, proves this pair stays clear for the leg.
+                padding = 2 * self.margin + displacement
+                if np.all(robot["hi"] + padding >= target["lo"]) and np.all(target["hi"] + padding >= robot["lo"]):
+                    return fine_margin
+        return self.margin
+
+    def grasp_sensor_clear(self, joints, base_pose, active_side, obstacles, allowed_pairs, carried):
+        """Check exactly the pairs whose smaller clearance needs finer sampling."""
+        allowed = {frozenset(pair) for pair in allowed_pairs}
+        sensors, poses = self.world(joints, base_pose, only_names=self.grasp_sensor_gels)
+        targets = [(item, False) for item in obstacles]
+        for body in carried:
+            anchor = poses[body["anchor_link"]]
+            vertices = np.asarray(body["vertices_local"]) @ anchor[:3, :3].T + anchor[:3, 3]
+            targets.append((self.hull(body["name"], vertices), True))
+        for sensor in sensors:
+            gel = self.grasp_sensor_gels[sensor["name"]]
+            for target, is_carried in targets:
+                if not is_carried and not sensor["name"].startswith(active_side + "_"):
+                    continue
+                if frozenset((gel, target["name"])) not in allowed:
+                    continue
+                if self.overlap(sensor, target, self.grasp_sensor_margin):
+                    if is_carried:
+                        return False, dict(
+                            kind="carried_object_robot_clearance",
+                            a=target["name"],
+                            b=sensor["name"],
+                            margin_m=self.grasp_sensor_margin,
+                        )
+                    return False, dict(
+                        kind="scene_clearance", a=sensor["name"], b=target["name"], margin_m=self.grasp_sensor_margin
+                    )
+        return True, None
+
     def certify_segment(self, q0, q1, base_pose, active_side, obstacles=(), allowed_pairs=(), carried=()):
-        """Linear motor segment; sample spacing bounds each link's travel by margin/2.
+        """Certify source-clearance pairs and fine sensor pairs at their own spacing.
 
         The 1.5m lever bound exceeds this G1-D's arm reach. The expanded halfspaces
         contain Euclidean margins, so the displacement bound covers between samples.
@@ -274,10 +386,35 @@ class RobotGeometry:
         """
         names = [n for n in q0 if n.startswith(active_side + "_")]
         travel = 1.5 * sum(abs(q1[n] - q0[n]) for n in names)
-        count = max(1, int(np.ceil(travel / (self.margin / 2))))
-        for u in np.linspace(0, 1, count + 1):
+        for joint in self.root.findall("joint"):
+            name = joint.get("name")
+            if name in names or name not in q0 or name not in q1:
+                continue
+            change = abs(q1[name] - q0[name])
+            if joint.get("type") == "prismatic":
+                travel += change
+            elif name in {"Yaw_Joint", "torso_Joint"}:
+                travel += 1.5 * change
+        allowed = {frozenset(pair) for pair in allowed_pairs}
+        coarse_margin = min(self.margin, getattr(self, "wrist_margin", self.margin))
+        margin = min(coarse_margin, self.sweep_margin(q0, base_pose, obstacles, allowed, carried, travel))
+        coarse_count = max(1, int(np.ceil(travel / (coarse_margin / 2))))
+        fine_count = max(1, int(np.ceil(travel / (margin / 2))))
+        for u in np.linspace(0, 1, coarse_count + 1):
             q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
             ok, why = self.clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
             if not ok:
-                return False, dict(u=float(u), samples=count + 1, **why)
-        return True, dict(samples=count + 1, displacement_bound_m=travel / count)
+                return False, dict(u=float(u), samples=coarse_count + 1, **why)
+        if margin < coarse_margin:
+            for u in np.linspace(0, 1, fine_count + 1):
+                q = {k: q0[k] + u * (q1[k] - q0[k]) for k in q0}
+                ok, why = self.grasp_sensor_clear(q, base_pose, active_side, obstacles, allowed_pairs, carried)
+                if not ok:
+                    return False, dict(u=float(u), samples=fine_count + 1, **why)
+        return True, dict(
+            samples=fine_count + 1,
+            full_geometry_samples=coarse_count + 1,
+            grasp_sensor_samples=fine_count + 1 if margin < coarse_margin else 0,
+            displacement_bound_m=travel / fine_count,
+            sampling_margin_m=margin,
+        )

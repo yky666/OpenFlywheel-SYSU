@@ -28,6 +28,11 @@ class G1dBimanualUnscrewCommon:
 
         name = str(config.eval_cfg.get("config_name", ""))
         spec = scene_spec(name)
+        if name.startswith("aurora30_"):
+            config.sim.dt = 1 / 300
+            config.sim.render_interval = 10
+            config.sim.device = "cpu"
+            config.sim.use_fabric = False
         self.unscrew_config = name
         self.unscrew_scene_id = spec["scene"]
         self.unscrew_scene = "counter" if spec["scene"] == "real_scene2_counter" else "office"
@@ -60,8 +65,8 @@ class G1dBimanualUnscrewCommon:
         )
         original_reset = self.robot_manager.set_robot_init_pose
 
-        def restore_reset_pose():
-            original_reset()
+        def restore_reset_pose(*args, **kwargs):
+            original_reset(*args, **kwargs)
             # Reset-only state initialization avoids sweeping the arms through
             # the counter while they drive from the USD's imported zero pose.
             # The ordinary motor targets and all native dynamics remain intact.

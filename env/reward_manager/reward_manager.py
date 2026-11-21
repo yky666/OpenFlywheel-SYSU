@@ -987,6 +987,14 @@ class RewardManager:
     def is_block_near(self, label, xy, tol=0.03):
         return ("is_block_near", {"label": label, "xy": list(xy), "tol": tol})
 
+    def is_placed_in_receptacle(self, label, receptacle, x_quat0=None):
+        """`label` on / in `receptacle` by its layout entry's geometry (scripts/objects/place_anything.py)."""
+        return ("is_placed_in_receptacle", {"label": label, "receptacle": receptacle, "x_quat0": x_quat0})
+
+    def is_held_by_both(self, label, air=0.05):
+        """Both arms hold something while `label` is `air` above where it started (a handover in the air)."""
+        return ("is_held_by_both", {"label": label, "air": air})
+
     def is_all_gripper_open(self, open_threshold=0.6):
         args = {"open_threshold": open_threshold}
         return ("is_all_gripper_open", args)
@@ -1088,6 +1096,11 @@ class RewardManager:
             "below_threshold": below_threshold,
         }
         return ("is_joint_position_ratio_change_from_above_to_below", args)
+
+    def is_joint_opened(self, label, joint, closed, sign, goal):
+        """The joint `joint` of `label` is at least `goal` (rad or m) past `closed` in the direction `sign` (+-1)."""
+        args = {"label": label, "joint": joint, "closed": closed, "sign": sign, "goal": goal}
+        return ("is_joint_opened", args)
 
     def is_joint_position_change(self, label, percentage_threshold=0.5, tag=None):
         args = {

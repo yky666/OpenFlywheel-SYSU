@@ -1,0 +1,22 @@
+config:
+  camera: aurora30_native
+  robot: aurora30_cloth_g1d
+  scene: default
+  sim: aurora30_cloth_native
+config_name: aurora30_cloth_g1d
+observation:
+  collect_freq: 30
+  robot:
+    ee_state: measured
+    joint_states: true
+    world_ee_state: true
+  vision:
+    approximate_depth: false
+    cameras:
+    - cam_head
+    - cam_head_right
+    - cam_third
+    depth: false
+    extrinsic_matrix: false
+    intrinsic_matrix: false
+    shape: true

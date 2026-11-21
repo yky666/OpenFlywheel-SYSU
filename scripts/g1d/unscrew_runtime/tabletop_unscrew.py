@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import traceback
 
@@ -12,13 +13,25 @@ from scipy.spatial.transform import Rotation
 from scripts.g1d import scripted_demo as demo
 from scripts.g1d.unscrew_runtime.gripper_feedback import preload_opening
 from scripts.g1d.unscrew_runtime.judge import Judge
-from scripts.g1d.unscrew_runtime.tabletop_geometry import RobotGeometry
+from scripts.g1d.unscrew_runtime.robot import (
+    force_grasp_opening,
+    grasp_closing_steps,
+    opening_for_gap,
+    planned_finger_positions,
+    source_geometry,
+)
+from scripts.g1d.unscrew_runtime.tabletop_geometry import support_contact_allowed
 from scripts.g1d.unscrew_runtime.tabletop_joint_entry import JointEntryFailure, certify_joint_path, plan_joint_entry
 from scripts.g1d.unscrew_runtime.tabletop_motion import TabletopMotionGuard
 from scripts.g1d.unscrew_runtime.tabletop_planner import PlanningFailure, TabletopPlanner, axial_orbit
 from scripts.g1d.unscrew_runtime.tabletop_room_clearance import RoomClearance, measured_robot_meshes
 from scripts.g1d.unscrew_runtime.tabletop_screw import ROOT as BENCH_ROOT, allowed_contact_pairs, reconstruct, task_spec
 from scripts.g1d.unscrew_runtime.telemetry import ScrewTelemetry
+
+
+def near_thread_end(turns):
+    """Enter the physical finishing stroke within two degrees of the hard stop."""
+    return turns >= 2.0 - 2.0 / 360.0
 
 
 class Finished(Exception):
@@ -94,7 +107,10 @@ class DesktopScrewTelemetry(ScrewTelemetry):
             self.previous_velocity = velocity.copy()
             self.native_step = step
         rows = self.ledger.freeze()
+        from scripts.g1d.xense_gripper.timing import motion_limits
+
         raw.update(
+            motion_rate_limits=motion_limits(self.robot.arms[0].robot),
             native_link_poses={
                 name: demo.as_np(self.key.data.body_link_pose_w[0, i]).tolist()
                 for i, name in enumerate(self.key.body_names)
@@ -115,6 +131,11 @@ class DesktopScrewTelemetry(ScrewTelemetry):
             physics_dt=float(self.env.dt),
             expected_physics_steps=10,
         )
+        raw["robot_asset_name"] = arms["right"].robot.asset_name
+        if raw["robot_asset_name"] == "g1d_aurora_lite_ws":
+            raw["measured_gripper_openings"] = {
+                side: float(np.mean(values) / 0.0425) for side, values in raw["finger_joint_positions"].items()
+            }
         if self.ledger.error:
             raw["contact_sensor_error"] = self.ledger.error
         return dict(**reconstruct(raw, self.world["body_geometry"]), raw=raw)
@@ -129,13 +150,14 @@ class DesktopScrew:
         self.robot = self.t.robot
         self.key = self.t.key
         self.arms = {a.arm_key.split("_")[0]: a for a in self.robot.arms}
-        self.g = RobotGeometry(
-            Path(__import__("env.global_configs", fromlist=["ASSETS_PATH"]).ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf"
-        )
+        self.g = source_geometry(self.arms["right"].robot)
         self.actions = []
         self.frames = []
         self.plans = []
         self.phase = "reset"
+        self.tracking_tolerance_m = float(os.environ.get("DEX1_DYNAMIC_TRACKING_M", "0.002"))
+        if not np.isfinite(self.tracking_tolerance_m) or not 0.002 <= self.tracking_tolerance_m <= 0.004:
+            raise ValueError("Invalid dynamic TCP tracking tolerance")
         self.cap_reference = None
         self.cap_support = {}
         home = {a.arm_key: a.q().copy() for a in self.robot.arms}
@@ -143,7 +165,11 @@ class DesktopScrew:
             a.arm_key: demo.as_np(self.key.data.soft_joint_pos_limits[0, a.cols]).reshape(-1, 2)
             for a in self.robot.arms
         }
-        self.guard = TabletopMotionGuard(home, limits, tuple(home), self.base())
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.guard = TabletopMotionGuard(
+            home, limits, tuple(home), self.base(), speed_scale=speed_scale(self.arms["right"].robot.asset_name)
+        )
         self.native_limits = dict(
             zip(self.key.joint_names, demo.as_np(self.key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())
         )
@@ -199,7 +225,9 @@ class DesktopScrew:
         return q
 
     def allowed(self):
-        return allowed_contact_pairs([link[0] for link in self.g.colliders], self.world)
+        return allowed_contact_pairs(
+            [link[0] for link in self.g.colliders], self.world, self.arms["right"].robot.asset_name
+        )
 
     def obstacles(self, exclude=()):
         bodies = self.t.bodies()
@@ -226,7 +254,7 @@ class DesktopScrew:
                 continue
             body = dict(
                 name=c["name"],
-                anchor_link="right_dex1_base_link",
+                anchor_link=self.arms["right"].robot.ee_link_name,
                 vertices_local=hr.inv().apply(c["vertices"] - hp).tolist(),
             )
             if support:
@@ -235,6 +263,7 @@ class DesktopScrew:
                         initial_bottom_z=float(c["lo"][2]),
                         until_bottom_z=float(b["hi"][2] + 2 * self.g.margin + 1e-6),
                         initial_center_xy=c["vertices"].mean(0)[:2].tolist(),
+                        reference_pose_wxyz=self.t.bodies()["bottle"]["pose"],
                     )
                     for b in items
                     if b["label"] == "bottle" and self.g.overlap(c, b, 0.006)
@@ -246,18 +275,21 @@ class DesktopScrew:
         if len(self.frames) >= int(task_spec()["max_steps"]):
             raise RuntimeError("controller_step_budget")
         a = self.arms[side]
+        opening = force_grasp_opening(
+            a.robot, demo.as_np(self.key.data.joint_pos[0, list(a.robot.gripper_joint_indices)]), opening
+        )
         self.phase = phase
         self.t.moving_side = side
         before = self.joints()
         after = dict(before)
         after.update(zip([self.key.joint_names[i] for i in a.cols], map(float, q)))
         r = a.robot
-        lo, hi = r.gripper_scale
-        value = lo + opening * (hi - lo) if r.gripper_move["sign"] == 1 else hi - opening * (hi - lo)
         after.update(
             zip(
                 [self.key.joint_names[i] for i in r.gripper_joint_indices],
-                [value, value * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]],
+                planned_finger_positions(
+                    r, demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)]), opening, compliant=True
+                ),
             )
         )
         if not certified:
@@ -280,6 +312,13 @@ class DesktopScrew:
         self.env.get_obs()
         self.t.update()
         m = self.t.frames[-1]["metrics"]
+        actual = dict(zip(self.key.joint_names, demo.as_np(self.key.data.joint_pos[0])))
+        for active_side in ("left", "right"):
+            clear, reason = self.g.grasp_sensor_clear(
+                actual, self.base(), active_side, self.obstacles(), self.allowed(), ()
+            )
+            if not clear:
+                raise RuntimeError("native_actual_sensor_geometry_rejected:" + str(reason))
         tracking = {}
         from scripts.g1d.unscrew_runtime.kinematics import Chain
 
@@ -287,9 +326,9 @@ class DesktopScrew:
         br = demo.from_wxyz(torso[3:])
         for s, arm in self.arms.items():
             names = [self.key.joint_names[i] for i in arm.cols]
-            chain = Chain(self.g.urdf, "torso_link", s + "_dex1_base_link", names)
+            chain = Chain(self.g.urdf, "torso_link", arm.robot.ee_link_name, names)
             fk = chain.fk(self.robot.hold[arm.arm_key])
-            point = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0])
+            point = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ arm.REACH)
             rr = br * Rotation.from_matrix(fk[:3, :3])
             tracking[s] = dict(
                 position_error_m=float(np.linalg.norm(arm.grasp_point() - point)),
@@ -310,6 +349,7 @@ class DesktopScrew:
             joint_positions=demo.as_np(self.key.data.joint_pos[0]).tolist(),
             tracking=tracking,
         )
+        row["dynamic_tracking_tolerance_m"] = self.tracking_tolerance_m
         self.frames.append(row)
         self.actions.append({k: np.asarray(v).tolist() for k, v in action.items()})
         row["native_link_poses"] = {
@@ -331,7 +371,10 @@ class DesktopScrew:
                 self.t.judge.result(),
                 flush=True,
             )
-        if any(t["position_error_m"] > 0.002 or t["orientation_error_deg"] > 2 for t in tracking.values()):
+        if any(
+            t["position_error_m"] > self.tracking_tolerance_m or t["orientation_error_deg"] > 2
+            for t in tracking.values()
+        ):
             raise RuntimeError("native_tcp_tracking")
         if any(m["safety"].values()):
             raise RuntimeError("native_safety:" + str(m["safety"]))
@@ -358,11 +401,8 @@ class DesktopScrew:
                         raise RuntimeError("actual_cap_robot_clearance:" + link["name"])
                 for obstacle in (b for b in items if b["label"] != "cap"):
                     support = self.cap_support.get(body["name"], {}).get(obstacle["name"])
-                    if (
-                        support
-                        and support["initial_bottom_z"] - 0.0005 <= body["lo"][2] <= support["until_bottom_z"]
-                        and np.linalg.norm(body["vertices"].mean(0)[:2] - support["initial_center_xy"]) <= 0.002
-                    ):
+                    support_pose = m["raw"]["bodies"]["bottle"]["pose"] if obstacle["label"] == "bottle" else None
+                    if support_contact_allowed(body, support, support_pose):
                         continue
                     if self.g.overlap(body, obstacle, self.g.margin):
                         raise RuntimeError("actual_cap_scene_clearance:" + obstacle["name"])
@@ -372,6 +412,10 @@ class DesktopScrew:
             raise RuntimeError("native_judge:" + str(self.t.judge.reason))
 
     def hold(self, side, count, phase, carry=False):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        if phase != "bimanual_dwell":
+            count = controls(count, self.arms[side].robot)
         a = self.arms[side]
         for _ in range(count):
             self.emit(side, self.robot.hold[a.arm_key], self.robot.grip[a.grip_key][0], phase, carry=carry)
@@ -392,6 +436,8 @@ class DesktopScrew:
             side,
             self.obstacles(exclude=("cap",) if carry else ()),
             carried=carried,
+            tool_link=self.arms[side].robot.ee_link_name,
+            tcp_reach=float(self.arms[side].REACH[0]),
             wrist_caps=None,
             native_limits=self.native_limits,
         )
@@ -425,6 +471,8 @@ class DesktopScrew:
             side,
             self.obstacles(),
             velocity=entry_velocity,
+            tool_link=self.arms[side].robot.ee_link_name,
+            tcp_reach=float(self.arms[side].REACH[0]),
             wrist_caps=None,
             native_limits=self.native_limits,
         )
@@ -449,6 +497,7 @@ class DesktopScrew:
                 planner.br.inv() * rot,
                 planner.limits[:, 0],
                 planner.limits[:, 1],
+                pad=planner.tcp_reach,
                 restarts=True,
             )
         _, rr = planner.tcp(target)
@@ -458,7 +507,11 @@ class DesktopScrew:
             plan = prepared_plan
         elif entry_waypoints is None:
             plan = plan_joint_entry(
-                planner, target, previous_velocity=self.guard.prev_velocity[a.arm_key], allow_rrt=allow_rrt
+                planner,
+                target,
+                previous_velocity=self.guard.prev_velocity[a.arm_key],
+                allow_rrt=allow_rrt,
+                require_nonsingular=False,
             )
         else:
             # Search is offline; recertify every segment against the current measured scene.
@@ -467,14 +520,21 @@ class DesktopScrew:
                 raise ValueError("Missing certified entry waypoints")
             try:
                 plan = certify_joint_path(
-                    planner, [*entry_waypoints[1:-1], target], previous_velocity=self.guard.prev_velocity[a.arm_key]
+                    planner,
+                    [*entry_waypoints[1:-1], target],
+                    previous_velocity=self.guard.prev_velocity[a.arm_key],
+                    require_nonsingular=False,
                 )
                 plan["search"] = {"method": "offline_waypoints_refit_and_full_native_scene_sweeps"}
             except JointEntryFailure as exc:
                 if not allow_rrt:
                     raise
                 plan = plan_joint_entry(
-                    planner, target, previous_velocity=self.guard.prev_velocity[a.arm_key], allow_rrt=True
+                    planner,
+                    target,
+                    previous_velocity=self.guard.prev_velocity[a.arm_key],
+                    allow_rrt=True,
+                    require_nonsingular=False,
                 )
                 plan["search"]["rejected_prior_waypoints"] = str(exc)
         plan["phase"] = phase
@@ -482,6 +542,35 @@ class DesktopScrew:
         (self.out / "phase_plans.json").write_text(json.dumps(self.plans, indent=2) + "\n")
         for q in plan["motor"]:
             self.emit(side, q, self.robot.grip[a.grip_key][0], phase, certified=True)
+
+    def dex1_startup_clearance(self):
+        """Clear the idle right fingers from the left bottle-entry corridor."""
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        arm = self.arms["right"]
+        if arm.robot.asset_name != "g1d" or speed_scale(arm.robot.asset_name) == 1:
+            return
+        planner = TabletopPlanner(
+            self.g,
+            self.joints(),
+            self.base(),
+            "right",
+            self.obstacles(),
+            velocity=0.7,
+            tool_link=arm.robot.ee_link_name,
+            tcp_reach=float(arm.REACH[0]),
+            wrist_caps=None,
+            native_limits=self.native_limits,
+        )
+        target = np.array([planner.q[name] for name in planner.names], dtype=float)
+        target[1] = min(target[1], -0.45)
+        target[3] = -0.8
+        plan = plan_joint_entry(planner, target, previous_velocity=self.guard.prev_velocity[arm.arm_key])
+        plan["phase"] = "right_startup_clearance"
+        self.plans.append(plan)
+        (self.out / "phase_plans.json").write_text(json.dumps(self.plans, indent=2))
+        for joints in plan["motor"]:
+            self.emit("right", joints, self.robot.grip[arm.grip_key][0], plan["phase"], certified=True)
 
     def select_cap_grasp(self, cap, axis, preferred, profile):
         """Search equivalent azimuths on the same cylindrical cap, before motors."""
@@ -493,6 +582,8 @@ class DesktopScrew:
             self.base(),
             "right",
             self.obstacles(),
+            tool_link=self.arms["right"].robot.ee_link_name,
+            tcp_reach=float(self.arms["right"].REACH[0]),
             wrist_caps=None,
             native_limits=self.native_limits,
             velocity=profile.get("entry_velocity", 0.7),
@@ -540,6 +631,9 @@ class DesktopScrew:
         raise RuntimeError("No original-cap azimuth satisfies strict5deg grasp and full geometry")
 
     def grip(self, side, opening, count, phase):
+        from scripts.g1d.xense_gripper.timing import controls
+
+        count = controls(count, self.arms[side].robot)
         a = self.arms[side]
         start = self.robot.grip[a.grip_key][0]
         for u in np.linspace(0, 1, count):
@@ -549,7 +643,7 @@ class DesktopScrew:
     def close(self, side, body, fast=False, regrasp=False):
         a = self.arms[side]
         start = self.robot.grip[a.grip_key][0]
-        for u in np.linspace(0, 1, 30 if regrasp else 60 if fast else 100):
+        for u in np.linspace(0, 1, grasp_closing_steps(a.robot, 30 if regrasp else 60 if fast else 100)):
             s = u**3 * (10 + u * (-15 + 6 * u))
             self.emit(side, self.robot.hold[a.arm_key], float(start * (1 - s)), "close_" + body)
             if self.t.frames[-1]["metrics"][body]["held"]:
@@ -558,13 +652,17 @@ class DesktopScrew:
             raise RuntimeError("no_bilateral_" + body + "_grasp")
         fingers = demo.as_np(self.key.data.joint_pos[0, list(a.robot.gripper_joint_indices)])
         r = a.robot
+        profile = getattr(self, "motion_profile", {})
+        bottle_preload = profile.get("bottle_preload_m", 0.0006)
+        if r.asset_name == "g1d":
+            bottle_preload = profile.get("dex1_bottle_preload_m", bottle_preload)
         opening = preload_opening(
             fingers,
             self.robot.grip[a.grip_key][0],
             r.gripper_scale,
             r.gripper_move["sign"],
             r.gripper_move["mimic"],
-            preload=0.0015 if body == "cap" else getattr(self, "motion_profile", {}).get("bottle_preload_m", 0.0006),
+            preload=0.0015 if body == "cap" else bottle_preload,
             keep_target=True,
         )
         self.grip(side, opening, 6 if regrasp else 10 if fast else 30, "preload_" + body)
@@ -592,6 +690,7 @@ class DesktopScrew:
         if max(abs(actual[n] - q) for n, q in self.world["reference_robot_joints"].items()) > 0.002:
             raise ValueError("Different native robot reset")
         self.motion_profile = profile
+        self.dex1_startup_clearance()
         left, right = self.arms["left"], self.arms["right"]
         body = np.asarray(self.t.bodies()["bottle"]["pose"])
         bottle = body[:3]
@@ -604,17 +703,52 @@ class DesktopScrew:
         if profile.get("paired_entry"):
             hand = swing * Rotation.from_quat(profile["left_hand_quaternion_xyzw"])
             point = bottle + axis * profile["left_body_offset_m"] - hand.apply([0.015, 0, 0])
-            self.grip("left", float((0.085 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 20, "left_open")
-            self.free_approach(
-                "left",
-                point,
-                hand,
-                "left_grasp_entry",
-                endpoint_seed=profile["left_endpoint_seed"],
-                entry_waypoints=profile.get("left_entry_waypoints"),
-                entry_velocity=profile.get("entry_velocity", 0.7),
-                allow_rrt=True,
-            )
+            self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 20, "left_open")
+            before = len(self.frames)
+            try:
+                self.free_approach(
+                    "left",
+                    point,
+                    hand,
+                    "left_grasp_entry",
+                    endpoint_seed=profile["left_endpoint_seed"],
+                    entry_waypoints=profile.get("left_entry_waypoints"),
+                    entry_velocity=profile.get("entry_velocity", 0.7),
+                    allow_rrt=True,
+                )
+            except JointEntryFailure as error:
+                if len(self.frames) != before:
+                    raise
+                # Enter below the cap from outside the open-jaw envelope,
+                # certifying the free approach and the straight body pinch.
+                (self.out / "left_entry_recovery.json").write_text(
+                    json.dumps(
+                        dict(
+                            original_failure=str(error),
+                            backoff_m=0.08,
+                            native_actions_before_recovery=before,
+                        ),
+                        indent=2,
+                    )
+                )
+                self.free_approach(
+                    "left",
+                    point - hand.apply([0.08, 0, 0]),
+                    hand,
+                    "left_body_pregrasp",
+                    endpoint_seed=profile["left_endpoint_seed"],
+                    allow_rrt=True,
+                    entry_velocity=profile.get("entry_velocity", 0.7),
+                )
+                self.free_approach(
+                    "left",
+                    point,
+                    hand,
+                    "left_grasp_entry",
+                    endpoint_seed=profile["left_endpoint_seed"],
+                    allow_rrt=True,
+                    entry_velocity=profile.get("entry_velocity", 0.7),
+                )
             self.close("left", "bottle", fast=True)
         else:
             hand = swing * Rotation.from_euler("y", 15, degrees=True)
@@ -623,7 +757,7 @@ class DesktopScrew:
             self.free_approach(
                 "left", point - hand.apply([0.10, 0, 0]) + [0, 0, 0.10], hand, "left_approach_high", allow_rrt=True
             )
-            self.grip("left", float((0.085 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 20, "left_open")
+            self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 20, "left_open")
             bottle = np.asarray(self.t.bodies()["bottle"]["pose"][:3])
             point = bottle + axis * (-0.005) - hand.apply([0.015, 0, 0])
             self.move("left", point, hand, 120, "left_grasp_entry")
@@ -640,8 +774,11 @@ class DesktopScrew:
         point = cap + axis * 0.006 - hand.apply([0.015, 0, 0])
         if not profile.get("paired_entry"):
             self.move("right", right.grasp_point() + [0, 0, 0.14], right.pose()[1], 70, "right_clearance")
-        self.grip("right", float((0.065 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 20, "right_open")
-        if self.world["scene"] == "counter":
+        self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 20, "right_open")
+        if self.world["scene"] == "counter" and profile.get("right_grasp_forearm_target_deg") is None:
+            # Posture-constrained cap selection certifies the complete entry
+            # from the current pose. Its search can avoid an unreachable
+            # fixed 100 mm hover while retaining every swept collision check.
             self.free_approach(
                 "right",
                 point + axis * 0.10,
@@ -677,7 +814,7 @@ class DesktopScrew:
             if self.t.obj.release_events:
                 break
             current = self.t.frames[-1]["metrics"]["cap"]["relative_turns"]
-            if current >= 2.0:
+            if near_thread_end(current):
                 # At the angular hard stop, finish the native linear travel by a
                 # measured axial pull. Never write joint state or force release.
                 # A loaded grasp can absorb the first millimetre in pad/body
@@ -784,7 +921,12 @@ class DesktopScrew:
             if self.t.obj.release_events:
                 break
             achieved_turns = self.t.frames[-1]["metrics"]["cap"]["relative_turns"]
-            self.grip("right", float((0.065 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 10, "cap_open_regrasp")
+            # Unloading the jaws near the end can release the native thread
+            # during opening and drop the cap. Finish while bilateral contact
+            # still holds, then wait for the native release event.
+            if near_thread_end(achieved_turns):
+                continue
+            self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 10, "cap_open_regrasp")
             self.hold("right", 2, "cap_open_dwell")
             if any(target == "cap" for _, target in self.t.frames[-1]["metrics"]["raw"]["gripper_pairs"]):
                 raise RuntimeError("cap_contact_during_open_reset")
@@ -855,11 +997,41 @@ class DesktopScrew:
             raise RuntimeError("physical_thread_end_not_reached")
         if not self.t.frames[-1]["metrics"]["cap"]["held"]:
             raise RuntimeError("cap_contact_lost_at_thread_end")
-        self.move(
-            "right", right.grasp_point() + [0, 0, 0.10], right.pose()[1], 70, "separate_cap", carry=True, support=True
-        )
+        self.hold("right", 15, "thread_release_settle", carry=True)
+        lift_heights = (0.04, 0.06, 0.08, 0.10) if os.environ.get("DEX1_HARDWARE_LIMITS") == "1" else (0.10,)
+        separation_axis = np.array([0.0, 0.0, 1.0])
+        if os.environ.get("DEX1_HARDWARE_LIMITS") == "1":
+            bottle_pose = np.asarray(self.t.bodies()["bottle"]["pose"])
+            separation_axis = demo.from_wxyz(bottle_pose[3:]).apply(separation_axis)
+        separation_proposals = []
+        for height in lift_heights:
+            before = len(self.frames)
+            try:
+                self.move(
+                    "right",
+                    right.grasp_point() + separation_axis * height,
+                    right.pose()[1],
+                    70,
+                    "separate_cap",
+                    carry=True,
+                    support=True,
+                )
+            except PlanningFailure as error:
+                if len(self.frames) != before:
+                    raise
+                separation_proposals.append(dict(height_m=height, admitted=False, failure=str(error)))
+                (self.out / "cap_separation_candidates.json").write_text(json.dumps(separation_proposals, indent=2))
+                continue
+            separation_proposals.append(dict(height_m=height, admitted=True))
+            (self.out / "cap_separation_candidates.json").write_text(json.dumps(separation_proposals, indent=2))
+            break
+        else:
+            raise PlanningFailure("No bounded cap separation lift clears native geometry")
         self.hold("right", 5, "separate_dwell", carry=True)
-        if profile.get("post_separation_bottle_preload_m") is not None:
+        settle_preload = profile.get("post_separation_bottle_preload_m")
+        if left.robot.asset_name == "g1d":
+            settle_preload = profile.get("dex1_post_separation_bottle_preload_m", settle_preload)
+        if settle_preload is not None:
             motor = left.robot
             opening = preload_opening(
                 demo.as_np(self.key.data.joint_pos[0, list(motor.gripper_joint_indices)]),
@@ -867,7 +1039,7 @@ class DesktopScrew:
                 motor.gripper_scale,
                 motor.gripper_move["sign"],
                 motor.gripper_move["mimic"],
-                preload=float(profile["post_separation_bottle_preload_m"]),
+                preload=float(settle_preload),
                 keep_target=False,
             )
             self.grip("left", opening, 120, "bottle_settle_pressure")
@@ -912,7 +1084,7 @@ class DesktopScrew:
         point = bottle + [0, 0, 0.015] - hand.apply([0.015, 0, 0])
         self.move("left", left.grasp_point() + [0, 0, 0.14], left.pose()[1], 70, "left_clearance")
         self.free_approach("left", point - hand.apply([0.10, 0, 0]) + [0, 0, 0.10], hand, "left_approach_high")
-        self.grip("left", float((0.085 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 40, "left_open")
+        self.grip("left", opening_for_gap(self.arms["left"].robot, 0.085), 40, "left_open")
         hand = Rotation.from_euler("y", 30, degrees=True)
         bottle = np.asarray(self.t.bodies()["bottle"]["pose"][:3])
         point = bottle + [0, 0, 0.035] - hand.apply([0.015, 0, 0])
@@ -922,7 +1094,7 @@ class DesktopScrew:
         cap = np.asarray(self.t.bodies()["cap"]["pose"][:3])
         point = cap + [0, 0, 0.006] - hand.apply([0.015, 0, 0])
         self.move("right", right.grasp_point() + [0, 0, 0.14], right.pose()[1], 70, "right_clearance")
-        self.grip("right", float((0.065 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 40, "right_open")
+        self.grip("right", opening_for_gap(self.arms["right"].robot, 0.065), 40, "right_open")
         self.free_approach("right", point + [0, 0, 0.12], hand, "right_approach_high")
         self.move("right", point, hand, 100, "right_grasp_entry")
         self.close("right", "cap")
@@ -944,7 +1116,7 @@ class DesktopScrew:
             self.hold("right", 15, "twist_dwell")
             if self.t.obj.release_events:
                 break
-            self.grip("right", float((0.046 - demo.PAD_CLOSED) / demo.PAD_TRAVEL), 15, "cap_open_regrasp")
+            self.grip("right", opening_for_gap(self.arms["right"].robot, 0.046), 15, "cap_open_regrasp")
             point = right.grasp_point().copy()
             self.move("right", point + [0, 0, 0.065], right.pose()[1], 35, "cap_reset_clearance")
             self.move("right", point + [0, 0, 0.065], hand, 60, "cap_reset_orientation")

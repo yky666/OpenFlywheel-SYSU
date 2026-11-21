@@ -8,7 +8,7 @@ Writes:
     Assets/Robots/g1d/                     g1d_dex1.urdf (tabletop, robot g1d), g1d_mobile_dex1.urdf (mobile chassis,
                                            robot g1d_mobile), meshes/, physics_contract.json (self-collision filters),
                                            {left,right}_robot_config.yml
-    Assets/Room/real_scene{1,...,5}/      the real scenes in SCENES (office, counter, lab, school, ShenZhen lab):
+    Assets/Room/real_scene{1,...,6}/      the scenes in SCENES (office, counter, lab, school, ShenZhen lab, HIMA store):
                                            <room>.usd + usd/
     Assets/Eval_Layout/RoboDojo/<config>/  per scene config in SCENES, layouts for the G1-D tasks in G1D_TASKS (bottle
                                            swapped for our pitcher of red beans or two cups, set in the real scene);
@@ -37,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from env.global_configs import object_dir  # noqa: E402
-from scripts.objects import block_atomic, pick_anything  # noqa: E402  (stdlib only at import)
+from scripts.objects import block_atomic, open_anything, pick_anything  # noqa: E402  (stdlib only at import)
 
 UNITREE_RAW = "https://raw.githubusercontent.com/unitreerobotics/unitree_ros/master/"
 V4_URDF = "g1_d_full_dex1_v4.urdf"
@@ -853,6 +853,33 @@ def pick_anything_layout(assets, room, room_pos, params, rng, index):
     return {"Rigid": pick_anything.layout(rng, index, entry), "Room": room_entry(room, room_pos, top)}
 
 
+def open_anything_layout(assets, room, room_pos, params, rng, index, split="train", part=None):
+    """g1d_open_anything: one pool object (target, base fixed to the desk) with the part to open
+    (scripts/objects/open_anything.py): the split's index-th, or `part` (a pool entry)."""
+    top = params["table"]["top_z"]
+    target = {}
+
+    def entry(cat, idx, label, xy, yaw, bottom):
+        return {
+            "category": cat,
+            "category_idx": idx,
+            "label": label,
+            "default_pos": [*map(float, xy), top - bottom + 1e-3],
+            "default_ori": _yaw_quat(yaw),
+            "scale": [1.0, 1.0, 1.0],
+            # handheld objects too (laptops, folders): the other hand would hold them down
+            "physics": {"type": "articulation", "fixed_base": True},
+            "visual": {},
+            "relative_plane": "Table",
+            "need_check_stable": False,
+            "open": target,
+        }
+
+    arts, opened = open_anything.layout(rng, index, entry, split=split, part=part)
+    target.update(opened)
+    return {"Articulation": arts, "Room": room_entry(room, room_pos, top)}
+
+
 def pick_bucket_layout(assets, room, room_pos, params, rng, index):
     from scripts.g1d.pick_bucket_alignment import layout
 
@@ -869,6 +896,7 @@ PATTERN_TASKS = {
         "g1d_sort_blocks_by_shape": block_sort_layout("shape"),
         **{task: block_atomic_layout(task) for task in block_atomic.TASKS},
         "g1d_pick_anything": pick_anything_layout,
+        "g1d_open_anything": open_anything_layout,
     },
 }
 

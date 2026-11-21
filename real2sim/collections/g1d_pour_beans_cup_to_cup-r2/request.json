@@ -1,0 +1,97 @@
+{
+  "task": "g1d_pour_beans_cup_to_cup",
+  "source": "expert",
+  "split": "train",
+  "target": 5,
+  "embodiment": "g1d_aurora_lite_ws",
+  "scenes": [
+    "real_scene1_office",
+    "real_scene2_counter",
+    "real_scene5_shenzhen_lab",
+    "real_scene3_lab",
+    "real_scene4_school"
+  ],
+  "roles": [
+    {
+      "label": "source_cup",
+      "candidates": [
+        "Rigid/plastic_cup/00000"
+      ],
+      "holdout": [],
+      "count": 1
+    },
+    {
+      "label": "target_cup",
+      "candidates": [
+        "Rigid/plastic_cup/00000"
+      ],
+      "holdout": [],
+      "count": 1
+    },
+    {
+      "label": "beans",
+      "candidates": [
+        "Fluid/wuliangye/00000"
+      ],
+      "holdout": [],
+      "count": 1
+    }
+  ],
+  "plan_id": "aurora-lite-four-pad-20261116:g1d_pour_beans_cup_to_cup",
+  "scene_env_cfgs": {
+    "real_scene1_office": "g1d",
+    "real_scene2_counter": "g1d_counter",
+    "real_scene5_shenzhen_lab": "g1d_shenzhen_lab",
+    "real_scene3_lab": "g1d_lab",
+    "real_scene4_school": "g1d_school"
+  },
+  "tactile": {
+    "channels": [
+      "left_positive",
+      "left_negative",
+      "right_positive",
+      "right_negative"
+    ],
+    "opening_m": [
+      0,
+      0.085
+    ],
+    "source": "simulation",
+    "hardware_connected": false,
+    "force_feedback_to_physics": false,
+    "frame_association": "pre-action frame_id and simulation_time_s",
+    "missing_frames": "error",
+    "real_sensor_calibration_validated": false
+  },
+  "notes": "G1-D千觉极光Lite与V7一体法兰，五任务、五场景全部用于专家示教和训练。四路仿真触觉与视频同步记录。",
+  "adaptation": {
+    "stage": "multiscene_failure_repair",
+    "formal_episodes": 0,
+    "runtime": "/21231_data0/clip3_pointllm_uni3d100k_21197_20261110/BanzhiFlywheel/runs/aurora_bench_20261116",
+    "cases": [
+      "g1d_aurora_lite_ws__g1d__g1d_pour_beans_cup_to_cup",
+      "g1d_aurora_lite_ws__g1d_counter__g1d_pour_beans_cup_to_cup",
+      "g1d_aurora_lite_ws__g1d_shenzhen_lab__g1d_pour_beans_cup_to_cup",
+      "g1d_aurora_lite_ws__g1d_lab__g1d_pour_beans_cup_to_cup",
+      "g1d_aurora_lite_ws__g1d_school__g1d_pour_beans_cup_to_cup"
+    ],
+    "model_version": "20261116.v7-camera-up",
+    "asset_library_release": 2,
+    "native_success_scenes": [
+      "g1d"
+    ],
+    "failure_scenes": [
+      "g1d_counter",
+      "g1d_school",
+      "g1d_lab",
+      "g1d_shenzhen_lab"
+    ],
+    "gpus": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "review_url": "/roborsr?model=aurora"
+  }
+}

@@ -66,6 +66,15 @@ def progress(run):
                 ):
                     if key in evidence:
                         row[key] = evidence[key]
+                schema_path = recording_directory / "recording/scene_schema.json"
+                if schema_path.exists():
+                    schema = json.loads(schema_path.read_text())
+                    row["model_version"] = schema.get("model_version")
+                    row["urdf_sha256"] = schema.get("urdf_sha256")
+                    snapshot = recording_directory / "source_asset" / (MODEL + ".urdf")
+                    row["model_source_verified"] = snapshot.exists()
+                    if snapshot.exists() and hashlib.sha256(snapshot.read_bytes()).hexdigest() != row["urdf_sha256"]:
+                        raise ValueError("Executed model differs from its frozen URDF snapshot")
                 tactile = recording_directory / "tactile/report.json"
                 frames = recording_directory / "recording/frames.jsonl"
                 if tactile.exists() and frames.exists():
@@ -88,6 +97,7 @@ def progress(run):
         schema="roborsr_aurora_experts.v1",
         updated_at=datetime.now(UTC).isoformat(),
         embodiment=MODEL,
+        model_version=json.loads((asset / "model_contract.json").read_text()).get("model_version"),
         urdf_sha256=hashlib.sha256((asset / (MODEL + ".urdf")).read_bytes()).hexdigest(),
         physics_contract_sha256=hashlib.sha256((asset / "physics_contract.json").read_bytes()).hexdigest(),
         split="train",

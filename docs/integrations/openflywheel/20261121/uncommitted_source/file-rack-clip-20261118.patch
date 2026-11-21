@@ -1,0 +1,446 @@
+diff --git a/env_cfg/sim/g1d_sim_config.yml b/env_cfg/sim/g1d_sim_config.yml
+index 0fcc6661..cdd1d8ff 100644
+--- a/env_cfg/sim/g1d_sim_config.yml
++++ b/env_cfg/sim/g1d_sim_config.yml
+@@ -4,3 +4,8 @@ render_interval: 10
+ scene:
+   num_envs: 10
+   env_spacing: 7
++
++# Single-environment native resource probe. Solver, contacts and actuator settings are unchanged.
++physx:
++  gpu_max_rigid_contact_count: 2097152
++  gpu_found_lost_aggregate_pairs_capacity: 1048576
+diff --git a/scripts/datagen/plugins/g1d_folder_return_to_rack.py b/scripts/datagen/plugins/g1d_folder_return_to_rack.py
+index 4a292965..d2d56d2a 100644
+--- a/scripts/datagen/plugins/g1d_folder_return_to_rack.py
++++ b/scripts/datagen/plugins/g1d_folder_return_to_rack.py
+@@ -1,5 +1,7 @@
+ """Native motor expert and independent source-bound rack insertion audit."""
+ 
++import json
++
+ import numpy as np
+ 
+ from scripts.datagen.plugins.g1d_folder_return import audit as audit_folder
+@@ -20,7 +22,11 @@ TAIL = 0
+ 
+ 
+ def extra_state_keys(env):
+-    return ["lift_joint_state"] if motion_profile().get("lift_assist_m", 0) else []
++    profile = motion_profile()
++    keys = ["lift_joint_state"] if profile.get("lift_assist_m", 0) else []
++    if profile.get("entry_waist_joint_state") is not None:
++        keys.append("waist_joint_state")
++    return keys
+ 
+ 
+ def audit(privileged, quality):
+@@ -32,6 +38,11 @@ def audit(privileged, quality):
+         return reconstruct(raw, profile)
+ 
+     previous_lift = [None]
++    previous_waist = [None]
++    previous_waist_velocity = [np.zeros(2)]
++    trace = json.loads(np.asarray(privileged["native_trace_json"], dtype=np.uint8).tobytes())
++    waist_names = ("torso_Joint", "Yaw_Joint")
++    native_limits = trace["reset"]["native_limits"]
+ 
+     def audit_hand_bounds(frame, geometry):
+         from scripts.g1d.unscrew_runtime.tabletop_room_clearance import measured_robot_meshes
+@@ -57,6 +68,26 @@ def audit(privileged, quality):
+             if previous_lift[0] is not None and abs(height[0] - previous_lift[0]) * 30 > 0.0765001:
+                 raise AssertionError("Recorded column command exceeds its native speed limit")
+             previous_lift[0] = height[0]
++        waist_command = frame["command_joint_positions"].get("waist_joint_state")
++        if waist_command is not None:
++            waist_command = np.asarray(waist_command, float)
++            waist_indices = [names.index(name) for name in ("torso_Joint", "Yaw_Joint")]
++            measured_waist = positions[waist_indices]
++            waist_velocity = np.asarray(raw["waist_velocity_rad_s"], float)
++            if waist_command.shape != (2,) or not np.isfinite(waist_command).all():
++                raise AssertionError("Invalid recorded waist command")
++            if not np.allclose(measured_waist, raw["waist_position_rad"], rtol=0, atol=1e-7):
++                raise AssertionError("Waist readback differs from native joint state")
++            waist_limits = np.asarray([native_limits[name] for name in waist_names])
++            if np.any(waist_command < waist_limits[:, 0] + 0.025) or np.any(waist_command > waist_limits[:, 1] - 0.025):
++                raise AssertionError("Recorded waist command exceeds source joint margins")
++            if np.max(abs(waist_command - measured_waist)) > 0.002:
++                raise AssertionError("Native waist tracking exceeds 2 mrad")
++            if abs(waist_velocity).max() > 1.2 or abs((waist_velocity - previous_waist_velocity[0]) * 30).max() > 4.001:
++                raise AssertionError("Native waist rate exceeds source limits")
++            if previous_waist[0] is not None and abs(waist_command - previous_waist[0]).max() * 30 > 0.45001:
++                raise AssertionError("Recorded waist staging exceeds bounded command speed")
++            previous_waist[0], previous_waist_velocity[0] = waist_command, waist_velocity
+         recorded = np.asarray(raw.get("hand_bounds_world", raw.get("hand_collision_vertices_world")))
+         if not np.allclose([recorded.min(0), recorded.max(0)], expected_bounds, rtol=0, atol=1e-6):
+             raise AssertionError("Hand clearance bounds differ from native poses and source collision geometry")
+diff --git a/scripts/datagen/test_folder_rack_native.py b/scripts/datagen/test_folder_rack_native.py
+index d8ccd4e6..30d845b3 100644
+--- a/scripts/datagen/test_folder_rack_native.py
++++ b/scripts/datagen/test_folder_rack_native.py
+@@ -681,3 +681,50 @@ def test_scene_grasp_seed_is_validated_and_preserved(tmp_path, monkeypatch):
+             motion_profile()
+     path.write_text(json.dumps(dict(profile, grasp_endpoint_seed=[0.1] * 7)))
+     assert motion_profile()["grasp_endpoint_seed"] == [0.1] * 7
++
++
++def test_optional_waist_channels_preserve_legacy_column_recording():
++    from scripts.datagen.plugins.g1d_folder_return_to_rack import extra_state_keys
++    from scripts.g1d.rack_native import motion_profile
++
++    profile = motion_profile()
++    with patch("scripts.datagen.plugins.g1d_folder_return_to_rack.motion_profile", return_value=profile):
++        assert extra_state_keys(None) == ["lift_joint_state"]
++    profile = dict(profile, entry_waist_joint_state=[0.1, 0.27])
++    with patch("scripts.datagen.plugins.g1d_folder_return_to_rack.motion_profile", return_value=profile):
++        assert extra_state_keys(None) == ["lift_joint_state", "waist_joint_state"]
++
++
++def test_native_waist_target_uses_existing_yaw_pitch_joint_order():
++    from scripts.g1d.rack_native import motion_profile
++
++    profile = dict(motion_profile(), entry_waist_joint_state=[0.1, 0.27])
++    with patch("scripts.g1d.rack_native.motion_profile", return_value=profile):
++        cls = controller_module().DesktopFolder
++    c = cls.__new__(cls)
++    c.robot = SimpleNamespace(hold={"lift_joint_state": [0.12], "waist_joint_state": [0.1, 0.27]})
++    with patch.object(cls.__mro__[1], "command_joints", return_value={}):
++        target = c.command_joints(np.zeros(7), 0.4)
++    assert target == {"LZ_mt_Joint": 0.06, "LZ_it_Joint": 0.06, "torso_Joint": 0.1, "Yaw_Joint": 0.27}
++
++
++def test_task_action_gate_admits_registered_waist_and_keeps_chassis_fixed():
++    import ast
++    from pathlib import Path
++
++    path = Path(__file__).resolve().parents[2] / "task/RoboDojo/tasks/g1d_folder_return_to_rack.py"
++    tree = ast.parse(path.read_text())
++    node = next(item for item in tree.body if isinstance(item, ast.ClassDef))
++    namespace = {
++        "__name__": "rack_task_action_gate_test",
++        "G1dFolderReturnCommon": type("Common", (), {"__init__": lambda self, *a, **kw: None}),
++        "TaskEnv": type("TaskEnv", (), {}),
++    }
++    exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
++    cls = namespace["g1d_folder_return_to_rack"]
++    with patch("scripts.g1d.rack_native.motion_profile", return_value={"entry_waist_joint_state": [0.1, 0.27]}):
++        instance = cls(None, None)
++    assert instance.auxiliary_action_keys == ("lift_joint_state", "waist_joint_state")
++    assert "base_velocity" not in instance.auxiliary_action_keys
++    with patch("scripts.g1d.rack_native.motion_profile", return_value={}):
++        assert cls(None, None).auxiliary_action_keys == ("lift_joint_state",)
+diff --git a/scripts/g1d/folder_runtime/controller.py b/scripts/g1d/folder_runtime/controller.py
+index 091a4b61..6401610f 100644
+--- a/scripts/g1d/folder_runtime/controller.py
++++ b/scripts/g1d/folder_runtime/controller.py
+@@ -321,6 +321,8 @@ class DesktopFolder:
+             command_fk_tracking_m=tracking,
+             command_fk_tracking_deg=angle,
+             jaw_folder_parallel_deg=self.jaw_alignment(),
++            jaw_grasp_axis_alignment_deg=self.jaw_alignment(getattr(self, "grasp_axis_local", (0, 0, 1))),
++            grasp_alignment_axis_local=list(getattr(self, "grasp_axis_local", (0, 0, 1))),
+             geometry_certificate="precomputed_phase" if certified else "online_segment",
+         )
+         self.frames.append(row)
+@@ -353,7 +355,7 @@ class DesktopFolder:
+             raise RuntimeError("native_collision_or_sensor")
+         if (
+             phase in ("close", "pinch_settle", "grasp_pressure", "pinch_stability")
+-            and row["jaw_folder_parallel_deg"] > 2
++            and row["jaw_grasp_axis_alignment_deg"] > 2
+         ):
+             raise RuntimeError("measured_jaws_not_parallel_to_folder")
+         if tracking > 0.002 or angle > 2:
+@@ -448,21 +450,21 @@ class DesktopFolder:
+         self.centre_corrections += 1
+         return target
+ 
+-    def jaw_alignment(self):
++    def jaw_alignment(self, local_axis=(0, 0, 1)):
+         parent = demo.as_np(self.key.data.body_link_pose_w[0, self.key.body_names.index(self.jaw_parent)])
+         axis = demo.from_wxyz(parent[3:]).apply(self.jaw_axis_parent)
+-        normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply([0, 0, 1])
++        normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply(local_axis)
+         return parallel_error(axis, normal)
+ 
+     def align_before_close(self):
+-        if self.jaw_alignment() > 2:
+-            normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply([0, 0, 1])
++        if self.jaw_alignment(getattr(self, "grasp_axis_local", (0, 0, 1))) > 2:
++            normal = demo.from_wxyz(self.t.pose("folder")[3:]).apply(getattr(self, "grasp_axis_local", (0, 0, 1)))
+             hand = parallel_hand(self.arm.pose()[1], self.jaw_axis_hand, normal)
+             self.move(self.arm.grasp_point(), hand, 60, "pregrasp_alignment")
+         consecutive, records = 0, []
+         for _ in range(60):
+             self.hold(1, "alignment_dwell")
+-            angle = self.jaw_alignment()
++            angle = self.jaw_alignment(getattr(self, "grasp_axis_local", (0, 0, 1)))
+             consecutive = consecutive + 1 if angle <= 2 else 0
+             records.append(dict(control_step=len(self.frames), parallel_deg=angle, consecutive_controls=consecutive))
+             if consecutive >= 10:
+@@ -485,7 +487,7 @@ class DesktopFolder:
+                 metrics["folder"]["held"],
+                 hand,
+                 self.t.pose("folder"),
+-                self.jaw_alignment(),
++                self.jaw_alignment(getattr(self, "grasp_axis_local", (0, 0, 1))),
+                 *speeds,
+             )
+             records.append(
+diff --git a/scripts/g1d/folder_runtime/prepare.py b/scripts/g1d/folder_runtime/prepare.py
+index f2c9bc2c..73d3531c 100644
+--- a/scripts/g1d/folder_runtime/prepare.py
++++ b/scripts/g1d/folder_runtime/prepare.py
+@@ -56,6 +56,19 @@ def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
+         if rack_motion.get("entry_lift_m") is not None:
+             height = rack_motion["entry_lift_m"]
+             joints.update(LZ_mt_Joint=height / 2, LZ_it_Joint=height / 2)
++        waist = rack_motion.get("entry_waist_joint_state")
++        if waist is not None:
++            joints.update(zip(("torso_Joint", "Yaw_Joint"), waist))
++    if rack_motion and rack_motion.get("grasp_affordance") in ("metal_clip", "metal_clip_depth"):
++        # The authored plate spans local X +/-35 mm at Y 114.5..139.5 mm.
++        # Keep all open fingertips above its 8 mm top before native engagement.
++        folder_normal = rotation.apply(
++            [0, 1, 0] if rack_motion["grasp_affordance"] == "metal_clip_depth" else [1, 0, 0]
++        )
++        nominal_hand = Rotation.align_vectors([rotation.apply([0, 0, -1]), folder_normal], [[1, 0, 0], jaw_axis_hand])[
++            0
++        ]
++        nominal_grip = pose[:3] + rotation.apply([0, 0.11335, 0.0433])
+     if rack_motion:
+         nominal_grip = nominal_grip + rotation.apply([0, 0, rack_motion.get("grasp_vertical_offset_m", 0)])
+     yaw_candidates = rack_motion["grasp_yaw_deg"] if rack_motion else (10, 0, -10, 15, -15, 30, -30, 45, -45, 90, -90)
+@@ -96,6 +109,9 @@ def prepare(env, out, *, goal_label="folder_home", top_edge_grasp=False):
+                     for edge_x in lateral_candidates:
+                         grip = edge_grip + edge_rotation.apply([edge_x, depth, 0])
+                         hand = parallel_hand(edge_hand, jaw_axis_hand, folder_normal, yaw)
++                        if rack_motion and rack_motion.get("grasp_affordance") == "metal_clip_depth":
++                            grip = pose[:3] + rotation.apply([0, 0.127, 0.00525]) - hand.apply([0.0273, 0, 0])
++                            grip = grip + [0, 0, 0.0143]
+                         approach = grip if height == 0 else grip - hand.apply([0.065 + depth, 0, 0]) + [0, 0, height]
+                         planner = TabletopPlanner(
+                             geometry,
+diff --git a/scripts/g1d/rack_native.py b/scripts/g1d/rack_native.py
+index 4d6cec41..d68cd3f8 100644
+--- a/scripts/g1d/rack_native.py
++++ b/scripts/g1d/rack_native.py
+@@ -78,6 +78,8 @@ def motion_profile():
+     vertical_offset = profile.get("grasp_vertical_offset_m", 0)
+     if not np.isfinite(vertical_offset) or abs(vertical_offset) > 0.015:
+         raise ValueError("Vertical grasp adjustment exceeds 15 mm")
++    if profile.get("grasp_affordance", "cover") not in ("cover", "metal_clip", "metal_clip_depth"):
++        raise ValueError("Unsupported authored folder grasp affordance")
+     grasp_seed = profile.get("grasp_endpoint_seed")
+     if grasp_seed is not None:
+         grasp_seed = np.asarray(grasp_seed, float)
+@@ -132,6 +134,9 @@ def motion_profile():
+         guides = np.asarray(profile.get("transport_joint_waypoints", []), float)
+         if guides.size and (guides.ndim != 2 or guides.shape[1] != 7 or not np.isfinite(guides).all()):
+             raise ValueError("Joint transport guides must be finite seven-joint waypoints")
++    waist = profile.get("entry_waist_joint_state")
++    if waist is not None and (np.asarray(waist).shape != (2,) or not np.isfinite(waist).all()):
++        raise ValueError("Entry waist target requires finite yaw/pitch radians")
+     return profile
+ 
+ 
+@@ -224,7 +229,11 @@ class RackTelemetry(FolderTelemetry):
+         lift_indices = [self.key.joint_names.index(name) for name in ("LZ_mt_Joint", "LZ_it_Joint")]
+         lift_position = float(demo.as_np(self.key.data.joint_pos[0, lift_indices]).sum())
+         lift_velocity = float(demo.as_np(self.key.data.joint_vel[0, lift_indices]).sum())
++        waist_names = ("torso_Joint", "Yaw_Joint")
++        waist_indices = [self.key.joint_names.index(name) for name in waist_names if name in self.key.joint_names]
+         raw.update(
++            waist_position_rad=demo.as_np(self.key.data.joint_pos[0, waist_indices]).tolist(),
++            waist_velocity_rad_s=demo.as_np(self.key.data.joint_vel[0, waist_indices]).tolist(),
+             lift_position_m=lift_position,
+             lift_velocity_m_s=lift_velocity,
+             rack_pose=self.pose("file_rack").tolist(),
+@@ -249,6 +258,9 @@ def controller_module():
+         lift_clearance_steps = parameters.get("lift_clearance_steps", 100)
+         pressure_steps = int(parameters.get("pressure_steps", 120))
+         adaptive_carry_pressure = not parameters.get("freeze_carry_pressure", False)
++        grasp_axis_local = {"metal_clip": (1, 0, 0), "metal_clip_depth": (0, 1, 0)}.get(
++            parameters.get("grasp_affordance"), (0, 0, 1)
++        )
+         carry_pressure_slew_m = parameters.get("transport_feedback_slew_m", 0.0001)
+ 
+         def __init__(self, env, out):
+@@ -258,6 +270,9 @@ def controller_module():
+             self.placement_lift = parameters.get("placement_lift_m", self.entry_lift)
+             if parameters.get("lift_assist_m", 0):
+                 self.robot.hold["lift_joint_state"] = np.array([self.initial_lift])
++            if parameters.get("entry_waist_joint_state") is not None:
++                self.robot.hold["waist_joint_state"] = self.waist_position()
++                self.previous_waist_velocity = np.zeros(2)
+ 
+         def run(self):
+             if parameters.get("entry_lift_m") is not None:
+@@ -265,8 +280,68 @@ def controller_module():
+                 if distance > 1e-6:
+                     count = max(60, int(np.ceil(1.875 * distance * 30 / 0.05)))
+                     yield from self.lift_to(self.entry_lift, count, "rack_column_entry", carry=False)
++            if parameters.get("entry_waist_joint_state") is not None:
++                yield from self.waist_to(parameters["entry_waist_joint_state"], 150, "rack_waist_entry")
+             yield from super().run()
+ 
++        def align_before_close(self):
++            yield from super().align_before_close()
++            if parameters.get("grasp_affordance") in ("metal_clip", "metal_clip_depth"):
++                # Descend open pads alongside the existing rigid metal clip.
++                # Native contacts and the unchanged payload lift audit decide success.
++                yield from self.move(
++                    self.arm.grasp_point() + [0, 0, -0.0143],
++                    self.arm.pose()[1],
++                    80,
++                    "rack_clip_engage",
++                )
++
++        def waist_position(self):
++            indices = [self.key.joint_names.index(name) for name in ("torso_Joint", "Yaw_Joint")]
++            return demo.as_np(self.key.data.joint_pos[0, indices]).copy()
++
++        def waist_to(self, destination, count, phase):
++            start = self.waist_position()
++            destination = np.asarray(destination, float)
++            indices = [self.key.joint_names.index(name) for name in ("torso_Joint", "Yaw_Joint")]
++            limits = demo.as_np(self.key.data.soft_joint_pos_limits[0, indices]).reshape(-1, 2)
++            if np.any(destination < limits[:, 0] + 0.025) or np.any(destination > limits[:, 1] - 0.025):
++                raise RuntimeError("Waist target exceeds native joint margin")
++            if 1.875 * np.abs(destination - start).max() * 30 / count > 0.45:
++                raise RuntimeError("Waist command exceeds bounded native staging speed")
++            for u in np.arange(1, count + 1) / count:
++                smooth = u**3 * (10 + u * (-15 + 6 * u))
++                self.robot.hold["waist_joint_state"] = start + (destination - start) * smooth
++                target = self.command_joints(self.robot.hold[self.arm.arm_key], self.robot.grip[self.arm.grip_key][0])
++                clear, why = self.g.certify_segment(
++                    self.joints(),
++                    target,
++                    self.base(),
++                    "left",
++                    self.obstacles(),
++                    self.allowed,
++                )
++                if not clear:
++                    raise RuntimeError("Waist idle-arm sweep rejected: " + str(why))
++                if not self.room.check(self.g.world(target, self.base())[0])["passed"]:
++                    raise RuntimeError("Waist whole-robot room sweep rejected")
++                yield from self.emit(
++                    self.robot.hold[self.arm.arm_key],
++                    self.robot.grip[self.arm.grip_key][0],
++                    phase,
++                    allowed=self.allowed,
++                )
++            yield from self.hold(15, "rack_waist_settle")
++
++        def move(self, point, rotation, count, phase, carry=False, support=False):
++            if parameters.get("direct_column_liftoff", False):
++                if phase == "lift_clearance":
++                    yield from self.lift_to(parameters["column_raise_height_m"], 260, phase, carry=True)
++                    return
++                if phase == "lift":
++                    return  # Full-object clearance and held-contact gates still run in the inherited expert.
++            yield from super().move(point, rotation, count, phase, carry=carry, support=support)
++
+         def lift_position(self):
+             indices = [self.key.joint_names.index(name) for name in ("LZ_mt_Joint", "LZ_it_Joint")]
+             return float(demo.as_np(self.key.data.joint_pos[0, indices]).sum())
+@@ -276,6 +351,8 @@ def controller_module():
+             if "lift_joint_state" in self.robot.hold:
+                 height = float(np.asarray(self.robot.hold["lift_joint_state"]).reshape(-1)[0])
+                 joints.update(LZ_mt_Joint=height / 2, LZ_it_Joint=height / 2)
++            if "waist_joint_state" in self.robot.hold:
++                joints.update(zip(("torso_Joint", "Yaw_Joint"), self.robot.hold["waist_joint_state"]))
+             return joints
+ 
+         def lift_to(self, height, count, phase, carry):
+@@ -295,7 +372,7 @@ def controller_module():
+                     "left",
+                     obstacles,
+                     self.allowed,
+-                    self.carried() if carry else (),
++                    self.carried(support=phase == "lift_clearance") if carry else (),
+                 )
+                 if not clear:
+                     raise RuntimeError("Native lift idle-arm sweep rejected: " + str(why))
+@@ -332,6 +409,22 @@ def controller_module():
+                             )
+                         if abs(measured.sum() - height) > 0.002:
+                             raise RuntimeError("Native column tracking exceeds 2 mm")
++                    if "waist_joint_state" in self.robot.hold:
++                        indices = [self.key.joint_names.index(name) for name in ("torso_Joint", "Yaw_Joint")]
++                        position = self.waist_position()
++                        velocity = demo.as_np(self.key.data.joint_vel[0, indices])
++                        limits = demo.as_np(self.key.data.soft_joint_pos_limits[0, indices]).reshape(-1, 2)
++                        command = np.asarray(self.robot.hold["waist_joint_state"])
++                        if np.any(command < limits[:, 0] + 0.025) or np.any(command > limits[:, 1] - 0.025):
++                            raise RuntimeError("Native waist command exceeds source joint margin")
++                        if np.max(abs(position - command)) > 0.002:
++                            raise RuntimeError("Native waist tracking exceeds 2 mrad")
++                        if (
++                            abs(velocity).max() > 1.2
++                            or abs((velocity - self.previous_waist_velocity) * 30).max() > 4.001
++                        ):
++                            raise RuntimeError("Native waist rate or acceleration exceeds source limits")
++                        self.previous_waist_velocity = velocity.copy()
+             finally:
+                 ended = time.perf_counter()
+                 row = {
+@@ -502,6 +595,14 @@ def controller_module():
+                         # Preserve the established target while moving; do not
+                         # chase contact-driven finger jitter through the turn.
+                         self.adaptive_carry_pressure = False
++                if parameters.get("direct_column_liftoff", False):
++                    yield from self.move(
++                        self.arm.grasp_point() + [0, 0, parameters["turn_raise_m"]],
++                        self.arm.pose()[1],
++                        180,
++                        "rack_pre_turn_clearance",
++                        carry=True,
++                    )
+                 yield from self.joint_transfer_to_slot()
+                 if parameters.get("post_turn_alignment", False):
+                     yield from self.joint_transfer_to_slot(align=True)
+@@ -615,9 +716,13 @@ class Episode(FolderEpisode):
+         result = super().summary()
+         parameters = self.controller.motion_parameters
+         channels = ["lift_joint_state"] if parameters.get("lift_assist_m", 0) else []
++        if parameters.get("entry_waist_joint_state") is not None:
++            channels.append("waist_joint_state")
+         result.update(rack_motion_profile=parameters, auxiliary_action_channels=channels)
+         if channels:
+             result["action_semantics"] += ", with native G1-D column targets in meters recorded separately"
++        if "waist_joint_state" in channels:
++            result["action_semantics"] += ", and native waist [yaw, pitch] targets in radians"
+         return result
+ 
+     def controller_module(self):
+@@ -626,6 +731,11 @@ class Episode(FolderEpisode):
+ 
+ class ReplayEpisode(FolderReplayEpisode, Episode):
+     def before_action(self, action):
++        if "waist_joint_state" in action:
++            waist = np.asarray(action["waist_joint_state"], float)
++            if waist.shape != (2,) or not np.isfinite(waist).all():
++                raise RuntimeError("Invalid saved native waist command")
++            self.controller.robot.hold["waist_joint_state"] = waist.copy()
+         if "lift_joint_state" in action:
+             controller = self.controller
+             height = np.asarray(action["lift_joint_state"], float)
+diff --git a/task/RoboDojo/tasks/g1d_folder_return_to_rack.py b/task/RoboDojo/tasks/g1d_folder_return_to_rack.py
+index 816408e0..78dae59d 100644
+--- a/task/RoboDojo/tasks/g1d_folder_return_to_rack.py
++++ b/task/RoboDojo/tasks/g1d_folder_return_to_rack.py
+@@ -14,7 +14,10 @@ class g1d_folder_return_to_rack(G1dFolderReturnCommon, TaskEnv):
+     def __init__(self, config, app, **kwargs):
+         from scripts.g1d.rack_native import motion_profile
+ 
+-        if motion_profile().get("lift_assist_m", 0):
++        parameters = motion_profile()
++        if parameters.get("entry_waist_joint_state") is not None:
++            self.auxiliary_action_keys = ("lift_joint_state", "waist_joint_state")
++        if parameters.get("lift_assist_m", 0):
+             from omegaconf import open_dict
+ 
+             with open_dict(config.eval_cfg.observation.robot):

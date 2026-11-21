@@ -1,0 +1,13 @@
+Garment:
+  - common:
+      xlim: [0.0, 0.0]
+      ylim: [-0.414, -0.414]
+      rotate_rand: false
+      relative_plane: Table
+    category:
+      - name: microfiber_towel
+        index: [0]
+    select_mode:
+      nums: 1
+      mode: allow_duplicate
+      label: [towel]

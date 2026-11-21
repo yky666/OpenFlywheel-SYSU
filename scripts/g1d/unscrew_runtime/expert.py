@@ -7,7 +7,7 @@ import types
 
 from .motion_quality import initial_cap_grasp_quality
 
-METHODS = {"emit", "hold", "move", "free_approach", "grip", "close", "run", "run_side_grip"}
+METHODS = {"emit", "hold", "move", "free_approach", "grip", "close", "run", "run_side_grip", "dex1_startup_clearance"}
 
 
 class SuspendActions(ast.NodeTransformer):
@@ -140,19 +140,20 @@ class Episode:
 
         import numpy as np
 
-        from env.global_configs import ASSETS_PATH
-
-        urdf = Path(ASSETS_PATH) / "Robots/g1d/g1d_dex1.urdf"
+        urdf = self.controller.g.urdf
         payload = dict(
             frames=self.controller.frames,
             geometry=self.env.unscrew_world["body_geometry"],
             room_colliders=[c for c in self.env.unscrew_world["colliders"] if c["label"] == "room"],
+            robot_asset_name=self.controller.arms["right"].robot.asset_name,
             robot_urdf_sha256=hashlib.sha256(urdf.read_bytes()).hexdigest(),
+            planning_wrist_clearance_m=getattr(self.controller.g, "wrist_margin", 0.003),
         )
         return dict(native_trace_json=np.frombuffer(json.dumps(payload).encode(), dtype=np.uint8))
 
     def summary(self):
         return dict(
+            robot_asset_name=self.controller.arms["right"].robot.asset_name,
             expert_failure=self.failure,
             executed_steps=len(self.controller.frames),
             controller_step_budget=int(self.module.task_spec()["max_steps"]),
@@ -227,9 +228,9 @@ class ReplayEpisode(Episode):
         br = demo.from_wxyz(torso[3:])
         tracking = {}
         for side, arm in c.arms.items():
-            chain = Chain(c.g.urdf, "torso_link", side + "_dex1_base_link", arm.robot.arm_joints_name)
+            chain = Chain(c.g.urdf, "torso_link", arm.robot.ee_link_name, arm.robot.arm_joints_name)
             fk = chain.fk(c.robot.hold[arm.arm_key])
-            point = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ [0.12, 0, 0])
+            point = torso[:3] + br.apply(fk[:3, 3] + fk[:3, :3] @ arm.REACH)
             from scipy.spatial.transform import Rotation
 
             rotation = br * Rotation.from_matrix(fk[:3, :3])

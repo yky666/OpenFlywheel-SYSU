@@ -1,0 +1,32 @@
+from pathlib import Path
+import json, subprocess, time, sys
+
+run = Path(__file__).resolve().parent
+case = Path(sys.argv[1]).resolve()
+caption = sys.argv[2]
+state = case / "postprocess_state.json"
+while not (case / "tactile/report.json").exists():
+    state.write_text(
+        json.dumps(
+            dict(
+                status="waiting_tactile",
+                packets=len(list((case / "tactile/packets").glob("*.npz"))),
+                updated_unix=time.time(),
+            )
+        )
+    )
+    if (case / "postprocess.stop").exists():
+        raise SystemExit(0)
+    time.sleep(15)
+report = json.loads((case / "tactile/report.json").read_text())
+if report["status"] != "completed" or not report["all_outputs_finite"]:
+    raise RuntimeError("Incomplete tactile outputs")
+python = str(Path.home() / "BanzhiFlywheel-data/envs/RoboDojo/bin/python")
+for name in ["audit_case_contacts.py", "render_case_touch.py"]:
+    state.write_text(json.dumps(dict(status=name)))
+    subprocess.run([python, str(run / name), str(case)], check=True)
+state.write_text(json.dumps(dict(status="publishing")))
+subprocess.run(
+    [python, str(run / "publish_selected_case.py"), str(case), caption], check=True
+)
+state.write_text(json.dumps(dict(status="published", updated_unix=time.time())))

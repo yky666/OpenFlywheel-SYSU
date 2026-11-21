@@ -160,13 +160,19 @@ def record_episode(env, plugin, output, cfg):
         sidecar.write_text(json.dumps(quality, indent=2) + "\n")
         env.success[0], env.end_flag[0] = False, True
         return
-    keys = state_keys(env)
+    keys = state_keys(env) + list(plugin.extra_state_keys(env) if hasattr(plugin, "extra_state_keys") else ())
     rm = env.robot_manager
     joints = {rm.process_name(r.arm_name): list(r.arm_joints_name) for r in rm.robot_list if r.type == "target"}
+    probe = None
+    if cfg.get("motion_audit"):
+        from scripts.datagen.motion import Probe
+
+        probe = Probe(env)
+        quality["joint_limits"] = probe.limits()
     states, actions = {k: [] for k in keys}, {k: [] for k in keys}
     trajectory = cfg.get("trajectory", True)
     images = {camera: [] for camera in CAMERAS if trajectory}
-    stable, last = 0, None
+    stable, last, frames = 0, None, 0
     to_end = getattr(plugin, "RECORD_TO_END", False)
     doomed = early_abort.for_episode(plugin, episode) if cfg.get("early_abort", True) else None
     for action in itertools.chain(episode.actions(), itertools.repeat(None, plugin.TAIL)):
@@ -174,12 +180,20 @@ def record_episode(env, plugin, output, cfg):
             raise RuntimeError("Expert produced no actions")
         action = last = action if action is not None else last
         if hasattr(episode, "before_action"):
-            episode.before_action(action)
+            try:
+                episode.before_action(action)
+            except Exception as error:
+                # Preserve only actions already dispatched before the safety stop.
+                stable = 0
+                quality["aborted"] = dict(reason=repr(error), frame=frames, dispatched=False)
+                break
         for key in keys:
             states[key].append(np.asarray(obs["state"][key], dtype=np.float32).reshape(-1))
             actions[key].append(np.asarray(action[key], dtype=np.float32).reshape(-1))
         for camera in images:
             images[camera].append(encode_image_bit(np.asarray(obs["vision"][camera]["color"], dtype=np.uint8)))
+        if probe is not None:
+            probe(obs)
         env.take_action(action)
         obs = env.get_obs()
         stable = stable + 1 if episode.step() else 0
@@ -189,7 +203,7 @@ def record_episode(env, plugin, output, cfg):
         if doomed and not stable and (reason := doomed(episode)):
             quality["aborted"] = dict(reason=reason, frame=frames)
             break
-    if not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
+    if frames and not all(np.isfinite(np.concatenate(rows)).all() for rows in (*states.values(), *actions.values())):
         raise ValueError("Non-finite state or action")
     accepted = stable >= plugin.HOLD and bool(env.success[0])
     quality.update(
@@ -202,9 +216,15 @@ def record_episode(env, plugin, output, cfg):
         joint_names=joints,
         **episode.summary(),
     )
-    if trajectory:
+    privileged = episode.privileged()
+    if probe is not None and frames:
+        from scripts.datagen.motion import summarize
+
+        privileged = privileged | probe.privileged()
+        quality["motion"] = summarize(states, actions, cfg["fps"], joints, quality["joint_limits"], privileged)
+    if trajectory and frames:
         info = dict(frequency=cfg["fps"], env_cfg=cfg["env_cfg"], physics_dt=env.dt, layout=layout_file.name)
-        write_trajectory(path, instruction, info, states, actions, images, episode.privileged())
+        write_trajectory(path, instruction, info, states, actions, images, privileged)
     sidecar.write_text(json.dumps(quality, indent=2) + "\n")
     env.success[0], env.end_flag[0] = accepted, True
     aborted = f" aborted={quality['aborted']['reason']}" if "aborted" in quality else ""
@@ -231,6 +251,7 @@ def main():
     parser.add_argument("--plugin", help="plugin module under scripts/datagen/plugins (default: the task's)")
     parser.add_argument("--expert", help="expert version of the task, e.g. v2 (scripts/datagen/experts.json)")
     parser.add_argument("--no-early-abort", action="store_true", help="run every episode to its end (early_abort.py)")
+    parser.add_argument("--motion-audit", action="store_true", help="record limits, motion and contact diagnostics")
     args, remaining = parser.parse_known_args()
     try:
         if args.expert:
@@ -259,6 +280,7 @@ def main():
         stop_file=str(args.stop_file.resolve()) if args.stop_file else None,
         trajectory=not args.no_trajectory,
         early_abort=not args.no_early_abort,
+        motion_audit=args.motion_audit,
         revision=json.loads(os.environ.get("ROBODOJO_REVISION", "null")) or code_revision(),
         expert=expert,
     )

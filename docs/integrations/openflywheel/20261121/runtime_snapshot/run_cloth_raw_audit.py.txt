@@ -1,0 +1,4 @@
+import pathlib,json,sys
+from scripts.datagen.audit import check_episode
+from scripts.datagen import cloth_qa
+p=pathlib.Path(sys.argv[1]);h=p/"raw/seed56100/episode_000000.hdf5";q=json.loads(h.with_suffix(".json").read_text());r=check_episode(h,q,cloth_qa);(p/"raw_audit.json").write_text(json.dumps(dict(passed=True,frames=q["frames"],metrics=r),indent=2));print(json.dumps(r),flush=True)

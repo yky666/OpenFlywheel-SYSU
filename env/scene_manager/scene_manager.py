@@ -204,6 +204,8 @@ class SceneManager:
 
         if self._newton:
             physics.rebuild()
+        if any(isinstance(obj, GarmentObject) for obj in self.pending_initialization):
+            self.sim.sim_step()
         for obj in self.pending_initialization:
             obj.initialize()
         self.pending_initialization.clear()

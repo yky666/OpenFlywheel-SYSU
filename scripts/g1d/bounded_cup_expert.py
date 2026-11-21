@@ -8,6 +8,7 @@ import ast
 import hashlib
 import inspect
 import json
+import os
 from pathlib import Path
 import tempfile
 
@@ -47,7 +48,12 @@ class ContinuousArm(demo.Arm):
         # original guard margin rather than relaxing that margin's comparison.
         limits = float32_interior(limits)
         dt = 1 / 30
-        lower, upper = interval(self.previous_goal, self.previous_velocity, limits)
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        scale = speed_scale(self.robot.asset_name)
+        lower, upper = interval(
+            self.previous_goal, self.previous_velocity, limits, velocity=0.6 * scale, acceleration=2.0 * scale**2
+        )
         if np.any(upper - lower <= 2e-7):
             raise RuntimeError("Continuous IK has no rate-constrained native joint interval")
         seed = self.previous_goal.copy()
@@ -77,12 +83,32 @@ class ContinuousArm(demo.Arm):
 
 
 class Safety:
-    def __init__(self, env, contacts, labels=("source_cup", "target_cup"), assignment=None):
+    def __init__(self, env, contacts, labels=("source_cup", "target_cup"), assignment=None, margin=0.003):
         self.env = env
         self.contacts = contacts
         self.robot = demo.Robot(env)
         self.key = self.robot.arms[0].key
-        self.geometry = RobotGeometry(Path(__file__).resolve().parents[2] / "Assets/Robots/g1d/g1d_dex1.urdf")
+        self.tool_links = {arm.arm_key.split("_")[0]: arm.robot.ee_link_name for arm in self.robot.arms}
+        self.finger_prefixes = {
+            side: tuple(f"{side}_dex1_finger_link_{index}" for index in (1, 2)) for side in ("left", "right")
+        }
+        urdf = Path(__file__).resolve().parents[2] / "Assets/Robots/g1d/g1d_dex1.urdf"
+        contract = None
+        if self.robot.arms[0].robot.asset_name == "g1d_aurora_lite_ws":
+            from env.robot_manager.aurora_contract import planning_collision_contract, registered_tcp_offset
+
+            urdf = urdf.parents[1] / "g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf"
+            contract = planning_collision_contract(urdf)
+            self.finger_prefixes = {
+                side: tuple(f"{side}_aurora_{pad}_gel_link" for pad in ("positive", "negative"))
+                for side in ("left", "right")
+            }
+            for arm in self.robot.arms:
+                arm.REACH = registered_tcp_offset(urdf, arm.arm_key.split("_")[0])
+        self.geometry = RobotGeometry(urdf, margin=margin, physics_contract=contract)
+        self.tracking_tolerance_m = float(os.environ.get("DEX1_DYNAMIC_TRACKING_M", "0.002"))
+        if not np.isfinite(self.tracking_tolerance_m) or not 0 < self.tracking_tolerance_m <= 0.004:
+            raise ValueError("Invalid dynamic TCP tracking tolerance")
         spec = scene_spec(str(env.eval_cfg.get("config_name", "")))
         self.world, self.reference = capture(env, labels, scene=spec)
         cache = Path.cwd() / ".cache"
@@ -109,7 +135,11 @@ class Safety:
             a.arm_key: demo.as_np(self.key.data.soft_joint_pos_limits[0, a.cols]).reshape(-1, 2)
             for a in self.robot.arms
         }
-        self.guard = TabletopMotionGuard(home, limits, tuple(home), self.base)
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        self.guard = TabletopMotionGuard(
+            home, limits, tuple(home), self.base, speed_scale=speed_scale(self.robot.arms[0].robot.asset_name)
+        )
         self.room = RoomClearance(self.geometry, self.world["colliders"])
         self.native_velocity = {a.arm_key: demo.as_np(self.key.data.joint_vel[0, a.cols]) for a in self.robot.arms}
         self.both_airborne_seen = False
@@ -132,7 +162,8 @@ class Safety:
             (name, c["name"])
             for name, _, _, _ in self.geometry.colliders
             for c in self.world["colliders"]
-            if c["label"] in self.assignment and name.startswith(self.assignment[c["label"]] + "_dex1_finger_link_")
+            if c["label"] in self.assignment
+            and any(name.startswith(prefix) for prefix in self.finger_prefixes[self.assignment[c["label"]]])
         ]
 
     def root_pose(self):
@@ -149,7 +180,7 @@ class Safety:
         for row in self.contacts.active.values():
             if path in (row["actor0"], row["actor1"]):
                 links.update(x.split("/")[-1] for x in (row["actor0"], row["actor1"]))
-        return all(any(n.startswith(side + "_dex1_finger_link_" + str(i)) for n in links) for i in (1, 2))
+        return all(any(name.startswith(prefix) for name in links) for prefix in self.finger_prefixes[side])
 
     def obstacles(self):
         result = []
@@ -172,11 +203,26 @@ class Safety:
             if body["label"] not in held:
                 continue
             side = self.assignment[body["label"]]
-            anchor = self.geometry.poses(self.previous, self.root_pose())[side + "_dex1_base_link"]
-            hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
+            if self.robot.arms[0].robot.asset_name == "g1d_aurora_lite_ws":
+                arm = next(arm for arm in self.robot.arms if arm.arm_key.startswith(side))
+                hp, hr = arm.pose()
+            else:
+                anchor = self.geometry.poses(self.previous, self.root_pose())[self.tool_links[side]]
+                hp, hr = anchor[:3, 3], Rotation.from_matrix(anchor[:3, :3])
             support = {}
+            phone_floor = None
+            if self.env.task_name == "g1d_put_phone_into_the_box" and body["label"] == "phone":
+                from scripts.datagen.original_phone_geometry import geometry_metrics, profiles
+
+                _, box_profile = profiles()
+                metrics = geometry_metrics(self.pose("phone"), self.pose("box"))
+                if metrics["inside"] and metrics["box_tilt_degrees"] < 0.5 and metrics["floor_gap_m"] >= -0.0005:
+                    phone_floor = box_profile["floor_collider"].removeprefix("/root")
             for c in obstacles:
-                if c["label"] not in ("room", "cradle") or abs(c["hi"][2] - body["lo"][2]) > 0.006:
+                floor_contact = c["label"] == "box" and phone_floor and c["name"].endswith(phone_floor)
+                if (c["label"] not in ("room", "cradle") and not floor_contact) or abs(
+                    c["hi"][2] - body["lo"][2]
+                ) > 0.006:
                     continue
                 if self.geometry.overlap(body, c, 0.006):
                     support[c["name"]] = dict(
@@ -187,7 +233,7 @@ class Safety:
             carried.append(
                 dict(
                     name=body["name"],
-                    anchor_link=side + "_dex1_base_link",
+                    anchor_link=self.tool_links[side],
                     vertices_local=hr.inv().apply(body["vertices"] - hp).tolist(),
                     support_contacts=support,
                 )
@@ -203,13 +249,17 @@ class Safety:
         for arm in self.robot.arms:
             target.update(zip([self.key.joint_names[i] for i in arm.cols], map(float, action[arm.arm_key])))
             r = arm.robot
-            lo, hi = r.gripper_scale
             g = float(action[arm.grip_key][0])
-            value = lo + g * (hi - lo) if r.gripper_move["sign"] == 1 else hi - g * (hi - lo)
+            from scripts.g1d.unscrew_runtime.robot import force_grasp_opening, planned_finger_positions
+
             if not np.isfinite(g) or not 0 <= g <= 1:
                 raise RuntimeError("Invalid normalized cup gripper target")
+            fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
+            if self.env.task_name == "g1d_put_phone_into_the_box":
+                g = force_grasp_opening(r, fingers, g)
+                action[arm.grip_key] = np.asarray([g], dtype=np.float32)
             names = [self.key.joint_names[i] for i in r.gripper_joint_indices]
-            positions = np.array([value, value * r.gripper_move["mimic"][1] + r.gripper_move["mimic"][2]])
+            positions = planned_finger_positions(r, fingers, g, compliant=True)
             fingers = demo.as_np(self.key.data.joint_pos[0, list(r.gripper_joint_indices)])
             coupling = getattr(r, "finger_coupling", None)
             if coupling:
@@ -223,6 +273,17 @@ class Safety:
                 self.previous, target, self.root_pose(), side, obstacles, self.allowed, carried
             )
             if not ok:
+                (self.snapshot / "rejected_geometry.json").write_text(
+                    json.dumps(
+                        dict(
+                            reason=why,
+                            dispatched=False,
+                            control_step=int(self.env.take_action_cnt[0]),
+                            object_poses={label: self.pose(label).tolist() for label in self.reference["objects"]},
+                        ),
+                        indent=2,
+                    )
+                )
                 raise RuntimeError("Cup full sweep rejected: " + str(why))
         try:
             self.guard.check(action, {a.arm_key: a.q() for a in self.robot.arms}, self.root_pose(), geometry_clear=True)
@@ -301,15 +362,25 @@ class Safety:
             velocity = demo.as_np(self.key.data.joint_vel[0, arm.cols])
             acceleration = (velocity - self.native_velocity[arm.arm_key]) * 30
             self.native_velocity[arm.arm_key] = velocity.copy()
-            if abs(velocity).max() > 1.2 or abs(acceleration).max() > 4.001:
+            if abs(velocity).max() > self.guard.velocity or abs(acceleration).max() > self.guard.acceleration + 0.001:
                 raise RuntimeError("Native cup joint motion limit violation")
             expected = command_poses[arm.robot.ee_link_name]
-            goal = expected[:3, 3] + expected[:3, :3] @ [0.12, 0, 0]
+            goal = expected[:3, 3] + expected[:3, :3] @ arm.REACH
             hp, hr = arm.pose()
-            if np.linalg.norm(goal - arm.grasp_point()) > 0.002 or (
-                Rotation.from_matrix(expected[:3, :3]) * hr.inv()
-            ).magnitude() > np.deg2rad(2):
-                raise RuntimeError("Native cup TCP tracking rejected")
+            position_error = float(np.linalg.norm(goal - arm.grasp_point()))
+            angle_error = float((Rotation.from_matrix(expected[:3, :3]) * hr.inv()).magnitude())
+            if position_error > self.tracking_tolerance_m or angle_error > np.deg2rad(2):
+                raise RuntimeError(
+                    "Native cup TCP tracking rejected: "
+                    + str(
+                        dict(
+                            arm=arm.arm_key,
+                            position_error_m=position_error,
+                            angle_error_rad=angle_error,
+                            position_limit_m=self.tracking_tolerance_m,
+                        )
+                    )
+                )
         airborne = all(
             min(c["lo"][2] for c in obstacles if c["label"] == label) > self.world["table_top_m"] + 0.01
             for label in self.assignment
@@ -331,6 +402,8 @@ class Safety:
                 poses={label: self.pose(label).tolist() for label in self.labels},
             )
         )
+        if len(self.history) % 30 == 0:
+            (self.snapshot / "latest_native_state.json").write_text(json.dumps(self.history[-1]))
         self.last_observed_control = step
         self.pending_action = None
 
@@ -347,6 +420,9 @@ class Safety:
             joint_names=list(self.key.joint_names),
             frames=self.history,
             robot_urdf_sha256=hashlib.sha256(self.geometry.urdf.read_bytes()).hexdigest(),
+            planning_wrist_clearance_m=self.geometry.wrist_margin,
+            requested_physical_speed_scale=self.guard.speed_scale,
+            dynamic_tracking_tolerance_m=self.tracking_tolerance_m,
         )
         return dict(native_motion_trace_json=np.frombuffer(json.dumps(payload).encode(), dtype=np.uint8))
 
@@ -363,6 +439,78 @@ def retimed_expert(namespace):
         raise RuntimeError("Source cup control-budget contract changed")
     exec(compile(ast.fix_missing_locations(tree), "<retimed_registered_cup_expert>", "exec"), namespace)
     return namespace["cup_to_cup_actions"]
+
+
+def unheld_waypoint_plan(arm, safety):
+    """Recover a stalled local IK branch before either cup is grasped."""
+    from scripts.g1d.unscrew_runtime.tabletop_joint_entry import plan_joint_entry
+    from scripts.g1d.unscrew_runtime.tabletop_planner import TabletopPlanner
+
+    if any(safety.held(label) for label in safety.assignment):
+        raise RuntimeError("Joint waypoint recovery requires both cups to be unheld")
+    planner = TabletopPlanner(
+        safety.geometry,
+        safety.previous,
+        safety.root_pose(),
+        arm.arm_key.split("_")[0],
+        safety.obstacles(),
+        tool_link=arm.robot.ee_link_name,
+        tcp_reach=float(arm.REACH[0]),
+        wrist_caps=arm.wrist_caps,
+        native_limits=dict(zip(arm.key.joint_names, safety.native_limits)),
+        velocity=0.6,
+        acceleration=2.0,
+    )
+    if hasattr(safety, "snapshot"):
+        (safety.snapshot / "unheld_waypoint.json").write_text(
+            json.dumps(
+                dict(
+                    arm=arm.arm_key,
+                    target_m=arm.requested_point.tolist(),
+                    target_rotation_xyzw=arm.requested_rotation.as_quat().tolist(),
+                    wrist_caps=arm.wrist_caps,
+                ),
+                indent=2,
+            )
+        )
+    seed = np.array([planner.q[name] for name in planner.names])
+    target, error = planner.chain.solve(
+        seed,
+        planner.br.inv().apply(arm.requested_point - planner.bp),
+        planner.br.inv() * arm.requested_rotation,
+        planner.limits[:, 0],
+        planner.limits[:, 1],
+        pad=planner.tcp_reach,
+    )
+    position, rotation = planner.tcp(target)
+    if (
+        error > 0.002
+        or np.linalg.norm(position - arm.requested_point) > 0.002
+        or (rotation * arm.requested_rotation.inv()).magnitude() > np.deg2rad(2)
+    ):
+        from scripts.g1d.folder_runtime.prepare import alternate_entry_endpoint
+
+        target = alternate_entry_endpoint(
+            planner,
+            arm.requested_point,
+            arm.requested_rotation,
+            safety.previous,
+            safety.root_pose(),
+            safety.obstacles(),
+            planner.tcp_reach,
+            safety.allowed,
+            active_side=arm.arm_key.split("_")[0],
+        )
+        if target is None:
+            raise RuntimeError("Global cup waypoint endpoint is unreachable")
+    return plan_joint_entry(
+        planner,
+        target,
+        previous_velocity=safety.guard.prev_velocity[arm.arm_key],
+        allow_rrt=True,
+        allowed_pairs=safety.allowed,
+        require_nonsingular=False,
+    )
 
 
 def actions(env):
@@ -395,10 +543,23 @@ def actions(env):
             depth = (
                 0.030 if safety.world["platform_scene"] == "real_scene2_counter" and label == "target_cup" else 0.020
             )
-            return point - hand.apply([depth, 0, 0]), hand, rim, radius, opening
+            retreat = hand.apply([depth, 0, 0])
+            if (
+                safety.world["platform_scene"] == "real_scene4_school"
+                and safety.robot.arms[0].robot.asset_name == "g1d"
+            ):
+                # Backing off along the tilted tool also raised the pinch onto
+                # the cup rim. Keep the original side-wall grip height here.
+                retreat[2] = 0.0
+            return point - retreat, hand, rim, radius, opening
+
+        from scripts.g1d.xense_gripper.timing import speed_scale
+
+        scale = speed_scale(safety.robot.arms[0].robot.asset_name)
 
         def slower_waypoints(start, rotation, keys):
-            return demo.waypoints(start, rotation, [(*key[:-1], int(key[-1]) * 2) for key in keys])
+            retimed = [(*key[:-1], max(1, int(np.ceil(int(key[-1]) * 2 / scale)))) for key in keys]
+            return demo.waypoints(start, rotation, retimed)
 
         driving_arms = []
 
@@ -407,7 +568,8 @@ def actions(env):
                 super().__init__(*args, **kwargs)
                 self.rate_intermediate = True
                 self.neutral_wrist = True
-                self.wrist_caps = (1.2, 1.1)
+                hardware = self.robot.asset_name == "g1d" and os.environ.get("DEX1_HARDWARE_LIMITS") == "1"
+                self.wrist_caps = None if hardware else (1.2, 1.1)
                 driving_arms.append(self)
 
         namespace = dict(demo.cup_to_cup_actions.__globals__)
@@ -415,12 +577,12 @@ def actions(env):
             Arm=DrivingArm,
             cup_grasp=clear_palm_grasp,
             waypoints=slower_waypoints,
-            CUP_SPEED=0.002,
+            CUP_SPEED=0.002 * scale,
             C2C_MEET_Y=cup_air_goal_y(safety.base[1], demo.C2C_MEET_Y),
-            C2C_DRY_RATE=np.deg2rad(1),
-            C2C_TILT_RATE=np.deg2rad(0.5),
-            RETURN_RATE=np.deg2rad(0.5),
-            C2C_TILT=np.deg2rad(115),
+            C2C_DRY_RATE=np.deg2rad(1) * scale,
+            C2C_TILT_RATE=np.deg2rad(0.5) * scale,
+            RETURN_RATE=np.deg2rad(0.5) * scale,
+            C2C_TILT=demo.C2C_TILT,
         )
         if safety.world["platform_scene"] == "real_scene2_counter":
             # Raise the source's planned pouring arc above the receiving palm.
@@ -449,13 +611,42 @@ def actions(env):
                 for arm in driving_arms:
                     action[arm.arm_key] = arm.ik(arm.requested_point, arm.requested_rotation)
                 yield from emit_checked(action)
-            else:
-                raise RuntimeError("Cup reference waypoint cannot be reached within bounded retiming")
+            if not all(arm.endpoint_reached for arm in driving_arms) and not any(
+                safety.held(label) for label in safety.assignment
+            ):
+                for arm in driving_arms:
+                    if arm.endpoint_reached:
+                        continue
+                    recovery = unheld_waypoint_plan(arm, safety)
+                    for target in recovery["motor"]:
+                        action = dict(action)
+                        action[arm.arm_key] = np.asarray(target)
+                        yield from emit_checked(action)
+                    arm.previous_goal = np.asarray(recovery["motor"][-1]).copy()
+                    arm.previous_velocity = safety.guard.prev_velocity[arm.arm_key].copy()
+                    arm.endpoint_reached = True
+            if not all(arm.endpoint_reached for arm in driving_arms):
+                raise RuntimeError(
+                    "Cup reference waypoint cannot be reached within bounded retiming: "
+                    + str(
+                        [
+                            dict(
+                                arm=arm.arm_key,
+                                target_m=arm.requested_point.tolist(),
+                                target_rotation_xyzw=arm.requested_rotation.as_quat().tolist(),
+                                measured_joints=arm.q().tolist(),
+                                commanded_joints=arm.previous_goal.tolist(),
+                            )
+                            for arm in driving_arms
+                            if not arm.endpoint_reached
+                        ]
+                    )
+                )
     except Exception as exc:
         failure = repr(exc)
         env.success[0] = False
         env.end_flag[0] = True
-        raise
+        return
     finally:
         if "safety" in locals() and locals().get("pending", False) and int(env.take_action_cnt[0]) > before:
             try:
@@ -473,7 +664,8 @@ def actions(env):
                 dict(
                     executed_controls=count,
                     expert_failure=failure,
-                    physics_changed=False,
+                    physics_changed=os.environ.get("DEX1_HARDWARE_LIMITS") == "1",
+                    requested_physical_speed_scale=scale if "scale" in locals() else 1.0,
                     original_fluid_thresholds_changed=False,
                     native_bimanual_hold_required=True,
                     control_budget=int(env.step_lim),

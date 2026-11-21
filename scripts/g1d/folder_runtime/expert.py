@@ -2,10 +2,12 @@
 
 import ast
 import json
+import os
 from pathlib import Path
 import types
 
 from scripts.g1d.unscrew_runtime.expert import SuspendActions
+from scripts.g1d.xense_gripper.timing import speed_scale
 
 from .prepare import prepare, prepare_observer
 
@@ -24,7 +26,7 @@ def adapted():
     path = Path(__file__).with_name("controller.py")
     tree = ast.parse(path.read_text())
     cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "DesktopFolder")
-    methods = {"emit", "hold", "move", "run", "align_before_close", "wait_for_stable_pinch"}
+    methods = {"emit", "hold", "move", "run", "align_before_close", "wait_for_stable_pinch", "transfer_to_goal"}
     transform = SuspendActions(methods)
     for i, method in enumerate(cls.body):
         if isinstance(method, ast.FunctionDef) and method.name in methods:
@@ -39,16 +41,22 @@ def adapted():
 
 
 class Episode:
+    task = "g1d_folder_return"
+    goal_label = "folder_home"
+
+    def controller_module(self):
+        return adapted()
+
     def __init__(self, env):
         env.ensure_folder_measurements()
         self.env = env
         self.out = Path(env.folder_output)
-        self.module = adapted()
+        self.module = self.controller_module()
         self.failure = None
         self.done = False
         self.reject = None
         try:
-            prepare(env, self.out)
+            prepare(env, self.out, goal_label=self.goal_label, top_edge_grasp=self.goal_label == "file_rack")
             self.controller = self.module.DesktopFolder(env, self.out)
             self.generator = self.controller.run()
         except Exception as exc:
@@ -92,11 +100,14 @@ class Episode:
         import numpy as np
 
         payload = dict(
+            physical_speed_scale=speed_scale(self.controller.arm.robot.asset_name),
             frames=self.controller.frames,
             world=self.controller.world,
             profile=self.env.rsr_telemetry.profile,
             reset=self.controller.reset,
+            robot_asset_name=self.controller.arm.robot.asset_name,
             robot_urdf_sha256=hashlib.sha256(self.controller.g.urdf.read_bytes()).hexdigest(),
+            planning_wrist_clearance_m=getattr(self.controller.g, "wrist_margin", 0.003),
         )
         return dict(
             native_trace_json=np.frombuffer(json.dumps(payload, default=native_json).encode(), dtype=np.uint8),
@@ -106,11 +117,15 @@ class Episode:
 
     def summary(self):
         return dict(
-            task="g1d_folder_return",
+            task=self.task,
+            robot_asset_name=self.controller.arm.robot.asset_name,
+            geometry_profile_id=self.env.rsr_telemetry.profile["id"],
             platform_scene=self.env.folder_scene["scene"],
             env_cfg=self.env.folder_scene["env_cfg"],
             executed_steps=len(self.controller.frames),
             control_hz=30,
+            requested_physical_speed_scale=speed_scale(self.controller.arm.robot.asset_name),
+            hardware_limits_profile=os.environ.get("DEX1_HARDWARE_LIMITS") == "1",
             control_time_origin="first recorded motor command after final reset",
             action_semantics="absolute arm joint targets in radians; gripper opening normalized0..1",
             state_semantics="measured arm joints and measured normalized gripper opening",
@@ -129,9 +144,12 @@ class ReplayEpisode(Episode):
         env.ensure_folder_measurements()
         self.env = env
         self.out = Path(env.folder_output)
-        self.module = adapted()
+        self.module = self.controller_module()
         self.failure, self.reject, self.done = None, None, False
-        prepare_observer(env, self.out)
+        if self.goal_label == "folder_home":
+            prepare_observer(env, self.out)
+        else:
+            prepare_observer(env, self.out, goal_label=self.goal_label)
         self.controller = self.module.DesktopFolder(env, self.out)
         self.generator = None
 

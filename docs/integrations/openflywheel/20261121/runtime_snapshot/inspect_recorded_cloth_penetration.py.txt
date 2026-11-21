@@ -1,0 +1,15 @@
+from pathlib import Path
+import sys,json
+import numpy as np
+from scipy.spatial.transform import Rotation
+b=Path.home()/'BanzhiFlywheel-data';c=Path(sys.argv[1]).resolve();z=np.load(c/'trace.npz');nodes=z['trajectory'];poses=np.load(c/'finger_poses.npy');hulls=json.loads((c/'live_hulls.json').read_text());profile=json.loads((c/'scene_profile.json').read_text());table=profile['table_height_m'];details=[];max_depth=0;worst=None;table_depth=0
+for index in range(len(nodes)):
+ for column,hull in enumerate(hulls):
+  pose=poses[index,column];vertices=np.array(hull['vertices']);lower=vertices.min(0);upper=vertices.max(0);local=Rotation.from_quat(pose[3:][[1,2,3,0]]).inv().apply(nodes[index]-pose[:3]);selected=local[np.all((local>=lower)&(local<=upper),axis=1)]
+  if not len(selected):continue
+  equations=np.array(hull['equations']);depth=-np.max(selected@equations[:,:3].T+equations[:,3],axis=1);count=int(np.sum(depth>.001));peak=float(max(0,depth.max()))
+  if peak>max_depth:max_depth=peak;worst=dict(frame=index,phase=str(z['phase'][index]),body=hull['body'],depth_m=peak)
+  if count:details.append(dict(frame=index,phase=str(z['phase'][index]),body=hull['body'],nodes_deeper_than_1mm=count,maximum_depth_m=peak))
+ inside=(nodes[index,:,0]>=profile['table_bounds_xy_m'][0])&(nodes[index,:,0]<=profile['table_bounds_xy_m'][1])&(nodes[index,:,1]>=profile['table_bounds_xy_m'][2])&(nodes[index,:,1]<=profile['table_bounds_xy_m'][3]);table_depth=max(table_depth,float(max(0,table-nodes[index,inside,2].min())))
+ if index%200==0:print('frame',index,'peak_tip_penetration_mm',max_depth*1000,flush=True)
+report=dict(scope='All recorded 30Hz material nodes against measured registered fingertip convex hulls and tabletop. Physics substeps and cloth triangle self-intersection are not included.',frames=len(nodes),maximum_fingertip_penetration_m=max_depth,worst=worst,frame_hull_events_deeper_than_1mm=len(details),maximum_recorded_table_penetration_m=table_depth,details=details[:100]);(c/'recorded_penetration_inspection.json').write_text(json.dumps(report,indent=2));print(json.dumps({k:v for k,v in report.items()if k!='details'}),flush=True)

@@ -83,6 +83,17 @@ class Monitor:
         self.left_key = rm.robot_key[rm.robot_list.index(self.left_robot)]
         self.origin = as_np(env.scene_manager.env_origins[0]).reshape(3)
         self.native_hand = None
+        self.aurora_tcp = None
+        if self.right_robot.asset_name == "g1d_aurora_lite_ws":
+            from pathlib import Path
+
+            from env.global_configs import ROBOTS_PATH
+            from env.robot_manager.aurora_contract import registered_tcp_offset
+
+            self.identity["finger_prefixes"] = tuple(f"right_aurora_{pad}_gel_link" for pad in ("positive", "negative"))
+            self.aurora_tcp = registered_tcp_offset(
+                Path(ROBOTS_PATH) / self.right_robot.asset_name / (self.right_robot.asset_name + ".urdf"), "right"
+            )
         if self.right_robot.asset_name == "g1d_wuji_hand2_2":
             from scripts.g1d.native_hand import NativeHand
 
@@ -98,6 +109,7 @@ class Monitor:
             self.hand_open_calibration_m = [low, high]
         self.initial = self.last = None
         self.last_step = -1
+        self.last_payload = None
         self.stable_frames = 0
         self.frames, self.events = [], []
         self.initial_events = None
@@ -119,6 +131,11 @@ class Monitor:
         # G1-D's fixed two-finger mapping: -0.02 open, +0.0245 closed.
         opening = float(np.clip((0.0245 - fingers.mean()) / 0.0445, 0, 1))
         grasp_point = ee[:3] - self.origin + shape.rotation(ee[3:]).apply([0.12, 0, 0])
+        if getattr(self, "aurora_tcp", None) is not None:
+            from env.robot_manager.aurora_contract import MAX_OPENING_M
+
+            opening = float(np.clip(fingers.sum() / MAX_OPENING_M, 0, 1))
+            grasp_point = ee[:3] - self.origin + shape.rotation(ee[3:]).apply(self.aurora_tcp)
         if self.native_hand is not None:
             # Measured thumb/index query separation, not the commanded posture.
             low, high = self.hand_open_calibration_m
@@ -152,6 +169,7 @@ class Monitor:
         if step == self.last_step:
             return self.stable_frames >= HOLD
         payload = self.contacts.sample()
+        self.last_payload = payload
         raw = self.measurement()
         raw["control_step"] = step
         if self.initial is None:

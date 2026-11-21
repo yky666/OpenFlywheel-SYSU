@@ -1,0 +1,107 @@
+{
+  "schema": "g1d.rack_motion.v1",
+  "grasp_yaw_deg": [
+    20
+  ],
+  "grasp_lateral_offsets_m": [
+    0
+  ],
+  "upright_yaw_deg": 0,
+  "pre_release_clearance_m": 0.0075,
+  "front_lip_clearance_m": 0.012,
+  "turn_raise_m": 0.2,
+  "turn_outboard_inset_m": 0.07,
+  "source": "Dex1 accepted counter_vertical_native_bi; pose and joint-waypoint prior only. Aurora registered geometry, native contacts and complete task must pass independently. Aurora V6 uses0.25mm preload and shallower3mm edge positioning to keep original sensor housing clearance.",
+  "pressure_steps": 120,
+  "preload_m": 0.00025,
+  "transport_strategy": "joint",
+  "lift_assist_m": 0.2,
+  "slot_x_offset_m": -0.02,
+  "joint_search_seed": 20261122,
+  "place_endpoint_seed": [
+    -1.574673029040306,
+    -0.9123138570919365,
+    -0.37306754123703234,
+    1.6398064262022507,
+    1.8439668052873368,
+    -0.9327407652733718,
+    -1.2820462253396792
+  ],
+  "withdraw_offset_m": [
+    0,
+    0,
+    0.1
+  ],
+  "grasp_edge_insets_m": [
+    0.0,
+    -0.003,
+    0.003
+  ],
+  "placement_lift_m": 0.2199,
+  "freeze_carry_pressure": true,
+  "transport_joint_waypoints": [],
+  "grasp_vertical_offset_m": -0.003,
+  "lift_clearance_steps": 240,
+  "entry_joint_waypoints": [
+    [
+      0.2866389213165928,
+      -0.7573853235798587,
+      -0.7394784222129502,
+      0.5647923295556645,
+      0.7948547341687213,
+      0.12857122266376994,
+      0.485624263468077
+    ],
+    [
+      0.577321077039283,
+      -0.6805568430990055,
+      -0.6407538821145421,
+      0.4849057690326269,
+      1.0789584495838174,
+      0.1771119374631533,
+      0.6218078139528648
+    ],
+    [
+      0.9963163899113778,
+      -0.4805266137728018,
+      -0.23578775402116758,
+      0.24271535925687207,
+      1.156114399100561,
+      0.08402691266590188,
+      0.9318535974990685
+    ]
+  ],
+  "column_raise_steps": 200,
+  "pre_column_offset_m": [
+    0,
+    0,
+    0.03
+  ],
+  "column_lower_steps": 210,
+  "column_raise_height_m": 0.28,
+  "slot_y_offset_m": 0,
+  "release_column_clearance_m": 0,
+  "entry_lift_m": 0.0701578216552734,
+  "coordinated_slot": true,
+  "coordinated_slot_steps": 60,
+  "entry_waist_joint_state": [
+    0,
+    0
+  ],
+  "supported_slot_release": true,
+  "coordinated_arm_velocity_rad_s": 1.0,
+  "coordinated_arm_acceleration_rad_s2": 2.5,
+  "column_lower_settle_steps": 0,
+  "post_turn_alignment": true,
+  "coordinated_alignment_steps": 20,
+  "coordinated_wrist_caps_rad": [
+    1.5,
+    1.53
+  ],
+  "coordinated_preserve_waist_posture": true,
+  "insertion_preload_m": 0.00025,
+  "supported_seat_fine_step_m": 7.5e-05,
+  "supported_seat_opening_step": 0.002,
+  "withdraw_column_steps": 90,
+  "transport_preload_m": 0.00025
+}

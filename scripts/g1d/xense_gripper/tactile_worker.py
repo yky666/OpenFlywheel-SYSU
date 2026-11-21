@@ -18,7 +18,13 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from env.robot_manager.aurora_contract import CHANNELS  # noqa: E402
-from env.robot_manager.tactile_geometry import depth_from_scene, fem_world_matrix, object_matrix  # noqa: E402
+from env.robot_manager.tactile_geometry import (  # noqa: E402
+    ACTIVE_HEIGHT_M,
+    ACTIVE_WIDTH_M,
+    depth_from_scene,
+    fem_world_matrix,
+    object_matrix,
+)
 
 EXPECTED = {
     "g1-ws_table.npz": "2cd8f3b989f70d56965cdf70325f0ab2285986af8c72229253661f61a3948b8b",
@@ -93,6 +99,9 @@ def main():
             raise ValueError(f"Vendor resource hash mismatch: {name}")
     scene = json.loads((args.recording / "scene_schema.json").read_text())
     frames = input_frames(args.recording, args.follow)
+    from scripts.g1d.xense_gripper.particle_recording import load_particles, material_frame
+
+    active_material = {}
     contract = dict(
         schema="g1d_four_pad_tactile.v1",
         channels=CHANNELS,
@@ -102,7 +111,11 @@ def main():
         active_area_mm=[17.3, 29.14],
         cad_pad_rescaled=False,
         force="FEM node array, native vendor coordinates/units; not measured force calibration",
-        physics_force="PhysX contact normal and friction vectors in world coordinates, N",
+        physics_force="PhysX rigid contact normal/friction vectors, N; consult native_force_available",
+        native_force_available=scene.get("native_force_available", {channel: True for channel in CHANNELS}),
+        fixture_reaction_force=(
+            "N; native 1 kg no-slip fixture momentum change per physics step; consult fixture_reaction_available"
+        ),
         physics_owner="Isaac/PhysX only; FEM force is NOT applied to objects",
         fem_iterations_per_observation=args.fem_iterations,
         no_contact_pose_policy=(
@@ -127,6 +140,11 @@ def main():
     rows, baselines, last_relative = [], {}, {}
     for frame in frames:
         started = time.monotonic()
+        for name, state in frame["objects"].items():
+            if scene["objects"][name]["kind"] == "particle_cloud":
+                state["particle_centres_world_m"] = load_particles(args.recording, state)
+                if len(state["particle_centres_world_m"]) != scene["objects"][name]["particle_count"]:
+                    raise ValueError("Native cloth particle count changed")
         payload = dict(
             frame_id=np.array(frame["frame_id"], dtype=np.int64),
             simulation_time_s=np.array(frame["simulation_time_s"], dtype=np.float64),
@@ -142,13 +160,16 @@ def main():
                 "fem_marker",
                 "native_normal_force_w_n",
                 "native_friction_force_w_n",
+                "native_force_available",
+                "fixture_reaction_force_w_n",
+                "fixture_reaction_available",
             )
         }
         channel_rows = {}
         for ch in CHANNELS:
             pad = frame["pad_world"][ch]
-            depth = depth_from_scene(pad, frame["objects"], scene["objects"])
             clearance = depth_from_scene(pad, frame["objects"], scene["objects"], include_clearance=True)
+            depth = np.minimum(clearance, 0.0)
             if not np.isfinite(depth).all() or depth.min() < -1.0:
                 raise ValueError(f"Frame {frame['frame_id']}/{ch}: outside tested 1 mm indentation domain")
             # Select the closest recorded fixture in the pad frame for FEM's
@@ -160,6 +181,28 @@ def main():
                 default=None,
             )
             obj = object_matrix(frame["objects"][nearest]["pose_wxyz"]) if nearest else tw.copy()
+            if nearest and scene["objects"][nearest]["kind"] == "particle_cloud" and np.any(depth < 0):
+                row, column = np.unravel_index(np.argmin(depth), depth.shape)
+                point = np.array(
+                    [
+                        (column + 0.5) / depth.shape[1] * ACTIVE_WIDTH_M - ACTIVE_WIDTH_M / 2,
+                        (row + 0.5) / depth.shape[0] * ACTIVE_HEIGHT_M - ACTIVE_HEIGHT_M / 2,
+                        depth[row, column] / 1000,
+                    ]
+                )
+                pad_matrix = np.asarray(pad)
+                contact = pad_matrix[:3, :3] @ point + pad_matrix[:3, 3]
+                previous = active_material.get(ch)
+                triangle = previous[1] if previous is not None and previous[0] == nearest else None
+                obj, triangle = material_frame(
+                    frame["objects"][nearest]["particle_centres_world_m"],
+                    scene["objects"][nearest]["triangles"],
+                    contact,
+                    triangle,
+                )
+                active_material[ch] = (nearest, triangle)
+            elif not np.any(depth < 0):
+                active_material.pop(ch, None)
             if np.any(depth < 0):
                 last_relative[ch] = np.linalg.inv(tw) @ obj
             else:
@@ -182,6 +225,21 @@ def main():
                 fem_marker=marker,
                 native_normal_force_w_n=np.array(frame["native_contact_normal_force_w_n"][ch]),
                 native_friction_force_w_n=np.array(frame["native_friction_force_w_n"][ch]),
+                native_force_available=np.array(frame.get("native_force_available", {}).get(ch, True), dtype=bool),
+                fixture_reaction_force_w_n=np.sum(
+                    [
+                        state.get("fixture_reactions", {}).get(ch, {}).get("force_w_n", [0.0, 0.0, 0.0])
+                        for state in frame["objects"].values()
+                    ],
+                    axis=0,
+                ),
+                fixture_reaction_available=np.array(
+                    any(
+                        state.get("fixture_reactions", {}).get(ch, {}).get("available", False)
+                        for state in frame["objects"].values()
+                    ),
+                    dtype=bool,
+                ),
             ).items():
                 if not np.isfinite(value).all():
                     raise ValueError(f"Non-finite output {k} at {frame['frame_id']}/{ch}")
@@ -193,6 +251,8 @@ def main():
                 fem_node_force_vector_sum=force.sum(axis=0).tolist(),
                 marker_displacement_norm=float(np.linalg.norm(marker - baselines[ch])),
                 nearest_fixture=nearest,
+                material_triangle_index=active_material.get(ch, (None, None))[1],
+                native_rigid_force_available=bool(frame.get("native_force_available", {}).get(ch, True)),
             )
         payload.update({k: np.stack(v) for k, v in arrays.items()})
         destination = args.out / "packets" / f"{frame['frame_id']:05d}.npz"
@@ -225,6 +285,8 @@ def main():
         force_feedback_to_physics=False,
         hardware_connected=False,
         calibration_validated=False,
+        native_force_available=scene.get("native_force_available", {channel: True for channel in CHANNELS}),
+        particle_inputs_verified=any(geometry["kind"] == "particle_cloud" for geometry in scene["objects"].values()),
         max_depth_mm={ch: -min(r["channels"][ch]["min_depth_mm"] for r in rows) for ch in CHANNELS},
         source_frames_sha256=hashlib.sha256((args.recording / "frames.jsonl").read_bytes()).hexdigest(),
     )

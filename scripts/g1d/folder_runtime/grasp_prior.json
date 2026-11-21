@@ -61,5 +61,12 @@
     "source_proposal_sha256": "8cdb9ec5da6cfdebcca478e366ac39b7968c0d62d02092c36c87c88439ac8462",
     "source_pinch_sha256": "1990d578afb98d3783fd40fabf1831d1f41805a072ca3ebd8ac9345843e51d62",
     "reuse_scope": "object-relative grasp proposals and IK initial guess only; regenerate all motor trajectories and native measurements"
+  },
+  "embodiment_startup": {
+    "g1d_aurora_lite_ws": {
+      "reference_scene": "g1d",
+      "root_y_m": -1.03,
+      "waist_pitch_rad": 0.4
+    }
   }
 }

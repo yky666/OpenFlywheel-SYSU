@@ -36,7 +36,9 @@ def replay_episode(env, path, quality):
         actions = {k: f[f"action/{k}s"][()] for k in keys}
         states = {k: f[f"state/{k}s"][()] for k in keys}
     env.end_on_success = False
-    env.step_lim = max(env.step_lim, n)
+    # EvalEnv marks reaching its limit as failure even with end_on_success=False.
+    # Consume exactly the recorded actions, with room to judge their final state.
+    env.step_lim = max(env.step_lim, n + 1)
     episode = getattr(plugin, "ReplayEpisode", plugin.Episode)(env)
     deviation = dict.fromkeys(keys, 0.0)
 

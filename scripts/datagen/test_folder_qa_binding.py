@@ -14,7 +14,11 @@ def test_folder_privileged_round_trip_keeps_native_numeric_geometry(tmp_path):
     points = np.arange(24, dtype=float).reshape(8, 3)
     episode.env = SimpleNamespace(rsr_telemetry=SimpleNamespace(profile=dict(id="fixture", points=points)))
     episode.controller = SimpleNamespace(
-        frames=[dict(step=np.int64(0))], world={}, reset={}, g=SimpleNamespace(urdf=urdf)
+        frames=[dict(step=np.int64(0))],
+        world={},
+        reset={},
+        g=SimpleNamespace(urdf=urdf),
+        arm=SimpleNamespace(robot=SimpleNamespace(asset_name="g1d")),
     )
     payload = episode.privileged()["native_trace_json"]
     trace = json.loads(payload.tobytes())

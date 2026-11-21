@@ -1,0 +1,57 @@
+from pathlib import Path
+import argparse
+import json
+import subprocess
+
+import cv2
+import numpy as np
+
+parser = argparse.ArgumentParser()
+parser.add_argument('case', type=Path)
+args = parser.parse_args()
+case = args.case.resolve()
+frames = [json.loads(line) for line in (case/'recording/frames.jsonl').read_text().splitlines()]
+report = json.loads((case/'tactile/report.json').read_text())
+assert report['frames'] == len(frames) and report['all_outputs_finite']
+channels = report['channels']
+fps = json.loads((case/'recording/scene_schema.json').read_text())['fps']
+output = case/'review'
+output.mkdir(exist_ok=True)
+processes = {}
+for channel in channels:
+    processes[channel] = subprocess.Popen([
+        'ffmpeg', '-nostdin', '-y', '-v', 'error', '-f', 'rawvideo', '-pixel_format', 'bgr24',
+        '-video_size', '400x740', '-framerate', str(fps), '-i', '-', '-c:v', 'libx264',
+        '-threads', '1', '-crf', '19', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+        str(output/('tactile_'+channel+'.mp4')),
+    ], stdin=subprocess.PIPE)
+try:
+    for index, frame in enumerate(frames):
+        with np.load(case/'tactile/packets'/f'{index:05d}.npz') as packet:
+            assert int(packet['frame_id']) == index
+            assert abs(float(packet['simulation_time_s']) - frame['simulation_time_s']) < 1e-8
+            fem_rgb = packet['fem_rgb']
+            for slot, channel in enumerate(channels):
+                image = fem_rgb[slot]
+                assert image.shape == (700,400,3) and image.dtype == np.uint8
+                canvas = np.zeros((740,400,3), dtype=np.uint8)
+                canvas[40:] = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+                cv2.putText(canvas, 'SIM FEM / '+channel, (8,16), cv2.FONT_HERSHEY_SIMPLEX, .42, (255,255,255), 1)
+                cv2.putText(canvas, f'frame {index} | t={frame["simulation_time_s"]:.3f}s', (8,34), cv2.FONT_HERSHEY_SIMPLEX, .4, (255,255,255), 1)
+                processes[channel].stdin.write(canvas.tobytes())
+finally:
+    for process in processes.values():
+        process.stdin.close()
+        assert process.wait() == 0
+checks = {}
+for channel in channels:
+    reader = cv2.VideoCapture(str(output/('tactile_'+channel+'.mp4')))
+    count = 0
+    while reader.read()[0]:
+        count += 1
+    actual_fps = reader.get(cv2.CAP_PROP_FPS)
+    reader.release()
+    assert count == len(frames) and abs(actual_fps-fps) < 1e-6
+    checks[channel] = dict(frames=count,fps=actual_fps)
+(output/'tactile_video_decode.json').write_text(json.dumps(checks,indent=2))
+print(json.dumps(checks))

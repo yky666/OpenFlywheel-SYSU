@@ -1,0 +1,7 @@
+ ============================
+FAILED scripts/datagen/test_pick_anything_layouts.py::PickAnythingR3Layouts::test_v2_index_rows
+FAILED scripts/datagen/test_pick_anything_layouts.py::PickAnythingR3Layouts::test_v2_index_sources_of_the_pool
+FAILED BanzhiFlywheelWeb/test_member_gpu.py::MemberGPUTests::test_disabled_gpu_namespace_still_hides_devices
+FAILED BanzhiFlywheelWeb/test_member_gpu.py::MemberGPUTests::test_namespace_exposes_all_permitted_cards
+FAILED BanzhiFlywheelWeb/test_member_sim.py::MemberSimulationTests::test_real_namespace_imports_version_and_writable_kit_state
+5 failed, 872 passed, 14 skipped, 422 subtests passed in 98.62s (0:01:38)

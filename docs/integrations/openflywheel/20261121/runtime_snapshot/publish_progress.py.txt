@@ -1,0 +1,37 @@
+from pathlib import Path
+import fcntl,json,os,subprocess,time,traceback
+R=Path('/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120')
+B=Path.home()/'BanzhiFlywheel-data';OLD=B/'runs/aurora_bench_20261116'
+lock=(R/'publisher.lock').open('a+');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+stage=R/'progress_publish';stage.mkdir(exist_ok=True)
+while not (R/'stop-publisher').exists():
+ try:
+  payload=json.loads((OLD/'publish/progress.json').read_text());progress=json.loads((R/'progress.json').read_text());payload['continuation']=progress
+  for job in progress['jobs']:
+   receipt=R/'cases'/job['id']/'attempts'/job['attempt']/'launch.json'
+   if receipt.exists():
+    launch=json.loads(receipt.read_text())
+    if launch.get('source_manifest_sha256'):
+     job['source_commit']=None
+     job['source_manifest_sha256']=launch['source_manifest_sha256']
+     job['source_binding']='frozen source manifest; not a fabricated Git revision'
+  for job in progress['jobs']:
+   report=R/'cases'/job['id']/'attempts'/job['attempt']/'standard_qa_result.json'
+   if report.exists():
+    qa=json.loads(report.read_text());job['standard_qa_passed']=qa.get('passed') is True
+    job['standard_qa_stages']=qa.get('stages',{})
+    job['postprocess_status']='qualified' if qa.get('passed') is True else ('rejected:'+qa['failed_phase'] if qa.get('failed_phase') else qa.get('status','pending'))
+  indexed={x['id']:x for x in progress['jobs']}
+  histories=json.loads((R/'native_history_index.json').read_text()) if (R/'native_history_index.json').exists() else {}
+  for row in payload['cases']:
+   row['continuation']=indexed.get(row['id'])
+   row['previous_attempts']=histories.get(row['id'],[])
+  pending=stage/'manifest.tmp';pending.write_text(json.dumps(payload,ensure_ascii=False,indent=2));pending.replace(stage/'progress.json')
+  env=dict(os.environ,R2S_HOME=str(B/'platform'),R2S_DATA=str(B/'platform'),PATH=str(B/'envs/RoboDojo/bin')+':/usr/bin:/bin')
+  with (OLD/'publication.lock').open('a+') as admission:
+   try:fcntl.flock(admission,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   except BlockingIOError:time.sleep(15);continue
+   subprocess.run(['bash',str(B/'platform/current/src/real2sim_platform/ops.sh'),'publish',str(stage),'output/roborsr_aurora'],env=env,check=True)
+  print('AURORA_CONTINUATION_PUBLISHED',len(indexed),flush=True)
+ except Exception:traceback.print_exc()
+ time.sleep(45)

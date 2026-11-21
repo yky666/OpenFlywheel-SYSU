@@ -1,0 +1,19 @@
+import sys,os,json
+sys.path.insert(0,'/data0/yangkaiyuan/roborsr-20847/worktrees/aurora-lite-continuation')
+from pathlib import Path
+import numpy as np
+from scipy.spatial.transform import Rotation
+R=Path('/data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120');case=next(R.glob('cases/*__g1d__*fold_towel_twice/attempts/*forehand55_v4'));plan=case/'plan';os.environ.update(CLOTH_ROBOT_ASSET='g1d_aurora_lite_ws',TWOFOLD_SCENE_PROFILE=str(plan/'scene_profile.json'),AURORA_CLOTH_PLAN_DIR=str(plan))
+from scripts.g1d.xense_gripper.cloth_runtime import scan_workspace as kin,model
+from scripts.g1d.xense_gripper.cloth_runtime.gripper_envelope import GripperEnvelope
+profile=json.loads((plan/'scene_profile.json').read_text());table=profile['table_height_m'];kin.DEFAULT.update(Yaw_Joint=profile['waist_pitch_rad'],LZ_mt_Joint=profile['body_lift_m']/2,LZ_it_Joint=profile['body_lift_m']/2)
+geometry=json.loads((plan/'robot_collision_inputs.json').read_text());result=[]
+for pitch in [-90,-45,0,30,55,90,110,135,160,180,210,240,270]:
+ rot=Rotation.from_euler('y',pitch,degrees=True);envelope=GripperEnvelope(kin,'left',rot,plan,table,clearance=.0002);height=envelope.floor(.1);fk=kin.fk(model.opening_joints(kin.joints,'left',.015));inv=np.linalg.inv(fk[model.mount('left')]);points=[]
+ for entry in geometry:
+  if model.is_pad(entry['body']) and entry['body'].startswith('left'):
+   trans=inv@fk[entry['body']];points.extend((rot.apply(np.asarray(entry['vertices'])@trans[:3,:3].T+trans[:3,3]-[model.tcp(),0,0])+[0,0,height]).tolist())
+ point=np.array(profile['towel_center_m'])+[-.14,-.14,0];point[2]=height
+ seeds=[np.array(profile['first_start_ik_seeds']['left']),np.array([0,0,0,-1,0,0,0])];out=[kin.solve('left',point,rot,seed) for seed in seeds];q,e,angle=min(out,key=lambda v:v[1]+v[2]*.15)
+ result.append(dict(pitch=pitch,tcp_height_m=height,pad_bottom_above_table_m=float(np.min(np.array(points)[:,2])-table),ik_error_m=e,ik_angle_rad=angle,joints=q.tolist()))
+(R/'towel_pad_full_angle_screen_20261121.json').write_text(json.dumps(result,indent=2));print(json.dumps(result))

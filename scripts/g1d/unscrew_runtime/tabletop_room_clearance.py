@@ -9,7 +9,12 @@ WHEELS = ("Left_Wheel_Link", "RIght_Wheel_Link")
 def original_floor_path(path, scene_id):
     """Recognize only the registered background floor; keep the same wheel support gate."""
     return path.endswith("/Background/Colliders/floor") or (
-        scene_id == "real_scene4_school" and "/Rooms/real_scene4/" in path and path.endswith("/Background/Floor")
+        scene_id == "real_scene4_school"
+        and any(
+            f"/Rooms/{name}/" in path
+            for name in ("real_scene4", "real_scene4_preview_recovered", "real_scene4_roborsr_current")
+        )
+        and path.endswith("/Background/Floor")
     )
 
 

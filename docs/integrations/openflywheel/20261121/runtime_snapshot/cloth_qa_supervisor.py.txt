@@ -1,0 +1,21 @@
+from pathlib import Path
+import fcntl,json,os,subprocess,time,traceback
+R=Path('/21231_data0/yangkaiyuan/roborsr-20847/aurora-continuation-20261120');B=Path.home()/'BanzhiFlywheel-data'
+lock=(R/'cloth_qa_supervisor.lock').open('a+');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+while not (R/'stop-cloth-qa').exists():
+ try:
+  for p in R.glob('cases/*fold_towel_twice/attempts/*/native_outcome.json'):
+   case=p.parent
+   if case.name.endswith('_replay_v1'):continue
+   receipt=case/'cloth_qa_launch.json';result=case/'standard_qa_result.json'
+   if receipt.exists():
+    d=json.loads(receipt.read_text())
+    try:alive=Path('/proc',str(d['pid']),'stat').read_text().split()[2]!='Z'
+    except OSError:alive=False
+    if alive:continue
+    if result.exists() and json.loads(result.read_text()).get('pending_phase')!='tactile':continue
+    if result.exists() and not (case/'tactile/report.json').exists():continue
+   with (case/'cloth_qa.log').open('a') as log:child=subprocess.Popen([str(B/'envs/RoboDojo/bin/python'),str(R/'postprocess_cloth.py'),str(case)],stdout=log,stderr=log,start_new_session=True)
+   receipt.write_text(json.dumps(dict(pid=child.pid,started_unix=time.time())))
+ except Exception:traceback.print_exc()
+ time.sleep(20)

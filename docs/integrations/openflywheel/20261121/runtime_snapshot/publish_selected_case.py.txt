@@ -1,0 +1,248 @@
+"""Publish one completed candidate with its own aligned tactile evidence."""
+
+from pathlib import Path
+from datetime import datetime, timezone
+import json
+import os
+import shutil
+import subprocess
+import sys
+import fcntl
+
+import cv2
+import errno
+
+
+def copy_or_link(source, destination):
+    try:
+        os.link(source, destination)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        shutil.copy2(source, destination)
+
+
+run = Path.home() / "BanzhiFlywheel-data/runs/aurora_bench_20261116"
+base = run.parents[1]
+publication_lock = (run / "publication.lock").open("a")
+fcntl.flock(publication_lock.fileno(), fcntl.LOCK_EX)
+repo = Path("/21231_data0/yangkaiyuan/roborsr-20847/worktrees/aurora-lite-continuation")
+sys.path.insert(0, str(repo))
+from scripts.g1d.xense_gripper.bench_campaign import progress
+from scripts.g1d.xense_gripper.native_recording import native_rgb_files
+
+case = Path(sys.argv[1]).resolve()
+if (case / "abort.request.json").exists():
+    raise SystemExit("Interrupted attempt retained locally; gallery selection preserved")
+identifier = case.parent.parent.name
+model, scene, task = identifier.split("__")
+assert model == "g1d_aurora_lite_ws" and task in {"g1d_pour_beans_cup_to_cup", "g1d_put_phone_into_the_box", "g1d_folder_return", "g1d_bimanual_unscrew"}
+canonical = run / "cases" / identifier
+assert len(sys.argv) == 3, "Provide a verified diagnostic caption"
+caption = sys.argv[2]
+assert case == (canonical / "attempts" / case.name).resolve()
+launch = json.loads((case / "launch.json").read_text())
+relative = (
+    Path("RoboDojo")
+    / task
+    / "scripted_demo"
+    / ("aurora30_" + scene)
+    / "3400_scripted"
+    / launch["run_id"]
+)
+raw = repo / "eval_result" / relative
+original = json.loads((raw / "_result.json").read_text())
+outcome = json.loads((case / "native_outcome.json").read_text())
+touch = json.loads((case / "tactile/report.json").read_text())
+audit_path = case / "dataset/audit.json"
+audit = json.loads(audit_path.read_text()) if audit_path.exists() else None
+contacts = json.loads((case / "native_contact_audit.json").read_text())
+count = outcome["frames"]
+assert count == touch["frames"]
+completion = json.loads((case / "recording/recording_complete.json").read_text())
+assert completion["frames"] == completion["executed_frames"] == count
+rows = [
+    json.loads(line)
+    for line in (case / "recording/frames.jsonl").read_text().splitlines()
+]
+assert [row["frame_id"] for row in rows] == list(range(count))
+if audit is not None:
+    assert count == audit["frames"] and audit["passed"]
+assert (
+    touch["status"] == "completed"
+    and touch["all_outputs_finite"]
+    and not contacts.get("partial")
+)
+files = native_rgb_files(raw, outcome['native_task_success'])
+files.update(
+    {
+        "tactile_" + channel: case / "review" / ("tactile_" + channel + ".mp4")
+        for channel in touch["channels"]
+    }
+)
+stage = run / "publish"
+destination = stage / "episodes" / identifier
+destination.mkdir(parents=True, exist_ok=True)
+decoded = {}
+for camera, source in files.items():
+    reader = cv2.VideoCapture(str(source))
+    frames = 0
+    while reader.read()[0]:
+        frames += 1
+    fps = reader.get(cv2.CAP_PROP_FPS)
+    reader.release()
+    expected = count
+    if camera.startswith("cam_"):
+        terminal = case / "recording/terminal_state.json"
+        if terminal.exists():
+            state = json.loads(terminal.read_text())
+            assert state["native_rgb_error"] is None
+            expected = state["native_rgb_frame_indices"][camera] + 1
+            assert expected >= count
+            if rows and "native_rgb_frame_indices" in rows[0]:
+                assert [
+                    row["native_rgb_frame_indices"][camera] for row in rows
+                ] == list(range(count))
+    assert frames == expected and abs(fps - 30) < 1e-6, (camera, frames, expected, fps)
+    target = destination / (camera + ".mp4")
+    pending = target.with_suffix(".new")
+    pending.unlink(missing_ok=True)
+    copy_or_link(source, pending)
+    pending.replace(target)
+    decoded[camera] = dict(frames=frames, fps=fps)
+history = canonical / "evidence_history"
+history.mkdir(exist_ok=True)
+old = canonical / "evidence.json"
+if old.exists():
+    receipt = history / (
+        datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + ".json"
+    )
+    shutil.copy2(old, receipt)
+self_collision = bool(contacts["self_pairs"] or contacts.get("unintended_task_pairs") or contacts.get("unintended_room_pairs"))
+evidence = dict(
+    id=identifier,
+    attempt=case.name,
+    status="executed",
+    frames=count,
+    native_task_success=outcome["native_task_success"],
+    native_physics_validated=False if self_collision else None,
+    standard_qa_passed=False
+    if self_collision or not outcome["native_task_success"]
+    else None,
+    media=[dict(camera=camera) for camera in files],
+    last_phase=rows[-1]["phase"],
+    error=caption,
+)
+(case / "evidence.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2))
+old.write_text(json.dumps(evidence, ensure_ascii=False, indent=2))
+snapshot = progress(run)
+selected = next(row for row in snapshot["cases"] if row["id"] == identifier)
+assert (
+    selected["attempt"] == case.name
+    and selected["tactile_validated"]
+    and selected["tactile_frames"] == count
+)
+(stage / "progress.json").write_text(json.dumps(snapshot, ensure_ascii=False, indent=2))
+qc_media = run / "qc_media" / relative
+qc_media.mkdir(parents=True, exist_ok=True)
+for camera, source in files.items():
+    verdict = "success" if outcome["native_task_success"] else "fail"
+    target = (
+        qc_media
+        / f"episode_0000000_{camera if camera.startswith('cam_') else 'cam_' + camera}_{verdict}.mp4"
+    )
+    pending = target.with_suffix(".new")
+    pending.unlink(missing_ok=True)
+    copy_or_link(source, pending)
+    pending.replace(target)
+for name in ("audit.json", "manifest.json"):
+    if (case / "dataset" / name).exists():
+        shutil.copy2(case / "dataset" / name, qc_media / ("tactile_" + name))
+shutil.copy2(case / "tactile/tactile_contract.json", qc_media / "tactile_contract.json")
+result = dict(original)
+result.update(
+    round=selected["collection_round"],
+    embodiment="g1d_aurora_lite_ws",
+    scene={
+        "g1d": "real_scene1_office",
+        "g1d_school": "real_scene4_school",
+        "g1d_counter": "real_scene2_counter",
+        "g1d_lab": "real_scene3_lab",
+        "g1d_shenzhen_lab": "real_scene5_shenzhen_lab",
+    }[scene],
+    source="expert",
+    formal_accepted=False,
+    tactile_frames=count,
+    tactile_dataset_schema="g1d_four_pad_episode.v1" if audit is not None else None,
+    tactile_raw_recording=True,
+)
+parameters = json.loads((case / "recording/scene_schema.json").read_text())[
+    "expert_parameters"
+]
+result["original_control_budget_frames"] = parameters.get("original_control_budget_frames")
+result["control_budget_frames"] = parameters["control_budget_frames"]
+result["executed_frames"] = count
+assert result["details"] == original["details"]
+qc_result = run / "qc_result" / relative
+qc_result.mkdir(parents=True, exist_ok=True)
+(qc_result / "_result.json").write_text(
+    json.dumps(result, ensure_ascii=False, indent=2)
+)
+environment = dict(
+    os.environ,
+    R2S_HOME=str(base / "platform"),
+    R2S_DATA=str(base / "platform"),
+    PATH=str(base / "envs/RoboDojo/bin") + ":/usr/bin:/bin",
+)
+for label, source, target in [
+    ("bench", stage, "output/roborsr_aurora"),
+    ("episode_media", run / "qc_media", "eval_result"),
+    ("episode_result", run / "qc_result", "eval_result"),
+]:
+    with (run / ("publish_" + case.name + "_" + label + ".log")).open("w") as log:
+        subprocess.run(
+            [
+                "bash",
+                str(base / "platform/current/src/real2sim_platform/ops.sh"),
+                "publish",
+                str(source),
+                target,
+            ],
+            env=environment,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=True,
+        )
+(case / "publication.json").write_text(
+    json.dumps(
+        dict(
+            decode=decoded,
+            attempt=case.name,
+            tactile_dataset=str(case / "dataset/episode.hdf5")
+            if audit is not None
+            else None,
+            raw_recording=str(case / "recording"),
+            raw_tactile=str(case / "tactile"),
+            formal_accepted=False,
+        ),
+        indent=2,
+    )
+)
+print(
+    json.dumps(
+        dict(
+            published=identifier,
+            attempt=case.name,
+            videos=len(files),
+            tactile_frames=count,
+            native_success=outcome["native_task_success"],
+        )
+    )
+)
+
+
+# Refresh version-bound gripper telemetry after the episode publication lock is released.
+fcntl.flock(publication_lock.fileno(), fcntl.LOCK_UN)
+telemetry_publisher = base / "platform/current/BanzhiFlywheelWeb/ops/publish_aurora_telemetry.py"
+if telemetry_publisher.is_file():
+    subprocess.run([sys.executable, str(telemetry_publisher), "--base", str(base)], check=True)
