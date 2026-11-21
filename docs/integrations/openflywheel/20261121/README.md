@@ -1,5 +1,7 @@
 # OpenFlywheel integration and recovery audit — 2026-11-21
 
+Current follow-up: [completion, interface compatibility and rollout](FOLLOWUP.md). The findings below retain the original audit boundary; missing public modules have now been reconstructed locally and school release7 is synchronized.
+
 Source: https://github.com/Zheng-Chong/OpenFlywheel/tree/4955995b0dabc9ac4fddba2109439bcd9c1d078c
 
 ## Integration boundary

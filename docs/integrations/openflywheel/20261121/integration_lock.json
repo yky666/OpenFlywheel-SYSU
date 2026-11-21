@@ -111,5 +111,19 @@
     "index_unchanged": true
   },
   "preserved_scene_bindings": "existing office/counter/Shanghai lab/school/Shenzhen lab",
-  "expert_registration": "candidate source hashes only, not GPU acceptance"
+  "expert_registration": "candidate source hashes only, not GPU acceptance",
+  "locally_reconstructed_paths": [
+    "scripts/datagen/pick_anything_v2_index.py",
+    "asset_client.py"
+  ],
+  "qa_compatibility": {
+    "legacy_check_episode": "dictionary retained",
+    "structured_entry": "check_episode_report",
+    "collector_option": "--motion-audit",
+    "strict_release_option": "--strict-motion",
+    "stale_positive_release_invalidated": true
+  },
+  "shared_scene_release": 7,
+  "shared_scene_sha256": "37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877",
+  "school_web_revision": "c38a65d82fb7dff25e6f088ff4c4b050c09c0c45"
 }

@@ -88,12 +88,15 @@ def summarize(states, actions, fps, arms, limits=None, privileged=None):
     """{arms, grippers, manipulability_min, grip_force_max, violations} of an episode. states / actions: {key: (T, D)};
     arms: the arm keys (the others are grippers); limits: {arm key: (D, 2)} or None (older sidecars have none)."""
     privileged = privileged or {}
-    out = dict(arms={}, grippers={}, manipulability_min={}, grip_force_max={}, violations=[])
+    out = dict(arms={}, grippers={}, manipulability_min={}, grip_force_max={}, violations=[], unverified_channels=[])
     for key in states:
         state, action = np.asarray(states[key], dtype=float), np.asarray(actions[key], dtype=float)
         if key not in arms:
             rate = peak(np.diff(action, axis=0))
             out["grippers"][key] = dict(cmd_rate_max=rate)
+            if action.ndim != 2 or action.shape[1] != 1:
+                out["unverified_channels"].append(key + ": multi-joint hand units/rate limits not declared")
+                continue
             if rate > REAL_GRIP_RATE + TOL:
                 out["violations"].append(f"{key}: command {rate:.4f} per action > {REAL_GRIP_RATE:.4f}")
             continue
@@ -111,6 +114,8 @@ def summarize(states, actions, fps, arms, limits=None, privileged=None):
         )
         if m["cmd_speed_max"] > REAL_ARM_VMAX + TOL * fps:
             out["violations"].append(f"{key}: command {m['cmd_speed_max']:.3f} rad/s > {REAL_ARM_VMAX}")
+        if not limits or key not in limits:
+            out["unverified_channels"].append(key + ": joint position limits not recorded")
         if limits and key in limits:
             m["cmd_limit_margin_min"], m["limit_margin_min"] = margin(action, limits[key]), margin(state, limits[key])
             if m["cmd_limit_margin_min"] < REAL_JOINT_MARGIN - TOL:
@@ -140,6 +145,7 @@ def worst(motion):
     if motion["grip_force_max"]:
         out["motion_grip_force_max"] = max(motion["grip_force_max"].values())
     out["motion_violations"] = len(motion["violations"])
+    out["motion_unverified_channels"] = len(motion.get("unverified_channels", []))
     return out
 
 

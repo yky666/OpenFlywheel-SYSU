@@ -1,0 +1,58 @@
+{
+  "date": "2026-11-21",
+  "source_stage": "ready_to_merge_and_deploy",
+  "full_cpu_gate": {
+    "command": "bash scripts/check.sh",
+    "passed": 884,
+    "skipped": 15,
+    "subtests_passed": 422,
+    "failed": 0,
+    "seconds": 111.49,
+    "host": "21231"
+  },
+  "installed_member_runtime_gate": {
+    "host": "21197",
+    "passed": 6,
+    "failed": 0
+  },
+  "web": {
+    "merged_prs": [
+      22,
+      23
+    ],
+    "commit": "c38a65d82fb7dff25e6f088ff4c4b050c09c0c45",
+    "python_passed": 75,
+    "subtests_passed": 17,
+    "all_js_suites_passed": true,
+    "deployed": true
+  },
+  "targeted_datagen_compatibility": {
+    "passed": 33,
+    "subtests_passed": 2
+  },
+  "asset_pull_smoke": {
+    "ssh_phone_cradle_verified_files": 5,
+    "http_current_school_verified_files": 2,
+    "no_full_mirror_marker_created": true
+  },
+  "school": {
+    "asset_submission": "20261121-163644-f78cf0",
+    "shared_release": 7,
+    "model_sha256": "37b6e776d270594c1993d666bdef78c7ea6540654508d40f925874d22d06b877",
+    "preview_sha256": "c6ead955158c1aa8a04ba311271ee48f4a3f4502c45d66e13d5d0d71ecb1527a",
+    "shared_default_and_alias_match": true,
+    "source_published_with_r2s": true
+  },
+  "native_continuation": {
+    "wuji_variants": 6,
+    "authoritative_source_revision": "1f714825",
+    "worker_scratch": "/data2/yangkaiyuan/roborsr-output-20261121",
+    "new_complete_task_success_claimed": false,
+    "aurora_school_floor_gate_passed": true,
+    "aurora_school_cap_last_failure": "left_aurora_positive_sensor_link/right_aurora_base_link self-clearance during entry; 20 actual controls",
+    "existing_contact_motion_limits_preserved": true
+  },
+  "primary_code_deployment": {
+    "pending_merge": true
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "schema": "openflywheel.asset_source_registry.v1",
+  "provenance": {
+    "inventory_sha256": "4381b614595da3703cf483d2dc2448ea6653924b284e97b54a3997920164579c",
+    "library_priority": [
+      "Real2Sim",
+      "Blocks",
+      "FMB",
+      "RoboDojo"
+    ],
+    "robodojo_card": "https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo/blob/1127bda94f172d757386945af3eb3a6754d1a4e6/README.md",
+    "robodojo_card_license_verified": "apache-2.0",
+    "reconstructed_implementation": true
+  },
+  "prefixes": {
+    "geniesim_": {
+      "source": "AgiBot GenieSim",
+      "license": "CC-BY-NC-SA-4.0"
+    },
+    "sand3d_": {
+      "source": "Sand3D",
+      "license": "CC-BY-4.0"
+    },
+    "fmb_": {
+      "source": "FMB",
+      "license": "CC-BY-4.0"
+    },
+    "simready_": {
+      "source": "NVIDIA SimReady",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "categories": {
+    "airpods": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "aurora_flange": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "b": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "block": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "car": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "ceramic_cup": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "charger": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "cube": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "drink_bottle": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "empty_bottle": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "game_controller": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "glass_bottle": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "hammer": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "j": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "mallet": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "mango_prop": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "marker_box": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "matryoshka_dolls": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "mug": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "o": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "paper_wad": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "pen": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "plastic_cup": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "r": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "round_lid": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "small_cube": {
+      "source": "RoboDojo (HF RoboDojo-Benchmark/RoboDojo)",
+      "license": "Apache-2.0",
+      "library": "RoboDojo"
+    },
+    "soda_can": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "tapered_cup": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "tumbler": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "water_bottle": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    },
+    "wood_block_arch": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wood_block_cube": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wood_block_cuboid": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wood_block_cylinder": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wood_block_prism": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wood_block_short_cylinder": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wood_block_small_prism": {
+      "source": "OpenFlywheel Blocks",
+      "license": "MIT",
+      "library": "Blocks"
+    },
+    "wooden_arch_block": {
+      "source": "OpenFlywheel Real2Sim",
+      "license": "MIT",
+      "library": "Real2Sim"
+    }
+  }
+}

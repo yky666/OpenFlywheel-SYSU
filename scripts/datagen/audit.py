@@ -25,18 +25,47 @@ BINS = 20
 
 
 def check_episode(path, quality, plugin):
+    """Legacy dictionary contract used by cloth QA and existing release clients."""
+    return check_episode_report(path, quality, plugin, motion=False)["metrics"]
+
+
+def check_episode_report(path, quality, plugin, *, motion=True):
+    """Structured audit result; motion does not replace the plugin's physical criteria."""
     import h5py
 
     n = quality["frames"]
+    data = {"state": {}, "action": {}}
     with h5py.File(path, "r") as f:
         for key in quality["state_keys"]:
             for group in ("state", "action"):
-                rows = f[f"{group}/{key}s"][()]
+                rows = data[group][key] = f[f"{group}/{key}s"][()]
                 assert rows.shape[0] == n and np.isfinite(rows).all(), (path, group, key)
         for camera in quality["cameras"]:
             assert f[f"vision/{camera}/colors"].shape == (n,), (path, camera)
         privileged = {k: f[f"privileged/{k}"][()] for k in f["privileged"]}
-    return plugin.audit(privileged, quality)
+    metrics = plugin.audit(privileged, quality)
+    report = dict(metrics=metrics, motion=None, violations=[], motion_status="not_requested")
+    if motion:
+        if not quality.get("joint_names") or not quality.get("fps"):
+            report["motion_status"] = "missing_metadata"
+        else:
+            from scripts.datagen import motion as movement
+
+            moved = movement.summarize(
+                data["state"],
+                data["action"],
+                quality["fps"],
+                quality["joint_names"],
+                quality.get("joint_limits"),
+                privileged,
+            )
+            report.update(
+                metrics=metrics | movement.worst(moved),
+                motion=moved,
+                violations=moved["violations"],
+                motion_status="incomplete_limits" if moved.get("unverified_channels") else "computed",
+            )
+    return report
 
 
 def coverage(qualities):
@@ -79,25 +108,59 @@ def plot(rows, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--motion", action="store_true", help="recompute recorded motion metrics")
+    parser.add_argument("--strict-motion", action="store_true", help="require metadata and reject motion violations")
     args = parser.parse_args()
     root = args.dataset
+    # A failed re-audit must never leave a prior positive release certificate.
+    (root / "final_validation.json").write_text(
+        json.dumps(
+            dict(
+                status="unvalidated",
+                reason="audit_in_progress_or_interrupted",
+                motion_strict=args.strict_motion,
+            ),
+            indent=2,
+        )
+        + "\n"
+    )
     verification = json.loads((root / "export_verification.json").read_text())
     if verification["status"] != "verified":
         raise SystemExit("export.py did not verify this dataset")
     qualities = json.loads((root / "collection_quality.json").read_text())
     plugin = importlib.import_module(qualities[0]["plugin"])
-    metrics = []
+    metrics, over, unavailable = [], {}, []
     for i, q in enumerate(qualities):
-        metrics.append(check_episode(Path(q["raw"]), q, plugin))
+        result = check_episode_report(
+            Path(q["raw"]),
+            q,
+            plugin,
+            motion=args.motion or args.strict_motion or "motion" in q,
+        )
+        metrics.append(result["metrics"])
+        if result["violations"]:
+            over[str(i)] = result["violations"]
+        if result["motion_status"] in {"missing_metadata", "incomplete_limits"}:
+            unavailable.append(i)
         if (i + 1) % 10 == 0:
             print(f"audit {i + 1}/{len(qualities)}: pass", flush=True)
     if len({layout_key(q) for q in qualities}) != len(qualities):
         raise SystemExit("Duplicate layouts in the dataset")
+    if args.strict_motion and (over or unavailable):
+        raise SystemExit(f"Motion audit rejected: violations={over}, missing_metadata={unavailable}")
     rows, report = coverage(qualities)
     numeric = {k for m in metrics for k, v in m.items() if isinstance(v, int | float)}
-    summary = {k: dict(min=min(m[k] for m in metrics), max=max(m[k] for m in metrics)) for k in sorted(numeric)}
+    summary = {
+        k: dict(min=min(m[k] for m in metrics if k in m), max=max(m[k] for m in metrics if k in m))
+        for k in sorted(numeric)
+    }
     validation = dict(
-        episodes=len(qualities), frames=sum(q["frames"] for q in qualities), metrics=summary, coverage=report
+        episodes=len(qualities),
+        frames=sum(q["frames"] for q in qualities),
+        metrics=summary,
+        coverage=report,
+        motion_over_real_limits=over,
+        motion_metadata_unavailable=unavailable,
     )
     (root / "validation_raw.json").write_text(json.dumps(validation, indent=2) + "\n")
     header = "layout_seed,layout_id,label,x,y,yaw_deg\n"
@@ -107,7 +170,15 @@ def main():
         status="validated",
         acceptance_version=qualities[0]["acceptance_version"],
         export=verification,
-        audit=dict(episodes=len(qualities), recomputed_acceptance=True, distinct_layouts=True, coverage_plot=plotted),
+        audit=dict(
+            episodes=len(qualities),
+            recomputed_acceptance=True,
+            distinct_layouts=True,
+            coverage_plot=plotted,
+            motion_strict=args.strict_motion,
+            motion_over_real_limits=len(over),
+            motion_metadata_unavailable=unavailable,
+        ),
     )
     (root / "final_validation.json").write_text(json.dumps(final, indent=2) + "\n")
     write_checksums(root)
