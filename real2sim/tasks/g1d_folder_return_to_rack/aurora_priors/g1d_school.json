@@ -11,9 +11,9 @@
   "front_lip_clearance_m": 0.012,
   "turn_raise_m": 0.2,
   "turn_outboard_inset_m": 0.07,
-  "source": "Dex1 accepted g1d_school_latest_c; pose and joint-waypoint prior only. Aurora registered geometry, native contacts and complete task must pass independently.",
+  "source": "Dex1 accepted g1d_school_latest_c; pose and joint-waypoint prior only. Aurora registered geometry, native contacts and complete task must pass independently. Aurora V6 uses0.25mm preload and shallower3mm edge positioning to keep original sensor housing clearance.",
   "pressure_steps": 120,
-  "preload_m": 0.00075,
+  "preload_m": 0.00025,
   "transport_strategy": "joint",
   "lift_assist_m": 0.3,
   "slot_x_offset_m": -0.02,
@@ -33,7 +33,9 @@
     0.08
   ],
   "grasp_edge_insets_m": [
-    0
+    0.0,
+    -0.003,
+    0.003
   ],
   "placement_lift_m": 0.1,
   "freeze_carry_pressure": true,
@@ -66,7 +68,7 @@
       -1.225847382341268
     ]
   ],
-  "grasp_vertical_offset_m": -0.007,
+  "grasp_vertical_offset_m": -0.003,
   "lift_clearance_steps": 240,
   "entry_joint_waypoints": [
     [
@@ -106,5 +108,7 @@
   "column_lower_steps": 300,
   "column_raise_height_m": 0.38,
   "slot_y_offset_m": 0.002,
-  "release_column_clearance_m": 0.01
+  "release_column_clearance_m": 0.01,
+  "transport_preload_m": 0.00025,
+  "insertion_preload_m": 0.00025
 }

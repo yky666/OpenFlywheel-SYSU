@@ -16,6 +16,17 @@ from scripts.datagen.original_phone_monitor import read_state
 from scripts.g1d.scripted_demo import TOP_ROT, Limiter, Robot, as_np
 
 
+def planning_rates(robot):
+    """Allow conservative Aurora planning while retaining existing safety limits."""
+    if getattr(robot, "asset_name", "g1d") != "g1d_aurora_lite_ws":
+        return 0.6, 2.0
+    velocity = float(os.environ.get("AURORA_PHONE_PLANNING_VELOCITY", "0.6"))
+    acceleration = float(os.environ.get("AURORA_PHONE_PLANNING_ACCELERATION", "2.0"))
+    if not np.isfinite([velocity, acceleration]).all() or not 0 < velocity <= 0.6 or not 0 < acceleration <= 2:
+        raise ValueError("Aurora phone planning must stay within existing motor bounds")
+    return velocity, acceleration
+
+
 def preloaded_opening(finger_positions, robot, advance_m=0.0015):
     low, high = robot.gripper_scale
     sign = robot.gripper_move["sign"]
@@ -153,6 +164,7 @@ class Expert:
 
         obstacles, carried = self.safety.planning_geometry()
         key = self.arm.key
+        planning_velocity, planning_acceleration = planning_rates(self.arm.robot)
         planner = TabletopPlanner(
             self.safety.geometry,
             self.safety.previous,
@@ -163,8 +175,8 @@ class Expert:
             wrist_caps=None,
             tool_link=self.arm.robot.ee_link_name,
             tcp_reach=float(self.arm.REACH[0]),
-            velocity=0.6,
-            acceleration=2.0,
+            velocity=planning_velocity,
+            acceleration=planning_acceleration,
             native_limits=dict(zip(key.joint_names, as_np(key.data.soft_joint_pos_limits[0]).reshape(-1, 2).tolist())),
         )
         # Plans must fit the same bounds applied by the final motor dispatcher.

@@ -400,3 +400,18 @@ def test_requested_speed_profile_leaves_dex_and_success_sampling_unchanged(monke
     assert controls(60, aurora) == 30
     assert controls(1, aurora) == 1
     assert motion_limits(aurora) == dict(speed_scale=2.0, velocity=2.4, acceleration=16.0)
+
+
+def test_conservative_aurora_phone_plan_keeps_dex1_rates_and_rejects_limit_increase(monkeypatch):
+    import pytest
+
+    from scripts.datagen.original_phone_expert import planning_rates
+
+    monkeypatch.setenv("AURORA_PHONE_PLANNING_VELOCITY", "0.3")
+    monkeypatch.setenv("AURORA_PHONE_PLANNING_ACCELERATION", "0.8")
+    assert planning_rates(SimpleNamespace(asset_name="g1d_aurora_lite_ws")) == (0.3, 0.8)
+    assert planning_rates(SimpleNamespace(asset_name="g1d")) == (0.6, 2.0)
+    for value in ["2.1", "nan", "0"]:
+        monkeypatch.setenv("AURORA_PHONE_PLANNING_ACCELERATION", value)
+        with pytest.raises(ValueError, match="existing motor bounds"):
+            planning_rates(SimpleNamespace(asset_name="g1d_aurora_lite_ws"))
