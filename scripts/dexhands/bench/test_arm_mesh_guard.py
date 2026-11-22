@@ -140,6 +140,61 @@ class ArmMeshGuardTest(unittest.TestCase):
         self.assertFalse(geometry.clear({}, None, "left", obstacles=[table], carried=wrong)[0])
         pose[0, 3] += 0.003
         self.assertFalse(geometry.clear({}, None, "left", obstacles=[table], carried=carried)[0])
+        expert.case["preserve_carried_airborne"] = True
+        expert.table = 0.0
+        expert.gate = SimpleNamespace(lifted=set(), min_lift=0.05)
+        expert.refresh_scene_guard(arm)
+        self.assertNotIn("minimum_bottom_z", expert.arm_mesh_guard.scene_carried[0])
+        expert.gate.lifted.add("source_cup")
+        expert.refresh_scene_guard(arm)
+        self.assertAlmostEqual(expert.arm_mesh_guard.scene_carried[0]["minimum_bottom_z"], 0.056)
+        self.assertTrue(expert.arm_mesh_guard.additional_bridge_pitches)
+
+    def test_carried_height_floor_rejects_low_middle_of_clear_endpoint_segment(self):
+        geometry = RobotGeometry.__new__(RobotGeometry)
+        geometry.margin = 0.003
+        geometry.self_pairs = {"left": np.empty((0, 2), dtype=int)}
+        dummy = geometry.hull("far_robot", np.array([[x, y, z] for x in [9, 10] for y in [9, 10] for z in [9, 10]]))
+
+        def world(joints, base):
+            pose = np.eye(4)
+            pose[2, 3] = 0.1 - 0.1 * np.sin(np.pi * joints["left_motion"])
+            return [dummy], {"hand": pose}
+
+        geometry.world = world
+        points = [[x, y, z] for x in [-0.01, 0.01] for y in [-0.01, 0.01] for z in [0, 0.01]]
+        body = dict(name="source_cup", anchor_link="hand", vertices_local=points, minimum_bottom_z=0.05)
+        for value in [0.0, 1.0]:
+            self.assertTrue(geometry.clear({"left_motion": value}, None, "left", carried=[body])[0])
+        passed, report = geometry.certify_segment(
+            {"left_motion": 0.0}, {"left_motion": 1.0}, None, "left", carried=[body]
+        )
+        self.assertFalse(passed)
+        self.assertEqual(report["kind"], "carried_object_airborne_clearance")
+        self.assertLess(report["bottom_z"], report["minimum_bottom_z"])
+        body.pop("minimum_bottom_z")
+        self.assertTrue(geometry.clear({"left_motion": 0.5}, None, "left", carried=[body])[0])
+
+    def test_high_carry_bridge_is_certified_inside_native_planning_bounds(self):
+        guard = ArmMeshGuard.__new__(ArmMeshGuard)
+        names = ["left_" + str(i) for i in range(7)]
+        arm = SimpleNamespace(arm_key="left", robot=SimpleNamespace(arm_joints_name=names))
+        guard.snapshot = lambda arm: (dict.fromkeys(names, 0.0), [0, 0, 0, 1, 0, 0, 0])
+        planner = SimpleNamespace(lower=np.full(7, -2.0), upper=np.full(7, 2.0))
+        guard.expert = SimpleNamespace(planners={"left": planner})
+        guard.additional_bridge_pitches = (-9.0, -1.2)
+
+        def clear(state, *args, **kwargs):
+            bad = -0.4 < state[names[0]] < -0.1 and state[names[1]] > 0.6
+            return not bad, dict(kind="fixture_obstacle")
+
+        guard.geometry = SimpleNamespace(clear=clear, certify_segment=Mock(return_value=(True, {"samples": 2})))
+        goal = np.array([-0.5, 1.0, 0, 0, 0, 0, 0])
+        path = guard.path(arm, np.zeros(7), goal)
+        self.assertEqual(path[0][0], -1.2)
+        self.assertTrue(all(np.all(q >= planner.lower) and np.all(q <= planner.upper) for q in path))
+        self.assertEqual(guard.geometry.certify_segment.call_count, 2)
+        self.assertTrue(guard.report["rejections"])
 
     def test_supplied_planning_contract_detects_overlap_without_asset_contract_write(self):
         source = """<robot name="fixture"><link name="AGV_link"/>

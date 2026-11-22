@@ -260,6 +260,14 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     },
                 )
             ]
+        guard.additional_bridge_pitches = ()
+        if self.case.get("preserve_carried_airborne", False) and guard.scene_carried:
+            label = guard.scene_carried[0]["name"]
+            if label in self.gate.lifted:
+                # Keep the existing 50 mm native gate and reserve two geometry
+                # margins for sampling/tracking error; do not move the table.
+                guard.scene_carried[0]["minimum_bottom_z"] = self.table + self.gate.min_lift + 2 * guard.geometry.margin
+                guard.additional_bridge_pitches = (-1.0, -1.2, -1.4, -1.6)
         guard.scene_obstacles = [self.table_hull] + [piece for pieces in hulls.values() for piece in pieces]
         allowed = []
         for arm, label, prefix in zip(self.arms, self.objects, ["l_", "r_"]):

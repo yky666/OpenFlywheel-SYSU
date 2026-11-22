@@ -150,11 +150,16 @@ class ArmMeshGuard:
             return True
 
         paths = [[np.asarray(goal)]]
+        extra_pitches = tuple(getattr(self, "additional_bridge_pitches", ()))
         for roll in [-0.5, -0.9, -1.2]:
-            for pitch in [-0.3, 0.3, -0.7]:
+            for pitch in list(extra_pitches) + [-0.3, 0.3, -0.7]:
                 bridge = np.asarray(start).copy()
                 bridge[0] = pitch
                 bridge[1] = -roll if side == "left" else roll
+                if extra_pitches:
+                    planner = self.expert.planners[arm.arm_key]
+                    if np.any(bridge < planner.lower) or np.any(bridge > planner.upper):
+                        continue
                 paths.append([bridge, np.asarray(goal)])
         for path in paths:
             if not all(coarse(a, b) for a, b in zip([np.asarray(start)] + path, path)):
@@ -170,6 +175,8 @@ class ArmMeshGuard:
                 self.report = dict(
                     passed=True,
                     segments=reports,
+                    waypoints_rad=[np.asarray(waypoint).tolist() for waypoint in path],
+                    rejections=rejections[:12],
                     scope="source arm/hand self and configured scene mesh sweep; native contact mandatory",
                 )
                 return path

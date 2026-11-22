@@ -246,6 +246,17 @@ class RobotGeometry:
             v = local["vertices"] @ r.T + p
             n = local["eq"][:, :3] @ r.T
             item = dict(name=body["name"], vertices=v, lo=v.min(0), hi=v.max(0), eq=np.c_[n, local["eq"][:, 3] - n @ p])
+            minimum = body.get("minimum_bottom_z")
+            if minimum is not None:
+                if not np.isfinite(minimum):
+                    raise GeometryViolation("Finite carried-object height floor required")
+                if item["lo"][2] < minimum:
+                    return False, dict(
+                        kind="carried_object_airborne_clearance",
+                        a=body["name"],
+                        bottom_z=float(item["lo"][2]),
+                        minimum_bottom_z=float(minimum),
+                    )
             for robot in world:
                 if frozenset((robot["name"], body["name"])) in allowed:
                     continue
