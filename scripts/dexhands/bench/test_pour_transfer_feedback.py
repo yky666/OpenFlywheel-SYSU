@@ -8,7 +8,8 @@ import numpy as np
 from scripts.dexhands.bench.wuji22_pinch_pour import OpposedPinchPour
 
 
-def test_transfer_diagnostics_keep_native_predicate_authoritative():
+def test_transfer_diagnostics_keep_native_predicate_authoritative(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROBORSR_EPISODE_DIR", str(tmp_path))
     expert = OpposedPinchPour.__new__(OpposedPinchPour)
     # Fluid origin and cup origins differ: counts must use the instance transform.
     beans = SimpleNamespace(

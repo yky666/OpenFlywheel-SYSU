@@ -120,6 +120,19 @@ def process(directory):
         ],
         "media": media,
     }
+    if result.get("task") == "g1d_pour_beans_cup_to_cup":
+        evidence = directory / "bean_transfer_evidence.json"
+        if evidence.is_file():
+            from scripts.dexhands.bench.pour_transfer_audit import audit_file
+
+            try:
+                transfer = audit_file(evidence)
+            except Exception as exc:
+                transfer = dict(passed=False, reason=repr(exc), standard_qa_passed=False)
+        else:
+            transfer = dict(passed=False, reason="raw_particle_evidence_missing", standard_qa_passed=False)
+        report["independent_particle_transfer_audit"] = transfer
+        report["qa_stages"]["particle_transfer"] = bool(transfer["passed"])
     temporary = directory / "qa.tmp.json"
     temporary.write_text(json.dumps(report, indent=2))
     temporary.replace(directory / "qa.json")

@@ -527,13 +527,16 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         origin = np.asarray(beans.init_pos, float).reshape(-1)[:3]
         wxyz = np.asarray(beans.init_ori, float).reshape(-1)[:4]
         world = Rotation.from_quat(wxyz[[1, 2, 3, 0]]).apply(positions) + origin
-        masks = {}
+        masks, cups = {}, {}
         for label in ("source_cup", "target_cup"):
             name = instance(label)
             pos, quat = layout.get_instance_pose(inst_name=name, env_idx=0)
             quat = np.asarray(quat, float).reshape(-1)[:4]
             local = Rotation.from_quat(quat[[1, 2, 3, 0]]).inv().apply(world - np.asarray(pos).reshape(-1)[:3])
             bbox = np.asarray(layout.get_instance_bbox_vertices(inst_name=name, env_idx=0), float).reshape(-1, 3)
+            cups[label] = dict(
+                position=np.asarray(pos).reshape(-1)[:3].tolist(), rotation_wxyz=quat.tolist(), local_bbox=bbox.tolist()
+            )
             lower, upper = bbox.min(axis=0), bbox.max(axis=0)
             masks[label] = np.all((local >= lower) & (local <= upper), axis=1)
             if label == "target_cup":
@@ -542,7 +545,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         target = masks["target_cup"] & ~source
         # Counts are unfiltered diagnostics. The authoritative Boolean retains the
         # task's existing 12 mm / seven-particle / 2 percent scatter filtering.
-        ready = self.env.reward_manager.check_once(self.env.pour_check(), 0)
+        check = self.env.pour_check()
+        ready = self.env.reward_manager.check_once(check, 0)
         row = dict(
             stage=stage,
             control_step=int(self.env.take_action_cnt[0]),
@@ -554,6 +558,23 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             source_upright_deg=float(self.telemetry.sample()["source_cup"]["upright_deg"]),
         )
         self.planning_reports.setdefault("bean_transfer", []).append(row)
+        snapshots = getattr(self, "bean_transfer_evidence", [])
+        snapshots.append(
+            dict(
+                stage=stage,
+                control_step=row["control_step"],
+                particles_local=positions.tolist(),
+                fluid_position=origin.tolist(),
+                fluid_rotation_wxyz=wxyz.tolist(),
+                cups=cups,
+                check=check,
+            )
+        )
+        self.bean_transfer_evidence = snapshots
+        evidence = Path(os.environ["ROBORSR_EPISODE_DIR"]) / "bean_transfer_evidence.json"
+        temporary = evidence.with_suffix(".tmp.json")
+        temporary.write_text(json.dumps(dict(schema=1, snapshots=snapshots)))
+        temporary.replace(evidence)
         return bool(ready)
 
     def low_lip_pour(self):
