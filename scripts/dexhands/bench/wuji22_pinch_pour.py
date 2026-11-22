@@ -23,6 +23,16 @@ from scripts.g1d.dexterous_prop_adapter import wrist_target
 NATIVE_CUP_LIFT_M = 0.105
 
 
+def validate_cup_closure_groups(case):
+    """Every digit required by the native grip gate must be retargeted."""
+    for side, label in [("left", "source_cup"), ("right", "target_cup")]:
+        registered = set(case["cup_pinch_proposals"][side]["closed"]["contact_digits"])
+        required = set(case.get("required_grasp_digits", case.get("grasp_contact_groups", {})).get(label, registered))
+        selected = set(case.get("closure_target_digits", {}).get(label, required))
+        if "thumb" not in selected or not required <= selected <= registered:
+            raise ValueError("Cup closure must target all required registered grasp digits: " + label)
+
+
 def grasp_motion_heights(frame):
     heights = np.asarray([frame.get("hover_m", 0.07), frame.get("lift_m", 0.12)], float)
     if not np.isfinite(heights).all() or heights[0] < 0 or heights[1] <= 0:
@@ -113,6 +123,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             raise ValueError("Only Wuji2.2 is currently admitted")
         case = json.loads(os.environ["ROBORSR_CASE_JSON"])
         self.case = case
+        validate_cup_closure_groups(case)
         self.gate = GraspGate(
             required_digits=case.get("required_grasp_digits", case.get("grasp_contact_groups")),
             allowed_digits=case.get("grasp_contact_groups"),
@@ -416,7 +427,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         source = self.proposals[side]["closed"]
         required = self.gate.required_digits.get(label, set(source["contact_digits"]))
         selected_digits = self.case.get("closure_target_digits", {}).get(label, required)
-        if not set(selected_digits) <= set(source["contact_digits"]) or "thumb" not in selected_digits:
+        if not required <= set(selected_digits) <= set(source["contact_digits"]) or "thumb" not in selected_digits:
             raise ValueError("Registered opposed closure digits required")
         columns = [index for index, digit in enumerate(source["contact_digits"]) if digit in selected_digits]
         selected = dict(source, contact_digits=[source["contact_digits"][index] for index in columns])
@@ -804,7 +815,12 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 point = np.r_[current[:2], point[2]]
                 yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
                 yield from self.wait_pose(arm, label, point, rotation)
-            if contact_aligned and self.case.get("retarget_cup_at_first_contact", False):
+            # A normal collision-free approach need not touch the cup early.
+            # Still fit all required finger pads to its measured pose before closing.
+            if self.case.get("retarget_cup_at_first_contact", False):
+                self.planning_reports[label + "_closure_retarget_trigger"] = dict(
+                    early_contact=contact_aligned, stage="before_close"
+                )
                 self.retarget_cup_closure(
                     arm, label, nominal_point, nominal_rotation, reference_centre, reference_rotation
                 )

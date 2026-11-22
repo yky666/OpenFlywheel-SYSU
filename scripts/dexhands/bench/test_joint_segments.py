@@ -64,7 +64,10 @@ class JointSegmentsTests(unittest.TestCase):
                 {
                     "ROBORSR_CASE_JSON": json.dumps(
                         dict(
-                            cup_pinch_proposals={},
+                            cup_pinch_proposals={
+                                side: {"closed": {"contact_digits": ["thumb", "index", "middle"]}}
+                                for side in ("left", "right")
+                            },
                             grasp_contact_groups={"source_cup": ["thumb", "index", "middle"]},
                             required_grasp_digits={"source_cup": ["thumb", "index"]},
                         )
