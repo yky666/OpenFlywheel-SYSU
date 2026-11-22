@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "task": "g1d_pour_beans_cup_to_cup",
+  "scene": "g1d",
+  "seed": 3400,
+  "layout_id": 0,
+  "control_hz": 30,
+  "action_dimension": 54,
+  "shared_prefix_sha256": "d55c4e8dc0f2ba3683df825ea8e33b143805ea94f80062daeb1b39825f23188e",
+  "prefix_equality_keys": [
+    "cup_pinch_proposals",
+    "cup_pinch_frames",
+    "required_grasp_digits",
+    "closure_target_digits",
+    "cup_closure_inset_m",
+    "balance_contact_close",
+    "retarget_cup_at_first_contact",
+    "preserve_carried_airborne",
+    "env_cfg",
+    "seed",
+    "layout_sha256",
+    "asset_urdf_sha256",
+    "control_hz",
+    "action_dimension"
+  ],
+  "prefix_identity_verified": true,
+  "scope": "three independent native office attempts with different suffix candidate starting profiles; no accepted-data credit before original native and independent standard QA",
+  "trials": [
+    {
+      "variant": "office_pour_complete_suffix_v4_20261122",
+      "case_id": "g1d_wuji_hand2_2__g1d__g1d_pour_beans_cup_to_cup__office_complete_suffix_v4",
+      "gpu": 5,
+      "runner_pid": 23616,
+      "live_frames_at_receipt": 798,
+      "source_commit": "236b4f9e1ca85de72431d6fbd54a74755fa2ac92",
+      "lip_clearances_m": [
+        0.03,
+        0.04,
+        0.05,
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "source_spins_deg": [
+        -15,
+        -15,
+        -15,
+        -15,
+        -15,
+        -15,
+        -15,
+        -15
+      ],
+      "maximum_suffix_profiles": 16,
+      "complete_native_task": null,
+      "standard_qa_passed": null
+    },
+    {
+      "variant": "office_pour_suffix_high_lip_v4b_20261122",
+      "case_id": "g1d_wuji_hand2_2__g1d__g1d_pour_beans_cup_to_cup__suffix_high_lip_v4b",
+      "gpu": 1,
+      "runner_pid": 45334,
+      "live_frames_at_receipt": 2,
+      "source_commit": "236b4f9e1ca85de72431d6fbd54a74755fa2ac92",
+      "lip_clearances_m": [
+        0.06,
+        0.07,
+        0.08,
+        0.09,
+        0.09,
+        0.09,
+        0.09,
+        0.09
+      ],
+      "source_spins_deg": [
+        -15,
+        -15,
+        -15,
+        -15,
+        -15,
+        -15,
+        -15,
+        -15
+      ],
+      "maximum_suffix_profiles": 12,
+      "complete_native_task": null,
+      "standard_qa_passed": null
+    },
+    {
+      "variant": "office_pour_suffix_high_lip_axial_v4b_20261122",
+      "case_id": "g1d_wuji_hand2_2__g1d__g1d_pour_beans_cup_to_cup__suffix_high_lip_axial_v4b",
+      "gpu": 2,
+      "runner_pid": 45335,
+      "live_frames_at_receipt": 41,
+      "source_commit": "236b4f9e1ca85de72431d6fbd54a74755fa2ac92",
+      "lip_clearances_m": [
+        0.09,
+        0.1,
+        0.11,
+        0.12,
+        0.12,
+        0.12,
+        0.12,
+        0.12
+      ],
+      "source_spins_deg": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maximum_suffix_profiles": 8,
+      "complete_native_task": null,
+      "standard_qa_passed": null
+    }
+  ]
+}
