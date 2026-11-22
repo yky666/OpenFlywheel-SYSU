@@ -596,6 +596,64 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         temporary.replace(evidence)
         return bool(ready)
 
+    def plan_complete_pour_suffix(self, arm, profile, pose):
+        """Search complete rigid-grasp suffixes before executing any tilt."""
+        planner, guard = self.planners[arm.arm_key], self.arm_mesh_guard
+        self.refresh_scene_guard(arm)
+        attempts = []
+        base_clearances = np.asarray(profile["lip_clearances_m"], float)
+        base_spins = np.asarray(profile["source_spins_deg"], float)
+        for extra_height in (0.0, 0.03, 0.06, 0.09):
+            clearances = base_clearances + extra_height
+            if np.any(clearances > 0.15 + 1e-9):
+                continue
+            for spin_offset in (0.0, -15.0, 15.0, 30.0):
+                candidate = dict(
+                    profile, lip_clearances_m=clearances.tolist(), source_spins_deg=(base_spins + spin_offset).tolist()
+                )
+                planner.preferred_seeds = []
+                planner.previous_goal = arm.q().copy()
+                planner.goal_cache.clear()
+                previous = arm.q().copy()
+                goals, route, rejection = [], [], None
+                for index in range(len(base_clearances)):
+                    point, rotation, _, _ = pose(index, candidate)
+                    goal = planner.solve(point, rotation)
+                    if goal is None:
+                        rejection = dict(node=index, stage="endpoint", detail=dict(planner.last_report))
+                        break
+                    try:
+                        path = guard.path(arm, previous, goal)
+                    except RuntimeError as exc:
+                        rejection = dict(node=index, stage="sweep", error=str(exc), detail=dict(guard.report))
+                        break
+                    route.extend(np.asarray(q).tolist() for q in path)
+                    goals.append(np.asarray(goal).tolist())
+                    previous = goal.copy()
+                attempts.append(
+                    dict(
+                        extra_height_m=extra_height,
+                        axial_spin_offset_deg=spin_offset,
+                        complete_nodes=len(goals),
+                        rejection=rejection,
+                    )
+                )
+                self.planning_reports["complete_pour_suffix_search"] = dict(
+                    attempts=attempts,
+                    native_validated=False,
+                    scope="measured rigid-grasp geometry only; original native gates still required",
+                )
+                if len(goals) == len(base_clearances):
+                    candidate["source_goals"] = goals
+                    self.planning_reports["complete_pour_suffix_search"].update(
+                        selected_extra_height_m=extra_height,
+                        selected_spin_offset_deg=spin_offset,
+                        certified_joint_route_rad=route,
+                        reverse_route_rad=list(reversed([arm.q().tolist()] + route)),
+                    )
+                    return candidate
+        raise GraspFailure("no_complete_collision_clear_pour_suffix")
+
     def low_lip_pour(self):
         source, receiver = self.arms
         profile = self.pour_alignment
@@ -642,14 +700,23 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         outward = cup_rotation.apply(direction.apply([1, 0, 0]))
         self.planning_reports["pour_alignment"] = dict(profile, native_validated=False)
 
-        def pose(index):
+        def pose(index, candidate=None):
+            selected = profile if candidate is None else candidate
             outside = max(outside_end, outside_start - (outside_start - outside_end) * angles[index] / 45)
             live_target, live_top = target, top
             if profile.get("track_receiver_lip", False):
                 live_target, _, _, _, live_top = self.object("target_cup")
-            lip = np.r_[live_target[:2] - outward[:2] * outside, live_top + clearances[index]]
-            return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])
+            heights = selected.get("lip_clearances_m", clearances)
+            turns = selected.get("source_spins_deg", spins)
+            lip = np.r_[live_target[:2] - outward[:2] * outside, live_top + heights[index]]
+            return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], turns[index])
 
+        if profile.get("search_complete_pour_suffix", False):
+            self.phase = "plan_complete_pour_suffix"
+            self.gate.require_pour(self.telemetry.sample())
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+            profile = self.plan_complete_pour_suffix(source, profile, pose)
+            self.planning_reports["pour_alignment"] = dict(profile, native_validated=False)
         feedback = self.pour_alignment.get("measured_pose_feedback", False)
         transfer_feedback = bool(profile.get("native_transfer_feedback", False))
         last_index = len(angles) - 1

@@ -102,3 +102,72 @@ def test_no_early_contact_does_not_skip_enabled_measured_closure():
         assert expert.retarget_cup_closure.call_count == int(enabled)
         if enabled:
             assert expert.planning_reports["source_cup_closure_retarget_trigger"]["early_contact"] is False
+
+
+def test_pour_suffix_search_continues_after_first_collision_and_requires_all_nodes():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from scipy.spatial.transform import Rotation
+
+    expert = OpposedPinchPour.__new__(OpposedPinchPour)
+    arm = SimpleNamespace(arm_key="left", q=lambda: np.zeros(7))
+    planner = SimpleNamespace(preferred_seeds=[], previous_goal=None, goal_cache={}, last_report={})
+
+    def solve(point, rotation):
+        if point[0] >= 1 and point[2] < 0.06:
+            planner.last_report = dict(geometry_rejection={"a": "l_thumb_distal", "b": "target_cup"})
+            return None
+        return np.r_[point, np.zeros(4)]
+
+    planner.solve = solve
+    guard = SimpleNamespace(path=Mock(side_effect=lambda arm, start, goal: [goal]), report={})
+    expert.planners, expert.arm_mesh_guard = {"left": planner}, guard
+    expert.refresh_scene_guard = Mock()
+    expert.planning_reports = {}
+    profile = dict(lip_clearances_m=[0.03] * 8, source_spins_deg=[-15] * 8)
+
+    def pose(index, candidate):
+        return np.array([index, 0, candidate["lip_clearances_m"][index]]), Rotation.identity(), None, None
+
+    chosen = expert.plan_complete_pour_suffix(arm, profile, pose)
+    assert chosen["lip_clearances_m"] == [0.06] * 8
+    assert len(chosen["source_goals"]) == 8
+    report = expert.planning_reports["complete_pour_suffix_search"]
+    assert report["attempts"][0]["complete_nodes"] == 1
+    assert report["attempts"][-1]["complete_nodes"] == 8
+    assert report["native_validated"] is False
+    assert profile["lip_clearances_m"] == [0.03] * 8
+    np.testing.assert_array_equal(arm.q(), np.zeros(7))
+
+
+def test_pour_suffix_search_does_not_accept_partial_route_or_skip_sweep():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import pytest
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.grasp_gate import GraspFailure
+
+    expert = OpposedPinchPour.__new__(OpposedPinchPour)
+    arm = SimpleNamespace(arm_key="left", q=lambda: np.zeros(7))
+    planner = SimpleNamespace(
+        preferred_seeds=[],
+        previous_goal=None,
+        goal_cache={},
+        last_report={},
+        solve=lambda point, rotation: np.r_[point, np.zeros(4)],
+    )
+    guard = SimpleNamespace(path=Mock(side_effect=RuntimeError("unsafe swept route")), report={"passed": False})
+    expert.planners, expert.arm_mesh_guard = {"left": planner}, guard
+    expert.refresh_scene_guard = Mock()
+    expert.planning_reports = {}
+    profile = dict(lip_clearances_m=[0.06] * 8, source_spins_deg=[-15] * 8)
+    with pytest.raises(GraspFailure, match="no_complete_collision_clear"):
+        expert.plan_complete_pour_suffix(
+            arm, profile, lambda index, candidate: (np.zeros(3), Rotation.identity(), None, None)
+        )
+    attempts = expert.planning_reports["complete_pour_suffix_search"]["attempts"]
+    assert len(attempts) == 16
+    assert all(a["complete_nodes"] == 0 and a["rejection"]["stage"] == "sweep" for a in attempts)
