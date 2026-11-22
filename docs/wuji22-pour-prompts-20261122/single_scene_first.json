@@ -1,0 +1,36 @@
+{
+  "primary_scene": "g1d",
+  "task": "g1d_pour_beans_cup_to_cup",
+  "control_hz": 30,
+  "promotion_requires": [
+    "complete_native_success",
+    "standard_qa_passed"
+  ],
+  "scenes": [
+    {
+      "scene": "g1d",
+      "prompt_sha256": "8c3e632966023ac61a80e0f011c88f78d3eaf01f3bb314cc6097e73d74a00fd9",
+      "state": "single_scene_debug"
+    },
+    {
+      "scene": "g1d_counter",
+      "prompt_sha256": "4977dda29b6d934a0401860309102aa38315aa030c8870d171e18f7b8bb8ab8b",
+      "state": "waiting_office_validation"
+    },
+    {
+      "scene": "g1d_lab",
+      "prompt_sha256": "538285ab4f7da9160544e81469dc47e1e5ba103dcbcbf15c9c580173832b9343",
+      "state": "waiting_office_validation"
+    },
+    {
+      "scene": "g1d_school",
+      "prompt_sha256": "41dd606e577b5e50869a33bf4fe9a806ce9e43e9f8b83029cdfe362a8b909803",
+      "state": "waiting_office_validation"
+    },
+    {
+      "scene": "g1d_shenzhen_lab",
+      "prompt_sha256": "bf952440c6b3479b82008e60f0908b06b510abbf7ffabd0529d2b52ae7d3169b",
+      "state": "waiting_office_validation"
+    }
+  ]
+}

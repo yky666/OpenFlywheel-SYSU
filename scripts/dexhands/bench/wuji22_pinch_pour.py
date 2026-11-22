@@ -514,6 +514,48 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield from self.wait_pose(arm, "source_cup", target, target_rotation)
         raise GraspFailure("measured_cup_pose_not_converged")
 
+    def record_bean_transfer(self, stage):
+        """Read native particles and original transfer check without changing reward state."""
+        layout = self.layout
+
+        def instance(label):
+            return layout.get_instance_name(label=label, env_idx=0)
+
+        beans = layout.get_scene_object(inst_name=instance("beans"), env_idx=0)
+        positions = np.asarray(beans.get_particle_positions()[0], float)
+        # Particle coordinates use the original fluid instance frame, as in FuncParser.
+        origin = np.asarray(beans.init_pos, float).reshape(-1)[:3]
+        wxyz = np.asarray(beans.init_ori, float).reshape(-1)[:4]
+        world = Rotation.from_quat(wxyz[[1, 2, 3, 0]]).apply(positions) + origin
+        masks = {}
+        for label in ("source_cup", "target_cup"):
+            name = instance(label)
+            pos, quat = layout.get_instance_pose(inst_name=name, env_idx=0)
+            quat = np.asarray(quat, float).reshape(-1)[:4]
+            local = Rotation.from_quat(quat[[1, 2, 3, 0]]).inv().apply(world - np.asarray(pos).reshape(-1)[:3])
+            bbox = np.asarray(layout.get_instance_bbox_vertices(inst_name=name, env_idx=0), float).reshape(-1, 3)
+            lower, upper = bbox.min(axis=0), bbox.max(axis=0)
+            masks[label] = np.all((local >= lower) & (local <= upper), axis=1)
+            if label == "target_cup":
+                masks[label] &= local[:, 2] - lower[2] >= 0.001
+        source = masks["source_cup"]
+        target = masks["target_cup"] & ~source
+        # Counts are unfiltered diagnostics. The authoritative Boolean retains the
+        # task's existing 12 mm / seven-particle / 2 percent scatter filtering.
+        ready = self.env.reward_manager.check_once(self.env.pour_check(), 0)
+        row = dict(
+            stage=stage,
+            control_step=int(self.env.take_action_cnt[0]),
+            total=len(world),
+            source_raw=int(source.sum()),
+            target_raw=int(target.sum()),
+            outside_raw=int((~(source | target)).sum()),
+            native_transfer_ready=bool(ready),
+            source_upright_deg=float(self.telemetry.sample()["source_cup"]["upright_deg"]),
+        )
+        self.planning_reports.setdefault("bean_transfer", []).append(row)
+        return bool(ready)
+
     def low_lip_pour(self):
         source, receiver = self.arms
         profile = self.pour_alignment
@@ -562,10 +604,15 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
         def pose(index):
             outside = max(outside_end, outside_start - (outside_start - outside_end) * angles[index] / 45)
-            lip = np.r_[target[:2] - outward[:2] * outside, top + clearances[index]]
+            live_target, live_top = target, top
+            if profile.get("track_receiver_lip", False):
+                live_target, _, _, _, live_top = self.object("target_cup")
+            lip = np.r_[live_target[:2] - outward[:2] * outside, live_top + clearances[index]]
             return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], spins[index])
 
         feedback = self.pour_alignment.get("measured_pose_feedback", False)
+        transfer_feedback = bool(profile.get("native_transfer_feedback", False))
+        last_index = len(angles) - 1
         for index in range(len(angles)):
             point, rotation, desired_centre, desired_rotation = pose(index)
             if "source_goals" in profile:
@@ -576,13 +623,21 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield from self.wait_pose(source, "source_cup", point, rotation)
             if feedback:
                 point, rotation = yield from self.settle_measured_cup_pose(source, desired_centre, desired_rotation)
+            if transfer_feedback:
+                ready = self.record_bean_transfer("lip_pour_" + str(angles[index]))
+                if ready and angles[index] >= 60:
+                    last_index = index
+                    break
         self.phase = "pour_hold"
         for hold_index in range(90):
             if feedback and hold_index % 10 == 0:
                 point, rotation = yield from self.settle_measured_cup_pose(source, desired_centre, desired_rotation)
             self.gate.require_pour(self.telemetry.sample())
+            if transfer_feedback and hold_index % 15 == 0:
+                if self.record_bean_transfer("pour_hold"):
+                    break
             yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
-        for index in reversed(range(len(angles) - 1)):
+        for index in reversed(range(last_index)):
             point, rotation, desired_centre, desired_rotation = pose(index)
             yield from self.move(
                 source, point, rotation, self.grasp_hand[source.arm_key], 30, "return_upright_" + str(angles[index])
@@ -590,6 +645,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield from self.wait_pose(source, "source_cup", point, rotation)
             if feedback:
                 point, rotation = yield from self.settle_measured_cup_pose(source, desired_centre, desired_rotation)
+        if transfer_feedback:
+            self.record_bean_transfer("returned_upright")
         self.phase = "final_hold"
         for _ in range(30):
             self.gate.require_pour(self.telemetry.sample())
