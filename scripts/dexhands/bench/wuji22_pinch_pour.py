@@ -33,6 +33,17 @@ def validate_cup_closure_groups(case):
             raise ValueError("Cup closure must target all required registered grasp digits: " + label)
 
 
+def exterior_cup_approach(frame, side):
+    """Return an explicit side approach in the registered tabletop frame."""
+    sign = -1 if side == "left" else 1
+    offset = np.asarray(frame["approach_offset_m"], float)
+    if offset.shape != (3,) or not np.isfinite(offset).all() or sign * offset[0] < 0.03:
+        raise ValueError("Cup entry must begin at least 30 mm toward its own exterior")
+    if abs(offset[1]) > 0.01 or not 0 <= offset[2] <= 0.03:
+        raise ValueError("Cup entry must approach the sidewall, below the overhead waypoint")
+    return offset
+
+
 def grasp_motion_heights(frame):
     heights = np.asarray([frame.get("hover_m", 0.07), frame.get("lift_m", 0.12)], float)
     if not np.isfinite(heights).all() or heights[0] < 0 or heights[1] <= 0:
@@ -284,7 +295,9 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def move(self, *args, **kwargs):
         phase = kwargs.get("phase", args[5] if len(args) > 5 else "")
-        if phase == "align_target_cup":
+        if phase == "align_target_cup" or (
+            phase == "align_source_cup" and getattr(self, "case", {}).get("require_exterior_cup_approach")
+        ):
             arm, goal, rotation, hand = args[:4]
             start = arm.grasp_point().copy()
             count = max(1, int(np.ceil(np.linalg.norm(goal - start) / 0.01)))
@@ -295,7 +308,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 planner.goal_cache.clear()
                 self.refresh_scene_guard(arm)
                 yield from super().move(arm, point, rotation, hand, 6, phase + "_cartesian_" + str(index))
-                yield from self.wait_pose(arm, "target_cup", point, rotation, frames=120)
+                yield from self.wait_pose(arm, phase.removeprefix("align_"), point, rotation, frames=120)
             return
         if phase in ["lift_source_cup", "lift_target_cup"]:
             arm, goal, rotation, hand = args[:4]
@@ -358,6 +371,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                             if preferred
                             else [side * 0.07, 0, 0]
                         )
+                        if self.case.get("require_exterior_cup_approach"):
+                            approach = point + exterior_cup_approach(preferred, "left" if index == 0 else "right")
                         digits = tuple(self.case.get("grasp_contact_groups", {}).get(label, ["thumb", "index"]))
                         screen = self.hand_screens[arm.arm_key]
                         open_clear, why = screen.clear(
@@ -941,6 +956,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
     def actions(self):
         if getattr(self, "case", {}).get("archived_pour_prefix"):
+            if self.case.get("require_exterior_cup_approach"):
+                raise GraspFailure("archived_overhead_prefix_cannot_verify_exterior_entry")
             reference = yield from self.replay_verified_prefix(self.case["archived_pour_prefix"])
             yield from self.low_lip_pour(reference)
             return
@@ -1011,6 +1028,18 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 point = np.r_[current[:2], point[2]]
                 yield from self.move(arm, point, rotation, hand, 45, "recenter_native_cup_" + label)
                 yield from self.wait_pose(arm, label, point, rotation)
+            if self.case.get("require_exterior_cup_approach"):
+                side = "left" if index == 0 else "right"
+                sign = -1 if index == 0 else 1
+                wrist, measured_rotation = arm.pose()
+                cup = self.object(label)[0]
+                wrist_outside = float(sign * (wrist[0] - cup[0]))
+                palm_inward = float(-sign * measured_rotation.apply([0, sign, 0])[0])
+                self.planning_reports[label + "_exterior_entry"] = dict(
+                    wrist_outside_m=wrist_outside, palm_inward_cosine=palm_inward, side=side
+                )
+                if not np.isfinite([wrist_outside, palm_inward]).all() or wrist_outside < 0.015 or palm_inward < 0.5:
+                    raise GraspFailure("measured_wrist_not_exterior_forehand_" + label)
             # A normal collision-free approach need not touch the cup early.
             # Still fit all required finger pads to its measured pose before closing.
             if self.case.get("retarget_cup_at_first_contact", False):

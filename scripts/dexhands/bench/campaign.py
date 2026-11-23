@@ -45,9 +45,14 @@ def room_category(scene_id):
 
 def preflight_case(case):
     if case.get("expert_variant") == "wuji22_opposed_pinch_pour_v1":
-        from scripts.dexhands.bench.wuji22_pinch_pour import validate_cup_closure_groups
+        from scripts.dexhands.bench.wuji22_pinch_pour import exterior_cup_approach, validate_cup_closure_groups
 
         validate_cup_closure_groups(case)
+        if case.get("require_exterior_cup_approach"):
+            if case.get("archived_pour_prefix"):
+                raise ValueError("Exterior cup trials require a fresh side approach")
+            for side, label in [("left", "source_cup"), ("right", "target_cup")]:
+                exterior_cup_approach(case["cup_pinch_frames"][label], side)
     if case.get("cap_bimanual_probe"):
         assert case.get("expert_variant") == "prop_pinch_probe_v1", "Bimanual cap probe requires its bilateral entry"
     if case.get("expert_variant") == "wuji22_unscrew_full_v1":
