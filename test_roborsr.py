@@ -1,5 +1,6 @@
 """Public bench routes constrain file access to published experiment outputs."""
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -75,6 +76,50 @@ class CandidateIsolation(unittest.TestCase):
 
 
 class RevisionHistory(unittest.TestCase):
+    def test_complete_bound_wuji_history_updates_matrix_and_default_replay(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            embodiment = "g1d_wuji_hand2_2"
+            task = "g1d_pour_beans_cup_to_cup"
+            case = f"{embodiment}__g1d__{task}"
+            stamp = "20261124T010203Z"
+            path = f"history/{case}/{stamp}"
+            directory = root / path
+            directory.mkdir(parents=True)
+            result = json.dumps(dict(task=task, embodiment=embodiment, frames=3030, native_task_success=True)).encode()
+            (directory / "result.json").write_bytes(result)
+            (directory / "cam_head.mp4").write_bytes(b"qualified-replay")
+            previous = dict(
+                canonical_case_id=case, published_path=path, frames=3030,
+                native_task_success=True, standard_qa_passed=True,
+                qa_stages=dict(independent_contact_geometry=True, native_action_replay=True, standard_dataset_export=True),
+                standard_qa_proof=dict(
+                    proof_sha256="a" * 64, source_hdf_sha256="b" * 64, dataset_name="dataset",
+                    replay_variant="exact_replay", source_result_sha256=hashlib.sha256(result).hexdigest(),
+                ),
+            )
+            snapshot = dict(cases=[dict(id=case, native_task_success=False, standard_qa_passed=False, previous_attempts=[previous])])
+            def status():
+                (root / "progress.json").write_text(json.dumps(snapshot))
+                handler = Handler("/api/roborsr/grasp-v4")
+                roborsr.route(handler)
+                return handler.response[1]["cases"][0]
+
+            with patch.object(roborsr, "CANDIDATE_V4_ROOT", root):
+                self.assertFalse(status()["standard_qa_passed"])
+                (directory / "cam_head_right.mp4").write_bytes(b"second-camera")
+                self.assertFalse(status()["standard_qa_passed"])
+                previous["qa_stages"]["particle_transfer"] = True
+                valid = status()
+                self.assertEqual(valid["qualified_history"], stamp)
+                self.assertTrue(valid["native_task_success"])
+                self.assertTrue(valid["standard_qa_passed"])
+                handler = Handler(f"/roborsr/media?attempt=grasp-v4&case={case}&camera=cam_head")
+                roborsr.route(handler)
+                self.assertEqual(handler.wfile.getvalue(), b"qualified-replay")
+                (directory / "result.json").write_bytes(result + b" ")
+                self.assertFalse(status()["standard_qa_passed"])
+
     def test_aurora_history_video_range(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

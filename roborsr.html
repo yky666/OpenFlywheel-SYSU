@@ -463,7 +463,7 @@ function renderFocused() {
   const previousValue = el('focused-replay').value;
   const archived = row ? replayHistory(row) : [];
   focusedReplays = archived.map(previous => historyEpisode(row, previous));
-  if (row?.media?.length && row.frames > 0) focusedReplays.push({...row, _attempt:selectedRevision});
+  if (row?.media?.length && row.frames > 0 && !row.qualified_history) focusedReplays.push({...row, _attempt:selectedRevision});
   focusedReplays.sort((a,b) => episodeTime(b)-episodeTime(a));
   el('focused-replay').replaceChildren();
   for (let i=0; i<focusedReplays.length; i++) {
@@ -479,6 +479,7 @@ function renderFocused() {
   if (hasReplay) {
     const keys=focusedReplays.map(replay=>replay._history||'current');
     if (keys.includes(previousValue) && loadedReplayKey) el('focused-replay').value=previousValue;
+    else if (keys.includes(row?.qualified_history)) el('focused-replay').value=row.qualified_history;
     playFocusedReplay();
   }
   if (focusedMode==='wuji') {

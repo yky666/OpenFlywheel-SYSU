@@ -1,3 +1,5 @@
+2026-11-24 RoboRSR Wuji case summaries can select the published cap/pour attempt only when the original native pass, replay/export stages, matching source result digest and both camera files are present. Pour also requires particle-transfer proof. Explicit history replay URLs continue to select the requested episode. 21 Python route tests and the RoboRSR UI suite passed.
+
 ## 2026-11-21 Shared school release and infrastructure progress
 RoboRSR renders the source-provided shared scene release instead of a permanently frozen shared-library warning, while keeping per-task native/QA admission separate. Resource failures have an explicit unjudged label. Existing historical scene snapshots retain their old warning when no publication receipt is present. Native video qualification remains unchanged.
 

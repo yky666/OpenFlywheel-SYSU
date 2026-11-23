@@ -1,6 +1,7 @@
 """Read-only views of RoboRSR progress and videos published by r2s."""
 
 from pathlib import Path
+import hashlib
 import json
 import mimetypes
 import re
@@ -34,6 +35,78 @@ CANDIDATE_V4_ROOT = OUTPUT_ROOT.with_name("roborsr_grasp_v4")
 LEGACY_ROOT = OUTPUT_ROOT.with_name("roborsr_dex1")
 LEGACY_UI_ROOT = Path(__file__).resolve().parent / "roborsr_dex1"
 AURORA_ROOT = OUTPUT_ROOT.with_name("roborsr_aurora")
+
+
+def qualified_history(case, root):
+    """Select only a complete, published replay/export proof for this case."""
+    case_id = case.get("id", "")
+    if not re.fullmatch(r"g1d_wuji_hand2_2__[a-z0-9_]+__[a-z0-9_]+", case_id):
+        return None
+    if case.get("native_task_success") is True and case.get("standard_qa_passed") is True:
+        return None
+    if case_id.split("__")[-1] not in {"g1d_bimanual_unscrew", "g1d_pour_beans_cup_to_cup"}:
+        return None
+    for row in sorted(case.get("previous_attempts", []), key=lambda row: row.get("published_path") or "", reverse=True):
+        path = row.get("published_path") or ""
+        proof = row.get("standard_qa_proof") or {}
+        stages = row.get("qa_stages") or {}
+        if (
+            row.get("canonical_case_id") != case_id
+            or row.get("native_task_success") is not True
+            or row.get("standard_qa_passed") is not True
+            or type(row.get("frames")) is not int
+            or row["frames"] <= 0
+            or not all(stages.get(key) is True for key in (
+                "independent_contact_geometry", "native_action_replay", "standard_dataset_export"
+            ))
+            or not re.fullmatch(r"[0-9a-f]{64}", proof.get("proof_sha256") or "")
+            or not re.fullmatch(r"[0-9a-f]{64}", proof.get("source_hdf_sha256") or "")
+            or not re.fullmatch(r"[0-9a-f]{64}", proof.get("source_result_sha256") or "")
+            or not proof.get("replay_variant")
+            or not proof.get("dataset_name")
+            or not re.fullmatch(r"history/" + case_id + r"/[0-9]{8}T[0-9]{6}Z", path)
+        ):
+            continue
+        if case_id.endswith("__g1d_pour_beans_cup_to_cup") and stages.get("particle_transfer") is not True:
+            continue
+        directory = (root / path).resolve()
+        if not directory.is_relative_to(root.resolve()):
+            continue
+        media = [{"camera": name, "file": name + ".mp4"} for name in ("cam_head", "cam_head_right")]
+        try:
+            result_bytes = (directory / "result.json").read_bytes()
+            result = json.loads(result_bytes)
+            if (
+                hashlib.sha256(result_bytes).hexdigest() != proof["source_result_sha256"]
+                or result.get("native_task_success") is not True
+                or result.get("task") != case_id.split("__")[-1]
+                or result.get("embodiment") != case_id.split("__")[0]
+                or result.get("frames") != row["frames"]
+                or not all((directory / view["file"]).stat().st_size > 0 for view in media)
+            ):
+                continue
+        except (OSError, ValueError):
+            continue
+        return row, media
+    return None
+
+
+def apply_qualified_cases(data, root):
+    for case in data.get("cases", []):
+        selected = qualified_history(case, root)
+        if selected is None:
+            continue
+        row, media = selected
+        case.update({key: row[key] for key in (
+            "frames", "last_phase", "result_updated_at", "scene_version", "scene_sha256",
+            "source_commit", "validation_scope", "action_dimension", "qa_stages", "standard_qa_proof",
+        ) if key in row})
+        case.update(
+            qualified_history=row["published_path"].rsplit("/", 1)[-1],
+            media=media, status="executed", error=None, blocker=None,
+            native_task_success=True, standard_qa_passed=True, recording_integrity_passed=True,
+            pending_qa=[],
+        )
 
 
 def is_public_path(path):
@@ -218,6 +291,15 @@ def route(handler):
             handler.send_json({"error": "回放编号无效"}, 400)
             return True
         history = query.get("history", [""])[0]
+        if not history and attempt == "grasp-v4":
+            try:
+                progress = json.loads((root / "progress.json").read_text())
+            except (OSError, ValueError):
+                progress = {}
+            case = next((row for row in progress.get("cases", []) if row.get("id") == case_id), {})
+            selected = qualified_history(case, root)
+            if selected is not None:
+                history = selected[0]["published_path"].rsplit("/", 1)[-1]
         if history:
             if attempt not in {"grasp-v4", "aurora"} or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", history):
                 handler.send_json({"error": "历史回放编号无效"}, 400)
@@ -232,6 +314,8 @@ def route(handler):
     except (OSError, ValueError):
         handler.send_json({"error": "运行进度尚未同步，请稍后刷新"}, 503)
         return True
+    if url.path == "/api/roborsr/grasp-v4":
+        apply_qualified_cases(data, root)
     if url.path == "/api/roborsr/aurora":
         try:
             data["tactile_multimodal"] = json.loads((root / "multimodal/index.json").read_text())
