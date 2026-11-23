@@ -538,15 +538,38 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             self.planning_reports.setdefault("measured_cup_pose_feedback", []).append(dict(attempt=attempt, **errors))
             if errors["position_error_m"] <= 0.003 and errors["rotation_error_deg"] <= 3:
                 return point, hand_rotation
-            planner = self.planners[arm.arm_key]
-            planner.preferred_seeds = []
-            planner.previous_goal = arm.q().copy()
-            planner.goal_cache.clear()
-            yield from self.move(
-                arm, target, target_rotation, self.grasp_hand[arm.arm_key], 8, "pour_measured_pose_feedback"
+            target, target_rotation = yield from self.move_pour_correction(
+                arm, point, hand_rotation, target, target_rotation
             )
             yield from self.wait_pose(arm, "source_cup", target, target_rotation)
         raise GraspFailure("measured_cup_pose_not_converged")
+
+    def move_pour_correction(self, arm, point, rotation, target, target_rotation):
+        """Try shorter corrections only when planning failed before emitting a motor command."""
+        planner = self.planners[arm.arm_key]
+        turn = (target_rotation * rotation.inv()).as_rotvec()
+        phase = "pour_measured_pose_feedback"
+        for scale in (1.0, 0.5, 0.25):
+            corrected = point + scale * (target - point)
+            corrected_rotation = Rotation.from_rotvec(scale * turn) * rotation
+            planner.preferred_seeds = []
+            planner.previous_goal = arm.q().copy()
+            planner.goal_cache.clear()
+            movement = self.move(arm, corrected, corrected_rotation, self.grasp_hand[arm.arm_key], 8, phase)
+            try:
+                first = next(movement)
+            except RuntimeError as exc:
+                if str(exc) not in (f"segment_endpoint_unreachable_{phase}", "No source-mesh-clear arm path"):
+                    raise
+                self.planning_reports.setdefault("pour_feedback_rejected_candidates", []).append(
+                    dict(scale=scale, error=str(exc), endpoint=dict(planner.last_report))
+                )
+                if scale == 0.25:
+                    raise
+                continue
+            yield first
+            yield from movement
+            return corrected, corrected_rotation
 
     def record_bean_transfer(self, stage):
         """Read native particles and original transfer check without changing reward state."""
@@ -998,7 +1021,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 (approach, "approach_", 90),
                 (point, "align_", 90),
             ]:
-                if self.case_frames.get(label, {}).get("stop_on_first_contact", False):
+                exterior_contact_stop = self.case.get("require_exterior_cup_approach") and phase == "align_"
+                if exterior_contact_stop or self.case_frames.get(label, {}).get("stop_on_first_contact", False):
                     from scripts.dexhands.bench.prop_probe import BimanualScrewProbe
 
                     contact_point, contact_rotation = yield from BimanualScrewProbe.align_first_contact(

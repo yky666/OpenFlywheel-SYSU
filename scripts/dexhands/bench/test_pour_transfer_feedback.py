@@ -171,3 +171,36 @@ def test_pour_suffix_search_does_not_accept_partial_route_or_skip_sweep():
     attempts = expert.planning_reports["complete_pour_suffix_search"]["attempts"]
     assert len(attempts) == 16
     assert all(a["complete_nodes"] == 0 and a["rejection"]["stage"] == "sweep" for a in attempts)
+
+
+def test_pour_feedback_retries_preflight_but_propagates_live_contact_loss():
+    from types import SimpleNamespace
+
+    import pytest
+    from scipy.spatial.transform import Rotation
+
+    from scripts.dexhands.bench.grasp_gate import GraspFailure
+
+    expert = OpposedPinchPour.__new__(OpposedPinchPour)
+    planner = SimpleNamespace(preferred_seeds=[], previous_goal=None, goal_cache={}, last_report={})
+    expert.planners = {"left": planner}
+    expert.grasp_hand = {"left": np.zeros(20)}
+    expert.planning_reports = {}
+    arm = SimpleNamespace(arm_key="left", q=lambda: np.zeros(7))
+    attempts = []
+
+    def move(arm, point, rotation, hand, frames, phase):
+        attempts.append(point.copy())
+        if point[0] > 0.002:
+            raise GraspFailure("segment_endpoint_unreachable_pour_measured_pose_feedback")
+        yield {"left": np.zeros(7)}
+        raise GraspFailure("native_finger_contact_lost_source_cup")
+
+    expert.move = move
+    rotation = Rotation.identity()
+    motion = expert.move_pour_correction(arm, np.zeros(3), rotation, np.array([0.003, 0, 0]), rotation)
+    next(motion)
+    with pytest.raises(GraspFailure, match="native_finger_contact_lost"):
+        next(motion)
+    np.testing.assert_allclose(np.array(attempts)[:, 0], [0.003, 0.0015])
+    assert len(expert.planning_reports["pour_feedback_rejected_candidates"]) == 1
