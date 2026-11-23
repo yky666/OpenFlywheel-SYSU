@@ -1,6 +1,7 @@
 """Wuji2.2 native folder insertion using the registered blue three-slot rack."""
 
 import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -183,6 +184,104 @@ class RackTask(FolderTask):
         yield from self.wait_pose(arm, "target", point, hand_rotation)
         return point, hand_rotation
 
+    def replay_rack_grip(self, receipt):
+        """Play the recorded approach and rebuild its final grip from native loads."""
+        import h5py
+
+        directory = Path(receipt["directory"])
+        source = directory / "control_prefix.hdf5"
+        with source.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != receipt["sha256"]:
+                raise GraspFailure("archived_rack_digest_mismatch")
+        phase_bytes = (directory / "phases.json").read_bytes()
+        if hashlib.sha256(phase_bytes).hexdigest() != receipt["phases_sha256"]:
+            raise GraspFailure("archived_rack_phases_digest_mismatch")
+        phases = json.loads(phase_bytes)
+        boundary = len(phases) - 1
+        if not 1 < boundary < self.env.step_lim or phases[-1] != "lift_verified_folder_feedback":
+            raise GraspFailure("archived_rack_lift_boundary_mismatch")
+        grip_start = boundary
+        while grip_start > 1 and phases[grip_start - 1] == "verify_grip_target":
+            grip_start -= 1
+        if boundary - grip_start < self.gate.hold_frames - 1:
+            raise GraspFailure("archived_rack_grip_window_missing")
+
+        keys = base.state_keys(self.env, self.case.get("auxiliary_action_keys", []))
+        with h5py.File(source, "r") as data:
+            archived_case = json.loads(data["additional_info/case"][()])
+            fields = (
+                "embodiment",
+                "task",
+                "runtime_task",
+                "env_cfg",
+                "seed",
+                "layout_sha256",
+                "asset_urdf_sha256",
+                "camera_config_sha256",
+                "auxiliary_action_keys",
+                "pinch_plan",
+                "forehand_grasp_frame",
+                "grasp_contact_groups",
+                "required_grasp_digits",
+            )
+            if any(archived_case.get(field) != self.case.get(field) for field in fields):
+                raise GraspFailure("archived_rack_configuration_mismatch")
+            commands = {key: data["action"][key + "s"][:] for key in keys}
+            states = {key: data["state"][key + "s"][:] for key in keys}
+            centres = data["privileged/cup_centres"][:, 0]
+        if (
+            any(
+                commands[key].shape[0] != boundary
+                or states[key].shape[0] != boundary + 1
+                or not np.isfinite(commands[key]).all()
+                or not np.isfinite(states[key]).all()
+                for key in keys
+            )
+            or centres.shape != (boundary + 1, 3)
+            or not np.isfinite(centres).all()
+        ):
+            raise GraspFailure("invalid_archived_rack_trajectory")
+
+        arm = self.active_arm
+        arm.REACH = np.asarray(self.case["forehand_grasp_frame"]["grasp_reference_hand_frame_m"], float)
+        for step in range(1, boundary + 1):
+            self.phase = phases[step] if step < boundary else "verify_grip_target"
+            measured = self.replay_observed_state
+            if (
+                any(
+                    not np.isfinite(measured[key]).all()
+                    or np.max(np.abs(np.asarray(measured[key]).reshape(-1) - states[key][step].reshape(-1)))
+                    > (0.002 if key == "lift_joint_state" else 0.025)
+                    for key in keys
+                )
+                or np.linalg.norm(self.object("target")[0] - centres[step]) > 0.005
+            ):
+                raise GraspFailure(f"archived_rack_live_state_diverged_{step}")
+            self.check_held()
+            if step >= grip_start and "target" not in self.gate.acquired:
+                self.gate.sample("target", step, self.telemetry.sample()["target"], "grip")
+            if step == boundary:
+                break
+            action = {key: target[step].reshape(-1).copy() for key, target in commands.items()}
+            for side in self.arms:
+                key = side.arm_key
+                self.velocity[key] = (action[key] - self.hold[key]) * 30
+            self.hold.update({key: action[key].copy() for key in self.hold})
+            self.hand.update({key: action[key].copy() for key in self.hand})
+            yield action
+
+        if "target" not in self.gate.acquired:
+            raise GraspFailure("archived_rack_grip_not_reverified")
+        self.check_held()
+        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        self.planning_reports["rack_prefix_reexecution"] = dict(steps=boundary, native_grasp_reverified=True)
+        rotation = arm.pose()[1]
+        lift = arm.grasp_point().copy() + [0, 0, float(self.pinch_plan.get("lift_height_m", 0.12))]
+        yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_folder")
+        yield from self.wait_for_grasp(arm, "target", rotation, lift, "lift")
+        self.verified_lift = True
+        return arm, lift, rotation
+
     def actions(self):
         self.phase = "check_settled_frozen_layout"
         yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
@@ -192,7 +291,8 @@ class RackTask(FolderTask):
         self.planning_reports["initial_layout_admission"] = report
         if not report["passed"]:
             raise GraspFailure("settled_objects_departed_frozen_layout")
-        arm, _, _ = yield from self.grip_actions()
+        receipt = self.case.get("archived_rack_prefix")
+        arm, _, _ = yield from (self.replay_rack_grip(receipt) if receipt else self.grip_actions())
         if self.column_height_m:
             yield from self.lift_column(self.column_height_m)
         rack_position, rack_rotation, *_ = self.object("file_rack")

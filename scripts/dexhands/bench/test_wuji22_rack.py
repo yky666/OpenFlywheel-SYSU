@@ -188,3 +188,66 @@ def test_folder_cartesian_entry_can_follow_only_the_measured_ik_branch(local):
         list(expert.move(arm, np.array([0.01, 0, 0]), Rotation.identity(), np.zeros(20), 6, "align_folder_pinch"))
     assert seen == ([0, 0] if local else [2, 2])
     assert expert.inserting_index is True
+
+
+def test_rack_resume_replays_only_until_native_lift_boundary(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from types import SimpleNamespace
+
+    import h5py
+
+    from scripts.dexhands.bench import beans_demo
+    from scripts.dexhands.bench.grasp_gate import GraspFailure, GraspGate
+    from scripts.dexhands.bench.wuji22_rack import RackTask
+
+    phase_path = tmp_path / "phases.json"
+    phase_path.write_text(
+        json.dumps(
+            ["check_settled_frozen_layout", "verify_grip_target", "verify_grip_target", "lift_verified_folder_feedback"]
+        )
+    )
+    path = tmp_path / "control_prefix.hdf5"
+    keys = ("right_arm_joint_state", "right_ee_joint_state")
+    case = {"forehand_grasp_frame": {"grasp_reference_hand_frame_m": [0, 0, 0]}}
+    with h5py.File(path, "w") as data:
+        data.create_dataset("additional_info/case", data=json.dumps(case))
+        data.create_dataset("privileged/cup_centres", data=np.zeros((4, 1, 3)))
+        for key in keys:
+            data.create_dataset("action/" + key + "s", data=[[0.0], [0.1], [0.2]])
+            data.create_dataset("state/" + key + "s", data=np.zeros((4, 1)))
+
+    receipt = {
+        "directory": str(tmp_path),
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "phases_sha256": hashlib.sha256(phase_path.read_bytes()).hexdigest(),
+    }
+    monkeypatch.setattr(beans_demo, "state_keys", lambda *args: keys)
+    expert = RackTask.__new__(RackTask)
+    arm = SimpleNamespace(
+        arm_key=keys[0],
+        grip_key=keys[1],
+        pose=lambda: (np.zeros(3), Rotation.identity()),
+        grasp_point=lambda: np.zeros(3),
+    )
+    expert.case, expert.active_arm, expert.arms = case, arm, [arm]
+    expert.env = SimpleNamespace(step_lim=10)
+    expert.hold, expert.hand = {keys[0]: np.zeros(1)}, {keys[1]: np.zeros(1)}
+    expert.grasp_hand, expert.planning_reports, expert.pinch_plan = {}, {}, {}
+    expert.velocity, expert.closed_hand = {}, np.array([0.2])
+    expert.gate = GraspGate(hold_frames=3, max_upright_deg=None)
+    row = dict(fingers=["thumb", "index"], relative=[0, 0, 0])
+    expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
+    expert.object = lambda label: (np.zeros(3),)
+    expert.check_held = lambda: None
+    expert.move = lambda *args: iter(["lift"])
+    expert.wait_for_grasp = lambda *args: iter([])
+    expert.replay_observed_state = {key: np.zeros(1) for key in keys}
+
+    actions = list(expert.replay_rack_grip(receipt))
+    assert [command[keys[0]].item() for command in actions[:-1]] == [0.1, 0.2]
+    assert actions[-1] == "lift"
+    assert expert.verified_lift and expert.planning_reports["rack_prefix_reexecution"]["native_grasp_reverified"]
+    phase_path.write_text("[]")
+    with pytest.raises(GraspFailure, match="archived_rack_phases_digest_mismatch"):
+        next(expert.replay_rack_grip(receipt))
