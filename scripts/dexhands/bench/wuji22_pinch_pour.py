@@ -607,7 +607,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             clearances = base_clearances + extra_height
             if np.any(clearances > 0.15 + 1e-9):
                 continue
-            for spin_offset in (0.0, -15.0, 15.0, 30.0):
+            for spin_offset in profile.get("candidate_spin_offsets_deg", (0.0, -15.0, 15.0, 30.0)):
                 candidate = dict(
                     profile, lip_clearances_m=clearances.tolist(), source_spins_deg=(base_spins + spin_offset).tolist()
                 )
@@ -654,28 +654,32 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     return candidate
         raise GraspFailure("no_complete_collision_clear_pour_suffix")
 
-    def low_lip_pour(self):
+    def low_lip_pour(self, replay_basis=None):
         source, receiver = self.arms
         profile = self.pour_alignment
-        receiver_centre = self.object("target_cup")[0]
-        destination = np.asarray(profile["receiver_centre_world_m"], float)
-        yaw = float(profile["receiver_yaw_deg"])
-        if destination.shape != (3,) or not np.isfinite(destination).all() or not np.isfinite(yaw):
-            raise GraspFailure("invalid_compound_receiver_pose")
-        if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < self.table + 0.06:
-            raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
-        turn = Rotation.from_euler("z", yaw, degrees=True)
-        goal = destination + turn.apply(receiver.grasp_point() - receiver_centre)
-        rotation = turn * receiver.pose()[1]
-        if "receiver_goal" in profile:
-            self.planners[receiver.arm_key].preferred_seeds = [np.asarray(profile["receiver_goal"], float)]
-        yield from self.move(
-            receiver, goal, rotation, self.grasp_hand[receiver.arm_key], 100, "align_receiver_for_pour"
-        )
-        yield from self.wait_pose(receiver, "target_cup", goal, rotation)
-        centre, cup_rotation, extent, _, _ = self.object("source_cup")
-        target, _, _, _, top = self.object("target_cup")
-        tcp, hand_rotation = source.grasp_point().copy(), source.pose()[1]
+        if replay_basis is None:
+            receiver_centre = self.object("target_cup")[0]
+            destination = np.asarray(profile["receiver_centre_world_m"], float)
+            yaw = float(profile["receiver_yaw_deg"])
+            if destination.shape != (3,) or not np.isfinite(destination).all() or not np.isfinite(yaw):
+                raise GraspFailure("invalid_compound_receiver_pose")
+            if self.object("target_cup")[3] + destination[2] - receiver_centre[2] < self.table + 0.06:
+                raise GraspFailure("receiver_alignment_would_lose_airborne_clearance")
+            turn = Rotation.from_euler("z", yaw, degrees=True)
+            goal = destination + turn.apply(receiver.grasp_point() - receiver_centre)
+            rotation = turn * receiver.pose()[1]
+            if "receiver_goal" in profile:
+                self.planners[receiver.arm_key].preferred_seeds = [np.asarray(profile["receiver_goal"], float)]
+            yield from self.move(
+                receiver, goal, rotation, self.grasp_hand[receiver.arm_key], 100, "align_receiver_for_pour"
+            )
+            yield from self.wait_pose(receiver, "target_cup", goal, rotation)
+            centre, cup_rotation, extent, _, _ = self.object("source_cup")
+            target, _, _, _, top = self.object("target_cup")
+            tcp, hand_rotation = source.grasp_point().copy(), source.pose()[1]
+        else:
+            (centre, cup_rotation, extent, _, _), tcp, hand_rotation = replay_basis
+            target, _, _, _, top = self.object("target_cup")
         angles = np.asarray(profile.get("angles_deg", [0, 15, 30, 45, 60, 75, 90, 105]), float)
         spins = np.asarray(profile["source_spins_deg"], float)
         clearance = float(profile["lip_clearance_m"])
@@ -711,7 +715,34 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             lip = np.r_[live_target[:2] - outward[:2] * outside, live_top + heights[index]]
             return compound_pour_pose(centre, cup_rotation, tcp, hand_rotation, rim, lip, angles[index], turns[index])
 
-        if profile.get("search_complete_pour_suffix", False):
+        first_index = 0
+        if replay_basis is not None:
+            first_index = 6
+            self.phase = "plan_remaining_pour_suffix"
+            yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
+            remaining = dict(
+                profile,
+                lip_clearances_m=clearances[first_index:].tolist(),
+                source_spins_deg=spins[first_index:].tolist(),
+                candidate_spin_offsets_deg=(-15.0, 15.0, 30.0, 0.0),
+            )
+
+            def remaining_pose(index, candidate):
+                candidate = dict(
+                    candidate,
+                    lip_clearances_m=clearances[:first_index].tolist() + candidate["lip_clearances_m"],
+                    source_spins_deg=spins[:first_index].tolist() + candidate["source_spins_deg"],
+                )
+                return pose(index + first_index, candidate)
+
+            selected = self.plan_complete_pour_suffix(source, remaining, remaining_pose)
+            profile = dict(
+                profile,
+                lip_clearances_m=clearances[:first_index].tolist() + selected["lip_clearances_m"],
+                source_spins_deg=spins[:first_index].tolist() + selected["source_spins_deg"],
+                source_goals=profile["source_goals"][:first_index] + selected["source_goals"],
+            )
+        elif profile.get("search_complete_pour_suffix", False):
             self.phase = "plan_complete_pour_suffix"
             self.gate.require_pour(self.telemetry.sample())
             yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
@@ -720,7 +751,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         feedback = self.pour_alignment.get("measured_pose_feedback", False)
         transfer_feedback = bool(profile.get("native_transfer_feedback", False))
         last_index = len(angles) - 1
-        for index in range(len(angles)):
+        for index in range(first_index, len(angles)):
             point, rotation, desired_centre, desired_rotation = pose(index)
             if "source_goals" in profile:
                 self.planners[source.arm_key].preferred_seeds = [np.asarray(profile["source_goals"][index], float)]
@@ -746,6 +777,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             yield self.command(source, point, rotation, self.grasp_hand[source.arm_key])
         for index in reversed(range(last_index)):
             point, rotation, desired_centre, desired_rotation = pose(index)
+            if replay_basis is not None:
+                self.planners[source.arm_key].preferred_seeds = [np.asarray(profile["source_goals"][index], float)]
             yield from self.move(
                 source, point, rotation, self.grasp_hand[source.arm_key], 30, "return_upright_" + str(angles[index])
             )
@@ -822,7 +855,95 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         yield from settle(waypoints[entry])
         yield from hold_target(waypoints[entry], "final_hold", 90)
 
+    def replay_verified_prefix(self, receipt):
+        """Re-execute saved commands and rebuild grasp gates from live contact."""
+        import hashlib
+
+        import h5py
+
+        archive = Path(receipt["directory"])
+        source = archive / "episode_000000.hdf5"
+        with source.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != receipt["sha256"]:
+                raise GraspFailure("archived_prefix_digest_mismatch")
+        phases = json.loads((archive / "phases.json").read_text())
+        boundary = phases.index("lip_pour_90.0")
+        if boundary != receipt["steps"]:
+            raise GraspFailure("archived_prefix_boundary_mismatch")
+        keys = base.state_keys(self.env)
+        reference = None
+        with h5py.File(source, "r") as data:
+            old_case = json.loads(data["additional_info/case"][()])
+            prefix_fields = (
+                "embodiment",
+                "task",
+                "env_cfg",
+                "seed",
+                "layout_sha256",
+                "asset_urdf_sha256",
+                "scene_sha256",
+                "camera_config_sha256",
+                "cup_pinch_frames",
+                "cup_pinch_proposals",
+                "required_grasp_digits",
+                "closure_target_digits",
+                "cup_closure_inset_m",
+                "retarget_cup_at_first_contact",
+                "balance_contact_close",
+            )
+            if any(old_case.get(key) != self.case.get(key) for key in prefix_fields):
+                raise GraspFailure("archived_prefix_configuration_mismatch")
+            commands = {key: data["action"][key + "s"][:boundary] for key in keys}
+            states = {key: data["state"][key + "s"][: boundary + 1] for key in keys}
+            centres = data["privileged/cup_centres"][: boundary + 1]
+        measured = self.env.get_obs()
+        for step in range(boundary + 1):
+            rows = self.telemetry.sample()
+            if any(
+                np.max(np.abs(np.asarray(measured["state"][key]).reshape(-1) - states[key][step])) > 0.025
+                for key in keys
+            ) or any(
+                np.linalg.norm(self.object(label)[0] - centres[step, index]) > 0.005
+                for index, label in enumerate(self.objects)
+            ):
+                raise GraspFailure(f"archived_prefix_live_state_diverged_{step}")
+            for arm, label in zip(self.arms, self.objects):
+                grip = "verify_grip_" + label
+                if label not in self.gate.acquired and (phases[step] == grip or (step and phases[step - 1] == grip)):
+                    if self.gate.sample(label, step, rows[label], "grip"):
+                        self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+                if label in self.gate.acquired and label not in self.gate.lifted:
+                    if rows[label]["height"] >= NATIVE_CUP_LIFT_M:
+                        self.lift_ready(label, rows[label])
+            self.check_held()
+            if phases[step] == "plan_complete_pour_suffix":
+                arm = self.arms[0]
+                reference = (self.object("source_cup"), arm.grasp_point().copy(), arm.pose()[1])
+            if step == boundary:
+                break
+            self.phase = "prefix_replay_" + phases[step]
+            action = {key: values[step].copy() for key, values in commands.items()}
+            for arm in self.arms:
+                self.velocity[arm.arm_key] = (action[arm.arm_key] - self.hold[arm.arm_key]) * 30
+                self.hold[arm.arm_key] = action[arm.arm_key].copy()
+                self.hand[arm.grip_key] = action[arm.grip_key].copy()
+            yield action
+            measured = self.env.get_obs()
+        self.gate.require_pour(self.telemetry.sample())
+        if reference is None:
+            raise GraspFailure("archived_prefix_missing_pour_basis")
+        for arm in self.arms:
+            self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
+        self.planning_reports["prefix_reexecution"] = dict(
+            steps=boundary, sha256=receipt["sha256"], native_grasp_reverified=True
+        )
+        return reference
+
     def actions(self):
+        if getattr(self, "case", {}).get("archived_pour_prefix"):
+            reference = yield from self.replay_verified_prefix(self.case["archived_pour_prefix"])
+            yield from self.low_lip_pour(reference)
+            return
         for index, (arm, label) in enumerate(zip(self.arms, self.objects)):
             self.phase = "plan_opposed_pinch_" + label
             yield {k: v.copy() for k, v in (self.hold | self.hand).items()}
