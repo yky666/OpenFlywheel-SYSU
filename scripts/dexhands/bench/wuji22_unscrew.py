@@ -815,7 +815,88 @@ class ScrewTask(BimanualScrewProbe):
         yield from self.wait_pose(right, "target", cap, reset_rotation)
         yield from self.close_cap(self.contact_centre("right"), reset_rotation)
 
+    def replay_saved_actions(self, receipt):
+        """Rerun a complete, independently audited source in the native task."""
+        import h5py
+
+        from scripts.dexhands.bench.native_trace_audit import audit
+
+        directory = Path(receipt["directory"])
+        result = json.loads((directory / "result.json").read_text())
+        qa = json.loads((directory / "qa.json").read_text())
+        frames = result.get("frames")
+        if (
+            result.get("native_task_success") is not True
+            or qa.get("recording_integrity_passed") is not True
+            or result.get("task") != self.env.task_name
+            or result.get("embodiment") != self.model
+            or type(frames) is not int
+            or not 0 < frames <= self.native.judge.spec["max_steps"]
+            or self.case.get("control_step_limit") == "unlimited"
+            or result.get("action_dimension") != 54
+        ):
+            raise GraspFailure("exact_screw_replay_source_not_admitted")
+
+        raw = directory / "episode_000000.hdf5"
+        with raw.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != receipt["sha256"]:
+            raise GraspFailure("exact_screw_replay_source_digest_mismatch")
+        keys = base.state_keys(self.env)
+        fields = (
+            "task",
+            "runtime_task",
+            "embodiment",
+            "scene",
+            "env_cfg",
+            "seed",
+            "layout_sha256",
+            "camera_config_sha256",
+            "asset_urdf_sha256",
+            "grasp_contact_groups",
+            "auxiliary_action_keys",
+        )
+        with h5py.File(raw, "r") as data:
+            case = json.loads(data["additional_info/case"][()])
+            if any(case.get(field) != self.case.get(field) for field in fields):
+                raise GraspFailure("exact_screw_replay_configuration_mismatch")
+            commands = {key: data["action"][key + "s"][:] for key in keys}
+            states = {key: data["state"][key + "s"][:] for key in keys}
+        if sum(rows.shape[-1] for rows in commands.values()) != 54 or any(
+            a.ndim != 2
+            or a.shape[0] != frames
+            or a.shape != states[key].shape
+            or not np.isfinite(a).all()
+            or not np.isfinite(states[key]).all()
+            for key, a in commands.items()
+        ):
+            raise GraspFailure("exact_screw_replay_incomplete_motor_recording")
+
+        source_audit = audit(directory, result)
+        if source_audit.get("passed") is not True:
+            raise GraspFailure("exact_screw_replay_source_contact_audit_failed: " + str(source_audit))
+        self.phase = "exact_native_screw_action_replay"
+        report = dict(source_hdf_sha256=digest, source_frames=frames, state_tolerance_rad=0.001)
+        self.planning_reports["exact_screw_replay"] = report
+        max_error = {key: 0.0 for key in keys}
+        for step in range(frames):
+            for key in keys:
+                actual = np.asarray(self.replay_observed_state[key]).reshape(-1)
+                if actual.shape != states[key][step].shape or not np.isfinite(actual).all():
+                    raise GraspFailure("exact_screw_replay_invalid_live_state_" + key)
+                error = float(np.max(np.abs(actual - states[key][step])))
+                max_error[key] = max(max_error[key], error)
+                report["max_state_error_rad"] = max_error
+                if error > 0.001:
+                    raise GraspFailure(f"exact_screw_replay_state_diverged_{step}_{key}")
+            yield {key: values[step].copy() for key, values in commands.items()}
+        self.finish_check()
+
     def actions(self):
+        receipt = self.case.get("exact_screw_replay")
+        if receipt:
+            yield from self.replay_saved_actions(receipt)
+            return
         maximum_stroke = float(self.case.get("thread_stroke_deg", 60))
         if not np.isfinite(maximum_stroke) or not 2 <= maximum_stroke <= 60:
             raise ValueError("Thread stroke must be finite and within 2 to 60 degrees")
@@ -963,6 +1044,12 @@ def eval_one_episode(TASK_ENV, model_client):
                 standard_qa_passed=False,
                 collection_qualified=False,
             )
+            replay = result.get("planning_reports", {}).get("exact_screw_replay")
+            if replay:
+                result.update(
+                    validation_scope="exact_action_native_replay",
+                    replay_source_sha256=replay["source_hdf_sha256"],
+                )
             result_path.write_text(json.dumps(result, indent=2))
 
 

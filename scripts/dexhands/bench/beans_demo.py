@@ -217,7 +217,7 @@ def eval_one_episode(TASK_ENV, model_client):
     images = {camera: [] for camera in ["cam_head", "cam_head_right"]}
     timestamps, phases, cup_poses = [], [], []
     observation = env.get_obs()
-    replay_prefix = case.get("archived_pour_prefix") or case.get("archived_rack_prefix")
+    replay_prefix = any(case.get(key) for key in ("archived_pour_prefix", "archived_rack_prefix", "exact_screw_replay"))
     if replay_prefix:
         expert.replay_observed_state = observation["state"]
     error = None

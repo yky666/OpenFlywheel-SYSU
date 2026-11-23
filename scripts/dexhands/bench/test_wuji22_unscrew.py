@@ -1206,3 +1206,49 @@ def test_cap_wall_projection_uses_same_assembly_cap_only():
     )
     np.testing.assert_allclose(points, [[0.015, 0, 0], [-0.015, 0, 0]])
     np.testing.assert_allclose(normals, [[-1, 0, 0], [1, 0, 0]])
+
+
+def test_exact_screw_replay_preserves_actions_and_rejects_state_drift(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from types import SimpleNamespace
+
+    import h5py
+    import numpy as np
+    import pytest
+
+    from scripts.dexhands.bench import beans_demo, native_trace_audit
+    from scripts.dexhands.bench.grasp_gate import GraspFailure
+    from scripts.dexhands.bench.wuji22_unscrew import ScrewTask
+
+    task = "g1d_bimanual_unscrew"
+    model = "g1d_wuji_hand2_2"
+    result = dict(task=task, embodiment=model, frames=2, action_dimension=54, native_task_success=True)
+    (tmp_path / "result.json").write_text(json.dumps(result))
+    (tmp_path / "qa.json").write_text(json.dumps({"recording_integrity_passed": True}))
+    source = tmp_path / "episode_000000.hdf5"
+    keys = ("left_arm_joint_state", "left_ee_joint_state", "right_arm_joint_state", "right_ee_joint_state")
+    with h5py.File(source, "w") as data:
+        data.create_dataset("additional_info/case", data="{}")
+        for key, width in zip(keys, (7, 20, 7, 20), strict=True):
+            data.create_dataset("action/" + key + "s", data=np.stack([np.zeros(width), np.full(width, 0.05)]))
+            data.create_dataset("state/" + key + "s", data=np.zeros((2, width)))
+    receipt = dict(directory=str(tmp_path), sha256=hashlib.sha256(source.read_bytes()).hexdigest())
+    monkeypatch.setattr(beans_demo, "state_keys", lambda env: keys)
+    monkeypatch.setattr(native_trace_audit, "audit", lambda *args: {"passed": True})
+    expert = ScrewTask.__new__(ScrewTask)
+    expert.model, expert.case, expert.planning_reports = model, {}, {}
+    expert.env = SimpleNamespace(task_name=task)
+    expert.native = SimpleNamespace(judge=Judge(task_spec()))
+    expert.finish_check = lambda: None
+    expert.replay_observed_state = {key: np.zeros(width) for key, width in zip(keys, (7, 20, 7, 20), strict=True)}
+    actions = list(expert.replay_saved_actions(receipt))
+    assert len(actions) == 2
+    assert np.all(actions[1][keys[0]] == 0.05)
+    assert expert.planning_reports["exact_screw_replay"]["source_hdf_sha256"] == receipt["sha256"]
+
+    replay = expert.replay_saved_actions(receipt)
+    next(replay)
+    expert.replay_observed_state[keys[0]][0] = 0.002
+    with pytest.raises(GraspFailure, match="exact_screw_replay_state_diverged_1"):
+        next(replay)
