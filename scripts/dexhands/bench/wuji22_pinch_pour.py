@@ -913,6 +913,9 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         boundary = receipt["steps"]
         if not isinstance(boundary, int) or not 0 < boundary < len(phases) or phases[boundary] != phase:
             raise GraspFailure("archived_prefix_boundary_mismatch")
+        centre_tolerance = float(receipt.get("cup_centre_tolerance_m", 0.005))
+        if not np.isfinite(centre_tolerance) or centre_tolerance <= 0:
+            raise GraspFailure("invalid_archived_cup_centre_tolerance")
         keys = base.state_keys(self.env)
         reference = None
         with h5py.File(source, "r") as data:
@@ -946,7 +949,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 np.max(np.abs(np.asarray(measured["state"][key]).reshape(-1) - states[key][step])) > 0.025
                 for key in keys
             ) or any(
-                np.linalg.norm(self.object(label)[0] - centres[step, index]) > 0.005
+                np.linalg.norm(self.object(label)[0] - centres[step, index]) > centre_tolerance
                 for index, label in enumerate(self.objects)
             ):
                 raise GraspFailure(f"archived_prefix_live_state_diverged_{step}")
@@ -978,7 +981,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
         for arm in self.arms:
             self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         self.planning_reports["prefix_reexecution"] = dict(
-            steps=boundary, sha256=receipt["sha256"], native_grasp_reverified=True
+            steps=boundary,
+            sha256=receipt["sha256"],
+            cup_centre_tolerance_m=centre_tolerance,
+            native_grasp_reverified=True,
         )
         return reference
 
