@@ -942,12 +942,12 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             commands = {key: data["action"][key + "s"][:boundary] for key in keys}
             states = {key: data["state"][key + "s"][: boundary + 1] for key in keys}
             centres = data["privileged/cup_centres"][: boundary + 1]
-        measured = self.env.get_obs()
         for step in range(boundary + 1):
+            # The recorder already sampled this physics step, including its camera frame.
+            measured = self.replay_observed_state
             rows = self.telemetry.sample()
             if any(
-                np.max(np.abs(np.asarray(measured["state"][key]).reshape(-1) - states[key][step])) > 0.025
-                for key in keys
+                np.max(np.abs(np.asarray(measured[key]).reshape(-1) - states[key][step])) > 0.025 for key in keys
             ) or any(
                 np.linalg.norm(self.object(label)[0] - centres[step, index]) > centre_tolerance
                 for index, label in enumerate(self.objects)
@@ -974,7 +974,6 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                 self.hold[arm.arm_key] = action[arm.arm_key].copy()
                 self.hand[arm.grip_key] = action[arm.grip_key].copy()
             yield action
-            measured = self.env.get_obs()
         self.gate.require_pour(self.telemetry.sample())
         if reference is None:
             raise GraspFailure("archived_prefix_missing_pour_basis")

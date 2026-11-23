@@ -217,6 +217,9 @@ def eval_one_episode(TASK_ENV, model_client):
     images = {camera: [] for camera in ["cam_head", "cam_head_right"]}
     timestamps, phases, cup_poses = [], [], []
     observation = env.get_obs()
+    replay_prefix = case.get("archived_pour_prefix")
+    if replay_prefix:
+        expert.replay_observed_state = observation["state"]
     error = None
     previous_phase = None
     try:
@@ -238,6 +241,8 @@ def eval_one_episode(TASK_ENV, model_client):
             cup_poses.append([expert.object(label)[0].tolist() for label in expert.objects])
             env.take_action(action)
             observation = env.get_obs()
+            if replay_prefix:
+                expert.replay_observed_state = observation["state"]
             if len(timestamps) >= env.step_lim or not env.success[0]:
                 break
     except Exception as exception:
