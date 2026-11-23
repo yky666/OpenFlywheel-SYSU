@@ -288,6 +288,8 @@ def eval_one_episode(TASK_ENV, model_client):
             "action_units": units,
             "auxiliary_action_keys": auxiliary,
         }
+        if hasattr(expert, "validation_scope"):
+            result["validation_scope"] = expert.validation_scope
         if timestamps:
             write_trajectory(
                 output / "episode_000000.hdf5",

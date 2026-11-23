@@ -51,6 +51,17 @@ class RackTask(FolderTask):
 
     def __init__(self, env):
         super().__init__(env)
+        if self.case.get("rack_extended_horizon") is True:
+            judge = env.rsr_telemetry.judge
+            frozen_limit = judge.spec["max_steps"]
+            if not frozen_limit < env.step_lim <= 5400:
+                raise ValueError("Rack diagnostic horizon must extend the frozen limit up to 5400 controls")
+            judge.spec = dict(judge.spec, max_steps=env.step_lim)
+            self.validation_scope = "extended_horizon_debug"
+            self.planning_reports["native_horizon"] = dict(
+                frozen_protocol_max_steps=frozen_limit,
+                configured_max_steps=env.step_lim,
+            )
         self.column_height_m = float(self.case.get("rack_column_height_m", 0.0))
         if not np.isfinite(self.column_height_m) or not 0 <= self.column_height_m <= 0.42:
             raise ValueError("Native rack column height must stay within0..0.42metres")
