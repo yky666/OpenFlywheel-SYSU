@@ -190,7 +190,8 @@ def test_folder_cartesian_entry_can_follow_only_the_measured_ik_branch(local):
     assert expert.inserting_index is True
 
 
-def test_rack_resume_replays_only_until_native_lift_boundary(tmp_path, monkeypatch):
+@pytest.mark.parametrize("assist_m", [0.0, 0.06])
+def test_rack_resume_replays_only_until_native_lift_boundary(tmp_path, monkeypatch, assist_m):
     import hashlib
     import json
     from types import SimpleNamespace
@@ -240,13 +241,15 @@ def test_rack_resume_replays_only_until_native_lift_boundary(tmp_path, monkeypat
     expert.telemetry = SimpleNamespace(sample=lambda: {"target": row})
     expert.object = lambda label: (np.zeros(3),)
     expert.check_held = lambda: None
+    expert.grip_column_assist_m = assist_m
+    expert.lift_column = lambda height: iter([("column", height)])
     expert.move = lambda *args: iter(["lift"])
     expert.wait_for_grasp = lambda *args: iter([])
     expert.replay_observed_state = {key: np.zeros(1) for key in keys}
 
     actions = list(expert.replay_rack_grip(receipt))
-    assert [command[keys[0]].item() for command in actions[:-1]] == [0.1, 0.2]
-    assert actions[-1] == "lift"
+    assert [command[keys[0]].item() for command in actions[:2]] == [0.1, 0.2]
+    assert actions[2:] == ([("column", assist_m), "lift"] if assist_m else ["lift"])
     assert expert.verified_lift and expert.planning_reports["rack_prefix_reexecution"]["native_grasp_reverified"]
     phase_path.write_text("[]")
     with pytest.raises(GraspFailure, match="archived_rack_phases_digest_mismatch"):

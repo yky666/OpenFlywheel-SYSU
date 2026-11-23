@@ -66,6 +66,13 @@ class RackTask(FolderTask):
         self.column_height_m = float(self.case.get("rack_column_height_m", 0.0))
         if not np.isfinite(self.column_height_m) or not 0 <= self.column_height_m <= 0.42:
             raise ValueError("Native rack column height must stay within0..0.42metres")
+        self.grip_column_assist_m = float(self.case.get("rack_grip_column_assist_m", 0.0))
+        if (
+            not np.isfinite(self.grip_column_assist_m)
+            or not 0 <= self.grip_column_assist_m <= min(0.06, self.column_height_m)
+            or (self.grip_column_assist_m and not self.case.get("archived_rack_prefix"))
+        ):
+            raise ValueError("Rack grip assist needs a verified replay and a bounded column target up to 0.06m")
         auxiliary = self.case.get("auxiliary_action_keys", [])
         if self.column_height_m and auxiliary != ["lift_joint_state"]:
             raise ValueError("Column-assisted rack episodes require the recorded native lift channel")
@@ -275,6 +282,9 @@ class RackTask(FolderTask):
         self.check_held()
         self.grasp_hand[arm.arm_key] = self.hand[arm.grip_key].copy()
         self.planning_reports["rack_prefix_reexecution"] = dict(steps=boundary, native_grasp_reverified=True)
+        if self.grip_column_assist_m:
+            self.planning_reports["rack_grip_column_assist"] = dict(requested_column_height_m=self.grip_column_assist_m)
+            yield from self.lift_column(self.grip_column_assist_m)
         rotation = arm.pose()[1]
         lift = arm.grasp_point().copy() + [0, 0, float(self.pinch_plan.get("lift_height_m", 0.12))]
         yield from self.move(arm, lift, rotation, self.closed_hand, 120, "lift_verified_folder")
