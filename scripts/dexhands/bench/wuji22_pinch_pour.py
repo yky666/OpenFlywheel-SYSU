@@ -692,7 +692,7 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
                     return candidate
         raise GraspFailure("no_complete_collision_clear_pour_suffix")
 
-    def low_lip_pour(self, replay_basis=None):
+    def low_lip_pour(self, replay_basis=None, resume_angle=None):
         source, receiver = self.arms
         profile = self.pour_alignment
         if replay_basis is None:
@@ -755,14 +755,17 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
 
         first_index = 0
         if replay_basis is not None:
-            first_index = 6
+            matches = np.flatnonzero(angles == resume_angle)
+            if len(matches) != 1 or matches[0] == 0:
+                raise GraspFailure("archived_prefix_resume_angle_not_in_profile")
+            first_index = int(matches[0])
             self.phase = "plan_remaining_pour_suffix"
             yield {key: value.copy() for key, value in (self.hold | self.hand).items()}
             remaining = dict(
                 profile,
                 lip_clearances_m=clearances[first_index:].tolist(),
                 source_spins_deg=spins[first_index:].tolist(),
-                candidate_spin_offsets_deg=(-15.0, 15.0, 30.0, 0.0),
+                candidate_spin_offsets_deg=(0.0, -15.0, 15.0, 30.0) if resume_angle < 90 else (-15.0, 15.0, 30.0, 0.0),
             )
 
             def remaining_pose(index, candidate):
@@ -905,8 +908,10 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             if hashlib.file_digest(stream, "sha256").hexdigest() != receipt["sha256"]:
                 raise GraspFailure("archived_prefix_digest_mismatch")
         phases = json.loads((archive / "phases.json").read_text())
-        boundary = phases.index("lip_pour_90.0")
-        if boundary != receipt["steps"]:
+        resume_angle = float(receipt.get("resume_angle_deg", 90.0))
+        phase = f"lip_pour_{resume_angle}"
+        boundary = receipt["steps"]
+        if not isinstance(boundary, int) or not 0 < boundary < len(phases) or phases[boundary] != phase:
             raise GraspFailure("archived_prefix_boundary_mismatch")
         keys = base.state_keys(self.env)
         reference = None
@@ -982,7 +987,8 @@ class OpposedPinchPour(JointSegments, FeedbackPour):
             if self.case.get("require_exterior_cup_approach"):
                 raise GraspFailure("archived_overhead_prefix_cannot_verify_exterior_entry")
             reference = yield from self.replay_verified_prefix(self.case["archived_pour_prefix"])
-            yield from self.low_lip_pour(reference)
+            resume_angle = float(self.case["archived_pour_prefix"].get("resume_angle_deg", 90.0))
+            yield from self.low_lip_pour(reference, resume_angle)
             return
         for index, (arm, label) in enumerate(zip(self.arms, self.objects)):
             self.phase = "plan_opposed_pinch_" + label
