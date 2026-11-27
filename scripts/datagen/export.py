@@ -53,6 +53,20 @@ BLOCK_SIZE = 16
 BLOCK_TOLERANCE = 35.0  # max 16x16-block mean abs diff (0-255); normal CRF 18 stays < 8, dark-block artifacts hit 40+
 
 
+def camera_mapping(cameras):
+    if set(cameras) == set(CAMERAS.values()):
+        return dict(CAMERAS)
+    import re
+
+    if (
+        not cameras
+        or len(set(cameras)) != len(cameras)
+        or any(not isinstance(camera, str) or not re.fullmatch(r"cam_[a-z0-9_]+", camera) for camera in cameras)
+    ):
+        raise ValueError("Explicit unique native camera names required")
+    return {camera: camera for camera in cameras}
+
+
 def camera_map(cameras=None):
     """Map LeRobot image feature key -> raw HDF5 vision/<cam>/colors key for `cameras`."""
     if not cameras:
@@ -68,7 +82,7 @@ def camera_map(cameras=None):
 
 def patch_converter(converter, cameras=None, state_keys=None):
     """Adapt XPolicyLab's converter module in-place for dynamic camera sets and optional body state keys."""
-    cam_map = camera_map(cameras)
+    cam_map = cameras if isinstance(cameras, dict) else camera_map(cameras)
     converter.CAMERA_CANDIDATES = {key: [("vision", raw_cam, "colors")] for key, raw_cam in cam_map.items()}
     if not state_keys:
         return
@@ -559,7 +573,7 @@ def _verify_declared_body(dataset_dir, name, chosen):
             assert int(frame["episode_index"]) == index and int(frame["frame_index"]) == relative
             np.testing.assert_allclose(frame["observation.state"].numpy(), state[relative], atol=1e-6)
             np.testing.assert_allclose(frame["action"].numpy(), action[relative], atol=1e-6)
-            for camera in CAMERAS:
+            for camera in camera_mapping(quality["cameras"]):
                 assert frame[f"observation.images.{camera}"].shape[0] == 3, camera
     body_episodes = 0
     for index, (path, quality) in enumerate(chosen):

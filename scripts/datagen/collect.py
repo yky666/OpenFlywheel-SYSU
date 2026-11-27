@@ -1000,6 +1000,7 @@ def main():
         default=AFFORDANCE_2D_DEFAULT_TOP_K,
         help=f"max 2D grasp keypoints stored per frame (default: {AFFORDANCE_2D_DEFAULT_TOP_K})",
     )
+    parser.add_argument("--motion-audit", action="store_true", help="accepted for compatibility; always audited")
     args, remaining = parser.parse_known_args()
     try:
         if args.expert:
