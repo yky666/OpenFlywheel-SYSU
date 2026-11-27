@@ -37,6 +37,7 @@
 - **机械臂 action**：关节位置目标，30 Hz。仿真在每个动作内部做插值，与真机控制器的跟踪方式不同（见 README「控制对齐」）。
 - **帧对齐**：第 t 帧的图像和 state 都是在执行 `action[t]` 之前采集的。
 - **相机**：`cam_head` 是头部双目的左眼（640×480，fx ≈ 279.5）；`cam_left_wrist`、`cam_right_wrist` 是左、右腕相机（640×480，fx ≈ 314）。都按针孔模型渲染，没有加畸变，腕部主点的偏移也没有建模。
+- **可选深度与 2D Affordance 观测（`obs["vision"][<cam>]`）**：默认关闭以保持零额外开销。开启 `observation.vision.depth` / `OPENFLYWHEEL_COLLECT_DEPTH` 时，`TiledCaptureManager` / `MujocoCaptureManager` 启用 `distance_to_image_plane`，`ObsManager` 在 `obs["vision"][<cam>]` 注入 `depth`（`(H, W)` float32，单位 m）；开启 `observation.vision.affordance` / `OPENFLYWHEEL_COLLECT_AFFORDANCE` 时，基于物体实时位姿与 `affordance.json`（若同时有 `depth` 则做遮挡与前景裁切）注入 `obs["vision"][<cam>]["affordance"]`（含 `heatmap`、`heatmap_uint8`、`object_bbox_xyxy_norm`、`affordance_bbox_xyxy_norm`、`keypoints` 等）。`collect.py` 可直接消费 `obs["vision"]` 的 `depth` 与 `affordance`，或在未预计算时从 3D 回退投影。
 
 ### CAD 生成的 Aurora Lite / G1-WS 变体
 

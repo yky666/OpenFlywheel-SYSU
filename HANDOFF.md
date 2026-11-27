@@ -148,6 +148,11 @@ Latest full CPU gate passed 635 tests, 14 skipped and 420 subtests on 2026-11-17
 
 ## 最近任务
 
+- **2026-11-27 · OpenFlywheel v2026.11.27**：本地两父提交合并学校平台部署基线与上游 `9e58051`，集成 Affordance、Sharpa、19D/61D、深度录制、导出和资产转换。
+  保留平台原有资产许可检查、布料声明式 body 特征、结构化运动审核和原专家版本。Ruff 与任务清单已核对。
+  全量 CPU 检查记录在运行目录 `full-merged2.log`。发布前核对全部检查及既有 Aurora/Dex1/Wuji 路由。
+
+
 ### 2026-11-17 Dex1 five-task retiming and upright rack insertion
 - Branch feat/aurora-task-experts-20261116 / draft PR10 implements native physical retiming across 25 scene/task pairs. Office/Shenzhen/Lab cup native task acceptance passed in 728/775/701 controls (1.70x/1.70x/1.92x). No >=2x full success yet. Legacy scale-less traces fail the old independent-rate audit, so these receive no full QA credit; trace-bound 2.5x candidates are running. School cup stalled at an actual 82-degree tilt because this adapter had capped roll at 115 degrees; the original expert allows 150 degrees and is now restored with a regression test.
 - Shared repairs cover native shoulder ranges, collision-aware phone IK/offset hover and bounded tilted withdrawal, cup local-IK recovery, cap forearm redundancy/body entry/separation, and rack joint-space carry. School cap completed two turns and native release, then its moving bottle neck exceeded a stale world-frame support height by 28 micrometres. Support validation now uses the bottle reference frame with the same original bounds; native revalidation is pending. School rack grasp passed 30 stable controls but loaded rotation slipped at control 912; opt-in post-lift pressure ramp and regression were ported from donor 8c6e25e1. Folder default placement follows each table edge; private candidate stations move Office/Lab/Shenzhen 6 cm back and remain unvalidated for platform registration. Shared entry waypoints from a real School grasp passed 14,072 offline CAD samples on the new reset and are recertified before every reuse. Low Office grasp adds a zero-yaw proposal. Phone support-plane 0.2-degree pre-release prediction is diagnostic; actual final cavity, support contact and released-stability criteria still decide acceptance. School phone needs a candidate initial box shift of +8 cm in Y for a collision-free transfer endpoint; complete native placement is pending.
