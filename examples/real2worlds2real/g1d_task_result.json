@@ -1,0 +1,53 @@
+{
+  "status": "native_task_passed",
+  "date": "2026-11-29",
+  "robot": "platform g1d / G1-D Dex1-1",
+  "expert_run": "/data2/yangkaiyuan/real2worlds2real_20261129/attempt33",
+  "server_artifact_root": "/data2/yangkaiyuan/real2worlds2real_20261129",
+  "overview_video": "/data2/yangkaiyuan/real2worlds2real_20261129/g1d_nesting_overview.mp4",
+  "overview_video_sha256": "a9d90638839ea66cbd8e46ff0e867d1f9c6a3c226cff0c029f6f6a27c4ef4f7a",
+  "expert_audit": {
+    "passed": true,
+    "controls": 1257,
+    "native_duration_seconds": 41.90000218525529,
+    "decoded_video_frames": 1257,
+    "native_force_held_lift_frames": 407,
+    "final_stable_frames": 415,
+    "final_inserted_m": 0.09882288031428133,
+    "final_tilt_deg": 0.03247936932969015,
+    "replay_max_joint_state_error": null,
+    "robot_asset": "g1d",
+    "source_asset_hashes_verified": 8,
+    "video_sha256": "93858082fa090af36e8e6d723b6d8690d0c48568563661d40d9ea6eb6795c65c",
+    "scope": "native simulation task and source-bound action replay; no physical-robot or policy-training claim"
+  },
+  "native_physics_hz": 240,
+  "control_video_hz": 30,
+  "playback_speed": 1,
+  "attachments": false,
+  "post_initialization_cup_pose_commands": false,
+  "replication_scope": "Authored G1-D expert using upstream original cups; not upstream withheld task policy",
+  "repository_checks": {
+    "ruff": "passed",
+    "contact_lifecycle_regressions": "3 passed",
+    "full_check": "blocked: isolated sparse checkout has no initialized BanzhiFlywheelWeb submodule"
+  },
+  "replay_run": "/data2/yangkaiyuan/real2worlds2real_20261129/replay34",
+  "replay_audit": {
+    "passed": true,
+    "controls": 1257,
+    "native_duration_seconds": 41.90000218525529,
+    "decoded_video_frames": 1257,
+    "native_force_held_lift_frames": 407,
+    "final_stable_frames": 415,
+    "final_inserted_m": 0.09882288031428133,
+    "final_tilt_deg": 0.03247936932969015,
+    "replay_max_joint_state_error": 0.0,
+    "robot_asset": "g1d",
+    "source_asset_hashes_verified": 8,
+    "video_sha256": "7898ff474a2c8ccefddf4652012dc88cb1808c10afcf5c9c4a0c282b834a5b54",
+    "scope": "native simulation task and source-bound action replay; no physical-robot or policy-training claim"
+  },
+  "complete_video": "/data2/yangkaiyuan/real2worlds2real_20261129/g1d_nesting_complete.mp4",
+  "complete_video_sha256": "ed7eec9a00a5e8b1a62089a01f147400d07dbed289abf2bc70eb79ffe24983d2"
+}

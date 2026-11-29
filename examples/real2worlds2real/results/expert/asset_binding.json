@@ -1,0 +1,22 @@
+{
+  "robot_usd": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/usd/g1d_dex1.usd",
+  "robot_asset": "g1d",
+  "physical_gpu_index": 0,
+  "gripper": "Dex1-1",
+  "upstream_asset": "/home/yangkaiyuan/BanzhiFlywheel-local-cache/real2worlds2real_20261129/assets/nesting-cups.usdz",
+  "cup_geometry_and_physics_unchanged": true,
+  "attachment_constraints": false,
+  "layout_adapted": true,
+  "control_hz": 30,
+  "physics_hz": 240,
+  "sha256": {
+    "/home/yangkaiyuan/BanzhiFlywheel-local-cache/real2worlds2real_20261129/assets/nesting-cups.usdz": "294dadf77899ab9cbb72e1db4ef501d090d3b2bb217f3a635130f87709c080c8",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/g1d_dex1.urdf": "527bc264afa6ac7a805e5a44aea2680f036538675fceaca68196cdf651bcd8c6",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/physics_contract.json": "42c71b9252eb845e1cafdd611cc1c703f67c50c6d17363b4874ca2160a446e62",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/usd/g1d_dex1.usd": "97f22e43809f03eefff0b63015e00cf255b0a6e659601f110b2657407c1c09d1",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/usd/configuration/g1d_dex1_base.usd": "204fe627aec1a043cc4ad183bc6717d7ac25dbf82f73f0f4794aaa90d97a8b38",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/usd/configuration/g1d_dex1_physics.usd": "b607a1bcbb4906df48aa9667368c3e6e0f75b581f1cb74b53e99f714599f9a0d",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/usd/configuration/g1d_dex1_robot.usd": "d9080715882579d065516981aac6a57bc532725a41b52cf36f8bdc4866bd56f5",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d/usd/configuration/g1d_dex1_sensor.usd": "2a3a76558f8524fe22488fecc75b4ca7430bab848684da2264f33f9902c8b14b"
+  }
+}

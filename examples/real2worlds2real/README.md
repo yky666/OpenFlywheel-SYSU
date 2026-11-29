@@ -4,7 +4,9 @@ Paper: https://arxiv.org/abs/2611.31098
 Upstream: https://github.com/real2worlds2real/real2worlds2real
 Pinned revision: `16f23f194c400220c5907fc5b446606676bd5fbf` (2026-11-29 inspection).
 
-This example installs the three public Python packages and checks the supplied nesting-cups scene with Isaac Sim 5.1. It does not replace BanzhiFlywheel, modify its shared assets, register an expert, or establish reproduction of the paper's task results. Upstream omits task-specific policy backends; G1-D station integration remains future work.
+This standalone example adapts the original nesting-cups scene to the platform-registered G1-D/Dex1-1 robot in Isaac Sim5.1. `g1d_nest.py` executes native motor-controlled grasp, lift, transfer, upright correction, insertion, release and vertical-clearance retreat. `g1d_task_result.json` identifies the qualified run and complete video; the result/asset binding/audit are kept beside it in `results/`.
+
+Upstream's task-specific policy backends are not public. This is an authored G1-D expert adaptation, not reproduction of the paper's policy. The three upstream packages and their bounded tool checks remain available below. The example is independent of Bench and does not modify platform registrations or shared robot/cup assets.
 
 ## Installed on 21197
 
@@ -47,6 +49,45 @@ The native script uses the original USDZ and steps120times at120Hz. It records a
 
 ## Validation on 2026-11-29
 
-All four CLI entrypoints passed; workflow init/status/next passed. Native Isaac Sim5.1 loaded2rigid bodies and3collision prims, completed120physics steps, and recorded finite final transforms. `validation.json` preserves the bounded results. The example scripts pass Ruff lint/format, all1798 source hashes verify, and deployment refuses to overwrite an existing snapshot. The repository-wide check was attempted and stopped because this sparse isolated checkout has no initialized BanzhiFlywheelWeb submodule; it is not reported as passing. Full BanzhiFlywheel integration and paper-policy reproduction are not completed. The shared data volume was nearly full, so this example lives on the separate home-volume cache; it does not delete anyone else's data.
+All four CLI entrypoints passed; workflow init/status/next passed. Native Isaac Sim5.1 loaded2rigid bodies and3collision prims, completed120physics steps, and recorded finite final transforms. `validation.json` preserves the bounded results. The example scripts pass Ruff lint/format, all1798 source hashes verify, and deployment refuses to overwrite an existing snapshot. The repository-wide check was attempted and stopped because this sparse isolated checkout has no initialized BanzhiFlywheelWeb submodule; it is not reported as passing. Paper-policy reproduction is outside this standalone native-task adaptation. The shared data volume was nearly full, so this example lives on the separate home-volume cache; it does not delete anyone else's data.
 
-Recommended next integration: wrap one existing accepted BanzhiFlywheel task in the upstream station factory, preserving registered G1-D I/O, asset identities, contact checks and success rules; establish native action replay before policy development. New observation-driven reconstructions additionally need calibrated captures and their own geometry/physics evidence.
+## G1-D native nesting task
+
+`g1d_nest.py` is the task adaptation, not a CLI demonstration. It references the platform's existing `shared-assets/Assets/Robots/g1d/usd/g1d_dex1.usd`, uses the corresponding URDF for bounded IK, and applies the registered G1-D/Dex1 drive settings and collision filters. Both original cups keep their geometry, mass, SDF colliders and materials. Only their initial worktable placement is adapted. No attachment, cup pose reset after initialization, or scripted cup trajectory is used.
+
+The expert pinches the blue cup's rim using real opposing pads, lifts it, transfers it over the white cup, corrects measured cup tilt, inserts62mm below the receiving rim, opens the fingers and withdraws. Native contact and gravity complete seating. Qualification requires15 consecutive held-lift frames with positive bilateral native impulses, at least51mm insertion, lateral error below22mm, both cups upright within5degrees, white-cup displacement below10mm, a released hand, positive native cup-support evidence and30 stable frames. A proven support receipt remains valid during PhysX sleep only while that exact contact remains active; CONTACT_LOST invalidates it. The three contact-lifecycle regressions cover this behavior.
+
+```bash
+B="$HOME/BanzhiFlywheel-data"
+R="$HOME/BanzhiFlywheel-local-cache/real2worlds2real_20261129"
+E="$R/integration/examples/real2worlds2real"
+OUT="/data2/yangkaiyuan/real2worlds2real_20261129/my_fresh_run"
+env -u CUDA_VISIBLE_DEVICES R2W_GPU_INDEX=1 "$B/envs/RoboDojo/bin/python" "$E/g1d_nest.py" \
+  --asset "$R/assets/nesting-cups.usdz" \
+  --robot-root "$B/shared-assets/Assets/Robots/g1d" --output "$OUT" --capture
+"$B/envs/RoboDojo/bin/python" "$E/audit_g1d_nest.py" "$OUT"
+```
+
+Choose a GPU with sufficient free memory; the output directory must be new. Each run keeps `result.json`, `trace.json`, native contacts, an asset/hash binding, the scene layer and full video. Replays use the exact recorded motor targets and recheck native completion rather than calling the expert again:
+
+```bash
+env -u CUDA_VISIBLE_DEVICES R2W_GPU_INDEX=1 "$B/envs/RoboDojo/bin/python" "$E/g1d_nest.py" \
+  --asset "$R/assets/nesting-cups.usdz" \
+  --robot-root "$B/shared-assets/Assets/Robots/g1d" \
+  --output /data2/yangkaiyuan/real2worlds2real_20261129/my_fresh_replay \
+  --replay "$OUT/trace.json" --capture
+```
+
+The native solver advances at240Hz, with eight physical steps per30Hz motor control. The recorder captures one actual viewport frame per control; a frame-count mismatch fails qualification. Select `--view detail` for a close view, or omit it for the full robot view. Each process records one camera. No frame interpolation, playback speed change or cup pose playback is used.
+
+Dex1-1 uses the platform's common-motor lag limiter: both fingers receive the same target, at most2mm beyond the lagging measured finger while closing. The cup layout leaves the other cup outside the gripper's initial approach. Asset and controller snapshots remain separate from failed candidates. This is one authored simulation worktable; it does not establish scene reconstruction, learned policy performance or hardware validity.
+
+Current artifact entry: `~/BanzhiFlywheel-local-cache/real2worlds2real_20261129/results` (a symlink to the user-owned `/data2/yangkaiyuan/real2worlds2real_20261129`). Legacy attempts are diagnostic only; qualified evidence and video are identified by `g1d_task_result.json` in this example directory.
+
+## Completed native task
+
+The qualified expert run is `run_artifacts/attempt33`:1257 controls /41.9seconds /1257 decoded video frames at1x. The blue cup reaches98.823mm insertion with0.0325degree tilt, stays stable415frames, and the hand finishes fully released and clear. Native positive bilateral pad forces prove407 held-lift frames. No forbidden robot/table or robot/receiving-cup contact is recorded. `results/expert/` preserves the actual result, independent audit, source-asset bindings and frozen controller hashes; `results/final.jpg` shows the completed state.
+
+Full traces, original frames, USD scene, diagnostics and videos remain under the server artifact directory via ignored `run_artifacts/`; they are not vendor assets committed to Git. The full-body video is `run_artifacts/g1d_nesting_overview.mp4`. `g1d_task_result.json` is the authoritative artifact manifest. Earlier attempts include known failed recording clocks and withdrawal collisions and must not be substituted for this qualified run.
+
+Recorded-motor replay `run_artifacts/replay34` independently passes the same task and1257-frame audit. Its maximum joint-state deviation is recorded in `results/replay/independent_audit.json`. The combined full-body plus close-view video is `run_artifacts/g1d_nesting_complete.mp4` (41.9s,30fps,1x).

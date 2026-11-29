@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "controls": 1257,
+  "native_duration_seconds": 41.90000218525529,
+  "decoded_video_frames": 1257,
+  "native_force_held_lift_frames": 407,
+  "final_stable_frames": 415,
+  "final_inserted_m": 0.09882288031428133,
+  "final_tilt_deg": 0.03247936932969015,
+  "replay_max_joint_state_error": null,
+  "robot_asset": "g1d",
+  "source_asset_hashes_verified": 8,
+  "video_sha256": "93858082fa090af36e8e6d723b6d8690d0c48568563661d40d9ea6eb6795c65c",
+  "scope": "native simulation task and source-bound action replay; no physical-robot or policy-training claim"
+}

@@ -1,6 +1,7 @@
-## 2026-11-29 Real2Worlds2Real supplementary example
-Branch examples/real2worlds2real-20261129 pins upstream16f23f194c400220c5907fc5b446606676bd5fbf and adds standalone deploy/native-smoke scripts under examples/real2worlds2real. Installed privately in ~/BanzhiFlywheel-local-cache/real2worlds2real_20261129 because the shared data volume is nearly full.
-All four public CLIs and workflow init/status/next pass. Original nesting-cups USDZ loads in Isaac Sim5.1 and completes120physics steps with finite states (2bodies/3collision prims). No task controller, training, G1-D integration or paper-result reproduction claimed; full gate limitations are in the example validation record. Existing platform/shared assets remain unchanged.
+## 2026-11-29 G1-D original-cups nesting standalone example
+Branch `examples/real2worlds2real-20261129`; entry `examples/real2worlds2real/README.md`, authoritative evidence `g1d_task_result.json` and `results/`.
+Platform G1-D/Dex1-1 references original assets; common-motor finger coupling and vertical-clearance withdrawal fix the actual task. Native expert attempt33 passed1257controls/41.9s,415stableframes; full video1257frames; native recorded-action replay also passes with0joint-state error, combined overview/detail video ready. No attachments or cup pose playback.
+Ruff and3contact-lifecycle regressions pass. Full repository gate stops at absent BanzhiFlywheelWeb submodule in this isolated sparse worktree. Large native artifacts: `/data2/yangkaiyuan/real2worlds2real_20261129` via example `run_artifacts/`; this authored expert does not claim paper-policy reproduction.
 
 # Project Handoff
 
