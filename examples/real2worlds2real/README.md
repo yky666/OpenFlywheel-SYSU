@@ -115,3 +115,30 @@ The four-channel `tactile_contacts.jsonl` associates native gel contact impulses
 See [IMPORT_GUIDE.md](IMPORT_GUIDE.md) for the actual expert inventory, existing native-action replay, external scene requirements and the adapters still needed for generic CSV/LeRobot or human-video input.
 
 Aurora full-body expert capture `run_artifacts/aurora05` and close-view native motor replay `run_artifacts/aurora06` both pass task, contact and1301-frame video audits. Motor targets and measured joint states match exactly (maximum differences0); `results/aurora_video_alignment.json` binds the two views. The full43.367s/1x/30fps side-by-side video is `run_artifacts/aurora_nesting_complete.mp4`; `aurora_task_result.json` includes its SHA256.
+
+## Registered-room nesting pilot (not a five-task transfer acceptance)
+
+`registered_scenes.json` binds the office, counter, Shanghai lab, measured school_v2 source (task validation pending) and Shenzhen lab to the platform Room assets. `scene_inputs/` freezes their original robot setup configs. Room collision geometry is retained; the demonstration cube is not added. Task cup placement is transformed relative to the registered robot base. The older pilot adapted school lift for cup reach. The current measured school_v2 binding instead retains its supplied zero-lift/calibration setup and requires new per-task validation.
+
+Initialization applies and settles the robot posture while cups are inactive, then activates the untouched dynamic cups and lets gravity settle them before the episode. This avoids cup impulses from the imported robot's reset posture. The counter starts20mm above its tabletop and settles naturally. No object pose/velocity is commanded during the episode. The5mm-higher Dex1-1 candidate did not resolve all contact checks and is not a qualified universal grasp. The successful insertion, opening,120mm vertical clearance and lateral retreat stages remain shared.
+
+```bash
+RUN="/data2/yangkaiyuan/my_fresh_nesting_suite"
+"$B/envs/RoboDojo/bin/python" "$E/run_registered_suite.py" \
+  --output-dir "$RUN" --platform-root "$B" \
+  --asset "$R/assets/nesting-cups.usdz" --gpus 0,1 --max-per-gpu 2
+```
+
+The queue freezes sources, verifies native task/contact QA and encodes complete H264 videos. Resume with `--plan <suite_state.json> --source-dir <frozen source>` instead of `--output-dir`. The pilot case state remains in `run_artifacts/five_scenes/suite_state.json`. It was not fully qualified and is not evidence that the five existing Bench tasks have transferred.
+
+For rendering efficiency, the suite advances seven native physics-only ticks and one rendered tick per control. Every tick is asserted at240Hz; controls and both viewport videos remain30Hz/1x. The two camera readbacks are captured from the same physical step, with no action replay, retiming or interpolation used for the paired views.
+
+## Existing Bench expert reuse and corrected task scope
+
+The requested platform tasks are phone placement, bottle-cap unscrewing, cup-to-cup bean pouring, folder insertion into the rack, and two towel folds. The nesting example is separate. `expert_reuse_catalog.json` records actual source-adapter entry points and gaps, rather than claiming arbitrary-gripper migration or25/25 qualification.
+
+The platform source checkout already has task-specific Aurora pouring/phone/unscrew/cloth adapters. The existing folder executor still selects flat desktop folder return, not the rack-insertion task; the latter's hand-bound audit also contains Dex-specific geometry selection. Both dispatch and contact geometry QA need explicit adaptation before it counts as rack transfer. One archived office Aurora pouring case has native and standard-QA success; it does not establish the rest of the matrix.
+
+School is now bound to the user's measured `real_scene4_school_v2` from `liujzh33/G1-D-sysu` at11f05aa4. Its room/table dependencies load without missing assets;14 colliders are present. Table height is0.758m and robot/camera setup follows the new source. The source is imported privately; shared platform assets are not overwritten and new-task validation is pending. Older four-panel school videos cannot qualify this revision. Source intake evidence is in `results/school_v2/source_validation.json`.
+
+`registered_room_pilot_state.json` preserves the stopped nesting pilot honestly. It is separate from five-task expert reuse, and its old-school videos do not qualify measured school_v2. No new nesting jobs are being dispatched.

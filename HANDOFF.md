@@ -1,7 +1,7 @@
-## 2026-11-29 G1-D Dex1-1 / Aurora Lite V7 cup nesting independent example
-Branch `examples/real2worlds2real-20261129`; entries `examples/real2worlds2real/README.md`, `g1d_task_result.json`, `aurora_task_result.json`, `IMPORT_GUIDE.md`.
-Dex1-1 expert/replay passed1257controls/41.9s; Aurora V7 reuses task stages with registered TCP, inverse opening convention and bounded preload: native/captured expert1301controls/43.367s,415stableframes. Gel/cup overlaps<0.09mm, no shell/receiving-cup collision; four-channel native contact records retained. Aurora full-body capture and near-view replay both pass, state error0, combined video ready. No attachments or object pose playback.
-Ruff,3contact lifecycle regressions and frozen Dex kinematics comparison pass; full gate stops at missing Web submodule. Large videos/traces: `/data2/yangkaiyuan/real2worlds2real_20261129` via ignored example `run_artifacts/`; shared assets unchanged, no calibrated hardware or upstream withheld-policy claim.
+## 2026-11-29 Measured school_v2 source and five-task expert reuse scope
+Entry `examples/real2worlds2real/{expert_reuse_catalog.json,registered_room_pilot_state.json,README.md}` on `examples/real2worlds2real-20261129`. User corrected scope to phone, unscrew, bean pour, folder-rack insertion and towel twofold; stopped new cup-nesting scheduling and preserved partial pilot results without claiming10/10 or25/25.
+New school source `liujzh33/G1-D-sysu@11f05aa4` imported privately under `/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4`;0.758m tabletop, updated stand/head camera,14colliders and no unresolved dependencies. Active example school binding now references measured v2; shared assets unchanged, new task qualification pending.
+Existing platform Aurora adapters reuse original pouring/phone/unscrew/cloth experts. Folder adapter currently selects desktop return, not rack insertion; rack dispatch and Dex-specific hand QA need adaptation. Archived office bean-pour case has native+standardQA success; no all25 qualification claim. Ruff/support-ledger tests and scene hashes checked; full gate limited by missing Web submodule.
 
 # Project Handoff
 

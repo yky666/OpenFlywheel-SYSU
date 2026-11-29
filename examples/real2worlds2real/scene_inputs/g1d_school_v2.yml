@@ -1,0 +1,54 @@
+robots:
+- robot_type: arm
+  robot_name: g1d
+  coupled: true
+  need_planner: false
+  default_root_pos:
+  - -0.032
+  - -0.7572
+  - 0.1055
+  default_root_rot:
+  - 0.7119
+  - 0
+  - 0
+  - 0.70228
+  camera_override:
+    cam_head:
+      type: g1d_calib_head_left
+      pos:
+      - 0.0421
+      - 0.0272
+      - 0.4904
+      ori:
+      - 0.6727
+      - 0.2453
+      - -0.2291
+      - -0.6594
+    cam_head_right:
+      type: g1d_calib_head_right
+      pos:
+      - 0.0421
+      - -0.0324
+      - 0.4904
+      ori:
+      - 0.6727
+      - 0.2453
+      - -0.2291
+      - -0.6594
+  init_joint_pos:
+    LZ_mt_Joint: 0.0
+    LZ_it_Joint: 0.0
+    left_shoulder_pitch_joint: 0.194
+    left_shoulder_roll_joint: -0.046
+    left_shoulder_yaw_joint: -0.214
+    left_elbow_joint: -0.315
+    left_wrist_roll_joint: -0.029
+    left_wrist_pitch_joint: -0.249
+    left_wrist_yaw_joint: 0.119
+    right_shoulder_pitch_joint: 0.201
+    right_shoulder_roll_joint: 0.026
+    right_shoulder_yaw_joint: 0.158
+    right_elbow_joint: -0.308
+    right_wrist_roll_joint: 0.026
+    right_wrist_pitch_joint: -0.28
+    right_wrist_yaw_joint: 0.055

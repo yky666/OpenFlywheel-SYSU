@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/liujzh33/G1-D-sysu",
+  "commit": "11f05aa4fb4fbb2629a93d0e428ea1af7e6c616d",
+  "scene_id": "real_scene4_school_v2",
+  "room_file": "/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4/source/Assets/Room/real_scene4_v2/real_scene4_v2.usd",
+  "room_sha256": "606a579ddda2463d3bfdc4edf5865d3b2716838c4b73e0eeded82b4aed83da96",
+  "usd_loaded": true,
+  "units_m": 1.0,
+  "up_axis": "Z",
+  "unresolved_assets": [],
+  "collision_count": 14,
+  "table": {
+    "top_z": 0.758,
+    "length": 1.1,
+    "width": 0.6,
+    "front_y": -0.3,
+    "thick": 0.025
+  },
+  "platform_shared_assets_modified": false,
+  "native_task_validation": false
+}

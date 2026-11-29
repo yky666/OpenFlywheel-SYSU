@@ -12,8 +12,9 @@ def audit(run):
     trace = json.loads((run / "trace.json").read_text())
     samples = json.loads((run / "contact_samples.json").read_text())
     assert result["passed"], result.get("error")
-    assert binding["robot_asset"] == "g1d_aurora_lite_ws"
-    assert binding["gripper"] == "Aurora Lite V7"
+    assert binding["robot_asset"] in ["g1d", "g1d_aurora_lite_ws"]
+    aurora = binding["robot_asset"] == "g1d_aurora_lite_ws"
+    assert binding["gripper"] == ("Aurora Lite V7" if aurora else "Dex1-1")
     assert not result["forbidden_contacts"]
     pad_names = binding["contact_pad_links"]
     pad_samples = [
@@ -63,20 +64,22 @@ def audit(run):
     assert cup_samples
     cup_penetration = max(0.0, -min(r["separation_m"] for r in cup_samples))
     assert cup_penetration <= 0.00025, ("Cup-cup penetration", cup_penetration)
-    tactile = [
-        json.loads(line)
-        for line in (run / "tactile_contacts.jsonl").read_text().splitlines()
-    ]
-    assert len(tactile) == len(trace)
-    for row, sensor in zip(trace, tactile):
-        assert (
-            row["step"] == sensor["frame_id"]
-            and row["physics_time_s"] == sensor["time_s"]
-        )
-        assert len(sensor["channels"]) == 4
-        assert np.allclose(
-            sensor["impulse_ns"], row["tactile_impulses_ns"], atol=0, rtol=0
-        )
+    tactile = []
+    if aurora:
+        tactile = [
+            json.loads(line)
+            for line in (run / "tactile_contacts.jsonl").read_text().splitlines()
+        ]
+        assert len(tactile) == len(trace)
+        for row, sensor in zip(trace, tactile):
+            assert (
+                row["step"] == sensor["frame_id"]
+                and row["physics_time_s"] == sensor["time_s"]
+            )
+            assert len(sensor["channels"]) == 4
+            assert np.allclose(
+                sensor["impulse_ns"], row["tactile_impulses_ns"], atol=0, rtol=0
+            )
     return dict(
         passed=True,
         robot=binding["robot_asset"],
@@ -88,7 +91,7 @@ def audit(run):
             (r["separation_m"] for r in shells), default=None
         ),
         tactile_frames=len(tactile),
-        tactile_channels=4,
+        tactile_channels=4 if aurora else 0,
         tactile_mode="Native rigid-gel contacts, not calibrated optical tactile images",
         expected_cup_support_contact=True,
         attachment_constraints=False,

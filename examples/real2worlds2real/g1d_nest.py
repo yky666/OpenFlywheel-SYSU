@@ -12,17 +12,41 @@ from scipy.spatial.transform import Rotation
 from g1d_kinematics import Kinematics
 from nest_acceptance import NativeSupportLedger
 from robot_profile import load_profile, fixed_assembly_pairs
+from scene_profile import load_scene
 
 p = argparse.ArgumentParser()
 p.add_argument("--output", type=Path, required=True)
 p.add_argument("--asset", type=Path, required=True)
 p.add_argument("--robot-root", type=Path, required=True)
 p.add_argument("--capture", action="store_true")
+p.add_argument(
+    "--scene", choices=["office", "counter", "shanghai", "school", "shenzhen"]
+)
+p.add_argument("--platform-root", type=Path)
+p.add_argument("--dual-view", action="store_true")
+p.add_argument("--render-stride", type=int, choices=[1, 8], default=1)
 p.add_argument("--robot-variant", choices=["dex1", "aurora"], default="dex1")
 p.add_argument("--replay", type=Path)
 p.add_argument("--view", choices=["overview", "detail"], default="overview")
 args = p.parse_args()
 profile = load_profile(args.robot_root, args.robot_variant)
+platform_root = args.platform_root or args.robot_root.parents[3]
+scene_profile = load_scene(platform_root, args.scene)
+heading_delta = Rotation.from_euler(
+    "z", (scene_profile["root_yaw_deg"] - 90) if scene_profile else 0, degrees=True
+)
+
+
+def task_frame(point):
+    if scene_profile is None:
+        return np.asarray(point, dtype=float)
+    return (
+        np.asarray(scene_profile["root_position"])
+        + heading_delta.apply(np.asarray(point) - [0, -0.76, 0.1115])
+        + [0, 0, scene_profile["table_top_z"] - 0.75]
+    )
+
+
 out = args.output
 out.mkdir(parents=True, exist_ok=False)
 from isaacsim import SimulationApp
@@ -79,23 +103,66 @@ for name in ["Plinth"]:
         q.SetActive(False)
 blue = "/World/Example/Objects/blue_cup"
 white = "/World/Example/Objects/white_cup"
-table = 0.75
-for path, position in [(blue, [0.13, -0.43, table]), (white, [0.23, -0.34, table])]:
+table = scene_profile["table_top_z"] if scene_profile else 0.75
+for path, position in [
+    (blue, task_frame([0.13, -0.43, 0.75])),
+    (white, task_frame([0.23, -0.34, 0.75])),
+]:
     x = UsdGeom.Xformable(stage.GetPrimAtPath(path))
     x.ClearXformOpOrder()
+    position = np.array(position, dtype=float)
+    position[2] += (
+        scene_profile.get("initial_drop_clearance_m", 0.0) if scene_profile else 0.0
+    )
     x.AddTranslateOp().Set(Gf.Vec3d(*position))
-# Table is the only newly authored support; no cup scale/material changes.
-top = UsdGeom.Cube.Define(stage, "/World/Table")
-top.CreateSizeAttr(1.0)
-top.AddTranslateOp().Set(Gf.Vec3d(0, -0.24, 0.725))
-top.AddScaleOp().Set(Gf.Vec3f(0.8, 0.8, 0.05))
-top.CreateDisplayColorAttr([(0.45, 0.38, 0.29)])
-UsdPhysics.CollisionAPI.Apply(top.GetPrim())
+scene_hashes = {}
+if scene_profile:
+    room = stage.DefinePrim("/World/RegisteredScene", "Xform")
+    room.GetReferences().AddReference(scene_profile["room_path"])
+    UsdGeom.Xformable(room).AddTranslateOp().Set(
+        Gf.Vec3d(*scene_profile["room_translation"])
+    )
+    room_source = Usd.Stage.Open(scene_profile["room_path"])
+    scene_hashes = {
+        layer.realPath: hashlib.sha256(Path(layer.realPath).read_bytes()).hexdigest()
+        for layer in room_source.GetUsedLayers()
+        if layer.realPath
+    }
+    scene_hashes.update(scene_profile["resolved_source_hashes"])
+    configuration = Path(__file__).with_name("registered_scenes.json")
+    scene_hashes[str(configuration)] = hashlib.sha256(
+        configuration.read_bytes()
+    ).hexdigest()
+    scene_evidence = dict(
+        scene_profile,
+        usd_layer_hashes=scene_hashes,
+        native_collision_paths=[
+            str(v.GetPath())
+            for v in Usd.PrimRange(room)
+            if v.HasAPI(UsdPhysics.CollisionAPI)
+        ],
+        synthetic_support_added=False,
+    )
+    (out / "scene_binding.json").write_text(
+        json.dumps(scene_evidence, ensure_ascii=False, indent=2)
+    )
+else:
+    # Table is the only newly authored support; no cup scale/material changes.
+    top = UsdGeom.Cube.Define(stage, "/World/Table")
+    top.CreateSizeAttr(1.0)
+    top.AddTranslateOp().Set(Gf.Vec3d(0, -0.24, 0.725))
+    top.AddScaleOp().Set(Gf.Vec3f(0.8, 0.8, 0.05))
+    top.CreateDisplayColorAttr([(0.45, 0.38, 0.29)])
+    UsdPhysics.CollisionAPI.Apply(top.GetPrim())
 robot_prim = stage.DefinePrim("/World/Robot", "Xform")
 robot_usd = args.robot_root / "usd" / profile.usd_name
 robot_prim.GetReferences().AddReference(str(robot_usd))
-root_position = np.array([0.0, -0.76, 0.1115])
-root_rotation = Rotation.from_euler("z", 90, degrees=True)
+root_position = np.array(
+    scene_profile["root_position"] if scene_profile else [0.0, -0.76, 0.1115]
+)
+root_rotation = Rotation.from_euler(
+    "z", scene_profile["root_yaw_deg"] if scene_profile else 90, degrees=True
+)
 x = UsdGeom.Xformable(robot_prim)
 x.ClearXformOpOrder()
 x.AddTranslateOp().Set(Gf.Vec3d(*root_position))
@@ -245,7 +312,19 @@ def callback(headers, data):
                     ],
                 )
             )
-        if "/Robot/" in a + b and ("/World/Table" in a + b or white in a + b):
+        room_contact = "/World/RegisteredScene" in a + b
+        robot_actor = a if "/Robot/" in a else b
+        scene_actor = b if "/Robot/" in a else a
+        allowed_wheel_floor = (
+            room_contact
+            and any(k in robot_actor.lower() for k in ["wheel", "agv_link"])
+            and any(k in scene_actor.lower() for k in ["floor", "ground"])
+        )
+        if (
+            "/Robot/" in a + b
+            and ("/World/Table" in a + b or white in a + b or room_contact)
+            and not allowed_wheel_floor
+        ):
             if minimum_separation < -0.001 or (
                 minimum_separation < 0.003 and impulse > 0.0001
             ):
@@ -295,6 +374,11 @@ for prim in stage.Traverse():
 (out / "physics_materials.json").write_text(
     json.dumps(material_evidence, indent=2, default=str)
 )
+# Bootstrap the robot without exposing cups to its imported zero/rest pose.
+# Cups enter the solver at their authored initial placement only after pose setup.
+if scene_profile:
+    for path in [blue, white]:
+        stage.GetPrimAtPath(path).SetActive(False)
 world.reset()
 names = robot.dof_names
 idx = {n: i for i, n in enumerate(names)}
@@ -304,11 +388,20 @@ for n in names:
         initial[n] = -1.0
     if "finger_joint" in n or "_jaw_joint" in n:
         initial[n] = profile.open_q
-initial.update(LZ_mt_Joint=0.035, LZ_it_Joint=0.035, Yaw_Joint=0.25)
+initial.update(
+    LZ_mt_Joint=scene_profile["task_lift"][0] if scene_profile else 0.035,
+    LZ_it_Joint=scene_profile["task_lift"][1] if scene_profile else 0.035,
+    Yaw_Joint=0.25,
+)
 q = np.array([initial[n] for n in names])
 robot.set_joint_positions(q)
 robot.set_joint_velocities(np.zeros_like(q))
 robot.apply_action(ArticulationAction(joint_positions=q))
+if scene_profile:
+    for _ in range(24):
+        world.step(render=True)
+    for path in [blue, white]:
+        stage.GetPrimAtPath(path).SetActive(True)
 root = np.eye(4)
 root[:3, :3] = root_rotation.as_matrix()
 root[:3, 3] = root_position
@@ -317,8 +410,10 @@ kin = Kinematics(
 )
 arm = [idx[n] for n in kin.names]
 fingers = [idx[n] for n in profile.jaw_names]
-rotation = Rotation.from_euler("z", 180, degrees=True) * Rotation.from_euler(
-    "y", 90, degrees=True
+rotation = (
+    heading_delta
+    * Rotation.from_euler("z", 180, degrees=True)
+    * Rotation.from_euler("y", 90, degrees=True)
 )
 from omni.kit.viewport.utility import get_active_viewport, capture_viewport_to_file
 
@@ -332,7 +427,11 @@ target = (
     Gf.Vec3d(0, -0.4, 0.75) if args.view == "overview" else Gf.Vec3d(0.13, -0.34, 0.85)
 )
 UsdGeom.Xformable(camera).MakeMatrixXform().Set(
-    Gf.Matrix4d(1).SetLookAt(eye, target, Gf.Vec3d(0, 0, 1)).GetInverse()
+    Gf.Matrix4d(1)
+    .SetLookAt(
+        Gf.Vec3d(*task_frame(eye)), Gf.Vec3d(*task_frame(target)), Gf.Vec3d(0, 0, 1)
+    )
+    .GetInverse()
 )
 from omni.kit.viewport.utility import get_active_viewport_window
 
@@ -343,10 +442,38 @@ viewport = get_active_viewport()
 viewport.updates_enabled = True
 viewport.camera_path = "/World/ReviewCamera"
 viewport.set_texture_resolution((960, 720))
+detail_viewport = None
+if args.dual_view:
+    from omni.kit.viewport.utility import create_viewport_window
+
+    detail_camera = UsdGeom.Camera.Define(stage, "/World/ContactCamera")
+    detail_camera.CreateFocalLengthAttr(35.0)
+    detail_camera.CreateClippingRangeAttr(Gf.Vec2f(0.01, 20.0))
+    UsdGeom.Xformable(detail_camera).MakeMatrixXform().Set(
+        Gf.Matrix4d(1)
+        .SetLookAt(
+            Gf.Vec3d(*task_frame([0.75, -0.05, 1.12])),
+            Gf.Vec3d(*task_frame([0.18, -0.37, 0.84])),
+            Gf.Vec3d(0, 0, 1),
+        )
+        .GetInverse()
+    )
+    detail_window = create_viewport_window(
+        "Native contact detail",
+        width=960,
+        height=720,
+        camera_path="/World/ContactCamera",
+    )
+    if detail_window is None:
+        raise RuntimeError("Cannot create contact-detail viewport")
+    detail_window.visible = True
+    detail_viewport = detail_window.viewport_api
+    detail_viewport.set_texture_resolution((960, 720))
+    detail_viewport.updates_enabled = True
 from pxr import UsdLux
 
 light = UsdLux.DomeLight.Define(stage, "/World/ReviewLight")
-light.CreateIntensityAttr(1200.0)
+light.CreateIntensityAttr(200.0 if scene_profile else 1200.0)
 (out / "frames").mkdir()
 
 
@@ -366,7 +493,10 @@ for _ in range(120):
 
 writer = (
     cv2.VideoWriter(
-        str(out / "complete.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 30, (960, 720)
+        str(out / "complete.mp4"),
+        cv2.VideoWriter_fourcc(*"mp4v"),
+        30,
+        (1920 if args.dual_view else 960, 720),
     )
     if args.capture
     else None
@@ -410,9 +540,20 @@ def emit(count=1):
         if writer is not None:
             image_path = out / "frames" / ("frame_%06d.png" % (stepno + 1))
             _capture = capture_viewport_to_file(viewport, str(image_path))
+            if args.dual_view:
+                detail_path = out / "frames" / ("detail_%06d.png" % (stepno + 1))
+                _detail_capture = capture_viewport_to_file(
+                    detail_viewport, str(detail_path)
+                )
 
-        for _ in range(8):
-            world.step(render=True)
+        for substep in range(8):
+            tick_start = world.current_time
+            world.step(
+                render=(substep % args.render_stride == args.render_stride - 1),
+                update_fabric=True,
+            )
+            if abs(world.current_time - tick_start - 1 / 240) > 1e-7:
+                raise RuntimeError("Native physics tick differs from240Hz")
         if abs(world.current_time - control_start_time - 1.0 / 30) > 1e-7:
             raise RuntimeError(
                 "A control did not consume exactly eight240Hz physics steps"
@@ -505,6 +646,16 @@ def emit(count=1):
                 if image_path.exists():
                     frame = cv2.imread(str(image_path))
                     if frame is not None:
+                        if args.dual_view:
+                            detail_frame = (
+                                cv2.imread(str(detail_path))
+                                if detail_path.exists()
+                                else None
+                            )
+                            if detail_frame is None:
+                                frame = None
+                                continue
+                            frame = np.hstack([frame, detail_frame])
                         break
             if frame is None:
                 raise RuntimeError("Native viewport readback unavailable")
@@ -584,11 +735,25 @@ try:
     else:
         emit(60)
         white_start = pose(white)[0]
+        if scene_profile:
+            for path, expected in [
+                (blue, task_frame([0.13, -0.43, 0.75])),
+                (white, task_frame([0.23, -0.34, 0.75])),
+            ]:
+                settled, _ = pose(path)
+                if (
+                    np.linalg.norm(settled[:2] - expected[:2]) > 0.005
+                    or abs(geometry(path)[0][2] - table) > 0.002
+                ):
+                    raise RuntimeError(
+                        "Initial cup layout is not settled on the registered worktop: "
+                        + path
+                    )
         lo, hi = geometry(blue)
         grab = (lo + hi) / 2
-        grab[2] = hi[2] - 0.003
+        grab[2] = hi[2] + (0.002 if args.robot_variant == "dex1" else -0.003)
         # Pinch the near rim wall: one actual pad inside, the other outside.
-        grab[1] = hi[1] - 0.002
+        grab[:2] += heading_delta.apply([0, (hi[1] - lo[1]) / 2 - 0.002, 0])[:2]
         move([grab[0], grab[1], grab[2] + 0.15], 120, "hover")
         move(grab, 90, "descend")
         phase = "close"
@@ -641,7 +806,7 @@ try:
         # Clear both full finger carriers vertically before any lateral retreat.
         # A diagonal 10mm rise swept the inner finger through the cup rim.
         move(place + [0, 0, 0.12], 90, "lift_clear")
-        move(place + [0, -0.10, 0.12], 120, "withdraw")
+        move(place + heading_delta.apply([0, -0.10, 0.12]), 120, "withdraw")
         phase = "settle_nested"
         emit(150)
         if stable < 30:
@@ -704,6 +869,10 @@ finally:
         "tcp_offset_m": list(profile.tcp),
         "contact_pad_links": list(profile.pad_links),
         "physics_hz": 240,
+        "scene": args.scene,
+        "robot_initialized_before_cup_activation": bool(scene_profile),
+        "dual_view": args.dual_view,
+        "render_stride": args.render_stride,
         "sha256": {
             str(p): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in [
@@ -720,6 +889,7 @@ finally:
             ]
         },
     }
+    bindings["sha256"].update(scene_hashes)
     (out / "asset_binding.json").write_text(json.dumps(bindings, indent=2))
     print("RESULT", json.dumps(result), flush=True)
     app.close()

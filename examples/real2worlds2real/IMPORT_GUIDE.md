@@ -12,6 +12,12 @@
 
 专家的可复用部分是任务阶段与相对物体的目标位姿。更换末端后，URDF、TCP、指垫、开合方向和碰撞外形都要重新绑定，再求解关节轨迹；不能把 Dex1-1 的关节数组直接交给极光 Lite。
 
+## 已接入的五个登记场景
+
+`--scene office|counter|shanghai|school|shenzhen` 会加载平台共享 Room USD、原有桌面/房间碰撞体和灯光；`--dual-view` 在同一个原生回合中同步录制全景与接触近景。场景绑定、桌高、机器人站位、登记升降与任务升降分别留档在 `scene_binding.json`。学校当前绑定卷尺实测 school_v2，新版任务验收尚未完成；旧四面绿幕视频不能作为新版通过证据。工作站配置已复制到本例 `scene_inputs/`，运行不依赖另一个 Bench checkout。
+
+`run_registered_suite.py --output-dir <全新目录> --platform-root <平台目录> --asset <杯子USDZ>` 会冻结本例源文件并对两种夹爪、五个场景排队运行，输出原速完整视频、逐项验收和 `index.html`。仅在指定GPU有足够显存时启动，现有任务不会被终止。
+
 ## 导入自有场景
 
 可以实现。当前 `--asset` 已经按 USD 引用方式加载完整杯子源场景，保留原网格、SDF、质量和材质。本示例有意约定 `/World/Objects/blue_cup` 与 `white_cup` 的对象路径，并自行设置初始布局；它不是任意场景的一键导入器。

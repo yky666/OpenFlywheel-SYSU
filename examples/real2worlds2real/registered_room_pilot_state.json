@@ -1,0 +1,90 @@
+{
+  "status": "stopped_after_task_scope_correction",
+  "all_ten_qualified": false,
+  "school_scene_used": "real_scene4_school (legacy, not the new measured v2)",
+  "passed": 7,
+  "cases": [
+    {
+      "scene": "school",
+      "variant": "aurora",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/school_aurora_v4",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v4",
+      "error": null
+    },
+    {
+      "scene": "office",
+      "variant": "dex1",
+      "status": "failed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/office_dex1_v5",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5",
+      "error": "CalledProcessError(1, ['/home/yangkaiyuan/BanzhiFlywheel-data/envs/RoboDojo/bin/python', '/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5/audit_aurora_contacts.py', '/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/office_dex1_v5'])"
+    },
+    {
+      "scene": "shanghai",
+      "variant": "aurora",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/shanghai_aurora_v2",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v2",
+      "error": null
+    },
+    {
+      "scene": "counter",
+      "variant": "dex1",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/counter_dex1_v4",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v4",
+      "error": null
+    },
+    {
+      "scene": "office",
+      "variant": "aurora",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/office_aurora_v3",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v3",
+      "error": null
+    },
+    {
+      "scene": "counter",
+      "variant": "aurora",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/counter_aurora_v5",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5",
+      "error": null
+    },
+    {
+      "scene": "shanghai",
+      "variant": "dex1",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/shanghai_dex1_v3",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v3",
+      "error": null
+    },
+    {
+      "scene": "school",
+      "variant": "dex1",
+      "status": "failed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/school_dex1_v5",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5",
+      "error": "CalledProcessError(1, ['/home/yangkaiyuan/BanzhiFlywheel-data/envs/RoboDojo/bin/python', '/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5/audit_aurora_contacts.py', '/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/school_dex1_v5'])"
+    },
+    {
+      "scene": "shenzhen",
+      "variant": "dex1",
+      "status": "failed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/shenzhen_dex1_v5",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5",
+      "error": "CalledProcessError(1, ['/home/yangkaiyuan/BanzhiFlywheel-data/envs/RoboDojo/bin/python', '/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5/audit_aurora_contacts.py', '/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/shenzhen_dex1_v5'])"
+    },
+    {
+      "scene": "shenzhen",
+      "variant": "aurora",
+      "status": "passed",
+      "run": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/shenzhen_aurora_v5",
+      "source": "/data2/yangkaiyuan/real2worlds2real_20261129/five_scenes/source_v5",
+      "error": null
+    }
+  ],
+  "current_work": "five existing Bench task experts and measured school_v2 integration",
+  "unqualified_dex_grasp_candidate": "5mm higher rim pinch still exceeded the overlap budget in office/school/Shenzhen; not a qualified transfer. Lower preload / cone-aligned pinch was proposed but no such new cup run was launched after user corrected the scope."
+}

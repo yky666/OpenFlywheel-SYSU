@@ -1,0 +1,98 @@
+{
+  "capability": "task-specific source expert reuse",
+  "universal_other_gripper_transfer": false,
+  "all_five_tasks_all_five_scenes_qualified": false,
+  "source_checkout": "/home/yangkaiyuan/BanzhiFlywheel-data/worktrees/aurora-bench-tactile-20261116",
+  "source_commit": "6f3f186c7c9a92e8566b7ed2f9585a8e337f9259",
+  "supported_target_body": "g1d_aurora_lite_ws",
+  "reuse_unit": "task phases and relative TCP references, with new IK/opening/contact geometry; not raw Dex joint arrays",
+  "tasks": [
+    {
+      "label": "倒豆",
+      "task_id": "g1d_pour_beans_cup_to_cup",
+      "aurora_policy_module": "scripts.g1d.xense_gripper.expert",
+      "adapter_state": "present_requires_native_case_validation",
+      "source_file": "scripts/g1d/xense_gripper/expert.py",
+      "source_sha256": "e6c5fad82da2d929a6e28bf0535ca54b9da3c15bc687a8391f0e808e00c1244e",
+      "basis": "task-specific AuroraArm/opening adapter over original cup-to-cup expert"
+    },
+    {
+      "label": "放手机",
+      "task_id": "g1d_put_phone_into_the_box",
+      "aurora_policy_module": "scripts.g1d.xense_gripper.phone_expert",
+      "adapter_state": "present_requires_native_case_validation",
+      "source_file": "scripts/g1d/xense_gripper/phone_expert.py",
+      "source_sha256": "ebc1e8c60d00db0a82bf376522003c0ec849e614fd27e86da3e8f8af15e3300a",
+      "basis": "imports original_phone_expert.actions"
+    },
+    {
+      "label": "拧瓶盖",
+      "task_id": "g1d_bimanual_unscrew",
+      "aurora_policy_module": "scripts.g1d.xense_gripper.source_expert",
+      "adapter_state": "present_requires_native_case_validation",
+      "source_file": "scripts/g1d/xense_gripper/source_expert.py",
+      "source_sha256": "f0aaf362ee12c70f45535c76a94df9210041e77e103c9560590ae5be32e8919b",
+      "basis": "imports original unscrew_runtime.expert.Episode"
+    },
+    {
+      "label": "资料夹插入资料架",
+      "task_id": "g1d_folder_return_to_rack",
+      "aurora_policy_module": null,
+      "adapter_state": "rack_dispatch_and_geometry_qa_adaptation_missing",
+      "source_file": "scripts/g1d/xense_gripper/source_expert.py",
+      "source_sha256": "f0aaf362ee12c70f45535c76a94df9210041e77e103c9560590ae5be32e8919b",
+      "basis": "Existing Aurora source executor only accepts g1d_folder_return; rack task uses rack_native.Episode and its audit still assumes right_dex1 link bounds"
+    },
+    {
+      "label": "抹布两折",
+      "task_id": "g1d_fold_towel_twice",
+      "aurora_policy_module": "scripts.g1d.xense_gripper.cloth_expert",
+      "adapter_state": "present_requires_native_case_validation",
+      "source_file": "scripts/g1d/xense_gripper/cloth_expert.py",
+      "source_sha256": "f143f6c477a9791205cf047b0638fb9c4363afbe952ada8229f622ba610502e6",
+      "basis": "separate cloth contact/topology and dual-corner folding adapter"
+    }
+  ],
+  "school_v2": {
+    "source_commit": "11f05aa4fb4fbb2629a93d0e428ea1af7e6c616d",
+    "id": "real_scene4_school_v2",
+    "room_sha256": "606a579ddda2463d3bfdc4edf5865d3b2716838c4b73e0eeded82b4aed83da96",
+    "source_validation": {
+      "repository": "https://github.com/liujzh33/G1-D-sysu",
+      "commit": "11f05aa4fb4fbb2629a93d0e428ea1af7e6c616d",
+      "scene_id": "real_scene4_school_v2",
+      "room_file": "/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4/source/Assets/Room/real_scene4_v2/real_scene4_v2.usd",
+      "room_sha256": "606a579ddda2463d3bfdc4edf5865d3b2716838c4b73e0eeded82b4aed83da96",
+      "usd_loaded": true,
+      "units_m": 1.0,
+      "up_axis": "Z",
+      "unresolved_assets": [],
+      "collision_count": 14,
+      "table": {
+        "top_z": 0.758,
+        "length": 1.1,
+        "width": 0.6,
+        "front_y": -0.3,
+        "thick": 0.025
+      },
+      "platform_shared_assets_modified": false,
+      "native_task_validation": false
+    },
+    "previous_school_scene": "real_scene4_school",
+    "old_videos_qualify_new_scene": false
+  },
+  "verified_prior_case": {
+    "task": "g1d_pour_beans_cup_to_cup",
+    "scene": "g1d",
+    "attempt": "aurora_office_cup_shared20mm_pour90_dual_upright_complete_20261123",
+    "native_task_success": true,
+    "standard_qa_passed": true,
+    "scope": "one archived prior case; not all25 combinations"
+  },
+  "platform_five_task_school_v2_layouts_ready": false,
+  "remaining_integration": [
+    "Bind measured school_v2 robot/camera setup and five native task layouts in the platform expert stack",
+    "Select rack_native.Episode rather than desktop folder return, and remove Dex-only hand assumptions from the rack audit",
+    "Complete native task, independent contact/shape audit, recorded-action replay and tactile association per task/scene"
+  ]
+}

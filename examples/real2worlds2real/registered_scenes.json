@@ -1,0 +1,167 @@
+{
+  "office": {
+    "id": "real_scene1_office",
+    "label": "办公室升降桌",
+    "room_asset": "shared-assets/Assets/Room/real_scene1/real_scene1.usd",
+    "room_translation": [
+      0,
+      -0.305,
+      0
+    ],
+    "table_top_z": 0.715,
+    "root_position": [
+      0.0,
+      -0.73,
+      0.1115
+    ],
+    "root_yaw_deg": 90.0,
+    "registered_lift": [
+      0.0175,
+      0.0175
+    ],
+    "task_lift": [
+      0.01749999999999996,
+      0.01749999999999996
+    ],
+    "setup_note": "task lift preserves accepted table-to-torso clearance; school registered zero lift is adapted for Aurora reach",
+    "sources_sha256": {
+      "platform/state/real2sim/scenes/real_scene1_office/usd/build_params.json": "a06d02176830a95f39fe5ca27fd6122c8709f6a9bc765b6df130c7c0484bc827",
+      "platform/state/real2sim/scenes/real_scene1_office/scene_spec.json": "4a30198ad35210d399903a6b36d4ded819dd46c39e49a3b7f5c276158ff41f14",
+      "worktrees/aurora-bench-tactile-20261116/env_cfg/robot/g1d.yml": "09b1ceda3af5cec47dcacf96fb430f3f88d8ba20f2bf51a1a4b424ab992591f6",
+      "shared-assets/Assets/Room/real_scene1/real_scene1.usd": "288dba7ee57f0dd8d0d1814f3f0bd334e32f77ebeac885f434c8e33f3df3d85e"
+    }
+  },
+  "counter": {
+    "id": "real_scene2_counter",
+    "label": "茶水间吧台",
+    "room_asset": "shared-assets/Assets/Room/real_scene2/real_scene2.usd",
+    "room_translation": [
+      -0.35,
+      -0.32,
+      0
+    ],
+    "table_top_z": 0.833,
+    "root_position": [
+      0.0,
+      -0.8,
+      0.1115
+    ],
+    "root_yaw_deg": 90.0,
+    "registered_lift": [
+      0.0765,
+      0.0765
+    ],
+    "task_lift": [
+      0.07649999999999996,
+      0.07649999999999996
+    ],
+    "setup_note": "task lift preserves accepted table-to-torso clearance; school registered zero lift is adapted for Aurora reach",
+    "sources_sha256": {
+      "platform/state/real2sim/scenes/real_scene2_counter/usd/build_params.json": "dcf2835a7a3e8e19843c5655f2d6e8741e09bed9dac7eddf1e26337335c7b4e6",
+      "platform/state/real2sim/scenes/real_scene2_counter/scene_spec.json": "3667d0cfd701c3619e7af187b0c3b0f245402da6dc93584342e1bf25401d8e3a",
+      "worktrees/aurora-bench-tactile-20261116/env_cfg/robot/g1d_counter.yml": "f822bca38a9b7be52a05937ba4585ef698bee115495ddd1dc3b5830b5474963d",
+      "shared-assets/Assets/Room/real_scene2/real_scene2.usd": "24574832a6ee3ba604c2a15c9b8ec7da3f5a725f62cbdc94f7780e92e089610d"
+    },
+    "initial_drop_clearance_m": 0.02
+  },
+  "shanghai": {
+    "id": "real_scene3_lab",
+    "label": "上海实验室",
+    "room_asset": "shared-assets/Assets/Room/real_scene3/real_scene3.usd",
+    "room_translation": [
+      0,
+      -0.257,
+      0
+    ],
+    "table_top_z": 0.749,
+    "root_position": [
+      0.0,
+      -0.73,
+      0.1115
+    ],
+    "root_yaw_deg": 90.0,
+    "registered_lift": [
+      0.0345,
+      0.0345
+    ],
+    "task_lift": [
+      0.034499999999999975,
+      0.034499999999999975
+    ],
+    "setup_note": "task lift preserves accepted table-to-torso clearance; school registered zero lift is adapted for Aurora reach",
+    "sources_sha256": {
+      "platform/state/real2sim/scenes/real_scene3_lab/usd/build_params.json": "d642d07f52035a3e38e4bdbf6aac7ac3e0473c41f4f1c07cf89d11830b9581d4",
+      "platform/state/real2sim/scenes/real_scene3_lab/scene_spec.json": "bd85b58e7af757ced700de628d7fcc7428782c462df0cfc0ae32043d3fef75f6",
+      "worktrees/aurora-bench-tactile-20261116/env_cfg/robot/g1d_lab.yml": "40fdf02ca7ab5e2da56afb407f2efc5a7251c24c0eded55d6caf944d7ca871d2",
+      "shared-assets/Assets/Room/real_scene3/real_scene3.usd": "9ae7ceb990db061d76883fd1f214be1fad30c05a54cd886209b76f44ce79aa0a"
+    }
+  },
+  "school": {
+    "id": "real_scene4_school_v2",
+    "label": "学校实验室绿幕桌（实测重建）",
+    "room_asset": "/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4/source/Assets/Room/real_scene4_v2/real_scene4_v2.usd",
+    "room_translation": [
+      -0.015,
+      -0.3,
+      0
+    ],
+    "table_top_z": 0.758,
+    "root_position": [
+      -0.032,
+      -0.7572,
+      0.1055
+    ],
+    "root_yaw_deg": 89.22049965742973,
+    "registered_lift": [
+      0,
+      0
+    ],
+    "task_lift": [
+      0,
+      0
+    ],
+    "setup_note": "Measured school_v2 source setup, including zero lift and source head camera override; each task/tool needs new native validation.",
+    "validation_status": "source_imported_not_task_qualified",
+    "source_repository": "https://github.com/liujzh33/G1-D-sysu",
+    "source_commit": "11f05aa4fb4fbb2629a93d0e428ea1af7e6c616d",
+    "sources_sha256": {
+      "/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4/source/Assets/Room/real_scene4_v2/usd/build_params.json": "96dd7c89de189cf614828961f4047be32be8e027ef6f4e74609f6e5dfad5f011",
+      "/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4/source/real2sim/scenes/real_scene4_school_v2/scene_spec.json": "a101ba8cc86bf9a25b77e24112d0dfeef3771b76a119a7e2e55ccc6c1728dbbb",
+      "/data2/yangkaiyuan/real2worlds2real_20261129/school_v2_source_11f05aa4/source/Assets/Room/real_scene4_v2/real_scene4_v2.usd": "606a579ddda2463d3bfdc4edf5865d3b2716838c4b73e0eeded82b4aed83da96",
+      "scene_inputs/g1d_school_v2.yml": "ff6f03509cfd9404d11de0b7702f05fbe3ff05b2e59bdf8b240c37026479d34c"
+    },
+    "source_robot_config_sha256": "4436bf7847a2aec2f9a71a86c1626681cef73cb193d48be412f83534ca4ab4a8"
+  },
+  "shenzhen": {
+    "id": "real_scene5_shenzhen_lab",
+    "label": "深圳实验室",
+    "room_asset": "shared-assets/Assets/Room/real_scene5/real_scene5.usd",
+    "room_translation": [
+      0,
+      -0.3,
+      0
+    ],
+    "table_top_z": 0.75,
+    "root_position": [
+      0.0,
+      -0.73,
+      0.1115
+    ],
+    "root_yaw_deg": 90.0,
+    "registered_lift": [
+      0.035,
+      0.035
+    ],
+    "task_lift": [
+      0.034999999999999976,
+      0.034999999999999976
+    ],
+    "setup_note": "task lift preserves accepted table-to-torso clearance; school registered zero lift is adapted for Aurora reach",
+    "sources_sha256": {
+      "platform/state/real2sim/scenes/real_scene5_shenzhen_lab/usd/build_params.json": "1f3c791b2a44de43cfafa63cd9560c46ffc507bc8d2242dc947dbd0b35b29929",
+      "platform/state/real2sim/scenes/real_scene5_shenzhen_lab/scene_spec.json": "5629936dfe8623bb00e08ff29ede21aa074112ec41762e0810522d4f4ac597de",
+      "worktrees/aurora-bench-tactile-20261116/env_cfg/robot/g1d_shenzhen_lab.yml": "2c6887d33b53795531f88f2fc5b063e9a63414409ed60dd81f756c0c2b61fa4d",
+      "shared-assets/Assets/Room/real_scene5/real_scene5.usd": "ba74d8a2e085d295019ea923f33f54d40c4c08ec9c0089ae288d43b3810f14e0"
+    }
+  }
+}
