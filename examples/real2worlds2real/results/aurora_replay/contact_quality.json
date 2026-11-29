@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "robot": "g1d_aurora_lite_ws",
+  "gel_max_penetration_m": 8.565830648876727e-05,
+  "cup_cup_max_penetration_m": 8.856442582327873e-05,
+  "non_gel_target_collision_count": 0,
+  "receiving_cup_collision_count": 0,
+  "minimum_reported_shell_gap_m": 0.00026503539993427694,
+  "tactile_frames": 1301,
+  "tactile_channels": 4,
+  "tactile_mode": "Native rigid-gel contacts, not calibrated optical tactile images",
+  "expected_cup_support_contact": true,
+  "attachment_constraints": false
+}

@@ -1,0 +1,78 @@
+{
+  "/physicsScene": {
+    "physxScene:frictionCorrelationDistance": 0.02500000037252903,
+    "physxScene:frictionOffsetThreshold": 0.03999999910593033,
+    "physxScene:frictionType": "patch"
+  },
+  "/World/Example/Looks/grip_physics": {
+    "physics:dynamicFriction": 1.0,
+    "physics:restitution": 0.0,
+    "physics:staticFriction": 1.2000000476837158
+  },
+  "/World/Robot/joints/LZ_mt_Joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/LZ_it_Joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/Yaw_Joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/torso_Joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_shoulder_pitch_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_shoulder_roll_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_shoulder_yaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_elbow_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_wrist_roll_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_wrist_pitch_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_wrist_yaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_aurora_negative_jaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/left_aurora_positive_jaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_shoulder_pitch_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_shoulder_roll_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_shoulder_yaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_elbow_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_wrist_roll_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_wrist_pitch_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_wrist_yaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_aurora_negative_jaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  },
+  "/World/Robot/joints/right_aurora_positive_jaw_joint": {
+    "physxJoint:jointFriction": 0.0
+  }
+}

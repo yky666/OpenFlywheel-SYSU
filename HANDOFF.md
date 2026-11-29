@@ -1,7 +1,7 @@
-## 2026-11-29 G1-D original-cups nesting standalone example
-Branch `examples/real2worlds2real-20261129`; entry `examples/real2worlds2real/README.md`, authoritative evidence `g1d_task_result.json` and `results/`.
-Platform G1-D/Dex1-1 references original assets; common-motor finger coupling and vertical-clearance withdrawal fix the actual task. Native expert attempt33 passed1257controls/41.9s,415stableframes; full video1257frames; native recorded-action replay also passes with0joint-state error, combined overview/detail video ready. No attachments or cup pose playback.
-Ruff and3contact-lifecycle regressions pass. Full repository gate stops at absent BanzhiFlywheelWeb submodule in this isolated sparse worktree. Large native artifacts: `/data2/yangkaiyuan/real2worlds2real_20261129` via example `run_artifacts/`; this authored expert does not claim paper-policy reproduction.
+## 2026-11-29 G1-D Dex1-1 / Aurora Lite V7 cup nesting independent example
+Branch `examples/real2worlds2real-20261129`; entries `examples/real2worlds2real/README.md`, `g1d_task_result.json`, `aurora_task_result.json`, `IMPORT_GUIDE.md`.
+Dex1-1 expert/replay passed1257controls/41.9s; Aurora V7 reuses task stages with registered TCP, inverse opening convention and bounded preload: native/captured expert1301controls/43.367s,415stableframes. Gel/cup overlaps<0.09mm, no shell/receiving-cup collision; four-channel native contact records retained. Aurora full-body capture and near-view replay both pass, state error0, combined video ready. No attachments or object pose playback.
+Ruff,3contact lifecycle regressions and frozen Dex kinematics comparison pass; full gate stops at missing Web submodule. Large videos/traces: `/data2/yangkaiyuan/real2worlds2real_20261129` via ignored example `run_artifacts/`; shared assets unchanged, no calibrated hardware or upstream withheld-policy claim.
 
 # Project Handoff
 

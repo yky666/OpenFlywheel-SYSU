@@ -7,7 +7,15 @@ from scipy.optimize import least_squares
 
 
 class Kinematics:
-    def __init__(self, urdf, root, initial):
+    def __init__(
+        self,
+        urdf,
+        root,
+        initial,
+        end_link="right_dex1_base_link",
+        tcp_offset=(0.12, 0, 0),
+    ):
+        self.tcp_offset = np.asarray(tcp_offset, dtype=float)
         self.root = root
         self.initial = dict(initial)
         self.names = [
@@ -57,7 +65,7 @@ class Kinematics:
             )
         bychild = {j["child"]: (n, j) for n, j in self.joints.items()}
         self.chain = []
-        child = "right_dex1_base_link"
+        child = end_link
         while child != "AGV_link":
             n, j = bychild[child]
             self.chain.insert(0, (n, j))
@@ -78,9 +86,7 @@ class Kinematics:
             elif j["kind"] in ["revolute", "continuous"]:
                 m[:3, :3] = Rotation.from_rotvec(j["axis"] * a).as_matrix()
             T = T @ j["T"] @ m
-        return T[:3, 3] + T[:3, :3] @ np.array([0.12, 0, 0]), Rotation.from_matrix(
-            T[:3, :3]
-        )
+        return T[:3, 3] + T[:3, :3] @ self.tcp_offset, Rotation.from_matrix(T[:3, :3])
 
     def solve(self, point, rotation, seed):
         def residual(q):

@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "controls": 1301,
+  "native_duration_seconds": 43.36666892841458,
+  "decoded_video_frames": 1301,
+  "native_force_held_lift_frames": 404,
+  "final_stable_frames": 415,
+  "final_inserted_m": 0.09883236237014559,
+  "final_tilt_deg": 0.04069780412901818,
+  "replay_max_joint_state_error": 0.0,
+  "robot_asset": "g1d_aurora_lite_ws",
+  "source_asset_hashes_verified": 10,
+  "video_sha256": "37b20fe548ebe1a74029b028b677b7d665caee1bd5fe22df3686dadb4ca2fa56",
+  "scope": "native simulation task and source-bound action replay; no physical-robot or policy-training claim"
+}

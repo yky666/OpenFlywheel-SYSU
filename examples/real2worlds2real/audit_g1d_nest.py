@@ -62,7 +62,10 @@ def audit(run):
         stable = stable + 1 if okay else 0
     assert stable >= 30
     assert not result.get("forbidden_contacts", [])
-    assert binding["robot_asset"] == "g1d" and not binding["attachment_constraints"]
+    assert (
+        binding["robot_asset"] in ["g1d", "g1d_aurora_lite_ws"]
+        and not binding["attachment_constraints"]
+    )
     assert binding["cup_geometry_and_physics_unchanged"]
     for name, checksum in binding["sha256"].items():
         assert hashlib.sha256(Path(name).read_bytes()).hexdigest() == checksum, name

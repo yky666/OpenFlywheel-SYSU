@@ -11,15 +11,18 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 from g1d_kinematics import Kinematics
 from nest_acceptance import NativeSupportLedger
+from robot_profile import load_profile, fixed_assembly_pairs
 
 p = argparse.ArgumentParser()
 p.add_argument("--output", type=Path, required=True)
 p.add_argument("--asset", type=Path, required=True)
 p.add_argument("--robot-root", type=Path, required=True)
 p.add_argument("--capture", action="store_true")
+p.add_argument("--robot-variant", choices=["dex1", "aurora"], default="dex1")
 p.add_argument("--replay", type=Path)
 p.add_argument("--view", choices=["overview", "detail"], default="overview")
 args = p.parse_args()
+profile = load_profile(args.robot_root, args.robot_variant)
 out = args.output
 out.mkdir(parents=True, exist_ok=False)
 from isaacsim import SimulationApp
@@ -89,7 +92,7 @@ top.AddScaleOp().Set(Gf.Vec3f(0.8, 0.8, 0.05))
 top.CreateDisplayColorAttr([(0.45, 0.38, 0.29)])
 UsdPhysics.CollisionAPI.Apply(top.GetPrim())
 robot_prim = stage.DefinePrim("/World/Robot", "Xform")
-robot_usd = args.robot_root / "usd/g1d_dex1.usd"
+robot_usd = args.robot_root / "usd" / profile.usd_name
 robot_prim.GetReferences().AddReference(str(robot_usd))
 root_position = np.array([0.0, -0.76, 0.1115])
 root_rotation = Rotation.from_euler("z", 90, degrees=True)
@@ -113,31 +116,42 @@ for a, b in contract["additional_internal_slider_carrier_pairs"]:
         UsdPhysics.FilteredPairsAPI.Apply(links[a]).CreateFilteredPairsRel().AddTarget(
             links[b].GetPath()
         )
+if args.robot_variant == "aurora":
+    for a, b in fixed_assembly_pairs(args.robot_root / profile.urdf_name):
+        UsdPhysics.FilteredPairsAPI.Apply(links[a]).CreateFilteredPairsRel().AddTarget(
+            links[b].GetPath()
+        )
 for pr in Usd.PrimRange(robot_prim):
     if pr.HasAPI(UsdPhysics.RigidBodyAPI):
         PhysxSchema.PhysxRigidBodyAPI.Apply(pr).CreateDisableGravityAttr(True)
     if pr.IsA(UsdPhysics.Joint):
         linear = pr.IsA(UsdPhysics.PrismaticJoint)
         drive = UsdPhysics.DriveAPI.Apply(pr, "linear" if linear else "angular")
-        finger = "finger_joint" in pr.GetName()
+        finger = "finger_joint" in pr.GetName() or "_jaw_joint" in pr.GetName()
         body = pr.GetName() in [
             "LZ_mt_Joint",
             "LZ_it_Joint",
             "Yaw_Joint",
             "torso_Joint",
         ]
-        drive.CreateStiffnessAttr(36000.0 if finger else 1e6 if body else 4400.0)
+        drive.CreateStiffnessAttr(
+            profile.stiffness if finger else 1e6 if body else 4400.0
+        )
         drive.CreateDampingAttr(100.0 if finger else 1e4 if body else 40.0)
-        drive.CreateMaxForceAttr(55.0 if finger else 1e4 if body else 100.0)
+        drive.CreateMaxForceAttr(
+            profile.force_limit if finger else 1e4 if body else 100.0
+        )
         if linear:
             PhysxSchema.PhysxJointAPI.Apply(pr).CreateMaxJointVelocityAttr(
-                0.064 if finger else 0.03825
+                profile.velocity_limit if finger else 0.03825
             )
 # Apply the same documented G1-D finish palette as the platform; visuals only.
 materials = {}
 for label, color, metal in [
     ("black", (0.02, 0.02, 0.02), 0.0),
     ("metal", (0.62, 0.63, 0.65), 1.0),
+    ("aurora_base", (0.35, 0.37, 0.40), 0.7),
+    ("aurora_gel", (0.12, 0.18, 0.23), 0.0),
 ]:
     mat = UsdShade.Material.Define(stage, "/World/ReviewLooks/" + label)
     shader = UsdShade.Shader.Define(stage, str(mat.GetPath()) + "/Surface")
@@ -160,15 +174,30 @@ for prim in Usd.PrimRange(robot_prim):
             )
             else "metal"
         )
+        if "_aurora_" in path:
+            label = (
+                "aurora_gel"
+                if "_gel_link" in path
+                else "aurora_base"
+                if "_base_link" in path
+                else "black"
+            )
         UsdShade.MaterialBindingAPI.Apply(prim).Bind(
             materials[label], UsdShade.Tokens.strongerThanDescendants
         )
 robot = world.scene.add(SingleArticulation("/World/Robot", name="g1d"))
 # Native contact reports; no attachment, pose override, or suction proxy.
 contacts = []
+contact_samples = []
 active = set()
 pad_impulses = np.zeros(2)
 support_impulse = np.zeros(1)
+tactile_names = [
+    side + "_aurora_" + jaw + "_gel_link"
+    for side in ["left", "right"]
+    for jaw in ["positive", "negative"]
+]
+tactile_impulses = np.zeros(4)
 support_receipt = NativeSupportLedger()
 forbidden_events = []
 for path in [blue, white] + [
@@ -197,6 +226,25 @@ def callback(headers, data):
         minimum_separation = min(
             (float(item.separation) for item in samples), default=float("inf")
         )
+        if h.num_contact_data and (blue in a + b or white in a + b):
+            contact_samples.append(
+                dict(
+                    step=globals().get("stepno", 0),
+                    a=a,
+                    b=b,
+                    separation_m=minimum_separation,
+                    impulse_ns=impulse,
+                    points=[
+                        dict(
+                            position=list(v.position),
+                            normal=list(v.normal),
+                            impulse=list(v.impulse),
+                            separation_m=float(v.separation),
+                        )
+                        for v in samples
+                    ],
+                )
+            )
         if "/Robot/" in a + b and ("/World/Table" in a + b or white in a + b):
             if minimum_separation < -0.001 or (
                 minimum_separation < 0.003 and impulse > 0.0001
@@ -217,9 +265,13 @@ def callback(headers, data):
                 impulse,
                 globals().get("stepno", 0),
             )
-        for i in [1, 2]:
-            if blue in a + b and ("right_dex1_finger_link_" + str(i) + "_tip") in a + b:
-                pad_impulses[i - 1] += impulse
+        if args.robot_variant == "aurora":
+            for channel, gel in enumerate(tactile_names):
+                if gel in a + b and "/Robot/" not in (b if gel in a else a):
+                    tactile_impulses[channel] += impulse
+        for i, pad_name in enumerate(profile.pad_links):
+            if blue in a + b and pad_name in a + b:
+                pad_impulses[i] += impulse
         if h.type == ContactEventType.CONTACT_LOST:
             active.discard(pair)
         else:
@@ -231,6 +283,18 @@ subscription = (
         callback
     )
 )
+material_evidence = {}
+for prim in stage.Traverse():
+    attrs = {
+        a.GetName(): a.Get()
+        for a in prim.GetAttributes()
+        if any(k in a.GetName().lower() for k in ["friction", "restitution"])
+    }
+    if attrs:
+        material_evidence[str(prim.GetPath())] = attrs
+(out / "physics_materials.json").write_text(
+    json.dumps(material_evidence, indent=2, default=str)
+)
 world.reset()
 names = robot.dof_names
 idx = {n: i for i, n in enumerate(names)}
@@ -238,8 +302,8 @@ initial = {n: 0.0 for n in names}
 for n in names:
     if "elbow_joint" in n:
         initial[n] = -1.0
-    if "finger_joint" in n:
-        initial[n] = -0.02
+    if "finger_joint" in n or "_jaw_joint" in n:
+        initial[n] = profile.open_q
 initial.update(LZ_mt_Joint=0.035, LZ_it_Joint=0.035, Yaw_Joint=0.25)
 q = np.array([initial[n] for n in names])
 robot.set_joint_positions(q)
@@ -248,9 +312,11 @@ robot.apply_action(ArticulationAction(joint_positions=q))
 root = np.eye(4)
 root[:3, :3] = root_rotation.as_matrix()
 root[:3, 3] = root_position
-kin = Kinematics(args.robot_root / "g1d_dex1.urdf", root, initial)
+kin = Kinematics(
+    args.robot_root / profile.urdf_name, root, initial, profile.mount, profile.tcp
+)
 arm = [idx[n] for n in kin.names]
-fingers = [idx["right_dex1_finger_joint_" + str(i)] for i in [1, 2]]
+fingers = [idx[n] for n in profile.jaw_names]
 rotation = Rotation.from_euler("z", 180, degrees=True) * Rotation.from_euler(
     "y", 90, degrees=True
 )
@@ -318,8 +384,8 @@ bbox = UsdGeom.BBoxCache(Usd.TimeCode.Default(), ["default", "render", "proxy"])
 
 
 def actual_tcp():
-    T = UsdGeom.Xformable(links["right_dex1_base_link"]).ComputeLocalToWorldTransform(0)
-    return np.array(T.Transform(Gf.Vec3d(0.12, 0, 0)))
+    T = UsdGeom.Xformable(links[profile.mount]).ComputeLocalToWorldTransform(0)
+    return np.array(T.Transform(Gf.Vec3d(*profile.tcp)))
 
 
 def geometry(path):
@@ -338,6 +404,7 @@ def emit(count=1):
     for _ in range(count):
         pad_impulses[:] = 0
         support_impulse[:] = 0
+        tactile_impulses[:] = 0
         robot.apply_action(ArticulationAction(joint_positions=q))
         control_start_time = world.current_time
         if writer is not None:
@@ -358,11 +425,8 @@ def emit(count=1):
         tcp = actual_tcp()
         pairs = list(active)
         pad = [
-            any(
-                blue in a + b and ("right_dex1_finger_link_" + str(i) + "_tip") in a + b
-                for a, b in pairs
-            )
-            for i in [1, 2]
+            any(blue in a + b and pad_name in a + b for a, b in pairs)
+            for pad_name in profile.pad_links
         ]
         force_grasp = all(pad) and bool(np.all(pad_impulses > 0.01))
         held_lift_frames = (
@@ -419,6 +483,9 @@ def emit(count=1):
             goal_slide_m=slide,
             bilateral_pad=pad,
             pad_impulses_ns=pad_impulses.tolist(),
+            tactile_impulses_ns=tactile_impulses.tolist()
+            if args.robot_variant == "aurora"
+            else None,
             force_grasp=force_grasp,
             held_lift_seen=held_lift,
             released=released,
@@ -525,14 +592,18 @@ try:
         move([grab[0], grab[1], grab[2] + 0.15], 120, "hover")
         move(grab, 90, "descend")
         phase = "close"
-        for value in np.linspace(-0.02, 0.0245, 90):
-            q[fingers] = np.minimum(
-                value, float(np.min(robot.get_joint_positions()[fingers])) + 0.002
+        for value in np.linspace(
+            profile.open_q,
+            profile.close_q,
+            120 if args.robot_variant == "aurora" else 90,
+        ):
+            q[fingers] = profile.closing_target(
+                value, robot.get_joint_positions()[fingers]
             )
             emit()
             if trace[-1]["force_grasp"]:
-                q[fingers] = np.minimum(
-                    0.0245, float(np.min(robot.get_joint_positions()[fingers])) + 0.002
+                q[fingers] = profile.closing_target(
+                    profile.close_q, robot.get_joint_positions()[fingers]
                 )
                 break
         emit(30)
@@ -548,9 +619,7 @@ try:
             )
             if cup_tilt < 2:
                 break
-            T = UsdGeom.Xformable(
-                links["right_dex1_base_link"]
-            ).ComputeLocalToWorldTransform(0)
+            T = UsdGeom.Xformable(links[profile.mount]).ComputeLocalToWorldTransform(0)
             rotation = cup_rotation.inv() * Rotation.from_matrix(np.array(T)[:3, :3].T)
             move(actual_tcp(), 120, "upright_held")
         if np.degrees(np.arccos(np.clip(pose(blue)[1].as_matrix()[2, 2], -1, 1))) > 3:
@@ -566,7 +635,7 @@ try:
         place = tcp + np.array([0, 0, wh[2] - 0.062 - lo[2]])
         move(place, 90, "lower_above_rim")
         phase = "release"
-        for value in np.linspace(q[fingers[0]], -0.02, 60):
+        for value in np.linspace(q[fingers[0]], profile.open_q, 60):
             q[fingers] = value
             emit()
         # Clear both full finger carriers vertically before any lateral retreat.
@@ -595,30 +664,59 @@ finally:
         if written_frames != stepno:
             result["passed"] = False
             result["video_error"] = "Video frame count does not match controls"
+    if args.robot_variant == "aurora":
+        with (out / "tactile_contacts.jsonl").open("w") as stream:
+            for row in trace:
+                stream.write(
+                    json.dumps(
+                        dict(
+                            frame_id=row["step"],
+                            time_s=row["physics_time_s"],
+                            channels=tactile_names,
+                            impulse_ns=row["tactile_impulses_ns"],
+                            mean_native_force_n=(
+                                np.array(row["tactile_impulses_ns"]) * 30
+                            ).tolist(),
+                            mode="rigid-gel native contact; no calibrated optical tactile claim",
+                        )
+                    )
+                    + "\n"
+                )
+    result["forbidden_contacts"] = forbidden_seen
     result["acceptance_version"] = "g1d_native_nest_v3_240hz_controlled_insertion"
     stage.GetRootLayer().Export(str(out / "scene.usda"))
     (out / "result.json").write_text(json.dumps(result, indent=2))
     (out / "trace.json").write_text(json.dumps(trace))
     (out / "contacts.json").write_text(json.dumps(contacts))
+    (out / "contact_samples.json").write_text(json.dumps(contact_samples))
     bindings = {
         "robot_usd": str(robot_usd),
-        "robot_asset": "g1d",
+        "robot_asset": profile.asset_id,
         "physical_gpu_index": int(os.environ.get("R2W_GPU_INDEX", "1")),
-        "gripper": "Dex1-1",
+        "gripper": "Aurora Lite V7" if args.robot_variant == "aurora" else "Dex1-1",
         "upstream_asset": str(args.asset),
         "cup_geometry_and_physics_unchanged": True,
         "attachment_constraints": False,
         "layout_adapted": True,
         "control_hz": 30,
+        "joint_names": names,
+        "tcp_mount": profile.mount,
+        "tcp_offset_m": list(profile.tcp),
+        "contact_pad_links": list(profile.pad_links),
         "physics_hz": 240,
         "sha256": {
             str(p): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in [
                 args.asset,
-                args.robot_root / "g1d_dex1.urdf",
+                args.robot_root / profile.urdf_name,
                 args.robot_root / "physics_contract.json",
                 robot_usd,
                 *sorted((args.robot_root / "usd/configuration").glob("*.usd")),
+                *[
+                    args.robot_root / n
+                    for n in ["model_contract.json", "fusion_contract.json"]
+                    if (args.robot_root / n).exists()
+                ],
             ]
         },
     }

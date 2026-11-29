@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "full_body_expert": "/data2/yangkaiyuan/real2worlds2real_20261129/aurora05",
+  "detail_native_replay": "/data2/yangkaiyuan/real2worlds2real_20261129/aurora06",
+  "reference_native_expert": "/data2/yangkaiyuan/real2worlds2real_20261129/aurora04",
+  "controls": 1301,
+  "max_motor_target_difference": 0.0,
+  "max_joint_state_difference": 0.0
+}

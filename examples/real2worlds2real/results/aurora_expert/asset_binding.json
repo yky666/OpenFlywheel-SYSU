@@ -1,0 +1,58 @@
+{
+  "robot_usd": "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/usd/g1d_aurora_lite_ws.usd",
+  "robot_asset": "g1d_aurora_lite_ws",
+  "physical_gpu_index": 1,
+  "gripper": "Aurora Lite V7",
+  "upstream_asset": "/home/yangkaiyuan/BanzhiFlywheel-local-cache/real2worlds2real_20261129/assets/nesting-cups.usdz",
+  "cup_geometry_and_physics_unchanged": true,
+  "attachment_constraints": false,
+  "layout_adapted": true,
+  "control_hz": 30,
+  "joint_names": [
+    "LZ_mt_Joint",
+    "LZ_it_Joint",
+    "Yaw_Joint",
+    "torso_Joint",
+    "left_shoulder_pitch_joint",
+    "right_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "right_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "right_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "right_elbow_joint",
+    "left_wrist_roll_joint",
+    "right_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "right_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "right_wrist_yaw_joint",
+    "left_aurora_negative_jaw_joint",
+    "left_aurora_positive_jaw_joint",
+    "right_aurora_negative_jaw_joint",
+    "right_aurora_positive_jaw_joint"
+  ],
+  "tcp_mount": "right_aurora_mount_link",
+  "tcp_offset_m": [
+    0.146276923397,
+    0.0,
+    0.0
+  ],
+  "contact_pad_links": [
+    "right_aurora_positive_gel_link",
+    "right_aurora_negative_gel_link"
+  ],
+  "physics_hz": 240,
+  "sha256": {
+    "/home/yangkaiyuan/BanzhiFlywheel-local-cache/real2worlds2real_20261129/assets/nesting-cups.usdz": "294dadf77899ab9cbb72e1db4ef501d090d3b2bb217f3a635130f87709c080c8",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/g1d_aurora_lite_ws.urdf": "7c3c5673d09d3d5748939e7ee61629ea185d2604975381061b2ec5a781d32196",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/physics_contract.json": "2f083eb49298abd241e46fde2f0d0adcd29e2823efb4730e3f54f62bfa2366be",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/usd/g1d_aurora_lite_ws.usd": "d7bda909fa81aace7f1832c45608c367675b7ec93187a5a070b61ea9fb989872",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/usd/configuration/g1d_aurora_lite_ws_base.usd": "9e8ce15dea2c2031e1682eef4212e238241421805b11bab291adf4e282e629fa",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/usd/configuration/g1d_aurora_lite_ws_physics.usd": "bb278b88ea038c3c451bb0197e1af242b5ed0d300ce33ac9f68c44e28635f797",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/usd/configuration/g1d_aurora_lite_ws_robot.usd": "ffe31e32b10b4bd81dacb8f4f7a618aa5a135c316d0f003ed1f13a0dfdbf638b",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/usd/configuration/g1d_aurora_lite_ws_sensor.usd": "f674b1daf56ba20792fba7915d845b6042d098462062b2b7610c40dc307800f5",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/model_contract.json": "16643b47ea1b0bfa4f00955030198a0b10d810bbaded00d03f6e8b153b40829a",
+    "/home/yangkaiyuan/BanzhiFlywheel-data/shared-assets/Assets/Robots/g1d_aurora_lite_ws/fusion_contract.json": "0d4ba2ae123fd0a5ba155f7acdce28067f57c3ab759ce880c755b3c2bd5d643b"
+  }
+}
