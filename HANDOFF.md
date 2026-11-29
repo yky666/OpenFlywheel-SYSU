@@ -1,3 +1,7 @@
+## 2026-11-29 Real2Worlds2Real supplementary example
+Branch examples/real2worlds2real-20261129 pins upstream16f23f194c400220c5907fc5b446606676bd5fbf and adds standalone deploy/native-smoke scripts under examples/real2worlds2real. Installed privately in ~/BanzhiFlywheel-local-cache/real2worlds2real_20261129 because the shared data volume is nearly full.
+All four public CLIs and workflow init/status/next pass. Original nesting-cups USDZ loads in Isaac Sim5.1 and completes120physics steps with finite states (2bodies/3collision prims). No task controller, training, G1-D integration or paper-result reproduction claimed; full gate limitations are in the example validation record. Existing platform/shared assets remain unchanged.
+
 # Project Handoff
 
 更新时间：2026-11-12

@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-29",
+  "upstream_revision": "16f23f194c400220c5907fc5b446606676bd5fbf",
+  "cli": [
+    {
+      "command": [
+        "real2sim-harness",
+        "--help"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "calibrated-scene-reconstruction",
+        "--help"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "astra-station",
+        "--help"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "astra-e2e",
+        "schemas"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "workflow_initialization_passed": true,
+  "workflow_stage": "real2sim",
+  "native": {
+    "source_asset": "examples/assets/nesting-cups.usdz",
+    "physics_steps": 120,
+    "physics_dt": 0.008333333333333333,
+    "rigid_bodies": 2,
+    "collision_prims": 3,
+    "initial": {
+      "/World/Objects/blue_cup": [
+        -0.4879125654697418,
+        1.062909483909607,
+        1.0175000429153442
+      ],
+      "/World/Objects/white_cup": [
+        -0.4189280569553375,
+        1.2223535776138306,
+        1.0175000429153442
+      ]
+    },
+    "final": {
+      "/World/Objects/blue_cup": [
+        -0.48791345953941345,
+        1.0629093647003174,
+        1.0174999237060547
+      ],
+      "/World/Objects/white_cup": [
+        -0.41892823576927185,
+        1.2223533391952515,
+        1.0175000429153442
+      ]
+    },
+    "finite": true,
+    "task_completed": false,
+    "scope": "native scene load and physics-step smoke only; no controller or nesting-task success claimed"
+  },
+  "paper_policy_reproduced": false,
+  "g1d_station_integrated": false,
+  "repository_gate": {
+    "exit_code": 1,
+    "limitation": "All checks passed!\n2 files already formatted\nrun: git submodule update --init BanzhiFlywheelWeb\n"
+  },
+  "tracked_native_entry_verified": true,
+  "source_files_sha256_verified": 1798
+}

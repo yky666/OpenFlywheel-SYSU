@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/real2worlds2real/real2worlds2real",
+  "revision": "16f23f194c400220c5907fc5b446606676bd5fbf",
+  "paper": "https://arxiv.org/abs/2611.31098",
+  "license": "MIT; third-party assets retain separate notices",
+  "asset": "examples/assets/nesting-cups.usdz",
+  "asset_sha256": "294dadf77899ab9cbb72e1db4ef501d090d3b2bb217f3a635130f87709c080c8"
+}
