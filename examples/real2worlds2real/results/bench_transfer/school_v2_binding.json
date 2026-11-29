@@ -1,0 +1,12 @@
+{
+  "school_id": "real_scene4_school_v2",
+  "school_commit": "11f05aa4fb4fbb2629a93d0e428ea1af7e6c616d",
+  "room": {
+    "table_top_m": 0.758,
+    "asset": "Room/real_scene4_v2/real_scene4_v2.usd",
+    "sha256": "606a579ddda2463d3bfdc4edf5865d3b2716838c4b73e0eeded82b4aed83da96"
+  },
+  "rack_prior": "counter_56304_vertical_bspline20_570_col120.json",
+  "status": "native_validation_pending",
+  "school_calibration": "Source measured root and arm/lift initialization. Existing Aurora V7 camera profile retained."
+}

@@ -1,0 +1,8 @@
+{
+  "task": "g1d_pour_beans_cup_to_cup",
+  "scene": "g1d_shenzhen_lab",
+  "stage": "archived_standard_qa_and_replay_passed",
+  "frames": 1607,
+  "video_sha256": "26c2f237c32b9582375c2dc649c2db24d285078d584a31997c606789ab0001bf",
+  "source": "/data2/yangkaiyuan/aurora-v7-calibrated-reuse-20261128/qualified-video-publish/g1d_shenzhen_lab"
+}

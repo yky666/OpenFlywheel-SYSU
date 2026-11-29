@@ -1,0 +1,8 @@
+{
+  "frames": 0,
+  "controller_completed": false,
+  "controller_error": "RuntimeError('No fully certified folder entry among bounded grasp proposals')",
+  "terminal_rgb_error": null,
+  "task_end_flag": true,
+  "native_task_success": false
+}
