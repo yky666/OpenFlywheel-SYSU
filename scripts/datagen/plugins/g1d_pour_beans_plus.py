@@ -92,9 +92,9 @@ def moved(poses, start):
     return float(np.linalg.norm(poses[:, :2] - start[:, :2], axis=1).max()) if len(start) else 0.0
 
 
-def settled(counts, poses, start_z, rest=REST_M):
+def settled(counts, poses, start_z, rest=REST_M, *, in_b=1.0):
     return bool(
-        counts["target"] == counts["total"]
+        counts["target"] >= in_b * counts["total"]
         and all(tilt_deg(p) <= UPRIGHT_DEG for p in poses)
         and np.all(np.abs(np.asarray(poses)[:, 2] - start_z) <= rest)
     )
@@ -195,7 +195,7 @@ class Episode:
         )
 
 
-def audit(privileged, quality):
+def audit(privileged, quality, *, in_b=1.0):
     """Recompute the acceptance from the recorded beans, cups and distractors: all beans in A at the start; every
     bean in B and both cups upright back on the desk in each of the last HOLD frames; in no frame the cups touching
     or a distractor moved. Raises AssertionError on a violation; returns metrics for the report."""
@@ -209,10 +209,16 @@ def audit(privileged, quality):
     start_z, rest = np.asarray(quality["start_z"]), REST_M + 5e-5
     for points, frame in zip(particles[-HOLD:], poses[-HOLD:]):
         result = count(points.astype(float), frame, cups)
-        assert settled(result, frame, start_z, rest), result
+        assert settled(result, frame, start_z, rest, in_b=in_b), result
     assert not any(touching(frame, cups) for frame in poses), "the cups touched"
     others, first = privileged["distractor_poses"].astype(float), privileged["distractor_poses_start"].astype(float)
     shift = max((moved(frame, first) for frame in others), default=0.0)
     assert shift <= MOVED_M, f"a distractor moved {shift:.3f} m"
     tilt = max(tilt_deg(p) for p in poses[-1])
-    return dict(beans=total, max_final_tilt_degrees=round(tilt, 2), distractor_moved_m=round(shift, 4))
+    landed = count(particles[-1].astype(float), poses[-1], cups)["target"] / total
+    return dict(
+        beans=total,
+        in_target_share=round(landed, 4),
+        max_final_tilt_degrees=round(tilt, 2),
+        distractor_moved_m=round(shift, 4),
+    )

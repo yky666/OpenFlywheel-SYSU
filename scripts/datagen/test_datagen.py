@@ -854,7 +854,10 @@ class ContractTests(unittest.TestCase):
         self.assertGreaterEqual(built["strata"][0]["target"] / 500, 0.3)  # rsi/AGENTS.md marginal exploration
 
     def test_registry_entries_are_complete(self):
-        registry = json.loads(Path(__file__).with_name("registry.json").read_text())
+        reg_path = Path(__file__).with_name("registry.json")
+        if not reg_path.is_file():
+            self.skipTest("internal registry.json not included in OpenFlywheel")
+        registry = json.loads(reg_path.read_text())
         required = {
             "name",
             "status",

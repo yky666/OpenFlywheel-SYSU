@@ -6,7 +6,7 @@ The round's units (`units_all.json`: one entry per collected unit `{scene, env_c
 were collected as batches `<scene>_<unit>`, possibly on several hosts (`<root>/<host>/batch/<scene>_<unit>/`, the OBS
 layout of raw/bp-r1-20261109). Writes <out>/<scene>_<unit>_<host>/ with the batch's collection_config.json and
 raw/seed*/episode_* symlinks, in folder, unit, host, seed and layout order:
-    python scripts/datagen/cap_runs.py --units units_all.json --root /obs/Employee/chongzheng/raw/bp-r1-20261109 \
+    python scripts/datagen/cap_runs.py --units units_all.json --root <object-store>/<user>/raw/bp-r1-20261109 \
         --out <run dir>/runs
     python scripts/datagen/export.py $(printf -- '--run %s ' <run dir>/runs/*) --episodes <printed total> --name ...
 Exits non-zero when a folder is short of its target, the batches carry different code revisions or a sidecar's
